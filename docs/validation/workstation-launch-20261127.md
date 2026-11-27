@@ -1,8 +1,8 @@
 # SimLab 第二轮工作站上线验收
 
 2026-11-27，北京时间。正式入口为 [sim.agtaguero.win](https://sim.agtaguero.win/)。
-**交付草稿，尚未发布：当前正式部署为 Helm8／c402，Registry轮换已收尾。
-新正式5step训练已成功并回收，覆盖原12组记录和新旧两份训练的联合恢复已通过；c3/cf应用回退保留历史范围。
+**交付草稿，尚未发布：当前正式部署为 Helm 管理修订 10，运行修订 8 的 c402 内容，Registry轮换已收尾。
+新正式5step训练已成功并回收，覆盖原12组记录和新旧两份训练的联合恢复已通过；c402 正式应用回退、返回及两次 Chrome 读回均已通过。
 维护事故后的正式登录、两份OIDC接收器及六个历史服务已恢复，原七个Failed Pod保留取证，旧emptyDir覆盖仍有未知范围。
 浏览器checkpoint最终保存、GPU冷业务验收及外部依赖尚未齐全，不宣称整轮验收完成。**
 本表以实际记录区分“已通过 / 待验证 / 阻塞 / 本版禁用”；未验范围不沿用其他版本的通过结论。
@@ -38,7 +38,7 @@
   现有 [workstation-2026.11.26](https://github.com/agtaguero/embodied-sim-platform/releases/tag/workstation-2026.11.26) 保留。
 
 下表均是 manifest digest（前缀 `sha256:`），不是本机 config/image ID。
-Registry 前缀为 `registry.sim-platform.internal:15445/workstation/`；下表为当前Helm8的8种业务镜像。
+Registry 前缀为 `registry.sim-platform.internal:15445/workstation/`；下表列出管理修订 10 所运行的 8 种业务镜像。
 模型、官方示范、权重和下载缓存不复制进新增镜像。
 
 | 职责 / repository | 固定 source commit | digest | 运行时与拆分理由 |
@@ -154,7 +154,8 @@ attempt `attempt-9ec1a0c9c1a849d3afae754c2d1f0834`；报告3532字节、SHA
 | 首个本轮联合恢复 | 已通过 | 数据点已退役。`sim-owner-invite-round2-joint-20261127t015038z`当时覆盖rev3原评测、回放、数据集、训练交接ZIP；322确切版本、业务154表/103artifact revisions，独立恢复通过。最终033001点精确覆盖其全部版本与历史行后，04:08:44.162586Z按清单删除190文件/14目录，释放data1实占13,169,184,768字节（约12.264GiB）；保留精简证据及逐文件SHA，原015038数据点不再可用。 |
 | c3新产物联合恢复 | 已通过 | 历史点 `sim-owner-invite-round2-joint-20261127t033001z`，196文件/13,292,436,910字节、621确切版本；旧4组+新8组原生/发布/导出及T1覆盖。隔离恢复、12组固定task/Job/Pod/镜像/artifact身份及A/B内容通过；T1与精确输入重载前向[1,7]通过。核心读回34.012秒；窗口03:25:27.637至03:28:36.720，共189.083秒；冷复制100.322秒。冻结03:25:31.527995Z；仍保留供GPU隔离目标，不包含后来的T2。 |
 | c402新产物联合恢复 | 已通过 | 新点 `sim-owner-invite-round2-c402-joint-20261127t072736z`：196文件/13,293,154,435字节，676确切版本/13,283,646,105对象字节，业务154表/140artifact revisions。独立PG/S3恢复、原12组run/A/B及T1/T2的精确输入/checkpoint读回通过，两模型独立CPU前向[1,7]通过。源窗口07:20:47.783587至07:25:16.516011Z，共268.732秒；对象离线复制115.213秒；独立恢复读回63.574秒。07:27:56Z确认Helm8、原准入/编排2副本恢复、源ACTIVE，独立容器/网络剩余0。manifest SHA `5c9e7900731c359783db18f459dff1ae707c6b2ba96b41bf80c6b30fbfcb3c0c`。 |
-| 正式应用回退与回候选 | 已通过 | 管理6/content3→管理7/content5，Helm操作分别13.057秒/12.40587秒，03:40:41.006Z返回固定候选并恢复原准入；实际Chrome旧脚本 `index-D_-x167E.js` 读原dataset元数据与 `export-f8bec70e831d460e823864f1cf859a72` 的7,527,059字节，SHA/ZIP CRC通过。预览需新Worker而被ADMISSION_PAUSED拒绝，没有把拒绝当预览通过或新增任务。旧版无training API，该阶段未使用。03:41:46.465Z真实Chrome读到原训练SUCCEEDED、5steps/194frames、相同loss/checkpoint SHA/Version；未新增训练。实际checkpoint浏览器文件仍单列待验。 |
+| c402 正式应用回退与返回 | 已通过 | 07:47:05Z 进入管理修订 9（内容 7），07:55:42Z 返回管理修订 10（内容 8）。原普通成员在两个版本均读到 T2 的 5 次优化、194 帧、相同的五个 loss，以及 checkpoint 的页面元数据（11,001 字节、SHA 和 VersionId）。全程只读该训练。07:56:53Z 两条队列恢复原准入，源库 ACTIVE，8 份对象按原版本读回一致。两次队列回执相隔 641.790 秒。 |
+| 早期正式应用回退与回候选 | 已通过 | 管理6/content3→管理7/content5，Helm操作分别13.057秒/12.40587秒，03:40:41.006Z返回固定候选并恢复原准入；实际Chrome旧脚本 `index-D_-x167E.js` 读原dataset元数据与 `export-f8bec70e831d460e823864f1cf859a72` 的7,527,059字节，SHA/ZIP CRC通过。预览需新Worker而被ADMISSION_PAUSED拒绝，没有把拒绝当预览通过或新增任务。旧版无training API，该阶段未使用。03:41:46.465Z真实Chrome读到原训练SUCCEEDED、5steps/194frames、相同loss/checkpoint SHA/Version；未新增训练。实际checkpoint浏览器文件仍单列待验。 |
 | c3编排器重启 | 已通过 | 隔离CPU实测：新namespace/authority/桶，60s probe运行中替换leader；epoch1→2，同task/attempt/Pod继续成功，只发布1次。正式Chrome、GPU进程与训练中间态不由该探针证明。 |
 | c3 Worker丢失与显式重试 | 已通过 | 隔离CPU实测：指定测试container SIGKILL、exit137；回收前retry409，回收后同任务新attempt，重复键幂等、成功只发布1次。所有probe资源按UID回收；不是episode/step级原地恢复。 |
 | 双真实π0.5并行 | 阻塞 | 02:03UTC容量快照32CPU/64,011.633MiB/2GPU，已有requests19.65CPU/21,446MiB；两份6CPU/28GiB/1GPU仍缺14,778.367MiB（14.432GiB）。历史namespace有各自入口和恢复引用，不能无条件全部停机凑内存。 |
@@ -290,6 +291,7 @@ c3联合恢复通过后完成一轮限定清理；c402新点与GPU后续仍有�
 | `formal-new/collector-stop-proof.json` | 03:23:01Z正常停止只读采集，最后账本及短生命周期UID已保留 |
 | `hardening-images/`、`hardening-chrome/browser-proof.json`、`hardening-regression/{full-result,push,ci-final,ci-main-581e20ce}.json` | c402标准构建、隔离镜像训练与实际本机Chrome；完整9768项回归、推送及c402/581两次CI成功；不作为正式部署证据 |
 | `hardening-formal/{training-acceptance-summary,training-exact-object-readback,training-independent-forward}.json` | Helm8正式T2的attempt/Job/Pod/镜像、6项观测/25维、5steps、8份精确对象及独立前向；浏览器保存另验 |
+| `rollback-c402/{result,chrome-back,chrome-return}.json` | c402 回退与返回的修订、manifest、原两项准入、T2 精确对象及两个版本的正式 Chrome 读回 |
 | `recovery-c402/{final-recovery-preflight,final-training-selection,source-training-readback}.json` | 实际Helm8与新旧训练晚绑定、恢复前排空及两模型独立前向 |
 | `recovery-c402/{sealed-formal-joint-recovery,final-recovery-postflight}.json`及新点 `source-restored.json` | 072736新点676版本、原12组及两训练独立恢复、精确读回、原准入返回、控制器Pod换代与独立资源清理 |
 | `registry-rotation/INCIDENT.md`、`registry-rotation/interrupted-rotation-state.json` | 原登录维护事故及轮换中断记录；历史失败不改写为成功 |
@@ -316,7 +318,7 @@ data1当前072736恢复点、历史033001/11/26点及现场回退记录保留。
 141文件、3,741,359字节，SHA256SUMS本身SHA为
 `827ab17d969f305b50a64004ce8788b0178aa9a02fa35bcd7351e95a712817c3`，140条内容摘要已独立核对。
 这是事故前已验恢复/回退包，内部字节不再修改。新的轮换修复、c402部署/恢复与发布附件仍待独立归档，
-不以旧包冒充新状态。已执行脚本锁定当时revision/UID，不能在当前Helm8直接重跑；新窗口须重新prepare并核对现场。
+不以旧包冒充新状态。已执行脚本锁定当时revision/UID，不能在当前管理修订 10 直接重跑；新窗口须重新prepare并核对现场。
 
 
 恢复工具依赖不是操作系统默认组件：需重建锁定Python环境、PG16客户端及驱动，再核对恢复脚本摘要。
