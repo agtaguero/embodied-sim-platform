@@ -52,6 +52,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
   const receiptKey = JSON.stringify([receipt?.id, receipt?.size, receipt?.format])
   const [scope, setScope] = useState(receiptKey)
   const [previous, setPrevious] = useState('')
+  const [confirmedPrevious, setConfirmedPrevious] = useState<{ id: string; scope: string } | null>(null)
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   const [pending, setReading] = useState(false)
   const [error, setError] = useState('')
@@ -61,10 +62,12 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
   // the effect has cancelled its request and released its object URL.
   const current = scope === receiptKey
   const reading = current && pending
+  const previousAvailable = current && confirmedPrevious?.scope === receiptKey && confirmedPrevious.id === previousId
 
   useEffect(() => {
     setScope(receiptKey)
     setPrepared(null)
+    setConfirmedPrevious(null)
     setReading(false)
     setError('')
     setHandedOff(false)
@@ -92,6 +95,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
     const controller = new AbortController()
     request.current = controller
     setPrepared(null)
+    if (!generated) setConfirmedPrevious(null)
     setReading(true)
     let response: Response | undefined
     try {
@@ -109,6 +113,9 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
       if ((mime !== zip && mime !== hdf5) || (generated && mime !== (generated.format === 'lerobot_v3' ? zip : hdf5))) {
         throw new Error('服务未返回预期的 ZIP 或 HDF5 导出文件')
       }
+      // A manually entered ID is only a candidate until its response is a file.
+      // The later direct stream remains browser-owned and is not byte-verified here.
+      if (!generated) setConfirmedPrevious({ id, scope: receiptKey })
       const length = response.headers.get('Content-Length')
       const bytes = length === null ? generated?.size : Number(length)
       if (bytes === undefined || bytes > bufferLimit) {
@@ -172,7 +179,13 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
           <input
             ref={input}
             value={previous}
-            onChange={(event) => setPrevious(event.target.value)}
+            onChange={(event) => {
+              setPrevious(event.target.value)
+              setConfirmedPrevious(null)
+              setPrepared(null)
+              setHandedOff(false)
+              setError('')
+            }}
             placeholder="export-…"
             autoComplete="off"
             spellCheck={false}
@@ -181,14 +194,12 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
         </label>
         <div className="generation-actions">
           <button type="submit" className="button secondary" disabled={reading || !previousId}>
-            核对小包（最多 16 MiB）
+            核对已有导出
           </button>
-          {!reading && exportId.test(previousId) && stream(previousId, '流式下载已有文件')}
+          {!reading && previousAvailable && stream(previousId, '流式下载已有文件')}
         </div>
       </form>
-      {!reading && (receipt || exportId.test(previousId)) && (
-        <p>流式下载由浏览器直接接收，页面不校验其大小或 SHA-256。</p>
-      )}
+      {!reading && (receipt || previousAvailable) && <p>流式下载由浏览器直接接收，页面不校验其大小或 SHA-256。</p>}
       {reading && <p role="status">正在读取并核对导出文件…</p>}
       {current && error && (
         <p role="alert" className="generation-error">

@@ -26,10 +26,21 @@ async function main() {
     if (pathname === '/api/auth/session') {
       scenario.sessionChecks++
       if (scenario.failedAssets && !scenario.restored) {
-        if (scenario.mode === 'expired') return send(401, 'application/json', '{"detail":"登录已失效"}')
+        if (scenario.mode === 'expired' || scenario.mode === 'token') {
+          return send(401, 'application/json', '{"detail":"登录已失效"}')
+        }
         if (scenario.mode === 'unreachable') return send(503, 'application/json', '{"detail":"fixture unavailable"}')
       }
-      return send(200, 'application/json', JSON.stringify(session))
+      return send(
+        200,
+        'application/json',
+        JSON.stringify(scenario.mode === 'token' ? { authenticated: true } : session),
+      )
+    }
+    if (pathname === '/api/auth/login' && scenario.mode === 'token') {
+      req.resume()
+      scenario.restored = true
+      return send(200, 'application/json', '{"authenticated":true}')
     }
     if (pathname.startsWith('/api/')) {
       const body =
@@ -65,7 +76,7 @@ async function main() {
     browser = await chromium.launch(
       process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {},
     )
-    for (const mode of ['expired', 'valid', 'unreachable', 'module']) {
+    for (const mode of ['expired', 'valid', 'unreachable', 'module', 'token']) {
       scenario = { mode, sessionChecks: 0, failedAssets: 0, restored: false }
       const context = await browser.newContext()
       const page = await context.newPage()
@@ -92,6 +103,18 @@ async function main() {
         scenario.restored = true
         // Simulate the existing server login callback returning to the root document.
         await page.goto(origin + '/')
+      } else if (mode === 'token') {
+        await page.getByLabel('访问令牌', { exact: true }).fill('fixture-token')
+        assert.equal(new URL(page.url()).hash, routeHash)
+        await page.getByRole('button', { name: '登录', exact: true }).click()
+        // React.lazy retains the rejected import after token login remounts the
+        // boundary. The intended recovery is an explicit document reload.
+        await page.getByRole('heading', { name: '当前页面未能加载', exact: true }).waitFor()
+        await page.getByText(/登录仍然有效/).waitFor()
+        assert.equal(await page.getByLabel('访问令牌', { exact: true }).count(), 0)
+        assert.equal(scenario.failedAssets, 1, 'token login must not silently retry the lazy import')
+        assert.equal(new URL(page.url()).hash, routeHash)
+        await page.getByRole('button', { name: '重新加载当前页面', exact: true }).click()
       } else {
         await page.getByRole('heading', { name: '当前页面未能加载', exact: true }).waitFor()
         await page

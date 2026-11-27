@@ -3,6 +3,8 @@ import { api } from '../../shared/api'
 
 type Options = {
   observation_keys: string[]
+  observation_widths: Record<string, number>
+  max_observation_width: number
   action_keys: string[]
   frames: number
   episodes: number
@@ -16,6 +18,7 @@ type Training = {
   revision: number
   status: string
   stop_reason?: string
+  result_error?: string
   report?: {
     steps: number
     frames: number
@@ -24,7 +27,7 @@ type Training = {
   }
   files?: { name: string; download_url: string; sha256: string; size_bytes: number; version_id: string }[]
 }
-const terminal = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'EXPIRED', 'RECOVERY_REQUIRED'])
+const terminal = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'EXPIRED'])
 const message = (error: unknown) => (error instanceof Error ? error.message : '训练请求失败')
 
 export function TrainingPanel({ datasetId }: { datasetId: string }) {
@@ -38,13 +41,18 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
   const [items, setItems] = useState<Training[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [pollError, setPollError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const inFlight = useRef(false)
   const pending = useRef<{ body: string; key: string } | null>(null)
+  const monitoring = useRef(false)
+  const recordsVersion = useRef(0)
   const lifetime = useRef<AbortController | null>(null)
   useEffect(() => {
     const controller = new AbortController()
     lifetime.current = controller
+    monitoring.current = false
+    recordsVersion.current += 1
     return () => controller.abort()
   }, [datasetId])
   useEffect(() => {
@@ -52,15 +60,21 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
     const controller = new AbortController()
     let timer: number | undefined
     const read = async () => {
+      const version = recordsVersion.current
       try {
         const result = await api<{ items: Training[] }>(`/trainings?dataset_id=${encodeURIComponent(datasetId)}`, {
           signal: controller.signal,
         })
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || version !== recordsVersion.current) return
         setItems(result.items)
-        if (result.items.some((item) => !terminal.has(item.status))) timer = window.setTimeout(read, 1500)
+        setPollError('')
+        monitoring.current = result.items.some((item) => !terminal.has(item.status))
+        if (monitoring.current) timer = window.setTimeout(read, 1500)
       } catch (err) {
-        if (!controller.signal.aborted) setError(message(err))
+        if (!controller.signal.aborted && version === recordsVersion.current) {
+          setPollError(message(err))
+          if (monitoring.current) timer = window.setTimeout(read, 1500)
+        }
       }
     }
     void read()
@@ -83,7 +97,15 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
       )
       if (signal?.aborted) return
       setOptions(result)
-      setObservations(result.observation_keys)
+      let width = 0
+      setObservations(
+        result.observation_keys.filter((key) => {
+          const next = width + result.observation_widths[key]
+          if (next > result.max_observation_width) return false
+          width = next
+          return true
+        }),
+      )
       setAction(result.action_keys[0])
     } catch (err) {
       if (!signal?.aborted) setError(message(err))
@@ -118,6 +140,11 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
         signal,
       })
       if (signal?.aborted) return
+      // Retain a key only while the result is uncertain. A confirmed response
+      // completes this submission; the next explicit submit is a new intent.
+      pending.current = null
+      recordsVersion.current += 1
+      if (!terminal.has(result.status)) monitoring.current = true
       setItems((previous) => [result, ...previous.filter((item) => item.task_id !== result.task_id)])
       setRefresh((value) => value + 1)
     } catch (err) {
@@ -140,7 +167,10 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
         body: JSON.stringify({ expected_revision: item.revision }),
         signal,
       })
-      if (!signal?.aborted) setRefresh((value) => value + 1)
+      if (!signal?.aborted) {
+        recordsVersion.current += 1
+        setRefresh((value) => value + 1)
+      }
     } catch (err) {
       if (!signal?.aborted) setError(message(err))
     } finally {
@@ -148,6 +178,7 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
       if (!signal?.aborted) setBusy(false)
     }
   }
+  const observationWidth = options ? observations.reduce((total, key) => total + options.observation_widths[key], 0) : 0
   return (
     <details
       className="generation-data-operations"
@@ -202,10 +233,18 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
                         )
                       }}
                     />
-                    {key}
+                    {key} · {options.observation_widths[key]} 维
                   </label>
                 ))}
               </fieldset>
+              <p>
+                已选择 {observationWidth} / {options.max_observation_width} 维数值观测。
+              </p>
+              {observationWidth > options.max_observation_width && (
+                <p role="alert" className="generation-error">
+                  所选观测超过训练器上限，请取消部分字段。
+                </p>
+              )}
               <label>
                 原始动作字段
                 <select disabled={busy} value={action} onChange={(event) => setAction(event.target.value)}>
@@ -246,6 +285,8 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
                 disabled={
                   busy ||
                   !observations.length ||
+                  !Number.isSafeInteger(observationWidth) ||
+                  observationWidth > options.max_observation_width ||
                   !Number.isInteger(steps) ||
                   steps < 1 ||
                   steps > 1000 ||
@@ -259,9 +300,9 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
               </button>
             </>
           )}
-          {error && (
+          {(error || pollError) && (
             <p role="alert" className="generation-error">
-              {error}
+              {error || pollError}
             </p>
           )}
           <button className="text-button" disabled={busy} onClick={() => setRefresh((value) => value + 1)}>
@@ -273,6 +314,11 @@ export function TrainingPanel({ datasetId }: { datasetId: string }) {
                 {item.task_id} · {item.status}
                 {item.stop_reason ? ` · ${item.stop_reason}` : ''}
               </p>
+              {item.result_error && (
+                <p role="alert" className="generation-error">
+                  {item.result_error}
+                </p>
+              )}
               {!terminal.has(item.status) && (
                 <button
                   className="button secondary"

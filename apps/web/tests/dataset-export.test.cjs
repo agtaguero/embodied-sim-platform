@@ -150,6 +150,40 @@ test('past export IDs cannot redirect a download or request another resource', a
   h.unmount()
 })
 
+test('a well-formed manual ID has no streaming action until a successful file response is checked', async () => {
+  const h=harness('TrainingExportDownload.tsx',{receipt:null})
+  nodes(h.tree).find(n=>n?.type==='input').props.onChange({target:{value:priorId}})
+  await h.flush()
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='a').length,0)
+  assert.doesNotMatch(text(h.tree),/下载已交给浏览器/)
+  nodes(h.tree).find(n=>n?.type==='form').props.onSubmit({preventDefault(){}})
+  await h.flush()
+  h.requests[0].resolve(Response.json({detail:'导出不存在'},{status:404}));await h.flush()
+  assert.match(text(h.tree),/导出不存在/)
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='a').length,0)
+  assert.doesNotMatch(text(h.tree),/下载已交给浏览器/)
+  h.unmount()
+})
+
+test('editing a checked manual ID clears its link and handoff and requires checking the new ID', async () => {
+  const h=await lookup()
+  h.requests[0].resolve(new Response(null,{headers:{'Content-Type':'application/zip','Content-Length':'16777217'}}));await h.flush()
+  const stream=nodes(h.tree).find(n=>n?.type==='a' && text(n)==='流式下载已有文件')
+  assert.ok(stream);stream.props.onClick();await h.flush()
+  nodes(h.tree).find(n=>n?.type==='input').props.onChange({target:{value:'export-'+'b'.repeat(32)}});await h.flush()
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='a').length,0)
+  assert.doesNotMatch(text(h.tree),/下载已交给浏览器/);h.unmount()
+})
+
+test('late manual lookup headers cannot expose an old stream after the receipt epoch changes',async()=>{
+  const h=await lookup(), old=h.requests[0]
+  h.update({receipt:{id:'export-'+'b'.repeat(32),size:16777217,format:'robomimic_hdf5'}})
+  assert.equal(old.init.signal.aborted,true)
+  old.resolve(new Response(null,{headers:{'Content-Type':'application/zip','Content-Length':'16777217'}}));await h.flush()
+  assert.equal(nodes(h.tree).find(n=>n?.type==='a' && text(n)==='流式下载已有文件'),undefined)
+  assert.doesNotMatch(text(h.tree),/下载已交给浏览器/);h.unmount()
+})
+
 test('large and unknown previous files cancel the probe at the headers and retain an explicit streaming link', async () => {
   for (const length of [null, '16777217']) {
     const h = await lookup()
