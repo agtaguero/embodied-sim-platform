@@ -4,6 +4,7 @@ import hashlib
 import json
 import uuid
 from fastapi import Header, HTTPException
+from local_platform.persistence.business_queue import notify_submission
 from local_platform.persistence.domain import local_statement
 
 
@@ -74,6 +75,10 @@ def install_routes(app, manager):
     def create_batch(spec: BatchCreate, idempotency_key: str | None = Header(default=None)):
         if idempotency_key is not None and not 1 <= len(idempotency_key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
+        with store.submission_lock("batch", idempotency_key):
+            return submit_batch(spec, idempotency_key)
+
+    def submit_batch(spec, idempotency_key):
         request_sha = hashlib.sha256(json.dumps(spec.model_dump(), sort_keys=True).encode()).hexdigest()
         if idempotency_key:
             with store.lock:
@@ -128,7 +133,7 @@ def install_routes(app, manager):
             store.db.execute("INSERT INTO benchmark_batches VALUES(?,?,?,?,?)", (identifier, timestamp, encode(value), idempotency_key, request_sha))
         for run in new_runs:
             store.log(run["id"], f"套件 {identifier} 已冻结全部 {len(new_runs)} 个任务；此运行是环境检查。")
-            manager.queue.put(run["id"])
+            notify_submission(manager.queue, run["id"], getattr(manager, "compute_lock", None))
         return snapshot(identifier)
 
     @app.post("/api/batches/{batch_id}/cancel")

@@ -9,8 +9,7 @@ import queue
 import subprocess
 import threading
 import time
-from contextlib import contextmanager, nullcontext
-from weakref import WeakValueDictionary
+from contextlib import contextmanager
 from copy import deepcopy
 from fastapi import HTTPException
 from local_platform import runtimes
@@ -43,7 +42,6 @@ class Manager:
         self.queue: queue.Queue[str | None] = queue.Queue()
         self.stop = threading.Event()
         self.proc_lock = threading.RLock()
-        self._submission_locks = WeakValueDictionary()
         self.processes: dict[str, subprocess.Popen] = {}
         self.policy_processes: dict[str, subprocess.Popen] = {}
         self.executing: set[str] = set()
@@ -504,11 +502,7 @@ class Manager:
         if key is not None and not 1 <= len(key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
         request = spec.model_dump()
-        gate = nullcontext()
-        if key is not None:
-            with self.proc_lock:
-                gate = self._submission_locks.setdefault(key, threading.Lock())
-        with gate:
+        with self.store.submission_lock("run", key):
             existing = self.store.idempotent_run(key, request, submission_origin=submission_origin)
             if existing is not None:
                 return existing

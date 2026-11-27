@@ -10,6 +10,7 @@ import os
 import socket
 import subprocess
 import sys
+from threading import Event
 import time
 
 import httpx
@@ -134,6 +135,48 @@ def test_native_comparison_lists_an_empty_postgres_workspace(public_replicas):
         choices = api.get("/api/protocol-comparison-sources/native/libero_native")
         assert choices.status_code == 200, choices.text
         assert choices.json() == {"items": [], "total": 0, "offset": 0, "limit": 10}
+
+
+@pytest.mark.parametrize("route", ["/api/runs", "/api/batches"])
+def test_keyed_submissions_share_one_preflight_and_queue_row(public_replicas, postgres_credentials, monkeypatch, route):
+    from local_platform.persistence.postgres import connect
+
+    managers = [api.app.state.manager for api in public_replicas]
+    started, release = Event(), Event()
+    preparations = []
+
+    def prepare(spec):
+        preparations.append(spec.task_id)
+        started.set()
+        assert release.wait(10)
+        return None
+
+    catalog = [{"id": "libero", "backends": [{"id": "mujoco"}], "tasks": [{"id": "one"}]}]
+    for manager in managers:
+        monkeypatch.setattr(manager, "prepare", prepare)
+        monkeypatch.setattr(manager, "inspect", lambda: (catalog, {}))
+    body = {"benchmark_id": "libero"}
+    if route == "/api/runs":
+        body.update(task_id="one", backend_id="mujoco")
+    headers = {"Idempotency-Key": "shared"}
+    with connect(postgres_credentials[0]) as db, ThreadPoolExecutor(2) as pool:
+        first = pool.submit(public_replicas[0].post, route, json=body, headers=headers)
+        try:
+            assert started.wait(8)
+            second = pool.submit(public_replicas[1].post, route, json=body, headers=headers)
+            deadline = time.monotonic() + 5
+            while not db.execute("""SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory'
+                    AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database()))""").fetchone()[0]:
+                assert time.monotonic() < deadline, "The second API did not wait for the keyed preflight"
+                time.sleep(.01)
+        finally:
+            release.set()
+        replies = [first.result(), second.result()]
+        assert [r.status_code for r in replies] == [202, 202], [r.text for r in replies]
+        assert replies[0].json()["id"] == replies[1].json()["id"]
+        assert preparations == ["one"] and all(manager.queue.empty() for manager in managers)
+        assert db.execute("SELECT count(*) FROM business_work WHERE lane='run'").fetchone()[0] == 1
+        assert public_replicas[1].post(route, json={**body, "seed": 17}, headers=headers).status_code == 409
 
 
 def test_resource_upload_readback_and_gc_follow_the_declared_version(public_replicas):

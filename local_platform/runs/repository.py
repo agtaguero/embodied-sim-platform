@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import threading
 import uuid
+from weakref import WeakValueDictionary
 from fastapi import HTTPException
 from local_platform.persistence.domain import connect_domain, has_table, local_schema
 from local_platform.evaluation_protocols import digest
@@ -21,6 +22,7 @@ class Store:
         self.directory = directory
         directory.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
+        self._submission_locks = WeakValueDictionary()
         self.db = database if database is not None else connect_domain(directory / "platform.sqlite3", "runs")
 
 
@@ -182,6 +184,24 @@ class Store:
     @staticmethod
     def _request_digest(spec):
         return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+
+    @contextmanager
+    def submission_lock(self, kind, key):
+        """Coalesce keyed preflights without holding the runs writer transaction."""
+        if key is None:
+            yield
+            return
+        with self.lock:
+            gate = self._submission_locks.setdefault((kind, key), threading.Lock())
+        with gate:
+            if getattr(self.db, "dialect", None) == "postgresql":
+                from local_platform.persistence.postgres import connect
+                # Closing this dedicated session releases the lock, including on failure.
+                with connect(self.db.credential) as db:
+                    db.execute("SELECT pg_advisory_lock(hashtextextended(%s,917))", (kind + ":" + key,))
+                    yield
+            else:
+                yield
 
     @contextmanager
     def write_transaction(self):
