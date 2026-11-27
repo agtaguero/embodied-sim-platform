@@ -15,6 +15,11 @@
 | 数据 | [合成](guides/data-generation.md)、[合成验收](guides/native-synthesis-validation.md)、[Provider 接入](guides/generation-providers.md)、[数据资产](guides/data-assets.md)、[LeRobot 导出](lerobot-export.md)、[示范采集](guides/data-capture.md) |
 | 机器读取的历史证据 | [保留范围与用途](validation/README.md) |
 
+## 工作站交付
+
+[第二轮上线验收](validation/workstation-launch-20261127.md)按固定候选区分已通过、待验证、阻塞和本版禁用；
+[首轮记录](validation/workstation-launch-20261126.md)保留原部署和历史回执。
+
 ## 维护约定
 
 - 同一主题维护一份现行说明；实现变化时直接更新，不在文末不断追加日期、进度和旧结论。

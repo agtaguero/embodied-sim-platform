@@ -8,7 +8,8 @@
 迟到响应不能覆盖当前回执。小包校验失败后仍提供当前回执的显式流式入口。
 
 本次使用工作站 `byd-MS-7E06` 的真实 Chrome，在隔离本机入口验证真实导出包。
-正式部署未由此测试更改；这份记录不代替最终正式候选的网页验收。
+正式部署未由此测试更改；这份记录保留隔离阶段事实。后续正式新候选、真实20.4MB导出及A/B保存证据见
+[第二轮交付表](workstation-launch-20261127.md)，不反填本次尺寸试件的验收结论。
 
 ## 已通过
 
@@ -33,9 +34,9 @@
 | B | `export-483db7480f034dac8e52fb3b7ae15535` | `b91099d9c27a8d52763ec796ab6af5733b0b96700e9afbe14264ff5e2315a13b` |
 
 这组代码、回归与真实包证据覆盖 R-151 和 R-156。R-79 的固定标准构建核验单列在
-[LIBERO 冷构建记录](libero-clean-build-20261127.md)，其中新镜像的正式原生回放仍待验证。
+[LIBERO 冷构建记录](libero-clean-build-20261127.md)，正式新镜像回放及官方导出的后续结果见[第二轮交付表](workstation-launch-20261127.md)。
 
-## 仍待验证
+## 隔离阶段未完成项
 
 大包 `export-caefdbdf9bf446889c095e04d805837d` 为 24,977,652 字节，
 SHA-256 `1e967001b75044d4088c03f35864789e5d2534620aa99340a6fb959f72402f17`。
@@ -44,7 +45,8 @@ Chrome 对超过 16 MiB 的包只显示流式链接；服务端于 `01:49:23.778
 `01:49:23.781Z` 记录 finish，但没有取得客户端文件证据。
 服务端 finish 和页面交付提示均不能证明浏览器完整保存或内容校验通过。
 
-大包客户端下载、最终命名保存及正式新候选的参数切换下载仍须补验。
+上述24,977,652字节隔离尺寸试件未取得客户端文件；最终命名保存仍未观察。
+后续正式新候选通过3条真实回放生成不同的20,400,894字节包，实际Chrome字节与参数切换结果单列在总表。
 后续在正式候选页面继续，不复试被拒绝的本机 `18753` 入口。
 
 ## 工作站证据位置
@@ -56,7 +58,7 @@ Chrome 对超过 16 MiB 的包只显示流式链接；服务端于 `01:49:23.778
 - `/tmp/sim-platform-export-race-evidence-20261127/browser-download-readback.json`：A/B 实际临时文件及 HDF5 内容读回。
 - `/tmp/sim-platform-export-race-evidence-20261127/stream-browser-status.json`：错误界面、流式服务端事件及缺少客户端文件的限制。
 - `/tmp/sim-export-browser-BuAvG2/events.jsonl`：乱序返回记录；`/tmp/sim-export-browser-GDpWgn/events.jsonl`：大包服务端记录。
-- `/home/byd/Downloads/.com.google.Chrome.NJxwUM` 和 `/home/byd/Downloads/.com.google.Chrome.cUQkST`：A/B 原始临时文件，保持原状。
+- `/home/byd/Downloads/.com.google.Chrome.NJxwUM` 和 `/home/byd/Downloads/.com.google.Chrome.cUQkST`：当时A/B原始临时文件位置。02:39只读复核时两路径已不存在，未据此声称当前可读或最终命名保存通过。
 
 源正式 ZIP 为 `/home/byd/Downloads/dataset-gen-ca01ca58091843448583.lerobot_v3.zip`，
 7,527,059 字节，SHA-256 `90d8fb856a4589ab20f4913704229fc512ac45ac337ae0b6a4c09565c878d3ac`。

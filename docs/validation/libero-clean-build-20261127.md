@@ -4,7 +4,8 @@
 在独立干净工作树使用标准 `scripts/dev/build_capability_image.py native` 和
 `config/runtime-specs/libero/generation-image-build.json` 完成冷构建。
 R-79 所推断的 `invalid command 'bdist_wheel'` 在此固定组合上未复现；本轮无需修改安装代码。
-新镜像的真实原生回放及官方导出尚须随最终网页候选完成，不能用构建和 import 代替。
+本文件保留构建阶段身份和证据；后续正式新候选已完成同digest的原生回放、质检及官方导出，
+新task/Job/Pod和版本见[第二轮交付表](workstation-launch-20261127.md)。构建/import本身不计原生episode。
 
 | 检查 | 状态 | 证据 |
 | --- | --- | --- |
@@ -13,7 +14,7 @@ R-79 所推断的 `invalid command 'bdist_wheel'` 在此固定组合上未复现
 | `bdist_wheel` 与运行时 | 已通过 | 目标 generation-libero 环境实际导入 `setuptools.command.bdist_wheel`。pip 23.0.1、setuptools 79.0.1、MuJoCo 2.3.7、Torch 2.2.2+cpu。 |
 | 内部 Registry 发布 | 已通过 | 新唯一 tag 与按摘要读取的 manifest 完全相同，config 中源码 revision 与固定提交相同。保留旧 tag 和镜像。 |
 | K3s 按摘要拉取和启动 | 已通过 | 新镜像拉取 15.634 秒，1,031,035,150 字节；一次性 Job 成功，退出码 0，CUDA 设备数 0。 |
-| 新镜像原生回放、质检和 LeRobot 官方读回 | 待验证 | 最终候选须重新冻结该镜像/profile 的计划，执行最小原生验收及官方导出，按新身份登记。旧镜像资格不能直接复用。 |
+| 新镜像原生回放、质检和 LeRobot 官方读回 | 已通过 | 本文件记录时尚待验；后续Chrome新freeze后执行N1和D3，真实身份及官方导出见第二轮交付表，未复用旧镜像资格。 |
 
 基础镜像为
 `docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370`。
@@ -68,7 +69,7 @@ registry.sim-platform.internal:15445/workstation/libero-suite-replay@sha256:fbb6
 `baseline-receipt.json`、`baseline-build.log`、`registry-readback.json`、
 `registry-push.log`、`registry-pull.log`、`k3s-image-probe.json`、
 `k3s-image-probe.log`、`probe-cleanup.json` 和 `candidate-profile-plan.json`。
-该目录中的脚本保存发布、读回及候选配置核对过程。正式 profile 本轮没有被此检查修改。
+该目录中的脚本保存发布、读回及候选配置核对过程。正式 profile 没有被本构建检查修改；后续正式部署和执行单列于交付表。
 
 参见[执行与镜像合同](../guides/kubernetes-execution.md)和
 [首轮工作站验收](workstation-launch-20261126.md)。

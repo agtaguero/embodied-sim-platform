@@ -9,8 +9,9 @@
 
 第二轮上线验收的精简记录：
 
-- [导出回执切换与真实包下载](export-download-20261127.md)：R-151、R-156 的代码与 Chrome 实测范围，大包客户端读回仍待验证。
-- [LIBERO 回放镜像干净构建](libero-clean-build-20261127.md)：固定源码冷构建、发布和 K3s 拉取，新镜像正式原生回放仍待验证。
+- [第二轮工作站交付](workstation-launch-20261127.md)：最终候选、正式原生/导出/训练、恢复与仍受限范围。
+- [导出回执切换与真实包下载](export-download-20261127.md)：R-151、R-156 的隔离代码与 Chrome 阶段证据，后续正式大包见交付表。
+- [LIBERO 回放镜像干净构建](libero-clean-build-20261127.md)：固定源码冷构建、发布和 K3s 拉取，后续同digest正式原生回放见交付表。
 
 新增原生证据优先保存在实际运行实例中；需随源码保留的精简结果遵循[文档约定](../README.md#维护约定)。
 删除前同时检查配置、程序、测试及保留证据之间的引用；`tests/fixtures/validation-legacy-files.json`
