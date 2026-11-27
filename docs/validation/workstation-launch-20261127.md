@@ -23,10 +23,12 @@
   `f1cc6925e8f77eb5c11353d6861f5f6976b8b1d35fcd3f9b7c34b834de8fdc39`。
 - 当前修复候选为 `c402579ce1392aa90d4c92dff86f5af243ecd54d`，依次包含 worker `023c3401`、
   API `ee2f4c91` 与 Web `c402579c`。9768项完整软件回归、标准镜像构建和隔离真实 Chrome 已通过；
-  已线性合入并普通推送，远端 `main` 精确等于该SHA；合后8项文档/布局检查通过。
-  其正式部署、正式新训练及新CI尚待核对，不继承 c3/cf 的现场通过结论。
+  已线性合入并普通推送，代码合入时远端 `main` 精确等于该SHA；合后8项文档/布局检查通过。
+  其正式部署、正式新训练及新CI尚待核对；[c402 CI45944230172](https://github.com/agtaguero/embodied-sim-platform/actions/runs/45944230172)
+  最近观察仍在运行，不继承 c3/cf 的现场通过结论。
 - 拟发布 `workstation-2026.11.27-rc.1`，标记prerelease、latest=false；远端已核对该名称无冲突，实际发布、
-  交付文档提交、合后远端SHA、训练/交付分支清理：**待补**。
+  训练/交付分支清理：**待补**。首份交付记录 `cc8bf3808721f41b48ae94bcac51f49b4b636cb8`
+  已线性合入并普通推送，远端精确一致，合后8项文档/布局检查通过。
   现有 [workstation-2026.11.26](https://github.com/agtaguero/embodied-sim-platform/releases/tag/workstation-2026.11.26) 保留。
 
 下表均是 manifest digest（前缀 `sha256:`），不是本机 config/image ID。
@@ -68,7 +70,7 @@ c402候选另已构建三种替换镜像，尚未用于下文正式任务：Cont
 | 本地平台组合检查 | 已通过 | 仅组合覆盖范围：c3完整命令9721通过、2失败、45跳过、25排除、1026.60秒，退出1；两失败仅文档导航和测试域目录。536修复后在合后主线全部tooling+训练合同208通过，运行源码不变。保留原失败日志，不将原完整命令改写为成功。 |
 | cf018代码CI | 已通过 | [cf018 CI45931788769](https://github.com/agtaguero/embodied-sim-platform/actions/runs/45931788769) 实际success，software job于03:21:41Z完成；隔离PG、全Web、smoke、格式及固定Panda软件回归全部成功。与上述本地组合证据分别记录，不作为c402 CI。 |
 | R-162至R-172训练修复 | 待验证 | 软件已通过，正式待验。c402包含输入元数据先验/128MiB及512维准入、版本条目SHA合同、拆分/非拆分取消、逐行可见结果错误、只读小报告的状态查询、训练scratch隔离及结构校验；前端修复成功提交后的新幂等键、RECOVERY_REQUIRED轮询/取消和短暂读取失败恢复。完整软件回归exit0：9768通过、45跳过、25排除、2项既有弃用警告，1027.18秒；隔离PG16/S3，排除native/gpu/egl，与镜像内真实训练及Chrome分别留证。 |
-| c402导出输入及乱序Chrome | 已通过 | 隔离真实Chrome范围：不存在编号返回404且无保存/流式入口；真实E3的ZIP头200且大于16MiB保留准确流式入口，HTML200移除入口。B先于迟到A返回，A释放时aborted=true，仅B可保存；04:56:34.352Z实际Chrome收到110,956字节，SHA与正式B相同。事件等待10s超时不否定实收，也不证明最终命名保存；该页面使用本机隔离服务，未改变正式部署。 |
+| R-157及c402导出乱序Chrome | 已通过 | 隔离真实Chrome范围：不存在编号返回404且无保存/流式入口；真实E3的ZIP头200且大于16MiB保留准确流式入口，HTML200移除入口。B先于迟到A返回，A释放时aborted=true，仅B可保存；04:56:34.352Z实际Chrome收到110,956字节，SHA与正式B相同。事件等待10s超时不否定实收，也不证明最终命名保存；该页面使用本机隔离服务，未改变正式部署。 |
 | N1 新原生资格样本 | 已通过 | Chrome新freeze/plan；NATIVE_VALIDATION，1配置/1候选/1成功episode，71动作/72观测；QC通过、终端真、T+1、llvmpipe、CUDA0。首末128×128图实际Chrome解码；官方验收登记通过。 |
 | D3 真实训练数据 | 已通过 | 同一配方DATASET/TRAIN，3候选全部成功；demo42/43/44，71/63/60动作，共194训练帧，原始观测197。全部T+1/有限/终端/QC通过。属于官方原示范原生重放，不是新独立示范或轨迹扩增。 |
 | E1/E3 官方LeRobot导出 | 已通过 | 专用Worker实际LeRobot0.4.4/v3写入和逐帧读取，分别1episode71帧、3episodes194帧；原生动作合同保留。逐确切VersionId、长度、SHA与ZIP CRC读回。 |
@@ -168,6 +170,14 @@ CPU source/generated auth均为新值；
 完成两节点认证与CRI核对后计划先恢复节点调度、继续保持queue=false，交由新候选升级与健康复核后统一恢复原准入。
 历史621版本恢复点不包含此后将发生的新训练，也不含已缺失的外部OIDC原client秘密材料。
 
+候选接收Pod的hostAlias准备又发生一次操作错误：脚本仅在DELETE URL query放入dryRun=All，
+DeleteOptions body未声明dryRun，原本声称只读的检查实际删除了刚重建、preflight失败且从未注入secret的
+candidate `df037970-1287-4461-8eb9-65670504b42b`。05:19:21Z只读取证确认candidate不存在，
+repair UID `f7c2409b-5c75-498c-af7f-fd15796f88e3`未变；命令返回码为0，原API响应正文/状态码未保留。
+所有正式写操作已停，新candidate仅准备create-only恢复，尚未执行或取得Ready/登录证据。
+旧candidate与当前repair的hostAlias均为本机fake-IP映射；当前repair映射通过provider DNS/TLS/JWKS核对，
+不是已确认的真实公网IP，也未解决整机冷启动时的动态DNS恢复问题。
+
 重复审批排查已将全局reviewer旧别名规范为auto_review，原会话本就解析为auto_review，故不将旧别名认定为已证实根因。
 on-request、workspace-write及联网限制保留；已观察7条自动同步审核路由，后续采用固定脚本和明确子命令。
 data1/data2、Docker/K3s/GitHub跨沙箱与动态命令不能复用窄规则是已识别因素；39次escalation调用不等于39次人工批准。
@@ -216,6 +226,7 @@ Docker只读计264个tag行/217个唯一image ID；本轮能确定归属的5个m
 | `formal-new/collector-stop-proof.json` | 03:23:01Z正常停止只读采集，最后账本及短生命周期UID已保留 |
 | `hardening-images/`、`hardening-chrome/browser-proof.json`、`hardening-regression/{full-result,push}.json` | c402标准构建、隔离镜像训练与实际本机Chrome；完整9768项回归及合后推送回执 |
 | `registry-rotation/INCIDENT.md`、`interrupted-rotation-state.json`、`oidc-recovery/` | 当前登录维护事故、凭据轮换中断与恢复材料；不作为成功回执 |
+| `oidc-recovery/candidate-unintended-deletion.json` | candidate准备请求误删的精确UID、argv/body形状、事件及repair未变证明；不含秘密 |
 | `approval-routing/{README.md,config-change.json,verification.json}` | 审核路由排查、仅reviewer别名规范、自动同步审核观察及保留边界 |
 | `regression/{full-result,combined-result}.json`、`web-lazy-session/final-code-ci.json`、`formal-chrome-recovery.json` | 本地失败原命令、修复组合覆盖、最终代码CI实际结论 |
 | `libero-build/`、`capacity/REPORT.md`、`recovery/lifecycle-c3/REPORT.md` | 原生构建、资源/开放范围、隔离生命周期及限定清理 |
