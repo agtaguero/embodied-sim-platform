@@ -1,6 +1,7 @@
 """Generation's plans, keys, jobs, retention records and family relationships."""
 
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
+import fcntl
 import json
 from pathlib import Path
 
@@ -32,6 +33,19 @@ class GenerationRecords:
 
     def transaction(self):
         return self.database.transaction() if self.database else nullcontext()
+
+    @contextmanager
+    def import_key(self, key_hash):
+        """Serialize retries of one synchronous upload across local or PostgreSQL writers."""
+        if self.database is not None:
+            from local_platform.persistence.postgres import connect
+            with connect(self.database.credential) as db, db.transaction():
+                db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,918))", (key_hash,))
+                yield
+        else:
+            with (self.root / "keys" / (key_hash + ".lock")).open("ab") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                yield
 
     def exists(self, path):
         if self.database is None:

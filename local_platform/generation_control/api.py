@@ -131,7 +131,7 @@ def mount_generation_api(app, service):
                         receipt = await asyncio.to_thread(service.import_requests.submit, path, request.headers.get("idempotency-key"))
                         return JSONResponse(receipt, status_code=200 if receipt["status"] in {"READY","FAILED"} else 202,
                                             headers={"Location": receipt["status_url"]})
-                    return await asyncio.to_thread(service.import_archive, path)
+                    return await asyncio.to_thread(service.import_archive, path, request.headers.get("idempotency-key"))
                 except (ValueError, KeyError, OSError) as exc:
                     raise HTTPException(422, str(exc)) from exc
             finally:

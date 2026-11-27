@@ -1421,9 +1421,40 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         binding = self._link_dataset(manifest, inspection_receipt=inspection_receipt)
         return {**manifest, **binding}
 
-    def import_archive(self, archive):
+    def import_archive(self, archive, key=None):
+        if key is None:
+            return self._run_import(archive, identifier("import"))
+        if not 1 <= len(key) <= 128:
+            raise HTTPException(422, "导入幂等键须为 1 至 128 个字符")
+        checksum = file_digest(archive)
+        key_hash = hashlib.sha256(("sync-import:" + key).encode()).hexdigest()
+        import_id = "import-" + key_hash
+        dataset_id = self._import_dataset_id(import_id)
+        with self.records.import_key(key_hash):
+            receipt = self._idempotent("dataset-import", key, checksum)
+            if "id" in receipt:
+                return self.dataset_view(receipt["id"])
+            # A process may have published the directory before saving its receipt.
+            try:
+                manifest = self.dataset(dataset_id)
+            except HTTPException as exc:
+                if exc.status_code != 404:
+                    raise
+                result = self._run_import(archive, import_id)
+            else:
+                if manifest.get("source_archive_sha256") != checksum:
+                    raise HTTPException(409, "同一导入幂等键已用于另一份 ZIP")
+                binding = self._dataset_binding(manifest) or self._link_dataset(manifest)
+                result = {**manifest, **binding}
+            self.records.write(receipt["path"], {"request_sha256": receipt["request_sha256"], "id": result["id"]})
+            return result
+
+    @staticmethod
+    def _import_dataset_id(import_id):
+        return "dataset-" + hashlib.sha256(import_id.encode()).hexdigest()[:32]
+
+    def _run_import(self, archive, import_id):
         """Validate untrusted ZIP/NPZ in a separate bounded CPU process."""
-        import_id = identifier("import")
         if getattr(self.manager, "cluster_execution", None) is not None:
             from local_platform.cluster_execution.runner import RemoteWorkerRunner
             profile, handler, invocation = self.import_worker_request(import_id, include_preview=False)
@@ -1443,7 +1474,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             return self._import_archive(archive, import_id, lease)
 
     def _import_archive(self, archive, import_id, lease):
-        staging = self.root / "imports" / import_id
+        staging = self.root / "imports" / identifier("import")
         staging.parent.mkdir(exist_ok=True)
         environment = allowed_environment()
         environment["PYTHONPATH"] = str(ROOT) + os.pathsep + environment.get("PYTHONPATH", "")
@@ -1479,7 +1510,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 paths.append(write_episode(normalized, "candidate-" + format(index, "06d"), arrays, metadata))
             if not paths or len(splits) != 1:
                 raise HTTPException(422, "导入必须包含非空、同一划分的完整示范")
-            manifest = {"id": identifier("dataset"), "created_at": now(), "status": "READY", "task_id": original.get("task_id"),
+            manifest = {"id": self._import_dataset_id(import_id), "created_at": now(), "status": "READY", "task_id": original.get("task_id"),
                         "recipe_id": None, "generation_id": None, "target_episodes": len(paths), "split": next(iter(splits)),
                         "quality_origin": "imported_claim_structurally_validated", "format_verified": True,
                         "native_success_verified": False, "source_archive_sha256": archive_sha256}

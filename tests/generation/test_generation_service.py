@@ -665,7 +665,7 @@ def test_streamed_import_writes_every_chunk_in_order(setup, monkeypatch):
     service, client, _ = setup
     monkeypatch.setattr(generation_api, "UPLOAD_WRITE_BYTES", 7)
     received = []
-    monkeypatch.setattr(service, "import_archive", lambda path: received.append(path.read_bytes()) or {"id": "captured"})
+    monkeypatch.setattr(service, "import_archive", lambda path, key: received.append(path.read_bytes()) or {"id": "captured"})
     chunks = [bytes([index]) * (index + 1) for index in range(40)]
     response = client.post("/api/datasets/import", content=iter(chunks), headers={"Content-Type": "application/zip"})
     assert response.status_code == 201, response.text
@@ -726,3 +726,32 @@ def test_source_options_filter_page_cache_and_recheck_changed_manifests(setup, m
     write('b', 'other', 'DEV')
     assert client.get(path).json()['pages'] == 1
     assert len(reads) == 5
+
+
+def test_sync_import_replays_after_publication_and_across_concurrent_requests(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client)).json()["id"])
+    archive = service.download(job["dataset_id"]).read_bytes()
+    monkeypatch.setattr(module, "WORKER_SCRIPT", module.ROOT / "local_platform/generation/worker.py")
+    headers = {"Content-Type": "application/zip", "Prefer": "respond-async", "Idempotency-Key": "repeat-sync"}
+    write = service.records.write
+
+    def lost_receipt(path, value):
+        if Path(path).parent.name == "keys":
+            raise OSError("simulated interruption after publication")
+        return write(path, value)
+
+    with monkeypatch.context() as crash:
+        crash.setattr(service.records, "write", lost_receipt)
+        assert client.post("/api/datasets/import", content=archive, headers=headers).status_code == 422
+    ids = {item["id"] for item in service.list_datasets()["items"]} - {job["dataset_id"]}
+    assert len(ids) == 1
+    with ThreadPoolExecutor(2) as pool:
+        responses = list(pool.map(lambda _: client.post("/api/datasets/import", content=archive, headers=headers), range(2)))
+    assert [r.status_code for r in responses] == [201, 201]
+    assert {r.json()["id"] for r in responses} == ids
+    assert client.post("/api/datasets/import", content=archive + b"changed", headers=headers).status_code == 409
+    assert len(service.list_datasets()["items"]) == 2
