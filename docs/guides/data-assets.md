@@ -23,6 +23,8 @@ TAR 归档完整不代表已支持内部 Parquet 轨迹读回。
 `check-managed` 追加完整性检查，`managed-files/{path}` 读取经校验的托管文件。
 
 数据集 ZIP 可通过 `POST /api/datasets/import` 上传，Content-Type 为 application/zip。
+上传时可传 `Idempotency-Key`。同步工作站对同一键和相同 ZIP 返回首次发布的数据集 ID，
+即使上次上传的响应丢失也可以重读。同一键上传不同字节返回 HTTP 409。集群异步导入可以用原键查询同一导入回执。
 上传和展开上限均为 512 MiB，校验在受限子进程执行。导入只证明格式完整，
 不信任上传者的成功声明，不能因此授予原生合成或扩增能力。
 

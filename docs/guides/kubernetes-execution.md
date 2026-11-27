@@ -478,6 +478,10 @@ worker 访问存储与 TLS 回调服务，也允许编排器按当前 Pod 身份
 和 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --controller-role "$SIM_CONTROLLER_ROLE"`。
 将这两个角色各自的连接文件挂载到对应 Deployment。冻结、切换权威库和升级 schema 使用离线管理角色。
 
+从带训练入口的部署升级时，先让运行中的训练结束或取消，再从私有集群配置移除
+`training` 路由和 `cli.lerobot_train` handler，并更新邀请网关的工作台路由表。
+仍提供 LeRobot 格式下载的部署继续配置 `cli.dataset_export` 及其导出解释器。
+
 
 ## 副本缓存和观测
 
