@@ -15,7 +15,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve))
 const SHALLOW = new Set([
   'BenchmarkResourceBrowser', 'BenchmarkPreview', 'BenchmarkReferencePanel', 'BenchmarkAssetPicker',
   'AccessGate', 'BenchmarkContext', 'CaptureCenter', 'DataAssetCenter', 'DataImportPanel',
-  'DatasetDetail', 'DatasetOperations', 'ExecutionCapacityPanel', 'ExternalModelRegistry', 'GenerationBatchWorkbench',
+  'DatasetDetail', 'DatasetOperations', 'TrainingPanel', 'ExecutionCapacityPanel', 'ExternalModelRegistry', 'GenerationBatchWorkbench',
   'GenerationCapabilitiesPanel', 'GenerationCenter', 'GenerationTasksPanel', 'ModelCenter',
   'ModelVersionCatalog', 'NativeEvaluationsPanel', 'NativeModelBindings',
   'NativeValidationWorkbench', 'OfficialAcquisitionPanel', 'Pagination', 'PretrainedInstallPanel',

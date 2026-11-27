@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Pause, Play } from 'lucide-react'
 import { api } from '../../shared/api'
 import { DatasetOperations } from './DatasetOperations'
+import { TrainingPanel } from './TrainingPanel'
 import '../generation/generation.css'
 
 type Episode = {
@@ -247,6 +248,7 @@ export function DatasetDetail({
               </details>
             )}
             {!previewOnly && <DatasetOperations id={id} onDeleted={onDeleted} />}
+            {!previewOnly && <TrainingPanel key={id} datasetId={id} />}
           </>
         )}
       </div>

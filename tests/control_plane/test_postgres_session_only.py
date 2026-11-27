@@ -191,7 +191,14 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
     catalog = "/api/benchmark-resources/libero"
     package = f"/api/resource-packages/res_{'b' * 32}/versions/ver_{'c' * 32}/export"
     qualification = "/api/models/pretrained/pi05-libero/validate"
+    training_id = str(uuid4())
+    training_routes = [("POST", "/api/trainings"), ("GET", "/api/trainings"),
+                       ("GET", "/api/datasets/dataset-test/training-options"),
+                       ("GET", "/api/trainings/" + training_id),
+                       ("POST", "/api/trainings/" + training_id + "/cancel"),
+                       ("GET", "/api/trainings/" + training_id + "/files/checkpoint.pt")]
     denied = [
+        *training_routes,
         ("GET", "/"), ("HEAD", "/"), ("GET", "/assets/main.js"), ("HEAD", "/assets/main.css"),
         ("GET", "/favicon.ico"), ("GET", "/api/overview"), ("GET", "/api/v2/tasks/" + str(uuid4())),
         ("POST", "/api/runs"), ("POST", "/api/v2/tasks/" + str(uuid4()) + "/cancel"),
@@ -241,6 +248,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                 landing = await api.get("/api/auth/session", headers=normal | navigation)
                 assert landing.status_code == 303 and landing.headers["location"] == "/"
                 allowed = [
+                    *training_routes,
                     ("GET", "/"), ("GET", "/assets/main.js"), ("GET", "/api/resources"),
                     ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", f"{catalog}/task/{catalog_item}"),
                     ("GET", f"{catalog}/assets/{catalog_item}/bundle"),
@@ -261,6 +269,8 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                                      ("POST", "/api/models/pretrained/other/validate"),
                                      ("POST", "/api/native-models/libero/validate")):
                     assert (await api.request(method, path, headers=normal | {"origin": project["origin"]})).status_code == 403
+                for method, path in training_routes:
+                    assert (await api.request(method, other["origin"] + path, headers=normal | {"origin": other["origin"]})).status_code == 403
                 assert outbound == allowed
 
     asyncio.run(visit())
