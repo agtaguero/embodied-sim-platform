@@ -104,7 +104,14 @@ class ProtocolExecutionService:
 
     def _attempts(self, identifier, *, results=True, case_ids=None):
         columns = "execution_id,case_id,ordinal,run_id,status,created_at,started_at,finished_at,error,run_deleted"
-        if results:
+        if results and getattr(self.store.db, "dialect", None) == "postgresql":
+            columns += """,json_build_object('execution_status',result::json->'execution_status',
+                'success',result::json->'success','summary',result::json->'summary',
+                'case_id',result::json->'case_id','plan_sha256',result::json->'plan_sha256',
+                'episodes',json_build_array(json_build_object('outcome',result::json#>'{episodes,0,outcome}',
+                'success',result::json#>'{episodes,0,success}','steps',result::json#>'{episodes,0,steps}',
+                'termination',result::json#>'{episodes,0,termination}')))::text AS result"""
+        elif results:
             # Full results survive run deletion in SQLite. List/detail pages use
             # compact metrics and provenance; renders are read via run reports.
             columns += ",json_object('execution_status',json_extract(result,'$.execution_status')," \
@@ -142,7 +149,7 @@ class ProtocolExecutionService:
         # Read only the boolean success field; status/list responses never carry large result/media payloads.
         with self.store.lock:
             successes = self.store.db.execute("""SELECT COUNT(*) FROM protocol_case_attempts a WHERE execution_id=? AND status='succeeded'
-                AND json_extract(result,'$.episodes[0].success')=1 AND ordinal=(SELECT MAX(ordinal) FROM protocol_case_attempts b
+                AND CAST(json_extract(result,'$.episodes[0].success') AS TEXT)='1' AND ordinal=(SELECT MAX(ordinal) FROM protocol_case_attempts b
                 WHERE a.execution_id=b.execution_id AND a.case_id=b.case_id)""", (identifier,)).fetchone()[0]
         denominator = result["effective_case_denominator"]
         completed, finished = counts["succeeded"], sum(counts[key] for key in TERMINAL)

@@ -528,6 +528,8 @@ class Manager:
                 return run
             # Establish the cancellation barrier before stopping the process.
             run = self.store.update(run_id, status="cancelled", finished_at=now())
+            if run["status"] != "cancelled":
+                return run
             self.store.log(run_id, "用户请求取消，停止当前进程组并保留已有日志。", "warning")
             process = self.processes.get(run_id)
             policy_process = self.policy_processes.get(run_id)

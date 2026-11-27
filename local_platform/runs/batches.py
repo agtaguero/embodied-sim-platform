@@ -23,18 +23,19 @@ def install_routes(app, manager):
             if row is None:
                 raise HTTPException(404, "套件运行不存在")
             batch = json.loads(row[0])
-            # Project in SQLite before transferring JSON to Python: trajectories,
-            # provenance and frozen private bindings can be several MB per run.
-            # json_each keeps the frozen order and uses one lookup query per batch
-            # without hitting SQLite's bound-parameter limit for large suites.
-            rows = store.db.execute("""
-                SELECT json_remove(r.payload, '$.result', '$.execution_binding',
-                           '$._runtime_config', '$._command_prefix', '$._expected_versions', '$._policy_epoch') AS public_payload,
+            # Keep large trajectories and private bindings inside the database.
+            projection = """json_remove(r.payload, '$.result', '$.execution_binding',
+                           '$._runtime_config', '$._command_prefix', '$._expected_versions', '$._policy_epoch')"""
+            if getattr(store.db, "dialect", None) == "postgresql":
+                projection = """(r.payload::jsonb - ARRAY['result','execution_binding','_runtime_config',
+                                '_command_prefix','_expected_versions','_policy_epoch'])::text"""
+            rows = store.db.execute(f"""
+                SELECT {projection} AS public_payload,
                        CASE WHEN r.status = 'succeeded'
                             THEN json_extract(r.payload, '$.result.episodes') END AS episodes
                 FROM json_each(?) AS selected
                 JOIN runs AS r ON r.id = selected.value
-                ORDER BY selected.key
+                ORDER BY CAST(selected.key AS INTEGER)
             """, (json.dumps(batch["run_ids"]),)).fetchall()
             if len(rows) != len(batch["run_ids"]):
                 raise HTTPException(404, "运行不存在")
@@ -115,7 +116,7 @@ def install_routes(app, manager):
         # Validate serialization before beginning the transaction. No child can be
         # observed or executed unless the entire frozen batch is committed.
         payloads = [encode(run) for run in new_runs]
-        with store.lock, store.db:
+        with store.write_transaction():
             if idempotency_key:
                 previous = store.db.execute("SELECT id,request_sha256 FROM benchmark_batches WHERE idempotency_key=?", (idempotency_key,)).fetchone()
                 if previous:

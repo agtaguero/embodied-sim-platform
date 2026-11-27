@@ -622,3 +622,32 @@ def test_sink_failure_propagates_and_closes_read_transaction(saved, monkeypatch)
     assert caught.value is error
     with pytest.raises(sqlite3.ProgrammingError, match="closed"):
         connections[0].execute("SELECT 1")
+
+
+def test_postgres_history_projects_typed_metrics_and_counts(postgres_credentials, monkeypatch, request):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.migration.importer import activate
+    from local_platform.protocol_execution.api import mount_protocol_execution_api
+    from local_platform.protocol_plans.service import ProtocolPlanService
+
+    activate(postgres_credentials[0], empty=True)
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    history = request.getfixturevalue("saved")
+    record = history.create("pe-history")
+    history.attempt(record, index=0, success=False)
+    history.attempt(record, index=0, ordinal=2, success=True)
+    history.attempt(record, index=1, success=False)
+    service = ProtocolExecutionService(SimpleNamespace(store=history.store, directory=history.store.directory), ProtocolPlanService)
+    app = FastAPI()
+    mount_protocol_execution_api(app, service)
+    with TestClient(app) as client:
+        url = "/api/protocol-executions"
+        assert client.get(url).json()["items"][0]["progress"]["successes"] == 1
+        assert client.get(url + "/pe-history").json()["progress"]["successes"] == 1
+        cases = client.get(url + "/pe-history/cases")
+        assert cases.status_code == 200
+        assert len(cases.json()["items"][0]["attempts"]) == 2
+        latest = service._attempts("pe-history")[record["plan"]["cases"][0]["case_id"]][-1]["result"]
+        assert latest["success"] is True and latest["episodes"][0]["success"] is True
+        assert isinstance(latest["episodes"][0]["steps"], int) and "provenance" not in latest

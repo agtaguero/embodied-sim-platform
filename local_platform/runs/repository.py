@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import contextmanager
 from pathlib import Path
 import shutil
 import threading
@@ -182,27 +183,34 @@ class Store:
     def _request_digest(spec):
         return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
 
+    @contextmanager
+    def write_transaction(self):
+        with self.lock, self.db:
+            # PostgreSQL acquires the domain writer lock on entry. SQLite needs
+            # an explicit reservation before the first read of a keyed request or run.
+            if not self.db.in_transaction:
+                self.db.execute("BEGIN IMMEDIATE")
+            yield
+
     def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None, *,
                submission_origin="run") -> tuple[dict, bool]:
-        with self.lock:
+        with self.write_transaction():
             existing = self.idempotent_run(key, spec, submission_origin=submission_origin)
             if existing is not None:
                 return existing, False
             run = self.new_run(spec, config, binding, submission_origin=submission_origin)
-            with self.db:
-                self.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], run["created_at"], encode(run)))
-                if key:
-                    self.db.execute("INSERT INTO idempotency VALUES(?,?,?)", (key, self._request_digest(spec), run["id"]))
+            self.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], run["created_at"], encode(run)))
+            if key:
+                self.db.execute("INSERT INTO idempotency VALUES(?,?,?)", (key, self._request_digest(spec), run["id"]))
             return self.public(run), True
 
     def update(self, run_id: str, **changes) -> dict:
-        with self.lock:
+        with self.write_transaction():
             run = self.get(run_id, private=True)
             if run["status"] in TERMINAL:
                 return self.public(run)
             run.update(changes)
-            with self.db:
-                self.db.execute("UPDATE runs SET status=?,payload=? WHERE id=?", (run["status"], encode(run), run_id))
+            self.db.execute("UPDATE runs SET status=?,payload=? WHERE id=?", (run["status"], encode(run), run_id))
             return self.public(run)
 
     def log(self, run_id: str, message: str, level="info"):
