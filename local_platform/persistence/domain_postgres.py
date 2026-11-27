@@ -46,6 +46,7 @@ class DomainConnection:
         if domain not in DOMAIN_FILES:
             raise ValueError("Unregistered PostgreSQL domain")
         self.domain = domain
+        self.credential = credential
         self.readonly = readonly
         self.connection = connect(credential, row_factory=domain_rows, controller_term=controller_term)
         self._contexts = []

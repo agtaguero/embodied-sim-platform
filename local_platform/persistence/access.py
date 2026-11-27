@@ -12,6 +12,8 @@ from .domain import DOMAIN_FILES
 
 def grant_api_role(credential, role):
     privileges = (
+        "SELECT,INSERT,DELETE ON comparison_reports,comparison_report_chunks",
+        "UPDATE(metadata,storage_bytes) ON comparison_reports",
         "EXECUTE ON FUNCTION storage_admission_open()",
         "INSERT(key_sha256, request_sha256, model_id, qualification_round) ON sim_models.qualification_requests",
         "SELECT,INSERT(request_id,task_id,archive_sha256) ON dataset_import_requests",

@@ -122,8 +122,7 @@ capture；这些单阶段 handler 便于同镜像调用，不产生完整模型�
 VLA 登记为 `REJECTED`，RoboTwin 和 RoboCasa 登记为 `BLOCKED`。运维可按登记的发布 attempt
 查询编排器日志，检查对应副本的缓存目录和索引。
 
-使用拆分部署时，先迁移项目数据库到 schema 23，再用现有授权命令更新 API 角色对
-`sim_models.qualification_requests` 的权限。
+拆分部署使用业务 schema 24，其中包含模型资格登记和共享比较报告。升级顺序见本页“副本缓存和观测”前的数据库迁移说明。
 
 ## 独立 API 与编排器
 
@@ -471,7 +470,10 @@ worker 使用 `https://<release>-callbacks.<namespace>.svc/internal/v1` 回调�
 worker 的工作负载标签需含本 release 的 `app.kubernetes.io/instance`。策略允许
 worker 访问存储与 TLS 回调服务，也允许编排器按当前 Pod 身份访问内部采集端口。
 
-数据库迁移由离线管理角色执行。预先创建两个独立的应用登录角色，分别执行
+升级 API 和编排器前，由离线管理角色执行
+`python -m local_platform.persistence.postgres --scope business --credential-file "$SIM_MIGRATION_DSN"`，
+将项目数据库升级到 schema 24。邀请目录使用独立凭据和 identity schema 26。
+为两个独立的应用登录角色分别重新执行
 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --api-role "$SIM_API_ROLE"`
 和 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --controller-role "$SIM_CONTROLLER_ROLE"`。
 将这两个角色各自的连接文件挂载到对应 Deployment。冻结、切换权威库和升级 schema 使用离线管理角色。

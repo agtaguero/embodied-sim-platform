@@ -164,14 +164,21 @@ class _NodeReader:
 
 
 class ComparisonReportStore:
-    def __init__(self, core, directory, limits=None):
+    def __init__(self, core, directory, limits=None, *, shared=None):
         self.core, self.directory = core, Path(directory).absolute()
+        self.shared = shared
+        self.legacy_directory = self.directory
         self.limits = ComparisonReportLimits(**limits) if isinstance(limits, dict) else limits or ComparisonReportLimits()
         if any(type(value) is not int or value <= 0 for value in vars(self.limits).values()):
             raise ValueError("报告配额必须是正整数")
         self.directory.mkdir(parents=True, exist_ok=True)
         if self.directory.is_symlink() or not self.directory.is_dir():
             raise ValueError("报告缓存目录无效")
+        if self.shared is not None:
+            self.directory = self.directory / ".replica"
+            self.directory.mkdir(mode=0o700, exist_ok=True)
+            if self.directory.is_symlink() or not self.directory.is_dir():
+                raise ValueError("报告副本缓存目录无效")
         self._verified = OrderedDict()
 
     @contextmanager
@@ -222,18 +229,19 @@ class ComparisonReportStore:
 
     def _remove(self, path):
         # A matching directory name is not enough to claim unrelated contents.
-        if not self._owned_directory(path, allow_empty=path.name.startswith(".staging-")):
+        if not self._owned_directory(path, allow_empty=path.name.startswith((".staging-", ".fetch-"))):
             return False
         shutil.rmtree(path)
         self._verified.pop(path.name, None)
         return True
 
-    def _entries(self):
+    def _entries(self, *, clean_staging=True):
         entries = []
         for path in self.directory.iterdir():
             if path.is_symlink():
                 continue
-            if re.fullmatch(r"\.staging-[a-z0-9_]{8}", path.name) and path.is_dir():
+            if (self.shared is not None and re.fullmatch(r"\.fetch-[a-z0-9_]{8}", path.name)
+                    or clean_staging and re.fullmatch(r"\.staging-[a-z0-9_]{8}", path.name)):
                 self._remove(path)
             elif _ID.fullmatch(path.name) and self._owned_directory(path):
                 try:
@@ -242,6 +250,13 @@ class ComparisonReportStore:
                 except HTTPException:
                     self._remove(path)
         return sorted(entries)
+
+    def _make_room(self, entries, size):
+        while entries and (len(entries) >= self.limits.max_reports
+                or sum(entry[2] for entry in entries) + size > self.limits.max_cache_bytes):
+            _, path, __ = entries.pop(0)
+            if not self._remove(path):
+                raise HTTPException(409, "报告目录出现未知内容，未执行淘汰")
 
     def create(self, execution_ids):
         """Consume exactly one core snapshot and atomically publish its files."""
@@ -315,6 +330,8 @@ class ComparisonReportStore:
                 break
             meta["storage_bytes"] = size
         self._check_size(size)
+        if len(data) > _META_LIMIT:
+            raise HTTPException(413, "报告元数据过大")
         if size > self.limits.max_cache_bytes:
             raise HTTPException(507, "报告超过缓存总容量")
         with (staging / "metadata.json").open("xb") as file:
@@ -324,15 +341,13 @@ class ComparisonReportStore:
         for path in staging.iterdir():
             path.chmod(0o400)
         self._sync_directory(staging)
+        if self.shared is not None:
+            return self.shared.publish(report_id, staging, self.limits)
         with self._publication_lock(exclusive=True):
             if destination.exists():
                 with self._open_unlocked(report_id) as (existing, _, __):
                     return existing["snapshot"]
-            while entries and (len(entries) >= self.limits.max_reports
-                    or sum(entry[2] for entry in entries) + size > self.limits.max_cache_bytes):
-                _, path, __ = entries.pop(0)
-                if not self._remove(path):
-                    raise HTTPException(409, "报告目录出现未知内容，未执行淘汰")
+            self._make_room(entries, size)
             os.rename(staging, destination)
             self._sync_directory(self.directory)
         return snapshot
@@ -419,17 +434,71 @@ class ComparisonReportStore:
 
     @contextmanager
     def _open(self, report_id):
+        if not isinstance(report_id, str) or not _ID.fullmatch(report_id):
+            raise HTTPException(422, "报告 ID 无效")
+        if self.shared is not None:
+            expected = self.shared.identity(report_id)
+            destination = self.directory / report_id
+            with self._publication_lock():
+                if (expected and self._verified.get(report_id, (None,))[0] == expected
+                        and destination.is_dir()):
+                    with self._open_unlocked(report_id, expected=expected) as opened:
+                        yield opened
+                    return
+            with self._publication_lock(exclusive=True):
+                self._restore_shared(report_id, destination)
+                with self._open_unlocked(report_id) as opened:
+                    yield opened
+            return
         with self._publication_lock():
             with self._open_unlocked(report_id) as opened:
                 yield opened
 
+    def _restore_shared(self, report_id, destination):
+        expected = self.shared.identity(report_id)
+        if expected is None:
+            # Adopt still-valid snapshots from the pre-upgrade directory, including
+            # retained migration files, only after verifying the complete snapshot.
+            legacy = self.legacy_directory / report_id
+            files = getattr(getattr(self.core, "manager", None), "domain_files", None)
+            if files is not None and not legacy.exists():
+                files.hydrate(legacy, tree=True, max_bytes=self.limits.max_report_bytes)
+            with self._open_unlocked(report_id, path=legacy) as (meta, _, __):
+                self._check_size(meta["storage_bytes"])
+                if meta["storage_bytes"] > self.limits.max_cache_bytes:
+                    raise HTTPException(507, "报告超过缓存总容量")
+                self.shared.publish(report_id, legacy, self.limits, adopt=True)
+            # The complete verified copy is now held by the shared store.
+            self._remove(legacy)
+            expected = self.shared.identity(report_id)
+        entries = self._entries(clean_staging=False)
+        if expected and destination.exists() and self._verified.get(report_id, (None,))[0] == expected:
+            return
+        staging = Path(tempfile.mkdtemp(prefix=".fetch-", dir=self.directory))
+        try:
+            limit = min(self.limits.max_report_bytes, self.limits.max_cache_bytes)
+            size, checksum = self.shared.restore(report_id, staging, limit)
+            with self._open_unlocked(report_id, path=staging, expected=checksum):
+                pass
+            if destination.exists() and not self._remove(destination):
+                raise HTTPException(409, "报告缓存目录无效")
+            self._make_room([entry for entry in entries if entry[1] != destination], size)
+            os.rename(staging, destination)
+        except OSError as exc:
+            if exc.errno in {errno.ENOSPC, errno.EDQUOT}:
+                raise HTTPException(507, "报告缓存空间不足") from exc
+            raise
+        finally:
+            if staging.exists():
+                self._remove(staging)
+
     @contextmanager
-    def _open_unlocked(self, report_id):
+    def _open_unlocked(self, report_id, *, path=None, expected=None):
         if not isinstance(report_id, str) or not _ID.fullmatch(report_id):
             raise HTTPException(422, "报告 ID 无效")
         files, directory = [], None
         try:
-            directory = os.open(self.directory / report_id, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            directory = os.open(path or self.directory / report_id, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
 
             def open_file(name):
                 fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
@@ -446,7 +515,7 @@ class ComparisonReportStore:
                 raise ValueError("报告元数据过大")
             meta = json.loads(raw_metadata)
             checksum = meta.pop("sha256")
-            if _digest(_json(meta)) != checksum:
+            if _digest(_json(meta)) != checksum or expected is not None and expected != checksum:
                 raise ValueError("报告元数据摘要不匹配")
             snapshot = meta["snapshot"]
             if (snapshot["id"] != report_id or snapshot["sha256"] != report_id[4:]
@@ -457,6 +526,8 @@ class ComparisonReportStore:
                 raise HTTPException(410, "报告已过期，请重新生成")
             index, report = open_file("index.sqlite3"), open_file("report.json")
             signature = tuple(_fingerprint(file) for file in files)
+            if meta["storage_bytes"] != sum(os.fstat(file.fileno()).st_size for file in files):
+                raise ValueError("报告文件总大小与登记信息不一致")
             # Same-tick writes can preserve every stat field, even after file
             # permissions are restored. Verify bytes on every read; only reuse
             # the canonical export check for these exact verified contents.

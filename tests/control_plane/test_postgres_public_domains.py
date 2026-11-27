@@ -21,11 +21,13 @@ from local_platform.app.split_api import create_api
 from local_platform.migration.importer import activate
 from tests.control_plane import test_postgres_artifacts as storage
 from tests.control_plane import test_postgres_split as split
+from tests.evaluation import test_evaluation_comparison as comparison
 from tests.evaluation.test_protocol_plans import selection
 
 objects = storage.objects
 api_db = split.api_db
 base_rig = split.base_rig
+historical_ledger = comparison.saved
 
 
 @pytest.fixture
@@ -183,6 +185,28 @@ def live_replica(directory, headers):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
+
+
+def test_report_download_after_publishing_api_process_exits(public_environment, postgres_credentials,
+                                                           tmp_path, monkeypatch, request):
+    with monkeypatch.context() as seed:
+        seed.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(postgres_credentials[0]))
+        ledger = request.getfixturevalue("historical_ledger")
+        for name in ("left", "right"):
+            record = ledger.create(name)
+            ledger.attempt(record, 0)
+            ledger.attempt(record, 1, success=False)
+    with live_replica(tmp_path / "publisher", public_environment) as publisher:
+        response = publisher.post("/api/protocol-comparisons", json={"execution_ids": ["left", "right"]})
+        assert response.status_code == 200, response.text
+        snapshot = response.json()
+        export = publisher.get(snapshot["download_url"])
+        assert export.status_code == 200
+    with live_replica(tmp_path / "replacement", public_environment) as reader:
+        detail = "/api/protocol-comparisons/" + snapshot["id"]
+        assert reader.get(detail).json() == snapshot
+        assert len(reader.get(detail + "/executions/left/cases").json()["items"]) == 2
+        assert reader.get(snapshot["download_url"]).content == export.content
 
 
 def test_public_process_restart_keeps_http_receipts_and_resource_bytes(public_environment, tmp_path):

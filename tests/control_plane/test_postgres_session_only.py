@@ -66,8 +66,12 @@ def test_upgrade_binding_audit_and_gateway_rollback(empty_postgres_target, tmp_p
     limited = tmp_path / "gateway-db"
     limited.write_text(make_conninfo(owner.read_text(), options="-c role=" + legacy_role))
     limited.chmod(0o600)
-    assert postgres.migrate(owner) == 23
-    activate(owner, empty=True)
+    # Upgrade an actual shared v23 catalog, before the identity and business schemas diverged.
+    with monkeypatch.context() as legacy:
+        baseline = postgres._versions()[:postgres.IDENTITY_BASE_VERSION]
+        legacy.setattr(postgres, "_versions", lambda scope: baseline)
+        assert postgres.migrate(owner) == 23
+        activate(owner, empty=True)
     with postgres.connect(owner) as db:
         db.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(legacy_role)))
         try:

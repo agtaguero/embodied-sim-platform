@@ -211,8 +211,12 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     from local_platform.evaluation.comparison.service import EvaluationComparisonService
     from local_platform.evaluation.comparison.reports import ComparisonReportStore
     from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
+    report_cache = None
+    if getattr(manager.store.db, "dialect", None) == "postgresql":
+        from local_platform.evaluation.comparison.shared_reports import SharedReportCache
+        report_cache = SharedReportCache(manager.store.db.credential)
     evaluation_comparison = ComparisonReportStore(EvaluationComparisonService(manager.store, manager),
-                                                 manager.directory / "comparison-reports")
+                                                 manager.directory / "comparison-reports", shared=report_cache)
 
     if cluster_execution is not None:
         cluster_execution.external_models.attach_registry(model_registry)
