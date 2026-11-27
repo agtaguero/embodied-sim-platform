@@ -625,10 +625,12 @@ def test_sink_failure_propagates_and_closes_read_transaction(saved, monkeypatch)
 
 
 def test_postgres_history_projects_typed_metrics_and_counts(postgres_credentials, monkeypatch, request):
+    from threading import RLock
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from local_platform.migration.importer import activate
     from local_platform.protocol_execution.api import mount_protocol_execution_api
+    from local_platform.protocol_execution.history_controllers import live_controllers
     from local_platform.protocol_plans.service import ProtocolPlanService
 
     activate(postgres_credentials[0], empty=True)
@@ -638,7 +640,10 @@ def test_postgres_history_projects_typed_metrics_and_counts(postgres_credentials
     history.attempt(record, index=0, success=False)
     history.attempt(record, index=0, ordinal=2, success=True)
     history.attempt(record, index=1, success=False)
-    service = ProtocolExecutionService(SimpleNamespace(store=history.store, directory=history.store.directory), ProtocolPlanService)
+    manager = SimpleNamespace(store=history.store, directory=history.store.directory, proc_lock=RLock())
+    service = ProtocolExecutionService(manager, ProtocolPlanService)
+    controller, _ = history.store.create({"protocol_execution_id": "pe-history", "protocol_task_controller": True}, {}, None)
+    assert [run["id"] for run in live_controllers(service, "pe-history")] == [controller["id"]]
     app = FastAPI()
     mount_protocol_execution_api(app, service)
     with TestClient(app) as client:

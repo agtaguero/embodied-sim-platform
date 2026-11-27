@@ -83,7 +83,7 @@ def live_controllers(service, execution_id):
     with service.manager.proc_lock, service.store.lock:
         rows = service.store.db.execute(
             "SELECT payload FROM runs WHERE json_extract(payload,'$.protocol_execution_id')=? "
-            "AND json_extract(payload,'$.protocol_task_controller')=1", (execution_id,)).fetchall()
+            "AND CAST(json_extract(payload,'$.protocol_task_controller') AS TEXT)='1'", (execution_id,)).fetchall()
         owned = _owned_controllers(service)
     return [run for row in rows if (run := json.loads(row[0]))["status"] not in TERMINAL or run["id"] in owned]
 
