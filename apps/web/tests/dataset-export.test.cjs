@@ -221,3 +221,121 @@ test('failed official verification leaves no download and offers retry',async()=
   exportButton(h).props.onClick();await h.flush()
   assert.equal(h.requests.length,3);h.unmount()
 })
+
+const freshId = 'export-' + 'b'.repeat(32)
+const receiptA = {id:priorId, size:4, format:'robomimic_hdf5'}
+const receiptB = {...receiptA, id:freshId}
+const prepareButton = h => nodes(h.tree).find(node => node?.type === 'button' && text(node).startsWith('准备下载'))
+const hdfResponse = bytes => new Response(bytes, {headers:{
+  'Content-Type':'application/x-hdf5', 'Content-Length':'4',
+  'Content-Disposition':'attachment; filename="same-dataset.hdf5"',
+}})
+const begin = async h => {prepareButton(h).props.onClick(); await h.flush()}
+
+test('replacing or clearing a receipt immediately removes its saved blob and browser handoff', async () => {
+  for (const receipt of [receiptB, null, {...receiptA,size:5}, {...receiptA,format:'lerobot_v3'}]) {
+    const h = harness('TrainingExportDownload.tsx', {receipt:receiptA})
+    await begin(h)
+    h.requests[0].resolve(hdfResponse('AAAA'))
+    await waitForBlob(h)
+    const link = blobLink(h)
+    link.props.onClick(); await h.flush()
+    assert.match(text(h.tree), /下载已交给浏览器/)
+    h.update({receipt})
+    assert.equal(blobLink(h), undefined)
+    assert.doesNotMatch(text(h.tree), /下载已交给浏览器|已收到/)
+    assert.doesNotMatch(text(h.tree), new RegExp(createHash('sha256').update('AAAA').digest('hex')))
+    await assert.rejects(fetch(link.props.href))
+    h.unmount()
+  }
+})
+
+test('A resolving after B cannot replace B bytes even when filenames are identical', async () => {
+  const h = harness('TrainingExportDownload.tsx', {receipt:receiptA})
+  await begin(h)
+  const a = h.requests[0]
+  h.update({receipt:receiptB})
+  assert.equal(a.init.signal.aborted, true)
+  assert.equal(prepareButton(h).props.disabled, false)
+  await begin(h)
+  h.requests[1].resolve(hdfResponse('BBBB'))
+  await waitForBlob(h)
+  const saved = blobLink(h).props.href
+  a.resolve(hdfResponse('AAAA'))
+  await h.flush()
+  assert.equal(blobLink(h).props.href, saved)
+  assert.equal(blobLink(h).props.download, 'same-dataset.hdf5')
+  assert.equal(await (await fetch(saved)).text(), 'BBBB')
+  assert.match(text(h.tree), new RegExp(createHash('sha256').update('BBBB').digest('hex')))
+  assert.doesNotMatch(text(h.tree), new RegExp(createHash('sha256').update('AAAA').digest('hex')))
+  h.unmount()
+})
+
+test('a cancelled A body finishing cannot release B request lock or overwrite B status', async () => {
+  const h = harness('TrainingExportDownload.tsx', {receipt:receiptA})
+  await begin(h)
+  let body
+  h.requests[0].resolve(hdfResponse(new ReadableStream({start(controller) {body = controller}})))
+  await h.flush()
+  h.update({receipt:receiptB})
+  await begin(h)
+  body.enqueue(new TextEncoder().encode('AAAA')); body.close()
+  await wait(10); await h.flush()
+  assert.equal(blobLink(h), undefined)
+  assert.equal(prepareButton(h).props.disabled, true)
+  assert.match(text(h.tree), /正在读取并核对/)
+  // Exercise a duplicate click before React can disable the button too.
+  prepareButton(h).props.onClick(); await h.flush()
+  assert.equal(h.requests.length, 2)
+  h.requests[1].resolve(hdfResponse('BBBB'))
+  await waitForBlob(h)
+  assert.equal(await (await fetch(blobLink(h).props.href)).text(), 'BBBB')
+  h.unmount()
+})
+
+test('receipt replacement clears errors and ignores late failure from an aborted request', async () => {
+  const h = harness('TrainingExportDownload.tsx', {receipt:receiptA})
+  await begin(h)
+  h.requests[0].reject(new Error('old failure')); await h.flush()
+  assert.match(text(h.tree), /old failure/)
+  await begin(h)
+  h.update({receipt:receiptB})
+  h.requests[1].reject(new Error('late old failure')); await h.flush()
+  assert.doesNotMatch(text(h.tree), /old failure/)
+  assert.equal(prepareButton(h).props.disabled, false)
+  await begin(h)
+  h.unmount()
+  assert.equal(h.requests[2].init.signal.aborted, true)
+  h.requests[2].resolve(hdfResponse('BBBB')); await h.flush()
+  assert.equal(blobLink(h), undefined)
+})
+
+test('small generated exports retain their own streaming action after header validation failures', async () => {
+  for (const [response, error] of [
+    [new Response('AAAA', {headers:{'Content-Type':'application/x-hdf5','Content-Length':'16777217'}}), /请使用浏览器流式下载/],
+    [new Response('AAAA', {headers:{'Content-Type':'application/x-hdf5','Content-Length':'5'}}), /大小与服务回执不一致/],
+    [new Response('AAAA', {headers:{'Content-Type':'text/html','Content-Length':'4'}}), /未返回预期的 ZIP 或 HDF5/],
+  ]) {
+    const h = harness('TrainingExportDownload.tsx', {receipt:receiptA})
+    await begin(h)
+    h.requests[0].resolve(response); await h.flush()
+    assert.match(text(h.tree), error)
+    assert.equal(blobLink(h), undefined)
+    const link = nodes(h.tree).find(node => node?.type === 'a' && text(node) === '流式下载刚生成的文件')
+    assert.equal(link.props.href, exportPath)
+    assert.ok(link.props.download)
+    link.props.onClick(); await h.flush()
+    assert.match(text(h.tree), /下载已交给浏览器/)
+    h.unmount()
+  }
+})
+
+test('large generated exports use a streaming link without buffering a request', async () => {
+  const h = harness('TrainingExportDownload.tsx', {receipt:{...receiptA,size:16777217}})
+  assert.equal(prepareButton(h), undefined)
+  const link = nodes(h.tree).find(node => node?.type === 'a')
+  assert.equal(link.props.href, exportPath)
+  assert.ok(link.props.download)
+  assert.equal(h.requests.length, 0)
+  h.unmount()
+})

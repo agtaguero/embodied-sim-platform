@@ -49,14 +49,30 @@ type Prepared = { id: string; url: string; filename: string; bytes: number; sha2
 export default function TrainingExportDownload({ receipt }: { receipt: TrainingExportReceipt | null }) {
   const input = useRef<HTMLInputElement>(null)
   const request = useRef<AbortController | null>(null)
+  const receiptKey = JSON.stringify([receipt?.id, receipt?.size, receipt?.format])
+  const [scope, setScope] = useState(receiptKey)
   const [previous, setPrevious] = useState('')
   const [prepared, setPrepared] = useState<Prepared | null>(null)
-  const [reading, setReading] = useState(false)
+  const [pending, setReading] = useState(false)
   const [error, setError] = useState('')
   const [handedOff, setHandedOff] = useState(false)
   const previousId = previous.trim()
+  // A new receipt must never render a previous receipt's save link, even before
+  // the effect has cancelled its request and released its object URL.
+  const current = scope === receiptKey
+  const reading = current && pending
 
-  useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => {
+    setScope(receiptKey)
+    setPrepared(null)
+    setReading(false)
+    setError('')
+    setHandedOff(false)
+    return () => {
+      request.current?.abort()
+      request.current = null
+    }
+  }, [receiptKey])
   useEffect(
     () => () => {
       if (prepared) URL.revokeObjectURL(prepared.url)
@@ -86,6 +102,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
         cache: 'no-store',
         signal: controller.signal,
       })
+      if (controller.signal.aborted) return
       const mime = response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase()
       if (!response.ok && mime === 'application/json') await readJsonResponse(response)
       if (response.status !== 200) throw new Error(`读取导出失败（HTTP ${response.status}）`)
@@ -112,7 +129,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '无法读取导出文件')
     } finally {
       void response?.body?.cancel().catch(() => {})
-      request.current = null
+      if (request.current === controller) request.current = null
       if (!controller.signal.aborted) setReading(false)
     }
   }
@@ -139,9 +156,8 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
               >
                 {receipt.format === 'lerobot_v3' ? '准备下载 LeRobot v3 ZIP' : '准备下载 HDF5'}
               </button>
-            ) : (
-              !reading && stream(receipt.id, '流式下载刚生成的文件')
-            )}
+            ) : null}
+            {!reading && stream(receipt.id, '流式下载刚生成的文件')}
           </div>
         </>
       )}
@@ -170,13 +186,16 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
           {!reading && exportId.test(previousId) && stream(previousId, '流式下载已有文件')}
         </div>
       </form>
+      {!reading && (receipt || exportId.test(previousId)) && (
+        <p>流式下载由浏览器直接接收，页面不校验其大小或 SHA-256。</p>
+      )}
       {reading && <p role="status">正在读取并核对导出文件…</p>}
-      {error && (
+      {current && error && (
         <p role="alert" className="generation-error">
           {error}
         </p>
       )}
-      {prepared && (
+      {current && prepared && (
         <div>
           <p role="status">
             已收到 {prepared.bytes.toLocaleString('zh-CN')} 字节 · <code>{prepared.id}</code>
@@ -196,7 +215,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
           </a>
         </div>
       )}
-      {handedOff && <p role="status">下载已交给浏览器，请在下载记录中查看。</p>}
+      {current && handedOff && <p role="status">下载已交给浏览器，请在下载记录中查看。</p>}
     </>
   )
 }
