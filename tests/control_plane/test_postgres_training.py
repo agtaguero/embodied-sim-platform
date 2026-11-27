@@ -44,7 +44,8 @@ def training_api(postgres_credentials, api_db, base_rig, objects, tmp_path, monk
         def source(self, dataset_id, export_id):
             if dataset_id != fixed["dataset_id"] or export_id != fixed["export_id"]:
                 raise ValueError("wrong export")
-            return archive, {"observation_keys": ["observation.joints"], "action_keys": ["action"]}, fixed
+            return archive, {"observation_keys": ["observation.joints"], "action_keys": ["action"],
+                             "report": {"features": {"observation.joints": {"shape": [2]}}}}, fixed
         monkeypatch.setattr(TrainingService, "source", source)
         app = FastAPI()
         mount_training_api(app, generation)
@@ -96,3 +97,23 @@ def test_training_download_cannot_read_another_scope(training_api):
     store.task_detail = unrelated
     assert api.get('/api/trainings/' + identifier).status_code == 404
     assert api.get('/api/trainings/' + identifier + '/files/checkpoint.pt').status_code == 404
+
+
+def test_width_limit_is_enforced_before_ledger_admission(training_api, monkeypatch):
+    api, store, _, fixed = training_api
+    original = TrainingService.source
+    keys = ["observation.a", "observation.b", "observation.c"]
+    def wide(self, dataset_id, export_id):
+        archive, source, identity = original(self, dataset_id, export_id)
+        return archive, {**source, "observation_keys": keys,
+                         "report": {"features": {key: {"shape": [256]} for key in keys}}}, identity
+    monkeypatch.setattr(TrainingService, "source", wide)
+    body = {"dataset_id": "dataset-test", "export_id": fixed["export_id"], "observation_keys": keys[:2]}
+    accepted = api.post("/api/trainings", headers={"Idempotency-Key": "width-512"}, json=body)
+    assert accepted.status_code == 202, accepted.text
+    rejected = api.post("/api/trainings", headers={"Idempotency-Key": "width-768"},
+                        json={**body, "observation_keys": keys})
+    assert rejected.status_code == 422 and "512" in rejected.text
+    assert len(api.get("/api/trainings?dataset_id=dataset-test").json()["items"]) == 1
+    with store.unit_of_work(read_only=True):
+        assert store.db.execute("SELECT count(*) FROM tasks").fetchone()[0] == 1

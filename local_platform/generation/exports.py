@@ -457,7 +457,8 @@ class DatasetExportMixin:
                     self.records.write(exports / (export_id + ".json"), result)
                 return result
 
-    def training_export(self, export_id):
+    def training_export_metadata(self, export_id):
+        """Resolve the small export index without materializing its dataset bytes."""
         if not export_id.startswith("export-") or len(export_id) != 39 or any(char not in "0123456789abcdef" for char in export_id[7:]):
             raise HTTPException(404, "导出不存在")
         exports = self.root / "exports"
@@ -471,6 +472,11 @@ class DatasetExportMixin:
             metadata = read_json(index)
         extension = ".zip" if metadata["format"] == "lerobot_v3" else ".hdf5"
         path = safe_path(exports, export_id + extension)
+        return path, metadata
+
+    def training_export(self, export_id):
+        path, metadata = self.training_export_metadata(export_id)
+        files = getattr(self, "domain_files", None)
         if files is not None and not files.hydrate(path) or not path.is_file():
             raise HTTPException(404, "导出不存在")
         return path, metadata

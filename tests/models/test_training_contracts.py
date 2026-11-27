@@ -93,20 +93,16 @@ def test_training_result_only_exposes_named_published_files(monkeypatch):
             "requirements": {}, "image_digest": "image", "profile_sha256": "profile"}
     rows = [{"path": name, "sha256": "sha-" + name, "size_bytes": 4, "version_id": "version-" + name}
             for name in ["model/checkpoint.pt", "model/report.json", "worker.log", "response.json"]]
-    calls = []
-    def resolve(project, ref, *, candidate):
-        calls.append((project, ref, candidate))
-        return {"files": rows}
-    runner = SimpleNamespace(executor=SimpleNamespace(artifacts=SimpleNamespace(resolve=resolve)))
-    verified = SimpleNamespace(attempt={"result": {"artifact_ref": "fixed-ref"}}, json=lambda *_: {"steps": 1})
+    runner = SimpleNamespace()
+    verified = SimpleNamespace(attempt={"result": {"artifact_ref": "fixed-ref"}},
+                               manifest={"files": rows}, json=lambda *_: {"steps": 1})
     service = TrainingService(None)
     detail = {"task_id": "id", "status": "SUCCEEDED", "current_attempt_id": "attempt"}
     monkeypatch.setattr(service, "_task", lambda _: (runner, detail, spec))
     monkeypatch.setattr(service, "_result", lambda *_, **kw: nullcontext(verified))
     result = service.get("id")
     assert {row["name"] for row in result["files"]} == {"checkpoint.pt", "report.json", "worker.log"}
-    assert result["report"] == {"steps": 1} and calls == [("default", "fixed-ref", None)]
+    assert result["report"] == {"steps": 1} and result["artifact_ref"] == "fixed-ref"
     detail.update(status="FAILED", failure_diagnostic={"artifact_ref": "fixed-ref"})
     result = service.get("id")
     assert "report" not in result and [row["name"] for row in result["files"]] == ["worker.log"]
-    assert calls[-1] == ("default", "fixed-ref", "attempt")

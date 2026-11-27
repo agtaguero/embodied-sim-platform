@@ -11,8 +11,9 @@ from local_platform.cluster_execution.artifact_store.repository import artifact_
 from local_platform.cluster_execution.models import document_digest
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
 from local_platform.persistence.business_queue import BusinessQueue, admission_errors, public_submission
-from .archive import inventory
+from .archive import MAX_ARCHIVE_BYTES, MAX_OBSERVATION_WIDTH, inventory
 from .contracts import HANDLER, SCOPE, TrainingRequest
+from .results import PublishedTrainingResult
 
 FILES = {"checkpoint.pt", "report.json", "worker.log"}
 
@@ -29,26 +30,33 @@ class TrainingService:
         return RemoteWorkerRunner(cluster)
 
     def source(self, dataset_id, export_id):
-        archive, metadata = self.generation.training_export(export_id)
+        archive, metadata = self.generation.training_export_metadata(export_id)
         if metadata["dataset_id"] != dataset_id or metadata["format"] != "lerobot_v3":
             raise HTTPException(422, "请选择当前数据集已验证的 LeRobot v3 导出编号")
-        info = inventory(archive)
-        if info["report"]["dataset_sha256"] != metadata["dataset_sha256"]:
-            raise ValueError("导出来源与数据集版本不一致")
+        if type(metadata.get("size_bytes")) is not int or not 0 < metadata["size_bytes"] <= MAX_ARCHIVE_BYTES:
+            raise ValueError("最小训练 ZIP 必须不超过 128 MiB")
         files = self.generation.domain_files
         rows = files.lookup(files.name(archive)) if files is not None else []
         if len(rows) != 1:
             raise HTTPException(409, "训练导出尚未绑定可恢复的确切对象版本")
         row = rows[0]
         fixed = {"dataset_id": dataset_id, "dataset_sha256": metadata["dataset_sha256"],
-                 "export_id": export_id, **file_identity(archive),
+                 "export_id": export_id, "sha256": row["sha256"], "size_bytes": row["size_bytes"],
                  "artifact_ref": artifact_ref("default", row["artifact_id"], row["revision"]),
                  "artifact_path": row["file_path"]}
         revision = files.store.resolve("default", fixed["artifact_ref"])
-        entry = next(item for item in revision["files"] if item["path"] == row["file_path"])
-        fixed["version_id"] = entry["version_id"]
-        if fixed["sha256"] != row["sha256"] or fixed["size_bytes"] != row["size_bytes"]:
+        entries = [item for item in revision["files"] if item["path"] == row["file_path"]]
+        if (len(entries) != 1 or entries[0]["sha256"] != row["sha256"]
+                or entries[0]["size_bytes"] != row["size_bytes"] or row["size_bytes"] != metadata["size_bytes"]):
+            raise ValueError("训练导出的文件绑定与固定对象版本不一致")
+        fixed["version_id"] = entries[0]["version_id"]
+        if not files.hydrate(archive, max_bytes=MAX_ARCHIVE_BYTES):
+            raise HTTPException(404, "导出不存在")
+        if file_identity(archive) != {key: fixed[key] for key in ("sha256", "size_bytes")}:
             raise ValueError("训练导出与固定对象版本的字节不一致")
+        info = inventory(archive)
+        if info["report"]["dataset_sha256"] != metadata["dataset_sha256"]:
+            raise ValueError("导出来源与数据集版本不一致")
         return archive, info, fixed
 
     def options(self, dataset_id, export_id):
@@ -59,6 +67,9 @@ class TrainingService:
         _archive, source, fixed = self.source(dataset_id, export_id)
         return {"trainer": "state-bc-mlp", "input_identity": fixed,
                 "observation_keys": source["observation_keys"], "action_keys": source["action_keys"],
+                "observation_widths": {key: source["report"]["features"][key]["shape"][0]
+                                       for key in source["observation_keys"]},
+                "max_observation_width": MAX_OBSERVATION_WIDTH,
                 "robot_control": source["profile"], "frames": source["report"]["frames"],
                 "episodes": source["report"]["episodes"], "resources": profile.resources.to_dict(),
                 "image_digest": profile.image, "profile_sha256": profile.sha256,
@@ -85,6 +96,8 @@ class TrainingService:
         if (not set(request.observation_keys) <= set(source["observation_keys"])
                 or request.action_key not in source["action_keys"]):
             raise ValueError("请选择导出实际提供的数值观测和动作字段")
+        if sum(source["report"]["features"][key]["shape"][0] for key in request.observation_keys) > MAX_OBSERVATION_WIDTH:
+            raise ValueError(f"数值观测总维度不能超过 {MAX_OBSERVATION_WIDTH}")
         invocation = {"request": {"archive": {"$input": "dataset.zip"}, "output": {"$output": "model"},
                                   "training": body, "input_identity": fixed},
                       "result_path": {"$output": "response.json"}}
@@ -110,11 +123,13 @@ class TrainingService:
             raise HTTPException(404, "训练任务不存在")
         return runner, detail, spec
 
-    def _result(self, runner, detail, *, failure=False):
+    def _result(self, runner, detail, *, failure=False, summary=False):
         failed = failure and detail["status"] == "FAILED" and detail.get("failure_diagnostic")
-        if not failed and (detail["status"] != "SUCCEEDED" or detail["desired_state"] != "RUN"):
+        if detail["desired_state"] != "RUN" or not failed and detail["status"] != "SUCCEEDED":
             raise HTTPException(409, "训练产物尚未完成发布和回收")
         attempt = runner.executor.store.get(detail["current_attempt_id"])
+        if summary:
+            return PublishedTrainingResult(runner, detail, attempt, failure=bool(failed))
         return runner.verify(RemoteHandle(runner, attempt), attempt, allow_failure=bool(failed))
 
     def get(self, task_id):
@@ -124,17 +139,23 @@ class TrainingService:
                   "resources": spec["requirements"], "image_digest": spec["image_digest"],
                   "profile_sha256": spec["profile_sha256"], "status_url": "/api/trainings/" + task_id}
         if detail["status"] == "SUCCEEDED" or detail.get("failure_diagnostic"):
-            with self._result(runner, detail, failure=True) as verified:
-                if detail["status"] == "SUCCEEDED":
-                    result["report"] = verified.json("model/report.json", 1024**2)
-                ref = verified.attempt["result"]["artifact_ref"]
-                candidate = detail["current_attempt_id"] if detail["status"] == "FAILED" else None
-                manifest = runner.executor.artifacts.resolve("default", ref, candidate=candidate)
-                result["artifact_ref"] = ref
-                result["files"] = [{"name": name, "download_url": "/api/trainings/" + task_id + "/files/" + name,
-                                    **{key: row[key] for key in ("sha256", "size_bytes", "version_id")}}
-                                   for name in sorted(FILES if detail["status"] == "SUCCEEDED" else {"worker.log"})
-                                   for row in manifest["files"] if row["path"] == self.output_name(name)]
+            try:
+                with self._result(runner, detail, failure=True, summary=True) as verified:
+                    output = {}
+                    if detail["status"] == "SUCCEEDED":
+                        output["report"] = verified.json("model/report.json", 1024**2)
+                    output["artifact_ref"] = verified.attempt["result"]["artifact_ref"]
+                    output["files"] = [{"name": name, "download_url": "/api/trainings/" + task_id + "/files/" + name,
+                                        **{key: row[key] for key in ("sha256", "size_bytes", "version_id")}}
+                                       for name in sorted(FILES if detail["status"] == "SUCCEEDED" else {"worker.log"})
+                                       for row in verified.manifest["files"] if row["path"] == self.output_name(name)]
+                    if len(output["files"]) != (len(FILES) if detail["status"] == "SUCCEEDED" else 1):
+                        raise ValueError("训练产物缺少登记的输出文件")
+                result.update(output)
+            except Exception:
+                # Artifact availability is separate from the durable task lifecycle.
+                # Do not expose storage paths, credentials or exception text to the browser.
+                result["result_error"] = "训练产物暂时无法读取，请稍后刷新；任务状态和取消操作仍可用"
         return result
 
     @staticmethod
@@ -171,7 +192,8 @@ class TrainingService:
     def cancel(self, task_id, command, key):
         runner, _, _ = self._task(task_id)
         return runner.executor.store.request_cancel(task_id, project="default", actor="team", key=key,
-                  expected_revision=command.expected_revision, orchestrated_stop=True)
+                  expected_revision=command.expected_revision,
+                  orchestrated_stop=getattr(runner.executor, "reads_published_only", False) is True)
 
 
 def mount_training_api(app, generation):

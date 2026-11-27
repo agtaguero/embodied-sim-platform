@@ -45,7 +45,7 @@ def test_retiring_one_reviewed_failure_refunds_only_its_confirmed_bytes(
 
 
 def exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch, *,
-                           cancel, failed, large, retire=False):
+                           cancel, failed, large, retire=False, extra_outputs=None, check_reader=None):
     if large:
         monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_LIMIT_BYTES", str(64 * 1024))
     credential, signing = postgres_credentials
@@ -213,6 +213,10 @@ def exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_
             data = tmp_path / "pod-output"
             data.mkdir()
             (data / "episode.json").write_bytes(b'{"answer":42}')
+            for name, content in (extra_outputs or {}).items():
+                target = data / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
             if large:
                 (data / "trajectory.bin").write_bytes(bytes(range(256)) * 4096)
             if not cancel:
@@ -327,6 +331,8 @@ def exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_
         with TestClient(create_api(), headers=public) as first:
             handle = RemoteHandle(RemoteWorkerRunner(first.app.state.cluster_execution),
                                   first.app.state.protocol.store.get(aid))
+            if check_reader is not None:
+                check_reader(handle.runner, saved)
             if cancel:
                 from local_platform.cluster_execution.models import ClusterExecutionError
                 with pytest.raises(ClusterExecutionError, match="cancelled"):
