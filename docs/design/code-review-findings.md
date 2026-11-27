@@ -38,9 +38,7 @@ reviewed-through: 1671a28be99df957de7bbc7f0c836cfe0950486d
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
-| R-151 | 重要 | 代码核对 | `apps/web/src/features/data/TrainingExportDownload.tsx:486` | `receipt` 属性变化时，`prepared`、`error`、`handedOff` 状态不会重置，进行中的旧 `prepare()` 也不会中止、完成后照样发布 blob（原实现在每次参数变化时清除直接下载链接）。用户改了 robomimic 动作边界并生成新导出 B 后，旧导出 A 已校验的保存链接仍显示在下方，文件名相同，点击会保存归一化边界错误的文件，页面还提示已交给浏览器。 | `90785a28..1671a28b` |
 | R-152 | 次要 | 推断 | `local_platform/identity/gateway.py:712` | 本范围只为试用上传补了传输错误的 503 终态审计；普通写请求转发后遇到 HTTPException（如“项目上游身份待复核”）或非连接类 httpx 错误（ReadTimeout、RemoteProtocolError）时，仍直接返回“待确认”响应而不调用 `record()`，`workbench_access_events` 只有 102 记录，运维无法区分进行中和已失败。此问题在本范围之前已存在。 | `90785a28..1671a28b` |
-| R-156 | 次要 | 推断 | `apps/web/src/features/data/TrainingExportDownload.tsx:566` | 不超过 16 MiB 的新导出只显示“准备”按钮；校验失败（大小与回执不符、Content-Length 超限、MIME 不对）时错误提示“请使用浏览器流式下载”，但界面没有给出该导出的流式下载链接，用户只能反复点同一个会再次失败的按钮。 | `90785a28..1671a28b` |
 | R-157 | 次要 | 推断 | `apps/web/src/features/data/TrainingExportDownload.tsx:603` | 手动输入的导出编号只要格式像 `export-<32 hex>` 就显示“流式下载已有文件”，未先确认导出存在；编号输错时同源 `download` 链接会把 404 的 JSON 正文存成文件，页面仍提示“下载已交给浏览器”。 | `90785a28..1671a28b` |
 | R-160 | 次要 | 推断 | `apps/web/src/features/data/DataImportPanel.tsx:67` | 试用范围 effect 把 `trialScope` 停在 checking，依赖 `navigateWorkspace(..., import_id)` 继续；导航被 `allowNavigation()` 拒绝（如未保存草稿提示）时什么也不会发生，`canChooseFile` 和 `canReadAgain` 都为假，面板一直显示“正在核对本次试用的导入回执…”，没有文件选择也没有重新读取按钮。`upload()` 里的回执导航也一样。 | `90785a28..1671a28b` |
 | R-161 | 次要 | 推断 | `apps/web/src/features/auth/AccessGate.tsx:21` `isWorkspaceHash` | 要求 hash 同时带 section 和已知 view，`#/data`、`#/overview` 这类只有 section 的合法路由会被拒绝、保存的路由被丢弃；会话过期后重新登录，用户回到首页而不是原工作区。 | `90785a28..1671a28b` |
@@ -51,4 +49,3 @@ reviewed-through: 1671a28be99df957de7bbc7f0c836cfe0950486d
 | --- | --- | --- | --- | --- | --- |
 | R-132 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:471` | profile 或授权检查失败时，带键重试得到 409 + `Idempotency-Status: terminal`；但恢复配置后同一个键会重放原登记（测试也如此断言）。遵循 terminal 的客户端会放弃一个实际可恢复的请求；回执查询也在回执事务之外，并发的原请求在途时会得到 422。 | `35f145d3..c640c23e` |
 | R-133 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:650` | `control.dispatch_pool` 为 None 时的线程内 `control.stop.wait(delay)` 重试仍保留，而所有生产 control 都会在 `start()` 中设置调度池，这条路径只有测试能走到，并保留了本范围想去掉的“等待时占用调度名额”行为，违反 AGENTS.md 关于清理无真实支持场景回退的要求。 | `35f145d3..c640c23e` |
-| R-79 | 重要 | 推断 | `config/kubernetes/images/install_native.py:158` `install_registered_sources`（1671a28b 复核代码未变） | `--install-sources` 在 `python3.10 -m venv` 创建的环境里执行 `pip install --editable --no-build-isolation`；`config/runtime-specs/libero/generation-linux-amd64-cp310-cpu.lock.txt` 仍未固定 setuptools 或 `wheel`（`generation-build-sdists.json` 的 build_constraints 只用于构建 sdist），可编辑安装很可能报 `invalid command 'bdist_wheel'`，LIBERO 原生镜像构建中止。`b462faba` 删除了本条，但本范围没有改动安装路径，验收记录中也没有 LIBERO 原生镜像的真实构建证据，仍需真实构建确认。 | `1d66e247..039e7f87` |
