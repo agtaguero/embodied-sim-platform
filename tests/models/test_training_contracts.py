@@ -19,13 +19,15 @@ def request():
 def archive(tmp_path, *, split="TRAIN", extra=None):
     report = {"schema_version": "local-lerobot-export.v1", "verified": True, "lerobot_version": "0.4.4",
               "codebase_version": "v3.0", "action_conversion": "none", "episodes": 1, "frames": 2,
+              "dataset_sha256": "a" * 64,
               "episode_provenance": [{"metadata": {"split": split, "profile": {
                   "robot_id": "Panda", "control_mode": "joint", "command_fields": {"position": {"units": "rad"}}}}}],
               "features": {"observation.joints": {"dtype": "float32", "shape": [2]},
                            "observation.images.rgb": {"dtype": "image", "shape": [8, 8, 3]},
                            "privileged_state.sim": {"dtype": "float64", "shape": [4]},
                            "next.observation.joints": {"dtype": "float32", "shape": [2]},
-                           "action": {"dtype": "float32", "shape": [2]}}}
+                           "action": {"dtype": "float32", "shape": [2]}},
+              "mapping": {"action": {"key": "command__joint", "offset": 0, "source_dtype": "float32"}}}
     path = tmp_path / "dataset.zip"
     with ZipFile(path, "w") as zipped:
         zipped.writestr("provenance/export.json", json.dumps(report))

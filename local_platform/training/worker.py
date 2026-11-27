@@ -1,15 +1,41 @@
 """Real CPU behavioral-cloning updates, using the locked official LeRobot reader."""
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
-import shutil
 import sys
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from local_platform.data_assets.dataset import atomic_json, file_digest, read_json
 from local_platform.native.cpu_resources import assigned_cpu_threads
-from .archive import extract, inventory
+from .archive import MAX_OBSERVATION_WIDTH, extract, inventory
 from .parameters import parameters
+
+
+@contextmanager
+def _training_scratch(archive, output):
+    # Kubernetes mounts the attempt's ephemeral scratch at /tmp separately
+    # from the output volume. A killed child cannot clean up, so neither the
+    # unpacked input nor reader caches may be under the sealed attempt root.
+    with TemporaryDirectory(prefix="sim-training-") as directory:
+        scratch = Path(directory)
+        if scratch.resolve().is_relative_to(output.parent.resolve()):
+            raise ValueError("Training scratch must be outside the attempt output directory")
+        unpacked, cache = scratch / "dataset", scratch / "reader-cache"
+        environment = {"HF_HOME": str(cache), "HF_DATASETS_CACHE": str(cache / "datasets"),
+                       "HF_HUB_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1"}
+        previous = {key: os.environ.get(key) for key in environment}
+        try:
+            extract(archive, unpacked)
+            os.environ.update(environment)
+            yield unpacked
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
 
 
 def train(request):
@@ -30,12 +56,7 @@ def train(request):
             or spec.action_key not in source["action_keys"]):
         raise ValueError("Selected fields are not numeric policy observations/actions")
     output.mkdir()
-    unpacked = output / "dataset"
-    extract(archive, unpacked)
-    cache = output / "reader-cache"
-    os.environ.update(HF_HOME=str(cache), HF_DATASETS_CACHE=str(cache / "datasets"),
-                      HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1")
-    try:
+    with _training_scratch(archive, output) as unpacked:
         from local_platform.generation.lerobot_export import official_reader
         import numpy as np
         import torch
@@ -56,7 +77,7 @@ def train(request):
             return torch.from_numpy(values.copy())
         x = torch.cat([matrix(key) for key in spec.observation_keys], dim=1)
         y = matrix(spec.action_key)
-        if x.shape[1] > 512:
+        if x.shape[1] > MAX_OBSERVATION_WIDTH:
             raise ValueError("Selected observations exceed the 512-dimensional minimal trainer budget")
         mean, scale = x.mean(0), x.std(0, unbiased=False).clamp_min(1e-6)
         normalized = (x - mean) / scale
@@ -104,10 +125,6 @@ def train(request):
         print(json.dumps({"completed_steps": spec.steps, "checkpoint_sha256": report["checkpoint_sha256"],
                           "reload_forward_passed": True}), flush=True)
         return {"ok": True, "report": report}
-    finally:
-        shutil.rmtree(unpacked)
-        if cache.exists():
-            shutil.rmtree(cache)
 
 
 def main():
