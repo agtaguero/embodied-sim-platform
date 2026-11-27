@@ -28,15 +28,21 @@ def object_path(vault, digest):
     return vault / "objects" / digest[:2] / digest[2:]
 
 
+def _walk_error(error):
+    raise error
+
+
 def walk_sources(root):
     directories = [(root / p, "artifact") for p in FILE_ROOTS]
     directories.extend((root / "generation" / p, "document") for p in sorted(DOCUMENT_DIRS))
     for folder, kind in directories:
-        if not folder.exists():
+        try:
+            mode = folder.lstat().st_mode
+        except FileNotFoundError:
             continue
-        if folder.is_symlink() or not folder.is_dir():
+        if not stat.S_ISDIR(mode):
             raise ValueError("Migration source directory is not ordinary: " + str(folder.relative_to(root)))
-        for base, subdirs, files in os.walk(folder, followlinks=False):
+        for base, subdirs, files in os.walk(folder, followlinks=False, onerror=_walk_error):
             base = Path(base)
             subdirs[:] = sorted(s for s in subdirs if not s.startswith(".") and not private_file(s))
             for subdir in subdirs:

@@ -453,3 +453,33 @@ def test_abort_before_activation_reopens_only_the_original_source(tmp_path, post
         assert original.get("/api/auth/session").is_success
     with pytest.raises(RuntimeError, match="verified source"):
         activate(postgres_credentials[0], source_id=manifest["source_id"])
+
+
+def test_snapshot_propagates_unreadable_recording_and_recovers_on_retry(tmp_path, monkeypatch):
+    import os
+    from local_platform.migration.files import hydrate
+    from local_platform.migration.snapshot import capture, verify_snapshot
+    from local_platform.runs.repository import Store
+
+    source, vault, restored = (tmp_path / name for name in ("source", "vault", "restored"))
+    Store(source).db.close()
+    directory = source / "runs" / "finished"
+    directory.mkdir(parents=True)
+    (directory / "recording.mp4").write_bytes(b"original recording")
+    (source / "runs" / "readable.log").write_bytes(b"complete")
+    scandir = os.scandir
+
+    def denied(path):
+        if path == str(directory) or path == directory:
+            raise PermissionError(13, "Permission denied", str(directory))
+        return scandir(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "scandir", denied)
+        with pytest.raises(PermissionError, match="finished"):
+            capture(source, vault)
+    assert not (vault / "snapshot.json").exists()
+    manifest = capture(source, vault)
+    verify_snapshot(vault, manifest)
+    hydrate(vault, restored, manifest["files"])
+    assert (restored / "runs" / "finished" / "recording.mp4").read_bytes() == b"original recording"
