@@ -248,7 +248,6 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                 landing = await api.get("/api/auth/session", headers=normal | navigation)
                 assert landing.status_code == 303 and landing.headers["location"] == "/"
                 allowed = [
-                    *training_routes,
                     ("GET", "/"), ("GET", "/assets/main.js"), ("GET", "/api/resources"),
                     ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", f"{catalog}/task/{catalog_item}"),
                     ("GET", f"{catalog}/assets/{catalog_item}/bundle"),
@@ -270,6 +269,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                                      ("POST", "/api/native-models/libero/validate")):
                     assert (await api.request(method, path, headers=normal | {"origin": project["origin"]})).status_code == 403
                 for method, path in training_routes:
+                    assert (await api.request(method, path, headers=normal | {"origin": project["origin"]})).status_code == 403
                     assert (await api.request(method, other["origin"] + path, headers=normal | {"origin": other["origin"]})).status_code == 403
                 assert outbound == allowed
 

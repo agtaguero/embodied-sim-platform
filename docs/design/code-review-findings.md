@@ -60,19 +60,6 @@ reviewed-through: 6e34a8845a60bcabf73ba848cf21c26ab8588589
 | R-173 | 次要 | 推断 | `apps/web/src/shared/WorkbenchErrorBoundary.tsx:12` | `failed` 状态从不重置，React.lazy 又缓存了失败的 import promise；令牌模式下懒加载分块失败、重新输入令牌后 AccessGate 重新挂载子树，同一个懒加载组件再次抛错，用户又看到“当前页面未能加载”，只能手动刷新。边界也没有 `componentDidCatch`，失败时没有诊断信息。 | `1671a28b..cf018941` |
 | R-182 | 次要 | 推断 | `apps/web/src/features/data/TrainingExportDownload.tsx:185` | 在“已有导出编号”输入框里输入字符，也会清除为刚生成回执准备好、已校验 SHA 的下载（撤销对象 URL 并清除错误和交付提示），尽管它们与手动编号无关；用户准备好 7 MiB 的 ZIP 后误触输入框，保存链接和 SHA 就消失，只能重新读取回执。 | `cf018941..6e34a884` |
 
-## 模型训练
-
-| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
-| --- | --- | --- | --- | --- | --- |
-| R-174 | 重要 | 代码核对 | `local_platform/training/api.py:155` `get()` | 读取训练结果时裸 `except Exception` 把所有错误都变成同一句“训练产物暂时无法读取，请稍后刷新”，服务端也不记录日志。封存清单摘要不符、版本条目与发布不一致、尝试被栅栏隔离、登记文件缺失这类永久的完整性错误，以及 KeyError 之类的程序错误，都会被当成暂时故障；用户被要求重试一件永远不会成功的事，运维也查不到篡改或损坏的痕迹。 | `cf018941..6e34a884` |
-| R-175 | 重要 | 推断 | `local_platform/training/api.py:152` `get()` | 新的数量检查要求失败诊断恰好有一个 `worker.log`，但 `run_cli` 只在 `_request_arguments`/`image_python` 成功后才创建 worker.log；这些步骤失败（如镜像缺少 `.runtimes/envs/lerobot-export/bin/python`）时封存的失败诊断没有 worker.log，该任务每次列表读取都显示“请稍后刷新”且丢掉 `artifact_ref`，而此前返回的是空文件列表。 | `cf018941..6e34a884` |
-| R-176 | 次要 | 推断 | `apps/web/src/features/data/TrainingPanel.tsx:102` | 默认观测选择只按 512 维预算筛选，忽略 `TrainingRequest.observation_keys` 的 32 个上限，提交按钮也只检查宽度。有 40 个一维观测特征的导出会默认全选、按钮可用，提交后得到 pydantic 422。此问题在本范围之前已存在。 | `cf018941..6e34a884` |
-| R-177 | 次要 | 推断 | `apps/web/src/features/data/TrainingPanel.tsx:30` | RECOVERY_REQUIRED 不再是终态后，停在恢复状态的任务会让面板每 1.5 s 无限轮询；每次轮询的 `recent()` 都对最多 20 个 SUCCEEDED 行运行 `PublishedTrainingResult`（每行四个带行锁的 `guard_attempt` 事务和一次带版本的 S3 GET）。集群不可达一小时期间，每个打开的面板约产生 2400 次列表读取。 | `cf018941..6e34a884` |
-| R-178 | 次要 | 推断 | `apps/web/src/features/data/TrainingPanel.tsx:325` | RECOVERY_REQUIRED 任务即使已请求取消（`desired_state` 为 CANCEL）也显示可用的“取消训练”按钮，只有 CANCELLING 状态才禁用；再次点击只会重放原取消回执，按钮一直可见却没有效果。 | `cf018941..6e34a884` |
-| R-179 | 次要 | 推断 | `apps/web/src/features/data/TrainingPanel.tsx:145` | 任何确认的提交响应（包括 QUEUED、RUNNING）之后都会丢弃幂等键；第一个任务还在运行时，用同样参数再点一次就会准入第二个完全相同的训练，占用两份预留。此前重用的键会重放同一任务，新测试只覆盖了首个任务已到终态的情况。 | `cf018941..6e34a884` |
-| R-180 | 次要 | 推断 | `apps/web/src/features/data/TrainingPanel.tsx:99` | `setOptions(result)` 在读取 `result.observation_widths` 之前执行；Web 与 Control 分开部署或回滚（发布记录里有只回滚 Web 的 Helm 修订）导致响应缺少宽度时，渲染中对 `options.observation_widths[key]` 的访问抛 TypeError，数据页整体显示“当前页面未能加载”。 | `cf018941..6e34a884` |
-| R-181 | 次要 | 推断 | `local_platform/training/archive.py:520` `inventory()` | 任何特征（包括图像、`privileged_state.*`、`native.*`、`next.*` 等训练不使用的字段）出现零长度维度都会让整个归档被拒；ManiSkill 导出中零个 actor 的 `privileged_state.actor_poses` 形状为 [0]，数值观测和动作都有效的 LeRobot 导出也会在 training-options 返回 422，报误导性的“缺少完整字段类型和形状合同”。 | `cf018941..6e34a884` |
-
 ## 模型资格、镜像构建与资源评测
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |

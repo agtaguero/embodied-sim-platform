@@ -300,8 +300,6 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     mount_composed_tasks_api(app, composed_tasks)
     mount_data_assets_api(app, data_assets)
     mount_generation_api(app, generation)
-    from local_platform.training.api import mount_training_api
-    mount_training_api(app, generation)
     app.state.generation_workbench = generation_workbench
     mount_generation_workbench_api(app, generation_workbench)
     mount_resource_evaluation_api(app, resource_evaluation)

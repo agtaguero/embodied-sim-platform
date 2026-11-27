@@ -233,7 +233,6 @@ export interface Model extends ModelExecutionProfile {
   manifest_sha256?: string
   created_at: string
   validation_stage?: string
-  training?: Record<string, unknown>
   validation?: ModelValidation | null
   error?: string | null
   model_kind: 'vision_language_action' | 'external_policy_v2'

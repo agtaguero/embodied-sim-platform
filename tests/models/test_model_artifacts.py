@@ -92,6 +92,8 @@ def test_rejected_model_cannot_export_or_evaluate(tmp_path):
 
 
 @pytest.mark.parametrize("method,path", [
+    ("get", "/api/trainings"), ("post", "/api/trainings"),
+    ("get", "/api/datasets/dataset-retired/training-options"),
     ("get", "/api/training/jobs"), ("post", "/api/training/jobs"),
     ("get", "/api/training/jobs/retired"), ("post", "/api/training/jobs/retired/cancel"),
     ("post", "/api/models"),
