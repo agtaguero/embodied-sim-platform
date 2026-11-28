@@ -1,0 +1,630 @@
+{
+  "date_local": "2026-11-29",
+  "timezone": "Asia/Shanghai",
+  "initial_main": "76768da03a5e5e90ea749f6723f92e5a0207246f",
+  "project": {
+    "project": "libero-demo",
+    "site_owner": false,
+    "access_mode": "member",
+    "state": "approved"
+  },
+  "namespace": "sim-step3-paired",
+  "plan": {
+    "id": "pp-08a58b4332d74a63860fc891e8e94950",
+    "selection": {
+      "protocol_id": "simpler-visual-matching.v1",
+      "expected_sha256": "997b5b7a34674ae590c054a9bb3706568a9759e228283e3e22a8753aa28ec592",
+      "configuration_ids": [
+        "bridge-97a5c3c64199a1bc"
+      ],
+      "overrides": {
+        "episodes": 1,
+        "eval_seeds": [
+          0
+        ]
+      }
+    }
+  },
+  "source": {
+    "ref": "artifact://default/5e024494-90d3-41d8-be22-aa35282c601a@1",
+    "size_bytes": 179212326,
+    "manifest_sha256": "2a6ca9470e50be604cb23b4dd5e5cf4c1ec24183121356266837e2d343f834a1",
+    "verified_versions": 1,
+    "layout": "simpler-native/visual-matching-v1",
+    "file_count": 599,
+    "expanded_bytes": 324975718,
+    "archive": {
+      "sha256": "b5e1f33fe5490cf86ff5758f8fed61e8e194e65efd1c50a7e77c3df53a3a0910",
+      "size_bytes": 179212326
+    }
+  },
+  "images": {
+    "policy": "registry.sim-platform.internal:15445/workstation/step4-octo-policy@sha256:a90bd7ae9b1977d911c61c6c09a9a5d75abe743eef51d25c9550f40134d12aa8",
+    "bench": "registry.sim-platform.internal:15445/workstation/step4-octo-bench@sha256:78eb32982e2d4cd37c4b971a07be37ab105b1e0ba56cb2246cd80c49a6e1a188",
+    "control": "registry.sim-platform.internal:15445/workstation/step4-octo-control@sha256:f971ee9e21cec0ece1224ef4eefdcf1bbc0454067fe6f7bc4946a2b872cd1100"
+  },
+  "evaluations": {
+    "small": {
+      "run_id": "6454cbdf62f642db",
+      "execution_id": "spl-dccf6fe878bf4feb8268f5f0410f6e4a",
+      "stream_id": "spl-c61fb9ca0641599bd08467379793387220fb13f87139e7fddf8fb5fbb8a65883",
+      "attempt": {
+        "attempt_id": "attempt-b1c82651f7194ef2ae9d6f1405166716",
+        "pod_uid": "561fcc66-fb21-4af2-a217-547cfa8fe10e",
+        "state": "succeeded",
+        "created_at": "2026-11-28 16:32:43.192660+00:00",
+        "started_at": "2026-11-28 16:32:56.633909+00:00",
+        "finished_at": "2026-11-28 16:33:33.738523+00:00",
+        "cleanup_at": "2026-11-28 16:33:36.343079+00:00",
+        "cleanup_complete": 1,
+        "publications": 1,
+        "policy_gpu": [
+          "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+        ],
+        "bench_gpu": [
+          "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+        ]
+      },
+      "live_images": {
+        "worker": "registry.sim-platform.internal:15445/workstation/step4-octo-policy@sha256:a90bd7ae9b1977d911c61c6c09a9a5d75abe743eef51d25c9550f40134d12aa8",
+        "simulator": "registry.sim-platform.internal:15445/workstation/step4-octo-bench@sha256:78eb32982e2d4cd37c4b971a07be37ab105b1e0ba56cb2246cd80c49a6e1a188"
+      },
+      "inputs": {
+        "ref": "artifact://default/a008aece-bbb4-484c-90ba-2f0b8c86afaf@1",
+        "manifest_sha256": "4e6e2e4ce3454ae67d0c9932fbfe12db8c30a770c894fc9b8ecaa998f5d67834",
+        "verified_versions": 14,
+        "file_count": 14,
+        "size_bytes": 549656819
+      },
+      "native": {
+        "model": "octo-small",
+        "model_revision": "03d88976c54a58e10480d2043a8c762b35bc2611",
+        "checkpoint": {
+          "path": "270000/default/checkpoint",
+          "size_bytes": 546696551,
+          "sha256": "590df097f8a37bbc1c3aac2a488c0fb08e72bae8abaedfb89f0685677d848962"
+        },
+        "tokenizer_revision": "a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1",
+        "source_revision": "eddb5690749a1e34267807c0f7b5eede323918d7",
+        "native_task": "PutCarrotOnPlateInScene-v0",
+        "seed": 0,
+        "native_steps": 60,
+        "step_limit": 60,
+        "robot": "widowx",
+        "camera": "3rd_view_camera",
+        "action_width": 7,
+        "dataset": "bridge_dataset",
+        "jax_backend": "gpu",
+        "native_reset": {
+          "episode_index": 0,
+          "success": false,
+          "robot_init_xy": [
+            0.147,
+            0.028
+          ],
+          "robot_init_quat": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "native_episode_id": 0
+        },
+        "successes": [
+          false
+        ],
+        "native_execution_errors": 0,
+        "action_plot": {
+          "sha256": "c8bbfcfa89b5fbe47342f2b1ca1a8fea6c74b14c46d9f48376d647045eb8496e",
+          "size_bytes": 979690,
+          "version_id": "6713bd5e5828ace44f6a5a799e34b7fb"
+        }
+      },
+      "native_process_exit_codes": [
+        0,
+        0
+      ],
+      "video": {
+        "artifact_id": "5170d904-11d4-4efc-8512-cbfb1b94e0b1",
+        "revision": 1,
+        "size_bytes": 189067,
+        "version_id": "6713bd5e56eba22370f9a7318ae46a3e",
+        "sha256": "761647dc76ea41ea73ede7d5f45d731d586262acdfb13c387d96088e5fafb120",
+        "versioned_get": true
+      },
+      "member_playback": {
+        "width": 640,
+        "height": 480,
+        "duration": 12.2,
+        "time": 12.2,
+        "ended": true,
+        "frames": 61,
+        "dropped": 0,
+        "rate": 1,
+        "sha256": "761647dc76ea41ea73ede7d5f45d731d586262acdfb13c387d96088e5fafb120"
+      },
+      "independent_decode": {
+        "codec_name": "h264",
+        "width": 640,
+        "height": 480,
+        "avg_frame_rate": "5/1",
+        "nb_read_frames": "61",
+        "duration": "12.200000",
+        "full_decoder_exit": 0
+      },
+      "versioned_get_after_restore": true
+    },
+    "base": {
+      "run_id": "7d3b3453b4934cff",
+      "execution_id": "spl-854d5faa2a6e43238dd7fe1f763d0fcd",
+      "stream_id": "spl-decb362d2b7fd2a760102fe59fe9e37628e0e349d2ab5caec669a252d68e2e93",
+      "attempt": {
+        "attempt_id": "attempt-d091e190fe6e4d21b69f6803e57f7d2d",
+        "pod_uid": "62800238-d975-4d45-9f47-e1cdf1a18b70",
+        "state": "succeeded",
+        "created_at": "2026-11-28 16:34:24.872090+00:00",
+        "started_at": "2026-11-28 16:34:42.541052+00:00",
+        "finished_at": "2026-11-28 16:36:11.887510+00:00",
+        "cleanup_at": "2026-11-28 16:36:14.477358+00:00",
+        "cleanup_complete": 1,
+        "publications": 1,
+        "policy_gpu": [
+          "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+        ],
+        "bench_gpu": [
+          "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+        ]
+      },
+      "live_images": {
+        "worker": "registry.sim-platform.internal:15445/workstation/step4-octo-policy@sha256:a90bd7ae9b1977d911c61c6c09a9a5d75abe743eef51d25c9550f40134d12aa8",
+        "simulator": "registry.sim-platform.internal:15445/workstation/step4-octo-bench@sha256:78eb32982e2d4cd37c4b971a07be37ab105b1e0ba56cb2246cd80c49a6e1a188"
+      },
+      "inputs": {
+        "ref": "artifact://default/199fe75f-f426-4ae8-8690-3de0718d922f@1",
+        "manifest_sha256": "ca7ecae62e017f1817d5c975182fc7c23507072af032ebf39035441705dd0385",
+        "verified_versions": 14,
+        "file_count": 14,
+        "size_bytes": 812808961
+      },
+      "native": {
+        "model": "octo-base",
+        "model_revision": "39d6c88fdbbcf6f841481a7d732f68c612d04609",
+        "checkpoint": {
+          "path": "300000/default/checkpoint",
+          "size_bytes": 809848679,
+          "sha256": "a16e66b6aac743afca4d9a830e32291362237212c50843d1ac0895270ea441fe"
+        },
+        "tokenizer_revision": "a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1",
+        "source_revision": "eddb5690749a1e34267807c0f7b5eede323918d7",
+        "native_task": "PutCarrotOnPlateInScene-v0",
+        "seed": 0,
+        "native_steps": 60,
+        "step_limit": 60,
+        "robot": "widowx",
+        "camera": "3rd_view_camera",
+        "action_width": 7,
+        "dataset": "bridge_dataset",
+        "jax_backend": "gpu",
+        "native_reset": {
+          "episode_index": 0,
+          "success": false,
+          "robot_init_xy": [
+            0.147,
+            0.028
+          ],
+          "robot_init_quat": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "native_episode_id": 0
+        },
+        "successes": [
+          false
+        ],
+        "native_execution_errors": 0,
+        "action_plot": {
+          "sha256": "2ebd4d59fd3af6f0575a335723a184ffdfa00f5876104ec0f4a9ea7642bfa4ce",
+          "size_bytes": 970311,
+          "version_id": "6713bd39870635ddf7ec1e057373d6d5"
+        }
+      },
+      "native_process_exit_codes": [
+        0,
+        0
+      ],
+      "video": {
+        "artifact_id": "6eb0d7da-2f9a-4e2a-891b-2c10bdb06f07",
+        "revision": 1,
+        "size_bytes": 160008,
+        "version_id": "6713bd398555fa6deb9232bd31cbfba3",
+        "sha256": "0ceaede31e51f61b0d70cf936591f144609108e2758d3b16b8b38a25d57b6fd6",
+        "versioned_get": true
+      },
+      "member_playback": {
+        "width": 640,
+        "height": 480,
+        "duration": 12.2,
+        "time": 12.2,
+        "ended": true,
+        "frames": 61,
+        "dropped": 0,
+        "rate": 1,
+        "sha256": "0ceaede31e51f61b0d70cf936591f144609108e2758d3b16b8b38a25d57b6fd6"
+      },
+      "independent_decode": {
+        "codec_name": "h264",
+        "width": 640,
+        "height": 480,
+        "avg_frame_rate": "5/1",
+        "nb_read_frames": "61",
+        "duration": "12.200000",
+        "full_decoder_exit": 0
+      },
+      "versioned_get_after_restore": true
+    }
+  },
+  "cancellations": {
+    "base": {
+      "run_id": "1f95b8eaba68496d",
+      "attempt": {
+        "attempt_id": "attempt-cb462e66357a441fb771f87f69adbe81",
+        "pod_uid": "39e118bf-2cc4-4578-81ef-8d909361b292",
+        "state": "cancelled",
+        "created_at": "2026-11-28 16:37:10.022038+00:00",
+        "started_at": "2026-11-28 16:37:27.718629+00:00",
+        "cancelled_at": "2026-11-28 16:37:54.516025+00:00",
+        "cleanup_at": "2026-11-28 16:37:55.446005+00:00",
+        "cleanup_complete": 1,
+        "objects_cleaned": 1,
+        "publications": 0,
+        "policy_gpu": [
+          "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+        ],
+        "bench_gpu": [
+          "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+        ]
+      },
+      "native_action_observed": {
+        "utc": "2026-11-28T16:37:54.092870+00:00",
+        "steps": 11,
+        "bytes": 5342
+      },
+      "member_stop": {
+        "id": "spl-255505c84e96480d8204de59dabecef2",
+        "utc": "2026-11-28T16:37:54.485Z",
+        "http": 200
+      },
+      "containerd_exits": {
+        "simulator": {
+          "container_id": "f97b7d2ebed73170052829f28bafb3a30347e51feeaf27c2f10722e6dd5af794",
+          "exit_code": 143,
+          "utc": "2026-11-28T16:37:54.720677428Z"
+        },
+        "worker": {
+          "container_id": "8b32e3be9040d29a0db8ba92ddabce86caacfcd8b5d3b06345d981cf0a430fc6",
+          "exit_code": 1,
+          "utc": "2026-11-28T16:37:54.844635274Z"
+        }
+      },
+      "after_reclamation": {
+        "utc": "2026-11-28T16:38:23.407644+00:00",
+        "active_gpu_pods": 0,
+        "used_gpus": 0
+      }
+    },
+    "small": {
+      "run_id": "b9299ee2fb194562",
+      "attempt": {
+        "attempt_id": "attempt-8bc978af17b3403e96e52804911941a8",
+        "pod_uid": "85de6eb4-f883-4f2a-8b3f-8309a7d5ed75",
+        "state": "cancelled",
+        "created_at": "2026-11-28 16:38:46.482751+00:00",
+        "started_at": "2026-11-28 16:39:00.056367+00:00",
+        "cancelled_at": "2026-11-28 16:39:27.358795+00:00",
+        "cleanup_at": "2026-11-28 16:39:28.561948+00:00",
+        "cleanup_complete": 1,
+        "objects_cleaned": 1,
+        "publications": 0,
+        "policy_gpu": [
+          "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+        ],
+        "bench_gpu": [
+          "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+        ]
+      },
+      "native_action_observed": {
+        "utc": "2026-11-28T16:39:26.596693+00:00",
+        "steps": 3,
+        "bytes": 2515
+      },
+      "member_stop": {
+        "id": "spl-52fe8f477a5c4a4580214f95e157d98d",
+        "utc": "2026-11-28T16:39:27.106Z",
+        "http": 200
+      },
+      "containerd_exits": {
+        "simulator": {
+          "container_id": "cae923762fe97f5974788f5e69f7d8d97fb6f88a704f77d79bb5b8b1006f739b",
+          "exit_code": 143,
+          "utc": "2026-11-28T16:39:27.512012725Z"
+        },
+        "worker": {
+          "container_id": "8064016f890211af927fec263b30866792751668d1e6fec26996bb083523bf89",
+          "exit_code": 1,
+          "utc": "2026-11-28T16:39:27.733980688Z"
+        }
+      },
+      "after_reclamation": {
+        "utc": "2026-11-28T16:39:31.191940+00:00",
+        "active_gpu_pods": 0,
+        "used_gpus": 0
+      }
+    }
+  },
+  "gpu_reuse": {
+    "next_run": "b9299ee2fb194562",
+    "physical_uuids": [
+      "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+    ],
+    "new_pod_uid": "85de6eb4-f883-4f2a-8b3f-8309a7d5ed75"
+  },
+  "observed_pod": {
+    "attempt": "attempt-8bc978af17b3403e96e52804911941a8",
+    "pod_uid": "85de6eb4-f883-4f2a-8b3f-8309a7d5ed75",
+    "utc": "2026-11-28T16:38:48.075405+00:00",
+    "volumes": {
+      "execution-inputs": "emptyDir",
+      "execution-outputs": "emptyDir",
+      "execution-request": "configMap",
+      "execution-scratch": "emptyDir",
+      "execution-ipc": "emptyDir",
+      "simulator-scratch": "emptyDir"
+    },
+    "containers": {
+      "worker": {
+        "image": "registry.sim-platform.internal:15445/workstation/step4-octo-policy@sha256:a90bd7ae9b1977d911c61c6c09a9a5d75abe743eef51d25c9550f40134d12aa8",
+        "resources": {
+          "cpu": "4",
+          "ephemeral-storage": "11Gi",
+          "memory": "20Gi",
+          "nvidia.com/gpu": "1"
+        },
+        "input_mounts": [
+          {
+            "at": "/inputs",
+            "subpath": null,
+            "readonly": true
+          },
+          {
+            "at": "/app/.runtimes/sources/simpler-source/ManiSkill2_real2sim/data",
+            "subpath": "source/data",
+            "readonly": true
+          },
+          {
+            "at": "/app/.runtimes/sources/simpler-source/ManiSkill2_real2sim/mani_skill2_real2sim/assets",
+            "subpath": "source/assets",
+            "readonly": true
+          },
+          {
+            "at": "/app/.models/octo",
+            "subpath": "model",
+            "readonly": true
+          }
+        ]
+      },
+      "simulator": {
+        "image": "registry.sim-platform.internal:15445/workstation/step4-octo-bench@sha256:78eb32982e2d4cd37c4b971a07be37ab105b1e0ba56cb2246cd80c49a6e1a188",
+        "resources": {
+          "cpu": "4",
+          "ephemeral-storage": "3Gi",
+          "memory": "9Gi",
+          "nvidia.com/gpu": "1"
+        },
+        "input_mounts": [
+          {
+            "at": "/app/.runtimes/sources/simpler-source/ManiSkill2_real2sim/data",
+            "subpath": "source/data",
+            "readonly": true
+          },
+          {
+            "at": "/app/.runtimes/sources/simpler-source/ManiSkill2_real2sim/mani_skill2_real2sim/assets",
+            "subpath": "source/assets",
+            "readonly": true
+          }
+        ]
+      }
+    }
+  },
+  "resource_observations": {
+    "base": {
+      "samples_during_cancel_run": 1,
+      "max_cgroup_peak_bytes_observed": {
+        "worker": 3126386688,
+        "simulator": 596103168
+      },
+      "max_host_gpu_used_mib_sampled": {
+        "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2": 387,
+        "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f": 5199
+      },
+      "max_pod_emptydir_bytes_sampled": 1319075840
+    },
+    "small": {
+      "samples_during_cancel_run": 7,
+      "max_cgroup_peak_bytes_observed": {
+        "worker": 2454802432,
+        "simulator": 615337984
+      },
+      "max_host_gpu_used_mib_sampled": {
+        "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2": 4537,
+        "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f": 1038
+      },
+      "max_pod_emptydir_bytes_sampled": 1056354304
+    }
+  },
+  "formal_site": {
+    "samples": 82,
+    "first_utc": "2026-11-28T16:06:37.244326+00:00",
+    "last_utc": "2026-11-28T16:40:54.838426+00:00",
+    "all_k3s_ready": true,
+    "node_boot_and_restart_count": "2026-11-28T13:19:22.58249567Z 2",
+    "unchanged_ready_pod_uids": [
+      "2283ab70-5d5c-457e-b72a-216604f93b88",
+      "5d34b4de-a53b-4754-a6fa-39e0d5094a00",
+      "5d370123-3013-455c-88a8-ed462ba5db3a",
+      "666f0ecd-f08f-4bb8-89de-858028a76afc",
+      "8d757318-19c3-45a9-82c0-d0d6c8d31d55",
+      "ca224f35-be62-4352-ac7d-c8c6f55a4ca2",
+      "f5f7069b-6027-481a-8b71-0c8f6af882bd"
+    ],
+    "all_authority_active": true,
+    "queue_limits": [
+      [
+        "global",
+        true,
+        0
+      ],
+      [
+        "project",
+        true,
+        0
+      ]
+    ],
+    "sampled_task_counts": [
+      60
+    ],
+    "sampled_revision_counts": [
+      152
+    ],
+    "public_anonymous_after_restore": {
+      "request": "anonymous GET /",
+      "curl_exit": 0,
+      "http": "302",
+      "redirect_host": "fragrant-forest-e3a4.cloudflareaccess.com"
+    }
+  },
+  "isolation_restore": {
+    "utc": "2026-11-28T16:40:25.656369+00:00",
+    "data2_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+    "initial_quota": {
+      "requests.cpu": "10",
+      "requests.ephemeral-storage": "48Gi",
+      "requests.memory": "36Gi",
+      "requests.nvidia.com/gpu": "1",
+      "requests.storage": "70Gi"
+    },
+    "trial_quota": {
+      "requests.cpu": "10",
+      "requests.ephemeral-storage": "48Gi",
+      "requests.memory": "36Gi",
+      "requests.nvidia.com/gpu": "2",
+      "requests.storage": "70Gi"
+    },
+    "final_quota": {
+      "hard": {
+        "requests.cpu": "10",
+        "requests.ephemeral-storage": "48Gi",
+        "requests.memory": "36Gi",
+        "requests.nvidia.com/gpu": "1",
+        "requests.storage": "70Gi"
+      },
+      "used": {
+        "requests.cpu": "2600m",
+        "requests.ephemeral-storage": "6720Mi",
+        "requests.memory": "2912Mi",
+        "requests.nvidia.com/gpu": "0",
+        "requests.storage": "68Gi"
+      }
+    },
+    "final_deployments": {
+      "step3-api": [
+        1,
+        1
+      ],
+      "step3-db": [
+        1,
+        1
+      ],
+      "step3-objects": [
+        1,
+        1
+      ],
+      "step3-orchestrator": [
+        1,
+        1
+      ],
+      "step3-web": [
+        1,
+        1
+      ]
+    },
+    "active_gpu_pods": [],
+    "namespace_ingress_count": 0,
+    "control_and_routing_restored": true
+  },
+  "earlier_trials": [
+    {
+      "attempt_id": "attempt-fa42dd47a13e4aa184684056b558fe89",
+      "run_id": "native-check-simpler-8612d95ce2ff821826e0dce4a27118a316a3719d8035e4979384e4a057bb0339-ed7b19ff91bb482e",
+      "state": "failed",
+      "cleanup_complete": 1,
+      "publications": 0
+    },
+    {
+      "attempt_id": "attempt-0a778d78803f4f6bbae3eec005bd9cbb",
+      "run_id": "96ac0e996a6043b4",
+      "state": "failed",
+      "cleanup_complete": 1,
+      "publications": 0
+    },
+    {
+      "attempt_id": "attempt-5eb2d98723ec42aabf48ac4339a5ad94",
+      "run_id": "5c03bcc8ecb54dba",
+      "state": "failed",
+      "cleanup_complete": 1,
+      "publications": 0
+    }
+  ],
+  "coverage": {
+    "protocol_full_episodes_per_model": 2880,
+    "configurations_tested": 1,
+    "native_episodes_per_model": 1,
+    "task": "PutCarrotOnPlateInScene-v0",
+    "other_google_or_widowx_tasks": false,
+    "production_cutover": false,
+    "two_real_oidc_users": false,
+    "independent_signing_key_and_certificate_recovery": false
+  },
+  "application_tree_sha256": "17ea2a800e02575926c92c2fa8749e3ad2375d6555c1d7f455622d576b34c9a6",
+  "software": {
+    "implementation_commit": "c33cced11135ad3c3971bfb08c38e691626f305b",
+    "full_platform_regression": {
+      "passed": 9747,
+      "skipped": 41,
+      "deselected": 25,
+      "duration_seconds": 1061.87,
+      "marker_expression": "not native and not gpu and not egl",
+      "independent_services": [
+        "PostgreSQL",
+        "versioned SeaweedFS S3"
+      ]
+    },
+    "supplementary_source_fixture_cases": 39,
+    "supplementary_nginx_logout_cases": 1,
+    "supplementary_libero_metric_cases": 2,
+    "focused_final_cases": 33,
+    "application_sha256": "17ea2a800e02575926c92c2fa8749e3ad2375d6555c1d7f455622d576b34c9a6",
+    "web": {
+      "counts": {
+        "tests": 32,
+        "pass": 32,
+        "fail": 0,
+        "skipped": 0
+      },
+      "production_build": true,
+      "outdir_isolated": true
+    }
+  }
+}

@@ -7,6 +7,8 @@
 
 仿真与策略使用各自的解释器。部署可用 `SIM_PLATFORM_RUNTIME_ROOT` 指定模型和环境安装根。已安装的 Octo-small/base 可以直接选择，Google 与 WidowX 分别使用其原生 `google_robot`、`widowx_bridge` 动作适配。固定两权重的 [Octo Bridge 参考协议](../../config/evaluation-protocols/simpler-octo-bridge.v1.json) 可单独选择。
 
+单机 K3s 隔离项目已验证 Visual Matching 的双容器执行。策略容器从 data2 校验并只读加载所选 Octo 权重和分词材料，仿真容器运行 SimplerEnv。两侧各申请一张 GPU。Small 和 Base 均已完成 WidowX 放胡萝卜的原生首回合、成员录像播放和运行中取消。每模型的 2,880 回合完整预算仍待执行。[单机实跑回执](../validation/single-node-simpler-octo-20261129.md)
+
 其他已训练策略由部署在安装根的 `.models/simpler-policies.json` 登记，例如：
 
 ```json

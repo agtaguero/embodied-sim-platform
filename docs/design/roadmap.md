@@ -15,7 +15,7 @@ LIBERO 已完成 π0.5 完整预算验收，其他基准的实施和实跑范围
 | RoboTwin | [默认协议 v4](../benchmarks/robotwin.md) 已按任务与档位独立调度并提供分档计分。完整计划已完成累计三个原生成功回合的停跑验证 | 其余任务、档位的实跑与完整 10,000 回合成绩待全量评测 |
 | RoboCasa | 默认 pretrain v4，50×50、seed 7，任务和回合串行，独立调用可并行；逐任务、分组及 50 任务等权总体成功率分别报告 | 完整 2,500 回合成绩待全量评测 |
 | ManiSkill | [七任务视觉默认协议](../../config/evaluation-protocols/maniskill-visual-default.v1.json) 已实现，模型独立绑定，任务间并行、任务内串行。PickCube RGB SAC 已完成三次原生成功回合的停跑验证 | 完整七任务成绩待兼容模型覆盖全部 700 回合 |
-| SimplerEnv | [Visual Matching 默认协议](../benchmarks/simpler.md) 已覆盖 13 个任务、248 个配置，每模型 2,880 回合。已按配置和策略 seed 独立调度，按机器人分别报告 | Google 抓罐已完成三次原生成功回合停跑验证。WidowX 及其余 Google 任务的原生仿真实跑和完整预算成绩待全量评测 |
+| SimplerEnv | [Visual Matching 默认协议](../benchmarks/simpler.md) 已覆盖 13 个任务、248 个配置，每模型 2,880 回合。已按配置和策略 seed 独立调度，按机器人分别报告 | Google 抓罐已实测三次原生成功后停跑。WidowX 放胡萝卜已用 Octo Small/Base 各跑一个原生回合，其余配置与完整预算成绩待验 |
 | RoboDojo | [默认协议 v2](../benchmarks/robodojo.md) 已实现 42 个基础任务、54 个配置，每模型 6,300 回合。三个种子共享同一检查点，按配置与 seed 独立调度，汇总五维等权成绩。叠碗已完成三次原生成功回合的停跑验证 | 其余配置及种子的原生实跑和完整 6,300 回合成绩待全量评测 |
 
 实施及验收要求：
@@ -82,9 +82,11 @@ LIBERO 已完成 π0.5 完整预算验收，其他基准的实施和实跑范围
 
 第 3 步已用工作站统一调度 GPU。OpenPI 获分配一张整卡，LIBERO 使用 CPU，两个固定镜像从 data2 加载输入。执行器已实测模型启动失败、运行中取消、编排器重启与重复提交，隔离试点的实测并行度为 1。[双容器现场回执](../validation/single-node-paired-libero-20261128.md) · [执行配置](../guides/kubernetes-execution.md)
 
-首个演示版已在独立项目 `libero-demo` 完成成员联验。隔离测试管理员在审批页批准普通成员。成员在同一工作台会话读回黄油块 v2，提交 LIBERO＋π0.5 黑碗回合，在第 72 步取得原生成功并播完 73 帧录像。另一项运行已写出 9 帧后，成员从页面取消。两个容器均退出，下一项原生预检领回相同物理 GPU。正式站采样时均开放接单。下一批按第 4 步验证 RoboTwin 的 OpenPI 适配器和 Octo Small/Base 的共用镜像。[成员工作台联验与录像回执](../validation/single-node-member-demo-20261128.md)
+首个演示版已在独立项目 `libero-demo` 完成成员联验。隔离测试管理员在审批页批准普通成员。成员在同一工作台会话读回黄油块 v2，提交 LIBERO＋π0.5 黑碗回合，在第 72 步取得原生成功并播完 73 帧录像。另一项运行已写出 9 帧后，成员从页面取消。两个容器均退出，下一项原生预检领回相同物理 GPU。正式站采样时均开放接单。[成员工作台联验与录像回执](../validation/single-node-member-demo-20261128.md)
 
-第 4 步第一批的 RoboTwin＋π0.5 已在隔离项目通过。与 LIBERO 共用的 OpenPI 镜像加载 RoboTwin 适配器，真实输出 50 × 14 动作。获批成员完成调整瓶子回合并播完录像，在另一项运行已执行动作后取消。两个容器退出，后续新 Pod 领回同两张卡并完成真实回合。正式站维持接单，隔离项目已恢复原配额。下一组合为 SimplerEnv＋Octo Small/Base。[维护窗口回执](../validation/single-node-robotwin-20261128.md)
+第 4 步第一批的 RoboTwin＋π0.5 已在隔离项目通过。与 LIBERO 共用的 OpenPI 镜像加载 RoboTwin 适配器，真实输出 50 × 14 动作。获批成员完成调整瓶子回合并播完录像，在另一项运行已执行动作后取消。两个容器退出，后续新 Pod 领回同两张卡并完成真实回合。正式站维持接单，隔离项目已恢复原配额。[维护窗口回执](../validation/single-node-robotwin-20261128.md)
+
+11 月 29 日完成第一批的 SimplerEnv＋Octo Small/Base。两个型号共用一个推理镜像，从 data2 各取一份固定权重。获批成员完成 WidowX 放胡萝卜各 1 回合、播放两段录像，并分别在执行动作后取消另一项运行。两组取消均释放双卡。第二批先接 RoboCasa 专用 π0.5 分支，核对 12 维动作与原生计分。[两型号实跑及取消回执](../validation/single-node-simpler-octo-20261129.md)
 
 验收表逐行记录业务入口、支持的基准/机器人/模型或配方、输入版本、镜像摘要、资源峰值、通过范围及证据。实例短跑与[各协议的完整预算](#默认评测协议迁移)分列。例如当前 RGB-SAC 只覆盖 ManiSkill 的 PickCube。新身份须重新验证，迁移现有能力不增加未来模型或已退役入口。剩余非部署事项沿用本页各专题。
 
