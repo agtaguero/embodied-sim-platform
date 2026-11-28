@@ -373,3 +373,28 @@ test('large generated exports use a streaming link without buffering a request',
   assert.equal(h.requests.length, 0)
   h.unmount()
 })
+
+
+test('editing a manual ID leaves the verified generated download and its receipt available', async () => {
+  const h = harness('TrainingExportDownload.tsx', {receipt:receiptA})
+  await begin(h); h.requests[0].resolve(hdfResponse('AAAA')); await waitForBlob(h)
+  const link = blobLink(h)
+  link.props.onClick()
+  nodes(h.tree).find(n=>n?.type==='input').props.onChange({target:{value:'export-'}})
+  await h.flush()
+  assert.equal(blobLink(h).props.href, link.props.href)
+  assert.match(text(h.tree), /下载已交给浏览器/)
+  assert.match(text(h.tree), new RegExp(createHash('sha256').update('AAAA').digest('hex')))
+  h.unmount()
+})
+
+test('an open export dialog resumes a retired probe at the server cooldown', async () => {
+  const h = dataset()
+  await toggle(h,true)
+  h.requests[0].resolve(options({check:{phase:'SUCCEEDED',refreshing:false,error:'已失效',retry_after_seconds:3}}))
+  await h.flush(); await h.advance(2999)
+  assert.equal(h.requests.length,1)
+  await h.advance(1)
+  assert.equal(h.requests.length,2)
+  h.unmount()
+})

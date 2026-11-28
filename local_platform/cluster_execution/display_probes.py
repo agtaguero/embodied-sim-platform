@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime, timezone
+from math import ceil
 from uuid import uuid4
 
 from local_platform.persistence.business_queue import BusinessQueue
@@ -32,6 +33,8 @@ def _storage_denial(exc):
     response = exc.response
     code = response.get("Error", {}).get("Code")
     status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+    if exc.operation_name == "HeadBucket" and status == 404:
+        return "对象存储未确认该版本所在的存储桶，请核对存储配置"
     if status != 403:
         return {"404": "对象存储未确认该版本是否可读，请核对存储配置",
                 "AuthorizationHeaderMalformed": "对象存储未接受读取签名，请核对区域和端点",
@@ -108,7 +111,7 @@ class DisplayProbes:
                 reader = result["lerobot_v3"]
                 fixed_publication = reader["available"] is True or (
                     reader["available"] is False and reader.get("probe_outcome") in {
-                        "interpreter_missing", "interpreter_symlink_loop",
+                        "interpreter_missing", "interpreter_symlink_loop", "reader_incompatible",
                     }
                 )
             if error:
@@ -139,6 +142,8 @@ class DisplayProbes:
         info = {"task_id": task["id"], "attempt_id": task["current_attempt_id"], "phase": phase,
                 "refreshing": phase not in TERMINAL and not error, "error": error, "deadline_at": task["deadline"],
                 "checked_at": task["updated_at"] if phase == "SUCCEEDED" and not error else None}
+        if error and repair_task and failure in {"invalid", "retired"} and max_age is not None:
+            info["retry_after_seconds"] = max(1, ceil(max_age - age))
         if phase != "SUCCEEDED" or error:
             return info, None
         info["stale"] = bool(stale)

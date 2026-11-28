@@ -12,7 +12,7 @@ type ExportOptions = {
     reasons: string[]
     preserves: string
     reason?: string
-    check?: { task_id: string; phase: string; refreshing: boolean; error?: string }
+    check?: { task_id: string; phase: string; refreshing: boolean; error?: string; retry_after_seconds?: number }
   }
   robomimic_hdf5: {
     supported: boolean
@@ -76,7 +76,9 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
           setAction((current) => (keys.includes(current) ? current : keys[0] || ''))
         }
         initial = false
-        if (value.lerobot_v3.check?.refreshing) timer = window.setTimeout(read, 1200)
+        const check = value.lerobot_v3.check
+        if (check?.refreshing) timer = window.setTimeout(read, 1200)
+        else if (check?.retry_after_seconds) timer = window.setTimeout(read, check.retry_after_seconds * 1000)
       } catch (err) {
         if (!controller.signal.aborted) setOptionsError(message(err))
       }

@@ -167,7 +167,10 @@ if __name__ == "__main__":
     parser.add_argument("--check-runtime", action="store_true")
     arguments = parser.parse_args()
     if arguments.check_runtime and not any((arguments.source, arguments.destination, arguments.code_sha256)):
-        _, version = official_reader()
+        try:
+            _, version = official_reader()
+        except (ImportError, ValueError) as exc:
+            parser.exit(3, str(exc) + "\n")
         print(json.dumps({"lerobot_version": LEROBOT_VERSION, "format_version": version}))
     elif not arguments.check_runtime and all((arguments.source, arguments.destination, arguments.code_sha256)):
         write_and_verify(arguments.source, arguments.destination, expected_code_sha256=arguments.code_sha256)

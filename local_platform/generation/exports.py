@@ -98,7 +98,10 @@ def reader_capabilities(context):
     if checked.returncode < 0:
         raise RuntimeError(f"LeRobot 读写环境检查进程因信号 {-checked.returncode} 退出")
     if checked.returncode:
-        return {**unavailable, "reason": "CPU 镜像中的锁定 LeRobot 官方读写环境未通过加载检查"}
+        result = {**unavailable, "reason": "CPU 镜像中的锁定 LeRobot 官方读写环境未通过加载检查"}
+        if checked.returncode == 3:
+            result["probe_outcome"] = "reader_incompatible"
+        return result
     if json.loads(checked.stdout) != {"lerobot_version": "0.4.4", "format_version": "v3.0"}:
         raise ValueError("目标镜像返回的官方导出版本不符")
     return {"available": True, "version": "0.4.4", "format_version": "v3.0"}

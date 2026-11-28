@@ -64,7 +64,7 @@ def remote(tmp_path):
     ("external", "SUCCEEDED", True, False, False),
 ])
 @pytest.mark.parametrize("kind", ["capture", "generation", "export", "unavailable_export", "missing_reader",
-                                  "loop_reader", "unreadable_export", "fenced_export", "denied_export"])
+                                  "loop_reader", "incompatible_reader", "unreadable_export", "fenced_export", "denied_export"])
 def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypatch, storage, phase,
                                                                   published, refresh, reuse, kind):
     from dataclasses import replace
@@ -82,6 +82,8 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
                 "lerobot_v3": {"available": kind == "export", "version": "0.4.4"}}
         if kind == "missing_reader":
             body["lerobot_v3"]["probe_outcome"] = "interpreter_missing"
+        if kind == "incompatible_reader":
+            body["lerobot_v3"]["probe_outcome"] = "reader_incompatible"
         if kind == "loop_reader":
             body["lerobot_v3"]["probe_outcome"] = "interpreter_symlink_loop"
         seal = sealed_probe_result

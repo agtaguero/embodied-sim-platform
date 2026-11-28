@@ -44,11 +44,12 @@ async function readExactBytes(body: ReadableStream<Uint8Array> | null, size: num
   return data
 }
 
-type Prepared = { id: string; url: string; filename: string; bytes: number; sha256?: string }
+type Prepared = { id: string; url: string; filename: string; bytes: number; sha256?: string; manual: boolean }
 
 export default function TrainingExportDownload({ receipt }: { receipt: TrainingExportReceipt | null }) {
   const input = useRef<HTMLInputElement>(null)
   const request = useRef<AbortController | null>(null)
+  const manualError = useRef(false)
   const receiptKey = JSON.stringify([receipt?.id, receipt?.size, receipt?.format])
   const [scope, setScope] = useState(receiptKey)
   const [previous, setPrevious] = useState('')
@@ -56,7 +57,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   const [pending, setReading] = useState(false)
   const [error, setError] = useState('')
-  const [handedOff, setHandedOff] = useState(false)
+  const [handedOff, setHandedOff] = useState<'manual' | 'generated' | null>(null)
   const previousId = previous.trim()
   // A new receipt must never render a previous receipt's save link, even before
   // the effect has cancelled its request and released its object URL.
@@ -70,7 +71,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
     setConfirmedPrevious(null)
     setReading(false)
     setError('')
-    setHandedOff(false)
+    setHandedOff(null)
     return () => {
       request.current?.abort()
       request.current = null
@@ -85,8 +86,9 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
 
   const prepare = async (id: string, generated?: TrainingExportReceipt) => {
     if (request.current) return
+    manualError.current = !generated
     setError('')
-    setHandedOff(false)
+    setHandedOff(null)
     if (!exportId.test(id)) {
       setError('请输入有效导出编号，格式为 export- 加 32 位小写十六进制字符。')
       input.current?.focus()
@@ -130,7 +132,14 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
       const digest = globalThis.crypto?.subtle && (await globalThis.crypto.subtle.digest('SHA-256', data))
       const sha256 = digest && Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
       if (!controller.signal.aborted) {
-        setPrepared({ id, filename, bytes, sha256, url: URL.createObjectURL(new Blob([data], { type: mime })) })
+        setPrepared({
+          id,
+          filename,
+          bytes,
+          sha256,
+          manual: !generated,
+          url: URL.createObjectURL(new Blob([data], { type: mime })),
+        })
       }
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '无法读取导出文件')
@@ -141,8 +150,13 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
     }
   }
 
-  const stream = (id: string, label: string) => (
-    <a className="button secondary" href={exportPath + id} download onClick={() => setHandedOff(true)}>
+  const stream = (id: string, label: string, manual = false) => (
+    <a
+      className="button secondary"
+      href={exportPath + id}
+      download
+      onClick={() => setHandedOff(manual ? 'manual' : 'generated')}
+    >
       {label}
     </a>
   )
@@ -182,9 +196,9 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
             onChange={(event) => {
               setPrevious(event.target.value)
               setConfirmedPrevious(null)
-              setPrepared(null)
-              setHandedOff(false)
-              setError('')
+              if (prepared?.manual) setPrepared(null)
+              if (handedOff === 'manual') setHandedOff(null)
+              if (manualError.current) setError('')
             }}
             placeholder="export-…"
             autoComplete="off"
@@ -196,7 +210,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
           <button type="submit" className="button secondary" disabled={reading || !previousId}>
             核对已有导出
           </button>
-          {!reading && previousAvailable && stream(previousId, '流式下载已有文件')}
+          {!reading && previousAvailable && stream(previousId, '流式下载已有文件', true)}
         </div>
       </form>
       {!reading && (receipt || previousAvailable) && <p>流式下载由浏览器直接接收，页面不校验其大小或 SHA-256。</p>}
@@ -220,7 +234,7 @@ export default function TrainingExportDownload({ receipt }: { receipt: TrainingE
             className="button primary"
             href={prepared.url}
             download={prepared.filename}
-            onClick={() => setHandedOff(true)}
+            onClick={() => setHandedOff(prepared.manual ? 'manual' : 'generated')}
           >
             保存 {prepared.filename}
           </a>

@@ -77,13 +77,20 @@ def test_exact_version_read_distinguishes_missing_and_temporary_errors(objects, 
         for code, status, headers, expected in [
             ("ServiceUnavailable", 503, {}, OSError), ("SlowDown", 429, {}, OSError), ("RequestTimeout", 400, {}, OSError),
             ("MethodNotAllowed", 405, {"x-amz-delete-marker": "true"}, ObjectVersionMissing),
-            ("NoSuchVersion", 404, {}, ObjectVersionMissing), ("404", 404, {}, ClientError),
+            ("NoSuchVersion", 404, {}, ObjectVersionMissing), ("404", 404, {}, ObjectVersionMissing),
             ("AccessDenied", 403, {}, ClientError), ("InvalidRequest", 400, {}, ClientError),
             ("MethodNotAllowed", 405, {}, ClientError),
         ]:
             stub.add_client_error("get_object", code, http_status_code=status, response_meta={"HTTPHeaders": headers})
+            if code == "404":
+                stub.add_response("head_bucket", {}, {"Bucket": storage.bucket})
             with pytest.raises(expected):
                 read()
+        stub.add_client_error("get_object", "404", http_status_code=404)
+        stub.add_client_error("head_bucket", "NoSuchBucket", http_status_code=404)
+        with pytest.raises(ClientError) as missing_bucket:
+            read()
+        assert missing_bucket.value.response["Error"]["Code"] == "NoSuchBucket"
         truncated = BytesIO(data[:-1])
         stub.add_response("get_object", {"VersionId": version, "ContentLength": len(data),
                                         "Body": StreamingBody(truncated, len(data))})
@@ -137,6 +144,8 @@ def test_export_probe_rechecks_its_published_version_after_a_read_error(objects,
         for _ in range(2):
             with Stubber(storage.client) as stub:
                 stub.add_client_error("get_object", code, http_status_code=status)
+                if code == "404":
+                    stub.add_client_error("head_bucket", "404", http_status_code=404)
                 info, result = observe()
                 stub.assert_no_pending_responses()
             assert result is None and info["task_id"] == "completed" and info["attempt_id"] == "original"
@@ -314,6 +323,7 @@ def test_repeated_invalid_export_completion_bounds_replacement_across_replicas(c
     for client in (first, second):
         info, result = read(client)
         assert info["task_id"] == renewed and info["error"] and result is None
+        assert 1 <= info["retry_after_seconds"] <= 300
     manual = read(second, refresh=True)[0]["task_id"]
     assert tasks_created == [initial, replacement, next_id, renewed, manual]
 

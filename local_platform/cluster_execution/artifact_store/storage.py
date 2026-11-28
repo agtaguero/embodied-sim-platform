@@ -141,7 +141,8 @@ class S3Versions:
             metadata = exc.response.get("ResponseMetadata", {})
             status = metadata.get("HTTPStatusCode", 0)
             marker = metadata.get("HTTPHeaders", {}).get("x-amz-delete-marker") == "true"
-            if code in {"NoSuchKey", "NoSuchVersion", "NotFound"} or (status == 405 and marker):
+            if exc.operation_name == "GetObject" and (code in {"NoSuchKey", "NoSuchVersion", "NotFound"}
+                                                      or status == 405 and marker):
                 raise ObjectVersionMissing("The registered object version is missing") from exc
             timed_out = status == 400 and code in {"RequestTimeout", "RequestTimeoutException"}
             if timed_out or status in {408, 429} or 500 <= status < 600:
@@ -151,7 +152,18 @@ class S3Versions:
             raise VersionReadUnavailable("The versioned object read was interrupted") from exc
 
     def _read_chunks(self, key, version, size, sha256):
-        response = self.client.get_object(Bucket=self.bucket, Key=key, VersionId=version_identity(version))
+        from botocore.exceptions import ClientError
+
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=key, VersionId=version_identity(version))
+        except ClientError as exc:
+            if (exc.response.get("Error", {}).get("Code") != "404"
+                    or exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404):
+                raise
+            # A bare 404 can also mean the bucket is missing. Let the outer
+            # read handler classify transport, authorization and service errors.
+            self.client.head_bucket(Bucket=self.bucket)
+            raise ObjectVersionMissing("The registered object version is missing") from exc
         with closing(response["Body"]) as stream:
             if response.get("VersionId") != version or response["ContentLength"] != size:
                 raise ValueError("Stored artifact version or length differs")

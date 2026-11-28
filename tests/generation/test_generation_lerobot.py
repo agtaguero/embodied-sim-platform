@@ -45,6 +45,20 @@ def test_interrupted_reader_does_not_publish_a_negative_capability(tmp_path, mon
         run_handler("dataset.export_capabilities", {}, context)
 
 
+@pytest.mark.parametrize("exit_code,outcome", [(1, None), (3, "reader_incompatible")])
+def test_image_reader_only_marks_its_known_incompatibility(tmp_path, monkeypatch, exit_code, outcome):
+    from types import SimpleNamespace
+    from local_platform.generation.exports import reader_capabilities
+    reader = tmp_path / ".runtimes/envs/lerobot-export/bin/python"
+    reader.parent.mkdir(parents=True)
+    reader.touch()
+    monkeypatch.setattr("local_platform.cluster_execution.pod.image_python", lambda path, context: path)
+    monkeypatch.setattr("local_platform.generation.exports.subprocess.run",
+                        lambda *args, **kwargs: SimpleNamespace(returncode=exit_code))
+    result = reader_capabilities(SimpleNamespace(runtime_root=tmp_path, output=tmp_path, environment={}))
+    assert not result["available"] and result.get("probe_outcome") == outcome
+
+
 @pytest.mark.parametrize("path_kind", ["parent_file", "directory", "cycle"])
 def test_unusable_reader_path_has_an_explicit_capability_result(tmp_path, path_kind):
     from types import SimpleNamespace
