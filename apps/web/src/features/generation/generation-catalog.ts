@@ -6,6 +6,7 @@ export type CatalogRefreshReceipt = {
   id: string
   outcome: 'running' | 'complete' | 'partial' | 'failed'
   completed_at: string | null
+  error?: string
 }
 
 type Snapshot = {
@@ -14,6 +15,7 @@ type Snapshot = {
     refreshing: boolean
     checked_at?: string | null
     error?: string | null
+    evidence_unavailable?: boolean
     explicit_refresh?: CatalogRefreshReceipt
   }
   catalog_revision?: string
@@ -45,7 +47,16 @@ async function readCatalog<T extends Snapshot>(path: string, signal: AbortSignal
 const checkedAt = (catalog?: Snapshot) => Date.parse(catalog?.catalog_status.checked_at || '') || -Infinity
 
 function readError<T extends Snapshot>(catalog: T, error: string): T {
-  return { ...catalog, catalog_status: { ...catalog.catalog_status, state: 'error', refreshing: false, error } }
+  return {
+    ...catalog,
+    catalog_status: {
+      ...catalog.catalog_status,
+      state: 'error',
+      refreshing: false,
+      evidence_unavailable: false,
+      error,
+    },
+  }
 }
 
 function checking<T extends Snapshot>(catalog: T): T {
@@ -80,9 +91,9 @@ function catalogReader<T extends Snapshot>() {
     if (!waiting) return catalog
     if (waiting.receiptId) {
       if (receipt?.id === waiting.receiptId) {
-        if (!status.refreshing && receipt.outcome !== 'running' && receipt.completed_at) {
+        if (receipt.outcome !== 'running' && receipt.completed_at) {
           waiting = null
-          return catalog
+          return receipt.error ? readError(catalog, receipt.error) : catalog
         }
         waiting.staleReads = 0
         return checking(previous ?? catalog)

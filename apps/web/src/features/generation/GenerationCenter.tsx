@@ -70,6 +70,7 @@ type CatalogStatus = {
   declared_only?: boolean
   cached?: boolean
   stale?: boolean
+  evidence_unavailable?: boolean
   explicit_refresh?: CatalogRefreshReceipt
 }
 type Catalog = { items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogStatus }
@@ -333,6 +334,7 @@ export default function GenerationCenter({
             refreshToken={refreshToken + revision}
             checking={checkingCatalog}
             catalogError={catalogError}
+            partialEvidence={!catalog.error && catalog.data?.catalog_status.evidence_unavailable === true}
             historical={!!(catalog.data?.catalog_status.cached || catalog.data?.catalog_status.stale)}
             declaredOnly={catalog.data?.catalog_status.declared_only === true}
             checkedAt={catalog.data?.catalog_status.checked_at || null}
@@ -520,6 +522,7 @@ function GenerationForm({
   refreshToken,
   checking,
   catalogError,
+  partialEvidence,
   historical,
   declaredOnly,
   checkedAt,
@@ -536,6 +539,7 @@ function GenerationForm({
   refreshToken: number
   checking: boolean
   catalogError: string
+  partialEvidence: boolean
   historical?: boolean
   declaredOnly?: boolean
   checkedAt: string | null
@@ -932,7 +936,7 @@ function GenerationForm({
                 : '正在检查本机配方，作业和数据集可先查看。'
               : checkedAt
                 ? `${historical ? '历史展示快照，上次检查' : '配方检查时间'}：${date(checkedAt)}。`
-                : refreshReceipt?.outcome === 'partial'
+                : partialEvidence
                   ? '部分配方验收证据暂不可读。'
                   : '配方尚未完成检查。'}
             {checkedAt && checking && ` 上次检查：${date(checkedAt)}。`}
@@ -941,9 +945,7 @@ function GenerationForm({
           </p>
           {catalogError && (
             <ResourceError
-              text={
-                refreshReceipt?.outcome === 'partial' && !checkedAt ? catalogError : `配方检查失败：${catalogError}`
-              }
+              text={partialEvidence ? catalogError : `配方检查失败：${catalogError}`}
               onRetry={refreshRecipes}
             />
           )}

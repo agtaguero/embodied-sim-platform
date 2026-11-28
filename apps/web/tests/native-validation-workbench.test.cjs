@@ -60,13 +60,25 @@ test('partially readable dependency refresh stays selectable and shows when the 
  const h = harness('NativeValidationWorkbench.tsx', {refreshToken:0})
  find(h,catalogUrl)[0].resolve({items:[recipe('readable')], catalog_status:{
   state:'error', refreshing:false, checked_at:null, stale:true, error:'部分证据暂不可读',
-  explicit_refresh:{id:'refresh', outcome:'partial', completed_at:'2026-10-26T00:00:10Z'},
+  evidence_unavailable:true, explicit_refresh:{id:'refresh', outcome:'partial', completed_at:'2026-10-26T00:00:10Z'},
  }})
  await h.flush()
  assert.match(text(h.tree),/最近一次刷新于 .*结束/)
  assert.match(text(h.tree),/部分证据暂不可读/)
  assert.doesNotMatch(text(h.tree),/目录读取失败|当前显示历史快照/)
  assert.equal(button(h,'选择全部筛选结果').props.disabled,false)
+ h.unmount()
+})
+
+test('a later storage failure keeps its context after a partial refresh', async () => {
+ const h=harness('NativeValidationWorkbench.tsx',{refreshToken:0})
+ find(h,catalogUrl)[0].resolve({items:[recipe('historical')],catalog_status:{
+  state:'error',refreshing:false,checked_at:null,stale:true,cached:true,error:'S3 timeout',
+  explicit_refresh:{id:'refresh',outcome:'partial',completed_at:'2026-10-26T00:00:10Z'}
+ }})
+ await h.flush()
+ assert.match(text(h.tree),/目录读取失败：S3 timeout/)
+ assert.match(text(h.tree),/当前显示历史快照/)
  h.unmount()
 })
 

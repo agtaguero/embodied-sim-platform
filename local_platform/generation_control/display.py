@@ -800,8 +800,10 @@ class DurableCatalogDisplay:
         self._missing_proofs = 0
         self._full_requested = False
         self._error = self._storage_error = None
+        if self._explicit_refresh and self._explicit_refresh['completed_at'] is None:
+            self._finish_explicit_refresh('failed')
+            self._explicit_refresh['error'] = '目录配置已变化，请重新刷新'
         self._explicit_refresh_error = None
-        self._explicit_refresh = None
         self._cached = False
         self._restoring = None
 
@@ -831,6 +833,8 @@ class DurableCatalogDisplay:
             'checked_recipe_count': len(self._value['items']) - len(self._pending or ()) - self._missing_proofs
                                     if self._value is not None else 0,
         }
+        if message == EVIDENCE_UNAVAILABLE:
+            result['catalog_status']['evidence_unavailable'] = True
         if self._explicit_refresh is not None:
             result['catalog_status']['explicit_refresh'] = dict(self._explicit_refresh)
         return result

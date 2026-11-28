@@ -31,6 +31,7 @@ type Catalog = {
     stale?: boolean
     declared_only?: boolean
     error?: string
+    evidence_unavailable?: boolean
     explicit_refresh?: CatalogRefreshReceipt
   }
 }
@@ -159,7 +160,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
   const catalogStatus = catalog.data?.catalog_status
   const catalogError = catalog.error || catalogStatus?.error
   const refreshReceipt = catalogStatus?.explicit_refresh
-  const partial = refreshReceipt?.outcome === 'partial' && catalogStatus?.checked_at === null && !catalog.error
+  const partial = catalogStatus?.evidence_unavailable === true && !catalog.error
   const checking = catalog.loading || catalog.refreshing || !!(catalog.data && catalogPending(catalog.data))
   const missingCatalog = !recipes.length
   const checked = prepared?.signature === signature ? prepared.items : []

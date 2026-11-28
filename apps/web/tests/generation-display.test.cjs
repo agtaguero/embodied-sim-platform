@@ -430,3 +430,14 @@ test('a retained dataset draft does not erase the receipt for an official source
   assert.equal(find(h,'/generation-plans').length,1)
   h.unmount()
 })
+
+
+test('a prior partial receipt does not mask the current transport error', async () => {
+ const h=harness('GenerationCenter.tsx',{...props,checking:false,refreshing:false,checkedAt:null,catalogError:'Failed to fetch',
+  partialEvidence:false,refreshReceipt:{id:'prior',outcome:'partial',completed_at:'2026-10-26T00:00:10Z'}},undefined,'GenerationForm')
+ toParameters(h); await h.flush()
+ const error=nodes(h.tree).find(node=>node?.type?.name==='ResourceError')
+ assert.equal(error.props.text,'配方检查失败：Failed to fetch')
+ assert.doesNotMatch(text(h.tree),/部分配方验收证据暂不可读/)
+ h.unmount()
+})

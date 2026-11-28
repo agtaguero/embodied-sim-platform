@@ -447,3 +447,22 @@ def test_conditional_catalog_skips_row_copy_and_observes_publication_and_invalid
     finally:
         release.set()
         cache.close()
+
+
+def test_invalidation_finishes_a_running_explicit_receipt(tmp_path):
+    started, resume = threading.Event(), threading.Event()
+    def loader(_):
+        started.set()
+        assert resume.wait(5)
+        return value()
+    cache = display.DurableCatalogDisplay(loader, context, tmp_path / "cache")
+    try:
+        original = cache.read(refresh=True)["catalog_status"]["explicit_refresh"]
+        assert started.wait(2) and original["outcome"] == "running"
+        cache.invalidate()
+        after = cache.read()["catalog_status"]["explicit_refresh"]
+        assert after["id"] == original["id"] and after["outcome"] == "failed"
+        assert after["completed_at"] and "配置" in after["error"]
+    finally:
+        resume.set()
+        cache.close()
