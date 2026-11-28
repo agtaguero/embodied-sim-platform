@@ -343,6 +343,10 @@ def run_handler(handler, invocation, context):
         return run_publication(invocation, context)
     if handler == "service.model_qualification":
         from local_platform.models.cluster_qualification import run_qualification
+        topology = context.envelope.get("profile_snapshot", {}).get("topology")
+        if isinstance(topology, dict) and topology.get("adapter") == "pi05-robotwin":
+            from local_platform.robotwin_execution.paired_qualification import qualify
+            return run_qualification(invocation, context, paired_qualifier=qualify)
         return run_qualification(invocation, context)
     if handler == "service.external_validation":
         from local_platform.model_entry.cluster import run_validation

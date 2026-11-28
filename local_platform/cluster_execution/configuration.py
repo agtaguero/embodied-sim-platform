@@ -186,15 +186,26 @@ class ClusterProfile:
                         raise ValueError("Qualification paths must be trusted image locations")
             if not self.resources.gpu_count:
                 raise ValueError("Real model qualification requires an exclusive GPU profile")
+        card_vram = self.resources.gpu_memory_mib
         if self.policy and isinstance(self.policy["topology"], dict):
             topology = self.policy["topology"]
-            profile_v2.container_resources(self.resources.to_dict(), topology)
-            if (not self.resources.gpu_count or not self.model_artifact or not self.source_artifact
-                    or self.source_artifact["layout"] != "libero-native/libero-vla-default.v1"
-                    or self.qualification != {"vla": {"algorithms": [topology["adapter"]]}}
-                    or self.image.rsplit("@", 1)[-1] == topology["simulator_image"].rsplit("@", 1)[-1]
+            role = profile_v2.peer_role(topology)
+            primary = profile_v2.container_resources(self.resources.to_dict(), topology)
+            peer = topology[role + "_resources"]
+            card_vram = max(primary["gpu_memory_mib"], peer["gpu_memory_mib"])
+            if role == "policy":
+                from .artifact_store.robotwin_inputs import LAYOUT
+                layout_name = LAYOUT
+                family_ok = (set(self.qualification) == {"robotwin"}
+                             and self.qualification["robotwin"]["binding_path"].startswith("$model/"))
+            else:
+                layout_name = "libero-native/libero-vla-default.v1"
+                family_ok = self.qualification == {"vla": {"algorithms": [topology["adapter"]]}}
+            if (not primary["gpu_memory_mib"] or not self.model_artifact or not self.source_artifact
+                    or self.source_artifact["layout"] != layout_name or not family_ok
+                    or self.image.rsplit("@", 1)[-1] == topology[role + "_image"].rsplit("@", 1)[-1]
                     or set(self.handlers) - {"service.model_qualification", "service.native_preflight", "service.native"}):
-                raise ValueError("Paired LIBERO evaluation requires its frozen adapter, inputs and distinct role images")
+                raise ValueError("Paired evaluation requires its frozen adapter, inputs and distinct role images")
         if self.external_host is not None:
             if (not isinstance(self.external_host, dict) or "config_path" not in self.external_host
                     or set(self.external_host) - {"config_path", "python"}):
@@ -206,7 +217,7 @@ class ClusterProfile:
                     raise ValueError("External model host paths must be canonical relative image paths")
         if bool(self.resources.gpu_memory_mib) != bool(self.gpu_class):
             raise ValueError("GPU profiles must declare a matching exclusive GPU class")
-        if self.gpu_class and self.resources.gpu_memory_mib > self.gpu_class.memory_mib:
+        if self.gpu_class and card_vram > self.gpu_class.memory_mib:
             raise ValueError("Profile VRAM requirement exceeds its GPU allocation class")
 
     @classmethod
@@ -262,6 +273,11 @@ class ClusterProfile:
             fields["identity"] = {key: fields.pop(key) for key in ("run_as_user","run_as_group","fs_group")}
             fields.update(policy)
         return fields
+
+    @property
+    def policy_gpu_memory_mib(self):
+        from .profile_v2 import policy_vram
+        return policy_vram(self.resources.to_dict(), (self.policy or {}).get("topology"))
 
     def budget(self, key, default):
         return self.policy["budgets"][key] if self.policy else default

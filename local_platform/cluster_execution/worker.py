@@ -273,7 +273,8 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         simulator = simulator_factory(envelope, pod_uid)
     try:
         if simulator:
-            allocated["simulator"] = simulator.rpc.call("attest")
+            from .profile_v2 import peer_role
+            allocated[peer_role(topology)] = simulator.rpc.call("attest")
         control.call("start", evidence=allocated)
     except BaseException:
         if simulator:

@@ -88,15 +88,18 @@ class AttemptProtocol:
 
     @staticmethod
     def _validate_evidence(attempt, evidence):
-        from .profile_v2 import container_resources, paired_topology
+        from .profile_v2 import container_resources, paired_topology, peer_role
 
         envelope = attempt["envelope"]
         topology = paired_topology(envelope)
         primary = container_resources(envelope["requirements"], topology)
         AttemptProtocol._validate_container(primary, envelope["image_digest"], evidence)
         if topology:
-            AttemptProtocol._validate_container(topology["simulator_resources"], topology["simulator_image"],
-                                                evidence.get("simulator"))
+            role = peer_role(topology)
+            peer = evidence.get(role)
+            AttemptProtocol._validate_container(topology[role + "_resources"], topology[role + "_image"], peer)
+            if set(evidence["cuda_visible_uuids"]) & set(peer["cuda_visible_uuids"]):
+                raise AttemptFenced("Paired containers must receive disjoint exclusive GPUs")
 
     @staticmethod
     def _validate_container(resources, image, evidence):

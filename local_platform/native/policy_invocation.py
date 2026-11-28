@@ -22,6 +22,8 @@ def execute(spec, *, benchmark, worker_module, requested_cases, collect, wall_se
     output.mkdir(parents=True, exist_ok=False)
     request = {key: spec[key] for key in ("configuration", "source", "model_binding_path",
                                          "model_identity", "native_identity", "ffmpeg")}
+    if spec.get("paired_policy"):
+        request["paired_policy"] = True
     request["ownership"] = ownership
     raw = json.dumps(request, sort_keys=True, allow_nan=False).encode()
     request_path = output / "request.json"

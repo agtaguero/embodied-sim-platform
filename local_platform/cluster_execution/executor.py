@@ -13,7 +13,7 @@ from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFence
                      ClusterUnavailable, canonical_json, internal_callbacks, resource_quantity)
 from .store import AttemptStore
 from .protocol import AttemptProtocol
-from .profile_v2 import container_resources, paired_topology
+from .profile_v2 import container_resources, paired_topology, peer_role
 
 
 
@@ -231,24 +231,37 @@ class ClusterExecutor(AttemptProtocol):
                 raise ValueError("Paired execution requires immutable object-backed inputs")
             peer_mount = {"name": "execution-ipc", "mountPath": "/run/sim-pair"}
             mounts.append(peer_mount)
-            simulator = topology["simulator_resources"]
+            role = peer_role(topology)
+            companion = topology[role + "_resources"]
+            scratch = role + "-scratch"
             pod_spec["volumes"].extend([
                 {"name": "execution-ipc", "emptyDir": {"sizeLimit": "1Mi"}},
-                {"name": "simulator-scratch", "emptyDir": {"sizeLimit": f"{simulator['ephemeral_storage_mib']}Mi"}},
+                {"name": scratch, "emptyDir": {"sizeLimit": f"{companion['ephemeral_storage_mib']}Mi"}},
             ])
             peer_env = [item for item in environment if item["name"] in {
                 "SIM_PLATFORM_JOB_ENVELOPE_PATH", "SIM_PLATFORM_POD_UID", "SIM_PLATFORM_OUTPUT_ROOT",
                 "SIM_PLATFORM_RUNTIME_ROOT", "PYTHONDONTWRITEBYTECODE", "PYTHONUNBUFFERED"}]
-            peer_env.extend([{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
-                             {"name": "CUDA_VISIBLE_DEVICES", "value": ""}])
-            peer_mounts = [item for item in mounts if item["name"] in {"execution-ipc", "execution-request",
-                "execution-outputs"} or item["name"] == "execution-inputs" and "subPath" in item]
+            peer_mounts = [item for item in mounts if item["name"] in {"execution-ipc", "execution-request"}]
+            if role == "policy":
+                environment.append({"name": "SIM_PLATFORM_ROBOTWIN_CACHE", "value": "/tmp/robotwin-cache"})
+                command = [profile.command[0], "/var/run/sim-platform/robotwin_peer.py"]
+                peer_mounts.append({"name": "execution-inputs", "mountPath": config.input_root + "/model",
+                                    "subPath": "model", "readOnly": True})
+                peer_env.extend([{"name": "SIM_PLATFORM_INPUT_ROOT", "value": config.input_root},
+                                 {"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT",
+                                  "value": str(Resources.from_dict(companion).gpu_count)},
+                                 {"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility"}])
+            else:
+                command = [profile.command[0], "-m", "local_platform.libero_execution.paired"]
+                peer_env.extend([{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
+                                 {"name": "CUDA_VISIBLE_DEVICES", "value": ""}])
+                peer_mounts.extend(item for item in mounts if item["name"] == "execution-outputs"
+                                   or item["name"] == "execution-inputs" and "subPath" in item)
             pod_spec["containers"].append({
-                "name": "simulator", "image": topology["simulator_image"], "imagePullPolicy": "IfNotPresent",
-                "command": [profile.command[0], "-m", "local_platform.libero_execution.paired"],
-                "env": peer_env, "terminationMessagePolicy": "FallbackToLogsOnError",
-                "volumeMounts": [*peer_mounts, {"name": "simulator-scratch", "mountPath": "/tmp"}],
-                "resources": _resources(simulator), "securityContext": pod_spec["containers"][0]["securityContext"],
+                "name": role, "image": topology[role + "_image"], "imagePullPolicy": "IfNotPresent",
+                "command": command, "env": peer_env, "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [*peer_mounts, {"name": scratch, "mountPath": "/tmp"}],
+                "resources": _resources(companion), "securityContext": pod_spec["containers"][0]["securityContext"],
             })
         if profile.policy:
             from .profile_v2 import effective_placement
@@ -282,6 +295,11 @@ class ClusterExecutor(AttemptProtocol):
                   "type": "Opaque", "immutable": True, "data": {"token": token}}
         request = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": self._metadata(attempt, config_name),
                    "immutable": True, "data": {"envelope.json": canonical_json(attempt["envelope"]).decode()}}
+        topology = paired_topology(attempt["envelope"])
+        if topology and peer_role(topology) == "policy":
+            # The transport is controller-owned. The pinned peer image supplies the model adapter and interpreter.
+            from local_platform.cluster_execution.paired_peer_source import peer_source
+            request["data"]["robotwin_peer.py"] = peer_source(topology["transport_sha256"])
         for manifest, create, get in ((secret, self.client.create_secret, self.client.get_secret),
                                       (request, self.client.create_config_map, self.client.get_config_map)):
             existing = get(manifest["metadata"]["name"])
@@ -315,11 +333,15 @@ class ClusterExecutor(AttemptProtocol):
         nodes = self.client.list_nodes(label_selector=selector)
         if not nodes:
             raise ClusterUnavailable("No nodes advertise the trusted exclusive GPU allocation class")
+        maximum = 0
         for node in nodes:
             try:
-                gpu.verified_device_count(node)
+                maximum = max(maximum, gpu.verified_device_count(node))
             except ValueError as exc:
                 raise ClusterUnavailable(str(exc)) from exc
+        topology = (profile.policy or {}).get("topology")
+        if isinstance(topology, dict) and peer_role(topology) == "policy" and maximum < 2:
+            raise ClusterUnavailable("RoboTwin paired execution needs two exclusive GPUs on the same node")
 
     def submit(self, scope, run_id, *, handler, payload, profile_id, retry=False):
         request = self.frozen_request(handler=handler, payload=payload, profile_id=profile_id)

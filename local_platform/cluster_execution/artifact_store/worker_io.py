@@ -34,6 +34,10 @@ def transfer_request(request, *, timeout=20):
 
 def receive_file(row, target, deadline):
     checksum = hashlib.sha256()
+    rate = os.environ.get("SIM_PLATFORM_STAGE_MIB_PER_SECOND")
+    if rate is not None and (not rate.isascii() or not rate.isdecimal() or int(rate) < 1):
+        raise ValueError("Input staging bandwidth must be a positive whole number of MiB/s")
+    bytes_per_second = int(rate) * MIB if rate is not None else None
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise TimeoutError("Startup deadline expired during input staging")
@@ -45,12 +49,22 @@ def receive_file(row, target, deadline):
             raise ValueError("Input download returned a different immutable version or length")
         count = 0
         with target.open("wb") as stream:
+            last_block = time.monotonic()
             while block := response.read(MIB):
                 count += len(block)
                 if count > row["size_bytes"] or time.monotonic() >= deadline:
                     raise ValueError("Input exceeded its frozen byte or startup budget")
                 checksum.update(block)
                 stream.write(block)
+                if bytes_per_second:
+                    # Pace this initializer on hosts where the input store shares a disk with K3s.
+                    next_block = last_block + len(block) / bytes_per_second
+                    if next_block >= deadline:
+                        raise ValueError("Input cannot finish within its startup budget")
+                    delay = next_block - time.monotonic()
+                    if delay > 0:
+                        time.sleep(delay)
+                    last_block = time.monotonic()
     if count != row["size_bytes"] or checksum.hexdigest() != row["sha256"]:
         raise ValueError("Downloaded input differs from its frozen digest")
 

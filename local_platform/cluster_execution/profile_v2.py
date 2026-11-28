@@ -155,16 +155,20 @@ def validate(topology, budgets, placement, identity):
     if topology != "single-worker":
         from local_platform.execution_capacity.resources import Resources
 
-        keys = {"kind", "adapter", "simulator_image", "simulator_resources"}
+        role = peer_role(topology)
+        keys = {"kind", "adapter", role + "_image", role + "_resources"}
+        if role == "policy":
+            from local_platform.cluster_execution.paired_peer_source import transport_sha256
+            keys.add("transport_sha256")
+            if topology.get("transport_sha256") != transport_sha256():
+                raise ValueError("RoboTwin profile requires the installed transport digest")
         fields(topology, keys, keys)
-        if topology["kind"] != "policy-simulator" or topology["adapter"] != "pi05-libero":
-            raise ValueError("Unsupported paired execution adapter")
-        if not isinstance(topology["simulator_image"], str) or not re.fullmatch(
-            r"[^\s@]+@sha256:[0-9a-f]{64}", topology["simulator_image"]
-        ):
-            raise ValueError("Simulator image must be pinned by digest")
-        if Resources.from_dict(topology["simulator_resources"]).gpu_count:
-            raise ValueError("The LIBERO software renderer requires CPU resources")
+        image = topology[role + "_image"]
+        if not isinstance(image, str) or not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", image):
+            raise ValueError("Companion image must be pinned by digest")
+        companion = Resources.from_dict(topology[role + "_resources"])
+        if bool(companion.gpu_count) != (role == "policy"):
+            raise ValueError("The LIBERO software renderer needs CPU; RoboTwin OpenPI needs a whole GPU")
     fields(budgets, set(BUDGET_LIMITS), set(BUDGET_LIMITS))
     for key, maximum in BUDGET_LIMITS.items():
         if type(budgets[key]) is not int or not 1 <= budgets[key] <= maximum:
@@ -206,14 +210,30 @@ def verify_placement(actual, expected):
         if actual.get(field) != expected.get(field):
             raise AttemptFenced("Worker Pod differs from frozen placement: " + field)
 
+def peer_role(topology):
+    if isinstance(topology, dict):
+        pair = topology.get("kind"), topology.get("adapter")
+        if pair == ("policy-simulator", "pi05-libero"):
+            return "simulator"
+        if pair == ("simulator-policy", "pi05-robotwin"):
+            return "policy"
+    raise ValueError("Unsupported paired execution adapter")
+
+
 def container_resources(aggregate, topology):
     """The scheduler reserves the sum. Each container verifies its own cgroup."""
     from local_platform.execution_capacity.resources import Resources
 
     if not isinstance(topology, dict):
         return aggregate
-    simulator = topology["simulator_resources"]
-    return Resources.from_dict({key: value - simulator[key] for key, value in aggregate.items()}).to_dict()
+    companion = topology[peer_role(topology) + "_resources"]
+    return Resources.from_dict({key: value - companion[key] for key, value in aggregate.items()}).to_dict()
+
+
+def policy_vram(aggregate, topology):
+    if isinstance(topology, dict) and peer_role(topology) == "policy":
+        return topology["policy_resources"]["gpu_memory_mib"]
+    return container_resources(aggregate, topology)["gpu_memory_mib"]
 
 
 def paired_topology(envelope):

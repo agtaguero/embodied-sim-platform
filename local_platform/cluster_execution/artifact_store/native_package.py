@@ -10,12 +10,14 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from local_platform.cluster_execution.artifacts import file_identity, relative
 from .source_layout import mount_paths
-from . import libero_inputs
+from . import libero_inputs, robotwin_inputs
 from local_platform.native.content import digest
 from local_platform.robocasa_assets import MAX_MANIFEST_BYTES, TREES
 
 
 def _records(definition, task, read):
+    if definition.get("benchmark_id") == "robotwin":
+        return robotwin_inputs.records(read)
     if definition.get("benchmark_id") == "libero":
         return libero_inputs.records(definition, task, read)
     files = {}
@@ -88,11 +90,18 @@ def prepare(runtime_root, task_layout, destination, binding):
             raise ValueError("Registered native input must be an ordinary contained file: " + name)
         return local
 
-    index = libero_inputs.index_bytes(root, *binding) if binding[0].get("benchmark_id") == "libero" else None
+    benchmark = binding[0].get("benchmark_id")
+    index = None
+    if benchmark == "libero":
+        index = libero_inputs.index_bytes(root, *binding)
+    elif benchmark == "robotwin":
+        index = robotwin_inputs.index_bytes(root)
 
     def input_stream(name):
         if index is not None and name == libero_inputs.INDEX:
             return BytesIO(index)
+        if benchmark == "robotwin":
+            return robotwin_inputs.stream(root, name)
         return source(name).open("rb")
 
     def read(name, limit):
@@ -104,7 +113,8 @@ def prepare(runtime_root, task_layout, destination, binding):
     with tempfile.NamedTemporaryFile(dir=destination.parent) as pending:
         with ZipFile(pending, "w", compression=ZIP_DEFLATED, compresslevel=1) as archive:
             for name, (size, checksum) in sorted(files.items()):
-                actual_size = len(index) if index is not None and name == libero_inputs.INDEX else source(name).stat().st_size
+                actual_size = size if benchmark == "robotwin" else (
+                    len(index) if index is not None and name == libero_inputs.INDEX else source(name).stat().st_size)
                 if size is not None and size != actual_size:
                     raise ValueError("On-disk native input differs from its registered size: " + name)
                 with input_stream(name) as reader, archive.open(name, "w", force_zip64=True) as writer:
@@ -131,7 +141,7 @@ def unpack(path, destination, binding, deadline_check, registered):
         by_name = {}
         for m in members:
             name = relative(m.filename)
-            index = registered[0].get("benchmark_id") == "libero" and name == libero_inputs.INDEX
+            index = registered[0].get("benchmark_id") in {"libero", "robotwin"} and name == libero_inputs.INDEX
             if (name in by_name or (name.partition("/")[0] not in mounts and not index)
                     or stat.S_IFMT(m.external_attr >> 16) not in {0, stat.S_IFREG} or m.flag_bits & 1
                     or m.compress_type not in {ZIP_STORED, ZIP_DEFLATED}):

@@ -12,6 +12,8 @@
   {"name":"eval-plans-write","methods":["POST"],"pattern":"/api/(?:protocol-plans|protocol-task-sets)(?:/[a-zA-Z0-9_-]+/(?:copy|archive))?|/api/protocol-plans/preview"},
   {"name":"libero-evaluations-read","methods":["GET","HEAD"],"pattern":"/api/libero-executions(?:/(?:options|model-options|checks/[a-zA-Z0-9_-]+|[a-zA-Z0-9_-]+(?:/streams/[a-zA-Z0-9_:-]+/attempts(?:/[a-zA-Z0-9_-]+(?:/(?:logs|cases/[a-zA-Z0-9_:-]+/videos/[a-zA-Z0-9_-]+))?)?)?))?"},
   {"name":"libero-evaluations-write","methods":["POST"],"pattern":"/api/libero-executions(?:/preview|/[a-zA-Z0-9_-]+/(?:execute-pending|retry-failed|cancel|streams/[a-zA-Z0-9_:-]+/(?:execute|resume|cancel)))?"},
+  {"name":"robotwin-evaluations-read","methods":["GET","HEAD"],"pattern":"/api/robotwin-serial-executions(?:/(?:options|model-options|checks/[a-zA-Z0-9_-]+|[a-zA-Z0-9_-]+(?:/streams/[a-zA-Z0-9_:-]+/attempts(?:/[a-zA-Z0-9_-]+(?:/(?:logs|cases/[a-zA-Z0-9_:-]+/videos/[a-zA-Z0-9_-]+))?)?)?))?"},
+  {"name":"robotwin-evaluations-write","methods":["POST"],"pattern":"/api/robotwin-serial-executions(?:/preview|/[a-zA-Z0-9_-]+/(?:execute-pending|retry-failed|cancel|streams/[a-zA-Z0-9_:-]+/(?:execute|resume|cancel)))?"},
   {"name":"resource-evaluation-read","methods":["GET","HEAD"],"pattern":"/api/resource-evaluation/(?:options|plans(?:/[a-zA-Z0-9_-]+)?|plan-checks(?:/[a-zA-Z0-9_-]+)?|batches/[a-zA-Z0-9_-]+|runs/[a-zA-Z0-9_-]+/artifacts/[a-zA-Z0-9_.-]+)"},
   {"name":"resource-evaluation-write","methods":["POST"],"pattern":"/api/resource-evaluation/(?:preview|plans(?:/[a-zA-Z0-9_-]+/(?:execute|resume|archive))?|batches/[a-zA-Z0-9_-]+/cancel)"},
   {"name":"generation-catalog","methods":["GET"],"pattern":"/api/(?:generation-capabilities|generation-recipes|generation-source-datasets|generation-tasks)"},

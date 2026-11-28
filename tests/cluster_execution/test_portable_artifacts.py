@@ -1,4 +1,5 @@
 import hashlib
+import io
 import os
 from types import SimpleNamespace
 
@@ -6,6 +7,7 @@ import pytest
 
 from local_platform.cluster_execution.artifacts import (INPUT_SCHEMA, digest, file_identity,
     localize_inputs, prepare_output, resolve_references, seal_outputs)
+from local_platform.cluster_execution.artifact_store import worker_io
 
 
 def manifest(root, names):
@@ -19,6 +21,28 @@ def readonly(monkeypatch):
         value = real(path)
         return SimpleNamespace(f_flag=value.f_flag | os.ST_RDONLY, f_bavail=value.f_bavail, f_frsize=value.f_frsize)
     monkeypatch.setattr(os, "statvfs", statvfs)
+
+
+def test_paced_input_preserves_the_frozen_object_and_startup_deadline(tmp_path, monkeypatch):
+    data = b"x" * worker_io.MIB * 2
+    row = {"url": "https://objects.invalid/input", "version_id": "fixed", "size_bytes": len(data),
+           "sha256": hashlib.sha256(data).hexdigest()}
+
+    class Response(io.BytesIO):
+        headers = {"x-amz-version-id": "fixed", "Content-Length": str(len(data))}
+
+    elapsed = []
+    monkeypatch.setattr(worker_io, "transfer_request", lambda *a, **kw: Response(data))
+    monkeypatch.setattr(worker_io, "time", SimpleNamespace(monotonic=lambda: sum(elapsed), sleep=elapsed.append))
+    monkeypatch.setenv("SIM_PLATFORM_STAGE_MIB_PER_SECOND", "64")
+    target = tmp_path / "input"
+    worker_io.receive_file(row, target, deadline=1)
+    assert target.read_bytes() == data and sum(elapsed) == 2 / 64
+    with pytest.raises(ValueError, match="startup budget"):
+        worker_io.receive_file(row, target, deadline=sum(elapsed) + 0.01)
+    monkeypatch.setenv("SIM_PLATFORM_STAGE_MIB_PER_SECOND", "0")
+    with pytest.raises(ValueError, match="positive"):
+        worker_io.receive_file(row, target, deadline=1)
 
 
 def test_content_identity_survives_inode_and_mount_changes(tmp_path, monkeypatch):

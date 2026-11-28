@@ -5,7 +5,7 @@ import re
 
 from local_platform.robocasa_assets import MANIFEST, TREES
 from ..artifacts import ordinary, relative
-from . import libero_inputs
+from . import libero_inputs, robotwin_inputs
 
 ARCHIVE = "runtime-data.zip"
 PREFIX = "robocasa-mimicgen/"
@@ -23,6 +23,8 @@ def task_id(name):
 
 
 def mount_paths(definition, task):
+    if definition.get("benchmark_id") == "robotwin":
+        return dict(robotwin_inputs.MOUNTS)
     if definition.get("benchmark_id") == "libero":
         return libero_inputs.mounts(definition)
     source_id = definition["source"]["id"]
@@ -48,6 +50,8 @@ def _unique_fields(pairs):
 
 def registration(name):
     """Read the data declaration without importing a simulator or an executable provider."""
+    if name == robotwin_inputs.LAYOUT:
+        return robotwin_inputs.registration(ROOT)
     if isinstance(name, str) and (name == libero_inputs.EVALUATION_LAYOUT or name.startswith(libero_inputs.PREFIX)):
         return libero_inputs.registration(ROOT, name)
     identifier = task_id(name)

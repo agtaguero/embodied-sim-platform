@@ -60,7 +60,7 @@ def asset_reason(source, task, kind):
 
 
 def _activate(source):
-    cache = Path(__file__).resolve().parents[2] / ".cache/robotwin"
+    cache = Path(os.environ.get("SIM_PLATFORM_ROBOTWIN_CACHE", Path(__file__).resolve().parents[2] / ".cache/robotwin"))
     cache.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("TORCH_EXTENSIONS_DIR", str(cache / "torch-extensions"))
     os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", str(cache / "torch-inductor"))

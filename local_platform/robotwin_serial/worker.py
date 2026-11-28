@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
 from local_platform.native.processes import OwnedProcesses
@@ -27,6 +28,8 @@ def run(request, output, lease_fds):
         os.fstat(fd)
     command = [binding["python"], "-u", "-m", "local_platform.robotwin_execution.policy",
                "worker", "--binding", str(binding_path)]
+    if request.get("paired_policy"):
+        command = [sys.executable, "-u", "-m", "local_platform.robotwin_execution.paired_stream"]
     config = request["configuration"]
     with OwnedProcesses(output / "policy-processes.json", context=request["ownership"]) as owner:
         with JsonPolicyProcess(command, request["model_identity"], stderr_path=output / "policy.log",
@@ -34,9 +37,17 @@ def run(request, output, lease_fds):
                                process_starting=owner.starting, process_started=owner.started,
                                bind_parent=True) as policy:
             (output / "phase.json").write_text('{"phase":"evaluating"}\n')
+            forward_evidence = {}
+            def record_forward(observation, actions, report):
+                from ..robotwin_execution.io import summary
+                if not forward_evidence:
+                    forward_evidence.update(input=summary(observation), shape=list(actions.shape),
+                                            first_action=actions[0].tolist(), forward=report)
+                    (output / "first-forward.json").write_text(json.dumps(forward_evidence, allow_nan=False))
             result = evaluate(request["source"], config["task"], config["difficulty"], policy, output,
                               episodes=config["episodes"], eval_seed=config["eval_seed"],
-                              expected_identity=request["native_identity"])
+                              expected_identity=request["native_identity"],
+                              **({"on_forward": record_forward} if request.get("paired_policy") else {}))
             result.update(schema="robotwin-serial-native-result.v1", invocation=config,
                           model_identity=request["model_identity"], request_sha256=request["request_sha256"],
                           final_policy_state=policy.export_state())

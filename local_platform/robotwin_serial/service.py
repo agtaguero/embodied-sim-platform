@@ -114,6 +114,9 @@ class RoboTwinSerialService(NativeExecutionService):
                 "ffmpeg": frozen["ffmpeg"], "native_identity": frozen["native"][stream["configuration_id"]],
                 "max_steps": stream["max_steps"], "configuration": {"task": stream["task_id"],
                     "difficulty": stream["difficulty"], "episodes": stream["requested_cases"], "eval_seed": stream["eval_seed"]}}
+        if getattr(self, "simulator", None):
+            self.simulator.rpc.call("start")
+            spec["paired_policy"] = True
         return execute(spec, **run["_robotwin_serial_budget"], **supervision)
 
     def assert_stopped(self, run_id):

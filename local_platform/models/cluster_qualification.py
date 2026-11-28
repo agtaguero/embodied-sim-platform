@@ -215,14 +215,15 @@ def _model_mount(context):
     return mount
 
 
-def run_qualification(invocation, context):
+def run_qualification(invocation, context, *, paired_qualifier=None):
     model_mount = _model_mount(context)
     if set(invocation) - {"kind", "model_id", "algorithm", "name", "settings"}:
         raise ValueError("Unknown fixed qualification request field")
     kind, model_id = invocation.get("kind"), _identifier(invocation.get("model_id"))
     from local_platform.vla.resources import minimum_model_vram
     minimum = minimum_model_vram(invocation)
-    if minimum and context.envelope["requirements"]["gpu_memory_mib"] < minimum:
+    from local_platform.cluster_execution.profile_v2 import paired_topology, policy_vram
+    if minimum and policy_vram(context.envelope["requirements"], paired_topology(context.envelope)) < minimum:
         raise ValueError("Pod resource profile is below the known model minimum VRAM")
     if kind not in SCOPES or not isinstance(invocation.get("settings"), dict):
         raise ValueError("Model family requires administrator-owned image settings")
@@ -230,6 +231,13 @@ def run_qualification(invocation, context):
         raise ValueError("Qualification runtime root must match the imported immutable image code")
     # The callback client retains its token in memory; descendants need no copy.
     os.environ.pop("SIM_PLATFORM_WORKER_TOKEN", None)
+    topology = context.envelope.get("profile_snapshot", {}).get("topology")
+    if kind == "robotwin" and isinstance(topology, dict) and topology.get("adapter") == "pi05-robotwin":
+        if paired_qualifier is None:
+            raise ValueError("RoboTwin qualification requires its paired image handler")
+        settings = _runtime_settings(invocation["settings"], context)
+        model, binding, inputs = paired_qualifier(invocation, context, settings)
+        return _publish_proof(kind, model, binding, inputs, None, model_mount, context)
     models = _MemoryModels(context.output / "qualification")
     allocation = _PodAllocation(context)
     if kind == "vla":
@@ -277,6 +285,11 @@ def run_qualification(invocation, context):
         binding = registry.binding(model_id)
         binding["binding_path"] = settings["binding_path"]
         binding.pop("qualification_sha256", None)
+    return _publish_proof(kind, model, binding, inputs, manifest, model_mount, context)
+
+
+def _publish_proof(kind, model, binding, inputs, manifest, model_mount, context):
+    model_id = model["id"]
     content = _inventory(inputs, context)
     portable_model = {key: value for key, value in model.items()
                       if key not in {"qualification_path", "qualification_sha256", "manifest_path", "binding_path"}}
@@ -312,7 +325,8 @@ def verify_proof(proof, context):
     _validate_proof(proof, context.envelope["profile_sha256"], context.envelope["image_digest"])
     from local_platform.vla.resources import minimum_model_vram
     minimum = minimum_model_vram(proof["model"])
-    if minimum and context.envelope["requirements"]["gpu_memory_mib"] < minimum:
+    from local_platform.cluster_execution.profile_v2 import paired_topology, policy_vram
+    if minimum and policy_vram(context.envelope["requirements"], paired_topology(context.envelope)) < minimum:
         raise AttemptFenced("Consumer Pod resource profile is below the known model minimum VRAM")
     response = context.control.call("heartbeat", evidence={"qualification": {
         "model_id": proof["model_id"], "qualification_sha256": proof["qualification_sha256"]}})

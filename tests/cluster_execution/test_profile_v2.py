@@ -200,3 +200,54 @@ def test_reclamation_waits_for_both_named_exits(rig):
         {"name": "simulator", "state": {"terminated": {"exitCode": 0, "reason": "Completed"}}}
     )
     assert rig.store.observe_pod(attempt["attempt_id"], pod)
+
+
+def test_robotwin_scopes_each_card_and_mounts_only_the_model_in_openpi(rig):
+    from unittest.mock import patch
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.cluster_execution.profile_v2 import policy_vram
+
+    ref = {"ref": "artifact://default/2ad5a680-5754-43ca-b30a-60887204bd24@1", "sha256": "d" * 64}
+    peer = {"cpu_slots": 4, "memory_mib": 24576, "gpu_memory_mib": 20480, "ephemeral_storage_mib": 6144}
+    aggregate = {"cpu_slots": 8, "memory_mib": 38912, "gpu_memory_mib": 28672, "ephemeral_storage_mib": 40960}
+    from local_platform.cluster_execution.paired_peer_source import transport_sha256
+    topology = {"kind": "simulator-policy", "adapter": "pi05-robotwin", "transport_sha256": transport_sha256(),
+                "policy_image": "policy/openpi@sha256:" + "b" * 64, "policy_resources": peer}
+    doc = cpu_profile(rig.profile)
+    doc.update(resources=aggregate, topology=topology, handlers=["service.native"], model_artifact=ref,
+               qualification={"robotwin": {"binding_path": "$model/binding.json", "native_source": "native-source",
+                                           "native_python": "bench/bin/python", "model_python": "openpi/bin/python"}},
+               source_artifact={**ref, "layout": "robotwin-native/serial-easy-v4", "file_count": 20, "expanded_bytes": 800},
+               gpu_class={"product": "fixture", "memory_mib": 24564})
+    profile = ClusterProfile.from_dict(doc)
+    rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(),
+                                         artifact_backend="s3", callback_url="https://api/internal/v1")
+    payload = {"schema": OBJECT_SCHEMA, "source_inputs": {"layout": doc["source_artifact"]["layout"]}}
+    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256, "requirements": aggregate,
+                "callback_url": "https://api/internal/v1", "payload": payload, "image_digest": profile.image}
+    attempt = {"envelope": envelope, "attempt_id": "attempt-pair", "job_name": "sim-pair", "request_sha256": "f"*64}
+    with patch.object(rig.store, "manifest", return_value=None):
+        pod = rig.executor._manifest(attempt)["spec"]["template"]
+        rig.executor._validate_pod_spec(attempt, pod)
+    sim, policy = pod["spec"]["containers"]
+    assert sim["resources"]["requests"]["nvidia.com/gpu"] == policy["resources"]["requests"]["nvidia.com/gpu"] == "1"
+    for container in (sim, policy):
+        assert {"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT", "value": "1"} in container["env"]
+    assert policy["name"] == "policy" and policy["image"] == topology["policy_image"]
+    assert not any("valueFrom" in var and "secretKeyRef" in var["valueFrom"] for var in policy["env"])
+    assert [m.get("subPath") for m in policy["volumeMounts"] if m["name"] == "execution-inputs"] == ["model"]
+    assert all(m["name"] != "execution-outputs" for m in policy["volumeMounts"])
+    assert policy_vram(aggregate, topology) == peer["gpu_memory_mib"]
+    def evidence(uuid, image, ram):
+        device = {"uuid": uuid, "memory_total_mib": 24564, "memory_free_mib": 22500}
+        return {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 4, "cpu_quota_slots": 4,
+                "memory_limit_mib": ram, "gpu_devices": [device], "cuda_visible_uuids": [uuid], "image_digest": image}
+    sim_evidence = evidence("GPU-sim", profile.image, 14336)
+    sim_evidence["policy"] = evidence("GPU-policy", topology["policy_image"], 24576)
+    AttemptProtocol._validate_evidence(attempt, sim_evidence)
+    sim_evidence["policy"] = evidence("GPU-sim", topology["policy_image"], 24576)
+    with pytest.raises(AttemptFenced, match="disjoint"):
+        AttemptProtocol._validate_evidence(attempt, sim_evidence)
+    with pytest.raises(ValueError):
+        ClusterProfile.from_dict({**doc, "resources": {**aggregate, "gpu_memory_mib": 20480}})
