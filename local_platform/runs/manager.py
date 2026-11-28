@@ -399,9 +399,13 @@ class Manager:
         from local_platform.cluster_execution.runner import RemoteWorkerRunner
         import uuid
         cluster = self.cluster_execution
-        profile = (cluster.profile_for_model(spec.model_id, self.models, "service.evaluation", "generic_run")
-                   if spec.purpose == "model_evaluation" and spec.model_id
-                   else cluster.profile_for("service.evaluation", route="generic_run"))
+        if spec.purpose == "model_evaluation" and spec.model_id:
+            profile = cluster.profile_for_model(spec.model_id, self.models, "service.evaluation", "generic_run")
+        else:
+            try:
+                profile = cluster.profile_for("service.evaluation", route="generic_run")
+            except ValueError as exc:
+                raise HTTPException(503, "本站尚未配置可用的通用运行镜像（generic_run），运行未创建") from exc
         if spec.purpose == "model_evaluation" and spec.model_id and not str(spec.model_id).startswith("mv_"):
             from local_platform.vla.resources import require_model_vram
             require_model_vram(profile, self.models.model(spec.model_id))

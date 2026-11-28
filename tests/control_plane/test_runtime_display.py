@@ -222,3 +222,19 @@ def test_settings_update_does_not_wait_for_probe_and_invalidates_even_identical_
         assert not thread.is_alive() and len(errors) == 1
         assert isinstance(errors[0], HTTPException) and errors[0].status_code == 409
         assert manager.cached is None
+
+
+def test_preview_with_no_cluster_execution_route_is_rejected_before_creation(setup):
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.cluster_execution.service import ClusterService
+
+    _, root = setup
+    manager = run_manager.Manager(root)
+    manager.cluster_execution = ClusterService(AttemptProtocol(None, SimpleNamespace(routes={}, profiles={})))
+    spec = run_models.RunCreate(benchmark_id="libero", task_id="test-task", backend_id="mujoco",
+                                policy_id="zero", capture_mode="preview", max_steps=1)
+    with pytest.raises(HTTPException) as error:
+        manager.submit(spec, "preview-without-profile", submission_origin="benchmark-preview:test")
+    assert error.value.status_code == 503 and "运行未创建" in error.value.detail
+    assert manager.store.idempotent_run("preview-without-profile", spec.model_dump(),
+                                        submission_origin="benchmark-preview:test") is None
