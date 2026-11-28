@@ -30,6 +30,21 @@ class SimplerExecutionService(NativeExecutionService):
                  "status": "NATIVE_VALIDATION_PENDING", "execution_profile": PROFILE}
                 for row in get_protocol(PROTOCOL_ID)["configurations"]]
 
+    def paired_models(self, cluster):
+        from .native import CHECKPOINTS
+        items = []
+        for model_id in CHECKPOINTS:
+            route = f"{self.source}.{model_id}"
+            if route not in cluster.executor.configuration.routes:
+                continue
+            profile = cluster.profile_for("service.native", route=route)
+            topology = (profile.policy or {}).get("topology")
+            if not isinstance(topology, dict) or topology.get("adapter") != "octo-simpler" or topology["checkpoint_id"] != model_id:
+                raise ValueError("Configured Simpler route differs from its checkpoint")
+            items.append({"id": model_id, "name": model_id, "robots": list(matching.ROBOTS),
+                          "status": "INSTALLED", "execution_profile": matching.PROTOCOL})
+        return items
+
     def identity(self, plan, preflight):
         if plan["protocol"]["id"] == matching.PROTOCOL:
             return {"model_ids": [preflight["model_id"]], "protocol_id": matching.PROTOCOL}
@@ -38,7 +53,7 @@ class SimplerExecutionService(NativeExecutionService):
 
     def freeze(self, plan, streams, inputs):
         if plan["protocol"]["id"] == matching.PROTOCOL:
-            return freeze_matching(self.project, streams, inputs.get("model_id"))
+            return freeze_matching(self.project, streams, inputs.get("model_id"), getattr(self, "simulator", None))
         if inputs.get("model_id"):
             raise HTTPException(422, "Bridge reference plans use frozen checkpoint bindings")
         return freeze(self.project, configurations=sorted({row["configuration_id"] for row in streams}))
@@ -62,6 +77,7 @@ class SimplerExecutionService(NativeExecutionService):
             model = frozen["model_id"]
             policy = frozen["policy"]
             config.update(model_id=model, preset=frozen["bindings"][stream["configuration_id"]])
+            spec["ffmpeg"] = frozen["tools"]["ffmpeg"]
             binding = {"root": frozen["runtime_root"], "kind": policy["kind"], "model_id": model,
                        "setup": "google_robot" if stream["robot"] == "Google Robot" else "widowx_bridge",
                        "seed": stream["eval_seed"]}
@@ -70,7 +86,7 @@ class SimplerExecutionService(NativeExecutionService):
             spec.update(policy=binding, policy_runtime=policy["runtime"], runtime_root=frozen["runtime_root"])
         else:
             config["checkpoint_id"] = stream["checkpoint_id"]
-        return {**execute(spec, **run["_simpler_budget"], **supervision), "benchmark_id": "simpler"}
+        return {**execute(spec, simulator=getattr(self, "simulator", None), **run["_simpler_budget"], **supervision), "benchmark_id": "simpler"}
 
     def enqueue(self, identifier, stream_id, budget, **kwargs):
         value = self._load(identifier)

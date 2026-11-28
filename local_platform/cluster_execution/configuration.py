@@ -193,18 +193,25 @@ class ClusterProfile:
             primary = profile_v2.container_resources(self.resources.to_dict(), topology)
             peer = topology[role + "_resources"]
             card_vram = max(primary["gpu_memory_mib"], peer["gpu_memory_mib"])
-            if role == "policy":
+            paired_handlers = {"service.native_preflight", "service.native"}
+            if topology["adapter"] == "octo-simpler":
+                from .artifact_store.simpler_inputs import LAYOUT
+                layout_name = LAYOUT
+                family_ok = not self.qualification
+            elif role == "policy":
+                paired_handlers.add("service.model_qualification")
                 from .artifact_store.robotwin_inputs import LAYOUT
                 layout_name = LAYOUT
                 family_ok = (set(self.qualification) == {"robotwin"}
                              and self.qualification["robotwin"]["binding_path"].startswith("$model/"))
             else:
+                paired_handlers.add("service.model_qualification")
                 layout_name = "libero-native/libero-vla-default.v1"
                 family_ok = self.qualification == {"vla": {"algorithms": [topology["adapter"]]}}
             if (not primary["gpu_memory_mib"] or not self.model_artifact or not self.source_artifact
                     or self.source_artifact["layout"] != layout_name or not family_ok
                     or self.image.rsplit("@", 1)[-1] == topology[role + "_image"].rsplit("@", 1)[-1]
-                    or set(self.handlers) - {"service.model_qualification", "service.native_preflight", "service.native"}):
+                    or set(self.handlers) - paired_handlers):
                 raise ValueError("Paired evaluation requires its frozen adapter, inputs and distinct role images")
         if self.external_host is not None:
             if (not isinstance(self.external_host, dict) or "config_path" not in self.external_host

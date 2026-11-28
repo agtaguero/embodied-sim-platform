@@ -233,7 +233,7 @@ def test_matching_queues_supported_robot_streams_with_one_selected_policy(fixtur
                 for robot in module.matching.ROBOTS]
     plan = service.plans.create({"name": "Two robot fixture", "selection": {
         "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"], "configuration_ids": selected}})
-    def freeze_selected(project, streams, model_id):
+    def freeze_selected(project, streams, model_id, simulator=None):
         if model_id != "my-visual-policy":
             raise ValueError("Select a compatible model")
         return {"model_id": model_id, "policy": {"robots": ["WidowX"]}, "sha256": digest(model_id)}
@@ -294,7 +294,7 @@ def test_default_matching_page_does_three_reads_without_a_lifecycle_lock(fixture
     protocol = get_protocol(module.matching.PROTOCOL)
     plan = service.plans.create({"name": "Default visual matching", "selection": {
         "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"]}})
-    monkeypatch.setattr(module, "freeze_matching", lambda _, streams, model_id: {
+    monkeypatch.setattr(module, "freeze_matching", lambda _, streams, model_id, simulator=None: {
         "model_id": model_id, "policy": {"robots": list(module.matching.ROBOTS)}, "sha256": digest(model_id)})
     payload = {"plan_id": plan["id"], "model_id": "fixture-visual-policy"}
     prepared = service.service._build(payload)

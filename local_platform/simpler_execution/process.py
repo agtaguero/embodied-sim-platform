@@ -33,7 +33,7 @@ def prepare_workspace(spec, socket_path):
     native = [str(root / ".runtimes/envs/simpler/bin/python"), "-u", "-m", "local_platform.simpler_execution.worker",
               "--config", str(output / "native-config.json"), "--identity", identities["native"],
               "--socket", str(socket_path), "--policy-identity", identities["policy"], "--output", str(output)]
-    return {**spec, "policy_identity": identities["policy"], "policy_argv": policy, "argv": native}
+    return {**spec, "native_identity": identities["native"], "policy_identity": identities["policy"], "policy_argv": policy, "argv": native}
 
 
 def execute(spec, **options):

@@ -107,24 +107,11 @@ def freeze(project, *, configurations):
     return {**value, "sha256": digest(value)}
 
 
-def freeze_matching(project, streams, model_id):
-    from local_platform.runtime_paths import runtime_python
-    from local_platform.native.runtime_identity import runtime_identity
+def inspect_matching_simulator(project, root):
     from . import matching
-    root = matching.installation(project)
-    policy = matching.policies(project).get(model_id)
-    if not policy:
-        raise ValueError("Select a registered compatible Simpler policy")
-    protocol = get_protocol(matching.PROTOCOL)
-    ids = {s["configuration_id"] for s in streams}
-    bindings = matching.presets(project, [c for c in protocol["configurations"] if c["id"] in ids])
+
     source = root / ".runtimes/sources/simpler-source"
     native = source / "ManiSkill2_real2sim"
-    specs = ["simpler"] + (["policy-octo"] if policy["kind"] == "octo" else [])
-    for runtime_id in specs:
-        relative = f"config/runtime-specs/{runtime_id}/source.json"
-        if (root / relative).read_bytes() != (project / relative).read_bytes():
-            raise ValueError("Installation source specification differs: " + runtime_id)
     spec = json.loads((project / "config/runtime-specs/simpler/source.json").read_text())
     verify_source(source, spec["revision"])
     verify_source(native, spec["native_revision"])
@@ -138,6 +125,27 @@ def freeze_matching(project, streams, model_id):
     code = {k: tree_identity(native / "mani_skill2_real2sim" / k) for k in ("agents", "envs", "utils")}
     code["simpler_env"] = tree_identity(source / "simpler_env")
     code["sapien"] = tree_identity(root / ".runtimes/envs/simpler/lib/python3.10/site-packages/sapien")
+    return {"runtime": simulator, "sources": sources, "assets": assets, "code": code,
+            "tools": native_tools(root, "simpler")}
+
+
+def freeze_matching(project, streams, model_id, simulator=None):
+    from local_platform.runtime_paths import runtime_python
+    from local_platform.native.runtime_identity import runtime_identity
+    from . import matching
+    root = matching.installation(project)
+    policy = matching.policies(project).get(model_id)
+    if not policy:
+        raise ValueError("Select a registered compatible Simpler policy")
+    protocol = get_protocol(matching.PROTOCOL)
+    ids = {s["configuration_id"] for s in streams}
+    bindings = matching.presets(project, [c for c in protocol["configurations"] if c["id"] in ids])
+    specs = ["simpler"] + (["policy-octo"] if policy["kind"] == "octo" else [])
+    for runtime_id in specs:
+        relative = f"config/runtime-specs/{runtime_id}/source.json"
+        if (root / relative).read_bytes() != (project / relative).read_bytes():
+            raise ValueError("Installation source specification differs: " + runtime_id)
+    sim = simulator.rpc.call("inspect") if simulator else inspect_matching_simulator(project, root)
     if policy["kind"] == "octo":
         octo_spec = json.loads((project / "config/runtime-specs/policy-octo/source.json").read_text())
         octo_source = root / octo_spec["source_directory"]
@@ -158,9 +166,9 @@ def freeze_matching(project, streams, model_id):
         "local_platform/simpler_execution/policy_worker.py"])
     value = {"schema_version": "simpler-native-preflight.v1", "protocol_id": matching.PROTOCOL,
         "protocol_sha256": protocol["sha256"], "model_id": model_id, "policy": policy,
-        "runtime_root": str(root), "runtimes": {"simpler": simulator, "policy": runtime},
-        "models": model, "bindings": bindings, "sources": sources, "native_code": code,
-        "assets": assets, "tools": native_tools(root, "simpler"), "driver": driver_identity(),
+        "runtime_root": str(root), "runtimes": {"simpler": sim["runtime"], "policy": runtime},
+        "models": model, "bindings": bindings, "sources": sim["sources"], "native_code": sim["code"],
+        "assets": sim["assets"], "tools": sim["tools"], "driver": driver_identity(),
         "implementation": {name: file_identity(project / name) for name in names},
         "native_execution_validated": False, "official_score_available": False}
     return {**value, "sha256": digest(value)}

@@ -55,7 +55,9 @@ def invocation(preset, model_id, output):
             "--control-freq", str(env["control_freq"]), "--sim-freq", str(env["sim_freq"]),
             "--max-episode-steps", str(preset["max_episode_steps"]), "--rgb-overlay-path", env["rgb_overlay_path"],
             "--logging-dir", str(output)]
-    for key, values in grid.items():
+    # The worker reads canonical JSON. The issuer must reproduce the same argv
+    # even when its in-memory preset came directly from the source catalog.
+    for key, values in sorted(grid.items()):
         args.append("--" + key.replace("_", "-"))
         if isinstance(values, list):
             args.extend(str(v) for v in values)
@@ -64,7 +66,7 @@ def invocation(preset, model_id, output):
     if env.get("shader_dir") == "rt":
         args.append("--enable-raytracing")
     excluded = {"robot", "scene_name", "control_freq", "sim_freq", "shader_dir", "camera_cfgs", "rgb_overlay_path", "rgb_overlay_cameras"}
-    extra = [f"{key}={value}" for key, value in env.items() if key not in excluded]
+    extra = [f"{key}={value}" for key, value in sorted(env.items()) if key not in excluded]
     if extra:
         args.extend(["--additional-env-build-kwargs", *extra])
     return args

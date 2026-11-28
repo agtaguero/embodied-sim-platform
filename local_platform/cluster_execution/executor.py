@@ -251,6 +251,15 @@ class ClusterExecutor(AttemptProtocol):
                                  {"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT",
                                   "value": str(Resources.from_dict(companion).gpu_count)},
                                  {"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility"}])
+            elif topology["adapter"] == "octo-simpler":
+                mounts.append({"name": "execution-inputs", "mountPath": config.runtime_root + "/.models/octo",
+                               "subPath": "model", "readOnly": True})
+                command = [profile.command[0], "-m", "local_platform.simpler_execution.paired"]
+                peer_env.extend([{"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT",
+                                  "value": str(Resources.from_dict(companion).gpu_count)},
+                                 {"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility,graphics,display"}])
+                peer_mounts.extend(item for item in mounts if item["name"] == "execution-outputs"
+                                   or item.get("subPath", "").startswith("source/"))
             else:
                 command = [profile.command[0], "-m", "local_platform.libero_execution.paired"]
                 peer_env.extend([{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
@@ -340,8 +349,11 @@ class ClusterExecutor(AttemptProtocol):
             except ValueError as exc:
                 raise ClusterUnavailable(str(exc)) from exc
         topology = (profile.policy or {}).get("topology")
-        if isinstance(topology, dict) and peer_role(topology) == "policy" and maximum < 2:
-            raise ClusterUnavailable("RoboTwin paired execution needs two exclusive GPUs on the same node")
+        if isinstance(topology, dict):
+            companion = Resources.from_dict(topology[peer_role(topology) + "_resources"])
+            primary = Resources.from_dict(container_resources(profile.resources.to_dict(), topology))
+            if maximum < primary.gpu_count + companion.gpu_count:
+                raise ClusterUnavailable("Paired execution needs two exclusive GPUs on the same node")
 
     def submit(self, scope, run_id, *, handler, payload, profile_id, retry=False):
         request = self.frozen_request(handler=handler, payload=payload, profile_id=profile_id)

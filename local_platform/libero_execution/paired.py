@@ -61,6 +61,8 @@ class SimulatorClient:
 
 
 class Simulator:
+    runtime = "libero"
+
     def __init__(self, envelope, pod_uid, project, output_root):
         self.envelope = envelope
         self.project = project
@@ -91,6 +93,15 @@ class Simulator:
         if (path.parent.parent != IPC or path.name != "policy.sock" or path.resolve(strict=True) != path
                 or not path.is_socket() or self.output.resolve(strict=True) != self.output):
             raise ValueError("Expected the attempt's private socket and output")
+        env = self.worker_environment(ffmpeg)
+        argv = [str(runtime_python(self.project, self.runtime)), "-u", "-m", f"local_platform.{self.runtime}_execution.worker",
+                "--config", str(self.output / "native-config.json"), "--identity", config_hash,
+                "--socket", socket, "--policy-identity", policy_hash, "--output", str(self.output)]
+        with (self.output / "native.log").open("ab") as log:
+            self.child = subprocess.Popen(argv, cwd=self.output, env=env, stdin=subprocess.DEVNULL,
+                                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+
+    def worker_environment(self, ffmpeg):
         binary = self.project / ".runtimes/tools/bin/ffmpeg"
         if ffmpeg != {"path": str(binary), **file_identity(binary)}:
             raise ValueError("Simulator recorder changed after preflight")
@@ -98,12 +109,7 @@ class Simulator:
         env = child_environment(None, allowed_environment(), cpu_slots=slots)
         env.update(software_environment(), SIM_PLATFORM_LIBERO_RENDERER="mesa", SIM_PLATFORM_FFMPEG=str(binary),
                    GALLIUM_DRIVER="llvmpipe", LP_NUM_THREADS=str(slots), HOME="/tmp", PYTHONPATH=str(self.project))
-        argv = [str(runtime_python(self.project, "libero")), "-u", "-m", "local_platform.libero_execution.worker",
-                "--config", str(self.output / "native-config.json"), "--identity", config_hash,
-                "--socket", socket, "--policy-identity", policy_hash, "--output", str(self.output)]
-        with (self.output / "native.log").open("ab") as log:
-            self.child = subprocess.Popen(argv, cwd=self.output, env=env, stdin=subprocess.DEVNULL,
-                                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        return env
 
     def poll(self):
         if self.child is None:
@@ -122,13 +128,13 @@ class Simulator:
         return self.child.wait(timeout=4)
 
 
-def main():
+def main(simulator_type=Simulator):
     from local_platform.cluster_execution.models import validate_envelope
 
     envelope = json.loads(Path(os.environ["SIM_PLATFORM_JOB_ENVELOPE_PATH"]).read_bytes())
     validate_envelope(envelope)
     uid = os.environ["SIM_PLATFORM_POD_UID"]
-    sim = Simulator(envelope, uid, Path(os.environ["SIM_PLATFORM_RUNTIME_ROOT"]),
+    sim = simulator_type(envelope, uid, Path(os.environ["SIM_PLATFORM_RUNTIME_ROOT"]),
                     Path(os.environ["SIM_PLATFORM_OUTPUT_ROOT"]))
     CONTROL.parent.mkdir(mode=0o700)
     methods = {name: getattr(sim, name) for name in ("attest", "inspect", "start", "poll", "stop")}

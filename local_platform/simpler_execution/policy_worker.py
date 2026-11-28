@@ -39,7 +39,15 @@ def main():
     def ready():
         path = Path(args.ready)
         temp = path.with_suffix(".tmp")
-        temp.write_text(json.dumps({"schema": "native-policy-ready.v1", "identity": args.identity,
+        evidence = {}
+        if config["kind"] == "octo" and os.environ.get("SIM_PLATFORM_ASSIGNED_GPU"):
+            import jax
+            devices = jax.local_devices()
+            if len(devices) != 1 or devices[0].platform != "gpu":
+                raise RuntimeError("Octo must run on the GPU assigned to the policy container")
+            evidence = {"checkpoint_id": config["model_id"], "jax_backend": devices[0].platform,
+                        "dataset_id": policy.dataset_id, "action_width": len(policy.action_mean)}
+        temp.write_text(json.dumps({**evidence, "schema": "native-policy-ready.v1", "identity": args.identity,
                                    "socket": args.socket, "pid": os.getpid()}))
         temp.replace(path)
 

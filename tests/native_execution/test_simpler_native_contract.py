@@ -82,3 +82,16 @@ def test_matching_scores_keep_robots_and_unequal_configuration_denominators_sepa
     scores = robot_scores({"classification": "complete", "streams": streams})
     assert scores["Google Robot"]["tasks"]["pick"] == {"mean_success": .75, "seeds": {0: .75, 2: .75, 4: .75}}
     assert scores["WidowX"] == {"complete": False, "tasks": {"pick": {"seeds": {0: .75, 2: .75}, "mean_success": None}}}
+
+
+def test_matching_reconstructs_identical_native_argv_after_json_freezing(tmp_path):
+    import json
+    from pathlib import Path
+    from local_platform.evaluation_protocols import get_protocol
+    from local_platform.simpler_execution import matching
+
+    project = Path(__file__).resolve().parents[2]
+    selected = matching.presets(project, get_protocol(matching.PROTOCOL)["configurations"])
+    for preset in selected.values():
+        frozen = json.loads(json.dumps(preset, sort_keys=True))
+        assert matching.invocation(preset, "octo-small", tmp_path) == matching.invocation(frozen, "octo-small", tmp_path)

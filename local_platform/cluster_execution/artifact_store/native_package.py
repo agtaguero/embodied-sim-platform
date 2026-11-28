@@ -10,12 +10,14 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from local_platform.cluster_execution.artifacts import file_identity, relative
 from .source_layout import mount_paths
-from . import libero_inputs, robotwin_inputs
+from . import libero_inputs, robotwin_inputs, simpler_inputs
 from local_platform.native.content import digest
 from local_platform.robocasa_assets import MAX_MANIFEST_BYTES, TREES
 
 
 def _records(definition, task, read):
+    if definition.get("benchmark_id") == "simpler":
+        return simpler_inputs.records(read)
     if definition.get("benchmark_id") == "robotwin":
         return robotwin_inputs.records(read)
     if definition.get("benchmark_id") == "libero":
@@ -94,6 +96,8 @@ def prepare(runtime_root, task_layout, destination, binding):
     index = None
     if benchmark == "libero":
         index = libero_inputs.index_bytes(root, *binding)
+    elif benchmark == "simpler":
+        index = simpler_inputs.index_bytes(root)
     elif benchmark == "robotwin":
         index = robotwin_inputs.index_bytes(root)
 
@@ -141,7 +145,7 @@ def unpack(path, destination, binding, deadline_check, registered):
         by_name = {}
         for m in members:
             name = relative(m.filename)
-            index = registered[0].get("benchmark_id") in {"libero", "robotwin"} and name == libero_inputs.INDEX
+            index = registered[0].get("benchmark_id") in {"libero", "robotwin", "simpler"} and name == libero_inputs.INDEX
             if (name in by_name or (name.partition("/")[0] not in mounts and not index)
                     or stat.S_IFMT(m.external_attr >> 16) not in {0, stat.S_IFREG} or m.flag_bits & 1
                     or m.compress_type not in {ZIP_STORED, ZIP_DEFLATED}):
@@ -158,7 +162,10 @@ def unpack(path, destination, binding, deadline_check, registered):
         files = _records(*registered, read)
         if files.keys() != by_name.keys():
             raise ValueError("Native source archive differs from its complete registered file set")
+        executable = simpler_inputs.EXECUTABLE_ASSETS if registered[0].get("benchmark_id") == "simpler" else ()
         if destination.exists():
+            if any(not (destination / name).stat().st_mode & stat.S_IXUSR for name in executable):
+                raise ValueError("Staged native asset mode differs from its registered checkout")
             from local_platform.cluster_execution.artifact_store.materialize import verify_tree
             verify_tree(destination, [{"path": name, "size_bytes": by_name[name].file_size, "sha256": checksum}
                                       for name, (_, checksum) in files.items()])
@@ -175,5 +182,7 @@ def unpack(path, destination, binding, deadline_check, registered):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(member) as reader, target.open("xb") as writer:
                     _copy_verified(reader, writer, checksum, member.file_size, name)
+                if name in executable:
+                    target.chmod(target.stat().st_mode | stat.S_IXUSR)
             deadline_check()
             fresh.rename(destination)

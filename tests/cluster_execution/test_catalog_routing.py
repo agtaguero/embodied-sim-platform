@@ -565,3 +565,26 @@ def test_public_options_keep_plans_and_capacity_when_image_catalog_fails(tmp_pat
             assert len(rig.calls) == 1
     finally:
         rig.manager.store.db.close()
+
+
+def test_paired_simpler_catalog_selects_each_deployments_fixed_checkpoint():
+    from local_platform.cluster_execution.native_adapter import execution_profile
+    from local_platform.cluster_execution.service import ClusterService
+    from local_platform.simpler_execution.service import SimplerExecutionService
+
+    routes = {f"simpler_native.{variant}": variant for variant in ("octo-small", "octo-base")}
+    routes["simpler_native"] = "octo-small"
+    profiles = {variant: SimpleNamespace(id=variant, image="shared-policy",
+                policy={"topology": {"adapter": "octo-simpler", "checkpoint_id": variant}})
+                for variant in ("octo-small", "octo-base")}
+    cluster = ClusterService(SimpleNamespace(configuration=SimpleNamespace(routes=routes)))
+    cluster.profile_for = lambda handler, *, route: profiles[routes[route]]
+    service = object.__new__(SimplerExecutionService)
+    service.manager = SimpleNamespace(models=None)
+    assert [row["id"] for row in cluster.native_models(service)] == ["octo-small", "octo-base"]
+    for variant in profiles:
+        assert execution_profile(cluster, service, {"model_id": variant}) is profiles[variant]
+    routes["simpler_native.octo-base"] = "octo-small"
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException, match="differs from its checkpoint"):
+        cluster.native_models(service)

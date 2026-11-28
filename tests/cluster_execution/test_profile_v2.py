@@ -251,3 +251,38 @@ def test_robotwin_scopes_each_card_and_mounts_only_the_model_in_openpi(rig):
         AttemptProtocol._validate_evidence(attempt, sim_evidence)
     with pytest.raises(ValueError):
         ClusterProfile.from_dict({**doc, "resources": {**aggregate, "gpu_memory_mib": 20480}})
+
+
+@pytest.mark.parametrize("checkpoint", ["octo-small", "octo-base"])
+def test_simpler_mounts_selected_octo_only_in_the_policy_and_leases_two_devices(rig, checkpoint):
+    from unittest.mock import patch
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    from local_platform.cluster_execution.artifact_store.simpler_inputs import LAYOUT
+
+    doc = cpu_profile(next(iter(rig.config.profiles.values())))
+    ref = {"ref": "artifact://default/00000000-0000-4000-8000-000000000001@1", "sha256": "c" * 64}
+    peer = {"cpu_slots": 2, "memory_mib": 8192, "gpu_memory_mib": 4096, "ephemeral_storage_mib": 2048}
+    topology = {"kind": "policy-simulator", "adapter": "octo-simpler", "checkpoint_id": checkpoint,
+                "simulator_image": "registry/simpler@sha256:" + "b" * 64, "simulator_resources": peer}
+    doc.update(id=checkpoint, topology=topology, model_artifact=ref, handlers=["service.native", "service.native_preflight"],
+               source_artifact={**ref, "layout": LAYOUT, "file_count": 599, "expanded_bytes": 324975718},
+               resources={"cpu_slots": 6, "memory_mib": 24576, "gpu_memory_mib": 16384, "ephemeral_storage_mib": 8192},
+               gpu_class={"product": "fixture", "memory_mib": 24564})
+    profile = ClusterProfile.from_dict(doc)
+    rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(), artifact_backend="s3",
+                                         callback_url="https://api/internal/v1")
+    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256, "requirements": doc["resources"],
+                "callback_url": "https://api/internal/v1", "image_digest": profile.image,
+                "payload": {"schema": OBJECT_SCHEMA, "source_inputs": {"layout": LAYOUT}}}
+    attempt = {"envelope": envelope, "attempt_id": "octo-pair", "job_name": "sim-octo", "request_sha256": "f" * 64}
+    with patch.object(rig.store, "manifest", return_value=None):
+        pod = rig.executor._manifest(attempt)["spec"]["template"]
+        rig.executor._validate_pod_spec(attempt, pod)
+    policy, simulator = pod["spec"]["containers"]
+    for container in (policy, simulator):
+        assert container["resources"]["limits"]["nvidia.com/gpu"] == "1"
+        assert {"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT", "value": "1"} in container["env"]
+    assert any(m.get("subPath") == "model" and m["readOnly"] for m in policy["volumeMounts"])
+    assert {m["subPath"] for m in simulator["volumeMounts"] if m["name"] == "execution-inputs"} == {"source/data", "source/assets"}
+    with pytest.raises(ValueError, match="registered Octo checkpoint"):
+        ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unknown"}})

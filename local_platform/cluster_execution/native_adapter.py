@@ -9,6 +9,10 @@ QUALIFIED_SOURCES = frozenset({"libero_native", "robotwin_serial_native", "roboc
 def execution_profile(cluster, service, request):
     # Other native sources have image-owned catalog policy IDs, not entries in
     # ModelControl. Only registered-model sources carry qualification authority.
+    if service.source == "simpler_native" and request.get("model_id"):
+        route = f"{service.source}.{request['model_id']}"
+        if route in cluster.executor.configuration.routes:
+            return cluster.profile_for("service.native", route=route)
     model_id = request.get("model_id") if service.source in QUALIFIED_SOURCES else None
     if service.source in QUALIFIED_SOURCES and not model_id:
         raise ValueError("Native evaluation requires its registered qualified model")

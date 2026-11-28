@@ -246,7 +246,11 @@ class ClusterService:
         from .models import ClusterExecutionError
         from .native_adapter import catalog_profile, read_native_models
         try:
-            profile = catalog_profile(self, service, self.native_profile(service, {}))
+            execution = self.native_profile(service, {})
+            topology = (getattr(execution, "policy", None) or {}).get("topology")
+            if service.source == "simpler_native" and isinstance(topology, dict) and topology["adapter"] == "octo-simpler":
+                return service.paired_models(self)
+            profile = catalog_profile(self, service, execution)
         except (ClusterExecutionError, ValueError) as exc:
             raise HTTPException(503, f"目标镜像的策略目录不可用：{exc}") from exc
 

@@ -157,6 +157,11 @@ def validate(topology, budgets, placement, identity):
 
         role = peer_role(topology)
         keys = {"kind", "adapter", role + "_image", role + "_resources"}
+        if topology["adapter"] == "octo-simpler":
+            from .artifact_store.simpler_inputs import checkpoint_ids
+            keys.add("checkpoint_id")
+            if topology.get("checkpoint_id") not in checkpoint_ids():
+                raise ValueError("Select a registered Octo checkpoint for the paired profile")
         if role == "policy":
             from local_platform.cluster_execution.paired_peer_source import transport_sha256
             keys.add("transport_sha256")
@@ -167,8 +172,8 @@ def validate(topology, budgets, placement, identity):
         if not isinstance(image, str) or not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", image):
             raise ValueError("Companion image must be pinned by digest")
         companion = Resources.from_dict(topology[role + "_resources"])
-        if bool(companion.gpu_count) != (role == "policy"):
-            raise ValueError("The LIBERO software renderer needs CPU; RoboTwin OpenPI needs a whole GPU")
+        if bool(companion.gpu_count) != (topology["adapter"] != "pi05-libero"):
+            raise ValueError("Companion device requirements differ from its registered adapter")
     fields(budgets, set(BUDGET_LIMITS), set(BUDGET_LIMITS))
     for key, maximum in BUDGET_LIMITS.items():
         if type(budgets[key]) is not int or not 1 <= budgets[key] <= maximum:
@@ -213,7 +218,7 @@ def verify_placement(actual, expected):
 def peer_role(topology):
     if isinstance(topology, dict):
         pair = topology.get("kind"), topology.get("adapter")
-        if pair == ("policy-simulator", "pi05-libero"):
+        if pair in {("policy-simulator", "pi05-libero"), ("policy-simulator", "octo-simpler")}:
             return "simulator"
         if pair == ("simulator-policy", "pi05-robotwin"):
             return "policy"
