@@ -45,6 +45,8 @@ def walk_sources(root):
         for base, subdirs, files in os.walk(folder, followlinks=False, onerror=_walk_error):
             base = Path(base)
             subdirs[:] = sorted(s for s in subdirs if not s.startswith(".") and not private_file(s))
+            if "lost+found" in subdirs and base.is_mount() and not (base / "lost+found").is_symlink():
+                subdirs.remove("lost+found")
             for subdir in subdirs:
                 if (base / subdir).is_symlink():
                     raise ValueError("Artifact directory is a symlink: " + str((base / subdir).relative_to(root)))

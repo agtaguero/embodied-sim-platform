@@ -483,3 +483,18 @@ def test_snapshot_propagates_unreadable_recording_and_recovers_on_retry(tmp_path
     verify_snapshot(vault, manifest)
     hydrate(vault, restored, manifest["files"])
     assert (restored / "runs" / "finished" / "recording.mp4").read_bytes() == b"original recording"
+
+
+def test_only_mount_recovery_directory_is_excluded_from_snapshot(tmp_path, monkeypatch):
+    from pathlib import Path
+    from local_platform.migration.files import walk_sources
+
+    root = tmp_path / "runs"
+    paths = [root / "lost+found" / "recovered", root / "task" / "lost+found" / "record"]
+    for path in paths:
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"record")
+    monkeypatch.setattr(Path, "is_mount", lambda path: path == root)
+    assert [path for path, _ in walk_sources(tmp_path)] == paths[1:]
+    monkeypatch.setattr(Path, "is_mount", lambda path: False)
+    assert {path for path, _ in walk_sources(tmp_path)} == set(paths)
