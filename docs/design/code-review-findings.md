@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: fa61836e5e53d8ca05b890e650ccca82e4d8ec92
+reviewed-through: 8d181f4568192d15caf5dca3a43f950e869db099
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -38,6 +38,19 @@ reviewed-through: fa61836e5e53d8ca05b890e650ccca82e4d8ec92
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
 | R-208 | 次要 | 代码核对 | `local_platform/generation_control/records.py:45` `import_key` | 本地存储改用 256 个分段锁文件后，键哈希前两位相同的两个无关同步导入会互相等待，而锁要持有整个导入过程，包括子进程里最多 512 MiB 的 ZIP/NPZ 校验；以前每个键各有一把锁。 | `eb9c581e..fa61836e` |
+
+## 资源检查、场景编辑与 Benchmark 目录
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-210 | 次要 | 代码核对 | `local_platform/app/factory.py:145`、`local_platform/app/lifespan.py:23` `domain_runtime` | 场景预览改由资产检查的调度池执行（`asset_inspection.jobs.services["scene"]`），但关闭按启动的逆序进行，`scene_composition.close()` 先于 `asset_inspection.close()`。场景服务自己没有调度池可等待，预览还在远程运行（最长约 65 s）时，`owner_gate.users` 大于 0，`close()` 立即抛“Native requests are still publishing”。滚动更新或 SIGTERM 时进程以“服务收尾未完成”退出，`manager.close(release_owner=False)` 也不会释放计算锁。 | `fa61836e..8d181f45` |
+| R-211 | 次要 | 代码核对 | `apps/web/src/features/resources/SceneEditor.tsx:797` | 异步场景预览的进度轮询在 catch 中只设置错误，不再安排下一次轮询；`pendingId` 不变，effect 也不会重跑。一次 502/503（如 API Pod 替换）或网络抖动后，服务端已完成的检查在编辑器里一直显示为排队，只能手动刷新页面；AssetPreview 的同类轮询会在 2.5 s 后重试。 | `fa61836e..8d181f45` |
+| R-212 | 次要 | 代码核对 | `apps/web/src/features/resources/SceneEditor.tsx:699` `pendingId`、`:931` 提交提示 | 排队或运行中的场景检查在证据面板里只显示“引擎加载 未检查 / 短步物理 未检查”，与引擎加载失败的已完成结果无法区分；“原生预览”按钮的 `disabled` 不包含 `pendingId`，每次点击都用新的幂等键重复提交同一版本和 seed 的原生检查。“保存并预览”走异步分支时，提示也去掉了“已保存 v<修订号>”。 | `fa61836e..8d181f45` |
+| R-213 | 次要 | 代码核对 | `local_platform/benchmark_resources/package_catalog.py:22` `package_catalog` | 索引只由本次 `--asset` 选中的资产构建；`publish_catalog --previous-ref`（帮助文字为“append to this exact previous catalogue revision”）把它封存为下一修订，API 只读 Helm 固定的修订。按指南分批发布时，第二批更新 Helm 后第一批资产从列表、预览、引用计划和 `create()` 中消失（404“此官方资源不在当前目录中”）；要么合并上一修订的资产和包，要么明确每个修订必须重选全部资产。 | `fa61836e..8d181f45` |
+| R-214 | 次要 | 代码核对 | `local_platform/asset_inspection/jobs.py:41` `_compact` | 压缩回执的字段不含 `settings`；场景检查离开最近 10 条历史后，归档回执丢失 seed，界面显示“本次 seed：见原生采样报告”，而那份报告已被清除，无法知道记录的结果来自哪个 seed。 | `fa61836e..8d181f45` |
+| R-215 | 次要 | 推断 | `local_platform/benchmark_resources/service.py:54` `summary` | 启用已发布目录后，首次打开 Benchmark 导航会在一个请求里加载全部固定索引（每份最多 32 MiB）。`PublishedCatalogs.__init__` 只校验 ref 语法；Helm `benchmarkCatalogs` 中某个 ref 写错修订号或来自其他项目时，`store.resolve` 的异常在 `summary()` 中未被隔离，`GET /api/benchmark-resources` 返回 500，所有基准的资源页都不可用。 | `fa61836e..8d181f45` |
+| R-216 | 次要 | 代码核对 | `local_platform/scene_composition/api.py:26` `inspect` | 新增的异步场景预览（`Prefer: respond-async`）只有提交和进度查询，没有取消入口；排队或运行中的请求只能等完成、失败或排队期限到期，不符合 AGENTS.md 对新增执行入口“使用统一准入、取消、回收与发布合同”的要求。资产检查的异步入口同样没有取消。 | `fa61836e..8d181f45` |
+| R-217 | 次要 | 复现 | `tests/control_plane/test_published_benchmark_catalog.py:26`、`tests/control_plane/test_postgres_asset_workflows.py:339` | 本范围新增的测试从其他测试模块导入夹具（导入行只有 `# noqa: F401`），再作为同名参数使用，`ruff check` 报 9 处 F811；`./scripts/dev/static_checks.sh` 在 `8d181f45` 上以退出码 1 失败，之后任何提交按 AGENTS.md 运行静态检查都会被这些既有错误挡住。 | `fa61836e..8d181f45` |
 
 ## 评测比较与运行批次
 
