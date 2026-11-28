@@ -209,7 +209,8 @@ def test_list_reuses_settled_rollouts_until_an_entry_changes(trial, monkeypatch)
     first = outputs("A")
     (first / "rollout_0_success.mp4").write_bytes(VIDEO)
     written = (first / "rollout_0_success.mp4").stat().st_ctime_ns
-    monkeypatch.setattr(robocasa_evidence.time, "time_ns", lambda: written)
+    monkeypatch.setattr(robocasa_evidence.time, "time_ns", lambda: written + 24 * 3600 * 10**9)
+    monkeypatch.setattr(robocasa_evidence.time, "monotonic_ns", lambda: 0)
     checks = []
     original = robocasa_evidence._finalized_mp4
     monkeypatch.setattr(robocasa_evidence, "_finalized_mp4", lambda fd: checks.append(fd) or original(fd))
@@ -218,7 +219,7 @@ def test_list_reuses_settled_rollouts_until_an_entry_changes(trial, monkeypatch)
         return [(row["task_id"], row["episode_index"]) for row in robocasa_episodes(root, run)]
 
     assert listed() == listed() == [("A", 0)] and len(checks) == 2  # Entries written just now are rescanned.
-    monkeypatch.setattr(robocasa_evidence.time, "time_ns", lambda: written + 24 * 3600 * 10**9)
+    monkeypatch.setattr(robocasa_evidence.time, "monotonic_ns", lambda: 3 * 10**9)
     assert listed() == listed() == [("A", 0)] and len(checks) == 3
     pending = first / "rollout_1_failure.mp4"
     pending.write_bytes(VIDEO[:-1])
@@ -273,6 +274,7 @@ def test_settled_partial_rollout_listing_retries_after_a_read_failure(trial, mon
     root, run, outputs = trial
     for name in ("A", "B"):
         (outputs(name) / "rollout_0_success.mp4").write_bytes(VIDEO)
+    run["status"] = "failed"
     monkeypatch.setattr(robocasa_evidence, "_SETTLED_NS", 0)
     read = robocasa_evidence._finalized_mp4
     checks = []

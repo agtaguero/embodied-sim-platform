@@ -83,7 +83,12 @@ def _points(observations, task, index, run):
             raise ValueError("Invalid native trajectory point")
         cleaned.append({"step": step, "values": values})
         previous = step
-    return {**{key: record[key] for key in ("source", "frame", "units")}, "points": cleaned}
+    first = record.get("first_success_step")
+    if first is not None and (type(first) is not int or first < 1
+                              or first <= limit and not any(p["step"] == first for p in cleaned)):
+        raise ValueError("Invalid first success step")
+    return {**{key: record[key] for key in ("source", "frame", "units")}, "points": cleaned,
+            "first_success_step": first}
 
 
 def _latest_trajectory(tasks, folder):

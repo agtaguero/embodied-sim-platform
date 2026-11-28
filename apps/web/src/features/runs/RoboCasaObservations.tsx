@@ -12,6 +12,7 @@ type Observations = {
   available: boolean
   reason: string | null
   status: 'available' | 'waiting' | 'unrecorded' | 'invalid' | 'out_of_range'
+  first_success_step?: number | null
   points: { step: number; values: number[] }[]
   preview_url: string | null
   preview: { camera: string; task_id: string; episode_index: number; step: number } | null
@@ -133,6 +134,7 @@ export default function RoboCasaObservations({ run, mode }: { run: Run; mode: 'p
               {current.task_id}，回合 {(current.episode_index ?? current.sequence_index ?? 0) + 1}，已采样至控制步{' '}
               {lastPoint.step} / X {lastPoint.values[0].toFixed(4)} m / Y {lastPoint.values[1].toFixed(4)} m / Z{' '}
               {lastPoint.values[2].toFixed(4)} m
+              {current.first_success_step != null && `，首次成功步 ${current.first_success_step}`}
             </p>
             <Trajectory
               result={{ trajectory: current.points }}

@@ -20,6 +20,7 @@ _TASK = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,127}")
 # Run-list polls repeat this scan for every retained attempt. Reuse a result
 # until the request, the attempt directories or any clip entry changes.
 _EPISODES = ReadCache(max_entries=512, max_loaders=None)
+_FIRST_SEEN = ReadCache(max_entries=512)
 _SETTLED_NS = 2_000_000_000
 _OWNER_FIELDS = ("id", "source_kind", "episodes", "seed", "robocasa_serial_execution_id", "robocasa_serial_stream_id")
 
@@ -164,6 +165,8 @@ def _rollouts(directory, run, *, task_filter=None, episode_filter=None, read_err
                                     if _finalized_mp4(clip.fileno()):
                                         yield {"task_id": name, "episode_index": index, "sequence_index": start + index,
                                                "success": success, "video": True}, clip
+                                    elif read_errors is not None:
+                                        read_errors.append(errno.EAGAIN)
                             except OSError as exc:
                                 if read_errors is not None:
                                     read_errors.append(exc.errno)
@@ -172,52 +175,42 @@ def _rollouts(directory, run, *, task_filter=None, episode_filter=None, read_err
                     read_errors.append(exc.errno)
 
 
-def _settled_info(info, cutoff):
-    if max(info.st_mtime_ns, info.st_ctime_ns) > cutoff:
-        return None
+def _file_identity(info):
     return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
 def _settled_stamp(attempt, run):
     # Only visit the pinned attempt and names declared in its owned request.
-    cutoff = time.time_ns() - _SETTLED_NS
     with _native(attempt, run) as native:
         stamp = [str(attempt), [run.get(field) for field in _OWNER_FIELDS]]
         for info in (os.fstat(native), os.stat("request.json", dir_fd=native, follow_symlinks=False)):
-            recorded = _settled_info(info, cutoff)
-            if recorded is None:
-                return None
+            recorded = _file_identity(info)
             stamp.append(recorded)
         tasks = _request(native, run)["configuration"]["tasks"]
         with _directories(("evals_1.5", "pretrain"), native) as split:
-            recorded = _settled_info(os.fstat(split), cutoff)
-            if recorded is None:
-                return None
+            recorded = _file_identity(os.fstat(split))
             stamp.append(recorded)
             for task in tasks:
                 name = task["task_id"]
                 try:
                     with _directories((name,), split) as task_dir:
-                        info = _settled_info(os.fstat(task_dir), cutoff)
-                        if info is None:
-                            return None
+                        info = _file_identity(os.fstat(task_dir))
                         timestamp = _timestamp(task_dir)
                         stamp.append((name, info, timestamp))
                         if timestamp is None:
                             continue
                         with _directories((timestamp,), task_dir) as clips:
-                            info = _settled_info(os.fstat(clips), cutoff)
-                            if info is None:
-                                return None
+                            info = _file_identity(os.fstat(clips))
                             stamp.append(info)
                             for index, filename, _, info in _clips(clips, task["episodes"]):
-                                recorded = _settled_info(info, cutoff)
-                                if recorded is None:
-                                    return None
+                                recorded = _file_identity(info)
                                 stamp.append((index, filename, recorded))
                 except FileNotFoundError:
                     continue
-        return hashlib.sha256(repr(stamp).encode()).hexdigest()
+        # Only the interval between observations is local; a volume may use another clock.
+        fingerprint = hashlib.sha256(repr(stamp).encode()).hexdigest()
+        observed = _FIRST_SEEN.get(fingerprint, time.monotonic_ns)
+        return fingerprint if time.monotonic_ns() - observed >= _SETTLED_NS else None
 
 
 class _IncompleteScan(Exception):
@@ -243,7 +236,7 @@ def robocasa_episodes(directory, run):
     attempt = Path(directory).absolute()
     try:
         try:
-            key = _settled_stamp(attempt, run)
+            key = _settled_stamp(attempt, run) if run.get("status") in {"succeeded", "cancelled", "failed"} else None
         except OSError:
             # A transient metadata read cannot authorize a cache hit.
             key = None
