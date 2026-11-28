@@ -1,0 +1,451 @@
+{
+  "date_local": "2026-11-29",
+  "timezone": "Asia/Shanghai",
+  "source_base": "1f42533e7459a6639df39d337879688d545bae57",
+  "source_release": "7ef4b1da5c9e2524",
+  "implementation_commit": "1692665a513539d9c4883baad1c71cefc9ae3e1f",
+  "trial_namespace": "sim-step3-paired",
+  "member": {
+    "project": "libero-demo",
+    "mode": "member",
+    "site_owner": false
+  },
+  "plan": {
+    "id": "pp-63f181b6431e4eae87f69f443d021d0b",
+    "configuration_id": "CloseBlenderLid",
+    "sha256": "2a04c97ac4294f7f8c250291695f12f218658a7d11275f3d8b01979586fffde6",
+    "selection": {
+      "protocol_id": "robocasa-pretrain-default.v4",
+      "expected_sha256": "2a04c97ac4294f7f8c250291695f12f218658a7d11275f3d8b01979586fffde6",
+      "configuration_ids": [
+        "CloseBlenderLid"
+      ],
+      "overrides": {
+        "episodes": 1
+      }
+    }
+  },
+  "model_package": {
+    "ref": "artifact://default/f9721723-6a4d-418c-90a7-5f888e0ae806@1",
+    "size_bytes": 12445134421,
+    "manifest_sha256": "01737fa7b45c63819b6a3da4e3124d3463ffbe22724bb9ee8700c2d7a0b22943",
+    "versions": 23,
+    "checkpoint_revision": "c484448aba1a9b60a04c9b0ca117241518ea69f3",
+    "checkpoint": "pi05_pretrain_human300/multitask_learning/75000",
+    "official_checkpoint_files": 20,
+    "official_checkpoint_bytes": 12440863932,
+    "checkpoint_manifest": "1e85d7945babeebf4b49db4a748a8f612e13d7a520d715371710253336124a3b",
+    "policy_source_revision": "5a6beda9ff99da30b4e1b59320f6a32971d7c397",
+    "tokenizer_sha256": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6"
+  },
+  "source_package": {
+    "ref": "artifact://default/e09e0645-96d2-4cbc-a256-8dfe52bfb276@1",
+    "size_bytes": 12214822565,
+    "manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "layout": "robocasa-native/pretrain-v4",
+    "file_count": 124377,
+    "expanded_bytes": 24662037938,
+    "archive_bytes": 12214822565,
+    "archive_sha256": "1d8002e46acdd814c69e0c1239cc8071bbd6fb95002d38ac4c0c555f24cc753e",
+    "object_version": "6713ad1b57420b0d4937ccdff6560570",
+    "registered_sim_revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+  },
+  "images": {
+    "bench": "registry.sim-platform.internal:15445/workstation/step4-robocasa-bench@sha256:90af280c0329b9f464a06a800d211a491025cce2218114a8b3adeddd531adab0",
+    "policy": "registry.sim-platform.internal:15445/workstation/step4-robocasa-policy@sha256:0e27c039f4086c81338365ba62973db04be8cfc08dab8dd0d9216ede96e371c6",
+    "control": "registry.sim-platform.internal:15445/workstation/step4-robocasa-control@sha256:2dfcbe5f135badaa47ba76c57b9cbe1f873d0ed380feaf0d9a8ecab74f2af7dd"
+  },
+  "resources": {
+    "profile": {
+      "cpu_slots": 8,
+      "memory_mib": 36864,
+      "ephemeral_storage_mib": 65536,
+      "gpu_memory_mib": 28672
+    },
+    "policy": {
+      "cpu_slots": 4,
+      "memory_mib": 24576,
+      "ephemeral_storage_mib": 6144,
+      "gpu_memory_mib": 20480
+    }
+  },
+  "qualification": {
+    "model_id": "36fe0795267a4c55",
+    "identity_sha256": "9b747a7a598f512851f223c54b00721e30f2f37d4aa621505fd574aded09b6a6",
+    "task_id": "CloseToasterOvenDoor",
+    "seed": 7,
+    "observation_sha256": "c863e9ac4da5c27794d219d11d4a32d3362b8da02d6226256d17033bdbb66e1a",
+    "actions_sha256": "39430eb220f2bdfba0651a61c7a97f385ff7f56fa4ee2fb40b87df3a13a331c4",
+    "shape": [
+      50,
+      12
+    ],
+    "finite": true,
+    "forward_file": {
+      "path": "qualification/models/36fe0795267a4c55/robocasa-forward.json",
+      "version_id": "6713ab22e83aa8c298ea81fdc76dfc7a",
+      "size_bytes": 14804,
+      "sha256": "203a8c2c307193fed090ead11291c8cb5ad3aae99c2370b8f1a0f582da81f4ca"
+    },
+    "publication": {
+      "id": "bf9d972a-3524-448c-bdb2-a28a50f78a15",
+      "revision": 1,
+      "manifest_sha256": "3bd161bf9c7820000e9d4d7300a582964ab6e3caa70231d6466c6413489bad9f"
+    }
+  },
+  "native_observation": {
+    "objects": {
+      "native": {
+        "path": "qualification/models/36fe0795267a4c55/robocasa-native.json",
+        "version_id": "6713ab22e682dcace0084ccec26cac7d",
+        "size_bytes": 1061343,
+        "sha256": "e420602cd1556fb0574c1eaf6eb4c5985d0fc560b025eb4710fb31674b6c0aff"
+      },
+      "observation": {
+        "path": "qualification/models/36fe0795267a4c55/robocasa-observation.json",
+        "version_id": "6713ab22e42c590343a16e27f7dddb85",
+        "size_bytes": 786999,
+        "sha256": "2f5a50656ac95afe5d469ea88948c76b56f270ec2b40a1f97e68317169ea969a"
+      }
+    },
+    "robot": "PandaOmron",
+    "state_width": 16,
+    "cameras": [
+      "video.robot0_agentview_left",
+      "video.robot0_agentview_right",
+      "video.robot0_eye_in_hand"
+    ],
+    "rgb_shape": [
+      256,
+      256,
+      3
+    ],
+    "seed": 7,
+    "slot": 0,
+    "split": "pretrain",
+    "task": "CloseToasterOvenDoor"
+  },
+  "qualification_repeat": {
+    "observation_file_sha256": "2f5a50656ac95afe5d469ea88948c76b56f270ec2b40a1f97e68317169ea969a",
+    "model_identity": "9b747a7a598f512851f223c54b00721e30f2f37d4aa621505fd574aded09b6a6",
+    "model_ids": [
+      "4b886b8058e341e7",
+      "36fe0795267a4c55"
+    ],
+    "same_input_and_rng": true,
+    "different_elements": 513,
+    "total_elements": 600,
+    "max_absolute_difference": 0.004704470893362095,
+    "mean_absolute_difference": 0.0004634898615682058,
+    "per_dimension_max": [
+      0.004704470893362095,
+      0.0025875966260670014,
+      0.0022317808616421075,
+      0.0003300957924977921,
+      0.001215660485900466,
+      0.0019072461039219002,
+      0.002647273168887243,
+      0.0006702975593474853,
+      0.00037924438521883983,
+      0.0002837393686552945,
+      2.1362304687500002e-09,
+      0.0020444459815455174
+    ],
+    "same_sign_gripper": true,
+    "same_sign_control_mode": true
+  },
+  "preflight": {
+    "check": "7ed8fdd7-c75f-4ed8-a1dd-853ea72b1584",
+    "status": "SUCCEEDED",
+    "requested_cases": 1
+  },
+  "completed": {
+    "execution": "rcs-dc2e7f1e9ad34f4e9baea8d1ce1c0b90",
+    "attempt": {
+      "run_id": "83970daa9ad44a2d",
+      "attempt_id": "attempt-8e4ff67eb8cf4af3969d545416cbf69e",
+      "pod_uid": "9f1cac02-084d-4a2b-8eb5-44805ffd76ee",
+      "state": "succeeded",
+      "task_status": "SUCCEEDED",
+      "handler": "service.native",
+      "cleanup_complete": 1,
+      "objects_cleaned": 1,
+      "publications": 1,
+      "allocation": {
+        "sim": [
+          "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+        ],
+        "policy": [
+          "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+        ]
+      },
+      "created_at": "2026-11-28 22:24:21.675347+00:00",
+      "started_at": "2026-11-28 22:32:54.295244+00:00",
+      "finished_at": "2026-11-28 22:41:04.913857+00:00",
+      "cancelled_at": null,
+      "cold_start_seconds": 512.6,
+      "active_seconds": 490.6,
+      "image_refs_match": true,
+      "read_only_sources": true,
+      "workspace_host_mount": false,
+      "container_memory_peak_bytes_sampled": {
+        "stage-inputs": 10888380416,
+        "worker": 12884905984,
+        "policy": 16839172096
+      },
+      "host_gpu_used_mib_sampled": {
+        "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f": 1947,
+        "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2": 8639
+      }
+    },
+    "model_first_action": {
+      "actions_sha256": "03e0cc143952f36192d2065e8a5f6e1582cf35d726764c130872fb1581ceecda",
+      "first_action_sha256": "f87fd0f909c6fec7bd8a7cceca33e92e14159f0580883afcc6f75c5b5ae6760d",
+      "model_identity": "9b747a7a598f512851f223c54b00721e30f2f37d4aa621505fd574aded09b6a6",
+      "native_component_sizes": {
+        "action.base_motion": 4,
+        "action.control_mode": 1,
+        "action.end_effector_position": 3,
+        "action.end_effector_rotation": 3,
+        "action.gripper_close": 1
+      },
+      "shape": [
+        50,
+        12
+      ],
+      "task_id": "CloseBlenderLid"
+    },
+    "native_stats": {
+      "num_episodes": 1,
+      "success_rate": 0.0
+    },
+    "task": "CloseBlenderLid",
+    "seed": 7,
+    "split": "pretrain",
+    "first_episode": {
+      "episode_index": 0,
+      "initial_state_sha256": "0e11f7f111b9bbb11b67f1dbe3135fbcfc3c829409365dce2607d1dae3fb28bd",
+      "success": false,
+      "video": "evals_1.5/pretrain/CloseBlenderLid/2026-11-28-22-39/rollout_0_failure.mp4",
+      "video_decode_verified": false
+    },
+    "policy_forward_count": 180,
+    "trajectory": {
+      "object": {
+        "path": "native/observations/CloseBlenderLid/episode-0000.json",
+        "version_id": "6713a950292ad10b9184f4425a6dd9cd",
+        "size_bytes": 15228,
+        "sha256": "a115ef6450cf2bf88bd054e2444ea8a41e62ddfd4a062f46f3b2a8096ee22dea"
+      },
+      "last_sampled_step": 900,
+      "first_success_step": null,
+      "sampled_points": 181
+    },
+    "video": {
+      "member_playback": {
+        "width": 256,
+        "height": 256,
+        "frames": 451,
+        "dropped": 0,
+        "duration": 22.55,
+        "ended": true
+      },
+      "published": {
+        "id": "5195c2c0-da8e-4bc7-ad12-389e7762cc1c",
+        "revision": 1,
+        "manifest_sha256": "a6174f817634f9d5001e747b2d63660e467f1fbfb5152c83fb948f1b13029a6f"
+      },
+      "versioned_object": {
+        "path": "native/evals_1.5/pretrain/CloseBlenderLid/2026-11-28-22-39/rollout_0_failure.mp4",
+        "version_id": "6713a9502dbf70121be6e1fd88618e4e",
+        "size_bytes": 253695,
+        "sha256": "16194653c3f286533807571a7453083077e65c43c132b61d68218b3e4616416c"
+      },
+      "after_configuration_restore": {
+        "at": "2026-11-28T22:58:41.994764+00:00",
+        "artifact": {
+          "id": "5195c2c0-da8e-4bc7-ad12-389e7762cc1c",
+          "revision": 1,
+          "manifest_sha256": "a6174f817634f9d5001e747b2d63660e467f1fbfb5152c83fb948f1b13029a6f"
+        },
+        "path": "native/evals_1.5/pretrain/CloseBlenderLid/2026-11-28-22-39/rollout_0_failure.mp4",
+        "version_id": "6713a9502dbf70121be6e1fd88618e4e",
+        "size_bytes": 253695,
+        "sha256": "16194653c3f286533807571a7453083077e65c43c132b61d68218b3e4616416c",
+        "closing_config_restored": true
+      },
+      "ffprobe": {
+        "codec_name": "h264",
+        "width": 256,
+        "height": 256,
+        "r_frame_rate": "20/1",
+        "duration": "22.550000",
+        "nb_read_frames": "451"
+      },
+      "decoded_end_to_end": true,
+      "sha256": "16194653c3f286533807571a7453083077e65c43c132b61d68218b3e4616416c",
+      "at": "2026-11-28T22:41:53.088138+00:00"
+    },
+    "execution_errors": 0
+  },
+  "cancelled": {
+    "execution": "rcs-31345dbdc46f4cbfbeeae5f1b3e2a1d3",
+    "before_cancellation": {
+      "run_id": "ad5be4b31ecc4713",
+      "applied": true,
+      "actions_sha256": "b4309cf835816ebe391be60a414fba2b65794121baa26613042443c190b1c24e",
+      "first_action_sha256": "1b7e322a0e9b5fc6762bdcfc1acbef2b8e3534c10728e30e34b120ec1186284a",
+      "model_identity": "9b747a7a598f512851f223c54b00721e30f2f37d4aa621505fd574aded09b6a6",
+      "native_component_sizes": {
+        "action.base_motion": 4,
+        "action.control_mode": 1,
+        "action.end_effector_position": 3,
+        "action.end_effector_rotation": 3,
+        "action.gripper_close": 1
+      },
+      "shape": [
+        50,
+        12
+      ],
+      "task_id": "CloseBlenderLid",
+      "at": "2026-11-28T22:58:00.519080+00:00",
+      "attempt": "attempt-f4ceb5f053fc4df993c0fe787015c0f9",
+      "pod_uid": "2c1d0bf3-3928-4634-9abd-415d494769aa",
+      "execution_id": "rcs-31345dbdc46f4cbfbeeae5f1b3e2a1d3"
+    },
+    "member_requested_at": "2026-11-28T22:58:00.921Z",
+    "attempt": {
+      "run_id": "ad5be4b31ecc4713",
+      "attempt_id": "attempt-f4ceb5f053fc4df993c0fe787015c0f9",
+      "pod_uid": "2c1d0bf3-3928-4634-9abd-415d494769aa",
+      "state": "cancelled",
+      "task_status": "CANCELLED",
+      "handler": "service.native",
+      "cleanup_complete": 1,
+      "objects_cleaned": 1,
+      "publications": 0,
+      "allocation": {
+        "sim": [
+          "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+        ],
+        "policy": [
+          "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+        ]
+      },
+      "created_at": "2026-11-28 22:41:54.433965+00:00",
+      "started_at": "2026-11-28 22:50:02.315648+00:00",
+      "finished_at": "2026-11-28 22:58:03.406427+00:00",
+      "cancelled_at": "2026-11-28 22:58:00.973081+00:00",
+      "cold_start_seconds": 487.9,
+      "active_seconds": 481.1,
+      "image_refs_match": true,
+      "read_only_sources": true,
+      "workspace_host_mount": false,
+      "container_memory_peak_bytes_sampled": {
+        "stage-inputs": 7513583616,
+        "worker": 12884901888,
+        "policy": 17947095040
+      },
+      "host_gpu_used_mib_sampled": {
+        "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f": 1947,
+        "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2": 8667
+      }
+    },
+    "exits": {
+      "worker": {
+        "container_id": "f5c79a6253247c1e8be97e14e382f9a2a53f3e9d10fd30e9f098793a41a3f146",
+        "at": "2026-11-28T22:58:01.349602445Z",
+        "exit_code": 1
+      },
+      "policy": {
+        "container_id": "67860850fa2b7701b60b894673d7be73a9c449dc3bee666d3d532238f9ff0fc3",
+        "at": "2026-11-28T22:58:01.391677592Z",
+        "exit_code": 143
+      }
+    },
+    "member_status_read_http_503": 1,
+    "resumed_same_execution": true
+  },
+  "continuity": {
+    "probes": 243,
+    "start": "2026-11-28T21:15:56.934517+00:00",
+    "end": "2026-11-28T22:58:34.709097+00:00",
+    "all_healthy": true,
+    "all_accepting": true,
+    "same_formal_pods_at_close": true,
+    "formal_ready_pods_at_close": 7,
+    "public": {
+      "http": "302",
+      "host": "fragrant-forest-e3a4.cloudflareaccess.com",
+      "expected_login": true
+    },
+    "formal_tasks_at_close": 60,
+    "formal_revisions_at_close": 152,
+    "same_node_start": true,
+    "node_restarts_before": 2,
+    "node_restarts_after": 2,
+    "restored_quota": {
+      "hard": {
+        "requests.cpu": "10",
+        "requests.ephemeral-storage": "48Gi",
+        "requests.memory": "36Gi",
+        "requests.nvidia.com/gpu": "1",
+        "requests.storage": "70Gi"
+      },
+      "used": {
+        "requests.cpu": "1850m",
+        "requests.ephemeral-storage": "4672Mi",
+        "requests.memory": "2144Mi",
+        "requests.nvidia.com/gpu": "0",
+        "requests.storage": "68Gi"
+      }
+    },
+    "restored_config": true,
+    "restored_images": true,
+    "restored_portal": true,
+    "ready_trial_deployments": {
+      "step3-api": [
+        1,
+        1
+      ],
+      "step3-db": [
+        1,
+        1
+      ],
+      "step3-objects": [
+        1,
+        1
+      ],
+      "step3-orchestrator": [
+        1,
+        1
+      ],
+      "step3-web": [
+        1,
+        1
+      ]
+    }
+  },
+  "software": {
+    "exit_code": 0,
+    "isolated_postgres": true,
+    "isolated_versioned_s3": true,
+    "helm_available": true,
+    "passed": 9749,
+    "skipped": 41,
+    "deselected": 25,
+    "additional": {
+      "native_source_fixture_cases": 39,
+      "libero_cpu_cases": 2,
+      "nginx_socket_case": 1
+    },
+    "frontend_test_files": 32,
+    "frontend_build": true,
+    "complete_line": "9749 passed, 41 skipped, 25 deselected, 2 warnings in 1892.63s (0:31:32)"
+  },
+  "release_source_identity": {
+    "files": 1323,
+    "content_sha256": "ebc1e24f436a0ec3a0dbeb036b3e5d15c82b7b9f54bc38c7e5c34523dbd55c31",
+    "release_tag": "7ef4b1da5c9e2524"
+  }
+}
