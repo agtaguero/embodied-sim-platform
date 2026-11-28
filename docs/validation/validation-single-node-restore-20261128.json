@@ -1,0 +1,612 @@
+{
+  "scope_commit": "38104405e727c5ebda42c9b52c273e23b6197a15",
+  "gate": "待验证：data2 整盘失效后的签名及证书独立恢复或重签",
+  "source_window_utc": [
+    "2026-11-28T05:49:18.548095+00:00",
+    "2026-11-28T06:08:00.524892+00:00"
+  ],
+  "host": {
+    "cpu_model": "Intel Core i9-14900K",
+    "logical_cpu": 32,
+    "physical_cores": 24,
+    "gpu_sample": [
+      {
+        "name": "RTX 4090",
+        "memory_total_mib": 24564,
+        "memory_used_mib": 1175,
+        "utilization_percent": 0
+      },
+      {
+        "name": "RTX 4090",
+        "memory_total_mib": 24564,
+        "memory_used_mib": 21,
+        "utilization_percent": 0
+      }
+    ],
+    "capacity_sample": {
+      "start": "2026-11-28T06:03:08.009204+00:00",
+      "cpus": 32,
+      "idle_percent": 93.59,
+      "iowait_percent": 0.45,
+      "memory": {
+        "MemTotal": 67121061888,
+        "MemAvailable": 51669475328
+      },
+      "free_bytes": {
+        "/mnt/data1": 3348756074496,
+        "/mnt/data2": 3121233076224,
+        "/tmp": 2617818202112
+      }
+    },
+    "mounts": [
+      {
+        "path": "/mnt/data1",
+        "device": "/dev/sdb1",
+        "fs": "ext4",
+        "uuid": "1928cad7-e993-4487-b912-8b32d57d9c2e",
+        "free_bytes_before": 3348756074496
+      },
+      {
+        "path": "/mnt/data2",
+        "device": "/dev/sdc1",
+        "fs": "ext4",
+        "uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+        "free_bytes_before": 3121234292736
+      },
+      {
+        "path": "/tmp",
+        "device": "/dev/sdd2",
+        "fs": "ext4",
+        "uuid": "6000841c-e027-44ae-a6ef-cb61c6cce11b",
+        "free_bytes_before": 2644913459200
+      }
+    ],
+    "nvidia_driver": "580.178.04"
+  },
+  "clusters": [
+    {
+      "node": "k3d-sim-workstation-server-0",
+      "ready": "True",
+      "kubelet": "v1.37.2+k3s1",
+      "runtime": "containerd://2.3.7-k3s1",
+      "allocatable": {
+        "cpu": "32",
+        "ephemeral-storage": "3828709208339",
+        "memory": "65547912Ki",
+        "nvidia.com/gpu": "2"
+      },
+      "pod_count_snapshot": {
+        "Running": 40,
+        "Succeeded": 7,
+        "Failed": 9,
+        "Pending": 1
+      },
+      "services": 38,
+      "persistent_volumes": 7
+    },
+    {
+      "node": "k3d-sim-ad-worker-disk-1124-server-0",
+      "ready": "True",
+      "kubelet": "v1.37.2+k3s1",
+      "runtime": "containerd://2.3.7-k3s1",
+      "allocatable": {
+        "cpu": "32",
+        "ephemeral-storage": "3829765062111",
+        "memory": "65547912Ki"
+      },
+      "pod_count_snapshot": {
+        "Running": 13
+      },
+      "services": 12,
+      "persistent_volumes": 0
+    },
+    {
+      "node": "k3d-sim-gpu-cold-1127-server-0",
+      "ready": "True",
+      "kubelet": "v1.37.2+k3s1",
+      "runtime": "containerd://2.3.7-k3s1",
+      "allocatable": {
+        "cpu": "10",
+        "ephemeral-storage": "3828709208339",
+        "memory": "4537942Ki",
+        "nvidia.com/gpu": "1"
+      },
+      "pod_count_snapshot": {
+        "Running": 3,
+        "Succeeded": 1
+      },
+      "services": 2,
+      "persistent_volumes": 0
+    }
+  ],
+  "site": {
+    "release": "sim-workbench-launch-preview",
+    "management_revision": 10,
+    "chart": "sim-platform-0.1.0",
+    "manifest_sha256": "d93080944c2c26fe84aea79b03a02b3e6a351871629eb0bcb720b0a11080c504",
+    "configured_project_images": [
+      "registry.sim-platform.internal:15445/workstation/control@sha256:622000752bd4570564dfc932302a3d852e315f80d80ed2fd76fe9a9ac912e97e",
+      "registry.sim-platform.internal:15445/workstation/cpu-data@sha256:ae1d383818ff1a797dc38c6c0e4f24e986ef925e2aefb9f75f6fd2aa9f84baf3",
+      "registry.sim-platform.internal:15445/workstation/cpu-data@sha256:b7ae8cd745376321ca1b8dba29b0a932850cd8a03a5453a8219a4fc25b4bf39d",
+      "registry.sim-platform.internal:15445/workstation/cpu-resource@sha256:3b439c4c96dc3a61158e012c7b73ce3eba1954cb90e7cb7b7709b7aa4d53932e",
+      "registry.sim-platform.internal:15445/workstation/libero-native-pi05@sha256:55061187c42d15a69918fc9a48cc7185d911b19c8bce01c917a484a4bb22d750",
+      "registry.sim-platform.internal:15445/workstation/libero-suite-replay@sha256:fbb6b8d6c9950ccbcf4c51106b0b707874ad885326fe185b7d9416ca066dd444",
+      "registry.sim-platform.internal:15445/workstation/qualification@sha256:344388132e87248e15548e30394dc8af7f03027bcf96b5fc9450363e370e13c8",
+      "registry.sim-platform.internal:15445/workstation/web@sha256:77bd33157bf9fb14e54093cf6e180dee7fc366fdc5235473de3693643a4a68f3"
+    ],
+    "k3s_image": "rancher/k3s@sha256:bc340b84540f351ae23a1cef63b93d05bab20e12318d8186d60ce127c10d2124",
+    "k3d_version": "k3d version v5.9.0",
+    "seaweedfs_version": "version 30GB 4.53 4ab66fb76da83700739f5839e62fcaf15fb7d02a linux amd64",
+    "postgres_version": "16.16 (Debian 16.16-1.pgdg12+1)",
+    "services": {
+      "launch-preview-identity-0": "registry.sim-platform.internal:15445/workstation/control@sha256:062cde68b949f71b61bfc835568af58d1f0684263ef84870e5aa7821ba087a76",
+      "launch-preview-business-postgres-0": "localhost/simlab-k3s-trial/postgres@sha256:59ab0bbd4930fcd32dd4389836c0bfbf87431ffa87097c739a71210f7aed58c9",
+      "launch-preview-objects-0": "localhost/simlab-k3s-trial/object@sha256:cf100c7c6eec33321d85ed89b69ae60551f15997eb96756c63908ad42e01d5ed",
+      "launch-preview-identity-postgres-0": "localhost/simlab-k3s-trial/postgres@sha256:59ab0bbd4930fcd32dd4389836c0bfbf87431ffa87097c739a71210f7aed58c9"
+    },
+    "oauth_proxy_image": "quay.io/oauth2-proxy/oauth2-proxy@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048",
+    "oauth_proxy_version": "v7.15.6",
+    "device_plugin_image": "nvcr.io/nvidia/k8s-device-plugin@sha256:c62cc3a8b7c35422067b0f8f7e9b04c935245d86edf1e16257951bee79f5a5ca",
+    "desired_and_ready": {
+      "web": [
+        1,
+        1
+      ],
+      "api": [
+        2,
+        2
+      ],
+      "orchestrator": [
+        2,
+        2
+      ]
+    },
+    "data2_pvs": [
+      {
+        "claim": "launch-preview-business-postgres-data2",
+        "ns": "sim-launch-preview",
+        "size": "16Gi",
+        "reclaim": "Retain",
+        "phase": "Bound",
+        "host_subdir": "site/k3s-state/sim-launch-preview/business-postgres"
+      },
+      {
+        "claim": "launch-preview-identity-postgres-data2",
+        "ns": "sim-launch-preview-identity",
+        "size": "2Gi",
+        "reclaim": "Retain",
+        "phase": "Bound",
+        "host_subdir": "site/k3s-state/sim-launch-preview/identity-postgres"
+      },
+      {
+        "claim": "launch-preview-objects-data2",
+        "ns": "sim-launch-preview",
+        "size": "96Gi",
+        "reclaim": "Retain",
+        "phase": "Bound",
+        "host_subdir": "site/k3s-state/sim-launch-preview/objects"
+      }
+    ],
+    "edge_revision": 21,
+    "edge_connections": 2,
+    "anonymous_https": {
+      "baseline": {
+        "/": {
+          "http": 403,
+          "next_host": null,
+          "next_path": ""
+        },
+        "/oauth2/start": {
+          "http": 403,
+          "next_host": null,
+          "next_path": ""
+        },
+        "/api/health": {
+          "http": 403,
+          "next_host": null,
+          "next_path": ""
+        }
+      },
+      "post_restore": {
+        "/": {
+          "http": 403,
+          "next_host": null,
+          "next_path": ""
+        },
+        "/oauth2/start": {
+          "http": 403,
+          "next_host": null,
+          "next_path": ""
+        },
+        "/api/health": {
+          "error": "URLError"
+        }
+      },
+      "direct_python": {
+        "utc": "2026-11-28T06:12:47.872517+00:00",
+        "method": "direct anonymous TLS; no HTTP proxy, cookies or redirect follow",
+        "paths": {
+          "/": {
+            "status": 403,
+            "redirect_host": null,
+            "redirect_path": ""
+          },
+          "/oauth2/start": {
+            "status": 403,
+            "redirect_host": null,
+            "redirect_path": ""
+          },
+          "/api/health": {
+            "status": 403,
+            "redirect_host": null,
+            "redirect_path": ""
+          }
+        }
+      },
+      "direct_curl": {
+        "utc": "2026-11-28T06:14:15.090875+00:00",
+        "method": "curl, direct verified TLS, anonymous GET, redirects not followed",
+        "paths": {
+          "/": {
+            "status": 302,
+            "tls_check": 0,
+            "rc": 0,
+            "redirect_host": "fragrant-forest-e3a4.cloudflareaccess.com",
+            "redirect_path": "/cdn-cgi/access/login/sim.agtaguero.win"
+          },
+          "/oauth2/start": {
+            "status": 302,
+            "tls_check": 0,
+            "rc": 0,
+            "redirect_host": "fragrant-forest-e3a4.cloudflareaccess.com",
+            "redirect_path": "/cdn-cgi/access/login/sim.agtaguero.win"
+          },
+          "/api/health": {
+            "status": 302,
+            "tls_check": 0,
+            "rc": 0,
+            "redirect_host": "fragrant-forest-e3a4.cloudflareaccess.com",
+            "redirect_path": "/cdn-cgi/access/login/sim.agtaguero.win"
+          }
+        }
+      }
+    },
+    "inner_https": {
+      "oauth": {
+        "/ping": [
+          200,
+          false
+        ],
+        "/ready": [
+          200,
+          false
+        ],
+        "/oauth2/auth": [
+          401,
+          false
+        ]
+      },
+      "fallback": [
+        403,
+        false
+      ],
+      "issuer_signing_keys": 2
+    },
+    "units": {
+      "simlab-launch-preview-origin": "active",
+      "simlab-launch-preview-oauth-link": "active",
+      "simlab-launch-preview-gateway-link": "active",
+      "sim-owner-invite-closed": "active",
+      "sim-owner-invite-private-backend-20261126": "failed",
+      "sim-owner-invite-private-gate-20261126": "active",
+      "sim-owner-invite-disk.timer": "active"
+    },
+    "business": {
+      "instance": "e27d9451-b307-4713-9cc8-473cbdcfbe9f",
+      "state": "ACTIVE",
+      "schema": 23,
+      "database": "launch_business",
+      "version": "16.16 (Debian 16.16-1.pgdg12+1)",
+      "guards": 0,
+      "last_task": "2026-11-27T08:11:06.20048+00:00",
+      "last_seal": "2026-11-27T08:11:03.027179+00:00"
+    },
+    "identity": {
+      "instance": "6054bc4e-6137-4150-91d6-d3f6c4397c1a",
+      "state": "ACTIVE",
+      "schema": 26,
+      "database": "launch_identity",
+      "version": "16.16 (Debian 16.16-1.pgdg12+1)",
+      "bindings": [
+        {
+          "project_id": "sim-owner-invite",
+          "access_mode": "member",
+          "n": 1
+        }
+      ],
+      "accounts_check": true,
+      "members_check": true,
+      "latest_access": "2026-11-27T13:45:49.210846+00:00"
+    },
+    "objects": {
+      "versioning": "Enabled",
+      "bucket": "sim-owner-invite-formal-20261126",
+      "deleted": 0,
+      "latest": "2026-11-27T08:11:02+00:00",
+      "count": 833,
+      "bytes": 13288237130,
+      "archived_matching_size": 676,
+      "current_only": 157
+    }
+  },
+  "sealed_point": {
+    "name": "sim-owner-invite-round2-c402-joint-20261127t072736z",
+    "release_source": "c402579ce1392aa90d4c92dff86f5af243ecd54d",
+    "business_frozen_utc": "2026-11-27T07:20:50.572244Z",
+    "identity_snapshot_report_utc": "2026-11-27T07:21:48.398178Z",
+    "object_cold_copy_utc": [
+      "2026-11-27T07:22:00.814801Z",
+      "2026-11-27T07:23:56.028077Z"
+    ],
+    "checksum_manifest": "5c9e7900731c359783db18f459dff1ae707c6b2ba96b41bf80c6b30fbfcb3c0c",
+    "files": 196,
+    "bytes": 13293154435,
+    "source_sha256_check_before_and_after": true,
+    "independent_copy_and_check": {
+      "start": "2026-11-28T05:49:42.112194+00:00",
+      "verified_utc": "2026-11-28T05:51:43.134256+00:00",
+      "file_count": 196,
+      "bytes": 13293154435,
+      "free_before": 2644913459200,
+      "copy_seconds": 57.672,
+      "copy_and_verify_seconds": 121.022,
+      "sha256sums": "5c9e7900731c359783db18f459dff1ae707c6b2ba96b41bf80c6b30fbfcb3c0c",
+      "distinct_filesystem": true
+    }
+  },
+  "restore": {
+    "started_utc": "2026-11-28T05:54:33.960485+00:00",
+    "verified_utc": "2026-11-28T05:56:50.618746+00:00",
+    "isolated_services_retired_utc": "2026-11-28T05:57:04.201978+00:00",
+    "isolated_restore_seconds": 136.658,
+    "wall_seconds_copy_start_to_verified": 428.507,
+    "network": {
+      "internal": true,
+      "ports_published": 0,
+      "services": [
+        "objects",
+        "db"
+      ],
+      "container_count": 2,
+      "cpu_limit_each": 1,
+      "memory_mib_each": 1536,
+      "gpu": 0
+    },
+    "business_database": "step0_business",
+    "identity_database": "step0_identity",
+    "business_tables": 154,
+    "business_sequences": 17,
+    "business_revisions": 140,
+    "identity_tables": 154,
+    "identity_sequences": 17,
+    "frozen_business_manifest_sha256": "e57453b512719d5063ec2f031456f5b52a8ef78bd34daa771eab7b8af43c3650",
+    "restored_privileges": {
+      "business": {
+        "grant_count": 1170,
+        "independent_service_logins": true,
+        "exact_service_acl": true,
+        "exact_database_privileges": true
+      },
+      "identity": {
+        "grant_count": 48,
+        "independent_service_logins": true,
+        "exact_service_acl": true,
+        "exact_database_privileges": true
+      }
+    },
+    "object_gets": {
+      "versions": 676,
+      "bytes": 13283646105,
+      "deletes": 0,
+      "multipart_uploads": 0
+    },
+    "restored_latest_writes": {
+      "task_update": "2026-11-27 07:16:21.094352+00",
+      "business_work_update": "2026-11-27 02:58:40.797492+00",
+      "object_seal": "2026-11-27 07:16:17.860183+00",
+      "identity_audit": "2026-11-27 07:16:36.960717+00"
+    },
+    "total_and_active_bound_accounts": [
+      1,
+      1
+    ],
+    "member_groups": [
+      [
+        "sim-owner-invite",
+        "member",
+        1
+      ]
+    ],
+    "stored_resource_types": {
+      "asset": 6,
+      "scene": 1,
+      "task": 1
+    },
+    "stored_scene_versions": [
+      {
+        "id": "ver_9be5f1668b134126b2d69611af55ae1d",
+        "revision": 2,
+        "bytes": 2522,
+        "sha256": "8a61340ecedad8f92edef3e51dfc546cbe46c90982c7bbffebd2100f82aa2c29",
+        "fields": [
+          "cameras",
+          "constraints",
+          "lights",
+          "objects",
+          "physics",
+          "randomization"
+        ],
+        "references": 4
+      }
+    ],
+    "sealed_model": {
+      "files": 18,
+      "bytes": 12443354404,
+      "metadata": {
+        "path": "checkpoints/pi05-libero/params/_METADATA",
+        "version_id": "6714633c9b1bb24eb36e458d1781e9b4",
+        "size_bytes": 23493,
+        "sha256": "303a4e354814928e1d29b75e310f2c1ac7e7e29b62f48395b631045ca1cffc73",
+        "artifact": "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@1"
+      },
+      "largest_verified_shard": {
+        "path": "checkpoints/pi05-libero/params/ocdbt.process_0/d/0eaaecefaa9720d30a32cc56e65fd345",
+        "version_id": "671463375acf022256f89010b0c6dffd",
+        "size_bytes": 2449323387,
+        "sha256": "0d4412552d4a69fba953f824a60d005ee7559822a9c1c16684906c7f0801b848",
+        "artifact": "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@1"
+      }
+    },
+    "restored_video": {
+      "path": "native/task-0000/episode-0000/episode-0001.mp4",
+      "version_id": "67145fd8011c7c40159e7000f5aee0a9",
+      "size_bytes": 20636,
+      "sha256": "c8c9c0e2961a05ead48e11488a2131628fb6661121424b0a8a2e78cb1c409ef1",
+      "artifact": "artifact://default/a7a72505-7c3a-42ff-9e97-0a723d533c4f@1",
+      "codec_name": "h264",
+      "width": 256,
+      "height": 256,
+      "nb_read_frames": "33"
+    },
+    "scene_package_readback": {
+      "start": "2026-11-28T06:05:29.595811+00:00",
+      "archive": {
+        "path": "runtime-data.zip",
+        "version_id": "67146345ee5604e94429c9751535f954",
+        "sha256": "621655b2d0e203d3c62af6a06fb017cee82d74b1d24efd1b704963bed23e9151",
+        "size_bytes": 398196915
+      },
+      "native_scene": {
+        "hdf5_member": "demonstrations/trajectory.h5",
+        "episode": "demo_42",
+        "xml_sha256": "29e9f1ff6ff700e946af5db016335ffd6864de45268fc3740e65f36b94520648",
+        "xml_bytes": 76131,
+        "bodies": 30,
+        "geoms": 195,
+        "cameras": 8,
+        "actions": 82
+      },
+      "butter": {
+        "member": "assets/stable_hope_objects/butter/butter.xml",
+        "bytes": 1053,
+        "sha256": "2d0d3ffd627243007e8bd8106140f9b5abbf6115a30a59c21405e8c26ffb8aa9",
+        "files": [
+          {
+            "type": "mesh",
+            "member": "assets/stable_hope_objects/butter/visual/butter_vis.msh",
+            "bytes": 1554676,
+            "sha256": "88b3916e53c813c7e06c856d7e0563e636c07247d95982c2cd05abc0ebd0cc68"
+          },
+          {
+            "type": "texture",
+            "member": "assets/stable_hope_objects/butter/texture_map.png",
+            "bytes": 3158511,
+            "sha256": "e344d473644d71b919484f6b93d52707ea4821fe05c14514d7cd6cc24f2486c2"
+          }
+        ],
+        "declared_file_refs": 2
+      },
+      "butter_task": {
+        "member": "bddl_files/libero_90/LIVING_ROOM_SCENE2_pick_up_the_butter_and_put_it_in_the_basket.bddl",
+        "bytes": 3189,
+        "sha256": "8d580df5f2bf9796b22f0bfa1f06b1c9b63643cffcff67e534cca56c5dd330b5"
+      },
+      "finished": "2026-11-28T06:07:22.659265+00:00",
+      "isolated_resources_remaining": 0
+    },
+    "admission_negative_and_positive_controls": {
+      "original_enrollments": 0,
+      "filesystem_wrong_uuid_rejected": true,
+      "filesystem_low_space_rejected": true,
+      "sql_admissions": {
+        "healthy": "accepted",
+        "wrong_uuid": "P0503/STORAGE_ADMISSION_PAUSED",
+        "low_bytes": "P0503/STORAGE_ADMISSION_PAUSED",
+        "probe_failed": "P0503/STORAGE_ADMISSION_PAUSED",
+        "healthy_again": "accepted"
+      },
+      "rolled_back": true
+    },
+    "model_qualification": [
+      [
+        "9601bdce0698480e",
+        "c08582f55906bdbb624f6fecb70d27dc103913988317b48f49960b50c947c77a"
+      ]
+    ],
+    "current_main_admission_tests": {
+      "utc": "2026-11-28T06:14:34.774749+00:00",
+      "tests": [
+        "tests/cluster_execution/test_postgres_tasks.py::test_enrolled_disk_controls_admission_dispatch_and_replay",
+        "tests/control_plane/test_workstation_storage_guard.py"
+      ],
+      "passed": 2,
+      "result": "2 passed, 1 warning in 4.19s",
+      "transport": "private Unix socket, TCP disabled"
+    }
+  },
+  "credential_recovery": {
+    "oidc_owner_decryption_utc": "2026-11-28T05:50:48.568914+00:00",
+    "oidc_authenticated_decryption": true,
+    "receiver_delivery": false,
+    "data2_key_checks": {
+      "attempt_signing_matches_deployed": true,
+      "tls_keypairs": {
+        "front": true,
+        "bridge_client": true,
+        "callback": true,
+        "callback_ca": true
+      },
+      "callback_chain_valid": true
+    },
+    "data2_loss_signing_and_certificate_path": "未验证；所有者选择登记缺口"
+  },
+  "postflight": {
+    "nodes_compared": 3,
+    "unchanged_project_and_oidc_pods": 13,
+    "global_and_project_accepting_before_after": [
+      [
+        "global",
+        "global",
+        true,
+        0
+      ],
+      [
+        "project",
+        "default",
+        true,
+        0
+      ]
+    ],
+    "tasks_before_after": 60,
+    "active_tasks_before_after": 0,
+    "source_revisions_before_after": 152,
+    "drill_containers_and_networks_remaining": 0,
+    "disposable_file_bytes_removed": 13691371986,
+    "working_copy_files_removed": 197,
+    "supplemental_archives_removed": 1,
+    "cleanup_utc": "2026-11-28T06:10:05.646946+00:00",
+    "revisions_compared": {
+      "compared_utc": "2026-11-28T06:19:40.528537+00:00",
+      "sealed": 140,
+      "current": 152,
+      "same_reference_and_manifest_sha256": 140,
+      "only_in_current": 12,
+      "current_only_seal_window_utc": [
+        "2026-11-27T08:09:48.974161+00:00",
+        "2026-11-27T08:11:03.027179+00:00"
+      ]
+    },
+    "source_only_revisions": 12,
+    "source_only_object_bytes": 4591025
+  }
+}
