@@ -1,0 +1,291 @@
+{
+  "local_date": "2026-11-28",
+  "timezone": "Asia/Shanghai",
+  "main_at_start": "07fc8191b226cee96fc0658a0491c4e2f1c6bd66",
+  "project": {
+    "name": "libero-demo",
+    "business_instance": "a2a6c405-d0fd-44f6-84e8-bb2dc5144f14",
+    "workstation_origin": "https://127.0.0.1:25464",
+    "gateway_image": "registry.sim-platform.internal:15445/workstation/step3-control@sha256:09e0b7c621692c9c98b038605dd61d48b7f6020fe6fcb0ca087ea9b2bd878390",
+    "identity_source": "isolated Dex test accounts",
+    "oauth2_proxy": "v7.15.6",
+    "pkce": "S256"
+  },
+  "site": {
+    "observed_at_utc": "2026-11-28T12:41:58.779029+00:00",
+    "namespace": "sim-step3-paired",
+    "node": "k3d-sim-workstation-server-0",
+    "allocatable_gpus": 2,
+    "data2_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+    "data2_free_gib": 2868.5,
+    "pvc": {
+      "step3-db": [
+        "Bound",
+        "4Gi"
+      ],
+      "step3-objects": [
+        "Bound",
+        "64Gi"
+      ]
+    },
+    "namespace_quota": {
+      "requests.cpu": "10",
+      "requests.ephemeral-storage": "48Gi",
+      "requests.memory": "36Gi",
+      "requests.nvidia.com/gpu": "1",
+      "requests.storage": "70Gi"
+    },
+    "gpu_used_at_end": 0,
+    "trial_run_pods_at_end": 0,
+    "ingresses": 0,
+    "private_portal_unit": "active"
+  },
+  "approval": {
+    "initial": "new",
+    "pending_options_http": 403,
+    "audit": [
+      {
+        "at": "2026-11-28T12:12:19.038843+00:00",
+        "state": "pending",
+        "self": true,
+        "decided_by_test_owner": false
+      },
+      {
+        "at": "2026-11-28T12:12:19.801986+00:00",
+        "state": "approved",
+        "self": false,
+        "decided_by_test_owner": true
+      }
+    ],
+    "admin_and_member_separate_browser_contexts": true,
+    "approved_member": {
+      "project": "libero-demo",
+      "state": "approved",
+      "access_mode": "member",
+      "site_owner": false
+    },
+    "ordinary_members": 1,
+    "site_owners_in_member_list": 0,
+    "member_gateway_writes_by_http_status": {
+      "200": 4,
+      "201": 3,
+      "202": 4
+    }
+  },
+  "original_project_check": {
+    "at": "2026-11-28T12:27:03.767Z",
+    "member": {
+      "project": "lab-a",
+      "state": "approved",
+      "access_mode": "member",
+      "site_owner": false
+    },
+    "scene": {
+      "status": 200,
+      "version": "ver_e128d15579dd4ec2b7ebad2d6c39649c",
+      "content_sha256": "007fe65d9c12ee3ca497032699ab0fa88b6316859b71ed3c64ab166b39814328"
+    }
+  },
+  "butter_scene": {
+    "at": "2026-11-28T12:21:34.924Z",
+    "scene": "res_c08a0ec1f9c7400d846a6b929ebc758c",
+    "version": "ver_e128d15579dd4ec2b7ebad2d6c39649c",
+    "content_sha256": "007fe65d9c12ee3ca497032699ab0fa88b6316859b71ed3c64ab166b39814328",
+    "x_m": 0.1,
+    "z_deg": 90,
+    "files": [
+      {
+        "name": "stable_hope_objects/butter/butter.xml",
+        "bytes": 1053,
+        "sha256": "2d0d3ffd627243007e8bd8106140f9b5abbf6115a30a59c21405e8c26ffb8aa9"
+      },
+      {
+        "name": "stable_hope_objects/butter/visual/butter_vis.msh",
+        "bytes": 1554676,
+        "sha256": "88b3916e53c813c7e06c856d7e0563e636c07247d95982c2cd05abc0ebd0cc68"
+      },
+      {
+        "name": "stable_hope_objects/butter/texture_map.png",
+        "bytes": 3158511,
+        "sha256": "e344d473644d71b919484f6b93d52707ea4821fe05c14514d7cd6cc24f2486c2"
+      }
+    ]
+  },
+  "evaluation": {
+    "plan": "pp-7b07b158dff34e3eaffdd006df6e042d",
+    "model": "3e9966ec32014ae7",
+    "adapter": "pi05-libero",
+    "policy_boundary": "libero-raw256-suite.v1",
+    "case_id": "case-e36828efcc8c33e74507d6c32b92dcbb5cb657078ef83ea9eac066f715ec86c8",
+    "task_id": "libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+    "initial_state_sha256": "4e3eaf7a315bc3bafb6db4837c8eef0e5f8aea717782a2a3ea33139392d966ed",
+    "warmup_steps": 10,
+    "profile_sha256": "b7e083fcfd1f2e5356e7b1525be32fdf28b5868163ee1d4a7aa54a45dbeea44d",
+    "cases_per_completed_run": 1,
+    "full_protocol": false,
+    "containers": [
+      {
+        "name": "worker",
+        "image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+        "requests": {
+          "cpu": "4",
+          "ephemeral-storage": "27Gi",
+          "memory": "24Gi",
+          "nvidia.com/gpu": "1"
+        }
+      },
+      {
+        "name": "simulator",
+        "image": "registry.sim-platform.internal:15445/workstation/step3-libero@sha256:a9c4f9015cd0703eaafc4973d2bebf04047734b1b3fb174caf6598da283ddcf9",
+        "requests": {
+          "cpu": "2",
+          "ephemeral-storage": "5Gi",
+          "memory": "4Gi"
+        }
+      }
+    ],
+    "movie_format": {
+      "codec": "h264",
+      "width": 256,
+      "height": 256,
+      "frames_per_second": 20
+    }
+  },
+  "initial_success_played_after_login": {
+    "execution": "lbr-83504e159bdc4737b8c569bb8e0c5c96",
+    "run": "29be0b395b1f49dd",
+    "check": "5e57a774-7154-4249-8678-7c176fbbd5e4",
+    "attempt": "attempt-280c2222933a4c2dbd7bc63ce6423601",
+    "pod_uid": "dc2f3351-f49c-4cd0-8391-f96f6664a998",
+    "submitted_at": "2026-11-28 12:14:14.486261+00:00",
+    "finished_at": "2026-11-28 12:18:54.449095+00:00",
+    "gpu": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+    "native_success_step": 75,
+    "model_forwards": 15,
+    "exit_codes": {
+      "simulator": 0,
+      "worker": 0
+    },
+    "publications": 1,
+    "reclaimed": true,
+    "movie": {
+      "played_at_utc": "2026-11-28T12:23:34.491Z",
+      "ended": true,
+      "duration_s": 3.8,
+      "decoded": 76,
+      "dropped": 0,
+      "bytes": 49624,
+      "sha256": "6ee3dc9fefdcabf9de71f2de37409f30b4eac0ca93202df5f129a70aa29ee6ba",
+      "object_version": "6713cb43d2c5170dc227ec1b1d53a2dd",
+      "matching_version_get_at_utc": "2026-11-28T12:45:48.097218+00:00",
+      "full_decode_frames": 76,
+      "local_file": "libero-29be0b395b1f49dd.mp4"
+    }
+  },
+  "continuous_member_session": {
+    "started_at_utc": "2026-11-28T12:21:33.374Z",
+    "finished_at_utc": "2026-11-28T12:36:56.544Z",
+    "same_browser_context": true,
+    "completed": {
+      "execution": "lbr-fc5ca6c564a64cc58a7d22b2619eeb30",
+      "run": "b486e2d4a72c43f5",
+      "check": "547d259d-5aa7-483f-aa67-17c404e6df74",
+      "attempt": "attempt-037891bbf9e94047a428e8dd69e1b260",
+      "pod_uid": "29fe3dac-ec98-4099-a840-d753c09fca8c",
+      "submitted_at": "2026-11-28 12:25:25.686047+00:00",
+      "finished_at": "2026-11-28 12:29:37.999740+00:00",
+      "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+      "native_success_step": 72,
+      "model_forwards": 15,
+      "exit_codes": {
+        "simulator": 0,
+        "worker": 0
+      },
+      "publications": 1,
+      "reclaimed": true,
+      "movie": {
+        "played_at_utc": "2026-11-28T12:29:48.311Z",
+        "ended": true,
+        "duration_s": 3.65,
+        "decoded": 73,
+        "dropped": 0,
+        "bytes": 47600,
+        "sha256": "104cfab5eba5a75f92c9611a8340f47156aa883332ff8ad48113ad453df2c15a",
+        "object_version": "6713caadf9fcbd3fd86a88b3e80f3c55",
+        "matching_version_get_at_utc": "2026-11-28T12:45:48.473216+00:00",
+        "full_decode_frames": 73,
+        "local_file": "libero-b486e2d4a72c43f5.mp4"
+      }
+    },
+    "cancelled": {
+      "execution": "lbr-6053eaee51f6454bba62062bce9a0da0",
+      "run": "e8af509ded40453f",
+      "check": "830b322c-e697-40cc-b865-eae1cd75ab72",
+      "attempt": "attempt-c9156cf92ff341f6a3d553c3225382d0",
+      "pod_uid": "72de242f-4d5a-4cef-b8fa-7b6837c27ca8",
+      "live_observation": {
+        "utc": "2026-11-28T12:36:53.664022+00:00",
+        "status": "recording",
+        "step": 8,
+        "frames": 9
+      },
+      "ui_cancelled_at_utc": "2026-11-28T12:36:56.507Z",
+      "ui_state": [
+        "running",
+        "cancelled"
+      ],
+      "task_state": "CANCELLED",
+      "exit_codes": {
+        "simulator": 143,
+        "worker": 1
+      },
+      "publications": 0,
+      "reclaimed_at": "2026-11-28 12:36:56.157428+00:00",
+      "remaining_pods_for_uid": 0,
+      "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+      "gpu_quota_used_while_running": 1,
+      "gpu_quota_used_after_cancel": 0,
+      "old_device_records_immediately_after_cancel": 1
+    }
+  },
+  "next_native_preflight": {
+    "check": "57e5690c-1fbf-4faf-8ed9-2e43b2b4f5d9",
+    "member_submitted_at_utc": "2026-11-28T12:38:55.268Z",
+    "attempt": "attempt-a46d09bd713f415bb13f12fc7b673d73",
+    "new_pod_uid": "807aaaac-39f8-41d3-a9bf-3698797c37cd",
+    "grant_observed_at_utc": "2026-11-28T12:39:36.462650+00:00",
+    "old_device_records_at_grant": 0,
+    "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+    "same_physical_card": true,
+    "gpu_quota_used_at_grant": 1,
+    "state": "SUCCEEDED",
+    "reclaimed": true,
+    "finished_at_utc": "2026-11-28T12:40:45.410Z"
+  },
+  "formal_site": {
+    "sample_times_utc": [
+      "2026-11-28T11:59:45.688397+00:00",
+      "2026-11-28T12:17:31.038391+00:00",
+      "2026-11-28T12:38:51.109017+00:00",
+      "2026-11-28T12:41:54.783546+00:00"
+    ],
+    "at_each_sample": {
+      "state": "ACTIVE",
+      "queues": [
+        [
+          "global",
+          true,
+          0
+        ],
+        [
+          "project",
+          true,
+          0
+        ]
+      ],
+      "tasks": 60,
+      "revisions": 152
+    },
+    "same_ready_pods_by_uid": 7
+  }
+}
