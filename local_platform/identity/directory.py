@@ -14,7 +14,7 @@ from psycopg.errors import UniqueViolation
 from local_platform.persistence.postgres import connect, require_schema
 
 
-def grant_gateway(credential, role):
+def grant_gateway(credential, role, *, registration=False):
     with closing(connect(credential)) as db, db.transaction():
         require_schema(db, scope="identity")
         for privilege in (
@@ -28,6 +28,10 @@ def grant_gateway(credential, role):
             "SELECT(singleton,state),UPDATE(singleton) ON domain_authority",
         ):
             db.execute(sql.SQL("GRANT " + privilege + " TO {}").format(sql.Identifier(role)))
+        if registration:
+            db.execute(sql.SQL("""GRANT EXECUTE ON FUNCTION workbench_registration_status(text,text,text),
+                apply_workbench_registration(text,text,text,text), review_workbench_registrations(text,text,text),
+                decide_workbench_registration(text,text,text,uuid,text) TO {}""").format(sql.Identifier(role)))
 
 
 def invite(credential, issuer, email, projects):
@@ -68,6 +72,32 @@ def _read_verified_callback(path):
             return json.loads(stream.read(8193))
     finally:
         os.close(folder)
+
+
+def bootstrap_site_owner(credential, *, authority, verified_callback):
+    observed = _read_verified_callback(verified_callback)
+    fields = {"issuer", "subject", "verified_email", "project"}
+    if (not isinstance(observed, dict) or observed.keys() != fields
+            or not all(isinstance(value, str) and value and "\x00" not in value for value in observed.values())):
+        raise ValueError("Expected one verified owner binding")
+    with connect(credential) as db, db.transaction():
+        require_schema(db, scope="identity")
+        instance = db.execute("SELECT instance_id::text,state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
+        if instance != (str(authority), "ACTIVE"):
+            raise ValueError("Expected the selected active identity directory")
+        account = db.execute(
+            """SELECT a.id FROM invited_accounts a JOIN invited_project_members m ON a.id=m.account_id
+               WHERE a.active AND a.issuer=%s AND a.subject=%s AND a.email=lower(%s) AND m.project_id=%s
+               FOR SHARE OF a,m""",
+            (observed["issuer"], observed["subject"], observed["verified_email"], observed["project"]),
+        ).fetchone()
+        if account is None:
+            raise ValueError("Expected the previously verified project binding")
+        expected = (account[0], observed["issuer"], observed["subject"])
+        db.execute("""INSERT INTO workbench_site_owner(account_id,issuer,subject) VALUES(%s,%s,%s)
+                      ON CONFLICT(singleton) DO NOTHING""", expected)
+        if db.execute("SELECT account_id,issuer,subject FROM workbench_site_owner WHERE singleton").fetchone() != expected:
+            raise ValueError("A different site owner is already provisioned")
 
 
 def bind_session_only(credential, *, authority, issuer, email, project, verified_callback):
@@ -242,6 +272,10 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     grant = commands.add_parser("grant")
     grant.add_argument("role")
+    grant.add_argument("--registration", action="store_true")
+    site_owner = commands.add_parser("bootstrap-site-owner")
+    site_owner.add_argument("--authority", required=True)
+    site_owner.add_argument("--verified-callback-file", type=Path, required=True)
     members = commands.add_parser("invite")
     members.add_argument("--issuer", required=True)
     members.add_argument("--email", required=True)
@@ -275,7 +309,14 @@ def main():
     revoke.add_argument("--email", required=True)
     args = parser.parse_args()
     if args.command == "grant":
-        grant_gateway(args.credential_file, args.role)
+        grant_gateway(args.credential_file, args.role, registration=args.registration)
+    elif args.command == "bootstrap-site-owner":
+        try:
+            bootstrap_site_owner(args.credential_file, authority=args.authority,
+                                 verified_callback=args.verified_callback_file)
+        except (Error, OSError, ValueError, RuntimeError) as error:
+            parser.exit(1, f"Site owner binding rejected ({type(error).__name__}).\n")
+        print("Site owner binding verified.")
     elif args.command == "invite":
         invite(args.credential_file, args.issuer, args.email, args.project)
     elif args.command == "bind-session-only":

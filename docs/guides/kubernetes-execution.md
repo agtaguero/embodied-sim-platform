@@ -694,3 +694,27 @@ PKCE S256、nonce 校验和每个允许的精确回调 URI。保留受信任的�
 已有不可变修订、待传内容和等待清理的放弃上传一并计入。工作台返回 413 或 429，
 已接受的同键请求仍能读回原回执。这个额度按已声明的逻辑字节计量，卷剩余空间
 另由宿主水位控制。在独立项目数据库内，旧业务使用的项目键为 `default`。
+
+### 按项目开放注册和审批
+
+开放注册的项目沿用每个 HTTPS origin 独立映射到业务实例、预期 authority 和服务凭据的部署方式。身份代理检查固定 OIDC 发行方、主体及已核实邮箱，经专属 Unix socket 将身份交给网关。把工作台和身份目录放在私网，只有身份代理连接网关。为允许申请的用户配置相应的 OIDC 登录范围。业务成员身份由数据库中的项目关系决定。
+
+先对该部署的独立身份库执行迁移，从受控位置读取**已核实的原所有者登录记录**，将它与库中的既有主体和项目绑定核对。下面的变量指向操作方受控的文件或已核对的实例标识。网关数据库角色仅取得所需函数的执行权限。
+
+```bash
+python -m local_platform.persistence.postgres --credential-file "$DIRECTORY_OWNER_FILE" --scope identity
+python -m local_platform.identity.directory --credential-file "$DIRECTORY_OWNER_FILE" \
+  bootstrap-site-owner --authority "$DIRECTORY_AUTHORITY" --verified-callback-file "$OWNER_CALLBACK_FILE"
+python -m local_platform.identity.directory --credential-file "$DIRECTORY_OWNER_FILE" \
+  grant "$GATEWAY_ROLE" --registration
+```
+
+所有者记录使用受控私有目录中的原回调格式，含 `issuer`、`subject`、`verified_email`、`project`。身份 schema 27 保留已有成员绑定。初始化重复执行时仅接受同一所有者，站点管理员在启用注册的项目内管理申请和访问工作台。每个需要开放的 `projects[]` 配置项显式设置 `"public_registration": true`，在其网关中加载[工作台路由清单](../../config/kubernetes/invited-workbench-routes.json)。入口放行该项目的 `/access` 和下列身份路由，继续沿用原有的登录、回调、业务与退出路径。原邀请模式可按项目独立使用。
+
+| 使用者 | 操作 |
+| --- | --- |
+| 已登录用户 | 首次打开首页会进入 `/access`。提交加入当前项目的申请后可刷新状态或退出。获批后从「进入工作台」打开资产。工作台侧栏的「项目权限」返回此页。 |
+| 站点管理员 | 在目标项目的「项目审批」页查看申请，批准为普通成员、拒绝申请或撤销已授予的项目权限。 |
+| 网关 | `GET /api/auth/registration` 返回本人在本站点、当前项目的状态。`POST` 同一路径提交申请。`GET /api/auth/registrations` 与 `POST /api/auth/registrations/<账号 UUID>/{approve,reject,revoke}` 仅供站点管理员使用。写请求需要当前项目的 HTTPS Origin，身份、项目和角色均由服务端确定。 |
+
+每个请求重新查询权限。申请、决定、普通成员链接及其审计在同一事务中提交。审计表 `workbench_registration_events` 保存时间、操作者、对象账号、项目和结果。业务访问及权限拒绝沿用 `workbench_access_events`。申请人只能查看自己的状态。拒绝和撤权结果可在登录后查看，旧会话再读受保护的文件时会重新检查成员关系。

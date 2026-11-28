@@ -11,6 +11,8 @@ type Session = {
   mode?: 'oidc'
   project?: string
   can_register_resources?: boolean
+  project_registration?: boolean
+  site_owner?: boolean
   projects?: { id: string; name: string; origin: string }[]
 }
 const IdentityContext = createContext<Session | null>(null)
@@ -211,23 +213,30 @@ export function ProjectSelector() {
   const session = useContext(IdentityContext)
   if (session?.mode !== 'oidc' || !session.projects?.length) return null
   return (
-    <label className="project-switch">
-      <span>项目</span>
-      <select
-        aria-label="当前项目"
-        value={session.project}
-        onChange={(event) => {
-          const project = session.projects?.find((item) => item.id === event.target.value)
-          if (project) window.location.assign(project.origin)
-        }}
-      >
-        {session.projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      {session.project_registration && (
+        <a className="project-access-link" href="/access">
+          {session.site_owner ? '项目审批' : '项目权限'}
+        </a>
+      )}
+      <label className="project-switch">
+        <span>项目</span>
+        <select
+          aria-label="当前项目"
+          value={session.project}
+          onChange={(event) => {
+            const project = session.projects?.find((item) => item.id === event.target.value)
+            if (project) window.location.assign(project.origin)
+          }}
+        >
+          {session.projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
   )
 }
 

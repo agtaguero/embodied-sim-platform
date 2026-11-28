@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager, contextmanager, nullcontext
 from dataclasses import dataclass
+from functools import partial
 from hashlib import sha256
 from html import escape
 import json
@@ -24,6 +25,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+from local_platform.identity import registration
 from local_platform.identity.session_pages import login_page, session_page
 from local_platform.persistence.postgres import connect
 
@@ -97,6 +99,7 @@ class Project:
     max_upload: int
     session_only_landing: bool = False
     allow_import_trial: bool = False
+    public_registration: bool = False
 
 
 @dataclass(frozen=True)
@@ -104,6 +107,7 @@ class Route:
     name: str
     methods: frozenset
     pattern: re.Pattern
+    registration_only: bool = False
 
 
 def settings(path):
@@ -138,7 +142,10 @@ def settings(path):
             row["max_upload_bytes"],
             row.get("session_only_landing", False),
             row.get("allow_import_trial", False),
+            row.get("public_registration", False),
         )
+        if type(project.public_registration) is not bool:
+            raise ValueError("Expected a boolean public_registration setting")
         if type(project.session_only_landing) is not bool or type(project.allow_import_trial) is not bool:
             raise ValueError("Expected boolean session_only_landing and allow_import_trial settings")
         if type(project.max_upload) is not int or project.max_upload <= 0:
@@ -155,7 +162,10 @@ def settings(path):
         methods = frozenset(row["methods"])
         if not methods or not methods <= METHODS or not re.fullmatch(r"[a-z][a-z0-9.-]{0,63}", row["name"]):
             raise ValueError("Invalid invited route")
-        routes.append(Route(row["name"], methods, re.compile(row["pattern"])))
+        registration_only = row.get("registration_only", False)
+        if type(registration_only) is not bool:
+            raise ValueError("Expected a boolean registration_only setting")
+        routes.append(Route(row["name"], methods, re.compile(row["pattern"]), registration_only))
     capacity = data.get("directory_max_connections", 4)
     if type(capacity) is not int or capacity < 1:
         raise ValueError("Expected a positive directory connection limit per gateway process")
@@ -400,10 +410,11 @@ async def chunks(stream):
 
 
 def create_gateway(configuration):
-    issuer, credential, projects, routes, capacity = settings(configuration)
-    can_register_resources = any("POST" in r.methods and r.pattern.fullmatch("/api/resources") for r in routes)
+    issuer, credential, projects, configured_routes, capacity = settings(configuration)
+    routes_by_host = {host: [r for r in configured_routes if project.public_registration or not r.registration_only]
+                      for host, project in projects.items()}
 
-    def import_status_location(import_id):
+    def import_status_location(import_id, routes):
         if import_id:
             location = IMPORT_STATUS_PREFIX + import_id
             if any("GET" in route.methods and route.pattern.fullmatch(location) for route in routes):
@@ -431,6 +442,8 @@ def create_gateway(configuration):
     @app.get("/signed-out")
     def signed_out(request: Request):
         project = projects.get(request.headers.get("host", "").lower())
+        if project and project.public_registration:
+            return registration.signed_out_page()
         if project and project.session_only_landing:
             return login_page()
         return HTMLResponse(
@@ -448,6 +461,7 @@ def create_gateway(configuration):
         project = projects.get(host)
         if project is None:
             raise HTTPException(404, "项目入口不存在")
+        routes = routes_by_host[host]
         subjects = request.headers.getlist("x-forwarded-user")
         emails = request.headers.getlist("x-forwarded-email")
         if len(subjects) != 1 or len(emails) != 1 or not subjects[0] or not emails[0]:
@@ -474,6 +488,24 @@ def create_gateway(configuration):
                 # Only the audit is retried. Its terminal event is unique even after a lost commit reply.
                 await run_in_threadpool(audit, *args)
 
+        site_owner = False
+        if project.public_registration:
+            open_directory = partial(active_directory, directory)
+            site_owner, state = await run_in_threadpool(registration.status, open_directory, issuer, subject, project.id)
+            if site_owner:
+                mode = "member"
+            handled = await registration.handle(path, request, open_directory, (issuer, subject, email), project,
+                                                site_owner, state, mode, record)
+            if handled is not None:
+                return handled
+            if path == "api/auth/logout" and method == "POST" and request.headers.getlist("origin") == [project.origin]:
+                await record("logout", 303 if "text/html" in request.headers.get("accept", "") else 200)
+                target = "/oauth2/sign_out?rd=%2Fsigned-out"
+                if "text/html" in request.headers.get("accept", ""):
+                    return RedirectResponse(target, status_code=303, headers=registration.PRIVATE)
+                return JSONResponse({"authenticated": False, "redirect": target}, headers=registration.PRIVATE)
+            if not mode and not path and method == "GET":
+                return RedirectResponse("/access", status_code=303, headers=registration.PRIVATE)
         if mode not in {"member", "session_only", TRIAL_MODE, IMPORT_TRIAL}:
             await record("project-access", 403)
             if method == "GET" and not path:
@@ -511,15 +543,18 @@ def create_gateway(configuration):
                 "mode": "oidc",
                 **({"access_mode": mode} if mode != "member" else {}),
                 "project": project.id,
-                "can_register_resources": mode == "member" and can_register_resources,
+                "can_register_resources": mode == "member" and any(
+                    "POST" in r.methods and r.pattern.fullmatch("/api/resources") for r in routes),
+                **({"site_owner": site_owner, "project_registration": True} if project.public_registration else {}),
                 "projects": [
                     {"id": p.id, "name": p.name, "origin": p.origin} for p in projects.values()
                     if p.id == project.id or (mode == "member" and member_of.get(p.id) == "member")
+                    or (site_owner and p.public_registration)
                 ],
             }
             if mode == IMPORT_TRIAL:
                 trial = await run_in_threadpool(import_trial_scope, directory, account, project.id)
-                location = import_status_location(trial[1]) if trial else None
+                location = import_status_location(trial[1], routes) if trial else None
                 if location:
                     session["trial_import_status_url"] = location
             return JSONResponse(session, headers={"Cache-Control": "private, no-store", "Vary": "Accept, Sec-Fetch-Mode"})
@@ -580,7 +615,7 @@ def create_gateway(configuration):
                 await record("trial-import-denied", 415)
                 raise HTTPException(415, "请上传一份示范 ZIP")
             key_sha = sha256(key.encode()).hexdigest()
-            trial_location = import_status_location("import-" + key_sha)
+            trial_location = import_status_location("import-" + key_sha, routes)
             if not trial_location:
                 await record("trial-import-denied", 403)
                 raise HTTPException(403, "当前试用未配置导入结果读取")
@@ -614,7 +649,7 @@ def create_gateway(configuration):
                     )
                     if decision == "different":
                         await record(operation, 409)
-                        location = import_status_location(original_import_id)
+                        location = import_status_location(original_import_id, routes)
                         content = {"detail": "本次试用已有一次导入提交，请读取原导入状态。"}
                         exposed = {"cache-control": "private, no-store"}
                         if location:

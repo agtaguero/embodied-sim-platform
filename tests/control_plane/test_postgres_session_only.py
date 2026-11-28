@@ -83,7 +83,7 @@ def test_upgrade_binding_audit_and_gateway_rollback(empty_postgres_target, tmp_p
             db.execute("INSERT INTO invited_project_members VALUES(%s,'team-a')", (ordinary,))
             old_identity = (limited, ISSUER, "ordinary-sub", "member@example.test")
             assert gateway.project_access(*old_identity) == (ordinary, {"team-a": "member"})
-            assert postgres.migrate(owner, scope="identity") == 26
+            assert postgres.migrate(owner, scope="identity") == len(postgres._versions("identity"))
             postgres.require_schema(db, scope="identity")
             with pytest.raises(RuntimeError, match="Incompatible PostgreSQL schema"):
                 postgres.require_schema(db)

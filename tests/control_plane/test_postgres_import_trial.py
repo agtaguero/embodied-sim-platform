@@ -91,7 +91,7 @@ def test_schema26_grant_revoke_is_audited_and_fenced(empty_postgres_target, tmp_
                               "EXECUTE ON FUNCTION resolve_workbench_access(text,text,text)",
                               "SELECT(singleton,state),UPDATE(singleton) ON domain_authority"):
                     db.execute(sql.SQL("GRANT " + grant + " TO {}").format(sql.Identifier(role)))
-            assert postgres.migrate(owner, scope="identity") == 26
+            assert postgres.migrate(owner, scope="identity") == len(postgres._versions("identity"))
             assert db.execute("SELECT has_function_privilege(%s,'workbench_import_trial_scope(uuid,text)','EXECUTE')",
                               (role,)).fetchone() == (True,)
             grant = dict(binding, expires_at=deadline(), start=True)
