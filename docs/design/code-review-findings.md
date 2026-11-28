@@ -11,8 +11,37 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: eb9c581e635b1c4adf5c32a31690d81ce09ce872
+reviewed-through: fa61836e5e53d8ca05b890e650ccca82e4d8ec92
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
-当前没有待处理条目。
+## 集群执行与持久化
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-199 | 重要 | 代码核对 | `local_platform/persistence/postgres.py:52` `Sessions.borrow` | 连接池复用空闲连接前只检查 `db.closed`；服务端在空闲期间断开的连接（PostgreSQL 重启、故障切换、代理或负载均衡的空闲超时），psycopg 要等下一次执行才发现，`closed` 仍为 False。之后最多 4 个请求依次拿到失效连接：带 Idempotency-Key 的运行、批次和同步导入提交返回 503“提交锁连接中断”，本副本 30 s 内没确认过的比较报告冷读取返回 503“报告存储暂不可用”，数据库其实已经恢复。 | `eb9c581e..fa61836e` |
+| R-200 | 次要 | 推断 | `local_platform/cluster_execution/artifact_store/garbage.py:71` `expire_failure_diagnostics` | 每轮按固定顺序（`ORDER BY u.state,r.finished_at,u.id LIMIT 16`）处理到期诊断，单行失败会中止整轮，下一轮 60 s 后仍先处理同一行。某个 DISCARDED 行的 S3 删除持续被拒，或某个 SEALED 行的文件清单不符（`retire_diagnostic` 抛 AttemptConflict）时，其后所有已校验失败诊断都不会退役，项目配额照样被占满，R-66 想解决的问题再次出现。 | `eb9c581e..fa61836e` |
+| R-201 | 次要 | 代码核对 | `local_platform/cluster_execution/service.py:202` `ClusterService.close` | 新的诊断退役线程只在两轮之间检查 `stop`，一轮内最多 16 行、每行多次 S3 调用。停止时这一轮 30 s 内没结束，`close()` 会抛“Failed diagnostic retirement is still active”，并跳过 `executor.close()`；`Orchestrator.close()` 现在改为调用 `service.close()`，控制器在慢 S3 上收到 SIGTERM 时退出报错，执行器的数据库和 Kubernetes 客户端也不会关闭。 | `eb9c581e..fa61836e` |
+| R-202 | 次要 | 代码核对 | `local_platform/models/cluster_qualification.py:505` `submit` | 请求摘要不符时，新代码比较原模型的 profile 和本次解析出的 profile，不同就返回可重试的 409“恢复配置后可重试”（不带 `Idempotency-Status: terminal`）。VLA 按 `vla.<algorithm>` 路由解析 profile，同一个键换用另一个已配置路由的算法时，profile 本来就不同，配置并没有变化，遵循重试语义的客户端会一直重试一个永远不会成功的请求。 | `eb9c581e..fa61836e` |
+| R-206 | 次要 | 代码核对 | `local_platform/persistence/postgres.py:86` `Sessions.keyed` | `except OperationalError` 包住了整个调用体，调用体里其他连接（运行库、生成文档、长时间导入中的制品存储）的数据库错误也被改写成 503“提交锁连接中断，请使用原幂等键重试”，掩盖真实错误；`borrow()` 也会因此关闭本来正常的锁连接。 | `eb9c581e..fa61836e` |
+| R-209 | 次要 | 推断 | `local_platform/persistence/migrations/025_run_json_projections.sql:46` `business_projection` | NUL 安全的 `run_projection` 只用于运行；资格、外部验证、采集和组合分支以及 `expire_domain_business_source` 的对应分支仍用 `::jsonb` 转换负载。资格子进程输出含 NUL 时（`error=str(exc)[-3000:]`），保存模型触发 `queue_models`，抛“unsupported Unicode escape sequence”并回滚，模型一直停在 VALIDATING，失败也记录不下来。此问题在本范围之前已存在。 | `eb9c581e..fa61836e` |
+
+## 生成目录、运行列表与采集
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-205 | 次要 | 代码核对 | `local_platform/runs/robocasa_evidence.py:169` `_rollouts` | 未写完的 mp4 现在记为 EAGAIN，`_scan` 抛 `_IncompleteScan`，结果从不缓存，终态运行也是如此。被取消或崩溃的运行最后一个片段通常就是截断的，永远不会写完，于是每次 `GET /api/runs` 轮询都会重新 stat 并解析这个运行所有片段的 box 结构。 | `eb9c581e..fa61836e` |
+| R-207 | 次要 | 代码核对 | `local_platform/generation_control/display.py:805` `_reset` | `read()` 构建目录上下文失败时也调用 `_reset(None)`，正在进行的显式刷新被标为失败，错误写成“目录配置已变化，请重新刷新”，真实原因（如权限或存储错误）只在 `_error` 里。前端 `catalogReader` 优先展示 `receipt.error` 并停止等待，用户看不到真正的失败原因。已完成的回执现在也会跨配置变化保留，“最近一次刷新”可能指的是上一份配置。 | `eb9c581e..fa61836e` |
+
+## 数据集导入导出、资产检查与身份
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-208 | 次要 | 代码核对 | `local_platform/generation_control/records.py:45` `import_key` | 本地存储改用 256 个分段锁文件后，键哈希前两位相同的两个无关同步导入会互相等待，而锁要持有整个导入过程，包括子进程里最多 512 MiB 的 ZIP/NPZ 校验；以前每个键各有一把锁。 | `eb9c581e..fa61836e` |
+
+## 评测比较与运行批次
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-203 | 次要 | 推断 | `local_platform/evaluation/comparison/reports.py:263` `_entries` / `:555` `_adopt` | `_open_unlocked` 把任何非 ENOENT 的 OSError（EMFILE、EIO、ENOMEM）都映射成 409；新的 `_entries(legacy=True)` 遇到 409 就 `_evict` 删除旧版报告目录，`_adopt` 遇到 409 也删除。没有配置 `domain_files` 时旧目录是唯一副本，一次暂时的 I/O 错误就让一份未过期的升级前报告在有效期内变成 410。 | `eb9c581e..fa61836e` |
+| R-204 | 次要 | 代码核对 | `local_platform/evaluation/comparison/reports.py:532` `_adopt` | `identity()` 对已过期或未知的报告返回 None，`_open` 随即进入 `_adopt`，以阻塞方式获取 `.legacy-<首位十六进制>.lock` 分桶锁；同一分桶里另一份旧报告正在下载和发布（最多 512 MiB）时，打开一个已过期的旧链接要等那次下载结束才返回 410，与“其他报告的读取不等待这类 I/O”的目标相反。 | `eb9c581e..fa61836e` |
