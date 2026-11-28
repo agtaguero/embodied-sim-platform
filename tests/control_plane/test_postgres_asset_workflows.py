@@ -10,12 +10,15 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tests.control_plane.test_postgres_split import api_db, base_rig  # noqa: F401
+from tests.control_plane import test_postgres_split as split
 from tests.data_assets.test_dataset_assets_bridge import published, services  # noqa: F401
 from tests.resources.test_asset_inspection_api import api, create, route  # noqa: F401
 from tests.resources import test_resource_execution as native_resources
-from tests.resources.test_scene_composition_api import api as scene_api, scene  # noqa: F401
+from tests.resources import test_scene_composition_api as scene_cases
+from tests.resources.test_scene_composition_api import scene
 
+api_db, base_rig = split.api_db, split.base_rig
+scene_api = scene_cases.api
 system = native_resources.system
 
 

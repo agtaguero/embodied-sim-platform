@@ -18,9 +18,14 @@ from local_platform.cluster_execution.artifact_store.repository import ArtifactS
 from local_platform.migration.importer import activate
 from local_platform.resource_files.service import ResourceFileService
 from local_platform.resources.service import ResourceService, content
-from tests.control_plane.test_postgres_artifacts import api_db, base_rig, controllers, objects  # noqa: F401
-from tests.resources.test_benchmark_resources import browser  # noqa: F401
-from tests.resources.test_benchmark_workflow import OBJECT, plan_and_create, workflow  # noqa: F401
+from tests.control_plane import test_postgres_artifacts as artifact_cases
+from tests.resources import test_benchmark_resources as benchmark_cases
+from tests.resources import test_benchmark_workflow as workflow_cases
+from tests.resources.test_benchmark_workflow import OBJECT, plan_and_create
+
+api_db, base_rig = artifact_cases.api_db, artifact_cases.base_rig
+controllers, objects = artifact_cases.controllers, artifact_cases.objects
+browser, workflow = benchmark_cases.browser, workflow_cases.workflow
 
 
 def test_cold_catalogue_and_transactional_reference(browser, controllers, objects, api_db, postgres_credentials,
