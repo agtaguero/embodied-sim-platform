@@ -93,7 +93,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     }},
     addEventListener(name, fn) {if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn)},
     removeEventListener(name, fn) {listeners.get(name)?.delete(fn)},
-    dispatchEvent(event) {events.push(event.type); listeners.get(event.type)?.forEach(fn => fn())},
+    dispatchEvent(event) {events.push(event.type); listeners.get(event.type)?.forEach(fn => fn(event))},
     setTimeout(fn, ms) { const id = ++timerId; timers.set(id, {fn, at: now + ms}); return id },
     clearTimeout(id) { timers.delete(id) },
     setInterval() { throw new Error('Unexpected interval in tested lifecycle') },
@@ -109,6 +109,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     const module = {exports: {}}
     modules.set(name, module.exports)
     const context = {
+      CustomEvent: class { constructor(type, options) {this.type=type; this.detail=options.detail} },
       sessionStorage: initialProps.testStorage,
       module, exports: module.exports, AbortController, URLSearchParams, Error, console, window, __APP_VERSION__: 'test', Event: class {constructor(type) {this.type = type}},
       document: {getElementById() {return null}},
@@ -159,7 +160,8 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
   render()
   return {
     route(value) {window.location.hash = value; return render()}, get hash() {return hash},
-    emit(type) {window.dispatchEvent({type}); return render()},
+    guard(callback) { return load('workspace-navigation.ts').registerWorkspaceGuard(callback) },
+    emit(type, detail) {window.dispatchEvent({type,detail}); return render()},
     reloads,
     requests, timers, events, get tree() { return render() }, flush,
     update(next) { props = {...props, ...next}; dirty = true; return render() },

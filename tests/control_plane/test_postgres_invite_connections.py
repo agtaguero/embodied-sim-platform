@@ -220,7 +220,7 @@ def test_mutation_reserves_its_audit_before_forwarding(active_invitation, tmp_pa
     with connect(owner) as db:
         events = db.execute("SELECT operation,status,request_id FROM workbench_access_events ORDER BY id").fetchall()
         statuses = [102]
-        if fault in pre_send:
+        if fault in {*pre_send, "read-timeout", "write-timeout", "wrong-authority", "untrusted-redirect"}:
             statuses.append(503)
         elif fault in {"lost-commit-reply", "trusted-redirect"}:
             statuses.append(303 if fault == "trusted-redirect" else 202)

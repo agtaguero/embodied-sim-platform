@@ -148,3 +148,23 @@ test('an invited login exposes only the server-returned project choices to the w
   assert.equal(control(h, '访问令牌'), undefined)
   h.unmount()
 })
+
+
+test('a token login after a failed chunk reloads the original document once', async () => {
+  const h = start({routeHash:'#/data'})
+  find(h, '/auth/session')[0].resolve({authenticated:true}); await h.flush()
+  h.emit('sim-platform:auth-required', {reloadAfterLogin:true})
+  control(h, '平台登录').props.onSubmit({preventDefault(){}})
+  find(h, '/auth/login')[0].resolve({authenticated:true}); await h.flush()
+  assert.deepEqual(Array.from(h.reloads), ['/#/data'])
+  h.unmount()
+})
+
+test('a section-only route survives a project login', async () => {
+  const testStorage = tabStorage(), h = start({testStorage, routeHash:'#/data'})
+  find(h, '/auth/session')[0].resolve(projectSession); await h.flush()
+  h.emit('sim-platform:auth-required'); signIn(h).props.onClick(); h.unmount()
+  const restored = start({testStorage, routeHash:''})
+  find(restored, '/auth/session')[0].resolve(projectSession); await restored.flush()
+  assert.equal(restored.hash, '#/data'); restored.unmount()
+})

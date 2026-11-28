@@ -12,7 +12,8 @@ export default function WorkspaceRecovery() {
     api<{ authenticated: boolean }>('/auth/session', { signal: controller.signal })
       .then((session) => {
         if (!active) return
-        if (!session.authenticated) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
+        if (!session.authenticated)
+          window.dispatchEvent(new CustomEvent(AUTH_REQUIRED_EVENT, { detail: { reloadAfterLogin: true } }))
         else setStatus('ready')
       })
       .catch((reason: Error) => {

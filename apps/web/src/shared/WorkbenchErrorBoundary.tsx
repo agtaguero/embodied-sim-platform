@@ -9,6 +9,10 @@ export default class WorkbenchErrorBoundary extends Component<{ children: ReactN
     return { failed: true }
   }
 
+  componentDidCatch(error: Error) {
+    console.error('工作区页面加载失败', error.name, error.message)
+  }
+
   render() {
     return this.state.failed ? <WorkspaceRecovery /> : this.props.children
   }

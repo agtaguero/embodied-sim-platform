@@ -709,24 +709,24 @@ def create_gateway(configuration):
                 if forwarding_write and isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)):
                     detail = "连接项目服务失败，本次试用的导入回执已记录。"
                 return uncertain_write(receipt or replayed_receipt, location=trial_location, detail=detail)
-            if isinstance(exc, HTTPException):
-                if forwarding_write:
+            if forwarding_write:
+                connected = not isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+                try:
+                    await record(operation, 503)
+                    recorded = True
+                except DirectoryUnavailable:
+                    recorded = False
+                if connected:
                     return uncertain_write(receipt)
+                reply_headers = {"x-workbench-request-id": str(receipt), "cache-control": "private, no-store"}
+                detail = "写请求未发送，审计回执待确认，请按编号核对"
+                if recorded:
+                    detail = "写请求未发送，可稍后使用原请求重试"
+                    reply_headers["retry-after"] = "2"
+                return JSONResponse({"detail": detail, "request_id": str(receipt)}, status_code=503, headers=reply_headers)
+            if isinstance(exc, HTTPException):
                 await record(operation, exc.status_code)
                 raise
-            if forwarding_write:
-                if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)):
-                    reply_headers = {"x-workbench-request-id": str(receipt), "cache-control": "private, no-store"}
-                    try:
-                        await record(operation, 503)
-                    except DirectoryUnavailable:
-                        detail = "写请求未发送，审计回执待确认，请按编号核对"
-                    else:
-                        detail = "写请求未发送，可稍后使用原请求重试"
-                        reply_headers["retry-after"] = "2"
-                    return JSONResponse({"detail": detail, "request_id": str(receipt)},
-                                        status_code=503, headers=reply_headers)
-                return uncertain_write(receipt)
             await record(operation, 503)
             if method == "GET" and path == "/" and "text/html" in request.headers.get("accept", ""):
                 if isinstance(exc, httpx.TransportError):

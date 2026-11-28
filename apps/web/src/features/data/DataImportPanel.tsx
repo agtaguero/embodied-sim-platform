@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchApi, readJsonResponse } from '../../shared/api'
 import { LoaderCircle, Upload } from 'lucide-react'
 import type { GenerationNavigation } from '../generation/generation-navigation'
@@ -37,6 +37,7 @@ export default function DataImportPanel({
     [submissionError, setSubmissionError] = useState(''),
     [phase, setPhase] = useState(''),
     [retry, setRetry] = useState(0),
+    [pendingReceipt, setPendingReceipt] = useState(''),
     [trialScope, setTrialScope] = useState<'checking' | 'ready' | 'error'>('checking')
   const request = useRef<AbortController | null>(null)
   const submissionKey = useRef('')
@@ -46,10 +47,28 @@ export default function DataImportPanel({
   const canChooseFile = !singleImportTrial || (!importId && trialScope === 'ready')
   const canReadAgain = importId
     ? !!error
-    : singleImportTrial && (trialScope === 'error' || (trialScope === 'ready' && !!submissionError))
+    : !!pendingReceipt ||
+      (singleImportTrial && (trialScope === 'error' || (trialScope === 'ready' && !!submissionError)))
   const returnTo = importId
     ? route.params.get('return_to') || workspaceHref('data', 'sources', { action: 'import' })
     : dataReturnParams(route).return_to
+  const openReceipt = useCallback(
+    (id: string) => {
+      if (
+        navigateWorkspace(
+          'data',
+          'sources',
+          { action: 'import', return_to: returnTo, import_id: id },
+          singleImportTrial,
+        ) === false
+      ) {
+        setPendingReceipt(id)
+        setTrialScope('error')
+        setError(`已保留导入回执 ${id}。允许离开当前页面后可重新读取。`)
+      } else setPendingReceipt('')
+    },
+    [returnTo, singleImportTrial],
+  )
   useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
     if (!singleImportTrial || route.view !== 'sources' || importId) return
@@ -64,7 +83,7 @@ export default function DataImportPanel({
         const original = trialImportId(session.trial_import_status_url)
         if (session.trial_import_status_url !== undefined && !original) throw new Error('试用导入回执地址无效。')
         if (original) {
-          navigateWorkspace('data', 'sources', { action: 'import', return_to: returnTo, import_id: original }, true)
+          openReceipt(original)
         } else {
           setTrialScope('ready')
         }
@@ -76,7 +95,7 @@ export default function DataImportPanel({
     }
     void readTrialScope()
     return () => controller.abort()
-  }, [importId, retry, returnTo, route.view, singleImportTrial])
+  }, [importId, retry, openReceipt, route.view, singleImportTrial])
   useEffect(() => {
     if (!importId) return
     if (!/^import-(?:[a-f0-9]{32}|[a-f0-9]{64})$/.test(importId)) {
@@ -106,7 +125,7 @@ export default function DataImportPanel({
               }`,
               true,
             )
-          navigateWorkspace(
+          const navigated = navigateWorkspace(
             'data',
             'datasets',
             {
@@ -115,6 +134,7 @@ export default function DataImportPanel({
             },
             singleImportTrial,
           )
+          if (navigated === false) setError(`数据集 ${status.dataset_id} 已就绪，允许离开当前页面后可重新读取。`)
           return
         }
         setPhase(importPhases[status.status] || String(status.status))
@@ -133,6 +153,7 @@ export default function DataImportPanel({
   }, [importId, retry, returnTo, singleImportTrial])
   const select = (value?: File) => {
     if (!canChooseFile) return
+    setPendingReceipt('')
     setError('')
     setSubmissionError('')
     setFile(null)
@@ -180,7 +201,8 @@ export default function DataImportPanel({
         if (!response.ok)
           setSubmissionError(typeof value?.detail === 'string' ? value.detail : `导入响应 HTTP ${response.status}。`)
         if (value?.status) setPhase(importPhases[value.status] || String(value.status))
-        navigateWorkspace('data', 'sources', { action: 'import', return_to: returnTo, import_id: trialReceipt }, true)
+        setFile(null)
+        openReceipt(trialReceipt)
         return
       }
       if (!response.ok) throw new Error(typeof value.detail === 'string' ? value.detail : '示范数据校验失败')
@@ -188,7 +210,8 @@ export default function DataImportPanel({
         throw new Error('服务没有返回有效数据集，请刷新数据集列表核对导入结果。')
       if (value.status_url === '/api/dataset-imports/' + value.id && value.task_id) {
         setPhase(importPhases[value.status] || String(value.status))
-        navigateWorkspace('data', 'sources', { action: 'import', return_to: returnTo, import_id: value.id })
+        setFile(null)
+        openReceipt(value.id)
         return
       }
       showNotice(
@@ -268,6 +291,10 @@ export default function DataImportPanel({
               className="button"
               onClick={() => {
                 setError('')
+                if (pendingReceipt) {
+                  openReceipt(pendingReceipt)
+                  return
+                }
                 if (!importId) setTrialScope('checking')
                 setRetry((attempt) => attempt + 1)
               }}

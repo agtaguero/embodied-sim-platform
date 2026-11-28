@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Box, Eye, EyeOff, LogOut } from 'lucide-react'
 import { api, AUTH_REQUIRED_EVENT } from '../../shared/api'
 import { rememberQueuedCapture } from '../../shared/pending-capture'
@@ -22,7 +22,7 @@ function isWorkspaceHash(hash: unknown): hash is string {
   return (
     rest === undefined &&
     Object.hasOwn(workspaceSections, section) &&
-    Object.hasOwn(workspaceSections[section as WorkspaceSection].views, view)
+    (view === undefined || Object.hasOwn(workspaceSections[section as WorkspaceSection].views, view))
   )
 }
 
@@ -64,6 +64,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const reloadAfterLogin = useRef(false)
   const [showToken, setShowToken] = useState(false)
 
   useEffect(() => {
@@ -88,7 +89,8 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   }, [attempt])
 
   useEffect(() => {
-    const required = () => {
+    const required = (event: Event) => {
+      if ((event as CustomEvent).detail?.reloadAfterLogin) reloadAfterLogin.current = true
       rememberQueuedCapture(null)
       setAccess('required')
     }
@@ -107,7 +109,8 @@ export default function AccessGate({ children }: { children: ReactNode }) {
     try {
       await api('/auth/login', { method: 'POST', body: JSON.stringify({ token }) })
       setToken('')
-      setAccess('ready')
+      if (reloadAfterLogin.current) window.location.reload()
+      else setAccess('ready')
     } catch (reason) {
       setError((reason as Error).message)
     } finally {

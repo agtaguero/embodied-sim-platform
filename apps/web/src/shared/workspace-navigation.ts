@@ -105,13 +105,14 @@ export function navigateWorkspace(
   replace = false,
 ) {
   const next = workspaceHref(section, view, params)
-  if (window.location.hash === next) return
-  if (!allowNavigation(next)) return
+  if (window.location.hash === next) return true
+  if (!allowNavigation(next)) return false
   approvedHash = next
   if (replace) {
     window.history.replaceState(null, '', next)
     window.dispatchEvent(new Event(eventName))
   } else window.location.hash = next
+  return true
 }
 
 function subscribe(callback: () => void) {

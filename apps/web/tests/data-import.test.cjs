@@ -189,3 +189,21 @@ test('a trial reload after a lost upload response finds the receipt from the sco
   assert.ok(reload.requests.every(r => r.init.method !== 'POST'))
   reload.unmount()
 })
+
+
+test('a navigation guard lets trial users read their accepted receipt again', async () => {
+  const h = harness('DataImportPanel.tsx', {routeHash:'#/data/sources?action=import',singleImportTrial:true,showNotice(){}})
+  const allow = h.guard(() => false)
+  const id = trialId
+  const session = {access_mode:'trial_dataset_import',trial_import_status_url:'/api/dataset-imports/'+id}
+  const reply = {ok:true,status:200,json:async()=>session}
+  h.requests[0].resolve(reply); await h.flush()
+  assert.match(text(h.tree), new RegExp(id))
+  const retry = nodes(h.tree).find(n=>n?.type==='button' && text(n).includes('重新读取'))
+  assert.ok(retry)
+  allow()
+  retry.props.onClick(); await h.flush()
+  assert.equal(h.requests[1].url, trialLocation)
+  assert.equal(new URLSearchParams(h.hash.split('?')[1]).get('import_id'), id)
+  h.unmount()
+})
