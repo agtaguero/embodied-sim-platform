@@ -14,6 +14,7 @@ from tests.control_plane.test_postgres_split import api_db, base_rig  # noqa: F4
 from tests.data_assets.test_dataset_assets_bridge import published, services  # noqa: F401
 from tests.resources.test_asset_inspection_api import api, create, route  # noqa: F401
 from tests.resources import test_resource_execution as native_resources
+from tests.resources.test_scene_composition_api import api as scene_api, scene  # noqa: F401
 
 system = native_resources.system
 
@@ -332,3 +333,30 @@ def test_ten_full_inspections_keep_older_request_keys_and_stage_results(
         finally:
             bootstrap.execute(sql.SQL('DROP OWNED BY {}').format(sql.Identifier(role)))
             bootstrap.execute(sql.SQL('DROP ROLE {}').format(sql.Identifier(role)))
+
+
+def test_scene_admission_binds_seed_and_version_without_colliding_with_asset_keys(
+        scene_api, base_rig, monkeypatch):
+    from local_platform.asset_inspection.jobs import InspectionJobs
+
+    client, _, _, assets, scenes = scene_api
+    for service in (assets, scenes):
+        jobs = InspectionJobs(service)
+        monkeypatch.setattr(service, "jobs", jobs)
+        monkeypatch.setattr(jobs, "profile", lambda: base_rig.profile)
+    asset = create(client)
+    record = scene(client, [asset])
+    url = f"/api/scene-compositions/{record['resource_id']}/versions/{record['version_id']}"
+    headers = {"Prefer": "respond-async", "Idempotency-Key": "shared-key"}
+    seed = 2**63 - 1
+    request = {"steps": 10, "seed": seed}
+    initial = client.post(url, json=request, headers=headers)
+    assert initial.status_code == 202
+    receipt = initial.json()
+    assert receipt["settings"] == {"seed": seed, "seed_text": str(seed)}
+    assert client.get(initial.headers["Location"]).json() == receipt
+    assert client.post(url, json=request, headers=headers).json()["id"] == receipt["id"]
+    assert client.post(url, json={**request, "seed": seed - 1}, headers=headers).status_code == 409
+    other = client.post(route(asset), json={"steps": 10}, headers=headers)
+    assert other.status_code == 202 and other.json()["id"] != receipt["id"]
+    assert client.get(url + "/requests/" + other.json()["id"]).status_code == 404

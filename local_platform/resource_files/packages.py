@@ -290,35 +290,6 @@ class ResourcePackageService:
                 staged.flush()
                 os.fsync(staged.fileno())
 
-        domain_files = self.files.domain_files
-        refs = {}
-        for file in blobs:
-            checksum = file["sha256"]
-            if domain_files is not None:
-                refs[checksum] = domain_files.stage_blob(directory / checksum, checksum, file["size_bytes"])
-            else:
-                self.files.gc.reserve_blob(directory / checksum, checksum)
-
-        def publish():
-            if domain_files is not None:
-                with domain_files.store._transaction():
-                    for checksum, ref in refs.items():
-                        domain_files.bind(self.files.root / checksum, ref, "content", checksum)
-                return
-            # All bytes and ALL metadata conflicts have been checked before this callback.
-            # SQLite can roll back; hard links already published on a later I/O failure may
-            # remain as unreferenced content. Never overwrite a corrupt existing blob.
-            for file in blobs:
-                try:
-                    os.link(directory / file['sha256'], self.files.root / file['sha256'])
-                except FileExistsError:
-                    with self.files.open_verified(file):
-                        pass
-            descriptor = os.open(self.files.root, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
-
+        publish = self.files.prepare_publication(directory, blobs)
         result = self.files.resources.import_bundle(metadata, publish=publish)
         return {**result, 'blob_count': len(blobs), 'byte_count': sum(file['size_bytes'] for file in blobs)}

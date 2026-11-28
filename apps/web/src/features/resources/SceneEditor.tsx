@@ -30,6 +30,7 @@ type Draft = {
   constraints: { kind: string; nodes: string[]; value: number }[]
 }
 type Report = Inspection & {
+  report_id?: string
   schema_version?: string
   settings?: { seed?: number; seed_text?: string }
   scene?: Reference
@@ -695,6 +696,9 @@ export default function SceneEditor({
   const selected = draft.objects.find((node) => node.node_id === selectedId)
   const chosenAsset = assetVersions.find((item) => item.version_id === assetVersionId)
   const report = reports.find((item) => item.id === reportId)
+  const pendingId = reports.find(
+    (item) => item.id.startsWith('scene-inspection-') && ['queued', 'running'].includes(item.status),
+  )?.id
   const randomized = draft.randomization.map((rule) => rule.node_id)
   const locked = busy || !!operation
   useEffect(() => {
@@ -778,12 +782,34 @@ export default function SceneEditor({
     return () => abort.abort()
   }, [resource])
   useEffect(() => {
+    if (!pendingId) return
+    const abort = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      try {
+        const result = await api<Report>(`${endpoint(resource)}/requests/${encodeURIComponent(pendingId)}`, {
+          signal: abort.signal,
+        })
+        if (abort.signal.aborted) return
+        setReports((items) => items.map((item) => (item.id === pendingId ? result : item)))
+        if (['queued', 'running'].includes(result.status)) timer = setTimeout(poll, 750)
+      } catch (cause) {
+        if (!abort.signal.aborted) setError(`组合检查进度读取失败：${message(cause)}`)
+      }
+    }
+    void poll()
+    return () => {
+      abort.abort()
+      clearTimeout(timer)
+    }
+  }, [pendingId, resource])
+  useEffect(() => {
     setPreview(null)
     setGeometryLoading(false)
-    if (!report?.geometry) return
+    if (!report?.geometry || report.archived) return
     const abort = new AbortController()
     setGeometryLoading(true)
-    void api<Geometry>(`/scene-compositions/reports/${encodeURIComponent(report.id)}/geometry`, {
+    void api<Geometry>(`/scene-compositions/reports/${encodeURIComponent(report.report_id || report.id)}/geometry`, {
       signal: abort.signal,
     })
       .then((geometry) => {
@@ -894,6 +920,8 @@ export default function SceneEditor({
         // Keep the integer literal exact even beyond JavaScript's safe integer range.
         const result = await api<Report>(endpoint(saved || resource), {
           method: 'POST',
+          headers: { Prefer: 'respond-async' },
+          persistSubmission: true,
           body: `{"steps":10,"seed":${BigInt(seed).toString()}}`,
         })
         if (alive.current && !saved) {
@@ -901,7 +929,9 @@ export default function SceneEditor({
           setReportId(result.id)
         }
         showNotice(
-          `${saved ? `已保存 v${saved.revision}；` : ''}组合检查返回：引擎${stage(result.engine_load.status)}，物理${stage(result.physics.status)}。任务未检查。`,
+          ['queued', 'running'].includes(result.status)
+            ? '原生物理检查已提交，可在此版本查看进度。'
+            : `${saved ? `已保存 v${saved.revision}；` : ''}组合检查返回：引擎${stage(result.engine_load.status)}，物理${stage(result.physics.status)}。任务未检查。`,
           result.status === 'failed',
         )
       } else showNotice(`已保存场景 v${saved!.revision}；尚未原生验证`)

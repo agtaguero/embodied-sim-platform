@@ -6,9 +6,9 @@
 ## Benchmark 自带资源
 
 打开 **资产与场景 → Benchmark 资源**（`#/resources/benchmarks`），选择 LIBERO、RoboTwin、
-RoboCasa、ManiSkill、SimplerEnv 或 RoboDojo。任务来自仓库固定清单，模型来自当前配置对应的
-本地安装；未安装时仍可浏览任务，并显示缺失的资产包。目录支持名称/路径搜索、资产包筛选和分页，
-安装变更后可点击“刷新目录”。任务配置数包含别名和变体，不代表互不重复的任务数。
+RoboCasa、ManiSkill、SimplerEnv 或 RoboDojo。对象存储站点从项目库读取已发布的目录修订。
+开发机也可以从本地安装生成目录。任务定义来自固定清单，缺少已安装资产时仍可浏览任务。
+目录支持名称、路径搜索、资产包筛选、分页及刷新。任务配置数包含别名和变体，不代表互不重复的任务数。
 
 - **原生任务**：打开详情查看原始声明、来源、引用证据和关联模型；点击模型可反查关联任务。
   LIBERO 使用核对摘要的 BDDL，RoboTwin 使用源码中的模型声明，RoboCasa 使用任务类及继承类中
@@ -30,6 +30,25 @@ RoboCasa、ManiSkill、SimplerEnv 或 RoboDojo。任务来自仓库固定清单�
 当前预览预算为每文件 32 MiB、每包 128 MiB/512 文件、浏览器 200 万顶点/8192 网格；超限请使用原生入口。
 实现见 [Benchmark 资源投影](../../local_platform/benchmark_resources/)。
 
+### 向项目发布一批资产
+
+在维护端使用该基准已核对的源目录。用目录中已有的资产 ID 选择本批模型。
+下列命令以 LIBERO 为例，选项 `--asset` 可重复，`--panda` 指向含 `panda.xml` 的完整模板。
+输出目录须为新路径。配置、数据和凭据路径由维护环境提供。
+
+```sh
+python -m local_platform.benchmark_resources.package_catalog libero "$BATCH_DIR" \
+  --runtime-config "$RUNTIME_CONFIG" --asset "$ASSET_ID" --panda "$PANDA_DIR"
+python -m local_platform.benchmark_resources.publish_catalog "$BATCH_DIR" \
+  --credential-file "$PROJECT_DB_FILE"
+```
+
+在能访问目标项目私网的维护环境执行第二条命令，`SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE`
+指向该项目的对象存储连接文件。发布器校验每个内容文件、封存清单并读回固定版本索引。
+重复发布同一批次会取得同一回执。更新已有目录时传入 `--previous-ref` 和上一版完整的
+`artifact://…@修订号`。将返回的 `ref` 按基准名填入 Helm 的 `benchmarkCatalogs`，与
+API、编排器一起滚动更新。各副本只读该映射中登记的项目目录。已保存的场景继续引用原资产版本。
+
 ## 从 Benchmark 资产组合新任务
 
 1. 在 **Benchmark 资源 → 安装资产** 打开模型，查看“引用到自建场景”的适配结果。
@@ -50,7 +69,7 @@ GLB、USD 等可保存固定引用并在官方资产页真实预览，尚不能�
 引用和转换不授予原生执行资格，必须重新采样验证。任务类型当前为 Panda 推物配置试运行，
 不代表任意 Benchmark 原生任务或跨引擎任务已可重组，也不是官方模型评测成绩。
 
-Panda 使用环境安装 `fixtures` 步骤提供的完整 MuJoCo Menagerie 模型；部署可通过
+对象存储站点从相应目录版本读回 Panda 模板。本地安装使用 `fixtures` 步骤提供的完整 MuJoCo Menagerie 模型，可通过
 `SIM_PLATFORM_COMPOSED_PANDA_ASSETS` 指定模型目录。缺失时页面禁用一键任务入口并解释原因。
 机器人依赖也按本次读取的完整摘要保存。引用 API 要求提交预览计划的摘要，文件变更返回 409，
 多资源登记和字节发布失败不会留下半套资源元数据；原生执行继续使用统一容量和生命周期服务。

@@ -287,7 +287,7 @@ class AssetInspectionService:
     def start(self):
         self.stop.clear()
         self.recover_idle()
-        if self.jobs is not None and getattr(self.capacity, 'public_admission', False) is not True:
+        if self.jobs is not None and self.inspection_type == 'asset' and getattr(self.capacity, 'public_admission', False) is not True:
             self.jobs.start()
 
     def recover_idle(self):

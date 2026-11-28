@@ -13,12 +13,13 @@ from fastapi import HTTPException
 from local_platform.runs.media_api import read_manifest
 from local_platform.runs.models import RunCreate
 from .catalog import BENCHMARKS, ROOT, build_catalog
-from .files import read_file, visual_bundle
+from .files import MAX_FILE, read_file, visual_bundle
 
 
 class BenchmarkResources:
-    def __init__(self, manager, *, project=ROOT):
+    def __init__(self, manager, *, project=ROOT, published=None):
         self.manager, self.project = manager, Path(project)
+        self.published = published
         self.cache = {}
         self.catalog_locks = {name: threading.Lock() for name in BENCHMARKS}
         self.bundles = {}
@@ -29,6 +30,10 @@ class BenchmarkResources:
             raise HTTPException(404, 'Benchmark 不存在')
         requested_at = time.monotonic()
         with self.catalog_locks[benchmark]:
+            if self.published is not None:
+                if benchmark not in self.cache or refresh:
+                    self.cache[benchmark] = self.published.load(benchmark)
+                return self.cache[benchmark]
             config = self.manager.config()
             manifest = self.project / 'config/runtime-specs' / benchmark / 'tasks.json'
             key = (json.dumps(config, sort_keys=True), manifest.stat().st_mtime_ns)
@@ -45,6 +50,12 @@ class BenchmarkResources:
         # Navigation remains cheap even when an asset installation is large.
         items = []
         for benchmark, (name, engine) in BENCHMARKS.items():
+            if self.published is not None:
+                if benchmark in self.published.refs:
+                    catalog = self.catalog(benchmark)
+                    items.append({'id': benchmark, 'name': name, 'engine': engine, 'task_count': len(catalog['tasks']),
+                                  'manifest_sha256': catalog['manifest_sha256'], 'catalog_ref': catalog['catalog_ref']})
+                continue
             raw = (self.project / 'config/runtime-specs' / benchmark / 'tasks.json').read_bytes()
             manifest = json.loads(raw)
             items.append({'id': benchmark, 'name': name, 'engine': engine, 'task_count': len(manifest['tasks']),
@@ -66,7 +77,8 @@ class BenchmarkResources:
                 'total': total, 'page': page, 'page_size': page_size, 'total_pages': max(1, (total + page_size - 1) // page_size),
                 'collections': catalog['collections'], 'source': catalog['source'],
                 'manifest_sha256': catalog['manifest_sha256'], 'asset_count': len(catalog['assets']),
-                'task_count': len(catalog['tasks']), 'built_at': catalog['built_at']}
+                'task_count': len(catalog['tasks']), 'built_at': catalog['built_at'],
+                **({'catalog_ref': catalog['catalog_ref']} if 'catalog_ref' in catalog else {})}
 
     def get(self, benchmark, kind, identifier):
         catalog = self.catalog(benchmark)
@@ -97,8 +109,11 @@ class BenchmarkResources:
 
     def bundle(self, benchmark, identifier):
         catalog, item = self.get(benchmark, 'asset', identifier)
+        url = f'/api/benchmark-resources/{benchmark}/assets/{identifier}/file'
+        if self.published is not None:
+            return self.published.bundle(catalog, catalog['packages'][identifier]['bundle'], url)
         root = next(r for r in catalog['roots'] if r.key == item['root'])
-        bundle = visual_bundle(root.path, item, f'/api/benchmark-resources/{benchmark}/assets/{identifier}/file')
+        bundle = visual_bundle(root.path, item, url)
         with self.lock:
             if len(self.bundles) >= 32:
                 self.bundles.pop(next(iter(self.bundles)))
@@ -107,6 +122,15 @@ class BenchmarkResources:
 
     def content(self, benchmark, identifier, path, sha256):
         # The caller can only read this model's enumerated dependency closure.
+        if self.published is not None:
+            catalog, _ = self.get(benchmark, 'asset', identifier)
+            package = catalog['packages'][identifier]['bundle']
+            row = next((row for row in self.published.bundle(catalog, package, '')['files'] if row['path'] == path), None)
+            if row is None:
+                raise HTTPException(404, '文件不属于该资产的视觉依赖')
+            if row['sha256'] != sha256:
+                raise HTTPException(409, '资产文件已变化，请重新加载预览')
+            return catalog['sealed'].read('blobs/' + sha256, MAX_FILE)
         with self.lock:
             cached = self.bundles.get((benchmark, identifier))
         if cached is None:

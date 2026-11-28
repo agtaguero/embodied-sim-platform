@@ -6,6 +6,8 @@ replicas:
   orchestrator: 2
   web: 2
 clusterConfigMap: sim-platform-cluster-config
+# Optional fixed artifact references, keyed by benchmark, in this project's database and bucket.
+benchmarkCatalogs: {}
 secrets:
   apiDatabase: sim-platform-api-database
   controllerDatabase: sim-platform-controller-database

@@ -18,12 +18,14 @@ class InspectionJobs:
 
     def __init__(self, service):
         self.service = service
+        self.services = {service.inspection_type: service}
         self.repo = service.repo
         self.queue = Queue()
         self.pool = None
 
     def profile(self):
-        return self.service.capacity.cluster_execution.executor.resolve_profile("asset_inspection", "cli.resource_inspection")
+        scope, handler = ("scene_inspection", "cli.scene_composition") if self.service.inspection_type == "scene" else ("asset_inspection", "cli.resource_inspection")
+        return self.service.capacity.cluster_execution.executor.resolve_profile(scope, handler)
 
     def start(self):
         self.pool = DispatchPool(self.queue, self.execute, self.service.capacity, self.service.stop,
@@ -53,18 +55,19 @@ class InspectionJobs:
             return dict(json.loads(report), id=receipt['id'], report_id=receipt['report_id'])
         return dict(self._compact(receipt), archived=True)
 
-    def submit(self, resource_id, version_id, steps, key):
+    def submit(self, resource_id, version_id, steps, key, *, settings=None):
         with admission_errors():
-            report = self._admit(resource_id, version_id, steps, key)
+            report = self._admit(resource_id, version_id, steps, key, settings)
         return with_dispatch_receipt(report, self.service.capacity, self.lane)
 
-    def _admit(self, resource_id, version_id, steps, key):
+    def _admit(self, resource_id, version_id, steps, key, settings=None):
         if key is not None and not (0 < len(key) <= 128):
             raise HTTPException(422, "幂等键须为 1 到 128 个字符")
-        identifier = "inspection-" + (sha256(key.encode()).hexdigest() if key is not None else uuid4().hex)
+        prefix = "scene-inspection-" if self.service.inspection_type == "scene" else "inspection-"
+        identifier = prefix + (sha256(key.encode()).hexdigest() if key is not None else uuid4().hex)
         with self.repo.transaction():
-            record, report = self.service.initial_report(resource_id, version_id, steps)
-            identity = document_digest([report["resource"], steps])
+            record, report = self.service.initial_report(resource_id, version_id, steps, settings)
+            identity = document_digest([report["resource"], steps] + ([settings] if settings is not None else []))
             previous = self.repo.db.execute(self._read + " WHERE q.id=?", (identifier,)).fetchone()
             if previous:
                 if previous[0] != identity:
@@ -88,7 +91,8 @@ class InspectionJobs:
                 self._read + " WHERE q.id=? AND q.version_id=?",
                 (identifier, version_id),
             ).fetchone()
-        if not row or row[1]["resource"]["resource_id"] != resource_id:
+        if (not row or row[1]["resource"]["resource_id"] != resource_id
+                or row[1].get("inspection_type", "asset") != self.service.inspection_type):
             raise HTTPException(404, "检查请求不存在")
         return with_dispatch_receipt(self._view(row), self.service.capacity, self.lane)
 
@@ -107,11 +111,13 @@ class InspectionJobs:
             return
         expected, pending = row
         ref = pending["resource"]
+        service = self.services[pending.get("inspection_type", "asset")]
         try:
-            if self.profile().sha256 != expected:
+            if service.jobs.profile().sha256 != expected:
                 raise HTTPException(409, "原生检查的能力镜像或配置已改变，请重新提交")
-            self.service.inspect(ref["resource_id"], ref["version_id"], pending["physics"]["requested_steps"],
-                                 request_id=identifier)
+            settings = {"seed": pending["settings"]["seed"]} if service.inspection_type == "scene" else None
+            service.inspect(ref["resource_id"], ref["version_id"], pending["physics"]["requested_steps"],
+                            settings=settings, request_id=identifier)
         except (HTTPException, ValueError, OSError) as error:
             # The native inspection handles worker diagnoses. Failures before its
             # publication transaction still need to complete the admitted request.

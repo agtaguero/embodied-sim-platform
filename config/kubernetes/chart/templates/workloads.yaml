@@ -34,7 +34,7 @@ spec:
       labels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
       {{- if $web }}
       annotations: {checksum/web-config: {{ include (print $.Template.BasePath "/web-proxy.yaml") $ | sha256sum }}}
-      {{- else if $v.clusterConfiguration }}
+      {{- else if or $v.clusterConfiguration $v.benchmarkCatalogs }}
       annotations: {checksum/cluster-config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}}
       {{- end }}
     spec:
@@ -82,6 +82,9 @@ spec:
             - {name: state, mountPath: /state}
             - {name: object-cache, mountPath: /var/cache/sim-platform}
             - {name: config, mountPath: /etc/sim-platform, readOnly: true}
+            {{- if $v.benchmarkCatalogs }}
+            - {name: benchmark-catalogs, mountPath: /etc/sim-benchmarks, readOnly: true}
+            {{- end }}
             - {name: database, mountPath: /run/sim-db, readOnly: true}
             - {name: objects, mountPath: /run/sim-objects, readOnly: true}
             {{- if not $api }}
@@ -99,6 +102,9 @@ spec:
             - {name: SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE, value: {{ $cache | quote }}}
             - {name: SIM_PLATFORM_OBJECT_CACHE_ROOT, value: /var/cache/sim-platform/objects}
             - {name: SIM_PLATFORM_CLUSTER_CONFIG, value: /etc/sim-platform/cluster.json}
+            {{- if $v.benchmarkCatalogs }}
+            - {name: SIM_PLATFORM_BENCHMARK_CATALOGS_FILE, value: /etc/sim-benchmarks/catalogs.json}
+            {{- end }}
             - {name: SIM_PLATFORM_DATABASE_CREDENTIAL_FILE, value: /run/sim-db/connection}
             - {name: SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE, value: /run/sim-objects/storage.json}
             {{- if $v.allowHttpObjectStore }}
@@ -127,6 +133,9 @@ spec:
         - {name: state, emptyDir: {sizeLimit: {{ $state | quote }}}}
         - {name: object-cache, emptyDir: {sizeLimit: {{ $cache | quote }}}}
         - {name: config, configMap: {name: {{ $v.clusterConfigMap }}}}
+        {{- if $v.benchmarkCatalogs }}
+        - {name: benchmark-catalogs, configMap: {name: {{ $.Release.Name }}-benchmark-catalogs}}
+        {{- end }}
         - {name: database, secret: {secretName: {{ ternary $v.secrets.apiDatabase $v.secrets.controllerDatabase $api }}, defaultMode: 288}}
         - {name: objects, secret: {secretName: {{ ternary $v.secrets.apiObjects $v.secrets.controllerObjects $api }}, defaultMode: 288}}
         {{- if not $api }}

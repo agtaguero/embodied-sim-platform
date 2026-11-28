@@ -209,7 +209,9 @@ def tokens_for_task(benchmark, task, source):
                 # Fixed configuration category names identify candidate pools;
                 # the actual model index is chosen by the native reset.
                 tokens.update(re.findall(r'^\s+name:\s*[\"\']?([A-Za-z0-9_-]+)', text, re.M))
-        except (OSError, ValueError, SyntaxError, UnicodeError) as exc:
+        except OSError as exc:
+            errors.append(f"{path.relative_to(source)}: {exc.strerror or type(exc).__name__}"[:300])
+        except (ValueError, SyntaxError, UnicodeError) as exc:
             errors.append(str(exc)[:300])
     if benchmark == 'maniskill':
         for row in task.get('task_assets', []):
@@ -247,7 +249,7 @@ def build_catalog(benchmark, config, project=ROOT):
         try:
             paths, status, reason = inventory(root)
         except (OSError, ValueError) as exc:
-            paths, status, reason = [], 'error', str(exc)[:300]
+            paths, status, reason = [], 'error', ((exc.strerror or type(exc).__name__) if isinstance(exc, OSError) else str(exc))[:300]
         collection_id = identifier(benchmark, root.key)
         root_states.append({'id': collection_id, 'key': root.key, 'name': root.label,
                             'status': status, 'reason': reason, 'asset_count': len(paths)})

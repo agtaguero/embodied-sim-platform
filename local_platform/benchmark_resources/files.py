@@ -121,6 +121,11 @@ def wavefront_dependencies(entry, raw):
             yield dependency(entry, name.encode('latin-1').decode('utf-8'))
 
 
+def snapshot_files(bundle):
+    return [{key: row[key] for key in ('path', 'size_bytes', 'sha256')}
+            for row in sorted(bundle['files'], key=lambda row: row['path'])]
+
+
 def visual_bundle(root, asset, base_url, *, obj_materials=None, contents=None):
     if obj_materials is None:
         # MuJoCo takes mesh materials from MJCF/URDF. A standalone Wavefront

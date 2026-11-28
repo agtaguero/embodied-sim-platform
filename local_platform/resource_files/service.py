@@ -146,6 +146,43 @@ class ResourceFileService:
         # Named staging files only live for one request; never visible as blobs.
         return file, self.gc.temporary_file('.upload-')
 
+    def _bind_staged_blob(self, digest, ref):
+        from ..cluster_execution.artifact_store.repository import parse_ref
+        artifact, revision = parse_ref(ref, "default")
+        self.repository.db.execute(
+            "SELECT sim_platform.bind_domain_artifact('default',?,?,?,'content',?,NULL,NULL)",
+            ("resources/blobs/" + digest, artifact, revision, digest),
+        )
+
+    def prepare_publication(self, directory, files):
+        """Stage immutable bytes first. Bind them inside the caller's resource transaction."""
+        if self.domain_files is not None:
+            refs = [(file["sha256"], self.domain_files.stage_blob(directory / file["sha256"], file["sha256"], file["size_bytes"]))
+                    for file in files]
+
+            def bind():
+                for checksum, ref in sorted(refs):
+                    self._bind_staged_blob(checksum, ref)
+
+            return bind
+        for file in files:
+            self.gc.reserve_blob(directory / file['sha256'], file['sha256'])
+
+        def publish():
+            for file in files:
+                try:
+                    os.link(directory / file['sha256'], self.root / file['sha256'])
+                except FileExistsError:
+                    with self.open_verified(file):
+                        pass
+            descriptor = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+
+        return publish
+
     def finish_upload(self, resource_id, version_id, file, temporary, size, digest):
         if size != file['size_bytes'] or digest != file['sha256']:
             raise HTTPException(422, "上传字节数或SHA-256与固定版本的文件声明不符")
@@ -156,7 +193,7 @@ class ResourceFileService:
             with self.repository.transaction():
                 if self.declaration(resource_id, version_id, file["path"]) != file:
                     raise HTTPException(409, "文件声明发生变化")
-                self.domain_files.bind(self.root / digest, ref, "content", digest)
+                self._bind_staged_blob(digest, ref)
             return {**file, "status": "available"}
         self.gc.reserve_blob(temporary.name, file['sha256'])
         # Serialize with metadata deletion and recheck declaration before publication.

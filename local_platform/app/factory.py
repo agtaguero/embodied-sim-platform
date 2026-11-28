@@ -125,7 +125,13 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     resources = ResourceService(manager.directory)
     from local_platform.benchmark_resources.service import BenchmarkResources
     from local_platform.benchmark_resources.api import mount_benchmark_resources_api
-    benchmark_resources = BenchmarkResources(manager)
+    published = None
+    if catalog_file := os.environ.get("SIM_PLATFORM_BENCHMARK_CATALOGS_FILE"):
+        from local_platform.benchmark_resources.published import PublishedCatalogs
+        if artifacts is None:
+            raise ValueError("Published benchmark catalogues require project object storage")
+        published = PublishedCatalogs(artifacts, catalog_file)
+    benchmark_resources = BenchmarkResources(manager, published=published)
     resource_execution = ResourceExecutionService(resources, manager.directory, capacity=manager.compute_lock)
     resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"),
                                          domain_files=manager.domain_files)
@@ -133,6 +139,10 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     asset_inspection = AssetInspectionService(resource_files, manager.directory, capacity=manager.compute_lock)
     asset_capabilities = AssetCapabilityService(resource_files, asset_inspection)
     scene_composition = SceneCompositionService(resource_files, manager.directory, capacity=manager.compute_lock)
+    if asset_inspection.jobs is not None:
+        from local_platform.asset_inspection.jobs import InspectionJobs
+        scene_composition.jobs = InspectionJobs(scene_composition)
+        asset_inspection.jobs.services["scene"] = scene_composition
     composed_tasks = ComposedTaskService(resource_files, manager.directory, capacity=manager.compute_lock)
     from local_platform.benchmark_resources.workflow import BenchmarkWorkflow
     from local_platform.benchmark_resources.workflow_api import mount_benchmark_workflow_api

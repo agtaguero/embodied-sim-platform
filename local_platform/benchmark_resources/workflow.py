@@ -11,7 +11,7 @@ from ..resources.models import ResourceContent
 from ..resources.service import content, digest, reference
 from ..resource_execution.template import ASSETS, CAMERAS, LIGHTS
 from ..composed_tasks.contract import default_task_data, validate_task
-from .files import visual_bundle
+from .files import snapshot_files, visual_bundle
 from .component_source import asset_version
 from .rigid import CONVERSION, rigid_object
 
@@ -21,11 +21,6 @@ PANDA_REVISION = 'b0655057a9df2abe39ea7fc989914ba6f248301c'
 def declarations(blobs):
     return [{'path': path, 'size_bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
             for path, raw in sorted(blobs.items())]
-
-
-def snapshot_files(bundle):
-    return [{key: row[key] for key in ('path', 'size_bytes', 'sha256')}
-            for row in sorted(bundle['files'], key=lambda row: row['path'])]
 
 
 def matches_historical_snapshot(manifest, requested):
@@ -48,13 +43,20 @@ class BenchmarkWorkflow:
 
     def _prepare(self, benchmark, identifier, *, obj_materials=None):
         catalog, item = self.browser.get(benchmark, 'asset', identifier)
-        root = next(root for root in catalog['roots'] if root.key == item['root'])
         blobs = {}
-        bundle = visual_bundle(root.path, item, '', contents=blobs, obj_materials=obj_materials)
+        if self.browser.published is not None:
+            package = catalog['packages'][identifier]
+            if obj_materials:
+                package = package.get('display_materials', package)
+            bundle = self.browser.published.bundle(catalog, package['bundle'], '', blobs)
+            version = package['asset_upstream_version']
+        else:
+            root = next(root for root in catalog['roots'] if root.key == item['root'])
+            bundle = visual_bundle(root.path, item, '', contents=blobs, obj_materials=obj_materials)
+            version = asset_version(self.browser.project, benchmark, root, catalog['source'], snapshot_files(bundle), blobs)
         manifest = {'benchmark': benchmark, 'asset_id': identifier, 'source': catalog['source'],
                     'entrypoint': bundle['entrypoint'], 'format': item['format'], 'asset_type': item['asset_type'],
                     'files': snapshot_files(bundle), 'conversion': CONVERSION}
-        version = asset_version(self.browser.project, benchmark, root, catalog['source'], manifest['files'], blobs)
         if version is not None:
             manifest['asset_upstream_version'] = version
         converted, height, reason = None, .08, '当前场景执行器只支持 MuJoCo MJCF / URDF；此格式可保存引用并继续预览'
@@ -76,7 +78,7 @@ class BenchmarkWorkflow:
         return {'snapshot_sha256': digest(manifest), 'files': manifest['files'],
                 'total_bytes': sum(f['size_bytes'] for f in manifest['files']),
                 'format': item['format'], 'can_add_to_scene': compatible, 'can_create_task': converted is not None,
-                'robot_available': (self.panda_root / 'panda.xml').is_file(),
+                'robot_available': self._robot_available(benchmark),
                 'placement_height_m': height, 'reason': reason, 'native_checked': False,
                 'conversion': CONVERSION if converted is not None else None}
 
@@ -106,27 +108,26 @@ class BenchmarkWorkflow:
                     temporary.write(raw)
                     temporary.flush()
                     os.fsync(temporary.fileno())
-                self.files.gc.reserve_blob(path, sha)
+            publish = self.files.prepare_publication(Path(directory), [{'sha256': sha, 'size_bytes': len(raw)}
+                                                                       for sha, raw in unique.items()])
             with self.resources.repository.transaction():
-                for sha, raw in unique.items():
-                    file = {'sha256': sha, 'size_bytes': len(raw)}
-                    try:
-                        os.link(Path(directory) / sha, self.files.root / sha)
-                    except FileExistsError:
-                        with self.files.open_verified(file):
-                            pass
-                descriptor = os.open(self.files.root, os.O_RDONLY | os.O_DIRECTORY)
-                try:
-                    os.fsync(descriptor)
-                finally:
-                    os.close(descriptor)
+                publish()
                 yield
 
-    def _robot(self):
+    def _robot_available(self, benchmark):
+        if self.browser.published is not None:
+            return self.browser.catalog(benchmark)['panda'] is not None
+        return (self.panda_root / 'panda.xml').is_file()
+
+    def _robot(self, benchmark):
         item = {'path': 'panda.xml', 'format': 'mjcf'}
         # MuJoCo obtains materials from MJCF and ignores OBJ mtllib comments.
         blobs = {}
-        bundle = visual_bundle(self.panda_root, item, '', obj_materials=False, contents=blobs)
+        if self.browser.published is not None:
+            catalog = self.browser.catalog(benchmark)
+            bundle = self.browser.published.bundle(catalog, catalog['panda'], '', blobs)
+        else:
+            bundle = visual_bundle(self.panda_root, item, '', obj_materials=False, contents=blobs)
         files = snapshot_files(bundle)
         return {'kind': 'asset', 'name': 'MuJoCo Menagerie · Panda',
             'description': '完整文件机器人；本次读取的依赖字节由 SHA-256 固定，原生采样检查实际控制绑定。',
@@ -153,7 +154,7 @@ class BenchmarkWorkflow:
                 raise stale
         if create_task and converted is None:
             raise HTTPException(422, reason)
-        if create_task and not (self.panda_root / 'panda.xml').is_file():
+        if create_task and not self._robot_available(benchmark):
             raise HTTPException(422, '推物模板缺少完整 Panda 模型，请运行环境安装的 fixtures 步骤或配置 SIM_PLATFORM_COMPOSED_PANDA_ASSETS')
         source = manifest['source']
         value = {'kind': 'asset', 'name': f"{benchmark} · {item['name']}"[:200],
@@ -169,7 +170,7 @@ class BenchmarkWorkflow:
         # Hold the existing byte-GC lease through publication and metadata commit.
         # Failed publication rolls back the entire graph; orphan CAS bytes remain
         # eligible for the existing GC, never partially registered resources.
-        robot_value, robot_blobs = self._robot() if create_task else (None, {})
+        robot_value, robot_blobs = self._robot(benchmark) if create_task else (None, {})
         all_blobs = [*blobs.values(), *robot_blobs.values(), *([converted] if converted is not None else [])]
         with self._publication(all_blobs):
             original = self._save(value, require_existing=legacy)

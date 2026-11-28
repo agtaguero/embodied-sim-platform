@@ -21,3 +21,12 @@ data:
   cluster.json: |
     {{- . | mustToPrettyJson | nindent 4 }}
 {{- end }}
+{{- with .Values.benchmarkCatalogs }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: {{ $.Release.Name }}-benchmark-catalogs}
+data:
+  catalogs.json: |
+    {{- . | mustToPrettyJson | nindent 4 }}
+{{- end }}

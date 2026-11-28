@@ -1,0 +1,601 @@
+{
+  "date_local": "2026-11-28",
+  "timezone": "Asia/Shanghai",
+  "base_commit": "9c584e1e21abdf01be639ed73dc1d7a0af0942f2",
+  "environment": {
+    "namespace": "sim-step1-assets",
+    "node": "k3d-sim-gpu-cold-1127-server-0",
+    "private_service": "step1-web",
+    "ingress": false,
+    "project_database": "step1",
+    "versioned_bucket": "step1-benchmark-assets",
+    "volumes": [
+      {
+        "claim": "step1-db",
+        "pv": "pvc-23b9f338-eba5-4d89-bef0-b96467969a92",
+        "host_filesystem_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9"
+      },
+      {
+        "claim": "step1-objects",
+        "pv": "pvc-aff2519e-0eec-4c8f-88d4-7109ff851d34",
+        "host_filesystem_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9"
+      }
+    ],
+    "images": {
+      "control": "localhost/sim-step1/control@sha256:0ecd0d97ed02568e06ff36aec4a803b4aa2db112b2f27c42b9374a4711e3acfd",
+      "worker": "localhost/sim-step1/worker@sha256:cfc8fe33f5d91df5bebc1f3c32178492c772460c47573a4aa84f040dd2b3a815",
+      "web": "localhost/sim-step1/web@sha256:6f982fb805ab62b1cffff8dad5d17205ae0ac095a421356a221a2d2c2b06c2c2"
+    },
+    "private_network": {
+      "services": {
+        "step1-api": {
+          "type": "ClusterIP",
+          "ports": [
+            80
+          ]
+        },
+        "step1-db": {
+          "type": "ClusterIP",
+          "ports": [
+            5432
+          ]
+        },
+        "step1-objects": {
+          "type": "ClusterIP",
+          "ports": [
+            8333
+          ]
+        },
+        "step1-web": {
+          "type": "ClusterIP",
+          "ports": [
+            80
+          ]
+        }
+      },
+      "ingresses": 0,
+      "network_policies": [
+        "orchestrator-kube-api",
+        "private-project"
+      ]
+    }
+  },
+  "source": {
+    "formal_artifact_ref": "artifact://default/c6278c99-b6c9-4709-be48-32e06a8ea909@1",
+    "source": "data2 formal S3 exact version, range GET",
+    "archive": {
+      "path": "runtime-data.zip",
+      "version_id": "67146345ee5604e94429c9751535f954",
+      "sha256": "621655b2d0e203d3c62af6a06fb017cee82d74b1d24efd1b704963bed23e9151",
+      "size_bytes": 398196915
+    },
+    "members": [
+      {
+        "member": "assets/stable_hope_objects/butter/butter.xml",
+        "sha256": "2d0d3ffd627243007e8bd8106140f9b5abbf6115a30a59c21405e8c26ffb8aa9",
+        "bytes": 1053
+      },
+      {
+        "member": "assets/stable_hope_objects/butter/visual/butter_vis.msh",
+        "sha256": "88b3916e53c813c7e06c856d7e0563e636c07247d95982c2cd05abc0ebd0cc68",
+        "bytes": 1554676
+      },
+      {
+        "member": "assets/stable_hope_objects/butter/texture_map.png",
+        "sha256": "e344d473644d71b919484f6b93d52707ea4821fe05c14514d7cd6cc24f2486c2",
+        "bytes": 3158511
+      },
+      {
+        "member": "bddl_files/libero_90/LIVING_ROOM_SCENE2_pick_up_the_butter_and_put_it_in_the_basket.bddl",
+        "sha256": "8d580df5f2bf9796b22f0bfa1f06b1c9b63643cffcff67e534cca56c5dd330b5",
+        "bytes": 3189
+      }
+    ]
+  },
+  "catalogs": {
+    "libero": {
+      "ref": "artifact://default/409510a8-4135-4436-bd71-98ee57b1ded0@2",
+      "manifest_sha256": "9f50f53670be7ec55be40afb0c8d6dbefffdbf04048073a5084925549dd9a7e2",
+      "index_sha256": "e360d3e63d427d0070a3cae03c940ec049068602a50f8e704dd19ae162448850",
+      "files": 72,
+      "bytes": 39230406,
+      "sample_path": "stable_hope_objects/butter/butter.xml",
+      "sample_files": 3,
+      "sample_bytes": 4714240,
+      "rendered_meshes": 1,
+      "rendered_vertices": 43185
+    },
+    "robotwin": {
+      "ref": "artifact://default/5426a8e9-5cde-449b-9db2-37a072581a37@1",
+      "manifest_sha256": "9d7e7b5010de3309bf45f0b27ec5d9fe13adabc015ae5fb102d266fcab31225a",
+      "index_sha256": "1bd05efc06f120c0c0ea2825aa65c67974eea1897b6981bb8e58b43481293e10",
+      "files": 2,
+      "bytes": 2419227,
+      "sample_path": "001_bottle/visual/base0.glb",
+      "sample_files": 1,
+      "sample_bytes": 2375936,
+      "rendered_meshes": 1,
+      "rendered_vertices": 12007
+    },
+    "robocasa": {
+      "ref": "artifact://default/297ff2c8-106c-47a4-b698-8390e8bfcc33@2",
+      "manifest_sha256": "caac8875a8d7d83efb3ce3671dab5247b0eb30657ebac2beb3b30026c8e60f85",
+      "index_sha256": "f3db0dbb818777cc7243d3f31b4f59e173b1653044022751a4372ce071a3dbaf",
+      "files": 23,
+      "bytes": 1710857,
+      "sample_path": "lightwheel/mug_tree/MugTree002/model.xml",
+      "sample_files": 22,
+      "sample_bytes": 1316253,
+      "rendered_meshes": 1,
+      "rendered_vertices": 44052
+    },
+    "maniskill": {
+      "ref": "artifact://default/25dfd964-faab-40bc-bc67-b6872554441f@1",
+      "manifest_sha256": "284853e9073704868d6b5bf815dd09a33304cd2bdc7f1bbcb2e44cc20272de9b",
+      "index_sha256": "710b5c5e93824f05305e13e98ffdc1b1620edcec0b2d2a436d715aaa51c193b3",
+      "files": 4,
+      "bytes": 1514972,
+      "sample_path": "data/assets/mani_skill2_ycb/models/025_mug/textured.obj",
+      "sample_files": 3,
+      "sample_bytes": 1173081,
+      "rendered_meshes": 1,
+      "rendered_vertices": 49152
+    },
+    "simpler": {
+      "ref": "artifact://default/2c964c42-4e85-4c77-80c9-4117088a3fc8@1",
+      "manifest_sha256": "22f226a4a9d750ce04739c7689d77d2e5ca24e5b203bfa61b9813bb2cf857208",
+      "index_sha256": "feb298b80015ee7ed64c9a93eafacf96014b047b777b836e85dbb96255fceec5",
+      "files": 2,
+      "bytes": 4798846,
+      "sample_path": "maniskill2-scene-2.glb",
+      "sample_files": 1,
+      "sample_bytes": 4737204,
+      "rendered_meshes": 7,
+      "rendered_vertices": 110633
+    },
+    "robodojo": {
+      "ref": "artifact://default/d26e2826-85f0-4e59-84ca-88f1cce1b5cf@1",
+      "manifest_sha256": "98ef0d455755aa0589b96e354ae8ee6d85f6bfc6bf96e12fce02e69633e3b462",
+      "index_sha256": "59d50e7032b133fb85344e125f7eed78ce91f918554edaf617537d1599954d46",
+      "files": 2,
+      "bytes": 5917628,
+      "sample_path": "RoboDojo/Rigid/bottle/00005/object.usdz",
+      "sample_files": 1,
+      "sample_bytes": 5841716,
+      "rendered_meshes": 2,
+      "rendered_vertices": 491808
+    }
+  },
+  "reference": {
+    "original": {
+      "kind": "asset",
+      "resource_id": "res_benchmark_437cb819f885bcfa8245a1162bf2d71a28a756a9b1c44065a81743535afe5f10",
+      "version_id": "ver_aaf775a9bd5d4df79da935413c0aa612",
+      "content_sha256": "437cb819f885bcfa8245a1162bf2d71a28a756a9b1c44065a81743535afe5f10"
+    },
+    "derived": {
+      "kind": "asset",
+      "resource_id": "res_benchmark_40c8b57562fb5abed429d081ae0c74afab020f6678f42e6f3ae7b0052eefd329",
+      "version_id": "ver_6bb8f058b9ee49b08a37cbdc570c6463",
+      "content_sha256": "40c8b57562fb5abed429d081ae0c74afab020f6678f42e6f3ae7b0052eefd329"
+    },
+    "snapshot": "6fd1db7b8b1df0daffda4e54bd9eddf13a86ecf9e3aaea0b59919f762f7f0a72",
+    "placement_height_m": 0.02
+  },
+  "retained_resource_blobs": [
+    {
+      "path": "resources/blobs/2d0d3ffd627243007e8bd8106140f9b5abbf6115a30a59c21405e8c26ffb8aa9",
+      "artifact": "58a2eb6f-89c1-4e06-a475-c872f0d05cd6",
+      "revision": 1,
+      "s3_version": "6713dcc2401eebd11b0661ae3ef01da6",
+      "bytes": 1053,
+      "sha256": "2d0d3ffd627243007e8bd8106140f9b5abbf6115a30a59c21405e8c26ffb8aa9"
+    },
+    {
+      "path": "resources/blobs/469e6c75506bbbb3234113de57de7e57ba81388b8a18fad684404ac8998d2dfb",
+      "artifact": "0063a5d5-f99f-471e-937d-0c477c904ca6",
+      "revision": 1,
+      "s3_version": "6713dcc23b0638493e1b3eebb0e3cba2",
+      "bytes": 805,
+      "sha256": "469e6c75506bbbb3234113de57de7e57ba81388b8a18fad684404ac8998d2dfb"
+    },
+    {
+      "path": "resources/blobs/88b3916e53c813c7e06c856d7e0563e636c07247d95982c2cd05abc0ebd0cc68",
+      "artifact": "f130bd3d-66bd-45ce-8504-8fc7ea338a1e",
+      "revision": 1,
+      "s3_version": "6713dcc23e76c03c029a68fcc93ea2f4",
+      "bytes": 1554676,
+      "sha256": "88b3916e53c813c7e06c856d7e0563e636c07247d95982c2cd05abc0ebd0cc68"
+    },
+    {
+      "path": "resources/blobs/e344d473644d71b919484f6b93d52707ea4821fe05c14514d7cd6cc24f2486c2",
+      "artifact": "57e645b3-b4a6-4c4d-a6e0-706ab7ec7257",
+      "revision": 1,
+      "s3_version": "6713dcc23c1a02bb3dbd8d94d151ebac",
+      "bytes": 3158511,
+      "sha256": "e344d473644d71b919484f6b93d52707ea4821fe05c14514d7cd6cc24f2486c2"
+    }
+  ],
+  "scene_id": "res_c08a0ec1f9c7400d846a6b929ebc758c",
+  "native_checks": [
+    {
+      "revision": 1,
+      "version_id": "ver_94a42886297c4aac8f7ae415b868e834",
+      "content_sha256": "6e52c16b4b9cfea9cf6c3dee6144edc7429735d88113d3738b012a877250cfef",
+      "editor_pose": {
+        "position": [
+          0,
+          0,
+          0.021
+        ],
+        "quaternion": [
+          1,
+          0,
+          0,
+          0
+        ]
+      },
+      "report_id": "ain-2d8aa20a4b44420780e4da6406bd8ddb",
+      "engine": "3.16.0",
+      "seed": 42,
+      "steps": 10,
+      "finite": true,
+      "warnings": [],
+      "qpos_initial": [
+        0,
+        0,
+        0.021,
+        1,
+        0,
+        0,
+        0
+      ],
+      "qpos_final": [
+        3.557640644014095e-29,
+        -1.9717259538260755e-24,
+        0.0188418,
+        1,
+        1.953993209440151e-19,
+        0,
+        0
+      ],
+      "simulated_s": 0.020000000000000004,
+      "report_wall_s": 4.882,
+      "geometry": {
+        "byte_count": 922860,
+        "sha256": "30f32f1820a62c6d6e064e92fc0080a16e41990b6657b8afa1b461df9578adb5",
+        "complete": true
+      },
+      "execution": {
+        "task": "bc3f2f4e-a623-49fb-b986-0facc64bf4c0",
+        "status": "SUCCEEDED",
+        "reclaimed": true,
+        "pod_uid": "4f1e2db9-02ee-44bd-981b-c50b3d2b77fb",
+        "job_uid": "5576e469-e22d-4851-b9b4-3455eaea1145",
+        "node": "k3d-sim-gpu-cold-1127-server-0",
+        "worker_image": "localhost/sim-step1/worker@sha256:cfc8fe33f5d91df5bebc1f3c32178492c772460c47573a4aa84f040dd2b3a815",
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "ephemeral-storage": "1536Mi",
+            "memory": "1024Mi"
+          },
+          "requests": {
+            "cpu": "1",
+            "ephemeral-storage": "1536Mi",
+            "memory": "1024Mi"
+          }
+        }
+      }
+    },
+    {
+      "revision": 2,
+      "version_id": "ver_e128d15579dd4ec2b7ebad2d6c39649c",
+      "content_sha256": "007fe65d9c12ee3ca497032699ab0fa88b6316859b71ed3c64ab166b39814328",
+      "editor_pose": {
+        "position": [
+          0.1,
+          0,
+          0.021
+        ],
+        "quaternion": [
+          0.7071067811865476,
+          0,
+          0,
+          0.7071067811865475
+        ]
+      },
+      "report_id": "ain-407067b9a0714b669589ef8b5aba6d0d",
+      "engine": "3.16.0",
+      "seed": 42,
+      "steps": 10,
+      "finite": true,
+      "warnings": [],
+      "qpos_initial": [
+        0.1,
+        0,
+        0.021,
+        0.7071067811865476,
+        0,
+        0,
+        0.7071067811865475
+      ],
+      "qpos_final": [
+        0.1,
+        2.4647490357895742e-25,
+        0.0188418,
+        0.7071067811865476,
+        3.69374094404734e-26,
+        3.693740944047339e-26,
+        0.7071067811865475
+      ],
+      "simulated_s": 0.020000000000000004,
+      "report_wall_s": 5.841,
+      "geometry": {
+        "byte_count": 922926,
+        "sha256": "83551ef1e37d73aa4c8d5415490eb61c1789129787c60bb94ca4686a19fe2706",
+        "complete": true
+      },
+      "execution": {
+        "task": "6d8de556-eda2-4913-bc6a-d6e6dbd051cf",
+        "status": "SUCCEEDED",
+        "reclaimed": true,
+        "pod_uid": "0940b5e7-7da8-4864-98ae-eb1cb2719520",
+        "job_uid": "ee69b6c8-9e00-4ff1-94d7-3abcdc3320d3",
+        "node": "k3d-sim-gpu-cold-1127-server-0",
+        "worker_image": "localhost/sim-step1/worker@sha256:cfc8fe33f5d91df5bebc1f3c32178492c772460c47573a4aa84f040dd2b3a815",
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "ephemeral-storage": "1536Mi",
+            "memory": "1024Mi"
+          },
+          "requests": {
+            "cpu": "1",
+            "ephemeral-storage": "1536Mi",
+            "memory": "1024Mi"
+          }
+        }
+      }
+    }
+  ],
+  "worker_mounts": [
+    {
+      "task_id": "bc3f2f4e-a623-49fb-b986-0facc64bf4c0",
+      "volume_types": {
+        "execution-inputs": "emptyDir",
+        "execution-outputs": "emptyDir",
+        "execution-request": "configMap",
+        "execution-scratch": "emptyDir"
+      },
+      "container_mounts": {
+        "worker": {
+          "/inputs": "emptyDir",
+          "/outputs": "emptyDir",
+          "/var/run/sim-platform": "configMap",
+          "/tmp": "emptyDir"
+        }
+      }
+    },
+    {
+      "task_id": "6d8de556-eda2-4913-bc6a-d6e6dbd051cf",
+      "volume_types": {
+        "execution-inputs": "emptyDir",
+        "execution-outputs": "emptyDir",
+        "execution-request": "configMap",
+        "execution-scratch": "emptyDir"
+      },
+      "container_mounts": {
+        "worker": {
+          "/inputs": "emptyDir",
+          "/outputs": "emptyDir",
+          "/var/run/sim-platform": "configMap",
+          "/tmp": "emptyDir"
+        }
+      }
+    }
+  ],
+  "compiled_pose_check": {
+    "translation_m": [
+      0.1,
+      0,
+      0.0
+    ],
+    "rotation_axis": "world +Z",
+    "rotation_deg": 90.0,
+    "model_geoms": 3,
+    "butter_visual_and_collision_geometry_max_abs_error": 2.220446049250313e-16
+  },
+  "mouse_draft": {
+    "version": "ver_e128d15579dd4ec2b7ebad2d6c39649c",
+    "initial_x": 0.1,
+    "dragged_x": 0.17014573,
+    "initial_yaw_deg": 90,
+    "dragged_yaw_deg": 125.4022422,
+    "persisted": false
+  },
+  "pod_replacement": {
+    "before": {
+      "name": "step1-api-7697cbf445-rcklr",
+      "uid": "260d1de1-a9e2-4588-bab7-64a37ed02eef",
+      "image": "localhost/sim-step1/control@sha256:0ecd0d97ed02568e06ff36aec4a803b4aa2db112b2f27c42b9374a4711e3acfd",
+      "volumes": {
+        "scratch": "emptyDir",
+        "state": "emptyDir",
+        "object-cache": "emptyDir",
+        "config": "configMap",
+        "benchmark-catalogs": "configMap",
+        "database": "secret",
+        "objects": "secret"
+      },
+      "cache_files": {
+        "resource_blobs": 0,
+        "object_cache": 0
+      }
+    },
+    "after_before_site_read": {
+      "name": "step1-api-9c5fb7646-nx7zj",
+      "uid": "6b074fef-6ec3-466b-9b08-1cf53bf47005",
+      "image": "localhost/sim-step1/control@sha256:0ecd0d97ed02568e06ff36aec4a803b4aa2db112b2f27c42b9374a4711e3acfd",
+      "volumes": {
+        "scratch": "emptyDir",
+        "state": "emptyDir",
+        "object-cache": "emptyDir",
+        "config": "configMap",
+        "benchmark-catalogs": "configMap",
+        "database": "secret",
+        "objects": "secret"
+      },
+      "cache_files": {
+        "resource_blobs": 0,
+        "object_cache": 0
+      }
+    },
+    "ready_endpoint_uids": [
+      "6b074fef-6ec3-466b-9b08-1cf53bf47005"
+    ],
+    "seconds_until_old_pod_and_endpoints_retired": 0.92
+  },
+  "cold_read": {
+    "passed": true,
+    "catalogs": 6,
+    "files": 31,
+    "bytes": 20158430,
+    "scene_versions": 2,
+    "geometry_http_digest_verified": true,
+    "source_and_derived_file_digests_verified": true,
+    "browser_v2_degrees": 90,
+    "browser_v2_x_m": 0.1
+  },
+  "formal_site": {
+    "before_utc": "2026-11-28T06:40:13.908175+00:00",
+    "after_utc": "2026-11-28T07:20:57.303432+00:00",
+    "authority": "ACTIVE",
+    "global_and_project_accepting": true,
+    "queued": {
+      "global": 0,
+      "project": 0
+    },
+    "unchanged_uids_and_readiness": 10,
+    "ready_count": 9,
+    "preexisting_not_ready": [
+      "launch-preview-oidc-standby-0"
+    ],
+    "tasks": 60,
+    "artifact_revisions": 152,
+    "after_regression_utc": "2026-11-28T07:36:52.758461+00:00"
+  },
+  "handover": {
+    "ready_pods": [
+      "step1-api-9c5fb7646-nx7zj",
+      "step1-db-68d7c9bb4b-hstsb",
+      "step1-objects-5df95895d-68lmr",
+      "step1-orchestrator-ffd449f58-b78qf",
+      "step1-web-5bb9944885-m66t2"
+    ],
+    "claims": [
+      "step1-db",
+      "step1-objects"
+    ],
+    "removed_setup_pods": 2
+  },
+  "regression_evidence": {
+    "stale_editor_save_http": 409,
+    "postgres_concurrent_save_results": [
+      2,
+      409
+    ],
+    "peer_visible_while_publication_uncommitted": {
+      "resources": 0,
+      "blob_bindings": 0
+    },
+    "peer_visible_after_injected_failure": {
+      "resources": 0,
+      "blob_bindings": 0
+    }
+  },
+  "not_covered": [
+    "bulk model and demonstration package registration in this namespace",
+    "native execution of the other five asset samples",
+    "project membership approval and withdrawal",
+    "LIBERO + pi0.5 two-container evaluation and cancellation",
+    "independent recovery or reissuance of task signing key and site TLS certificate after total data2 loss",
+    "production cutover"
+  ],
+  "cleanup": {
+    "temporary_input_files_removed": 202,
+    "temporary_input_bytes_removed": 101587503,
+    "retained_workspace_storage": {
+      ".cache": {
+        "total_gib": 191.434,
+        "children_gib": {
+          "uv": 115.666,
+          "wheels": 30.737,
+          "uv-robotwin": 15.759,
+          "uv-robodojo-pi05": 14.753,
+          "uv-groot17-offline": 4.394,
+          "huggingface": 2.833,
+          "downloads": 2.346,
+          "isaacsim-6.2": 1.516,
+          "ov": 1.471,
+          "conda": 0.82,
+          "uv-simpler": 0.709,
+          "ms-playwright": 0.26,
+          "npm": 0.074,
+          "pip": 0.037,
+          "uv-protobuf": 0.032,
+          "uv-review-fixes-20261117": 0.021,
+          "robocasa": 0.003,
+          "robotwin": 0.001,
+          "matplotlib": 0.001,
+          "maniskill": 0.0,
+          "torch": 0.0,
+          "nvidia": 0.0,
+          "jax": 0.0,
+          "robodojo-pi05": 0.0
+        }
+      },
+      ".local-data": {
+        "total_gib": 162.875,
+        "children_gib": {
+          "source-replay": 103.868,
+          "platform": 43.437,
+          "validation": 14.757,
+          "generation-inputs": 0.471,
+          "runtime-home": 0.187,
+          "maintenance": 0.155,
+          "vla-fixtures": 0.001,
+          "logs": 0.0,
+          "model-bindings": 0.0,
+          "worktrees": 0.0
+        }
+      },
+      ".runtimes": {
+        "total_gib": 221.156,
+        "children_gib": {
+          "envs": 133.684,
+          "sources": 43.051,
+          "assets": 41.469,
+          "tools": 2.453,
+          "python": 0.483,
+          "overlays": 0.016
+        }
+      }
+    }
+  },
+  "software_checks": {
+    "pytest_filter": "not native and not gpu and not egl",
+    "dedicated_postgres_and_versioned_s3": true,
+    "passed": 9730,
+    "skipped": 45,
+    "deselected": 25,
+    "warnings": 2,
+    "seconds": 1039.95,
+    "chart_namespace_cases_rerun_with_helm_on_path": 4,
+    "web_tests_passed": 32,
+    "web_smoke_views": 30,
+    "web_build": "passed",
+    "web_lint_and_format": "passed",
+    "helm_lint_and_template": "passed"
+  }
+}
