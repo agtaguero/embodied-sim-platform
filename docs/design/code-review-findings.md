@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 8d181f4568192d15caf5dca3a43f950e869db099
+reviewed-through: dcd297c4f0df25af01b7edaf875005568a4efae8
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -25,6 +25,14 @@ reviewed-through: 8d181f4568192d15caf5dca3a43f950e869db099
 | R-202 | 次要 | 代码核对 | `local_platform/models/cluster_qualification.py:505` `submit` | 请求摘要不符时，新代码比较原模型的 profile 和本次解析出的 profile，不同就返回可重试的 409“恢复配置后可重试”（不带 `Idempotency-Status: terminal`）。VLA 按 `vla.<algorithm>` 路由解析 profile，同一个键换用另一个已配置路由的算法时，profile 本来就不同，配置并没有变化，遵循重试语义的客户端会一直重试一个永远不会成功的请求。 | `eb9c581e..fa61836e` |
 | R-206 | 次要 | 代码核对 | `local_platform/persistence/postgres.py:86` `Sessions.keyed` | `except OperationalError` 包住了整个调用体，调用体里其他连接（运行库、生成文档、长时间导入中的制品存储）的数据库错误也被改写成 503“提交锁连接中断，请使用原幂等键重试”，掩盖真实错误；`borrow()` 也会因此关闭本来正常的锁连接。 | `eb9c581e..fa61836e` |
 | R-209 | 次要 | 推断 | `local_platform/persistence/migrations/025_run_json_projections.sql:46` `business_projection` | NUL 安全的 `run_projection` 只用于运行；资格、外部验证、采集和组合分支以及 `expire_domain_business_source` 的对应分支仍用 `::jsonb` 转换负载。资格子进程输出含 NUL 时（`error=str(exc)[-3000:]`），保存模型触发 `queue_models`，抛“unsupported Unicode escape sequence”并回滚，模型一直停在 VALIDATING，失败也记录不下来。此问题在本范围之前已存在。 | `eb9c581e..fa61836e` |
+| R-218 | 重要 | 代码核对 | `local_platform/cluster_execution/store.py:318` `observe_pod` | 新的容器名比较只要 spec 有两个以上容器、状态中的名字集合不同就把 `terminal` 置为 False，空的 `containerStatuses` 也算不同，覆盖了原来“无容器状态且 phase=Failed 即终态”的规则。双容器 LIBERO Pod 在 kubelet 准入阶段被拒（如 GPU 设备插件的 UnexpectedAdmissionError、OutOfcpu）时，phase=Failed 且没有容器状态，Pod 永远不算终止，`mark_reclaimed` 一直报“A remote Pod lacks confirmed termination”；Job 删除后又报“Previously live Pod disappeared”，任务停在 RECOVERY_REQUIRED 并持续占用 GPU 预留。 | `8d181f45..dcd297c4` |
+| R-219 | 重要 | 代码核对 | `local_platform/cluster_execution/store.py:360` `mark_reclaimed` | 双容器尝试已发布 succeeded 后，只要 `failed_reason` 非空就把状态改成 failed，但已封存结果仍是 `status: succeeded`；`failed_reason` 还汇总了该 Job 所有 Pod（包括已删除的重复 Pod）的非零退出。伴随容器在成功后收到 SIGTERM 退出 143，或重复 Pod 留下非零退出码时，`verify(allow_failure=True)` 抛“Sealed worker failure differs from its authenticated outcome”，本已成功的原生结果和录像丢失，用户只看到内部一致性错误。 | `8d181f45..dcd297c4` |
+| R-220 | 次要 | 代码核对 | `local_platform/native/rpc_invocation.py:94` `execute` | 伴随容器崩溃或 RPC 出错时，`SimulatorClient.poll/start` 抛 EOFError、ConnectionResetError 或 RuntimeError，不在捕获的 `(InterruptedError, TimeoutError, NativeProcessError)` 中；`Client.call` 已关闭套接字，`finally` 里的 `simulator.stop()` 再抛 `[Errno 9] Bad file descriptor` 并取代原始错误，捕获到 RPC TimeoutError 后也一样。伴随容器被 OOM（只有 4096 MiB）时，运行只报“Bad file descriptor”，没有结构化结果、日志清单和 stop_reason。 | `8d181f45..dcd297c4` |
+| R-221 | 次要 | 推断 | `local_platform/cluster_execution/worker.py:354` `run` | 收尾时只 `simulator.rpc.close()` 发出 EOF，不等待伴随容器确认其 LIBERO 子进程已退出，就开始 `_sealed_completion` 和上传。`stop` RPC 被跳过或失败时，伴随容器还要最多 8 s 才杀掉子进程，期间子进程仍向共享输出卷追加 `native.log` 和回合文件，封存清单与上传字节可能不一致，违背代码自己“所有子进程退出前不发布”的规则。 | `8d181f45..dcd297c4` |
+| R-222 | 次要 | 代码核对 | `local_platform/models/cluster_qualification.py:115` `_PodLease` | `cpu_slots` 读的是 `envelope["requirements"]` 中两个容器的合计，而 worker 容器的 cgroup 只有合计减去 `simulator_resources`；双容器 profile 允许 `service.model_qualification`，资格检查子进程的 OMP 线程数和 `SIM_PLATFORM_CPU_SLOTS` 按合计设置（如 6 核对 4 核配额），超出容器分配的 CPU 而被限流。 | `8d181f45..dcd297c4` |
+| R-223 | 次要 | 推断 | `local_platform/libero_execution/paired.py:42` `SimulatorClient` | 所有伴随容器 RPC 的套接字超时都等于 `startup_seconds`，包括要哈希整个 LIBERO 环境并运行最长 120 s 探针的 `inspect`；以前这一步在本地执行，没有套接字超时。启动预算较短的 profile（如 60 s）上原生预检会稳定超时，客户端关闭后伴随容器也随之退出。 | `8d181f45..dcd297c4` |
+| R-224 | 次要 | 代码核对 | `local_platform/libero_execution/paired.py:40` `SimulatorClient.__init__` | 连接伴随容器的重试循环最长等待 `startup_seconds`，不检查 worker 的 SIGTERM 停止事件。伴随镜像仍在拉取时取消，worker 不响应 SIGTERM，在 `terminationGracePeriodSeconds` 后被 SIGKILL，以 137 退出而不是正常取消。 | `8d181f45..dcd297c4` |
+| R-225 | 次要 | 代码核对 | `local_platform/cluster_execution/executor.py:248` | 伴随容器的命令沿用 OpenPI profile 的解释器 `profile.command[0]`，而 profile 校验只约束 `command[1:]`。管理员把命令设成 worker 镜像里的绝对路径（如 `/app/.runtimes/python/worker/bin/python3`）时，`Dockerfile.libero-pair` 的 LIBERO 镜像没有这个解释器，伴随容器启动失败，worker 等满启动预算后报“LIBERO companion did not become ready”。 | `8d181f45..dcd297c4` |
 
 ## 生成目录、运行列表与采集
 
@@ -38,6 +46,7 @@ reviewed-through: 8d181f4568192d15caf5dca3a43f950e869db099
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
 | R-208 | 次要 | 代码核对 | `local_platform/generation_control/records.py:45` `import_key` | 本地存储改用 256 个分段锁文件后，键哈希前两位相同的两个无关同步导入会互相等待，而锁要持有整个导入过程，包括子进程里最多 512 MiB 的 ZIP/NPZ 校验；以前每个键各有一把锁。 | `eb9c581e..fa61836e` |
+| R-226 | 次要 | 代码核对 | `local_platform/persistence/identity_migrations/027_project_registration.sql:111` `decide_workbench_registration` | 批准只能从 pending 开始，`apply_workbench_registration` 对已有记录直接返回原状态，站点所有者页面也不为 rejected/revoked 提供操作；误拒或撤销后的申请者无法通过注册流程恢复，只能改数据库或另发邀请。若这不是有意的终态设计，需要允许重新申请或从 rejected/revoked 批准。 | `8d181f45..dcd297c4` |
 
 ## 资源检查、场景编辑与 Benchmark 目录
 
