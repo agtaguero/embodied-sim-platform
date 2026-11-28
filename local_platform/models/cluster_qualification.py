@@ -456,54 +456,55 @@ class ClusterModelQualifications:
             raise ValueError("Model name must contain 1..120 characters")
         key_sha = _digest([kind, idempotency_key]) if idempotency_key is not None else None
         from local_platform.vla.resources import require_model_vram
-        try:
-            profile = self._profile(kind, algorithm=algorithm)
-            require_model_vram(profile, {"algorithm": algorithm})
-            if kind == "vla":
-                from local_platform.vla.catalog import MODELS, PUBLIC_PRETRAINED
-                if algorithm not in MODELS or algorithm not in profile.qualification[kind]["algorithms"]:
-                    raise ValueError("VLA algorithm is not authorized by this execution profile")
-        except ValueError as exc:
-            if key_sha is not None:
-                with control.models.lock:
+        with control.models.lock, getattr(control.models, "db", nullcontext()):
+            if key_sha is not None and not control.models.db.in_transaction:
+                control.models.db.execute("BEGIN IMMEDIATE")
+            try:
+                profile = self._profile(kind, algorithm=algorithm)
+                require_model_vram(profile, {"algorithm": algorithm})
+                if kind == "vla":
+                    from local_platform.vla.catalog import MODELS, PUBLIC_PRETRAINED
+                    if algorithm not in MODELS or algorithm not in profile.qualification[kind]["algorithms"]:
+                        raise ValueError("VLA algorithm is not authorized by this execution profile")
+            except ValueError as exc:
+                if key_sha is not None:
                     accepted = control.models.db.execute(
                         "SELECT 1 FROM qualification_requests WHERE key_sha256=?", (key_sha,)).fetchone()
-                if accepted:
-                    raise HTTPException(409, "原资格请求已不符合当前执行配置",
-                                        headers={"Idempotency-Status": "terminal"}) from exc
-            raise QualificationProfileError(str(exc)) from exc
-        if kind == "vla":
-            from local_platform.integration.native_profile import IO_PROFILE
-            execution_profile, benchmark = IO_PROFILE, "libero"
-            name = MODELS[algorithm]["name"]
-            training = dict(PUBLIC_PRETRAINED)
-        else:
-            from importlib import import_module
-            module = import_module("local_platform." + kind + "_execution.model_registry")
-            algorithm, execution_profile, benchmark = module.ALGORITHM, module.PROFILE, kind
-            name = name or ("Official " + kind + " cloud qualification")
-            training = training_provenance(benchmark)
-        request_sha = _digest([kind, algorithm, name, profile.id, profile.sha256, profile.image])
+                    if accepted:
+                        raise HTTPException(409, "原资格请求已不符合当前执行配置，恢复配置后可重试") from exc
+                raise QualificationProfileError(str(exc)) from exc
+            if kind == "vla":
+                from local_platform.integration.native_profile import IO_PROFILE
+                execution_profile, benchmark = IO_PROFILE, "libero"
+                name = MODELS[algorithm]["name"]
+                training = dict(PUBLIC_PRETRAINED)
+            else:
+                from importlib import import_module
+                module = import_module("local_platform." + kind + "_execution.model_registry")
+                algorithm, execution_profile, benchmark = module.ALGORITHM, module.PROFILE, kind
+                name = name or ("Official " + kind + " cloud qualification")
+                training = training_provenance(benchmark)
+            request_sha = _digest([kind, algorithm, name, profile.id, profile.sha256, profile.image])
 
-        def remember(model):
-            if key_sha is not None:
-                control.models.db.execute(
-                    "INSERT INTO qualification_requests(key_sha256,request_sha256,model_id,qualification_round) "
-                    "VALUES(?,?,?,?)", (key_sha, request_sha, model["id"], model.get("qualification_round", 1)))
-            return model
+            def remember(model):
+                if key_sha is not None:
+                    control.models.db.execute(
+                        "INSERT INTO qualification_requests(key_sha256,request_sha256,model_id,qualification_round) "
+                        "VALUES(?,?,?,?)", (key_sha, request_sha, model["id"], model.get("qualification_round", 1)))
+                return model
 
-        with control.models.lock, getattr(control.models, "db", nullcontext()):
             if key_sha is not None:
                 db = control.models.db
-                if not db.in_transaction:
-                    db.execute("BEGIN IMMEDIATE")
                 receipt = db.execute("SELECT request_sha256,model_id,qualification_round FROM qualification_requests "
                                      "WHERE key_sha256=?", (key_sha,)).fetchone()
                 if receipt is not None:
+                    model = control._owned(receipt[1])
                     if receipt[0] != request_sha:
+                        if (model.get("cluster_profile_sha256") != profile.sha256
+                                or model.get("cluster_image_digest") != profile.image):
+                            raise HTTPException(409, "原资格请求的执行配置已变化，恢复配置后可重试")
                         raise HTTPException(409, "资格请求的参数或执行配置已改变",
                                             headers={"Idempotency-Status": "terminal"})
-                    model = control._owned(receipt[1])
                     if (model.get("qualification_round", 1) != receipt[2]
                             or model.get("cluster_profile_sha256") != profile.sha256
                             or model.get("cluster_image_digest") != profile.image):
@@ -613,62 +614,57 @@ class ClusterModelQualifications:
                     raise AttemptFenced("Qualification publication differs from the original accepted work")
                 return RemoteHandle(runner, attempt).assert_current(require_completed=True)
 
-            while True:
-                if current_work() is not None and getattr(self.service, "detaching", False) is True:
-                    raise ControllerDetached()
-                try:
-                    if publication_attempt is None:
-                        result = runner.run(scope, run_id, HANDLER, invocation, route=scope, profile=profile,
-                                            cancelled=cancelled)
-                    else:
-                        self._profile(kind, model=model)
-                        attempt = self.executor.store.get(publication_attempt)
-                        result = runner.verify(completed_handle(attempt), attempt)
-                    with result as verified:
-                        publication_attempt = verified.attempt["attempt_id"]
-                        return self._publish(control, model, kind, profile, verified, cancelled)
-                except (VersionReadUnavailable, ReplicaCacheStateError) as exc:
-                    if publication_attempt is None:
-                        if not isinstance(exc, (CompletedResultUnavailable, CompletedReplicaCacheError)):
-                            raise
-                        publication_attempt = exc.attempt_id
+            if current_work() is not None and getattr(self.service, "detaching", False) is True:
+                raise ControllerDetached()
+            try:
+                if publication_attempt is None:
+                    result = runner.run(scope, run_id, HANDLER, invocation, route=scope, profile=profile,
+                                        cancelled=cancelled)
+                else:
+                    self._profile(kind, model=model)
                     attempt = self.executor.store.get(publication_attempt)
-                    completed_handle(attempt)
-                    with control.models.lock, getattr(control.models, "db", nullcontext()):
-                        current = control._owned(identifier)
-                        if not active(current):
-                            return current
-                        cache_failure = isinstance(exc, ReplicaCacheStateError)
-                        cache_failures = current.get("publication_cache_failures", 0) + 1 if cache_failure else 0
-                        if cache_failures >= MAX_PUBLICATION_CACHE_FAILURES:
-                            current.update(status=failure_status, model_ready=False, validation_stage="failed",
-                                           publication_cache_failures=cache_failures, finished_at=now(),
-                                           error="资格结果已封存，副本缓存持续无法安全读取。请由运维检查对应副本的缓存目录和索引")
-                            return control.models._save("models", current)
-                        delay = min(60, 2 * current.get("publication_retry_seconds", 1))
-                        reason = ("资格结果已封存，待副本缓存恢复后继续发布" if cache_failure
-                                  else "资格结果已封存，待可安全读取后继续发布")
-                        if (current.get("publication_attempt_id") != publication_attempt
-                                or current.get("publication_retry_seconds") != delay
-                                or current.get("publication_cache_failures", 0) != cache_failures):
-                            current.update(publication_attempt_id=publication_attempt, validation_stage="publishing",
-                                           publication_retry_seconds=delay, publication_cache_failures=cache_failures,
-                                           model_ready=False, error=reason)
-                            control.models._save("models", current)
-                    pool = getattr(control, "dispatch_pool", None)
-                    if pool is not None:
-                        def still_current():
-                            try:
-                                latest = control._owned(identifier)
-                            except HTTPException as exc:
-                                if exc.status_code in {404, 409}:
-                                    return False
-                                raise
-                            return active(latest) and latest.get("publication_attempt_id") == publication_attempt
-                        pool.defer_publication(identifier, delay, still_current)
+                    result = runner.verify(completed_handle(attempt), attempt)
+                with result as verified:
+                    publication_attempt = verified.attempt["attempt_id"]
+                    return self._publish(control, model, kind, profile, verified, cancelled)
+            except (VersionReadUnavailable, ReplicaCacheStateError) as exc:
+                if publication_attempt is None:
+                    if not isinstance(exc, (CompletedResultUnavailable, CompletedReplicaCacheError)):
+                        raise
+                    publication_attempt = exc.attempt_id
+                attempt = self.executor.store.get(publication_attempt)
+                completed_handle(attempt)
+                with control.models.lock, getattr(control.models, "db", nullcontext()):
+                    current = control._owned(identifier)
+                    if not active(current):
                         return current
-                    if control.stop.wait(delay) or not active(control._owned(identifier)):
-                        return control._owned(identifier)
+                    cache_failure = isinstance(exc, ReplicaCacheStateError)
+                    cache_failures = current.get("publication_cache_failures", 0) + 1 if cache_failure else 0
+                    if cache_failures >= MAX_PUBLICATION_CACHE_FAILURES:
+                        current.update(status=failure_status, model_ready=False, validation_stage="failed",
+                                       publication_cache_failures=cache_failures, finished_at=now(),
+                                       error="资格结果已封存，副本缓存持续无法安全读取。请由运维检查对应副本的缓存目录和索引")
+                        return control.models._save("models", current)
+                    delay = min(60, 2 * current.get("publication_retry_seconds", 1))
+                    reason = ("资格结果已封存，待副本缓存恢复后继续发布" if cache_failure
+                              else "资格结果已封存，待可安全读取后继续发布")
+                    if (current.get("publication_attempt_id") != publication_attempt
+                            or current.get("publication_retry_seconds") != delay
+                            or current.get("publication_cache_failures", 0) != cache_failures):
+                        current.update(publication_attempt_id=publication_attempt, validation_stage="publishing",
+                                       publication_retry_seconds=delay, publication_cache_failures=cache_failures,
+                                       model_ready=False, error=reason)
+                        control.models._save("models", current)
+                def still_current():
+                    try:
+                        latest = control._owned(identifier)
+                    except HTTPException as exc:
+                        if exc.status_code in {404, 409}:
+                            return False
+                        raise
+                    return active(latest) and latest.get("publication_attempt_id") == publication_attempt
+                control.dispatch_pool.defer_publication(identifier, delay, still_current)
+                return current
         except Exception as exc:
             with control.models.lock, getattr(control.models, "db", nullcontext()):
                 current = control._owned(identifier)

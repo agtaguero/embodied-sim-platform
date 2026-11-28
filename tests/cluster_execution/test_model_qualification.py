@@ -304,8 +304,13 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
             assert not control._owned(identifier).get("publication_attempt_id")
             assert store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
             return
+        retries = []
+        control.dispatch_pool = SimpleNamespace(defer_publication=lambda *args: retries.append(args))
         try:
             result = facade.execute(control, identifier, kind)
+            if after_failure in {"retry", "wait", "cache_wait"}:
+                assert len(retries) == 1 and retries[0][2]()
+                result = facade.execute(control, identifier, kind)
         finally:
             assert control._owned(identifier)["status"] in {"VALIDATING", "READY"}
         if after_failure in {"restart", "cancel", "cache_copy"}:
@@ -701,7 +706,7 @@ def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path
         assert a.post(route, headers=key, json=request).status_code == 409
         profile.qualification.clear()
         revoked = b.post(route, headers=key, json=request)
-        assert revoked.status_code == 409 and revoked.headers["Idempotency-Status"] == "terminal"
+        assert revoked.status_code == 409 and "Idempotency-Status" not in revoked.headers
         assert a.post(route, headers={"Idempotency-Key": "new-unconfigured"}, json=request).status_code == 422
         assert models.db.execute("SELECT COUNT(*) FROM qualification_requests").fetchone()[0] == 2
         assert models.db.execute("SELECT COUNT(*) FROM models").fetchone()[0] == 2
@@ -777,7 +782,7 @@ def test_vla_key_preserves_receipt_when_algorithm_authorization_is_withdrawn(tmp
             models.pretrained.stop.clear()
             profile.qualification["vla"]["algorithms"].clear()
             conflict = client.post(url, headers=key)
-            assert conflict.status_code == 409 and conflict.headers["Idempotency-Status"] == "terminal"
+            assert conflict.status_code == 409 and "Idempotency-Status" not in conflict.headers
             assert client.post(url, headers={"Idempotency-Key": "other"}).status_code == 422
             assert client.post(url).status_code == 422
             profile.qualification["vla"]["algorithms"].append("pi05-libero")

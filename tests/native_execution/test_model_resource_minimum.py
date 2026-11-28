@@ -67,7 +67,7 @@ def test_cloud_qualification_rejects_undersized_profile_before_registration(tmp_
         store=SimpleNamespace(directory=tmp_path), resolve_profile=lambda *a: small,
         configuration=SimpleNamespace(routes={}))))
     with pytest.raises(ValueError, match='16384 MiB'):
-        facade.submit(SimpleNamespace(stop=threading.Event()), 'vla', algorithm='groot17-libero10')
+        facade.submit(SimpleNamespace(stop=threading.Event(), models=SimpleNamespace(lock=threading.RLock())), 'vla', algorithm='groot17-libero10')
     context = SimpleNamespace(envelope={'requirements': {'gpu_memory_mib': 1024}})
     with pytest.raises(ValueError, match='minimum VRAM'):
         run_qualification({'kind': 'vla', 'model_id': '0123456789abcdef', **GROOT}, context)

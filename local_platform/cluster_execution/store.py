@@ -132,13 +132,13 @@ class AttemptStore:
             attempt_id = "attempt-" + uuid.uuid4().hex
             job_name = "sim-" + attempt_id.removeprefix("attempt-")
             token, stored_token = self.database.issue_token(attempt_id)
-            cursor = self.database.execute("""INSERT INTO remote_attempts
+            self.database.execute("""INSERT INTO remote_attempts
                 (attempt_id,scope,run_id,request_sha256,envelope,namespace,job_name,state,
                  worker_token,worker_token_sha256,created_at)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING fencing_token""", (attempt_id, scope, run_id, digest, "{}", namespace,
+                VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (attempt_id, scope, run_id, digest, "{}", namespace,
                     job_name, "prepared", stored_token, hashlib.sha256(token.encode()).hexdigest(), self.database.now()))
             envelope = {"schema": SCHEMA, "scope": scope, "run_id": run_id, "attempt_id": attempt_id,
-                        "fencing_token": cursor.fetchone()[0], "request_sha256": digest, **request}
+                        "fencing_token": self._row(attempt_id)["fencing_token"], "request_sha256": digest, **request}
             validate_envelope(envelope)
             self.database.execute("UPDATE remote_attempts SET envelope=? WHERE attempt_id=?",
                             (canonical_json(envelope).decode(), attempt_id))

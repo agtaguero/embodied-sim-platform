@@ -249,7 +249,13 @@ class ClusterExternalModels:
     def __init__(self, cluster):
         self.cluster, self.registry = cluster, None
         self.root = cluster.executor.store.directory / 'cluster-external-models'
-        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        missing = []
+        for directory in (self.root, *self.root.parents):
+            if directory.is_dir():
+                break
+            missing.append(directory)
+        for directory in reversed(missing):
+            directory.mkdir(mode=0o700, exist_ok=True)
 
     def attach_registry(self, registry):
         self.registry = registry

@@ -12,10 +12,11 @@ from tests.models.test_model_registry import registered, deployment, passed, RUN
 
 
 def test_external_model_directory_in_a_new_data_root(tmp_path):
-    root = tmp_path / 'new-data-root'
+    root = tmp_path / 'new-data-root' / 'store'
     cluster = SimpleNamespace(executor=SimpleNamespace(store=SimpleNamespace(directory=root)))
     adapter = external_models.ClusterExternalModels(cluster)
     assert adapter.root == root / 'cluster-external-models'
+    assert all(folder.stat().st_mode & 0o777 == 0o700 for folder in (root, root.parent))
     assert adapter.root.is_dir() and adapter.root.stat().st_mode & 0o777 == 0o700
 
 
