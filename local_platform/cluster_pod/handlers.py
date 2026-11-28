@@ -197,7 +197,8 @@ def run_native(invocation, context):
         raise ValueError("Native wall budget exceeds its trusted profile")
     module, name = NATIVE_SERVICES[source]
     service = getattr(importlib.import_module(module), name)
-    instance = SimpleNamespace(project=project, manager=SimpleNamespace(directory=data_root))
+    instance = SimpleNamespace(project=project, manager=SimpleNamespace(directory=data_root),
+                               simulator=getattr(context, "simulator", None))
     if qualification_file:
         from local_platform.models.cluster_qualification import frozen_registry
         proof = json.loads(Path(qualification_file).read_bytes())
@@ -225,6 +226,8 @@ def run_native(invocation, context):
         lease_fds=(), ownership=ownership, runtime_environment=child_environment(context.environment))
     if result.get("cleanup_complete") is not True:
         raise RuntimeError("Native worker did not prove child reclamation")
+    if instance.simulator and result.get("status") != "completed":
+        return {"status": "failed", "error": result.get("stop_reason"), "cleanup_complete": True, "native_result": result}
     return {"status": "succeeded", "cleanup_complete": True, "native_result": result}
 
 
@@ -388,7 +391,7 @@ def native_preflight(invocation, context):
         raise ValueError("Target-image model qualification is required; historical local READY proofs cannot be reused")
     module, name = NATIVE_SERVICES[invocation["source"]]
     service = getattr(importlib.import_module(module), name)
-    instance = SimpleNamespace(project=context.runtime_root)
+    instance = SimpleNamespace(project=context.runtime_root, simulator=getattr(context, "simulator", None))
     if needs_qualification:
         from local_platform.models.cluster_qualification import frozen_registry
         proof = json.loads(Path(invocation["qualification_file"]).read_bytes())

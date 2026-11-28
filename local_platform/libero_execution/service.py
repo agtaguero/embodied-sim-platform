@@ -27,7 +27,7 @@ class LiberoExecutionService(NativeExecutionService):
         return {'model_id': preflight['model_id'], 'protocol_id': plan['protocol']['id']}
 
     def freeze(self, plan, streams, inputs):
-        return freeze(self.project, self.manager.models, plan, inputs['model_id'])
+        return freeze(self.project, self.manager.models, plan, inputs['model_id'], getattr(self, 'simulator', None))
 
     def run_fields(self, stream, execution):
         return {'benchmark_id': 'libero', 'backend_id': 'mujoco', 'task_id': stream['task_ids'][0],
@@ -67,4 +67,4 @@ class LiberoExecutionService(NativeExecutionService):
                   'capture_video': True, 'run_id': run['id']}
         spec = {'project': str(self.project), 'cwd': str(output), 'configuration': config,
                 'model': preflight['model'], 'ffmpeg': preflight['ffmpeg']}
-        return execute(spec, **run['_libero_budget'], **supervision)
+        return execute(spec, simulator=getattr(self, 'simulator', None), **run['_libero_budget'], **supervision)

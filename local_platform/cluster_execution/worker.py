@@ -205,6 +205,7 @@ class Context:
     log_bytes: int = 8 * MIB
     model_mount: dict | None = None
     input_root: Path | None = None
+    simulator: object | None = None
     _report: dict = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -242,7 +243,7 @@ def _heartbeat(context, done, interval):
             return
 
 
-def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, output_root, runtime_root,
+def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, output_root, runtime_root, simulator_factory=None,
         control=None, bootstrap_probe=bootstrap, reaper=reap_descendants, stop=None, heartbeat_seconds=2):
     """Run one fenced attempt with the image's fixed handler registry."""
     validate_envelope(envelope)
@@ -258,25 +259,41 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         raise ValueError("A new portable payload is required; historical plans cannot be relocated")
     output = prepare_output(output_root, envelope["scope"], envelope["run_id"], envelope["attempt_id"], pod_uid)
     runtime_root = Path(runtime_root).resolve(strict=True)
-    allocated = bootstrap_probe(envelope["requirements"], output)
+    from .profile_v2 import container_resources, paired_topology
+    topology = paired_topology(envelope)
+    primary = container_resources(envelope["requirements"], topology)
+    allocated = bootstrap_probe(primary, output)
     allocated["image_digest"] = envelope["image_digest"]
     control = control or ControlClient(envelope, token, pod_uid)
     # Admission is before native imports, input scanning or execution.
-    control.call("start", evidence=allocated)
+    simulator = None
+    if topology:
+        if simulator_factory is None:
+            raise ValueError("The paired profile requires a simulator client")
+        simulator = simulator_factory(envelope, pod_uid)
+    try:
+        if simulator:
+            allocated["simulator"] = simulator.rpc.call("attest")
+        control.call("start", evidence=allocated)
+    except BaseException:
+        if simulator:
+            simulator.rpc.close()
+        raise
     stop = stop or threading.Event()
     from local_platform.execution_capacity.gpu import child_environment
     gpu = allocated["gpu_devices"][0]["uuid"] if allocated["gpu_devices"] else None
-    environment = child_environment(gpu, cpu_slots=envelope["requirements"]["cpu_slots"])
+    environment = child_environment(gpu, cpu_slots=primary["cpu_slots"])
     environment.update(SIM_PLATFORM_EXECUTION_IMAGE=envelope["image_digest"],
                        SIM_PLATFORM_EXECUTION_PROFILE_SHA256=envelope["profile_sha256"],
                        SIM_PLATFORM_RESOURCE_PROFILE=envelope["profile_id"],
                        SIM_PLATFORM_RESOURCE_PROFILE_SHA256=envelope["profile_sha256"],
                        SIM_PLATFORM_IMAGE_DIGEST=envelope["image_digest"],
-                       SIM_PLATFORM_MEMORY_MIB=str(envelope["requirements"]["memory_mib"]),
-                       SIM_PLATFORM_GPU_MEMORY_MIB=str(envelope["requirements"]["gpu_memory_mib"]),
-                       SIM_PLATFORM_EPHEMERAL_STORAGE_MIB=str(envelope["requirements"]["ephemeral_storage_mib"]))
+                       SIM_PLATFORM_MEMORY_MIB=str(primary["memory_mib"]),
+                       SIM_PLATFORM_GPU_MEMORY_MIB=str(primary["gpu_memory_mib"]),
+                       SIM_PLATFORM_EPHEMERAL_STORAGE_MIB=str(primary["ephemeral_storage_mib"]))
     context = Context(envelope, pod_uid, output, runtime_root, environment, token, control, stop,
                       time.monotonic() + envelope["deadline_seconds"])
+    context.simulator = simulator
     done = threading.Event()
     heartbeat = threading.Thread(target=_heartbeat, args=(context, done, heartbeat_seconds),
                                  daemon=True, name="cluster-attempt-heartbeat")
@@ -333,6 +350,8 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         # Never publish until all descendants, including independent model
         # sessions, are gone. A reclamation exception escapes without a result.
         try:
+            if simulator:
+                simulator.rpc.close()
             reaper()
             if value is not None:
                 result = _sealed_completion(output, value, envelope, pod_uid, allocated)
@@ -371,7 +390,7 @@ def _sealed_completion(output, value, envelope, pod_uid, allocated):
     return result
 
 
-def main(handler_names, handler_runner):
+def main(handler_names, handler_runner, *, simulator_factory):
     """Pod entry body; ``local_platform.cluster_pod`` supplies the handler registry."""
     import ctypes
     if ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) != 0:
@@ -384,7 +403,7 @@ def main(handler_names, handler_runner):
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
-    result = run(envelope, handler_names=handler_names, handler_runner=handler_runner,
+    result = run(envelope, handler_names=handler_names, handler_runner=handler_runner, simulator_factory=simulator_factory,
         token=os.environ["SIM_PLATFORM_WORKER_TOKEN"], pod_uid=os.environ["SIM_PLATFORM_POD_UID"],
         input_root=os.environ.get("SIM_PLATFORM_INPUT_ROOT", "/inputs"),
         output_root=os.environ.get("SIM_PLATFORM_OUTPUT_ROOT", "/outputs"),

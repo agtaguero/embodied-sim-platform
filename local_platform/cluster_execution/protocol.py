@@ -88,9 +88,21 @@ class AttemptProtocol:
 
     @staticmethod
     def _validate_evidence(attempt, evidence):
+        from .profile_v2 import container_resources, paired_topology
+
+        envelope = attempt["envelope"]
+        topology = paired_topology(envelope)
+        primary = container_resources(envelope["requirements"], topology)
+        AttemptProtocol._validate_container(primary, envelope["image_digest"], evidence)
+        if topology:
+            AttemptProtocol._validate_container(topology["simulator_resources"], topology["simulator_image"],
+                                                evidence.get("simulator"))
+
+    @staticmethod
+    def _validate_container(resources, image, evidence):
         if not isinstance(evidence, dict) or evidence.get("schema") != "sim-platform-bootstrap.v1":
             raise AttemptFenced("Worker supplied no current resource bootstrap evidence")
-        requirements = Resources.from_dict(attempt["envelope"]["requirements"])
+        requirements = Resources.from_dict(resources)
         def numeric(key):
             value = evidence.get(key)
             if type(value) not in {int, float} or not 0 < value < float("inf"):
@@ -100,7 +112,7 @@ class AttemptProtocol:
                 or not requirements.cpu_slots <= numeric("cpu_quota_slots") <= requirements.cpu_slots + .001
                 or not requirements.memory_mib <= numeric("memory_limit_mib") <= requirements.memory_mib + 1):
             raise AttemptFenced("Worker cgroup CPU/RAM bounds differ from the reserved profile")
-        if evidence.get("image_digest") != attempt["envelope"]["image_digest"]:
+        if evidence.get("image_digest") != image:
             raise AttemptFenced("Worker image identity differs from the frozen execution profile")
         devices, visible = evidence.get("gpu_devices"), evidence.get("cuda_visible_uuids")
         if not isinstance(devices, list) or not isinstance(visible, list) or len(devices) != requirements.gpu_count:

@@ -132,3 +132,71 @@ def test_postgres_deadlines_use_each_frozen_profile_stage(controllers):
     assert 0 < remaining("finalize_deadline_at") <= 6
     pg.worker_finished(second, attempt, pod)
     assert second.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]
+
+
+def test_paired_profile_reserves_and_fences_each_container(rig):
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+
+    document = cpu_profile(rig.profile)
+    image = "bench/libero@sha256:" + "b" * 64
+    resource = {"cpu_slots": 6, "memory_mib": 28672, "gpu_memory_mib": 20480, "ephemeral_storage_mib": 32768}
+    simulator = {"cpu_slots": 2, "memory_mib": 4096, "gpu_memory_mib": 0, "ephemeral_storage_mib": 5120}
+    ref = {"ref": "artifact://default/2ad5a680-5754-43ca-b30a-60887204bd24@1", "sha256": "d" * 64}
+    document.update(resources=resource, handlers=["service.native"], qualification={"vla": {"algorithms": ["pi05-libero"]}},
+                    model_artifact=ref, source_artifact={**ref, "layout": "libero-native/libero-vla-default.v1",
+                    "file_count": 10, "expanded_bytes": 100}, gpu_class={"product": "fixture", "memory_mib": 24000},
+                    topology={"kind": "policy-simulator", "adapter": "pi05-libero", "simulator_image": image,
+                              "simulator_resources": simulator})
+    profile = ClusterProfile.from_dict(document)
+    rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(),
+        artifact_backend="s3", callback_url="https://api/internal/v1")
+    payload = {"schema": OBJECT_SCHEMA, "source_inputs": {"layout": document["source_artifact"]["layout"]}}
+    env = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256, "requirements": resource,
+           "callback_url": "https://api/internal/v1", "payload": payload, "image_digest": profile.image}
+    attempt = {"envelope": env, "attempt_id": "attempt-pair", "job_name": "sim-pair", "request_sha256": "f" * 64}
+    # The store normally freezes the first manifest during dispatch.
+    from unittest.mock import patch
+    with patch.object(rig.store, "manifest", return_value=None):
+        pod = rig.executor._manifest(attempt)["spec"]["template"]
+        rig.executor._validate_pod_spec(attempt, pod)
+        primary, companion = pod["spec"]["containers"]
+        assert primary["resources"]["requests"] == {"cpu": "4", "memory": "24576Mi", "nvidia.com/gpu": "1",
+                                                    "ephemeral-storage": "27648Mi"}
+        assert companion["resources"]["limits"] == {"cpu": "2", "memory": "4096Mi", "ephemeral-storage": "5120Mi"}
+        assert companion["image"] == image
+        assert all("secretKeyRef" not in v.get("valueFrom", {}) for v in companion["env"])
+        assert all(m.get("subPath") for m in companion["volumeMounts"] if m["name"] == "execution-inputs")
+        companion["resources"]["limits"]["nvidia.com/gpu"] = "1"
+        with pytest.raises(AttemptFenced, match="resources"):
+            rig.executor._validate_pod_spec(attempt, pod)
+    gpu = {"uuid": "GPU-fixture", "memory_total_mib": 24000, "memory_free_mib": 23000}
+    evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 4, "cpu_quota_slots": 4,
+                "memory_limit_mib": 24576, "gpu_devices": [gpu], "cuda_visible_uuids": [gpu["uuid"]],
+                "image_digest": profile.image}
+    with pytest.raises(AttemptFenced, match="bootstrap"):
+        AttemptProtocol._validate_evidence(attempt, evidence)
+    evidence["simulator"] = {**evidence, "cpu_slots": 2, "cpu_quota_slots": 2, "memory_limit_mib": 4096,
+                             "gpu_devices": [], "cuda_visible_uuids": [], "image_digest": image}
+    AttemptProtocol._validate_evidence(attempt, evidence)
+    evidence["simulator"]["gpu_devices"] = [gpu]
+    with pytest.raises(AttemptFenced, match="device count"):
+        AttemptProtocol._validate_evidence(attempt, evidence)
+    for changed in ({"adapter": "robotwin"}, {"simulator_image": profile.image},
+                    {"simulator_resources": resource}, {"simulator_resources": {**simulator, "cpu_slots": 6}}):
+        with pytest.raises(ValueError):
+            ClusterProfile.from_dict({**document, "topology": {**document["topology"], **changed}})
+
+
+def test_reclamation_waits_for_both_named_exits(rig):
+    attempt = cluster.submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    pod["spec"]["containers"].append({"name": "simulator"})
+    pod["status"].update(phase="Failed", containerStatuses=[
+        {"name": "worker", "state": {"terminated": {"exitCode": 1, "reason": "Error"}}},
+    ])
+    assert not rig.store.observe_pod(attempt["attempt_id"], pod)
+    pod["status"]["containerStatuses"].append(
+        {"name": "simulator", "state": {"terminated": {"exitCode": 0, "reason": "Completed"}}}
+    )
+    assert rig.store.observe_pod(attempt["attempt_id"], pod)

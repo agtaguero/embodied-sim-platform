@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from local_platform.native.policy_rpc import Client
@@ -26,7 +27,16 @@ class RemotePolicy:
 
 def run(config, socket_path, policy_identity, output):
     from local_platform.native.allocated_resources import configure_worker
-    configure_worker('egl')
+    software_device = None
+    if os.environ.get("SIM_PLATFORM_LIBERO_RENDERER") == "mesa":
+        from local_platform.native.software_egl_driver import software_environment
+        if any(os.environ.get(k) != v for k, v in software_environment().items()):
+            raise ValueError("LIBERO CPU renderer lacks its measured Mesa configuration")
+        from local_platform.generation.software_egl import configure_device
+        software_device = configure_device()
+        configure_worker()
+    else:
+        configure_worker('egl')
     output = Path(output).resolve(strict=True)
     path = output / 'native-result.json'
     if path.exists() or any(output.glob('task-*')):
@@ -34,7 +44,7 @@ def run(config, socket_path, policy_identity, output):
     tasks = prepare(config, output)
     client = Client(socket_path, policy_identity)
     try:
-        result = evaluate_suite(config, tasks, RemotePolicy(client), output)
+        result = evaluate_suite(config, tasks, RemotePolicy(client), output, software_device=software_device)
         policy_summary = client.call('summary')
     finally:
         client.close()

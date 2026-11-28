@@ -23,7 +23,7 @@ def implementation_sources(key):
     return execution_sources([*names, *policy_sources(key)])
 
 
-def freeze(project, models, plan, model_id):
+def freeze(project, models, plan, model_id, simulator=None):
     project = Path(project).resolve(strict=True)
     model = models.model(model_id)
     if model.get('algorithm') not in MODELS:
@@ -44,6 +44,23 @@ def freeze(project, models, plan, model_id):
     runtime = MODELS[key]['runtime']
     policy_environment = inspect_environment(project, runtime, allowed_sources=tuple(policy_sources), modules=modules,
                                              python_version=admission['runtime']['python_version'])
+    sim = simulator.rpc.call("inspect", task_ids) if simulator else inspect_simulator(project, task_ids)
+    locks = [project / 'config/runtime-specs/libero' / name for name in ('requirements.txt', 'reference-requirements.txt')]
+    files = [project / name for name in implementation_sources(key)]
+    files += locks + [project / 'config/runtime-specs/libero/source.json']
+    value = {'schema': 'libero-native-preflight.v1', 'model_id': model_id,
+             'model': {'vla_key': key, 'manifest_path': str(models.directory / 'models' / model_id / 'manifest.json'),
+                       'model_manifest_sha256': admission['model_manifest_sha256']},
+             'admission': admission, 'inputs': sim['inputs'],
+             'environments': {'libero': sim['environment'], runtime: policy_environment},
+             'ffmpeg': sim['ffmpeg'], 'driver': driver_identity(),
+             'protocol_sha256': get_protocol(PROTOCOL_ID)['sha256'],
+             'implementation': {str(path.relative_to(project)): file_identity(path) for path in files},
+             'official_score_available': False}
+    return {**value, 'sha256': digest(value)}
+
+
+def inspect_simulator(project, task_ids):
     locks = [project / 'config/runtime-specs/libero' / name for name in ('requirements.txt', 'reference-requirements.txt')]
     native_source = runtime_source(project, 'libero-source')
     native_environment = inspect_environment(project, 'libero', allowed_sources=(native_source,),
@@ -64,16 +81,5 @@ def freeze(project, models, plan, model_id):
     inputs = json.loads(probe.stdout)
     if [row['task_id'] for row in inputs['tasks']] != task_ids:
         raise ValueError('Native LIBERO inspection differs from selected task order')
-    files = [project / name for name in implementation_sources(key)]
-    files += locks + [project / 'config/runtime-specs/libero/source.json']
     ffmpeg = project / '.runtimes/tools/bin/ffmpeg'
-    value = {'schema': 'libero-native-preflight.v1', 'model_id': model_id,
-             'model': {'vla_key': key, 'manifest_path': str(models.directory / 'models' / model_id / 'manifest.json'),
-                       'model_manifest_sha256': admission['model_manifest_sha256']},
-             'admission': admission, 'inputs': inputs,
-             'environments': {'libero': native_environment, runtime: policy_environment},
-             'ffmpeg': {'path': str(ffmpeg), **file_identity(ffmpeg)}, 'driver': driver_identity(),
-             'protocol_sha256': get_protocol(PROTOCOL_ID)['sha256'],
-             'implementation': {str(path.relative_to(project)): file_identity(path) for path in files},
-             'official_score_available': False}
-    return {**value, 'sha256': digest(value)}
+    return {'inputs': inputs, 'environment': native_environment, 'ffmpeg': {'path': str(ffmpeg), **file_identity(ffmpeg)}}

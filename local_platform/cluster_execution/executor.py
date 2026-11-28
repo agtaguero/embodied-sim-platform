@@ -13,6 +13,7 @@ from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFence
                      ClusterUnavailable, canonical_json, internal_callbacks, resource_quantity)
 from .store import AttemptStore
 from .protocol import AttemptProtocol
+from .profile_v2 import container_resources, paired_topology
 
 
 
@@ -26,8 +27,8 @@ def _contains(actual, expected):
     return actual == expected
 
 
-def _resources(envelope):
-    request = Resources.from_dict(envelope["requirements"])
+def _resources(requirements):
+    request = Resources.from_dict(requirements)
     value = {"cpu": str(request.cpu_slots), "memory": f"{request.memory_mib}Mi",
              "ephemeral-storage": f"{request.ephemeral_storage_mib}Mi"}
     if request.gpu_count:
@@ -185,11 +186,13 @@ class ClusterExecutor(AttemptProtocol):
         else:
             environment.extend(({"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
                                 {"name": "CUDA_VISIBLE_DEVICES", "value": ""}))
+        topology = paired_topology(envelope)
+        worker_requirements = container_resources(envelope["requirements"], topology)
         pod_spec = {"restartPolicy": "Never", "automountServiceAccountToken": False,
             "serviceAccountName": profile.service_account, "terminationGracePeriodSeconds": termination,
             "containers": [{"name": "worker", "image": profile.image, "imagePullPolicy": "IfNotPresent",
                 "terminationMessagePolicy": "FallbackToLogsOnError",
-                "command": list(profile.command), "env": environment, "resources": _resources(envelope),
+                "command": list(profile.command), "env": environment, "resources": _resources(worker_requirements),
                 "volumeMounts": mounts, "securityContext": {"allowPrivilegeEscalation": False,
                     "capabilities": {"drop": ["ALL"]}}}],
             "volumes": volume_specs
@@ -197,7 +200,7 @@ class ClusterExecutor(AttemptProtocol):
                    {"name": "execution-scratch", "emptyDir": {"sizeLimit": f"{requirements.ephemeral_storage_mib}Mi"}}]}
         # The fixed initializer alone sees the PVC base. The task worker only
         # receives its own attempt directory, including during network failure.
-        init_resources = _resources(envelope)
+        init_resources = _resources(envelope["requirements"])
         for values in init_resources.values():
             values.pop("nvidia.com/gpu", None)
         if objects:
@@ -223,6 +226,30 @@ class ClusterExecutor(AttemptProtocol):
                                                        {"name": "CUDA_VISIBLE_DEVICES", "value": ""}],
                 "volumeMounts": [{"name": output_volume.name, "mountPath": "/attempt-volume"}],
                 "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}}]
+        if topology:
+            if not objects:
+                raise ValueError("Paired execution requires immutable object-backed inputs")
+            peer_mount = {"name": "execution-ipc", "mountPath": "/run/sim-pair"}
+            mounts.append(peer_mount)
+            simulator = topology["simulator_resources"]
+            pod_spec["volumes"].extend([
+                {"name": "execution-ipc", "emptyDir": {"sizeLimit": "1Mi"}},
+                {"name": "simulator-scratch", "emptyDir": {"sizeLimit": f"{simulator['ephemeral_storage_mib']}Mi"}},
+            ])
+            peer_env = [item for item in environment if item["name"] in {
+                "SIM_PLATFORM_JOB_ENVELOPE_PATH", "SIM_PLATFORM_POD_UID", "SIM_PLATFORM_OUTPUT_ROOT",
+                "SIM_PLATFORM_RUNTIME_ROOT", "PYTHONDONTWRITEBYTECODE", "PYTHONUNBUFFERED"}]
+            peer_env.extend([{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
+                             {"name": "CUDA_VISIBLE_DEVICES", "value": ""}])
+            peer_mounts = [item for item in mounts if item["name"] in {"execution-ipc", "execution-request",
+                "execution-outputs"} or item["name"] == "execution-inputs" and "subPath" in item]
+            pod_spec["containers"].append({
+                "name": "simulator", "image": topology["simulator_image"], "imagePullPolicy": "IfNotPresent",
+                "command": [profile.command[0], "-m", "local_platform.libero_execution.paired"],
+                "env": peer_env, "terminationMessagePolicy": "FallbackToLogsOnError",
+                "volumeMounts": [*peer_mounts, {"name": "simulator-scratch", "mountPath": "/tmp"}],
+                "resources": _resources(simulator), "securityContext": pod_spec["containers"][0]["securityContext"],
+            })
         if profile.policy:
             from .profile_v2 import effective_placement
             pod_spec.update(effective_placement(profile))
@@ -379,11 +406,10 @@ class ClusterExecutor(AttemptProtocol):
                 if "valueFrom" not in variable:
                     variable.setdefault("value", "")
         containers = actual.get("containers", [])
-        if len(containers) != 1:
-            raise AttemptFenced("Execution Pod must contain exactly its budgeted worker container")
-        actual_resources = containers[0].pop("resources", {})
-        expected_resources = desired["containers"][0].pop("resources")
-        self._validate_resources(actual_resources, expected_resources)
+        if len(containers) != len(desired["containers"]):
+            raise AttemptFenced("Execution Pod must contain exactly its budgeted containers")
+        for container, expected_container in zip(containers, desired["containers"]):
+            self._validate_resources(container.pop("resources", {}), expected_container.pop("resources"))
         initializers = actual.get("initContainers", [])
         if len(initializers) != 1:
             raise AttemptFenced("Worker Pod changed its fixed output-directory initializer")
@@ -589,7 +615,7 @@ class ClusterExecutor(AttemptProtocol):
             if missing_live:
                 pending.append("Previously live Pod disappeared; termination remains unproven")
             stop_after_complete = getattr(self.store, 'stop_after_complete', None)
-            should_stop = attempt['state']=='cancelling' or (stop_after_complete and stop_after_complete(attempt_id))
+            should_stop = attempt['state'] == 'cancelling' or (stop_after_complete and stop_after_complete(attempt_id))
             if should_stop and not job["metadata"].get("deletionTimestamp"):
                 self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
                                        grace_seconds=self._manifest(attempt)["spec"]["template"]["spec"]["terminationGracePeriodSeconds"])

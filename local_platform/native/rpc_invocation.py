@@ -13,12 +13,13 @@ class NativeProcessError(RuntimeError):
 
 
 def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seconds=600, log_bytes=8 * 1024**2,
-            cancelled=lambda: False, phase=lambda value: None, lease_fds=(), ownership=None, runtime_environment=None):
+            cancelled=lambda: False, phase=lambda value: None, lease_fds=(), ownership=None, runtime_environment=None, simulator=None):
     for name, value in (("wall_seconds", wall_seconds), ("startup_seconds", startup_seconds), ("log_bytes", log_bytes)):
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
     # Linux Unix sockets have a 108-byte path limit; deeply nested run paths do not fit.
-    with tempfile.TemporaryDirectory(prefix="sim-native-") as socket_directory:
+    ipc = simulator.socket_directory if simulator else None
+    with tempfile.TemporaryDirectory(prefix="sim-native-", dir=ipc) as socket_directory:
         socket_path = Path(socket_directory) / "policy.sock"
         spec = prepare_workspace(spec, socket_path)
         output = Path(spec["cwd"])
@@ -65,8 +66,11 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
                         time.sleep(.1)
                     phase("evaluating")
                     check()
-                    engine = owner.start(spec["argv"], cwd=output, env=environment,
-                                         stdout=native_log, pass_fds=lease_fds)
+                    if simulator:
+                        engine = simulator.start(spec, socket_path)
+                    else:
+                        engine = owner.start(spec["argv"], cwd=output, env=environment,
+                                             stdout=native_log, pass_fds=lease_fds)
                     # The policy may exit normally after the evaluator closes its final RPC.
                     # Wait for both processes; any nonzero policy exit is an execution failure.
                     while engine.poll() is None or policy.poll() is None:
@@ -85,7 +89,11 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
             try:
                 phase("cleaning_up")
             finally:
-                owner.close()  # A failed reap propagates; the capacity lease must remain held.
+                try:
+                    if engine is not None and simulator:
+                        simulator.stop()
+                finally:
+                    owner.close()  # A failed reap keeps the capacity lease held.
         result = {"status": "cancelled" if isinstance(failure, InterruptedError) else "failed",
                   "cases": [], "metrics": {}, "requested_cases": spec["configuration"]["episodes"],
                   "completed_cases": 0, "execution_errors": 0 if isinstance(failure, InterruptedError) else 1,

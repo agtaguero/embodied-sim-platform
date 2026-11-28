@@ -37,7 +37,7 @@ class EnvironmentRNG:
             return function(*args, **kwargs)
 
 
-def evaluate_suite(config, tasks, policy, output, *, environment_factory=None):
+def evaluate_suite(config, tasks, policy, output, *, environment_factory=None, software_device=None):
     if environment_factory is None:
         from libero.libero.envs import OffScreenRenderEnv
         environment_factory = OffScreenRenderEnv
@@ -47,6 +47,7 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None):
     torch.manual_seed(config['seed'])
     rng = EnvironmentRNG(config['environment_seed'])
     results = []
+    renderer = None
     for task_index, task in enumerate(tasks):
         entry = task['entry']
         policy.select_task(entry['id'])
@@ -68,16 +69,24 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None):
                 complete = False
                 try:
                     rng.call(env.reset)
+                    if software_device is not None and renderer is None:
+                        from local_platform.generation.libero_software_renderer import inspect_current
+                        renderer = inspect_current(env, software_device)
                     obs = rng.call(env.set_init_state, state.copy())
                     policy.reset()
                     for _ in range(WARMUP_STEPS):
                         obs, _, _, _ = rng.call(env.step, WARMUP_ACTION.copy())
                     recorder.capture(obs['agentview_image'][::-1].copy(), step=0, simulation_time=0.)
                     success = False
+                    action_digest = hashlib.sha256()
+                    first_action = None
                     for step in range(1, config['max_steps'] + 1):
                         action = np.asarray(policy.get_action(observation_input(obs)))
                         if action.shape != (7,) or not np.isfinite(action).all() or np.any(np.abs(action) > 1.000001):
                             raise ValueError('LIBERO policy returned an invalid 7D action')
+                        action_digest.update(np.asarray(action, dtype='<f8').tobytes())
+                        if first_action is None:
+                            first_action = action.tolist()
                         obs, _, _, _ = rng.call(env.step, action)
                         success = bool(rng.call(env.check_success))
                         recorder.capture(obs['agentview_image'][::-1].copy(), step=step, simulation_time=step / 20.)
@@ -88,6 +97,7 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None):
                     media = recorder.finish(complete=complete)
                 cases.append({'episode_index': index, 'init_state_index': index,
                     'initial_state_sha256': hashlib.sha256(state.tobytes()).hexdigest(),
+                    'first_action': first_action, 'actions_f64le_sha256': action_digest.hexdigest(),
                     'warmup_steps': WARMUP_STEPS, 'success': success, 'steps': step,
                     'first_success_step': step if success else None,
                     'termination': 'success' if success else 'horizon', 'media': media})
@@ -99,7 +109,7 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None):
                         'metrics': {'success': sum(row['success'] for row in cases) / len(cases)}})
     suites = [{'suite': tasks[0]['entry']['suite'], 'task_ids': [row['task_id'] for row in results],
                'success_rates': [row['metrics']['success'] for row in results]}]
-    return {'status': 'completed', 'tasks': results, 'suites': suites, 'requested_cases': config['episodes'],
+    return {**({'renderer': renderer} if renderer else {}), 'status': 'completed', 'tasks': results, 'suites': suites, 'requested_cases': config['episodes'],
             'completed_cases': sum(len(row['cases']) for row in results), 'execution_errors': 0,
             'seed': config['seed'], 'environment_seed': config['environment_seed'],
             'retry_scope': 'selected_suite', 'evaluator': 'platform_agreed_libero_vla_suite',

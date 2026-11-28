@@ -1,4 +1,4 @@
-"""Validate the placement and timing of a frozen, single-worker Kubernetes profile."""
+"""Validate the placement and timing of a frozen Kubernetes execution profile."""
 
 from __future__ import annotations
 
@@ -153,7 +153,18 @@ def validate_placement(placement):
 
 def validate(topology, budgets, placement, identity):
     if topology != "single-worker":
-        raise ValueError("Unsupported cluster profile topology")
+        from local_platform.execution_capacity.resources import Resources
+
+        keys = {"kind", "adapter", "simulator_image", "simulator_resources"}
+        fields(topology, keys, keys)
+        if topology["kind"] != "policy-simulator" or topology["adapter"] != "pi05-libero":
+            raise ValueError("Unsupported paired execution adapter")
+        if not isinstance(topology["simulator_image"], str) or not re.fullmatch(
+            r"[^\s@]+@sha256:[0-9a-f]{64}", topology["simulator_image"]
+        ):
+            raise ValueError("Simulator image must be pinned by digest")
+        if Resources.from_dict(topology["simulator_resources"]).gpu_count:
+            raise ValueError("The LIBERO software renderer requires CPU resources")
     fields(budgets, set(BUDGET_LIMITS), set(BUDGET_LIMITS))
     for key, maximum in BUDGET_LIMITS.items():
         if type(budgets[key]) is not int or not 1 <= budgets[key] <= maximum:
@@ -194,3 +205,17 @@ def verify_placement(actual, expected):
     for field in (PLACEMENT - {"tolerations"}) | {"preemptionPolicy"}:
         if actual.get(field) != expected.get(field):
             raise AttemptFenced("Worker Pod differs from frozen placement: " + field)
+
+def container_resources(aggregate, topology):
+    """The scheduler reserves the sum. Each container verifies its own cgroup."""
+    from local_platform.execution_capacity.resources import Resources
+
+    if not isinstance(topology, dict):
+        return aggregate
+    simulator = topology["simulator_resources"]
+    return Resources.from_dict({key: value - simulator[key] for key, value in aggregate.items()}).to_dict()
+
+
+def paired_topology(envelope):
+    topology = (envelope.get("profile_snapshot") or {}).get("topology")
+    return topology if isinstance(topology, dict) else None

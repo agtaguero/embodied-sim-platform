@@ -314,6 +314,9 @@ class AttemptStore:
         terminal = (phase in {"Succeeded", "Failed"}
                     and (all("terminated" in item.get("state", {}) for item in containers)
                          if containers else phase == "Failed"))
+        expected_names = {c["name"] for c in pod.get("spec", {}).get("containers", [])}
+        if len(expected_names) > 1 and expected_names != {c.get("name") for c in containers}:
+            terminal = False
         if (phase == "Failed" and init_failed and never_started
                 and pod.get("spec", {}).get("restartPolicy") == "Never"):
             terminal = True
@@ -354,6 +357,10 @@ class AttemptStore:
             state = row["state"]
             if state == "cancelling":
                 state = "cancelled"
+            elif state == "succeeded" and failed_reason:
+                from .profile_v2 import paired_topology
+                if paired_topology(json.loads(row["envelope"])):
+                    state = "failed"
             elif state not in {"succeeded", "failed", "cancelled", "interrupted"}:
                 state = "failed"
                 failed_reason = failed_reason or row["last_error"] or "Worker exited without publishing a fenced result"

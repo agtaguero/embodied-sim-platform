@@ -22,7 +22,7 @@ def prepare_workspace(spec, socket_path):
     if 'ffmpeg' in spec:
         ffmpeg = spec['ffmpeg']
         path = project / '.runtimes/tools/bin/ffmpeg'
-        if ffmpeg != {'path': str(path), **file_identity(path)}:
+        if not spec.get('paired_simulator') and ffmpeg != {'path': str(path), **file_identity(path)}:
             raise ValueError('Native video tool differs from its frozen identity')
         environment['SIM_PLATFORM_FFMPEG'] = str(path)
     output.mkdir(parents=True, exist_ok=False)
@@ -41,9 +41,11 @@ def prepare_workspace(spec, socket_path):
     native = [str(runtime_python(project, 'libero')), '-u', '-m', 'local_platform.libero_execution.worker',
               '--config', str(output / 'native-config.json'), '--identity', identities['native'],
               '--socket', str(socket_path), '--policy-identity', identities['policy'], '--output', str(output)]
-    return {**spec, 'policy_identity': identities['policy'], 'policy_argv': policy, 'argv': native,
+    return {**spec, 'policy_identity': identities['policy'], 'native_identity': identities['native'], 'policy_argv': policy, 'argv': native,
             'environment': environment}
 
 
-def execute(spec, **options):
-    return supervise(spec, prepare_workspace=prepare_workspace, collect=collect, **options)
+def execute(spec, *, simulator=None, **options):
+    if simulator:
+        spec = {**spec, 'paired_simulator': True}
+    return supervise(spec, simulator=simulator, prepare_workspace=prepare_workspace, collect=collect, **options)

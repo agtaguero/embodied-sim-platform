@@ -186,6 +186,15 @@ class ClusterProfile:
                         raise ValueError("Qualification paths must be trusted image locations")
             if not self.resources.gpu_count:
                 raise ValueError("Real model qualification requires an exclusive GPU profile")
+        if self.policy and isinstance(self.policy["topology"], dict):
+            topology = self.policy["topology"]
+            profile_v2.container_resources(self.resources.to_dict(), topology)
+            if (not self.resources.gpu_count or not self.model_artifact or not self.source_artifact
+                    or self.source_artifact["layout"] != "libero-native/libero-vla-default.v1"
+                    or self.qualification != {"vla": {"algorithms": [topology["adapter"]]}}
+                    or self.image.rsplit("@", 1)[-1] == topology["simulator_image"].rsplit("@", 1)[-1]
+                    or set(self.handlers) - {"service.model_qualification", "service.native_preflight", "service.native"}):
+                raise ValueError("Paired LIBERO evaluation requires its frozen adapter, inputs and distinct role images")
         if self.external_host is not None:
             if (not isinstance(self.external_host, dict) or "config_path" not in self.external_host
                     or set(self.external_host) - {"config_path", "python"}):

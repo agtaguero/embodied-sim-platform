@@ -422,14 +422,30 @@ Pod 的临时盘预算须同时容纳压缩包、展开后的输入、其他冻�
 `checkpoints/`。预检、执行和停止后的证据读回仍按各自协议的粒度进行。部署侧须单独
 完成该镜像、模型版本和 GPU 资源类的资格验证。
 
-在管理员集群配置的 `profiles` 中，v2 项使用 `schema: sim-platform-profile.v2` 和
-`topology: single-worker`。`budgets` 分别声明 `queue_wait_seconds`、`startup_seconds`、
+在管理员集群配置的 `profiles` 中，v2 项使用 `schema: sim-platform-profile.v2`。
+单容器任务声明 `topology: single-worker`，LIBERO 与 OpenPI 的双容器配置见下文。`budgets` 分别声明 `queue_wait_seconds`、`startup_seconds`、
 `wall_seconds`、`termination_seconds` 和 `finalize_seconds`。全局与项目等待上限同样生效。
 `identity` 声明工作进程的 `run_as_user`、`run_as_group` 和 `fs_group`。
 `placement` 支持 Kubernetes 原名的 `nodeSelector`、`tolerations`、`affinity`、
 `priorityClassName` 和 `runtimeClassName`。每个 v2 profile 必须指定已建立且启用 `preemptionPolicy: Never` 的 PriorityClass。
 可用 `workerQuota.priorityClasses` 与 `workerQuota.hard` 限制批处理 Pod 数、CPU 与内存。
 临时存储和设备扩展资源的总额度使用 `namespaceQuota`，作用于整个工作命名空间。
+
+LIBERO＋π0.5 的 `image` 固定 OpenPI 推理镜像摘要。`topology` 是包含以下四项的对象。
+
+| 字段 | 配置 |
+| --- | --- |
+| `kind` | `policy-simulator` |
+| `adapter` | `pi05-libero` |
+| `simulator_image` | LIBERO 镜像的完整 `仓库名@sha256:摘要` |
+| `simulator_resources` | 仿真容器的 `cpu_slots`、`memory_mib`、`ephemeral_storage_mib`，以及值为 0 的 `gpu_memory_mib` |
+
+profile 的 `resources` 是两侧之和。仿真容器使用声明的 CPU 预算和 Mesa 软件渲染，推理容器领取其余 CPU、内存、临时盘和一张整卡。初始化容器在两侧启动前使用总 CPU、内存和临时盘预算拉取固定版本，并校验数据。模型包只读挂在推理侧，仿真侧可以读选定的 LIBERO 资产。两侧用本 Pod 的 Unix 套接字交换观测和动作。编排器核对各自的资源证据和两侧退出状态后发布结果。
+
+用 [分镜像构建文件](../../config/kubernetes/images/Dockerfile.libero-pair) 的 `openpi` 和 `libero` 目标分别构建镜像。`BASE_IMAGE` 指向基础 Python 镜像，`LOCKED_NATIVE_IMAGE` 指向已锁定依赖的 LIBERO＋π0.5 原生镜像，两项均用实测摘要。profile 同时固定 `model_artifact` 和使用 `libero-native/libero-vla-default.v1` 布局的 `source_artifact`，登记 `service.model_qualification`、`service.native_preflight` 和 `service.native`，并把 VLA 资格限定在 `pi05-libero`。镜像、适配器、对象版本或资源预算变化后，重新运行模型真实前向和原生预检。
+
+同一工作站保留历史 k3d 集群时，先核对各节点与物理 GPU 的对应关系。试点在工作站 K3s 中用独立命名空间和 `requests.nvidia.com/gpu` 配额运行。原冷测集群的 GPU 作业排空后，用节点选择器停止该集群的设备插件，再用 `ValidatingAdmissionPolicy` 和 `Deny` 绑定拒绝普通容器或初始化容器请求 GPU。分别在两个集群读回节点的 `allocatable`，用服务端 dry-run 验证冷测集群能接 CPU 作业、会拒绝 GPU 作业。检查卡回收时，记录取消任务和下一任务各自的 Pod UID、容器退出码与实际 CUDA 设备 UUID。
+
 编排器读回所引用的类别，核对实际 Pod 的调度字段。worker 启动前验证冻结快照、handler、镜像摘要和资源向量。
 GPU worker 由冻结资源需求传入已分配的整卡数量。CDI 运行时将旧 NVIDIA 注入标记设为 `void` 时，worker 核对驱动和 CUDA 可见的完整 UUID 集合与声明数量。CPU worker 和输入初始化容器保留禁用 GPU 的设置。
 旧 attempt 的 v1 身份按原摘要核验。新镜像与 profile 的正式模型资格通过原预检和验收流程建立。

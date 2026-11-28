@@ -136,7 +136,7 @@ class NativePolicy:
         return self.client.call("visualize_epoch", predicted_raw_actions, images, save_path=str(save_path))
 
 
-def serve(path, identity, methods, *, ready, timeout_seconds=300):
+def serve(path, identity, methods, *, ready, timeout_seconds=300, accept_timeout_seconds=None):
     """Serve one evaluator, using only explicit methods supplied by trusted code.
 
     The private socket parent must already exist. Never unlink a prior socket:
@@ -150,7 +150,7 @@ def serve(path, identity, methods, *, ready, timeout_seconds=300):
         path.chmod(0o600)
         try:
             listener.listen(1)
-            listener.settimeout(timeout_seconds)
+            listener.settimeout(timeout_seconds if accept_timeout_seconds is None else accept_timeout_seconds)
             ready()
             connection, _ = listener.accept()
             with connection:
