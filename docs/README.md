@@ -17,6 +17,8 @@
 
 ## 工作站交付
 
+[单机最终部署方案](design/scheduling-deployment-audit.md#单机最终部署方案)列出节点、存储、权限和 27 种目标镜像。[实施计划](design/roadmap.md#单机部署实施计划)给出各阶段的依赖与现场验收方法。
+
 [第二轮上线验收](validation/workstation-launch-20261127.md)按固定候选区分已通过、待验证、阻塞和本版禁用；
 [首轮记录](validation/workstation-launch-20261126.md)保留原部署和历史回执。
 
