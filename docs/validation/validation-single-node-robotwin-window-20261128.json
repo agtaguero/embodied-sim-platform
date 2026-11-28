@@ -1,0 +1,858 @@
+{
+  "local_date": "2026-11-28",
+  "timezone": "Asia/Shanghai",
+  "timestamp_fields": "UTC",
+  "main_at_start": "111bb002a5be72900f3e9b43cebe38b6c11a6701",
+  "namespace": "sim-step3-paired",
+  "member": {
+    "project": "libero-demo",
+    "state": "approved",
+    "access_mode": "member",
+    "site_owner": false
+  },
+  "control_plane": {
+    "start": {
+      "utc": "2026-11-28T14:25:42.520615+00:00",
+      "control_ready": "ok",
+      "node_conditions": {
+        "MemoryPressure": "False",
+        "DiskPressure": "False",
+        "PIDPressure": "False",
+        "Ready": "True"
+      },
+      "node_restart_count": 2,
+      "node_started_at": "2026-11-28T13:19:22.58249567Z",
+      "oom": false,
+      "fatal_after_restart": 0,
+      "slow_compactions_seconds": [],
+      "disk_mounts": {
+        "/var/lib/kubelet": null,
+        "/var/lib/rancher/k3s": "/dev/sdc1 /mnt/data2"
+      },
+      "units": {
+        "simlab-launch-preview-origin": "active",
+        "simlab-launch-preview-oauth-link": "active",
+        "simlab-launch-preview-gateway-link": "active",
+        "sim-owner-invite-closed": "active"
+      },
+      "original_config": true,
+      "original_quota": true,
+      "original_images": true,
+      "entry": {
+        "public": {
+          "rc": 0,
+          "http": 302,
+          "tls": 0,
+          "redirect_host": "fragrant-forest-e3a4.cloudflareaccess.com"
+        },
+        "fallback": {
+          "rc": 0,
+          "http": 403,
+          "tls": 0,
+          "redirect_host": null
+        },
+        "origin": {
+          "rc": 0,
+          "http": 401,
+          "tls": 0,
+          "redirect_host": null
+        },
+        "oauth/ping": {
+          "rc": 0,
+          "http": 200,
+          "tls": 0,
+          "redirect_host": null
+        },
+        "oauth/ready": {
+          "rc": 0,
+          "http": 200,
+          "tls": 0,
+          "redirect_host": null
+        },
+        "oauth/oauth2/auth": {
+          "rc": 0,
+          "http": 401,
+          "tls": 0,
+          "redirect_host": null
+        }
+      }
+    },
+    "end": {
+      "utc": "2026-11-28T15:32:27.421749+00:00",
+      "control_ready": "ok",
+      "node_conditions": {
+        "MemoryPressure": "False",
+        "DiskPressure": "False",
+        "PIDPressure": "False",
+        "Ready": "True"
+      },
+      "node_restart_count": 2,
+      "node_started_at": "2026-11-28T13:19:22.58249567Z",
+      "oom": false,
+      "fatal_after_restart": 0,
+      "slow_compactions_seconds": [
+        2.363350631
+      ],
+      "disk_mounts": {
+        "/var/lib/kubelet": null,
+        "/var/lib/rancher/k3s": "/dev/sdc1 /mnt/data2"
+      },
+      "units": {
+        "simlab-launch-preview-origin": "active",
+        "simlab-launch-preview-oauth-link": "active",
+        "simlab-launch-preview-gateway-link": "active",
+        "sim-owner-invite-closed": "active"
+      },
+      "original_config": true,
+      "original_quota": true,
+      "original_images": true,
+      "entry": {
+        "public": {
+          "rc": 0,
+          "http": 302,
+          "tls": 0,
+          "redirect_host": "fragrant-forest-e3a4.cloudflareaccess.com"
+        },
+        "fallback": {
+          "rc": 0,
+          "http": 403,
+          "tls": 0,
+          "redirect_host": null
+        },
+        "origin": {
+          "rc": 0,
+          "http": 401,
+          "tls": 0,
+          "redirect_host": null
+        },
+        "oauth/ping": {
+          "rc": 0,
+          "http": 200,
+          "tls": 0,
+          "redirect_host": null
+        },
+        "oauth/ready": {
+          "rc": 0,
+          "http": 200,
+          "tls": 0,
+          "redirect_host": null
+        },
+        "oauth/oauth2/auth": {
+          "rc": 0,
+          "http": 401,
+          "tls": 0,
+          "redirect_host": null
+        }
+      }
+    },
+    "health_samples": 305,
+    "probe_error_samples": 0,
+    "first_sample_utc": "2026-11-28T14:27:20.011866+00:00",
+    "last_sample_utc": "2026-11-28T15:32:39.362263+00:00",
+    "unchanged_pod_uids_and_restart_counts": true,
+    "formal_pods": {
+      "launch-preview-business-postgres-0": [
+        "2283ab70-5d5c-457e-b72a-216604f93b88",
+        true,
+        3
+      ],
+      "launch-preview-objects-0": [
+        "666f0ecd-f08f-4bb8-89de-858028a76afc",
+        true,
+        2
+      ],
+      "sim-workbench-launch-preview-api-77f6f8f568-5djtp": [
+        "f5f7069b-6027-481a-8b71-0c8f6af882bd",
+        true,
+        4
+      ],
+      "sim-workbench-launch-preview-api-77f6f8f568-9xkg6": [
+        "ca224f35-be62-4352-ac7d-c8c6f55a4ca2",
+        true,
+        4
+      ],
+      "sim-workbench-launch-preview-orchestrator-5bbc747775-49lxd": [
+        "8d757318-19c3-45a9-82c0-d0d6c8d31d55",
+        true,
+        4
+      ],
+      "sim-workbench-launch-preview-orchestrator-5bbc747775-xq9mw": [
+        "5d34b4de-a53b-4754-a6fa-39e0d5094a00",
+        true,
+        4
+      ],
+      "sim-workbench-launch-preview-web-5898f67ff5-mnth8": [
+        "5d370123-3013-455c-88a8-ed462ba5db3a",
+        true,
+        3
+      ]
+    },
+    "admission": {
+      "sample_count": 33,
+      "first": {
+        "utc": "2026-11-28T14:22:04.502941+00:00",
+        "state": "ACTIVE",
+        "queues": [
+          [
+            "global",
+            true,
+            0
+          ],
+          [
+            "project",
+            true,
+            0
+          ]
+        ],
+        "tasks": 60,
+        "revisions": 152,
+        "ready_pods": 7
+      },
+      "mid": {
+        "utc": "2026-11-28T14:50:58.731730+00:00",
+        "state": "ACTIVE",
+        "queues": [
+          [
+            "global",
+            true,
+            0
+          ],
+          [
+            "project",
+            true,
+            0
+          ]
+        ],
+        "tasks": 60,
+        "revisions": 152,
+        "ready_pods": 7
+      },
+      "last": {
+        "utc": "2026-11-28T15:32:28.833116+00:00",
+        "state": "ACTIVE",
+        "queues": [
+          [
+            "global",
+            true,
+            0
+          ],
+          [
+            "project",
+            true,
+            0
+          ]
+        ],
+        "tasks": 60,
+        "revisions": 152,
+        "ready_pods": 7
+      },
+      "all_active_with_both_queues_open": true,
+      "observed_task_counts": [
+        60
+      ],
+      "observed_revision_counts": [
+        152
+      ]
+    }
+  },
+  "input_and_resources": {
+    "plan": {
+      "id": "pp-7ba941c447484b65a630b012eee4cb4e",
+      "selection": {
+        "protocol_id": "robotwin-serial-native.v4",
+        "expected_sha256": "c2a275def491f8238e9a95134312dab7c42009178881628b187658dd2412248c",
+        "configuration_ids": [
+          "adjust_bottle:easy"
+        ],
+        "overrides": {
+          "episodes": 1
+        }
+      }
+    },
+    "storage_devices": {
+      "utc": "2026-11-28T15:14:36.900667+00:00",
+      "node_filesystems": [
+        {
+          "path": "/var/lib/kubelet",
+          "source": "/dev/sdd2",
+          "free_kib": 2506449692
+        },
+        {
+          "path": "/var/lib/rancher/k3s",
+          "source": "/dev/sdc1",
+          "free_kib": 2973642636
+        }
+      ],
+      "data2_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+      "data2_device": "/dev/sdc1"
+    },
+    "model": {
+      "ref": "artifact://default/4107953a-a205-46a1-9217-c18dc406b721@1",
+      "sha256": "9103f874e0aa9a6d66d36e2c11d51bd74dee04e109097142c3bb7e91ed141c97"
+    },
+    "source": {
+      "ref": "artifact://default/e7f28246-2f71-4c8f-82d2-2eeda4d642cd@1",
+      "sha256": "5faa533cfd12ddaec383c069b5a6102994eae933456a46258be62b3e62a65b81",
+      "layout": "robotwin-native/serial-easy-v4",
+      "expanded_bytes": 5417001199,
+      "file_count": 9415
+    },
+    "pacing_mib_s": 64,
+    "workload": {
+      "cpu_slots": 8,
+      "memory_mib": 38912,
+      "ephemeral_storage_mib": 40960,
+      "gpu_memory_mib": 28672
+    },
+    "policy": {
+      "cpu_slots": 4,
+      "memory_mib": 24576,
+      "ephemeral_storage_mib": 6144,
+      "gpu_memory_mib": 20480
+    },
+    "adapter": "pi05-robotwin",
+    "transport_sha256": "2d7f120307e4607bd58c44c3a262d9962d2383d4966f072530a8b2da08a010bd",
+    "benchmark_image": "registry.sim-platform.internal:15445/workstation/step4-robotwin@sha256:7443db14e81f32db43c9dc39959f64fbcaef169d0e12cfc76545bdf06eb24f17",
+    "policy_image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+    "control_image": "registry.sim-platform.internal:15445/workstation/step4-control@sha256:fcce121c980a7640b8775e36e4ce0c8d7c8354299b00cb906763fabb55f2e611",
+    "first_failed_pod": "e31f8929-04d5-45fd-8d91-334c81ae4a61",
+    "cause": "The original policy container lacked its declared CDI GPU count. Both exited before evaluation."
+  },
+  "qualification": {
+    "attempt": {
+      "attempt_id": "attempt-8e194bc10d544254b518e9b9bde2ef6b",
+      "pod_uid": "11f8f41b-d1d9-46da-ad67-1aa2ec53d25e",
+      "run_id": "qualification-ee43f4a6459645a7",
+      "handler": "service.model_qualification",
+      "state": "succeeded",
+      "started_at": "2026-11-28 14:42:44.864532+00:00",
+      "finished_at": "2026-11-28 14:47:02.330671+00:00",
+      "cancelled_at": null,
+      "cleanup_at": "2026-11-28 14:47:04.879390+00:00",
+      "reclaimed": true,
+      "publications": 1,
+      "containers": {
+        "worker": {
+          "gpu_uuids": [
+            "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+          ],
+          "image": "registry.sim-platform.internal:15445/workstation/step4-robotwin@sha256:7443db14e81f32db43c9dc39959f64fbcaef169d0e12cfc76545bdf06eb24f17",
+          "ram_mib": 14336
+        },
+        "policy": {
+          "gpu_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+          "ram_mib": 24576
+        }
+      }
+    },
+    "model": {
+      "id": "ee43f4a6459645a7",
+      "status": "READY",
+      "validation_stage": "complete",
+      "algorithm": "pi05-libero",
+      "io_profile_id": "robotwin-aloha-agilex-joint.v1",
+      "manifest_sha256": "47698fe95d90381b665ad01fdcc2595ed13b0ae99863f478fc5a6a5cc8082534",
+      "identity_sha256": "5f3cf9622cea71690809bb16b0558dffa7890bf83f44a63d5944fb5b69b00b6b",
+      "error": null
+    },
+    "native": {
+      "utc": "2026-11-28T14:47:01.415655+00:00",
+      "uid": "11f8f41b-d1d9-46da-ad67-1aa2ec53d25e",
+      "task_id": "stack_blocks_two",
+      "difficulty": "easy",
+      "seed": 100000,
+      "real_native_observation": true,
+      "expert_valid": true,
+      "cleanup_complete": true,
+      "observation_sha256": "8cdf83169bf477ebac0a0cc4eb1eece04188508ea631f7082b81b6956e989be6"
+    },
+    "real_forward": {
+      "utc": "2026-11-28T14:47:01.698704+00:00",
+      "uid": "11f8f41b-d1d9-46da-ad67-1aa2ec53d25e",
+      "schema": "paired-robotwin-qualification.v1",
+      "model_id": "ee43f4a6459645a7",
+      "policy_image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+      "expert_seed": 100000,
+      "native_observation_sha256": "8cdf83169bf477ebac0a0cc4eb1eece04188508ea631f7082b81b6956e989be6",
+      "actions_sha256": "8207e4affd9ffda7f5dfca46503185d5da7d33233e22688b0e73d345ac37d0c8",
+      "shape": [
+        50,
+        14
+      ]
+    }
+  },
+  "completed": {
+    "attempt": {
+      "attempt_id": "attempt-1998d09cb15f40a28f70fb44587c43b7",
+      "pod_uid": "dec30f18-0f21-477b-914f-96fd30ce1286",
+      "run_id": "665b2c08b0db4477",
+      "handler": "service.native",
+      "state": "succeeded",
+      "started_at": "2026-11-28 14:57:44.363103+00:00",
+      "finished_at": "2026-11-28 15:01:57.425189+00:00",
+      "cancelled_at": null,
+      "cleanup_at": "2026-11-28 15:02:00.073442+00:00",
+      "reclaimed": true,
+      "publications": 1,
+      "containers": {
+        "worker": {
+          "gpu_uuids": [
+            "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+          ],
+          "image": "registry.sim-platform.internal:15445/workstation/step4-robotwin@sha256:7443db14e81f32db43c9dc39959f64fbcaef169d0e12cfc76545bdf06eb24f17",
+          "ram_mib": 14336
+        },
+        "policy": {
+          "gpu_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+          "ram_mib": 24576
+        }
+      }
+    },
+    "result": {
+      "utc": "2026-11-28T15:03:29.012Z",
+      "id": "rws-fc88bf240707487896770faa6786355d",
+      "run": "665b2c08b0db4477",
+      "stream_id": "rws-f58d30a9cd3b53cfe7149ef67dc75b8139497a4ca8ae3d3ba511109e8286957e",
+      "stream_status": "succeeded",
+      "run_status": "succeeded",
+      "phase": "finished",
+      "result_status": "completed",
+      "completed": 1,
+      "errors": 0,
+      "excluded": 0,
+      "metrics": {
+        "success": 1
+      },
+      "cases": [
+        {
+          "case_id": "case-e6160c286ee4bd31929c8e19d8305371f7eef524cb4a008b74a045aad542a9ae",
+          "seed": 100001,
+          "steps": 123,
+          "limit": 400,
+          "success": true,
+          "video_bytes": 148214,
+          "video_sha256": "bf2258d9aa38ed5182c3b0edbbfa8b3c3fe9a14546fe05075466b12ce4fd13a8"
+        }
+      ]
+    },
+    "native_evidence": {
+      "run": "665b2c08b0db4477",
+      "first_forward": {
+        "version_id": "6713c25e07e689e2ddb06cfb5697884c",
+        "sha256": "efc2d9188c03542cb7f1e589fe91a449fd7171dfa782be80d427e9fba792268b",
+        "shape": [
+          50,
+          14
+        ],
+        "state_order": [
+          "left_arm_0:6",
+          "left_gripper",
+          "right_arm_0:6",
+          "right_gripper"
+        ],
+        "joint_units": "radians",
+        "gripper_units": "native_normalized_open_fraction",
+        "image_shapes": {
+          "cam_high": [
+            240,
+            320,
+            3
+          ],
+          "cam_left_wrist": [
+            240,
+            320,
+            3
+          ],
+          "cam_right_wrist": [
+            240,
+            320,
+            3
+          ]
+        },
+        "real_model_forward": true,
+        "actions_sha256": "9ffb179391ec0a52f0087d8abfcbc36533dfd11eb058eaea81777bdf7e70d613"
+      },
+      "episode": {
+        "version_id": "6713c25e072dc902b784db1eead6f518",
+        "sha256": "fa30a48a74d9b205ffb12249870b52918cb61e786ffb74f82b4adddb668347dd",
+        "forwards": 3,
+        "successes": 1,
+        "next_seed": 100002,
+        "excluded_rollouts": 0,
+        "episodes": [
+          {
+            "seed": 100001,
+            "episode_index": 0,
+            "native_action_counter": 123,
+            "native_step_limit": 400,
+            "success": true
+          }
+        ]
+      },
+      "utc": "2026-11-28T15:03:15.058626+00:00"
+    },
+    "browser": {
+      "utc": "2026-11-28T15:03:41.642Z",
+      "id": "rws-fc88bf240707487896770faa6786355d",
+      "run": "665b2c08b0db4477",
+      "case_id": "case-e6160c286ee4bd31929c8e19d8305371f7eef524cb4a008b74a045aad542a9ae",
+      "sha256": "bf2258d9aa38ed5182c3b0edbbfa8b3c3fe9a14546fe05075466b12ce4fd13a8",
+      "bytes": 148214,
+      "ended": true,
+      "duration": 12.4,
+      "current_time": 12.4,
+      "width": 320,
+      "height": 240,
+      "decoded_frames": 124,
+      "dropped_frames": 0
+    },
+    "versioned_object_read": {
+      "run": "665b2c08b0db4477",
+      "attempt": "attempt-1998d09cb15f40a28f70fb44587c43b7",
+      "file": "native/episode0.mp4",
+      "version": "6713c25e089608d38313e83fbef5e74a",
+      "sha256": "bf2258d9aa38ed5182c3b0edbbfa8b3c3fe9a14546fe05075466b12ce4fd13a8",
+      "bytes": 148214,
+      "versioned_read": true,
+      "utc": "2026-11-28T15:04:27.665194+00:00"
+    },
+    "independent_decode": {
+      "codec_name": "h264",
+      "width": 320,
+      "height": 240,
+      "r_frame_rate": "10/1",
+      "duration": "12.400000",
+      "nb_read_frames": "124",
+      "full_decode": true
+    }
+  },
+  "cancelled": {
+    "attempt": {
+      "attempt_id": "attempt-d60558fc2cef4d969e84d2246f560bd9",
+      "pod_uid": "8c671ea0-483b-4200-93ab-8e2cf461b076",
+      "run_id": "61ab26cb909b46db",
+      "handler": "service.native",
+      "state": "cancelled",
+      "started_at": "2026-11-28 15:16:46.354523+00:00",
+      "finished_at": "2026-11-28 15:21:16.132848+00:00",
+      "cancelled_at": "2026-11-28 15:21:14.557742+00:00",
+      "cleanup_at": "2026-11-28 15:21:16.132822+00:00",
+      "reclaimed": true,
+      "publications": 0,
+      "containers": {
+        "worker": {
+          "gpu_uuids": [
+            "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+          ],
+          "image": "registry.sim-platform.internal:15445/workstation/step4-robotwin@sha256:7443db14e81f32db43c9dc39959f64fbcaef169d0e12cfc76545bdf06eb24f17",
+          "ram_mib": 14336
+        },
+        "policy": {
+          "gpu_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+          "ram_mib": 24576
+        }
+      }
+    },
+    "member_click": {
+      "utc": "2026-11-28T15:21:14.420Z",
+      "id": "rws-03cc7b4431eb43369e27a74730b848c5",
+      "run": "61ab26cb909b46db",
+      "attempt": "attempt-d60558fc2cef4d969e84d2246f560bd9",
+      "pod_uid": "8c671ea0-483b-4200-93ab-8e2cf461b076",
+      "confirmed_native_action": 6,
+      "native_limit": 400,
+      "shape": [
+        50,
+        14
+      ],
+      "http": 200
+    },
+    "release": {
+      "utc": "2026-11-28T15:21:17.377582+00:00",
+      "run": "61ab26cb909b46db",
+      "uid": "8c671ea0-483b-4200-93ab-8e2cf461b076",
+      "attempt": "attempt-d60558fc2cef4d969e84d2246f560bd9",
+      "active_attempt_pods": 0,
+      "quota_gpu_used": "0",
+      "state": "cancelled",
+      "reclaimed": true,
+      "published": 0,
+      "container_terminations": {},
+      "runtime_exits": {
+        "worker": {
+          "utc": "2026-11-28T15:21:15.019418+00:00",
+          "uid": "8c671ea0-483b-4200-93ab-8e2cf461b076",
+          "attempt": "attempt-d60558fc2cef4d969e84d2246f560bd9",
+          "name": "worker",
+          "container_id": "6ae4efe8afd73657e644b18b218fc8fb9e82d1c8500004c2b423ada89e73ae01",
+          "exit_code": 1
+        },
+        "policy": {
+          "utc": "2026-11-28T15:21:15.586577+00:00",
+          "uid": "8c671ea0-483b-4200-93ab-8e2cf461b076",
+          "attempt": "attempt-d60558fc2cef4d969e84d2246f560bd9",
+          "name": "policy",
+          "container_id": "86547bc8bf1ec8b358f524352786c0d729441c562243dd32e4b2e26b73f70ae9",
+          "exit_code": 143
+        }
+      }
+    }
+  },
+  "reuse": {
+    "member_retry": {
+      "utc": "2026-11-28T15:21:47.088Z",
+      "id": "rws-03cc7b4431eb43369e27a74730b848c5",
+      "previous_run": "61ab26cb909b46db",
+      "run": "4f4fa028fd7446f1",
+      "stream_id": "rws-ef8098f7cd5f01bad6133f413aea33a246d80b4e846d3fee405433d71b7e2132",
+      "http": 200
+    },
+    "attempt": {
+      "attempt_id": "attempt-31264b7dff4f41479ca8aa200975691a",
+      "pod_uid": "51f66693-c15c-4b44-b2fb-a5c8b95db5dc",
+      "run_id": "4f4fa028fd7446f1",
+      "handler": "service.native",
+      "state": "succeeded",
+      "started_at": "2026-11-28 15:26:34.748531+00:00",
+      "finished_at": "2026-11-28 15:31:09.907026+00:00",
+      "cancelled_at": null,
+      "cleanup_at": "2026-11-28 15:31:12.262466+00:00",
+      "reclaimed": true,
+      "publications": 1,
+      "containers": {
+        "worker": {
+          "gpu_uuids": [
+            "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+          ],
+          "image": "registry.sim-platform.internal:15445/workstation/step4-robotwin@sha256:7443db14e81f32db43c9dc39959f64fbcaef169d0e12cfc76545bdf06eb24f17",
+          "ram_mib": 14336
+        },
+        "policy": {
+          "gpu_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+          "ram_mib": 24576
+        }
+      }
+    },
+    "result": {
+      "utc": "2026-11-28T15:31:14.259Z",
+      "id": "rws-03cc7b4431eb43369e27a74730b848c5",
+      "run": "4f4fa028fd7446f1",
+      "stream_id": "rws-ef8098f7cd5f01bad6133f413aea33a246d80b4e846d3fee405433d71b7e2132",
+      "stream_status": "succeeded",
+      "run_status": "succeeded",
+      "phase": "finished",
+      "result_status": "completed",
+      "completed": 1,
+      "errors": 0,
+      "excluded": 0,
+      "metrics": {
+        "success": 1
+      },
+      "cases": [
+        {
+          "case_id": "case-e6160c286ee4bd31929c8e19d8305371f7eef524cb4a008b74a045aad542a9ae",
+          "seed": 100001,
+          "steps": 123,
+          "limit": 400,
+          "success": true,
+          "video_bytes": 148058,
+          "video_sha256": "d4d0c59c2d3ecdc820c4c1719941146d9fd1f1151a48b62441a9a1a180c8004d"
+        }
+      ]
+    },
+    "native_evidence": {
+      "run": "4f4fa028fd7446f1",
+      "first_forward": {
+        "version_id": "6713c0c602b14e9071ebedce8437c042",
+        "sha256": "e8681ebdfa7d99798d7772364f0f617661cdcdf6a9724a4d620dde310a0540d5",
+        "shape": [
+          50,
+          14
+        ],
+        "state_order": [
+          "left_arm_0:6",
+          "left_gripper",
+          "right_arm_0:6",
+          "right_gripper"
+        ],
+        "joint_units": "radians",
+        "gripper_units": "native_normalized_open_fraction",
+        "image_shapes": {
+          "cam_high": [
+            240,
+            320,
+            3
+          ],
+          "cam_left_wrist": [
+            240,
+            320,
+            3
+          ],
+          "cam_right_wrist": [
+            240,
+            320,
+            3
+          ]
+        },
+        "real_model_forward": true,
+        "actions_sha256": "e2ccf331f42368615d9bf18dd38a9d46a41b0058ee3f1ca5b2f8103de634a053"
+      },
+      "episode": {
+        "version_id": "6713c0c601d7d4b68a6cfc33f375b24e",
+        "sha256": "4bc2e98928e70ed7b9e8ae84ff7b78ccece9dbc49cbb1d9bfbd698c28d151e9a",
+        "forwards": 3,
+        "successes": 1,
+        "next_seed": 100002,
+        "excluded_rollouts": 0,
+        "episodes": [
+          {
+            "seed": 100001,
+            "episode_index": 0,
+            "native_action_counter": 123,
+            "native_step_limit": 400,
+            "success": true
+          }
+        ]
+      },
+      "utc": "2026-11-28T15:31:36.476767+00:00"
+    },
+    "browser": {
+      "utc": "2026-11-28T15:31:27.198Z",
+      "id": "rws-03cc7b4431eb43369e27a74730b848c5",
+      "run": "4f4fa028fd7446f1",
+      "case_id": "case-e6160c286ee4bd31929c8e19d8305371f7eef524cb4a008b74a045aad542a9ae",
+      "sha256": "d4d0c59c2d3ecdc820c4c1719941146d9fd1f1151a48b62441a9a1a180c8004d",
+      "bytes": 148058,
+      "ended": true,
+      "duration": 12.4,
+      "current_time": 12.4,
+      "width": 320,
+      "height": 240,
+      "decoded_frames": 124,
+      "dropped_frames": 0
+    },
+    "versioned_object_read": {
+      "run": "4f4fa028fd7446f1",
+      "attempt": "attempt-31264b7dff4f41479ca8aa200975691a",
+      "file": "native/episode0.mp4",
+      "version": "6713c0c6037c6142d02d3587743d8b58",
+      "sha256": "d4d0c59c2d3ecdc820c4c1719941146d9fd1f1151a48b62441a9a1a180c8004d",
+      "bytes": 148058,
+      "versioned_read": true,
+      "utc": "2026-11-28T15:31:47.367621+00:00"
+    },
+    "kubelet_reassignment": {
+      "utc": "2026-11-28T15:21:50.566911+00:00",
+      "per_container": {
+        "worker": [
+          "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+        ],
+        "policy": [
+          "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+        ]
+      },
+      "old_uid_absent": true
+    },
+    "same_two_whole_gpus": [
+      "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+    ]
+  },
+  "restored_trial": {
+    "utc": "2026-11-28T15:32:09.232019+00:00",
+    "original_profile_and_images": true,
+    "quota": {
+      "hard": {
+        "requests.cpu": "10",
+        "requests.ephemeral-storage": "48Gi",
+        "requests.memory": "36Gi",
+        "requests.nvidia.com/gpu": "1",
+        "requests.storage": "70Gi"
+      },
+      "used": {
+        "requests.cpu": "3200m",
+        "requests.ephemeral-storage": "8768Mi",
+        "requests.memory": "3680Mi",
+        "requests.nvidia.com/gpu": "0",
+        "requests.storage": "68Gi"
+      }
+    },
+    "services": {
+      "step3-api": [
+        1,
+        1
+      ],
+      "step3-db": [
+        1,
+        1
+      ],
+      "step3-objects": [
+        1,
+        1
+      ],
+      "step3-orchestrator": [
+        1,
+        1
+      ],
+      "step3-web": [
+        1,
+        1
+      ]
+    }
+  },
+  "software": {
+    "utc": "2026-11-28T15:15:13.660404+00:00",
+    "scope": "pytest tests -m \"not native and not gpu and not egl\" with dedicated PostgreSQL and versioned S3",
+    "base_commit": "12da48b2239171675ee8702cafd853e36f1db538",
+    "delta_sha256": "c974824e0b7449c2a29bd49a77d6a0a1649326ac0267a1250f369d6ac426b822",
+    "build_content_tag": "4ceb400dbb695b16",
+    "counts": {
+      "passed": 9742,
+      "skipped": 41,
+      "deselected": 25,
+      "warnings": 2
+    },
+    "elapsed_seconds": 1536.67,
+    "supplementary_locked_source_tests": 39,
+    "passed_after_supplementary": 9781,
+    "skipped_after_supplementary": 2,
+    "cgroup": {
+      "pytest_memory_max_gib": 4,
+      "pytest_cpu_quota": 2,
+      "s3_memory_max_gib": 1,
+      "s3_cpu_quota": 1
+    },
+    "remaining_skips": [
+      "Complete LIBERO metric test needs the dedicated native environment",
+      "Requires the project's Nginx runtime"
+    ]
+  },
+  "verified_feature_commit": "48801887a5d06cc84ea17b417a978543ceb6da3e",
+  "workspace_storage_gib": {
+    ".cache": 191.43,
+    ".local-data": 162.92,
+    ".runtimes": 221.16
+  },
+  "temporary_cleanup": {
+    "release-build": {
+      "files": 1319,
+      "bytes": 93559740
+    },
+    "regression/fixture-tmp": {
+      "files": 61,
+      "bytes": 24807
+    }
+  }
+}
