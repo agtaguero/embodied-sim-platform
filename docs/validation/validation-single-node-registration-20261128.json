@@ -1,0 +1,395 @@
+{
+  "date_local": "2026-11-28",
+  "timezone": "Asia/Shanghai",
+  "verified_code_commit": "18f4c75854c769800c91dc490c452d81913992ca",
+  "checked_at": "2026-11-28T08:47:06.485914+00:00",
+  "restored_identity_directory": {
+    "recovery_point": "sim-owner-invite-round2-c402-joint-20261127t072736z",
+    "database": "step2_directory",
+    "independent_authority": true,
+    "schema": 27,
+    "active_bound_accounts": 1,
+    "preserved_links": 1,
+    "site_owners": 1,
+    "verified_callback_matched": true
+  },
+  "private_site": {
+    "node": "k3d-sim-gpu-cold-1127-server-0",
+    "namespace": "sim-step1-assets",
+    "acceptance_database": "step2_acceptance",
+    "oidc": "Dex 2.46.1 / OAuth2 Proxy 7.15.6, TLS, PKCE S256",
+    "issuer_scope": "isolated test accounts",
+    "data2_mount_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+    "identity_pv": "pvc-91c5521c-3c85-4299-bbc2-7b6393537381",
+    "pvc_capacities": {
+      "step1-db": "2Gi",
+      "step1-objects": "3Gi",
+      "step2-db": "2Gi"
+    },
+    "ready_replicas": {
+      "step1-api": 1,
+      "step1-db": 1,
+      "step1-objects": 1,
+      "step1-orchestrator": 1,
+      "step1-web": 1,
+      "step2-db": 1,
+      "step2-dex": 1,
+      "step2-gateway": 1
+    },
+    "service_types": {
+      "step1-api": "ClusterIP",
+      "step1-db": "ClusterIP",
+      "step1-objects": "ClusterIP",
+      "step1-web": "ClusterIP",
+      "step2-db": "ClusterIP",
+      "step2-dex": "ClusterIP",
+      "step2-gateway": "ClusterIP"
+    },
+    "ingresses": 0,
+    "image_ids": {
+      "control": "localhost/sim-step2/control@sha256:62ed8514f9b24025b933f59b90c926fb3ea0382e874d6593f02c2af6cb05600c",
+      "web": "localhost/sim-step2/web@sha256:e2152ef9bb14d60446feae467ae89e35412ef98508a79f6f58360d7b8e8c26fa",
+      "proxy": "quay.io/oauth2-proxy/oauth2-proxy@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048",
+      "dex": "ghcr.io/dexidp/dex@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab"
+    }
+  },
+  "browser": {
+    "pending": 403,
+    "memberReview": 403,
+    "memberLink": true,
+    "files": [
+      {
+        "name": "stable_hope_objects/butter/butter.xml",
+        "bytes": 1053,
+        "sha256": "2d0d3ffd627243007e8bd8106140f9b5abbf6115a30a59c21405e8c26ffb8aa9"
+      },
+      {
+        "name": "stable_hope_objects/butter/visual/butter_vis.msh",
+        "bytes": 1554676,
+        "sha256": "88b3916e53c813c7e06c856d7e0563e636c07247d95982c2cd05abc0ebd0cc68"
+      },
+      {
+        "name": "stable_hope_objects/butter/texture_map.png",
+        "bytes": 3158511,
+        "sha256": "e344d473644d71b919484f6b93d52707ea4821fe05c14514d7cd6cc24f2486c2"
+      }
+    ],
+    "native": {
+      "state": "completed",
+      "id": "scene-inspection-d162a6897b03a6ac323a3b7d75f3d1fefa061e1064508c33392278d4fa1ee8a7",
+      "report": "ain-069714097303486fababfba33ec986d9"
+    },
+    "otherProject": 403,
+    "rejected": 403,
+    "revoked": 403,
+    "revokedAfterRestart": 403
+  },
+  "asset_bytes_read": 4714240,
+  "native_scene_report": {
+    "steps": 10,
+    "finite": true,
+    "engine": "mujoco",
+    "version": "3.16.0",
+    "status": "passed"
+  },
+  "cross_project_file": {
+    "membership": "lab-b",
+    "site_owner": false,
+    "known_file": "stable_hope_objects/butter/butter.xml",
+    "sha256": "2d0d3ffd627243007e8bd8106140f9b5abbf6115a30a59c21405e8c26ffb8aa9",
+    "authorized": 200,
+    "other_project_member": 403,
+    "registered_libero_tasks": 130
+  },
+  "gateway_rebuild": {
+    "pod_uids": {
+      "before": "28135d74-cf56-4762-a775-34ab4c914bd6",
+      "after": "f7ebc785-2df9-46ee-a024-5a5ef0e7847e"
+    },
+    "same_browser_sessions": {
+      "before": {
+        "approved": 200,
+        "revoked": 403,
+        "rejected": 403
+      },
+      "after": {
+        "approved": 200,
+        "revoked": 403,
+        "rejected": 403
+      },
+      "missing_run_cancel": 404,
+      "owner": true
+    }
+  },
+  "registration_events": [
+    {
+      "ord": 1,
+      "state": "pending",
+      "project_id": "lab-a",
+      "self_submission": true,
+      "owner_decision": false
+    },
+    {
+      "ord": 2,
+      "state": "approved",
+      "project_id": "lab-a",
+      "self_submission": false,
+      "owner_decision": true
+    },
+    {
+      "ord": 3,
+      "state": "pending",
+      "project_id": "lab-a",
+      "self_submission": true,
+      "owner_decision": false
+    },
+    {
+      "ord": 4,
+      "state": "rejected",
+      "project_id": "lab-a",
+      "self_submission": false,
+      "owner_decision": true
+    },
+    {
+      "ord": 5,
+      "state": "revoked",
+      "project_id": "lab-a",
+      "self_submission": false,
+      "owner_decision": true
+    },
+    {
+      "ord": 6,
+      "state": "pending",
+      "project_id": "lab-b",
+      "self_submission": true,
+      "owner_decision": false
+    },
+    {
+      "ord": 7,
+      "state": "approved",
+      "project_id": "lab-b",
+      "self_submission": false,
+      "owner_decision": true
+    },
+    {
+      "ord": 8,
+      "state": "revoked",
+      "project_id": "lab-b",
+      "self_submission": false,
+      "owner_decision": true
+    },
+    {
+      "ord": 9,
+      "state": "pending",
+      "project_id": "lab-a",
+      "self_submission": true,
+      "owner_decision": false
+    },
+    {
+      "ord": 10,
+      "state": "approved",
+      "project_id": "lab-a",
+      "self_submission": false,
+      "owner_decision": true
+    }
+  ],
+  "benchmark_task_preview": {
+    "site_owner": false,
+    "taskId": "9c21934e96bd2d97e728ced44544a379",
+    "totalRegistered": 130,
+    "submitStatus": 503,
+    "detail": "本站尚未配置可用的通用运行镜像（generic_run），运行未创建",
+    "business_rows_before": {
+      "runs": 0,
+      "keys": 0
+    },
+    "business_rows_after_final_check": {
+      "runs": 0,
+      "keys": 0
+    }
+  },
+  "formal_read_only_samples": [
+    {
+      "utc": "2026-11-28T08:23:47.265593+00:00",
+      "domain_state": "ACTIVE",
+      "queues": {
+        "global": {
+          "accepting": true,
+          "queued": 0
+        },
+        "project": {
+          "accepting": true,
+          "queued": 0
+        }
+      },
+      "tasks": 60,
+      "artifact_revisions": 152
+    },
+    {
+      "utc": "2026-11-28T08:51:34.225923+00:00",
+      "domain_state": "ACTIVE",
+      "queues": {
+        "global": {
+          "accepting": true,
+          "queued": 0
+        },
+        "project": {
+          "accepting": true,
+          "queued": 0
+        }
+      },
+      "tasks": 60,
+      "artifact_revisions": 152
+    },
+    {
+      "utc": "2026-11-28T09:04:25.380425+00:00",
+      "domain_state": "ACTIVE",
+      "queues": {
+        "global": {
+          "accepting": true,
+          "queued": 0
+        },
+        "project": {
+          "accepting": true,
+          "queued": 0
+        }
+      },
+      "tasks": 60,
+      "artifact_revisions": 152
+    }
+  ],
+  "formal_pods_with_same_uid": 7,
+  "cleanup": {
+    "retired_resources": [
+      "replicaset/step2-dex-596596c694",
+      "replicaset/step2-gateway-bd87c487c",
+      "secret/step2-issuer-settings",
+      "secret/step2-lab-tls",
+      "secret/step2-oidc-client",
+      "secret/step2-test-users",
+      "pod/step2-setup"
+    ],
+    "confirmed_absent": 7,
+    "removed_unbound_test_invitation": 1
+  },
+  "step3_preflight": {
+    "timestamp_utc": "2026-11-28T08:46:35.693711+00:00",
+    "model": {
+      "ref": "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@1",
+      "manifest_sha256": "423ee876c0f487e80fe17163ecbfd767c45f1f05ae6da47df0c396d7279a77e3",
+      "head_version_and_size_matches": 18,
+      "bytes": 12443354404,
+      "sample_bytes": 23493,
+      "sample_sha256": "303a4e354814928e1d29b75e310f2c1ac7e7e29b62f48395b631045ca1cffc73"
+    },
+    "physical_gpu": [
+      {
+        "name": "NVIDIA GeForce RTX 4090",
+        "total_mib": 24564,
+        "used_mib": 1189,
+        "util_percent": 0
+      },
+      {
+        "name": "NVIDIA GeForce RTX 4090",
+        "total_mib": 24564,
+        "used_mib": 21,
+        "util_percent": 0
+      }
+    ],
+    "host_memory_kib": {
+      "MemTotal": 65547912,
+      "MemAvailable": 49281452
+    },
+    "cold_node": {
+      "cpu": "10",
+      "memory": "4537942Ki",
+      "nvidia.com/gpu": "1"
+    },
+    "current_object_pvc_capacity": "3Gi",
+    "legacy_libero": {
+      "profile": "owner-libero-native",
+      "image": "registry.sim-platform.internal:15445/workstation/libero-native-pi05@sha256:55061187c42d15a69918fc9a48cc7185d911b19c8bce01c917a484a4bb22d750",
+      "resources": {
+        "cpu_slots": 6,
+        "ephemeral_storage_mib": 32768,
+        "gpu_memory_mib": 20480,
+        "memory_mib": 28672
+      }
+    },
+    "standalone_policy_openpi_in_docker": false,
+    "scheduler_checks": {
+      "utc": "2026-11-28T09:00:55.561541+00:00",
+      "cold_docker_limit_bytes": 36507222016,
+      "cold_kubernetes": {
+        "capacity": {
+          "cpu": "32",
+          "ephemeral-storage": "4030220222464",
+          "memory": "36507222Ki",
+          "nvidia.com/gpu": "1"
+        },
+        "allocatable": {
+          "cpu": "10",
+          "ephemeral-storage": "3828709208339",
+          "memory": "4537942Ki",
+          "nvidia.com/gpu": "1"
+        }
+      },
+      "formal_kubernetes": {
+        "capacity": {
+          "cpu": "32",
+          "ephemeral-storage": "4030220222464",
+          "memory": "65547912Ki",
+          "nvidia.com/gpu": "2"
+        },
+        "allocatable": {
+          "cpu": "32",
+          "ephemeral-storage": "3828709208339",
+          "memory": "65547912Ki",
+          "nvidia.com/gpu": "2"
+        }
+      },
+      "same_physical_gpu_count": 1,
+      "formal_visible_gpu_count": 2,
+      "cold_kubelet_reservations": {
+        "systemReserved": {
+          "cpu": "22",
+          "memory": "30Gi"
+        },
+        "evictionHard": {
+          "memory.available": "500Mi",
+          "nodefs.available": "5%"
+        },
+        "enforceNodeAllocatable": [
+          "pods"
+        ]
+      }
+    }
+  },
+  "pending": [
+    "所有者与第二个真人 OIDC 账号在隔离入口完成联合验收。",
+    "为已登记任务配置通用预览运行镜像并实测启动和运行中取消。",
+    "为运行中的异步场景物理检查补齐取消入口和现场回执。",
+    "同机隔离运行 LIBERO 与 π0.5 双容器，核对动作、原生结果、录像、取消与 GPU 回收。",
+    "正式切换前验证 data2 整盘失效后的任务签名密钥和站点证书恢复或重签。"
+  ],
+  "software_regression": {
+    "passed": 9738,
+    "skipped": 41,
+    "deselected": 25,
+    "warnings": 2,
+    "wall_seconds": 1043.98,
+    "selection": "not native and not gpu and not egl",
+    "services": [
+      "independent PostgreSQL 16",
+      "versioned S3"
+    ],
+    "executable_tree_identical_after_rebase": true,
+    "web_tests_passed": 32,
+    "browser_views_checked": 30,
+    "integration_focus": {
+      "passed": 155,
+      "skipped": 1,
+      "wall_seconds": 125.32
+    }
+  }
+}

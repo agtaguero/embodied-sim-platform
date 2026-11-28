@@ -50,7 +50,6 @@ reviewed-through: 8d181f4568192d15caf5dca3a43f950e869db099
 | R-214 | 次要 | 代码核对 | `local_platform/asset_inspection/jobs.py:41` `_compact` | 压缩回执的字段不含 `settings`；场景检查离开最近 10 条历史后，归档回执丢失 seed，界面显示“本次 seed：见原生采样报告”，而那份报告已被清除，无法知道记录的结果来自哪个 seed。 | `fa61836e..8d181f45` |
 | R-215 | 次要 | 推断 | `local_platform/benchmark_resources/service.py:54` `summary` | 启用已发布目录后，首次打开 Benchmark 导航会在一个请求里加载全部固定索引（每份最多 32 MiB）。`PublishedCatalogs.__init__` 只校验 ref 语法；Helm `benchmarkCatalogs` 中某个 ref 写错修订号或来自其他项目时，`store.resolve` 的异常在 `summary()` 中未被隔离，`GET /api/benchmark-resources` 返回 500，所有基准的资源页都不可用。 | `fa61836e..8d181f45` |
 | R-216 | 次要 | 代码核对 | `local_platform/scene_composition/api.py:26` `inspect` | 新增的异步场景预览（`Prefer: respond-async`）只有提交和进度查询，没有取消入口；排队或运行中的请求只能等完成、失败或排队期限到期，不符合 AGENTS.md 对新增执行入口“使用统一准入、取消、回收与发布合同”的要求。资产检查的异步入口同样没有取消。 | `fa61836e..8d181f45` |
-| R-217 | 次要 | 复现 | `tests/control_plane/test_published_benchmark_catalog.py:26`、`tests/control_plane/test_postgres_asset_workflows.py:339` | 本范围新增的测试从其他测试模块导入夹具（导入行只有 `# noqa: F401`），再作为同名参数使用，`ruff check` 报 9 处 F811；`./scripts/dev/static_checks.sh` 在 `8d181f45` 上以退出码 1 失败，之后任何提交按 AGENTS.md 运行静态检查都会被这些既有错误挡住。 | `fa61836e..8d181f45` |
 
 ## 评测比较与运行批次
 
