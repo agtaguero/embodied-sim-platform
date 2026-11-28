@@ -159,7 +159,7 @@ py=.venv/bin/python
 "$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" collect-garbage
 ```
 
-普通回收保留已校验的失败诊断。运维人员可用 `retire-diagnostic --project <项目> --attempt <编号>`
+控制器自失败完成起保留已校验且执行资源已回收的诊断七天，到期后按清单退役；已签发的读取票据到期并逐版本确认删除后退还配额。运维人员可用 `retire-diagnostic --project <项目> --attempt <编号>`
 只读列出一个已退出 Worker 的诊断文件、版本、字节数和清单摘要。需要保留的文件先按联合备份流程核验。
 对选定清单再次运行同一命令并传入 `--manifest-sha256 <摘要>`，系统停止为该诊断签发下载地址。
 原有票据到期后，`collect-garbage --upload-id <清单中的上传编号>` 逐版本确认删除并退还相应项目额度。

@@ -4,6 +4,18 @@ from local_platform.cluster_execution.models import AttemptConflict
 from .repository import MAX_TICKET_SECONDS, artifact_ref
 
 
+_VERIFIED_FAILURE = """FROM artifact_uploads u JOIN result_candidates c ON (c.artifact_upload_id,c.task_id,c.attempt_id)=
+                    (u.id,u.task_id,u.attempt_id)
+               JOIN artifact_manifests m ON m.digest=c.manifest_digest
+               JOIN task_attempts a ON (a.task_id,a.attempt_id)=(c.task_id,c.attempt_id)
+               JOIN remote_attempts r ON r.attempt_id=c.attempt_id
+               WHERE u.provenance_kind='ATTEMPT' AND a.reclaimed
+               AND r.state='failed' AND r.cleanup_complete=1 AND r.objects_cleaned=1 AND r.cancelled_at IS NULL
+               AND u.state IN ('SEALED','DISCARDED') AND c.outcome='failed' AND m.manifest->>'attempt_id'=c.attempt_id
+               AND m.manifest->>'pod_uid'=c.pod_uid AND NOT EXISTS(
+                   SELECT 1 FROM publications p WHERE p.artifact_upload_id=u.id)"""
+
+
 def discard_upload(store, upload, project, actor):
     with store._transaction():
         row = store._session(upload, project, actor, lock=True, writable=False)
@@ -22,16 +34,7 @@ def retire_diagnostic(store, project, attempt_id, *, expected_manifest=None):
     with store._transaction(read=expected_manifest is None):
         row = store.db.execute(
             """SELECT u.id,u.artifact_id,u.artifact_revision,u.state,u.declared_bytes,c.manifest_digest
-               FROM artifact_uploads u JOIN result_candidates c ON (c.artifact_upload_id,c.task_id,c.attempt_id)=
-                    (u.id,u.task_id,u.attempt_id)
-               JOIN artifact_manifests m ON m.digest=c.manifest_digest
-               JOIN task_attempts a ON (a.task_id,a.attempt_id)=(c.task_id,c.attempt_id)
-               JOIN remote_attempts r ON r.attempt_id=c.attempt_id
-               WHERE u.project_id=%s AND u.attempt_id=%s AND u.provenance_kind='ATTEMPT' AND a.reclaimed
-               AND r.state='failed' AND r.cleanup_complete=1 AND r.objects_cleaned=1 AND r.cancelled_at IS NULL
-               AND u.state IN ('SEALED','DISCARDED') AND c.outcome='failed' AND m.manifest->>'attempt_id'=c.attempt_id
-               AND m.manifest->>'pod_uid'=c.pod_uid AND NOT EXISTS(
-                   SELECT 1 FROM publications p WHERE p.artifact_upload_id=u.id)""" +
+               """ + _VERIFIED_FAILURE + " AND u.project_id=%s AND u.attempt_id=%s" +
             (" FOR UPDATE OF u" if expected_manifest is not None else ""), (project, attempt_id)
         ).fetchone()
         if row is None:
@@ -55,6 +58,22 @@ def retire_diagnostic(store, project, attempt_id, *, expected_manifest=None):
                 state = "DISCARDED"
         return {"project":project,"attempt_id":attempt_id,"upload_id":str(row["id"]),"ref":ref,"state":state,
                 "manifest_sha256":row["manifest_digest"],"bytes":row["declared_bytes"],"files":files}
+
+
+def expire_failure_diagnostics(store, *, limit=16):
+    """Retire reclaimed failures seven days after completion and finish their exact-version GC."""
+    with store._transaction(read=True):
+        due = store.db.execute(
+            "SELECT u.project_id,u.attempt_id,u.id,u.state,c.manifest_digest " + _VERIFIED_FAILURE + """
+            AND ((u.state='SEALED' AND r.finished_at <= clock_timestamp() - interval '7 days')
+              OR (u.state='DISCARDED' AND u.gc_checked_at IS NULL AND u.expires_at<=clock_timestamp()))
+            ORDER BY u.state,r.finished_at,u.id LIMIT %s""", (limit,)).fetchall()
+    for row in due:
+        if row["state"] == "SEALED":
+            retire_diagnostic(store, row["project_id"], row["attempt_id"], expected_manifest=row["manifest_digest"])
+        else:
+            collect_garbage(store, upload_id=row["id"])
+    return len(due)
 
 
 def collect_garbage(store, *, limit=16, upload_id=None):

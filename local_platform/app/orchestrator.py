@@ -187,6 +187,7 @@ class Orchestrator:
         domains = run_domain_controller(root, self.service) if selected_backend() == "postgresql" else nullcontext()
         self.watch = ObjectWatch(self.executor.client)
         self.watch.start()
+        self.service.start_diagnostic_retention()
         try:
             with domain_term(root, self.term), domains:
                 while not stop.is_set():
@@ -210,7 +211,7 @@ class Orchestrator:
         try:
             self.lease.close()
         finally:
-            self.executor.close()
+            self.service.close()
 
 
 def main():

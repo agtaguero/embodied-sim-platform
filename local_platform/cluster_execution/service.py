@@ -32,6 +32,9 @@ class ClusterService:
         self.interval = interval
         self.stop = threading.Event()
         self.thread = None
+        self.detaching = False
+        self.durable_dispatch = False
+        self.diagnostic_thread = None
         self.last_counter_reconcile = None
         self.inspection_services = ()
         self.retry_deadlines = {}
@@ -70,6 +73,22 @@ class ClusterService:
             self.durable_dispatch = True
         self.thread = threading.Thread(target=self._reconcile, name='cluster-reconciliation', daemon=True)
         self.thread.start()
+        self.start_diagnostic_retention()
+
+    def start_diagnostic_retention(self):
+        if getattr(self.executor, "artifacts", None) is not None and self.durable_dispatch:
+            self.diagnostic_thread = threading.Thread(target=self._retire_diagnostics,
+                name="cluster-failure-retention", daemon=True)
+            self.diagnostic_thread.start()
+
+    def _retire_diagnostics(self):
+        from .artifact_store.garbage import expire_failure_diagnostics
+        while not self.stop.is_set() and not self.detaching:
+            try:
+                expire_failure_diagnostics(self.executor.artifacts)
+            except Exception:
+                logging.getLogger(__name__).exception("Failed diagnostic retirement will resume on the next pass")
+            self.stop.wait(60)
 
     def _reconcile(self):
         while not self.stop.is_set():
@@ -177,6 +196,10 @@ class ClusterService:
             self.thread.join(timeout=30)
             if self.thread.is_alive():
                 raise RuntimeError('Cluster reconciliation is still active')
+        if self.diagnostic_thread is not None:
+            self.diagnostic_thread.join(timeout=30)
+            if self.diagnostic_thread.is_alive():
+                raise RuntimeError("Failed diagnostic retirement is still active")
         # Running Pods retain their attempt records. Restart resumes reconciliation;
         # controller shutdown does not convert remote work into a local interruption.
         self.executor.close()

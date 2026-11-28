@@ -345,7 +345,7 @@ def exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_
                 with handle.wait(timeout=2, allow_failure=True) as verified:
                     assert verified.json("episode.json") == {"answer": 42}
                 if retire:
-                    from local_platform.cluster_execution.artifact_store.garbage import collect_garbage, retire_diagnostic
+                    from local_platform.cluster_execution.artifact_store.garbage import collect_garbage, expire_failure_diagnostics, retire_diagnostic
                     from local_platform.execution_errors import AttemptConflict
                     with closing(PostgresAttemptStore(tmp_path / "maintenance",
                                  database=PostgresAttemptDatabase(credential, None))) as maintenance:
@@ -363,6 +363,11 @@ def exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_
                         assert ticket.status_code == 307
                         quota_sql = "SELECT charged_bytes FROM project_object_quotas WHERE project_id='default'"
                         charged = maintenance.db.execute(quota_sql).fetchone()[0]
+                        assert expire_failure_diagnostics(store) == 0
+                        with maintenance.unit_of_work():
+                            maintenance.db.execute("UPDATE remote_attempts SET finished_at=clock_timestamp()-interval '8 days' "
+                                                   "WHERE attempt_id=%s", (aid,))
+                        assert expire_failure_diagnostics(store) == 1
                         for _ in range(2):
                             assert retire_diagnostic(store,"default",aid,expected_manifest=preview["manifest_sha256"])["state"] == "DISCARDED"
                         assert first.get(route).status_code == 404
@@ -372,7 +377,7 @@ def exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_
                         with maintenance.unit_of_work():
                             maintenance.db.execute("UPDATE artifact_uploads SET expires_at=clock_timestamp() WHERE id=%s",
                                                    (preview["upload_id"],))
-                        assert collect_garbage(store,upload_id=preview["upload_id"])["versions_removed"] == len(preview["files"])
+                        assert expire_failure_diagnostics(store) == 1
                         assert maintenance.db.execute(quota_sql).fetchone()[0] == charged-preview["bytes"]
                         assert collect_garbage(store,upload_id=preview["upload_id"])["versions_removed"] == 0
                         assert store.resolve("default",model["ref"])["sha256"] == model["sha256"]
