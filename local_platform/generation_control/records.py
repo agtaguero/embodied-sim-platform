@@ -38,14 +38,13 @@ class GenerationRecords:
     def import_key(self, key_hash):
         """Serialize retries of one synchronous upload across local or PostgreSQL writers."""
         if self.database is not None:
-            from local_platform.persistence.postgres import connect
-            with connect(self.database.credential) as db, db.transaction():
-                db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,918))", (key_hash,))
-                yield
+            with self.database.sessions.keyed(key_hash, 918) as check:
+                yield check
         else:
-            with (self.root / "keys" / (key_hash + ".lock")).open("ab") as lock:
+            # A fixed set of stripes avoids unlink/recreate races between waiters.
+            with (self.root / "keys" / (".import-" + key_hash[:2] + ".lock")).open("ab") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
-                yield
+                yield None
 
     def exists(self, path):
         if self.database is None:

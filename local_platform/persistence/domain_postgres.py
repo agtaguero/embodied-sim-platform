@@ -9,7 +9,7 @@ from psycopg.pq import TransactionStatus
 
 from .domain import DOMAIN_FILES
 from .controller_lease import check_write
-from .postgres import connect, require_schema
+from .postgres import Sessions, connect, require_schema
 
 
 class DomainRow:
@@ -49,6 +49,7 @@ class DomainConnection:
         self.credential = credential
         self.readonly = readonly
         self.connection = connect(credential, row_factory=domain_rows, controller_term=controller_term)
+        self.sessions = Sessions(credential, term=controller_term)
         self._contexts = []
         try:
             require_schema(self.connection)
@@ -157,4 +158,5 @@ class DomainConnection:
         self.connection.rollback()
 
     def close(self):
+        self.sessions.close()
         self.connection.close()

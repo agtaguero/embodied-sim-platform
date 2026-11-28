@@ -502,11 +502,13 @@ class Manager:
         if key is not None and not 1 <= len(key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
         request = spec.model_dump()
-        with self.store.submission_lock("run", key):
+        with self.store.submission_lock("run", key) as check:
             existing = self.store.idempotent_run(key, request, submission_origin=submission_origin)
             if existing is not None:
                 return existing
             binding = self.prepare(spec)
+            if check:
+                check()
             run, created = self.store.create(request, self.config(), key, binding, submission_origin=submission_origin)
             if created:
                 self.store.log(run["id"], "运行已入队，配置及随机种子已冻结。")

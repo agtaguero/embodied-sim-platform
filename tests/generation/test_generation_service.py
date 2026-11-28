@@ -755,3 +755,35 @@ def test_sync_import_replays_after_publication_and_across_concurrent_requests(se
     assert {r.json()["id"] for r in responses} == ids
     assert client.post("/api/datasets/import", content=archive + b"changed", headers=headers).status_code == 409
     assert len(service.list_datasets()["items"]) == 2
+
+
+def test_cluster_sync_import_retries_fresh_work_for_the_same_logical_dataset(setup, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from local_platform.cluster_execution.runner import RemoteWorkerRunner
+
+    service, _, _ = setup
+    profile = SimpleNamespace(handlers=())
+    cluster = SimpleNamespace(executor=SimpleNamespace(configuration=SimpleNamespace(artifact_backend="s3")),
+                              profile_for=lambda *args, **kwargs: profile)
+    monkeypatch.setattr(service.manager, "cluster_execution", cluster, raising=False)
+    calls = []
+    archive = tmp_path / "input.zip"
+    def run(_runner, scope, attempt, handler, invocation, **kwargs):
+        logical = invocation["request"]["import_id"]
+        calls.append((scope, attempt, logical, kwargs["inputs"]["archive.zip"].read_bytes()))
+        if len(calls) == 1:
+            raise RuntimeError("worker temporarily unavailable")
+        return SimpleNamespace(handle=SimpleNamespace(cleanup_inputs=lambda: None), close=lambda: None)
+    monkeypatch.setattr(RemoteWorkerRunner, "run", run)
+    monkeypatch.setattr(service, "publish_import", lambda *_: {"id":service._import_dataset_id(calls[-1][2])})
+    archive.write_bytes(b"initial")
+    with pytest.raises(RuntimeError, match="temporarily unavailable"):
+        service.import_archive(archive, "retry")
+    archive.write_bytes(b"corrected")
+    assert service.import_archive(archive, "retry")["id"] == service._import_dataset_id(calls[0][2])
+    assert calls[0][2] == calls[1][2] and calls[0][1] != calls[1][1]
+    assert [c[3] for c in calls] == [b"initial", b"corrected"]
+    for number in range(512):
+        with service.records.import_key(format(number, "064x")):
+            pass
+    assert len(list((service.root / "keys").glob("*.lock"))) <= 256

@@ -195,22 +195,30 @@ class Store:
             gate = self._submission_locks.setdefault((kind, key), threading.Lock())
         with gate:
             if getattr(self.db, "dialect", None) == "postgresql":
-                from local_platform.persistence.postgres import connect
-                # Closing this dedicated session releases the lock, including on failure.
-                with connect(self.db.credential) as db:
-                    db.execute("SELECT pg_advisory_lock(hashtextextended(%s,917))", (kind + ":" + key,))
-                    yield
+                with self.db.sessions.keyed(kind + ":" + key, 917) as check:
+                    yield check
             else:
                 yield
 
     @contextmanager
     def write_transaction(self):
-        with self.lock, self.db:
-            # PostgreSQL acquires the domain writer lock on entry. SQLite needs
-            # an explicit reservation before the first read of a keyed request or run.
-            if not self.db.in_transaction:
-                self.db.execute("BEGIN IMMEDIATE")
-            yield
+        with self.lock:
+            if getattr(self.db, "dialect", None) == "postgresql":
+                with self.db:
+                    yield
+            elif self.db.in_transaction:
+                self.db.execute("SAVEPOINT run_write")
+                try:
+                    yield
+                except BaseException:
+                    self.db.execute("ROLLBACK TO run_write")
+                    raise
+                finally:
+                    self.db.execute("RELEASE run_write")
+            else:
+                with self.db:
+                    self.db.execute("BEGIN IMMEDIATE")
+                    yield
 
     def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None, *,
                submission_origin="run") -> tuple[dict, bool]:

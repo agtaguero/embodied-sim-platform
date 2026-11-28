@@ -77,9 +77,51 @@ def test_postgres_batch_routes_preserve_frozen_order_and_replay(stores):
         location = "/api/batches/" + batch["id"]
         assert client.post("/api/batches", json=body, headers=headers).json()["id"] == batch["id"]
         assert manager.queue.qsize() == len(ids)
-        store.update(batch["run_ids"][0], status="succeeded", result={"episodes": [{"success": True}]})
+        message = "subprocess\x00output and literal \\u0000 \\N \\B"
+        store.update(batch["run_ids"][0], status="succeeded", error=message,
+                     result={"episodes": [{"success": True, "note": message}]})
         view = client.get(location).json()
+        assert view["runs"][0]["error"] == message
         assert [run["task_id"] for run in view["runs"]] == ids
         assert all("result" not in run and "execution_binding" not in run for run in view["runs"])
         assert client.get("/api/batches").json()["items"] == [view]
         assert client.post(location + "/cancel").json()["cancelled_tasks"] == len(ids) - 1
+
+
+def test_sqlite_run_creation_obeys_enclosing_rollback(tmp_path):
+    store = Store(tmp_path)
+    try:
+        with pytest.raises(RuntimeError), store.write_transaction():
+            run, _ = store.create({}, {}, "rolled-back")
+            assert store.get(run["id"])["id"] == run["id"]
+            raise RuntimeError("discard outer unit of work")
+        assert store.db.execute("SELECT count(*) FROM runs").fetchone()[0] == 0
+        with store.write_transaction():
+            kept, _ = store.create({}, {}, "kept")
+            with pytest.raises(ValueError), store.write_transaction():
+                store.create({}, {}, "inner-failure")
+                raise ValueError("discard inner unit of work")
+        assert store.db.execute("SELECT id FROM runs").fetchall()[0][0] == kept["id"]
+        assert store.db.execute("SELECT count(*) FROM runs").fetchone()[0] == 1
+    finally:
+        store.db.close()
+
+
+def test_keyed_session_is_idle_outside_transactions_reused_and_fenced(stores):
+    from fastapi import HTTPException
+
+    store, _, credential = stores
+    sessions = store.db.sessions
+    with sessions.borrow() as db:
+        pid = db.info.backend_pid
+    for _ in range(2):
+        with sessions.keyed("stable", 918) as check, connect(credential) as observer:
+            assert observer.execute("SELECT state,xact_start FROM pg_stat_activity WHERE pid=%s", (pid,)).fetchone() == ("idle", None)
+            check()
+    with pytest.raises(HTTPException) as lost:
+        with sessions.keyed("stable", 918) as check, connect(credential) as observer:
+            assert observer.execute("SELECT pg_terminate_backend(%s, 2000)", (pid,)).fetchone()[0]
+            check()
+    assert lost.value.status_code == 503
+    with sessions.keyed("stable", 918) as check:
+        check()

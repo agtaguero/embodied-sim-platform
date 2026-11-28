@@ -1430,7 +1430,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         key_hash = hashlib.sha256(("sync-import:" + key).encode()).hexdigest()
         import_id = "import-" + key_hash
         dataset_id = self._import_dataset_id(import_id)
-        with self.records.import_key(key_hash):
+        with self.records.import_key(key_hash) as check:
             receipt = self._idempotent("dataset-import", key, checksum)
             if "id" in receipt:
                 return self.dataset_view(receipt["id"])
@@ -1440,12 +1440,14 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             except HTTPException as exc:
                 if exc.status_code != 404:
                     raise
-                result = self._run_import(archive, import_id)
+                result = self._run_import(archive, import_id, check)
             else:
                 if manifest.get("source_archive_sha256") != checksum:
                     raise HTTPException(409, "同一导入幂等键已用于另一份 ZIP")
                 binding = self._dataset_binding(manifest) or self._link_dataset(manifest)
                 result = {**manifest, **binding}
+            if check:
+                check()
             self.records.write(receipt["path"], {"request_sha256": receipt["request_sha256"], "id": result["id"]})
             return result
 
@@ -1453,14 +1455,16 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
     def _import_dataset_id(import_id):
         return "dataset-" + hashlib.sha256(import_id.encode()).hexdigest()[:32]
 
-    def _run_import(self, archive, import_id):
+    def _run_import(self, archive, import_id, check=None):
         """Validate untrusted ZIP/NPZ in a separate bounded CPU process."""
         if getattr(self.manager, "cluster_execution", None) is not None:
             from local_platform.cluster_execution.runner import RemoteWorkerRunner
             profile, handler, invocation = self.import_worker_request(import_id, include_preview=False)
-            result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_import", import_id,
+            result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_import", identifier("import"),
                 handler, invocation, inputs={"archive.zip": Path(archive)}, profile=profile, cancelled=self.stop.is_set)
             try:
+                if check:
+                    check()
                 return self.publish_import(result, file_digest(archive))
             finally:
                 try:
@@ -1471,9 +1475,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         if lease is None:
             raise HTTPException(503, "导入已取消或执行资源池正在停止接单")
         with lease:
-            return self._import_archive(archive, import_id, lease)
+            return self._import_archive(archive, import_id, lease, check)
 
-    def _import_archive(self, archive, import_id, lease):
+    def _import_archive(self, archive, import_id, lease, check=None):
         staging = self.root / "imports" / identifier("import")
         staging.parent.mkdir(exist_ok=True)
         environment = allowed_environment()
@@ -1515,6 +1519,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                         "quality_origin": "imported_claim_structurally_validated", "format_verified": True,
                         "native_success_verified": False, "source_archive_sha256": archive_sha256}
             with self.lock:
+                if check:
+                    check()
                 lease.assert_current()
                 families = self._merge_families(families)
                 aliases = self._merge_aliases(aliases)

@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from hashlib import sha256
 import os
 from pathlib import Path
+from threading import Lock
 
 MIGRATIONS = Path(__file__).with_name("migrations")
 IDENTITY_MIGRATIONS = Path(__file__).with_name("identity_migrations")
@@ -32,7 +33,68 @@ def credential_path():
     return Path(path) if path else None
 
 
-def connect(credential, *, controller_term=None, **options):
+class Sessions:
+    """Reuse idle autocommit connections within one database/application lifetime."""
+
+    def __init__(self, credential, *, term=None):
+        self.credential, self.term = credential, term
+        self._lock, self._idle, self._closed = Lock(), [], False
+        owner = _application_connections.get()
+        if owner is not None:
+            owner[0].callback(self.close)
+
+    @contextmanager
+    def borrow(self):
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Database sessions are closed")
+            db = self._idle.pop() if self._idle else None
+        if db is None or db.closed:
+            db = connect(self.credential, controller_term=self.term, managed=False)
+        try:
+            yield db
+        except BaseException:
+            db.close()
+            raise
+        finally:
+            with self._lock:
+                if self._closed or db.closed or len(self._idle) >= 4:
+                    db.close()
+                else:
+                    self._idle.append(db)
+
+    @contextmanager
+    def keyed(self, key, namespace):
+        from psycopg import OperationalError
+        from fastapi import HTTPException
+
+        try:
+            with self.borrow() as db:
+                db.execute("SELECT pg_advisory_lock(hashtextextended(%s,%s))", (key, namespace))
+
+                def check():
+                    db.execute("SELECT 1")
+
+                try:
+                    yield check
+                finally:
+                    if not db.closed:
+                        try:
+                            db.execute("SELECT pg_advisory_unlock(hashtextextended(%s,%s))", (key, namespace))
+                        except OperationalError:
+                            db.close()
+        except OperationalError as exc:
+            raise HTTPException(503, "提交锁连接中断，请使用原幂等键重试", headers={"Retry-After": "2"}) from exc
+
+    def close(self):
+        with self._lock:
+            self._closed = True
+            for db in self._idle:
+                db.close()
+            self._idle.clear()
+
+
+def connect(credential, *, controller_term=None, managed=True, **options):
     import psycopg
     from .controller_lease import term_for
 
@@ -47,7 +109,7 @@ def connect(credential, *, controller_term=None, **options):
         if term is not None:
             term.bind(connection)
         owner = _application_connections.get()
-        if owner is not None:
+        if managed and owner is not None:
             stack, sessions = owner
             stack.callback(connection.close)
             sessions.append(connection)

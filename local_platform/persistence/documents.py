@@ -6,7 +6,7 @@ from contextlib import closing, contextmanager
 from hashlib import sha256
 import threading
 
-from .postgres import connect, require_schema
+from .postgres import Sessions, connect, require_schema
 from .controller_lease import check_write
 
 
@@ -14,6 +14,7 @@ class PostgresDocuments:
     def __init__(self, credential):
         self.credential = credential
         self.db = connect(credential)
+        self.sessions = Sessions(credential, term=getattr(self.db, "controller_term", None))
         self.lock = threading.RLock()
         try:
             require_schema(self.db)
@@ -98,5 +99,6 @@ class PostgresDocuments:
         return tuple(row) if row else None
 
     def close(self):
+        self.sessions.close()
         with self.lock:
             self.db.close()

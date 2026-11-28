@@ -28,8 +28,8 @@ def install_routes(app, manager):
             projection = """json_remove(r.payload, '$.result', '$.execution_binding',
                            '$._runtime_config', '$._command_prefix', '$._expected_versions', '$._policy_epoch')"""
             if getattr(store.db, "dialect", None) == "postgresql":
-                projection = """(r.payload::jsonb - ARRAY['result','execution_binding','_runtime_config',
-                                '_command_prefix','_expected_versions','_policy_epoch'])::text"""
+                projection = """run_json_text(run_projection(r.payload) - ARRAY['result','execution_binding','_runtime_config',
+                                '_command_prefix','_expected_versions','_policy_epoch'])"""
             rows = store.db.execute(f"""
                 SELECT {projection} AS public_payload,
                        CASE WHEN r.status = 'succeeded'
@@ -75,10 +75,10 @@ def install_routes(app, manager):
     def create_batch(spec: BatchCreate, idempotency_key: str | None = Header(default=None)):
         if idempotency_key is not None and not 1 <= len(idempotency_key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
-        with store.submission_lock("batch", idempotency_key):
-            return submit_batch(spec, idempotency_key)
+        with store.submission_lock("batch", idempotency_key) as check:
+            return submit_batch(spec, idempotency_key, check)
 
-    def submit_batch(spec, idempotency_key):
+    def submit_batch(spec, idempotency_key, check):
         request_sha = hashlib.sha256(json.dumps(spec.model_dump(), sort_keys=True).encode()).hexdigest()
         if idempotency_key:
             with store.lock:
@@ -122,6 +122,8 @@ def install_routes(app, manager):
         # observed or executed unless the entire frozen batch is committed.
         payloads = [encode(run) for run in new_runs]
         with store.write_transaction():
+            if check:
+                check()
             if idempotency_key:
                 previous = store.db.execute("SELECT id,request_sha256 FROM benchmark_batches WHERE idempotency_key=?", (idempotency_key,)).fetchone()
                 if previous:
