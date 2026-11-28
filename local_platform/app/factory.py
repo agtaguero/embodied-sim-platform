@@ -214,7 +214,7 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     report_cache = None
     if getattr(manager.store.db, "dialect", None) == "postgresql":
         from local_platform.evaluation.comparison.shared_reports import SharedReportCache
-        report_cache = SharedReportCache(manager.store.db.credential)
+        report_cache = SharedReportCache(manager.store.db.sessions)
     evaluation_comparison = ComparisonReportStore(EvaluationComparisonService(manager.store, manager),
                                                  manager.directory / "comparison-reports", shared=report_cache)
 

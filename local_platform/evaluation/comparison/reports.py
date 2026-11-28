@@ -9,7 +9,7 @@ data roundtrips unambiguously, including int/float and negative zero.
 from __future__ import annotations
 
 from collections import OrderedDict
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import errno
@@ -23,6 +23,7 @@ import shutil
 import sqlite3
 import stat
 import tempfile
+from threading import Lock
 import time
 
 from fastapi import HTTPException
@@ -36,6 +37,7 @@ _HASH = re.compile(r"[0-9a-f]{64}\Z")
 _ENCODER = json.JSONEncoder(sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 _CHUNK = 1024 * 1024
 _META_LIMIT = 16 * 1024 * 1024
+_OFFLINE_READ_SECONDS = 30
 
 
 @dataclass(frozen=True)
@@ -180,6 +182,8 @@ class ComparisonReportStore:
             if self.directory.is_symlink() or not self.directory.is_dir():
                 raise ValueError("报告副本缓存目录无效")
         self._verified = OrderedDict()
+        self._confirmed = OrderedDict()
+        self._cache_lock = Lock()
 
     @contextmanager
     def _create_lock(self):
@@ -199,19 +203,24 @@ class ComparisonReportStore:
             os.close(fd)
 
     @contextmanager
-    def _publication_lock(self, *, exclusive=False):
+    def _publication_lock(self, *, exclusive=False, name=".publish.lock", blocking=True):
         # SQLite reopens its filename even when given /proc/self/fd. Keep the
         # directory alive until a page has finished; export only holds this lock
         # while opening/duplicating its FD, never for the download itself.
         try:
-            fd = os.open(self.directory / ".publish.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            fd = os.open(self.directory / name, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         except OSError as exc:
             raise HTTPException(409, "报告发布锁不可用") from exc
         try:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
                 raise HTTPException(409, "报告发布锁无效")
-            fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
-            yield
+            mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+            try:
+                fcntl.flock(fd, mode if blocking else mode | fcntl.LOCK_NB)
+            except BlockingIOError:
+                yield False
+                return
+            yield True
         finally:
             os.close(fd)
 
@@ -232,37 +241,61 @@ class ComparisonReportStore:
         if not self._owned_directory(path, allow_empty=path.name.startswith((".staging-", ".fetch-"))):
             return False
         shutil.rmtree(path)
-        self._verified.pop(path.name, None)
+        if path.parent == self.directory:
+            with self._cache_lock:
+                self._verified.pop(path.name, None)
+                self._confirmed.pop(path.name, None)
         return True
 
-    def _entries(self, *, clean_staging=True):
+    def _entries(self, *, clean_staging=True, legacy=False):
         entries = []
-        for path in self.directory.iterdir():
+        for path in (self.legacy_directory if legacy else self.directory).iterdir():
             if path.is_symlink():
                 continue
-            if (self.shared is not None and re.fullmatch(r"\.fetch-[a-z0-9_]{8}", path.name)
+            if not legacy and (self.shared is not None and re.fullmatch(r"\.fetch-[a-z0-9_]{8}", path.name)
                     or clean_staging and re.fullmatch(r"\.staging-[a-z0-9_]{8}", path.name)):
                 self._remove(path)
             elif _ID.fullmatch(path.name) and self._owned_directory(path):
                 try:
-                    with self._open_unlocked(path.name) as (meta, _, __):
+                    with self._open_unlocked(path.name, path=path, metadata_only=self.shared is not None) as (meta, _, __):
                         entries.append((meta["created_timestamp"], path, meta["storage_bytes"]))
                 except HTTPException:
-                    self._remove(path)
+                    self._evict(path)
         return sorted(entries)
 
-    def _make_room(self, entries, size):
-        while entries and (len(entries) >= self.limits.max_reports
-                or sum(entry[2] for entry in entries) + size > self.limits.max_cache_bytes):
-            _, path, __ = entries.pop(0)
-            if not self._remove(path):
-                raise HTTPException(409, "报告目录出现未知内容，未执行淘汰")
+    def _evict(self, path):
+        # A legacy reader may still be fetching its indexed objects. Readers of
+        # other reports must neither remove that directory nor wait for its I/O.
+        if self.shared is not None and path.parent == self.legacy_directory:
+            with self._publication_lock(exclusive=True, name=".legacy-" + path.name[4] + ".lock", blocking=False) as locked:
+                if not locked:
+                    return False
+                removed = self._remove(path)
+        else:
+            removed = self._remove(path)
+        if not removed and path.exists():
+            raise HTTPException(409, "报告目录出现未知内容，未执行淘汰")
+        return True
+
+    def _make_room(self, entries, size, additional_reports=1):
+        count = len(entries) + additional_reports
+        total = sum(entry[2] for entry in entries) + size
+        for _, path, cost in entries:
+            if count <= self.limits.max_reports and total <= self.limits.max_cache_bytes:
+                return
+            if self._evict(path):
+                count -= 1
+                total -= cost
+        if count > self.limits.max_reports or total > self.limits.max_cache_bytes:
+            raise HTTPException(503, "正在恢复历史报告，缓存空间暂不可用", headers={"Retry-After": "2"})
 
     def create(self, execution_ids):
         """Consume exactly one core snapshot and atomically publish its files."""
         with self._create_lock():
             with self._publication_lock(exclusive=True):
                 entries = self._entries()
+                if self.shared is not None:
+                    self._make_room(sorted(entries + self._entries(legacy=True)), 0, additional_reports=0)
             staging = Path(tempfile.mkdtemp(prefix=".staging-", dir=self.directory))
             try:
                 return self._create(execution_ids, staging, entries)
@@ -436,44 +469,99 @@ class ComparisonReportStore:
     def _open(self, report_id):
         if not isinstance(report_id, str) or not _ID.fullmatch(report_id):
             raise HTTPException(422, "报告 ID 无效")
-        if self.shared is not None:
-            expected = self.shared.identity(report_id)
-            destination = self.directory / report_id
-            with self._publication_lock():
-                if (expected and self._verified.get(report_id, (None,))[0] == expected
-                        and destination.is_dir()):
-                    with self._open_unlocked(report_id, expected=expected) as opened:
-                        yield opened
-                    return
-            with self._publication_lock(exclusive=True):
-                self._restore_shared(report_id, destination)
-                with self._open_unlocked(report_id) as opened:
-                    yield opened
-            return
-        with self._publication_lock():
-            with self._open_unlocked(report_id) as opened:
+        if self.shared is None:
+            with self._publication_lock(), self._open_unlocked(report_id) as opened:
                 yield opened
-
-    def _restore_shared(self, report_id, destination):
-        expected = self.shared.identity(report_id)
+            return
+        from .shared_reports import SharedReportUnavailable
+        offline = False
+        try:
+            expected = self.shared.identity(report_id)
+            confirmed_at = time.monotonic()
+        except SharedReportUnavailable:
+            last = self._confirmed.get(report_id)
+            if last is None or time.monotonic() - last[1] >= _OFFLINE_READ_SECONDS:
+                raise
+            expected, confirmed_at = last
+            offline = True
+        except HTTPException:
+            with self._cache_lock:
+                self._confirmed.pop(report_id, None)
+            raise
         if expected is None:
-            # Adopt still-valid snapshots from the pre-upgrade directory, including
-            # retained migration files, only after verifying the complete snapshot.
+            with self._cache_lock:
+                self._confirmed.pop(report_id, None)
+            expected = self._adopt(report_id)
+            confirmed_at = time.monotonic()
+        with ExitStack() as stack:
+            stack.enter_context(self._publication_lock())
+            try:
+                opened = stack.enter_context(self._open_unlocked(report_id, expected=expected))
+            except HTTPException as exc:
+                if offline or exc.status_code not in {409, 410}:
+                    raise
+            else:
+                if offline and time.monotonic() - confirmed_at >= _OFFLINE_READ_SECONDS:
+                    raise SharedReportUnavailable()
+                if not offline:
+                    self._confirm(report_id, expected, confirmed_at)
+                yield opened
+                return
+        with self._publication_lock(exclusive=True), ExitStack() as stack:
+            try:
+                # Another local reader may have repaired or installed the copy.
+                opened = stack.enter_context(self._open_unlocked(report_id, expected=expected))
+            except HTTPException as exc:
+                if exc.status_code not in {409, 410}:
+                    raise
+                expected = self._restore_shared(report_id, self.directory / report_id)
+                opened = stack.enter_context(self._open_unlocked(report_id, expected=expected))
+            self._confirm(report_id, expected, confirmed_at)
+            yield opened
+
+    def _confirm(self, report_id, checksum, confirmed_at):
+        with self._cache_lock:
+            self._confirmed[report_id] = checksum, confirmed_at
+            self._confirmed.move_to_end(report_id)
+            if len(self._confirmed) > self.limits.max_reports:
+                self._confirmed.popitem(last=False)
+
+    def _adopt(self, report_id):
+        # Retained legacy bytes are fetched outside the replica publication lock.
+        from local_platform.cluster_execution.artifact_store.domain_files import DomainFileTooLarge
+        with self._publication_lock(exclusive=True, name=".legacy-" + report_id[4] + ".lock"):
+            expected = self.shared.identity(report_id)
+            if expected:
+                return expected
             legacy = self.legacy_directory / report_id
             files = getattr(getattr(self.core, "manager", None), "domain_files", None)
-            if files is not None and not legacy.exists():
-                files.hydrate(legacy, tree=True, max_bytes=self.limits.max_report_bytes)
-            with self._open_unlocked(report_id, path=legacy) as (meta, _, __):
-                self._check_size(meta["storage_bytes"])
-                if meta["storage_bytes"] > self.limits.max_cache_bytes:
-                    raise HTTPException(507, "报告超过缓存总容量")
-                self.shared.publish(report_id, legacy, self.limits, adopt=True)
-            # The complete verified copy is now held by the shared store.
+            try:
+                if files is not None and not (legacy / "metadata.json").exists():
+                    files.hydrate(legacy / "metadata.json", max_bytes=_META_LIMIT)
+                with self._open_unlocked(report_id, path=legacy, metadata_only=True) as (meta, _, __):
+                    self._check_size(meta["storage_bytes"])
+                    if meta["storage_bytes"] > self.limits.max_cache_bytes:
+                        raise HTTPException(507, "报告超过缓存总容量")
+                if files is not None:
+                    for name in ("index.sqlite3", "report.json"):
+                        if not (legacy / name).exists():
+                            files.hydrate(legacy / name, max_bytes=meta["files"][name]["bytes"])
+                with self._open_unlocked(report_id, path=legacy) as (meta, _, __):
+                    self.shared.publish(report_id, legacy, self.limits, adopt=True)
+            except DomainFileTooLarge as exc:
+                raise HTTPException(413, "保留的报告文件超过允许的大小") from exc
+            except HTTPException as exc:
+                if exc.status_code in {409, 410}:
+                    self._remove(legacy)
+                raise
             self._remove(legacy)
             expected = self.shared.identity(report_id)
-        entries = self._entries(clean_staging=False)
-        if expected and destination.exists() and self._verified.get(report_id, (None,))[0] == expected:
-            return
+            if expected is None:
+                raise HTTPException(410, "报告已过期，请重新生成")
+            return expected
+
+    def _restore_shared(self, report_id, destination):
+        entries = sorted(self._entries(clean_staging=False) + self._entries(legacy=True))
         staging = Path(tempfile.mkdtemp(prefix=".fetch-", dir=self.directory))
         try:
             limit = min(self.limits.max_report_bytes, self.limits.max_cache_bytes)
@@ -484,6 +572,7 @@ class ComparisonReportStore:
                 raise HTTPException(409, "报告缓存目录无效")
             self._make_room([entry for entry in entries if entry[1] != destination], size)
             os.rename(staging, destination)
+            return checksum
         except OSError as exc:
             if exc.errno in {errno.ENOSPC, errno.EDQUOT}:
                 raise HTTPException(507, "报告缓存空间不足") from exc
@@ -493,7 +582,7 @@ class ComparisonReportStore:
                 self._remove(staging)
 
     @contextmanager
-    def _open_unlocked(self, report_id, *, path=None, expected=None):
+    def _open_unlocked(self, report_id, *, path=None, expected=None, metadata_only=False):
         if not isinstance(report_id, str) or not _ID.fullmatch(report_id):
             raise HTTPException(422, "报告 ID 无效")
         files, directory = [], None
@@ -524,6 +613,13 @@ class ComparisonReportStore:
                 raise ValueError("报告元数据身份不匹配")
             if meta["expires_timestamp"] <= time.time():
                 raise HTTPException(410, "报告已过期，请重新生成")
+            if metadata_only:
+                sizes = [meta["files"][name]["bytes"] for name in ("index.sqlite3", "report.json")]
+                if (any(type(size) is not int or size < 0 for size in sizes)
+                        or meta["storage_bytes"] != len(raw_metadata) + sum(sizes)):
+                    raise ValueError("报告文件大小与登记信息不一致")
+                yield meta, None, None
+                return
             index, report = open_file("index.sqlite3"), open_file("report.json")
             signature = tuple(_fingerprint(file) for file in files)
             if meta["storage_bytes"] != sum(os.fstat(file.fileno()).st_size for file in files):
@@ -544,9 +640,10 @@ class ComparisonReportStore:
                 self._verify_export(report, snapshot["sha256"])
             if tuple(_fingerprint(file) for file in files) != signature:
                 raise ValueError("报告校验期间发生变化")
-            self._verified[report_id] = verified
-            if len(self._verified) > self.limits.max_reports:
-                self._verified.popitem(last=False)
+            with self._cache_lock:
+                self._verified[report_id] = verified
+                if len(self._verified) > self.limits.max_reports:
+                    self._verified.popitem(last=False)
             yield meta, index, report
         except FileNotFoundError as exc:
             raise HTTPException(410, "报告不存在或已被清理，请重新生成") from exc

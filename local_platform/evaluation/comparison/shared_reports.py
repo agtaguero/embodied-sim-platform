@@ -1,22 +1,34 @@
 """Transactional, bounded comparison cache for replicas with independent disks."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 
 from fastapi import HTTPException
-
-from local_platform.persistence.postgres import connect
 
 
 _MEMBERS = ("index.sqlite3", "report.json")
 _CHUNK = 1024 * 1024
 
 
+class SharedReportUnavailable(HTTPException):
+    def __init__(self):
+        super().__init__(503, "报告存储暂不可用", headers={"Retry-After": "2"})
+
+
 class SharedReportCache:
-    def __init__(self, credential):
-        self.credential = credential
+    def __init__(self, sessions):
+        self.sessions = sessions
+
+    @contextmanager
+    def _connection(self):
+        from psycopg import OperationalError
+        try:
+            with self.sessions.borrow() as db:
+                yield db
+        except OperationalError as exc:
+            raise SharedReportUnavailable() from exc
 
     def identity(self, identifier):
-        with connect(self.credential) as db:
+        with self._connection() as db:
             row = db.execute("""SELECT metadata_sha,metadata IS NULL FROM comparison_reports
                 WHERE id=%s AND expires_at>clock_timestamp()""", (identifier,)).fetchone()
         if row and row[1]:
@@ -26,10 +38,13 @@ class SharedReportCache:
     def publish(self, identifier, directory, limits, *, adopt=False):
         raw = (directory / "metadata.json").read_bytes()
         record = json.loads(raw)
-        with connect(self.credential) as db, db.transaction():
+        with self._connection() as db, db.transaction():
             # Only publications share this lock. Readers see an entire old or new snapshot.
             db.execute("SELECT pg_advisory_xact_lock(184923151, 912)")
             db.execute("DELETE FROM comparison_reports WHERE expires_at<=clock_timestamp()")
+            if adopt and db.execute("SELECT to_timestamp(%s)<=clock_timestamp()",
+                                    (record["expires_timestamp"],)).fetchone()[0]:
+                raise HTTPException(410, "报告已过期，请重新生成")
             existing = db.execute("SELECT metadata FROM comparison_reports WHERE id=%s", (identifier,)).fetchone()
             if existing and existing[0] is not None:
                 return json.loads(existing[0])["snapshot"]
@@ -58,7 +73,7 @@ class SharedReportCache:
         return record["snapshot"]
 
     def restore(self, identifier, directory, limit):
-        with connect(self.credential) as db, db.transaction(), ExitStack() as stack:
+        with self._connection() as db, db.transaction(), ExitStack() as stack:
             db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             row = db.execute("""SELECT metadata,storage_bytes,metadata_sha FROM comparison_reports
                 WHERE id=%s AND metadata IS NOT NULL AND expires_at>clock_timestamp()""", (identifier,)).fetchone()

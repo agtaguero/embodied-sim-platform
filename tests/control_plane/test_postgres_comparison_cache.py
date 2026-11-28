@@ -1,6 +1,6 @@
 """Shared comparison snapshots, including cold reads with the public API role."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 import hashlib
 
 from fastapi import FastAPI
@@ -10,7 +10,7 @@ from local_platform.evaluation.comparison.api import mount_evaluation_comparison
 from local_platform.evaluation.comparison.reports import ComparisonReportStore
 from local_platform.evaluation.comparison.shared_reports import SharedReportCache
 from local_platform.migration.importer import activate
-from local_platform.persistence.postgres import connect
+from local_platform.persistence.postgres import Sessions, connect
 from tests.control_plane import test_postgres_split as split
 from tests.evaluation.test_evaluation_comparison_reports import SyntheticCore
 
@@ -24,7 +24,7 @@ def test_concurrent_publication_cold_replacement_and_global_eviction(postgres_cr
     with ExitStack() as stack:
         def replica(root, core):
             app = FastAPI()
-            service = ComparisonReportStore(core, root, {"max_reports": 1}, shared=SharedReportCache(api_db[0]))
+            service = ComparisonReportStore(core, root, {"max_reports": 1}, shared=SharedReportCache(stack.enter_context(closing(Sessions(api_db[0])))))
             mount_evaluation_comparison_api(app, service)
             return stack.enter_context(TestClient(app))
 
@@ -68,12 +68,127 @@ def test_pre_upgrade_report_is_adopted_once_and_incomplete_publication_rolls_bac
     local = ComparisonReportStore(source, directory)
     snapshot = local.create(["left", "right"])
     report_id = snapshot["id"]
-    shared = SharedReportCache(owner)
-    folder = directory / report_id
-    (folder / "report.json").rename(folder / "held")
-    with pytest.raises(FileNotFoundError):
-        shared.publish(report_id, folder, local.limits)
-    assert shared.identity(report_id) is None
-    (folder / "held").rename(folder / "report.json")
-    assert ComparisonReportStore(None, directory, shared=shared).get(report_id) == snapshot
-    assert ComparisonReportStore(None, tmp_path / "cold", shared=shared).get(report_id) == snapshot
+    with closing(Sessions(owner)) as sessions:
+        shared = SharedReportCache(sessions)
+        folder = directory / report_id
+        (folder / "report.json").rename(folder / "held")
+        with pytest.raises(FileNotFoundError):
+            shared.publish(report_id, folder, local.limits)
+        assert shared.identity(report_id) is None
+        (folder / "held").rename(folder / "report.json")
+        assert ComparisonReportStore(None, directory, shared=shared).get(report_id) == snapshot
+        assert ComparisonReportStore(None, tmp_path / "cold", shared=shared).get(report_id) == snapshot
+
+
+def test_replica_restores_corruption_and_revalidates_cached_reads_during_failover(postgres_credentials, tmp_path, monkeypatch):
+    import os
+    from pathlib import Path
+    import pytest
+    from fastapi import HTTPException
+    from local_platform.evaluation.comparison.shared_reports import SharedReportUnavailable
+    from local_platform.evaluation.comparison import reports
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    source = SyntheticCore()
+    with closing(Sessions(owner)) as sessions:
+        shared = SharedReportCache(sessions)
+        store = ComparisonReportStore(source, tmp_path / "reports", shared=shared)
+        first = store.create(["left", "right"])
+        assert store.get(first["id"]) == first
+        path = store.directory / first["id"] / "report.json"
+        original = path.read_bytes()
+        path.chmod(0o600)
+        path.write_bytes(b"!" + original[1:])
+        assert store.get(first["id"]) == first and path.read_bytes() == original
+        hashes = []
+        file_hash = reports._file_hash
+        def observed(file):
+            hashes.append(Path(os.readlink("/proc/self/fd/" + str(file.fileno()))).parent)
+            return file_hash(file)
+        monkeypatch.setattr(reports, "_file_hash", observed)
+        source.values["left"][0]["more"] = "new"
+        second = store.create(["left", "right"])
+        assert store.get(second["id"]) == second and path.parent not in hashes
+
+        with sessions.borrow() as db:
+            pid = db.info.backend_pid
+        with connect(owner) as observer:
+            assert observer.execute("SELECT pg_terminate_backend(%s, 2000)", (pid,)).fetchone()[0]
+        assert store.get(first["id"]) == first
+        assert shared.identity(first["id"]) is not None
+
+        def unavailable(_):
+            raise SharedReportUnavailable()
+        monkeypatch.setattr(shared, "identity", unavailable)
+        assert store.get(first["id"]) == first
+        with pytest.raises(HTTPException) as cold:
+            store.get("pcr-" + "0" * 64)
+        assert cold.value.status_code == 503
+        deadline = reports.time.monotonic() + 31
+        monkeypatch.setattr(reports.time, "monotonic", lambda: deadline)
+        with pytest.raises(HTTPException) as expired:
+            store.get(first["id"])
+        assert expired.value.status_code == 503
+
+
+def test_expired_legacy_hydration_reads_only_metadata(postgres_credentials, tmp_path, monkeypatch):
+    import shutil
+    from types import SimpleNamespace
+    import pytest
+    from fastapi import HTTPException
+    from local_platform.evaluation.comparison import reports
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    local = ComparisonReportStore(SyntheticCore(), tmp_path / "old", {"ttl_seconds": 5})
+    snapshot = local.create(["left", "right"])
+    requests = []
+    def hydrate(path, *, max_bytes):
+        requests.append(path.name)
+        assert path.name == "metadata.json"
+        path.parent.mkdir()
+        shutil.copyfile(local.directory / snapshot["id"] / path.name, path)
+    core = SimpleNamespace(manager=SimpleNamespace(domain_files=SimpleNamespace(hydrate=hydrate)))
+    with closing(Sessions(owner)) as sessions:
+        store = ComparisonReportStore(core, tmp_path / "replacement", shared=SharedReportCache(sessions))
+        after = reports.time.time() + 10
+        monkeypatch.setattr(reports.time, "time", lambda: after)
+        with pytest.raises(HTTPException) as expired:
+            store.get(snapshot["id"])
+        assert expired.value.status_code == 410
+        assert requests == ["metadata.json"]
+        assert not (store.legacy_directory / snapshot["id"]).exists()
+
+
+def test_legacy_download_allows_other_reports_to_be_read(postgres_credentials, tmp_path):
+    import shutil
+    from threading import Event
+    from types import SimpleNamespace
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    source = SyntheticCore()
+    local = ComparisonReportStore(source, tmp_path / "old")
+    old = local.create(["left", "right"])
+    started, release = Event(), Event()
+    def hydrate(path, *, max_bytes):
+        path.parent.mkdir(exist_ok=True)
+        if path.name == "index.sqlite3":
+            started.set()
+            assert release.wait(5)
+        shutil.copyfile(local.directory / old["id"] / path.name, path)
+    source.manager = SimpleNamespace(domain_files=SimpleNamespace(hydrate=hydrate))
+    source.values["left"][0]["new"] = True
+    with closing(Sessions(owner)) as sessions, ThreadPoolExecutor(2) as pool:
+        store = ComparisonReportStore(source, tmp_path / "new", shared=SharedReportCache(sessions))
+        ready = store.create(["left", "right"])
+        assert store.get(ready["id"]) == ready
+        recovering = pool.submit(store.get, old["id"])
+        try:
+            assert started.wait(2)
+            assert pool.submit(store.get, ready["id"]).result(timeout=2) == ready
+            assert not store._evict(store.legacy_directory / old["id"])
+        finally:
+            release.set()
+        assert recovering.result() == old

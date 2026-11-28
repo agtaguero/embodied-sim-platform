@@ -122,7 +122,7 @@ capture；这些单阶段 handler 便于同镜像调用，不产生完整模型�
 VLA 登记为 `REJECTED`，RoboTwin 和 RoboCasa 登记为 `BLOCKED`。运维可按登记的发布 attempt
 查询编排器日志，检查对应副本的缓存目录和索引。
 
-拆分部署使用业务 schema 24，其中包含模型资格登记和共享比较报告。升级顺序见本页“副本缓存和观测”前的数据库迁移说明。
+拆分部署使用业务 schema 25，其中包含模型资格登记、共享比较报告，以及能读取含 NUL 的运行与批次投影。升级顺序见本页“副本缓存和观测”前的数据库迁移说明。
 
 ## 独立 API 与编排器
 
@@ -472,7 +472,7 @@ worker 访问存储与 TLS 回调服务，也允许编排器按当前 Pod 身份
 
 升级 API 和编排器前，由离线管理角色执行
 `python -m local_platform.persistence.postgres --scope business --credential-file "$SIM_MIGRATION_DSN"`，
-将项目数据库升级到 schema 24。邀请目录使用独立凭据和 identity schema 26。
+将项目数据库升级到 schema 25。比较报告默认保留 24 小时。数据库暂时不可达时，副本最多可在上次确认后的 30 秒内读回已有报告，每次读取仍核对有效期、文件大小和摘要。首次读取需要数据库在线。邀请目录使用独立凭据和 identity schema 26。
 为两个独立的应用登录角色分别重新执行
 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --api-role "$SIM_API_ROLE"`
 和 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --controller-role "$SIM_CONTROLLER_ROLE"`。
