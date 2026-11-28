@@ -1,0 +1,651 @@
+{
+  "date_local": "2026-11-28",
+  "timezone": "Asia/Shanghai",
+  "namespace": "sim-step3-paired",
+  "site_before_utc": "2026-11-28T09:26:21.923998+00:00",
+  "site": {
+    "queues": [
+      [
+        "global",
+        true,
+        0
+      ],
+      [
+        "project",
+        true,
+        0
+      ]
+    ],
+    "production_active": true,
+    "formal_unchanged_pods": 7,
+    "counts_before_after": {
+      "tasks": [
+        60,
+        60
+      ],
+      "revisions": [
+        152,
+        152
+      ]
+    },
+    "gpu_allocatable": {
+      "k3d-sim-workstation-server-0": 2,
+      "k3d-sim-gpu-cold-1127-server-0": 0,
+      "k3d-sim-ad-worker-disk-1124-server-0": 0
+    },
+    "active_trial_gpu_pods": 0,
+    "card_at_end": [
+      "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 668",
+      "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2, 20"
+    ],
+    "data2_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+    "data2_free_gib": 2868.5,
+    "pvc": {
+      "step3-objects": [
+        "Bound",
+        "64Gi"
+      ],
+      "step3-db": [
+        "Bound",
+        "4Gi"
+      ]
+    },
+    "read_at": "2026-11-28T10:56:05.918155+00:00"
+  },
+  "scheduler_gate": {
+    "shared_node": "k3d-sim-workstation-server-0",
+    "cold_node": "k3d-sim-gpu-cold-1127-server-0",
+    "cold_gpu_dry_run": "denied",
+    "cold_cpu_dry_run": "admitted",
+    "disabled_selector": {
+      "execution.sim-platform.io/standalone-gpu-provider": "enabled"
+    }
+  },
+  "trial_quota": {
+    "trial-budget": {
+      "requests.cpu": "10",
+      "requests.ephemeral-storage": "48Gi",
+      "requests.memory": "36Gi",
+      "requests.nvidia.com/gpu": "1",
+      "requests.storage": "70Gi"
+    }
+  },
+  "tested_concurrent_pairs": 1,
+  "images": {
+    "policy": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+    "simulator": "registry.sim-platform.internal:15445/workstation/step3-libero@sha256:a9c4f9015cd0703eaafc4973d2bebf04047734b1b3fb174caf6598da283ddcf9",
+    "control": "registry.sim-platform.internal:15445/workstation/step3-control@sha256:09e0b7c621692c9c98b038605dd61d48b7f6020fe6fcb0ca087ea9b2bd878390"
+  },
+  "image_build_source_fingerprint": "33b668cf010ca895",
+  "allocation": {
+    "aggregate": {
+      "cpu_slots": 6,
+      "ephemeral_storage_mib": 32768,
+      "gpu_memory_mib": 20480,
+      "memory_mib": 28672
+    },
+    "simulator": {
+      "cpu_slots": 2,
+      "memory_mib": 4096,
+      "ephemeral_storage_mib": 5120,
+      "gpu_memory_mib": 0
+    },
+    "adapter": "pi05-libero"
+  },
+  "inputs": {
+    "model_artifact": {
+      "source": {
+        "ref": "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@1",
+        "sha256": "423ee876c0f487e80fe17163ecbfd767c45f1f05ae6da47df0c396d7279a77e3"
+      },
+      "local": {
+        "ref": "artifact://default/e8e8e82f-3700-4670-9b49-660603f4e4cf@1",
+        "sha256": "37e1f926d44239340f355e9978ef834db57a51569cdc3faeee3249bd52209ca1"
+      },
+      "files": 20,
+      "bytes": 12443539356,
+      "verified_exact_get": true
+    },
+    "source_artifact": {
+      "source": {
+        "expanded_bytes": 435376886,
+        "file_count": 971,
+        "layout": "libero-native/libero-vla-default.v1",
+        "ref": "artifact://default/d4bb1f07-530b-4793-b582-d89dec00116b@1",
+        "sha256": "ee3df99d91c28313205212244bf799cf7d01e2df9d6636a641685d5c87149721"
+      },
+      "local": {
+        "expanded_bytes": 435376886,
+        "file_count": 971,
+        "layout": "libero-native/libero-vla-default.v1",
+        "ref": "artifact://default/65576390-5bfc-4e2a-991c-3f0b49d55e22@1",
+        "sha256": "32457b9d72c8e5c40a0a303a6a73a1302287c8ea77f28129599d0e76b510dae2"
+      },
+      "files": 1,
+      "bytes": 244862086,
+      "verified_exact_get": true
+    }
+  },
+  "qualification": {
+    "id": "3e9966ec32014ae7",
+    "status": "READY",
+    "preflight_id": "f76f20ac-7188-4445-b59d-3250d12501ea",
+    "preflight_status": "SUCCEEDED",
+    "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79",
+    "model_manifest_sha256": "237192e0649778d01f979c599a86b81ac74578cb2649b056c09ab8b2d29e3dd0",
+    "attempt_id": "attempt-1d79c88615474752b599d63e94ee6abb",
+    "qualification_sha256": "b54d800a1d12b6bcbfec729cd63455c4fc8f2e4d8357ddef5c654d2f710e4489",
+    "profile_sha256": "b7e083fcfd1f2e5356e7b1525be32fdf28b5868163ee1d4a7aa54a45dbeea44d",
+    "image_digest": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21"
+  },
+  "task": "libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+  "plan": {
+    "id": "pp-7b07b158dff34e3eaffdd006df6e042d",
+    "selection": {
+      "protocol_id": "libero-vla-default.v1",
+      "expected_sha256": "fe9219b19c21d12f6ccf715cf0164ac4111a575ea1266da638696b81eda54abf",
+      "configuration_ids": [
+        "libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate"
+      ],
+      "overrides": {
+        "episodes": 1
+      }
+    },
+    "protocol_defaults": {
+      "episodes": 50,
+      "eval_seeds": [
+        7
+      ],
+      "robot_id": "Panda",
+      "controller": "OSC_POSE",
+      "max_steps": null,
+      "max_time_seconds": null,
+      "warmup_steps": 10,
+      "warmup_action": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "control_frequency_hz": 20,
+      "camera_height": 256,
+      "camera_width": 256,
+      "use_mp": false,
+      "num_procs": 1,
+      "environment_seed": 0
+    }
+  },
+  "seed_settings": {
+    "seed": 7,
+    "environment_seed": 0,
+    "max_steps": 220
+  },
+  "runs": {
+    "release-first": {
+      "run": "4b586f4034464219",
+      "execution": "lbr-697b0fa87f64481882eb6a5e9b3b6e94",
+      "attempt": "attempt-9ab9bd5c6960456f89eb571c3a7c440e",
+      "pod_uid": "aa8cfab5-8a3b-45ac-90cd-eddf2d3cfdcf",
+      "submitted_utc": "2026-11-28T10:34:38.430848+00:00",
+      "started_utc": "2026-11-28T10:35:17.408636+00:00",
+      "finished_utc": "2026-11-28T10:38:43.973830+00:00",
+      "reclaimed_utc": "2026-11-28T10:38:46.397032+00:00",
+      "outcome": "SUCCEEDED",
+      "published": 1,
+      "reclaimed": true,
+      "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "simulator_visible_gpus": [],
+      "exits": [
+        {
+          "exit": 0,
+          "name": "simulator",
+          "reason": "Completed"
+        },
+        {
+          "exit": 0,
+          "name": "worker",
+          "reason": "Completed"
+        }
+      ],
+      "identical_submission_returned_same_execution": true,
+      "episode": {
+        "episode_index": 0,
+        "init_state_index": 0,
+        "initial_state_sha256": "4e3eaf7a315bc3bafb6db4837c8eef0e5f8aea717782a2a3ea33139392d966ed",
+        "steps": 77,
+        "success": true,
+        "termination": "success",
+        "warmup_steps": 10
+      },
+      "first_action": [
+        0.1949402242898941,
+        0.19232141971588135,
+        0.07542257755994797,
+        0.006643407978117466,
+        0.021489672362804413,
+        -0.000519265653565526,
+        -0.9984776377677917
+      ],
+      "actions_f64le_sha256": "b97344819014d6c45ae91901ab11cc114cd4aa599d0fe487691896483bbf1ad2",
+      "renderer": "llvmpipe (LLVM 15.0.6, 256 bits)",
+      "policy": {
+        "boundary": "libero-raw256-suite.v1",
+        "algorithm_resets": 1,
+        "action_batches": 77,
+        "model_forwards": 16,
+        "inference_order": "serial_task_episode_action",
+        "policy_seed": 7,
+        "policy_seeded_once": true
+      },
+      "video": {
+        "path": "native/task-0000/episode-0000/episode-0001.mp4",
+        "version_id": "6713d0bb393c24e8f29fb38bd7f2f1b9",
+        "size_bytes": 50301,
+        "sha256": "28f9247f963c87ba9f6143635ce2640d2ce5c74114401610226e7156e0ebe142",
+        "project_route": "/api/libero-executions/lbr-697b0fa87f64481882eb6a5e9b3b6e94/streams/lbr-0be48cd8dc01f439488ecc8f48b232589b5e6e363db5e78fb58c2b819b98f91f/attempts/4b586f4034464219/cases/case-e36828efcc8c33e74507d6c32b92dcbb5cb657078ef83ea9eac066f715ec86c8/videos/agentview"
+      },
+      "submit_to_grant_s": 38.977788,
+      "grant_to_result_s": 206.565194,
+      "peak_container_bytes": {
+        "worker": 16727220224,
+        "simulator": 2454917120
+      },
+      "peak_card_used_mib": 8671,
+      "peak_pod_ephemeral_bytes": 13129494528,
+      "model_load_s": 66.62,
+      "first_observed_frame_to_native_result_s": 55.81,
+      "peak_observed_pod_compute_mib": 8642
+    },
+    "release-follow-1": {
+      "run": "434fb0aee4f0470f",
+      "execution": "lbr-4c4b518c9eb546a984f76598cd510a47",
+      "attempt": "attempt-143314c3034e4d3c81bb1771c9595801",
+      "pod_uid": "84fb6220-a1e6-4156-bfed-923eaf0cbdd5",
+      "submitted_utc": "2026-11-28T10:39:01.733830+00:00",
+      "started_utc": "2026-11-28T10:40:01.429062+00:00",
+      "finished_utc": "2026-11-28T10:43:16.236359+00:00",
+      "reclaimed_utc": "2026-11-28T10:43:16.236333+00:00",
+      "outcome": "CANCELLED",
+      "published": 0,
+      "reclaimed": true,
+      "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "simulator_visible_gpus": [],
+      "exits": [
+        {
+          "exit": 143,
+          "name": "simulator",
+          "reason": "Error"
+        },
+        {
+          "exit": 1,
+          "name": "worker",
+          "reason": "Error"
+        }
+      ],
+      "identical_submission_returned_same_execution": true
+    },
+    "release-follow-2": {
+      "run": "8401c5d8b296401a",
+      "execution": "lbr-5ecc208e7c3e465698f0148dd43d2168",
+      "attempt": "attempt-5c595c6e61754f9684ed1079b01928d5",
+      "pod_uid": "08d9aa3e-bf6b-49b9-b12e-beeb88ae89a2",
+      "submitted_utc": "2026-11-28T10:43:19.316149+00:00",
+      "started_utc": "2026-11-28T10:43:57.682530+00:00",
+      "finished_utc": "2026-11-28T10:47:23.810000+00:00",
+      "reclaimed_utc": "2026-11-28T10:47:26.681519+00:00",
+      "outcome": "SUCCEEDED",
+      "published": 1,
+      "reclaimed": true,
+      "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "simulator_visible_gpus": [],
+      "exits": [
+        {
+          "exit": 0,
+          "name": "simulator",
+          "reason": "Completed"
+        },
+        {
+          "exit": 0,
+          "name": "worker",
+          "reason": "Completed"
+        }
+      ],
+      "identical_submission_returned_same_execution": true,
+      "episode": {
+        "episode_index": 0,
+        "init_state_index": 0,
+        "initial_state_sha256": "4e3eaf7a315bc3bafb6db4837c8eef0e5f8aea717782a2a3ea33139392d966ed",
+        "steps": 76,
+        "success": true,
+        "termination": "success",
+        "warmup_steps": 10
+      },
+      "first_action": [
+        0.19530007243156433,
+        0.19232141971588135,
+        0.07542257755994797,
+        0.006729355547577143,
+        0.021489672362804413,
+        -0.00036483179428614676,
+        -0.9994540214538574
+      ],
+      "actions_f64le_sha256": "e8a74a1695b0ca7f00195fb595fc2a04609c220192ab498e07960feedd4cba8a",
+      "renderer": "llvmpipe (LLVM 15.0.6, 256 bits)",
+      "policy": {
+        "boundary": "libero-raw256-suite.v1",
+        "algorithm_resets": 1,
+        "action_batches": 76,
+        "model_forwards": 16,
+        "inference_order": "serial_task_episode_action",
+        "policy_seed": 7,
+        "policy_seeded_once": true
+      },
+      "video": {
+        "path": "native/task-0000/episode-0000/episode-0001.mp4",
+        "version_id": "6713d04230ed298d1ba0423d3ecc220b",
+        "size_bytes": 50398,
+        "sha256": "57032303cceb50b971f6e1dda76e149d583e8f1cf4e709c32df1c4deffd40663",
+        "project_route": "/api/libero-executions/lbr-5ecc208e7c3e465698f0148dd43d2168/streams/lbr-8a3a63ce86d0708d08954318ac0ca03d405fd71c3987ebbda58f73ff9129987f/attempts/8401c5d8b296401a/cases/case-e36828efcc8c33e74507d6c32b92dcbb5cb657078ef83ea9eac066f715ec86c8/videos/agentview"
+      },
+      "submit_to_grant_s": 38.366381,
+      "grant_to_result_s": 206.12747,
+      "peak_container_bytes": {
+        "worker": 13545361408,
+        "simulator": 2457038848
+      },
+      "peak_card_used_mib": 8735,
+      "peak_pod_ephemeral_bytes": 13129494528,
+      "model_load_s": 66.14,
+      "first_observed_frame_to_native_result_s": 56.73,
+      "peak_observed_pod_compute_mib": 8706
+    },
+    "load-fault": {
+      "run": "b52bb157139a4ede",
+      "execution": "lbr-9daf9f1cdaa6475d87d3e6a9e79c61c1",
+      "attempt": "attempt-0e1726520ada44c7ab02b3874e10fcda",
+      "pod_uid": "015f359d-a6e2-4d55-9b36-c513cdae9e66",
+      "submitted_utc": "2026-11-28T10:52:02.202913+00:00",
+      "started_utc": "2026-11-28T10:53:07.284481+00:00",
+      "finished_utc": "2026-11-28T10:54:36.903820+00:00",
+      "reclaimed_utc": "2026-11-28T10:54:39.829609+00:00",
+      "outcome": "FAILED",
+      "published": 0,
+      "reclaimed": true,
+      "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "simulator_visible_gpus": [],
+      "exits": [
+        {
+          "exit": 0,
+          "name": "simulator",
+          "reason": "Completed"
+        },
+        {
+          "exit": 1,
+          "name": "worker",
+          "reason": "Error"
+        }
+      ],
+      "identical_submission_returned_same_execution": true
+    }
+  },
+  "live_cancellation": {
+    "release-follow-1": {
+      "observed": "2026-11-28T10:43:15.025211+00:00",
+      "attempt": "attempt-143314c3034e4d3c81bb1771c9595801",
+      "before": "running",
+      "phase": "evaluating",
+      "native_step": 3,
+      "recorded_frames": 4,
+      "through_project_api": true
+    }
+  },
+  "adjacent_same_card": {
+    "cancelled": "release-follow-1",
+    "next_completed": "release-follow-2",
+    "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+    "ordered_extra_runs": [
+      "release-follow-1",
+      "release-follow-2"
+    ],
+    "intervening_private_attempts": 0
+  },
+  "release_evidence": {
+    "before_next_submit": {
+      "utc": "2026-11-28T10:43:17.438216+00:00",
+      "old_uid": "84fb6220-a1e6-4156-bfed-923eaf0cbdd5",
+      "remaining_old_pods": 0,
+      "old_gpu_entries": 1
+    },
+    "after_next_grant": {
+      "utc": "2026-11-28T10:43:58.598199+00:00",
+      "old_uid": "84fb6220-a1e6-4156-bfed-923eaf0cbdd5",
+      "remaining_old_pods": 0,
+      "old_gpu_entries": 0,
+      "new_uid": "08d9aa3e-bf6b-49b9-b12e-beeb88ae89a2",
+      "new_gpu_entries": 1,
+      "checked_after_grant": "release-follow-2"
+    }
+  },
+  "orchestrator_restart": {
+    "previous": "ec157c76-c134-45c4-aa06-a334a756e01b",
+    "new": "47c9b50d-1e82-46ad-839d-35d8c41c9a1d",
+    "before_attempt": "attempt-9ab9bd5c6960456f89eb571c3a7c440e",
+    "after_attempt": "attempt-9ab9bd5c6960456f89eb571c3a7c440e",
+    "pod_uid": "aa8cfab5-8a3b-45ac-90cd-eddf2d3cfdcf",
+    "before_state": "running",
+    "after_state": "running"
+  },
+  "intentional_startup_failure": {
+    "attempt": "attempt-0e1726520ada44c7ab02b3874e10fcda",
+    "at": "2026-11-28T10:54:36.605811+00:00",
+    "phase": "loading_policy",
+    "target": "exact private policy process before readiness"
+  },
+  "untouched_fault_probe": {
+    "run": "2f300da21a554c57",
+    "attempt": "attempt-c4287fbe7a40472495d601793d54725c",
+    "outcome": "SUCCEEDED",
+    "published": 1,
+    "reason": "The first process selector matched both the supervisor and its model child; no signal was sent."
+  },
+  "playback": {
+    "browser": {
+      "ended": true,
+      "width": 256,
+      "height": 256,
+      "duration": 3.9,
+      "decoded": 82,
+      "dropped": 0
+    },
+    "ffprobe": {
+      "codec_name": "h264",
+      "width": 256,
+      "height": 256,
+      "r_frame_rate": "20/1",
+      "duration": "3.900000",
+      "nb_read_frames": "78"
+    },
+    "sha256": "28f9247f963c87ba9f6143635ce2640d2ce5c74114401610226e7156e0ebe142"
+  },
+  "historical_single_runtime_comparison": {
+    "source": "validation-libero-vla-default-20261118",
+    "run": "a7af5fc4dce44224",
+    "episode": {
+      "episode_index": 0,
+      "init_state_index": 0,
+      "initial_state_sha256": "4e3eaf7a315bc3bafb6db4837c8eef0e5f8aea717782a2a3ea33139392d966ed",
+      "steps": 72,
+      "success": true,
+      "termination": "success",
+      "warmup_steps": 10
+    },
+    "mp4": "c4c2f71fb3f5e697f1752bf92776ce820917e12f13c648dc576f1cb85760c587"
+  },
+  "earlier_trials": {
+    "initial_renderer_failure": {
+      "attempt": "attempt-8920c9707d1e4832b7f493a6d5eda457",
+      "exits": [
+        {
+          "exit": 0,
+          "name": "simulator",
+          "reason": "Completed"
+        },
+        {
+          "exit": 1,
+          "name": "worker",
+          "reason": "Error"
+        }
+      ],
+      "published": 0
+    },
+    "previous_policy_image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:95b2d5c869b42f7059a61e742c1a0560850d30a56dd960e6583d0b6ab5eaab0b",
+    "previous_simulator_image": "registry.sim-platform.internal:15445/workstation/step3-libero@sha256:91c150e67e10dce2ef9ad829dc619f08a11384d74c15c4e94363a189884c35cb",
+    "runs": {
+      "first": {
+        "run": "22e7672fa74a4a0f",
+        "status": "SUCCEEDED",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "published": 1
+      },
+      "cancel": {
+        "run": "4b4f02eba20c4181",
+        "status": "CANCELLED",
+        "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "published": 0
+      },
+      "reuse": {
+        "run": "42fe507607794b4e",
+        "status": "SUCCEEDED",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "published": 1
+      },
+      "adjacent-1": {
+        "run": "be86e778c8b04701",
+        "status": "CANCELLED",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "published": 0
+      }
+    }
+  },
+  "measurements": "GPU memory uses samples from compute processes belonging to each Pod cgroup; whole-card readings also include other users. RAM comes from the per-container cgroup memory.peak; ephemeral storage is sampled at the kubelet. The episode wall interval starts at the first observed recorded frame. Fresh Pod inputs and policy process; node image layers already cached.",
+  "role_runtime_check": {
+    "openpi": {
+      "image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+      "runtime_interpreters": {
+        "policy-pi05": true,
+        "libero": false
+      }
+    },
+    "libero": {
+      "image": "registry.sim-platform.internal:15445/workstation/step3-libero@sha256:a9c4f9015cd0703eaafc4973d2bebf04047734b1b3fb174caf6598da283ddcf9",
+      "runtime_interpreters": {
+        "policy-pi05": false,
+        "libero": true
+      }
+    }
+  },
+  "production_mid_sample": {
+    "utc": "2026-11-28T10:31:34.578782+00:00",
+    "state": "ACTIVE",
+    "global_accepting": true,
+    "project_accepting": true,
+    "queued_global": 0,
+    "queued_project": 0
+  },
+  "cleanup": {
+    "unused_local_build_tags_removed": [
+      "step3-openpi-runtime:initial",
+      "step3-libero-runtime:initial"
+    ],
+    "workspace_usage_bytes": {
+      ".cache": {
+        "total": 205550587904,
+        "largest": {
+          ".cache/uv": 124195373056,
+          ".cache/wheels": 33003290624,
+          ".cache/uv-robotwin": 16921432064,
+          ".cache/uv-robodojo-pi05": 15840964608,
+          ".cache/uv-groot17-offline": 4717817856,
+          ".cache/huggingface": 3041935360,
+          ".cache/downloads": 2519449600
+        }
+      },
+      ".local-data": {
+        "total": 174885986304,
+        "largest": {
+          ".local-data/source-replay": 111527063552,
+          ".local-data/platform": 46640377856,
+          ".local-data/validation": 15845146624
+        }
+      },
+      ".runtimes": {
+        "total": 236532862976,
+        "largest": {
+          ".runtimes/envs": 142611083264,
+          ".runtimes/sources": 46225477632,
+          ".runtimes/assets": 44526952448,
+          ".runtimes/tools": 2633355264
+        }
+      }
+    }
+  },
+  "runtime_source_check": {
+    "changed_python_files": [
+      "local_platform/cluster_execution/configuration.py",
+      "local_platform/cluster_execution/executor.py",
+      "local_platform/cluster_execution/profile_v2.py",
+      "local_platform/cluster_execution/protocol.py",
+      "local_platform/cluster_execution/store.py",
+      "local_platform/cluster_execution/worker.py",
+      "local_platform/cluster_pod/__main__.py",
+      "local_platform/cluster_pod/handlers.py",
+      "local_platform/libero_execution/paired.py",
+      "local_platform/libero_execution/preflight.py",
+      "local_platform/libero_execution/process.py",
+      "local_platform/libero_execution/service.py",
+      "local_platform/libero_execution/suite.py",
+      "local_platform/libero_execution/worker.py",
+      "local_platform/native/policy_rpc.py",
+      "local_platform/native/rpc_invocation.py"
+    ],
+    "working_tree_digest": "6443d2e157538f065b2bf9671d21da12634f6473ebca3a1083a2c28304a08bc2",
+    "image_file_digests": {
+      "openpi": "6443d2e157538f065b2bf9671d21da12634f6473ebca3a1083a2c28304a08bc2",
+      "libero": "6443d2e157538f065b2bf9671d21da12634f6473ebca3a1083a2c28304a08bc2",
+      "control": "6443d2e157538f065b2bf9671d21da12634f6473ebca3a1083a2c28304a08bc2"
+    }
+  },
+  "verified_code_commit": "5fd16d5ef548d73be6d1ba36f363de9dd26cd58d",
+  "software_regression": {
+    "selection": "not native and not gpu and not egl",
+    "passed": 9740,
+    "skipped": 41,
+    "deselected": 25,
+    "helm_in_path": true,
+    "temporary_postgresql": true,
+    "versioned_s3": true,
+    "two_session_startup_timeouts_on_concurrent_run": "both passed on targeted rerun and final full regression with unchanged timeouts"
+  },
+  "post_regression_site": {
+    "utc": "2026-11-28T11:13:02.854348+00:00",
+    "queues": [
+      [
+        "global",
+        true,
+        0
+      ],
+      [
+        "project",
+        true,
+        0
+      ]
+    ],
+    "state": "ACTIVE",
+    "tasks": 60,
+    "revisions": 152,
+    "same_ready_business_pods": 7
+  }
+}
