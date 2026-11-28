@@ -4,12 +4,14 @@ import hashlib
 import json
 import logging
 import os
+import sys
 from pathlib import Path
 
 from local_platform.native.processes import OwnedProcesses
+from local_platform.native.serde import atomic_json
 from local_platform.native.input_identity import file_identity
 from ..robocasa_execution.policy import binding_identity
-from ..robocasa_execution.process import JsonPolicyProcess
+from ..robocasa_execution.process import JsonPolicyProcess, PAIRED_SOCKET
 from ..robocasa_execution.reference import evaluate, load_evaluator
 
 
@@ -29,6 +31,9 @@ def run(request, output, lease_fds):
         os.fstat(fd)
     command = [binding["python"], "-u", "-m", "local_platform.robocasa_execution.policy",
                "worker", "--binding", str(binding_path)]
+    if request.get("paired_policy"):
+        command = [sys.executable, "-u", "-m", "local_platform.native.paired_stdio",
+                   str(PAIRED_SOCKET), str(JsonPolicyProcess.max_packet)]
     os.environ["IMAGEIO_FFMPEG_EXE"] = str(ffmpeg)
     load_evaluator(binding["source_root"])
     config = request["configuration"]
@@ -38,9 +43,12 @@ def run(request, output, lease_fds):
                                process_starting=owner.starting, process_started=owner.started,
                                bind_parent=True) as policy:
             (output / "phase.json").write_text('{"phase":"evaluating"}\n')
+            evidence = {}
+            if request.get("paired_policy"):
+                evidence["on_first_action"] = lambda row: atomic_json(output / "first-native-action.json", row)
             result = evaluate(request["source"], binding["source_root"], config["tasks"], policy, output,
                               split=config["split"], seed=config["eval_seed"],
-                              expected_identities=request["native_identity"])
+                              expected_identities=request["native_identity"], **evidence)
             result.update(schema="robocasa-native-sequence-result.v1", invocation=config,
                           model_identity=request["model_identity"], request_sha256=request["request_sha256"],
                           final_policy_state=policy.export_state())

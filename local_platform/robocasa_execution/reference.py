@@ -7,6 +7,7 @@ and sample existing camera and end-effector observations.
 import hashlib
 import importlib.util
 import json
+import os
 import re
 from pathlib import Path
 import sys
@@ -52,11 +53,17 @@ def load_evaluator(source):
 
 
 class PolicyClient:
-    def __init__(self, policy):
+    def __init__(self, policy, record_first=False):
         self.policy = policy
+        self.record_first = record_first
+        self.first_chunk = None
 
     def infer(self, inputs):
-        return {"actions": self.policy.predict_native(inputs)}
+        actions = self.policy.predict_native(inputs)
+        if self.record_first:
+            self.first_chunk = actions.copy()
+            self.record_first = False
+        return {"actions": actions}
 
 
 def initial_state(environment):
@@ -135,7 +142,9 @@ def asset_identity(project):
     if binding.get('schema') != 'robocasa-installed-assets-binding.v1' or binding.get('manifest') != robocasa_assets.MANIFEST:
         raise ValueError('RoboCasa native asset manifest binding differs')
     installation = (Path(project) / '.runtimes').resolve().parent
-    return robocasa_assets.identity(installation, expected_manifest_sha256=binding['manifest_sha256'], fresh=True)
+    portable = os.environ.get('SIM_PLATFORM_FROZEN_SOURCE_LAYOUT') == 'robocasa-native/pretrain-v4'
+    return robocasa_assets.identity(installation, expected_manifest_sha256=binding['manifest_sha256'], fresh=True,
+                                   **({'portable': True} if portable else {}))
 
 
 def inspect_sequence(source_path, task_ids, split, seed):
@@ -169,7 +178,7 @@ def inspect_sequence(source_path, task_ids, split, seed):
 
 
 def evaluate(source_path, evaluator_source, configurations, policy, output, *, split="pretrain", seed=7,
-             expected_identities=None):
+             expected_identities=None, on_first_action=None):
     """One original task sequence with continuous native NumPy and policy RNG.
 
     eval_main's pinned Args lacks the task_soup field it reads. We therefore
@@ -192,7 +201,7 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
         raise ValueError("Native RoboCasa runtime changed since preflight")
     gym = _load(source, {**identity["runtime"], **identity["tasks"][0], "split": split})
     evaluator = load_evaluator(evaluator_source)
-    client = PolicyClient(policy)
+    client = PolicyClient(policy, record_first=on_first_action is not None)
     evaluator._websocket_client_policy = SimpleNamespace(WebsocketClientPolicy=lambda *_: client)
     # Return the original Gym results. Never request an extra reset, step or render.
     owned, states = [], []
@@ -208,6 +217,20 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
             return result
         def observed_step(*step_args, **step_kwargs):
             result = step(*step_args, **step_kwargs)
+            if client.first_chunk is not None:
+                action = step_args[0]
+                components = ("action.end_effector_position", "action.end_effector_rotation", "action.gripper_close",
+                              "action.base_motion", "action.control_mode")
+                applied = np.concatenate([action[key] for key in components]).astype("<f8")
+                chunk = client.first_chunk
+                if chunk.shape != (50, 12) or not np.array_equal(applied, chunk[0]):
+                    raise ValueError("Native action differs from the first verified checkpoint command")
+                on_first_action({"task_id": observations.task_id, "shape": list(chunk.shape),
+                                 "native_component_sizes": {key: int(np.size(action[key])) for key in components},
+                                 "actions_sha256": policy.last_forward["actions_sha256"],
+                                 "first_action_sha256": hashlib.sha256(applied.tobytes()).hexdigest(),
+                                 "model_identity": policy.last_forward["identity_sha256"]})
+                client.first_chunk = None
             observations.advance(result[0], result[4]["success"])
             return result
         env.reset = observed_reset

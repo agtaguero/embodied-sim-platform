@@ -176,7 +176,7 @@ def prepare_manifest(runtime_root, *, workers=4):
     return _summary(root, payload, hashlib.sha256(raw).hexdigest(), fresh=True)
 
 
-def _read_manifest(root, expected_manifest_sha256, registered_root=None):
+def _read_manifest(root, expected_manifest_sha256, registered_root=None, *, portable=False):
     if not isinstance(expected_manifest_sha256, str) or not re.fullmatch(r'[0-9a-f]{64}', expected_manifest_sha256):
         raise ValueError('A pinned native asset manifest SHA256 is required')
     path = _manifest_path(root)
@@ -195,6 +195,13 @@ def _read_manifest(root, expected_manifest_sha256, registered_root=None):
             or not isinstance(payload.get('trees'), dict) or set(payload['trees']) != set(TREES)):
         raise ValueError('Invalid native asset manifest schema')
     recorded = root if registered_root is None else registered_root
+    if portable:
+        # Only the already authenticated, link-free manifest can supply the original prefix.
+        relative = Path(TREES["robocasa"])
+        original = Path(payload["trees"]["robocasa"]["path"])
+        if not original.is_absolute() or original.parts[-len(relative.parts):] != relative.parts:
+            raise ValueError("Registered RoboCasa asset path differs from its frozen layout")
+        recorded = original.parents[len(relative.parts) - 1]
     relocated = recorded != root
     if relocated and payload["links"]:
         raise ValueError("A relocated asset package requires ordinary, link-free registered trees")
@@ -248,20 +255,20 @@ def catalog_asset_checks():
         _catalog_checks.reset(token)
 
 
-def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4, registered_root=None):
+def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4, registered_root=None, portable=False):
     """Return compact identity; fresh=False verifies only the manifest, never assets."""
     if type(fresh) is not bool:
         raise ValueError('fresh must be a boolean')
     root = Path(runtime_root).resolve(strict=True)
     checks = _catalog_checks.get() if fresh else None
-    key = (root, expected_manifest_sha256, registered_root)
+    key = (root, expected_manifest_sha256, registered_root, portable)
     if checks is not None and key in checks:
         return deepcopy(checks[key])
-    payload = _read_manifest(root, expected_manifest_sha256, registered_root)
+    payload = _read_manifest(root, expected_manifest_sha256, registered_root, portable=portable)
     if fresh:
         _collect(root, workers=workers, expected=payload)
         # The small pinned manifest must still be the same after the long asset read.
-        _read_manifest(root, expected_manifest_sha256, registered_root)
+        _read_manifest(root, expected_manifest_sha256, registered_root, portable=portable)
     result = _summary(root, payload, expected_manifest_sha256, fresh=fresh)
     if checks is not None:
         checks[key] = deepcopy(result)

@@ -114,6 +114,9 @@ class RoboCasaSerialService(NativeExecutionService):
                 'native_python': binding['native_python'], 'source': binding['native_source'],
                 'ffmpeg': frozen['ffmpeg'], 'native_identity': frozen['native'][str(stream['eval_seed'])],
                 'configuration': {'tasks': stream['tasks'], 'split': stream['split'], 'eval_seed': stream['eval_seed']}}
+        if getattr(self, "simulator", None):
+            self.simulator.rpc.call("start")
+            spec["paired_policy"] = True
         return execute(spec, **run['_robocasa_serial_budget'], **supervision)
 
     def assert_stopped(self, run_id):

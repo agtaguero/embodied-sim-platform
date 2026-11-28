@@ -200,10 +200,13 @@ class ClusterProfile:
                 family_ok = not self.qualification
             elif role == "policy":
                 paired_handlers.add("service.model_qualification")
-                from .artifact_store.robotwin_inputs import LAYOUT
-                layout_name = LAYOUT
-                family_ok = (set(self.qualification) == {"robotwin"}
-                             and self.qualification["robotwin"]["binding_path"].startswith("$model/"))
+                from .artifact_store import robotwin_inputs, source_layout
+                family, layout_name = {
+                    "pi05-robotwin": ("robotwin", robotwin_inputs.LAYOUT),
+                    "pi05-robocasa": ("robocasa", source_layout.ROBOCASA_EVALUATION),
+                }[topology["adapter"]]
+                family_ok = (set(self.qualification) == {family}
+                             and self.qualification[family]["binding_path"].startswith("$model/"))
             else:
                 paired_handlers.add("service.model_qualification")
                 layout_name = "libero-native/libero-vla-default.v1"

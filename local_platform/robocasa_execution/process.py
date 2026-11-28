@@ -1,10 +1,15 @@
 """RoboCasa policy IO and state checks over the shared bounded transport."""
+from pathlib import Path
+
 from local_platform.native.policy_process import JsonPolicyTransport
 from . import io, native_input
 from .policy import (PROTOCOL, HORIZON, EXECUTION_HORIZON, MAX_PACKET, _digest,
                      _chunk, _validate_state, encode_observation)
 from local_platform.native.policy_protocol import (PolicyError, PolicyTimeout as PolicyTimeout, PolicyRemoteError as PolicyRemoteError,
     validate_rng as _validate_rng)
+
+
+PAIRED_SOCKET = Path("/run/sim-pair/control/robocasa.sock")
 
 
 class JsonPolicyProcess(JsonPolicyTransport):

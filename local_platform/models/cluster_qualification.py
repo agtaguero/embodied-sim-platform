@@ -232,9 +232,11 @@ def run_qualification(invocation, context, *, paired_qualifier=None):
     # The callback client retains its token in memory; descendants need no copy.
     os.environ.pop("SIM_PLATFORM_WORKER_TOKEN", None)
     topology = context.envelope.get("profile_snapshot", {}).get("topology")
-    if kind == "robotwin" and isinstance(topology, dict) and topology.get("adapter") == "pi05-robotwin":
+    if isinstance(topology, dict) and topology.get("kind") == "simulator-policy":
+        if (kind, topology["adapter"]) not in {("robotwin", "pi05-robotwin"), ("robocasa", "pi05-robocasa")}:
+            raise ValueError("Native qualification family differs from its policy adapter")
         if paired_qualifier is None:
-            raise ValueError("RoboTwin qualification requires its paired image handler")
+            raise ValueError("Native qualification requires its paired image handler")
         settings = _runtime_settings(invocation["settings"], context)
         model, binding, inputs = paired_qualifier(invocation, context, settings)
         return _publish_proof(kind, model, binding, inputs, None, model_mount, context)

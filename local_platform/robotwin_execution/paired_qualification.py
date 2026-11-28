@@ -2,11 +2,9 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 
 from local_platform.benchmarks.context import training_provenance
-from local_platform.cluster_execution.pod import child_environment
-from local_platform.native.supervised_process import SupervisedProcess
+from local_platform.cluster_execution.qualification_capture import capture
 from . import model_registry as registry
 from . import policy
 
@@ -23,24 +21,7 @@ def qualify(invocation, context, settings):
             "--source", settings["native_source"], "--output", str(paths["observation"]), "--report", str(paths["native"]),
             "--parent-pid", "supervisor"]
     context.report({"phase": "native_observation", "model_id": model_id})
-    with (folder / "native.log").open("xb") as log:
-        process = SupervisedProcess(
-            args, receipt_path=folder / "capture-cleanup.json", cwd=context.runtime_root,
-            env=child_environment(context.environment), stdin=subprocess.DEVNULL, stdout=log,
-            stderr=subprocess.STDOUT, parent_pid_env=policy.QUALIFICATION_PARENT_ENV,
-        )
-        try:
-            while True:
-                context.check()
-                try:
-                    returncode = process.wait(timeout=.5)
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-            if returncode:
-                raise RuntimeError("RoboTwin native qualification capture failed")
-        finally:
-            process.stop_and_reap()
+    capture(context, args, folder, policy.QUALIFICATION_PARENT_ENV)
     observation = registry.bounded_json(paths["observation"], maximum=16 * 1024**2)
     native = registry.bounded_json(paths["native"], maximum=4 * 1024**2)
     if (native["real_native_observation"] is not True or native["expert_valid"] is not True

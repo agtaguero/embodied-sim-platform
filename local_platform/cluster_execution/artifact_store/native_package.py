@@ -39,15 +39,16 @@ def _records(definition, task, read):
         add(name, len(raw), expected)
         return json.loads(raw)
 
-    provenance = record("prepared/input/provenance.json", task["input_provenance_sha256"])
-    add("prepared/input/source.hdf5", provenance["size_bytes"], task["input_sha256"])
-    add("prepared/prepared.hdf5", None, task["prepared"]["sha256"])
-    source = record("demonstrations/manifest.json", provenance["source_identity"]["manifest_sha256"])
-    if (source["source"] != definition["source"]
-            or digest(source["index"]) != definition["source"]["source_index_sha256"]):
-        raise ValueError("Official demonstration index differs from its registered identity")
-    for row in source["index"]["files"]:
-        add("demonstrations/data/" + relative(row["path"]), row["size_bytes"], row["sha256"])
+    if definition.get("benchmark_id") != "robocasa":
+        provenance = record("prepared/input/provenance.json", task["input_provenance_sha256"])
+        add("prepared/input/source.hdf5", provenance["size_bytes"], task["input_sha256"])
+        add("prepared/prepared.hdf5", None, task["prepared"]["sha256"])
+        source = record("demonstrations/manifest.json", provenance["source_identity"]["manifest_sha256"])
+        if (source["source"] != definition["source"]
+                or digest(source["index"]) != definition["source"]["source_index_sha256"]):
+            raise ValueError("Official demonstration index differs from its registered identity")
+        for row in source["index"]["files"]:
+            add("demonstrations/data/" + relative(row["path"]), row["size_bytes"], row["sha256"])
     assets = record("inventory/assets-manifest.json", task["assets_manifest_sha256"])
     if assets["links"] or assets["file_count"] != len(assets["files"]) or set(assets["trees"]) != set(TREES):
         raise ValueError("Native source packages require complete ordinary registered asset trees")

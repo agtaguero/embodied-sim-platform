@@ -8,6 +8,7 @@ from ..artifacts import ordinary, relative
 from . import libero_inputs, robotwin_inputs, simpler_inputs
 
 ARCHIVE = "runtime-data.zip"
+ROBOCASA_EVALUATION = "robocasa-native/pretrain-v4"
 PREFIX = "robocasa-mimicgen/"
 ROOT = Path(__file__).resolve().parents[3]
 TASKS = "config/generation/robocasa-mimicgen-tasks"
@@ -29,6 +30,8 @@ def mount_paths(definition, task):
         return dict(robotwin_inputs.MOUNTS)
     if definition.get("benchmark_id") == "libero":
         return libero_inputs.mounts(definition)
+    if definition.get("id") == "robocasa-pretrain-default.v4" and definition.get("benchmark_id") == "robocasa":
+        return {"inventory": str(PurePosixPath(MANIFEST).parent), **TREES}
     source_id = definition["source"]["id"]
     if not isinstance(source_id, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", source_id):
         raise ValueError("Invalid registered native source ID")
@@ -52,6 +55,15 @@ def _unique_fields(pairs):
 
 def registration(name):
     """Read the data declaration without importing a simulator or an executable provider."""
+    if name == ROBOCASA_EVALUATION:
+        protocol = json.loads(ordinary(ROOT, "config/evaluation-protocols/robocasa-pretrain-default.v4.json").read_bytes())
+        assets = json.loads(ordinary(ROOT, "config/runtime-specs/robocasa/assets.json").read_bytes())
+        source = json.loads(ordinary(ROOT, "config/runtime-specs/robocasa/source.json").read_bytes())
+        if (protocol["id"] != "robocasa-pretrain-default.v4" or protocol["benchmark_id"] != "robocasa"
+                or [row["revision"] for row in protocol["sources"] if row["id"] == "robocasa"] != [source["revision"]]
+                or assets["manifest"] != MANIFEST or assets["schema"] != "robocasa-installed-assets-binding.v1"):
+            raise ValueError("RoboCasa evaluation source differs from its registered protocol")
+        return protocol, {"assets_manifest_sha256": assets["manifest_sha256"]}
     if name == simpler_inputs.LAYOUT:
         return simpler_inputs.registration(ROOT)
     if name == robotwin_inputs.LAYOUT:

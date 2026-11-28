@@ -202,7 +202,11 @@ def test_reclamation_waits_for_both_named_exits(rig):
     assert rig.store.observe_pod(attempt["attempt_id"], pod)
 
 
-def test_robotwin_scopes_each_card_and_mounts_only_the_model_in_openpi(rig):
+@pytest.mark.parametrize(("family", "layout"), [
+    ("robotwin", "robotwin-native/serial-easy-v4"),
+    ("robocasa", "robocasa-native/pretrain-v4"),
+])
+def test_native_policy_scopes_each_card_and_mounts_only_the_model(rig, family, layout):
     from unittest.mock import patch
     from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
     from local_platform.cluster_execution.protocol import AttemptProtocol
@@ -212,13 +216,15 @@ def test_robotwin_scopes_each_card_and_mounts_only_the_model_in_openpi(rig):
     peer = {"cpu_slots": 4, "memory_mib": 24576, "gpu_memory_mib": 20480, "ephemeral_storage_mib": 6144}
     aggregate = {"cpu_slots": 8, "memory_mib": 38912, "gpu_memory_mib": 28672, "ephemeral_storage_mib": 40960}
     from local_platform.cluster_execution.paired_peer_source import transport_sha256
-    topology = {"kind": "simulator-policy", "adapter": "pi05-robotwin", "transport_sha256": transport_sha256(),
+    topology = {"kind": "simulator-policy", "adapter": "pi05-" + family,
                 "policy_image": "policy/openpi@sha256:" + "b" * 64, "policy_resources": peer}
+    if family == "robotwin":
+        topology["transport_sha256"] = transport_sha256()
     doc = cpu_profile(rig.profile)
     doc.update(resources=aggregate, topology=topology, handlers=["service.native"], model_artifact=ref,
-               qualification={"robotwin": {"binding_path": "$model/binding.json", "native_source": "native-source",
+               qualification={family: {"binding_path": "$model/binding.json", "native_source": "native-source",
                                            "native_python": "bench/bin/python", "model_python": "openpi/bin/python"}},
-               source_artifact={**ref, "layout": "robotwin-native/serial-easy-v4", "file_count": 20, "expanded_bytes": 800},
+               source_artifact={**ref, "layout": layout, "file_count": 20, "expanded_bytes": 800},
                gpu_class={"product": "fixture", "memory_mib": 24564})
     profile = ClusterProfile.from_dict(doc)
     rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(),
@@ -235,6 +241,10 @@ def test_robotwin_scopes_each_card_and_mounts_only_the_model_in_openpi(rig):
     for container in (sim, policy):
         assert {"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT", "value": "1"} in container["env"]
     assert policy["name"] == "policy" and policy["image"] == topology["policy_image"]
+    if family == "robocasa":
+        assert policy["command"][1:] == ["-m", "local_platform.robocasa_execution.paired"]
+        with pytest.raises(ValueError, match="frozen adapter"):
+            ClusterProfile.from_dict({**doc, "qualification": {"robotwin": doc["qualification"][family]}})
     assert not any("valueFrom" in var and "secretKeyRef" in var["valueFrom"] for var in policy["env"])
     assert [m.get("subPath") for m in policy["volumeMounts"] if m["name"] == "execution-inputs"] == ["model"]
     assert all(m["name"] != "execution-outputs" for m in policy["volumeMounts"])

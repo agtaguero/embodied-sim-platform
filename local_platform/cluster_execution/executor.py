@@ -243,8 +243,11 @@ class ClusterExecutor(AttemptProtocol):
                 "SIM_PLATFORM_RUNTIME_ROOT", "PYTHONDONTWRITEBYTECODE", "PYTHONUNBUFFERED"}]
             peer_mounts = [item for item in mounts if item["name"] in {"execution-ipc", "execution-request"}]
             if role == "policy":
-                environment.append({"name": "SIM_PLATFORM_ROBOTWIN_CACHE", "value": "/tmp/robotwin-cache"})
-                command = [profile.command[0], "/var/run/sim-platform/robotwin_peer.py"]
+                if topology["adapter"] == "pi05-robotwin":
+                    environment.append({"name": "SIM_PLATFORM_ROBOTWIN_CACHE", "value": "/tmp/robotwin-cache"})
+                    command = [profile.command[0], "/var/run/sim-platform/robotwin_peer.py"]
+                else:
+                    command = [profile.command[0], "-m", "local_platform.robocasa_execution.paired"]
                 peer_mounts.append({"name": "execution-inputs", "mountPath": config.input_root + "/model",
                                     "subPath": "model", "readOnly": True})
                 peer_env.extend([{"name": "SIM_PLATFORM_INPUT_ROOT", "value": config.input_root},
@@ -305,7 +308,7 @@ class ClusterExecutor(AttemptProtocol):
         request = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": self._metadata(attempt, config_name),
                    "immutable": True, "data": {"envelope.json": canonical_json(attempt["envelope"]).decode()}}
         topology = paired_topology(attempt["envelope"])
-        if topology and peer_role(topology) == "policy":
+        if topology and topology["adapter"] == "pi05-robotwin":
             # The transport is controller-owned. The pinned peer image supplies the model adapter and interpreter.
             from local_platform.cluster_execution.paired_peer_source import peer_source
             request["data"]["robotwin_peer.py"] = peer_source(topology["transport_sha256"])

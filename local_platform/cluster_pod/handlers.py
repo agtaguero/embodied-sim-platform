@@ -347,6 +347,9 @@ def run_handler(handler, invocation, context):
         if isinstance(topology, dict) and topology.get("adapter") == "pi05-robotwin":
             from local_platform.robotwin_execution.paired_qualification import qualify
             return run_qualification(invocation, context, paired_qualifier=qualify)
+        if isinstance(topology, dict) and topology.get("adapter") == "pi05-robocasa":
+            from local_platform.robocasa_execution.paired_qualification import qualify
+            return run_qualification(invocation, context, paired_qualifier=qualify)
         return run_qualification(invocation, context)
     if handler == "service.external_validation":
         from local_platform.model_entry.cluster import run_validation

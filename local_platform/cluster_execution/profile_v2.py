@@ -162,7 +162,7 @@ def validate(topology, budgets, placement, identity):
             keys.add("checkpoint_id")
             if topology.get("checkpoint_id") not in checkpoint_ids():
                 raise ValueError("Select a registered Octo checkpoint for the paired profile")
-        if role == "policy":
+        if topology["adapter"] == "pi05-robotwin":
             from local_platform.cluster_execution.paired_peer_source import transport_sha256
             keys.add("transport_sha256")
             if topology.get("transport_sha256") != transport_sha256():
@@ -220,7 +220,7 @@ def peer_role(topology):
         pair = topology.get("kind"), topology.get("adapter")
         if pair in {("policy-simulator", "pi05-libero"), ("policy-simulator", "octo-simpler")}:
             return "simulator"
-        if pair == ("simulator-policy", "pi05-robotwin"):
+        if pair in {("simulator-policy", "pi05-robotwin"), ("simulator-policy", "pi05-robocasa")}:
             return "policy"
     raise ValueError("Unsupported paired execution adapter")
 

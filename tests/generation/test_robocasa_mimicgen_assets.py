@@ -172,3 +172,21 @@ def test_catalog_checks_share_one_asset_snapshot_and_recheck_next_request(instal
     (trees['robocasa'] / 'model.xml').write_text('<mujoco name="changed"/>')
     with assets.catalog_asset_checks(), pytest.raises(ValueError):
         assets.identity(root, expected_manifest_sha256=expected)
+
+
+def test_evaluation_relocates_only_the_complete_pinned_asset_trees(tmp_path):
+    from shutil import copytree
+
+    original, cold = tmp_path / "installation", tmp_path / "pod"
+    for tree, relative in assets.TREES.items():
+        path = original / relative / "model.xml"
+        path.parent.mkdir(parents=True)
+        path.write_text(tree)
+    fixed = assets.prepare_manifest(original)
+    copytree(original, cold)
+    checked = assets.identity(cold, expected_manifest_sha256=fixed["manifest_sha256"], portable=True)
+    assert checked["content_digest"] == fixed["content_digest"]
+    assert checked["trees"]["robocasa"]["resolved_path"] == str(cold / assets.TREES["robocasa"])
+    (cold / assets.TREES["robocasa"] / "model.xml").write_text("changed")
+    with pytest.raises(ValueError):
+        assets.identity(cold, expected_manifest_sha256=fixed["manifest_sha256"], portable=True)

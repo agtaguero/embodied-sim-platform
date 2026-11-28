@@ -39,9 +39,12 @@ def collect(spec, *, exit_code):
     successes = sum(row["success"] for row in cases)
     if result.get("completed_episodes") != len(cases) or result.get("successes") != successes:
         raise ValueError("Native task totals differ from the full requested sequence")
+    artifacts = {"native_result": artifact(path, output), "task_stats": stats, "initial_states": initial}
+    if spec.get("paired_policy"):
+        artifacts["first_native_action"] = artifact(output / "first-native-action.json", output)
     return {"benchmark_id": "robocasa", "status": "completed", "cases": cases,
             "requested_cases": len(cases), "completed_cases": len(cases),
             "task_success": {task["task_id"]: task["successes"] / task["completed_episodes"] for task in expected},
             "metrics": {"success": successes / len(cases)}, "execution_errors": 0,
-            "video_decode_verified": False, "artifacts": {"native_result": artifact(path, output), "task_stats": stats, "initial_states": initial},
+            "video_decode_verified": False, "artifacts": artifacts,
             "official_score_comparable": False}
