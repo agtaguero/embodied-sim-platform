@@ -1,0 +1,321 @@
+{
+  "date": "2026-11-28",
+  "timezone": "Asia/Shanghai",
+  "source_base": "dcd297c4f0df25af01b7edaf875005568a4efae8",
+  "stage": "4",
+  "batch": 1,
+  "acceptance": "incomplete",
+  "project": "libero-demo",
+  "namespace": "sim-step3-paired",
+  "plan_id": "pp-7ba941c447484b65a630b012eee4cb4e",
+  "selection": {
+    "protocol_id": "robotwin-serial-native.v4",
+    "expected_sha256": "c2a275def491f8238e9a95134312dab7c42009178881628b187658dd2412248c",
+    "configuration_ids": [
+      "adjust_bottle:easy"
+    ],
+    "overrides": {
+      "episodes": 1
+    }
+  },
+  "input_storage": "data2, dedicated versioned object service",
+  "model_object": {
+    "ref": "artifact://default/4107953a-a205-46a1-9217-c18dc406b721@1",
+    "manifest_sha256": "9103f874e0aa9a6d66d36e2c11d51bd74dee04e109097142c3bb7e91ed141c97",
+    "files": 21,
+    "bytes": 12445327641,
+    "verified_utc": "2026-11-28T13:13:32.149307+00:00"
+  },
+  "native_object": {
+    "ref": "artifact://default/e7f28246-2f71-4c8f-82d2-2eeda4d642cd@1",
+    "manifest_sha256": "5faa533cfd12ddaec383c069b5a6102994eae933456a46258be62b3e62a65b81",
+    "files": 1,
+    "bytes": 3975737778,
+    "verified_utc": "2026-11-28T13:10:32.452378+00:00",
+    "archive_sha256": "ab69b3743d05100ba3fb3dcdc3fb3664ea3f73d2d5ea980b0fc0cf751c3a73b0",
+    "archive_version": "6713c874fff0bb3d7725864be0091d3f",
+    "index_sha256": "4ce0da15c2e2a457d4ffff9d11a7b0e52af3278f8b731b194a37efcb483df045",
+    "file_count": 9415,
+    "expanded_bytes": 5417001199,
+    "layout": "robotwin-native/serial-easy-v4",
+    "archive_bytes": 3975737778
+  },
+  "same_policy_image": {
+    "libero_previous_receipt": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+    "robotwin_trial_profile": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+    "robotwin_offline_image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21"
+  },
+  "offline_policy": {
+    "utc": "2026-11-28T13:34:49.987709+00:00",
+    "image": "registry.sim-platform.internal:15445/workstation/step3-openpi@sha256:356740061f0389ca9b8d19635885127d1f5d106ed5902521ee05149badee5c21",
+    "binding_sha256": "5f3cf9622cea71690809bb16b0558dffa7890bf83f44a63d5944fb5b69b00b6b",
+    "profile": "robotwin-aloha-agilex-joint.v1",
+    "config": {
+      "adapt_to_pi": false,
+      "asset_id": "RoboTwin_lerobot_v30",
+      "base": "pi05_aloha",
+      "use_delta_joint_actions": true
+    },
+    "order": [
+      "left_arm_0:6",
+      "left_gripper",
+      "right_arm_0:6",
+      "right_gripper"
+    ],
+    "cameras": {
+      "head_camera": "cam_high",
+      "left_camera": "cam_left_wrist",
+      "right_camera": "cam_right_wrist"
+    },
+    "horizon": 50,
+    "norm_dimensions": {
+      "state": {
+        "mean": 14,
+        "std": 14,
+        "q01": 14,
+        "q99": 14
+      },
+      "actions": {
+        "mean": 14,
+        "std": 14,
+        "q01": 14,
+        "q99": 14
+      }
+    },
+    "files_verified": true,
+    "real_model_forward": false,
+    "checkpoint_manifest_sha256": "e68961213054759bd51c6c95bafeedec72e6a615505ce1dd4c5525e82d6c4a75",
+    "tokenizer_sha256": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6",
+    "openpi_revision": "215abfb217dbac7d5f1273282331b9b1866c0479",
+    "python": "3.11.16"
+  },
+  "offline_native": {
+    "utc": "2026-11-28T13:29:35.395182+00:00",
+    "image": "registry.sim-platform.internal:15445/workstation/step4-robotwin@sha256:31be0bbdcb44631dfe506183d07a91ea748bc11181c15c0e032a4cf2de153a74",
+    "identity": {
+      "protocol_id": "robotwin-serial-native.v4",
+      "profile": "robotwin-aloha-agilex-joint.v1",
+      "task_id": "adjust_bottle",
+      "difficulty": "easy",
+      "revision": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "python_version": "3.11.16",
+      "native_task_config": "demo_clean",
+      "state_semantics": "native_joint_drive_targets_and_native_gripper_values"
+    }
+  },
+  "trial_control_image": "registry.sim-platform.internal:15445/workstation/step4-control@sha256:d4e36576f16c9a59d1719129541bdaa9fba2296e5935ff452fb2d1e390fcd99f",
+  "attempt": {
+    "model_id": "4702e078277a433e",
+    "status": "BLOCKED",
+    "stage": "failed",
+    "error": "Business invocation is no longer authorized",
+    "attempt": {
+      "attempt_id": "attempt-a77e62a781004cfb9df74edf3d219682",
+      "state": "failed",
+      "cleanup_complete": true,
+      "pod_uid": null,
+      "updated_at": "2026-11-28T13:19:45.670291+00:00"
+    },
+    "libero_options_http": 200,
+    "submitted_utc": "2026-11-28T13:18:04.001057+00:00",
+    "observed_pod_uid": "80503848-9815-402d-8010-d923dd59511f",
+    "scheduler_gpu_requests": 2,
+    "policy_gpu_requested": 1,
+    "simulator_gpu_requested": 1,
+    "bootstrap_observed": false,
+    "last_observed_container": "stage-inputs",
+    "stage_started_utc": "2026-11-28T13:18:57Z"
+  },
+  "incident": {
+    "k3s_version": "v1.37.2+k3s1",
+    "kine_compact_seconds": 7.656887419,
+    "fatal_utc": "2026-11-28T13:19:10.630767281Z",
+    "fatal": "Transaction commit failed: sql: transaction has already been committed or rolled back",
+    "node_container_exit_code": 1,
+    "node_container_restarted_utc": "2026-11-28T13:19:22.58249567Z",
+    "formal_warning_events": [
+      [
+        "2026-11-28T13:19:32Z",
+        "Pod",
+        "launch-preview-business-postgres-0",
+        "Unhealthy"
+      ],
+      [
+        "2026-11-28T13:19:34Z",
+        "Pod",
+        "launch-preview-objects-0",
+        "Unhealthy"
+      ],
+      [
+        "2026-11-28T13:19:36Z",
+        "Pod",
+        "sim-workbench-launch-preview-api-77f6f8f568-5djtp",
+        "BackOff"
+      ],
+      [
+        "2026-11-28T13:19:36Z",
+        "Pod",
+        "sim-workbench-launch-preview-api-77f6f8f568-9xkg6",
+        "BackOff"
+      ],
+      [
+        "2026-11-28T13:19:38Z",
+        "Pod",
+        "sim-workbench-launch-preview-orchestrator-5bbc747775-49lxd",
+        "BackOff"
+      ],
+      [
+        "2026-11-28T13:19:31Z",
+        "Pod",
+        "sim-workbench-launch-preview-orchestrator-5bbc747775-xq9mw",
+        "Unhealthy"
+      ],
+      [
+        "2026-11-28T13:19:37Z",
+        "Pod",
+        "sim-workbench-launch-preview-orchestrator-5bbc747775-xq9mw",
+        "BackOff"
+      ],
+      [
+        "2026-11-28T13:19:31Z",
+        "Pod",
+        "sim-workbench-launch-preview-web-5898f67ff5-mnth8",
+        "Unhealthy"
+      ],
+      [
+        "2026-11-28T13:19:45Z",
+        "Pod",
+        "sim-workbench-launch-preview-web-5898f67ff5-mnth8",
+        "BackOff"
+      ]
+    ],
+    "overlapping_input_stage_causation": "undetermined",
+    "docker_reported_oomkill": false,
+    "continuous_formal_service_verified": false
+  },
+  "formal_observations": [
+    {
+      "utc": "2026-11-28T12:53:30.614533+00:00",
+      "authority": "ACTIVE",
+      "queues": [
+        {
+          "scope": "global",
+          "accepting": true,
+          "queued": 0
+        },
+        {
+          "scope": "project",
+          "accepting": true,
+          "queued": 0
+        }
+      ],
+      "task_count": 60,
+      "artifact_revisions": 152,
+      "ready_pods": 7,
+      "pod_count": 7
+    },
+    {
+      "utc": "2026-11-28T13:11:58.367416+00:00",
+      "authority": "ACTIVE",
+      "queues": [
+        {
+          "scope": "global",
+          "accepting": true,
+          "queued": 0
+        },
+        {
+          "scope": "project",
+          "accepting": true,
+          "queued": 0
+        }
+      ],
+      "task_count": 60,
+      "artifact_revisions": 152,
+      "ready_pods": 7,
+      "pod_count": 7
+    },
+    {
+      "utc": "2026-11-28T13:20:46.787172+00:00",
+      "authority": "ACTIVE",
+      "queues": [
+        {
+          "scope": "global",
+          "accepting": true,
+          "queued": 0
+        },
+        {
+          "scope": "project",
+          "accepting": true,
+          "queued": 0
+        }
+      ],
+      "task_count": 60,
+      "artifact_revisions": 152,
+      "ready_pods": 7,
+      "pod_count": 7
+    },
+    {
+      "utc": "2026-11-28T13:31:49.174144+00:00",
+      "authority": "ACTIVE",
+      "queues": [
+        {
+          "scope": "global",
+          "accepting": true,
+          "queued": 0
+        },
+        {
+          "scope": "project",
+          "accepting": true,
+          "queued": 0
+        }
+      ],
+      "task_count": 60,
+      "artifact_revisions": 152,
+      "ready_pods": 7,
+      "pod_count": 7
+    }
+  ],
+  "anonymous_public_edge_http": "302",
+  "restored_trial": {
+    "utc": "2026-11-28T13:30:50.045960+00:00",
+    "original_profile": "openpi-libero",
+    "original_deployment_images_restored": true,
+    "resource_quota": {
+      "requests.cpu": "10",
+      "requests.ephemeral-storage": "48Gi",
+      "requests.memory": "36Gi",
+      "requests.nvidia.com/gpu": "1",
+      "requests.storage": "70Gi"
+    },
+    "gpu_used": "0",
+    "workloads": {
+      "step3-api": [
+        1,
+        1
+      ],
+      "step3-db": [
+        1,
+        1
+      ],
+      "step3-objects": [
+        1,
+        1
+      ],
+      "step3-orchestrator": [
+        1,
+        1
+      ],
+      "step3-web": [
+        1,
+        1
+      ]
+    }
+  },
+  "maintenance_window_pending": [
+    "stable shared control plane during versioned input staging",
+    "fresh model qualification on native three-camera input",
+    "measured disjoint GPU UUIDs, actual 50x14 output and action application",
+    "one native episode and video playback",
+    "member cancellation during a second active rollout, both containers stopped and subsequent GPU reuse"
+  ]
+}
