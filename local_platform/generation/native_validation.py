@@ -31,6 +31,10 @@ def index_path(data_root, recipe_id):
     return safe_path(Path(data_root) / 'generation/native-validations', index_name(recipe_id))
 
 
+def release_index_path(data_root, recipe_id, identity):
+    return safe_path(Path(data_root) / 'generation/native-release-validations', digest([recipe_id, identity]) + '.json')
+
+
 def _display_receipt(path, *, index):
     stamp = file_stamp(path)
 
@@ -69,7 +73,7 @@ def evidence_context(data_root):
     return result
 
 
-def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, records=None, domain_files=None, published=False):
+def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, records=None, domain_files=None, published=False, release_target=None):
     """None means absent; an invalid local record must not revive a legacy gate."""
     root = Path(data_root) / 'generation'
 
@@ -83,7 +87,17 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, re
         return read_json(path)
 
     try:
-        path = index_path(data_root, recipe_id) if job_id is None else safe_path(root / 'native-validation-records', job_id + '.json')
+        path = index_path(data_root, recipe_id)
+        if published and release_target and job_id is None:
+            # The global index follows the last validated recipe. Each exact
+            # version retains its own qualification when another version runs.
+            exact = release_index_path(data_root, recipe_id, identity_sha256)
+            if records.exists(exact):
+                path = exact
+            else:
+                job_id = records.database.native_validation_for_release(release_target)
+        if job_id is not None:
+            path = safe_path(root / 'native-validation-records', job_id + '.json')
         try:
             first = retained(path)
         except FileNotFoundError:
@@ -129,12 +143,13 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, re
         return {}
 
 
-def service_evidence(service, recipe_id, identity, *, job_id=None):
+def service_evidence(service, recipe_id, identity, *, job_id=None, release_target=None):
     options = {"job_id": job_id} if job_id is not None else {}
     files = getattr(service, "domain_files", None)
     if files is not None:
         options.update(records=service.records, domain_files=files,
-                       published=job_id is None and getattr(service, "releases", None) is not None)
+                       published=job_id is None and getattr(service, "releases", None) is not None,
+                       release_target=release_target)
     return read_evidence(service.manager.directory, recipe_id, identity, **options)
 
 
@@ -159,6 +174,9 @@ class NativeValidationMixin:
                     raise HTTPException(409, '已有验收记录不同，请提交新的原生验收作业')
                 self.records.write(path, record)
                 self.records.write(index, pointer)
+                if getattr(self, 'releases', None) is not None:
+                    self.records.write(release_index_path(self.manager.directory, record['recipe_id'],
+                                                          record['identity_sha256']), pointer)
                 self._update(record['job_id'], native_validation={key:record[key] for key in
                              ('status','accepted_episodes','target_episodes','recorded_at','dataset_id')})
             return

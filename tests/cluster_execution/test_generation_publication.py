@@ -89,6 +89,41 @@ def test_malformed_seal_rejects_admission_and_rebuilds_from_the_registered_versi
     assert repaired["source"] == payload["source_inputs"]["content_sha256"] and len(runs) == 3
 
 
+def test_failed_admission_updates_other_catalog_replicas_until_verified_repair(tmp_path, monkeypatch):
+    from local_platform.generation_control import releases
+    from local_platform.generation_control.records import GenerationRecords
+
+    selected = {"key": "1" * 64, "target": "2" * 64}
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    monkeypatch.setattr(releases, "CACHE_MOUNT", str(cache))
+    records_root = tmp_path / "records"
+    def replica():
+        obj = object.__new__(releases.GenerationReleases)
+        obj.service = SimpleNamespace(root=records_root, records=GenerationRecords(records_root))
+        return obj
+
+    seal, _ = prepare(cache, selected, {}, lambda path: {})
+    release = {**selected, "seal_sha256": digest(seal)}
+    entry = cache / selected["key"]
+    held = cache / "original"
+    entry.rename(held)
+    entry.mkdir()
+    (entry / "seal.json").write_bytes(canonical(seal))
+    (entry / "source").mkdir()
+    (entry / "source" / "changed").touch()
+    for admission in (True, False, True):
+        with pytest.raises(HTTPException, match="损坏") as problem:
+            replica().check_input(selected, release, admission=admission)
+        assert problem.value.status_code == 409
+    entry.rename(cache / "damaged")
+    held.rename(entry)
+    replica().check_input(selected, release, admission=False)
+    replica().check_input(selected, release, admission=True)
+    marker = records_root / "release-input-health" / (selected["target"] + ".json")
+    assert replica().service.records.read(marker) == {"seal_sha256": release["seal_sha256"], "failed": False}
+
+
 def test_input_failure_has_no_visible_version(tmp_path):
     def interrupted(path):
         (path / "source").mkdir()

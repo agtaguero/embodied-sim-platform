@@ -152,16 +152,27 @@ class GenerationReleases:
                         "execution_sha256": artifact_digest(result["recipe"]["execution"])}
                 or result["recipe"].get("dependencies_ready") is not True):
             raise HTTPException(409, result["recipe"].get("dependency_reason") or "发布版本的原生依赖核验未通过")
-        try:
-            # Admission checks the metadata fingerprint of the immutable replica.
-            # Catalog polling only reads its seal. Neither operation opens bulk files.
-            with pin(Path(CACHE_MOUNT) / selected["key"], release, verify=admission):
-                pass
-        except (OSError, ValueError) as error:
-            raise HTTPException(409, "配方版本的已验输入缺失或已损坏，须重新准备") from error
+        self.check_input(selected, release, admission=admission)
         recipe = self.service.bind_result(recipe_id, route, profile, result, attempt)
         recipe["cluster"]["generation_release"] = release
         return recipe
+
+    def check_input(self, selected, release, *, admission):
+        # A failed full check must also be visible on other catalog replicas. A new
+        # release has its own marker. A repaired tree must pass a full check again.
+        records = self.service.records
+        marker = self.service.root / "release-input-health" / (selected["target"] + ".json")
+        invalid = {"seal_sha256": release["seal_sha256"], "failed": True}
+        known_bad = records.exists(marker) and records.read(marker) == invalid
+        try:
+            with pin(Path(CACHE_MOUNT) / selected["key"], release, verify=admission or known_bad):
+                pass
+        except (OSError, ValueError) as error:
+            if admission and not known_bad:
+                records.write(marker, invalid)
+            raise HTTPException(409, "配方版本的已验输入缺失或已损坏，须重新准备") from error
+        if admission and known_bad:
+            records.write(marker, {**invalid, "failed": False})
 
     def catalog(self):
         from .cluster_catalog import _catalog

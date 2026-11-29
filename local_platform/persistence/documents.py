@@ -73,6 +73,18 @@ class PostgresDocuments:
                 (namespace, name, contents, digest),
             )
 
+    def native_validation_for_release(self, target):
+        """Find the immutable per-job receipt of a previously prepared version after a rollback."""
+        with self.lock:
+            row = self.db.execute(
+                """SELECT j.job_id FROM generation_plan_checks c
+                   JOIN generation_jobs j ON j.plan_id=c.plan_id
+                   JOIN domain_documents d ON d.namespace='native-validation-records' AND d.name=j.job_id||'.json'
+                   WHERE c.target_sha=%s AND c.phase='SUCCEEDED'
+                   ORDER BY j.created_at DESC,j.job_id DESC LIMIT 1""", (target,),
+            ).fetchone()
+        return row[0] if row else None
+
     def jobs_for_plan(self, plan_id):
         with self.lock:
             return [

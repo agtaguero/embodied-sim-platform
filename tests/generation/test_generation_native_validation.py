@@ -209,3 +209,39 @@ def test_native_observation_evidence_matches_the_recorded_modality(state_observa
                   export={'verification': dict(verified=True, lerobot_version='0.4.4', episodes=1,
                                                frames=2, camera_keys=cameras, export_code_sha256='a'*64)})
     assert evidence_meets_minimum(record) is accepted
+
+
+@pytest.mark.native
+@pytest.mark.skipif(not lerobot_python().is_file(), reason='Pinned independent official LeRobot environment required')
+def test_published_evidence_survives_a_different_release_without_granting_it_access(validation):
+    from types import SimpleNamespace
+    from local_platform.generation.native_validation import release_index_path
+
+    service, client, _ = validation
+    plan_doc, job = completed(validation)
+    response = client.post('/api/generations/' + job['id'] + '/validation')
+    assert response.status_code == 201
+    receipt = response.json()
+    recipe = plan_doc['recipe']['id']
+    identity = receipt['identity_sha256']
+    root = service.manager.directory
+    pointer = {'job_id': job['id'], 'record_sha256': receipt['sha256']}
+    atomic_json(index_path(root, recipe), {'job_id': 'other-job', 'record_sha256': 'f' * 64})
+
+    stored = SimpleNamespace(exists=lambda p: p.is_file(), read=read_json,
+        database=SimpleNamespace(native_validation_for_release=lambda target: job['id'] if target == 'old' else None))
+    def hydrate(path):
+        assert path.suffix != '.zip', 'Admission copied the qualified export'
+        return [path] if path.is_file() else []
+    files = SimpleNamespace(hydrate=hydrate, confirms=lambda path, sha: sha == receipt['export']['sha256'])
+    def proof(expected, target):
+        return read_evidence(root, recipe, expected, records=stored, domain_files=files,
+                             published=True, release_target=target)
+
+    assert proof(identity, 'old') == receipt
+    assert not proof('f' * 64, 'new')
+    atomic_json(release_index_path(root, recipe, identity), pointer)
+    stored.database.native_validation_for_release = lambda _: pytest.fail('Indexed release queried historical jobs')
+    assert proof(identity, 'old') == receipt
+    files.confirms = lambda path, sha: False
+    assert not proof(identity, 'old')

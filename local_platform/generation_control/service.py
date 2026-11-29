@@ -178,7 +178,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         if "generation_release" in result:
             identity_fields["release_target"] = result["generation_release"]["target"]
         identity = digest(identity_fields)
-        proof = service_evidence(self, recipe_id, identity)
+        proof = service_evidence(self, recipe_id, identity, release_target=identity_fields.get("release_target"))
         recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
             reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
             cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
