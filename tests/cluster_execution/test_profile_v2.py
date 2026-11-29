@@ -134,7 +134,8 @@ def test_postgres_deadlines_use_each_frozen_profile_stage(controllers):
     assert second.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]
 
 
-def test_paired_profile_reserves_and_fences_each_container(rig):
+@pytest.mark.parametrize("adapter", ["pi05-libero", "groot17-libero10", "oft-libero10"])
+def test_paired_profile_reserves_and_fences_each_container(rig, adapter):
     from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
     from local_platform.cluster_execution.protocol import AttemptProtocol
 
@@ -143,10 +144,10 @@ def test_paired_profile_reserves_and_fences_each_container(rig):
     resource = {"cpu_slots": 6, "memory_mib": 28672, "gpu_memory_mib": 20480, "ephemeral_storage_mib": 32768}
     simulator = {"cpu_slots": 2, "memory_mib": 4096, "gpu_memory_mib": 0, "ephemeral_storage_mib": 5120}
     ref = {"ref": "artifact://default/2ad5a680-5754-43ca-b30a-60887204bd24@1", "sha256": "d" * 64}
-    document.update(resources=resource, handlers=["service.native"], qualification={"vla": {"algorithms": ["pi05-libero"]}},
+    document.update(resources=resource, handlers=["service.native"], qualification={"vla": {"algorithms": [adapter]}},
                     model_artifact=ref, source_artifact={**ref, "layout": "libero-native/libero-vla-default.v1",
                     "file_count": 10, "expanded_bytes": 100}, gpu_class={"product": "fixture", "memory_mib": 24000},
-                    topology={"kind": "policy-simulator", "adapter": "pi05-libero", "simulator_image": image,
+                    topology={"kind": "policy-simulator", "adapter": adapter, "simulator_image": image,
                               "simulator_resources": simulator})
     profile = ClusterProfile.from_dict(document)
     rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(),

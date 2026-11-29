@@ -15,6 +15,7 @@ BUDGET_LIMITS = {
     "finalize_seconds": 604800,
 }
 PLACEMENT = {"nodeSelector", "tolerations", "affinity", "priorityClassName", "runtimeClassName"}
+LIBERO_POLICY_ADAPTERS = {"pi05-libero", "groot17-libero10", "oft-libero10"}
 REQUIRED = "requiredDuringSchedulingIgnoredDuringExecution"
 MANISKILL_CPU_POLICIES = {"maniskill-ppo", "maniskill-rgb-sac"}
 PREFERRED = "preferredDuringSchedulingIgnoredDuringExecution"
@@ -188,7 +189,7 @@ def validate(topology, budgets, placement, identity):
         if not isinstance(image, str) or not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", image):
             raise ValueError("Companion image must be pinned by digest")
         companion = Resources.from_dict(topology[role + "_resources"])
-        needs_gpu = topology["adapter"] != "pi05-libero" and topology["adapter"] not in MANISKILL_CPU_POLICIES
+        needs_gpu = topology["adapter"] not in LIBERO_POLICY_ADAPTERS and topology["adapter"] not in MANISKILL_CPU_POLICIES
         if bool(companion.gpu_count) != needs_gpu:
             raise ValueError("Companion device requirements differ from its registered adapter")
     fields(budgets, set(BUDGET_LIMITS), set(BUDGET_LIMITS))
@@ -235,7 +236,7 @@ def verify_placement(actual, expected):
 def peer_role(topology):
     if isinstance(topology, dict):
         pair = topology.get("kind"), topology.get("adapter")
-        if pair in {("policy-simulator", "pi05-libero"), ("policy-simulator", "octo-simpler")}:
+        if pair[0] == "policy-simulator" and (pair[1] in LIBERO_POLICY_ADAPTERS or pair[1] == "octo-simpler"):
             return "simulator"
         if pair in {("simulator-policy", "pi05-robotwin"), ("simulator-policy", "pi05-robocasa"),
                     ("simulator-policy", "pi05-robodojo"), ("simulator-policy", "maniskill-ppo"),

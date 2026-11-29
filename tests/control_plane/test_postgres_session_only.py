@@ -194,7 +194,10 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
     catalog_item = "a" * 32
     catalog = "/api/benchmark-resources/libero"
     package = f"/api/resource-packages/res_{'b' * 32}/versions/ver_{'c' * 32}/export"
-    qualification = "/api/models/pretrained/pi05-libero/validate"
+    qualifications = [
+        ("POST", f"/api/models/pretrained/{algorithm}/validate")
+        for algorithm in ("pi05-libero", "oft-libero10", "groot17-libero10")
+    ]
     training_id = str(uuid4())
     training_routes = [("POST", "/api/trainings"), ("GET", "/api/trainings"),
                        ("GET", "/api/datasets/dataset-test/training-options"),
@@ -208,7 +211,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
         ("POST", "/api/runs"), ("POST", "/api/v2/tasks/" + str(uuid4()) + "/cancel"),
         ("GET", "/api/resources"), ("POST", "/api/resources"), ("GET", "/api/resource-files/sample"),
         ("GET", "/api/datasets"), ("GET", "/api/auth/logout"), ("POST", "/api/auth/session"),
-        ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", package), ("POST", qualification),
+        ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", package), *qualifications,
     ]
 
     def upstream(request):
@@ -256,7 +259,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                     ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", f"{catalog}/task/{catalog_item}"),
                     ("GET", f"{catalog}/assets/{catalog_item}/bundle"),
                     ("GET", f"{catalog}/tasks/{catalog_item}/previews"), ("GET", package),
-                    ("POST", qualification),
+                    *qualifications,
                     ("POST", "/api/libero-executions/exec-a/streams/stream-b/execute"),
                     ("GET", "/api/runs/run-a/logs"), ("POST", "/api/generations"),
                     ("GET", "/api/datasets/dataset-a/episodes/episode-a/frame"),

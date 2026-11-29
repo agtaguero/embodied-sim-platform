@@ -6,7 +6,7 @@
   {"name":"runs-submit","methods":["POST"],"pattern":"/api/(?:runs(?:/[a-zA-Z0-9_-]+/cancel)?|batches(?:/[a-zA-Z0-9_-]+/cancel)?)"},
   {"name":"batches-read","methods":["GET"],"pattern":"/api/batches(?:/[a-zA-Z0-9_-]+)?"},
   {"name":"eval-models-read","methods":["GET"],"pattern":"/api/models(?:/[a-zA-Z0-9_.-]+(?:/artifacts/[a-zA-Z0-9_.-]+)?)?"},
-  {"name":"libero-qualification","methods":["POST"],"pattern":"/api/models/(?:pretrained/pi05-libero/validate|[a-zA-Z0-9_-]+/cancel-validation)"},
+  {"name":"libero-qualification","methods":["POST"],"pattern":"/api/models/(?:pretrained/(?:pi05-libero|groot17-libero10|oft-libero10)/validate|[a-zA-Z0-9_-]+/cancel-validation)"},
   {"name":"eval-protocols","methods":["GET"],"pattern":"/api/evaluation-protocols(?:/[a-zA-Z0-9_.-]+)?"},
   {"name":"eval-plans-read","methods":["GET"],"pattern":"/api/(?:protocol-plans|protocol-task-sets)(?:/[a-zA-Z0-9_-]+(?:/(?:cases|export))?)?"},
   {"name":"eval-plans-write","methods":["POST"],"pattern":"/api/(?:protocol-plans|protocol-task-sets)(?:/[a-zA-Z0-9_-]+/(?:copy|archive))?|/api/protocol-plans/preview"},
