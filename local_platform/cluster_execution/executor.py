@@ -257,7 +257,7 @@ class ClusterExecutor(AttemptProtocol):
                 if topology["adapter"] == "pi05-robotwin":
                     environment.append({"name": "SIM_PLATFORM_ROBOTWIN_CACHE", "value": "/tmp/robotwin-cache"})
                     command = [profile.command[0], "/var/run/sim-platform/robotwin_peer.py"]
-                elif topology["adapter"] == "maniskill-ppo":
+                elif topology["adapter"] in {"maniskill-ppo", "maniskill-rgb-sac"}:
                     command = [profile.command[0], "-m", "local_platform.maniskill_execution.paired"]
                 elif topology["adapter"] == "pi05-robodojo":
                     from local_platform.robodojo.contracts import ASSET_REVISION
@@ -268,7 +268,8 @@ class ClusterExecutor(AttemptProtocol):
                                             "mountPath": config.runtime_root + "/.models/" + destination})
                 else:
                     command = [profile.command[0], "-m", "local_platform.robocasa_execution.paired"]
-                area = "model/checkpoints" if topology["adapter"] == "maniskill-ppo" else "model"
+                area = ("model/checkpoints" if topology["adapter"] in {"maniskill-ppo", "maniskill-rgb-sac"}
+                        else "model")
                 peer_mounts.append({"name": "execution-inputs", "mountPath": config.input_root + "/" + area,
                                     "subPath": area, "readOnly": True})
                 peer_env.append({"name": "SIM_PLATFORM_INPUT_ROOT", "value": config.input_root})

@@ -337,14 +337,16 @@ def test_robodojo_uses_one_policy_image_and_mounts_only_the_selected_checkpoint(
         ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unknown"}})
 
 
-def test_maniskill_ppo_policy_mounts_only_checkpoints_and_sees_no_gpu(rig):
+@pytest.mark.parametrize(("adapter", "binding"), [
+    ("maniskill-ppo", "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos"), ("maniskill-rgb-sac", "rgb-sac"),
+])
+def test_maniskill_cpu_policy_mounts_only_checkpoints_and_sees_no_gpu(rig, adapter, binding):
     from unittest.mock import patch
     from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
 
-    binding = "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos"
     ref = {"ref": "artifact://default/00000000-0000-4000-8000-000000000001@1", "sha256": "c" * 64}
     peer = {"cpu_slots": 1, "memory_mib": 2048, "ephemeral_storage_mib": 1024, "gpu_memory_mib": 0}
-    topology = {"kind": "simulator-policy", "adapter": "maniskill-ppo", "checkpoint_id": binding,
+    topology = {"kind": "simulator-policy", "adapter": adapter, "checkpoint_id": binding,
                 "policy_image": "registry/ppo@sha256:" + "b" * 64, "policy_resources": peer}
     doc = cpu_profile(rig.profile)
     doc.update(topology=topology, handlers=["service.native", "service.native_preflight"], model_artifact=ref,
@@ -364,5 +366,5 @@ def test_maniskill_ppo_policy_mounts_only_checkpoints_and_sees_no_gpu(rig):
     assert "nvidia.com/gpu" not in policy["resources"]["limits"]
     assert {"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"} in policy["env"]
     assert [m["subPath"] for m in policy["volumeMounts"] if m["name"] == "execution-inputs" and m["readOnly"]] == ["model/checkpoints"]
-    with pytest.raises(ValueError, match="registered ManiSkill PPO"):
+    with pytest.raises(ValueError, match="registered ManiSkill"):
         ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unregistered"}})

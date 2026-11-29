@@ -203,8 +203,8 @@ class ClusterProfile:
                 layout_name = (self.source_artifact or {}).get("layout", "")
                 family_ok = (not self.qualification and
                              layout_name in {robodojo_inputs.PREFIX + key for key in robodojo_inputs.FILE_HASHES})
-            elif topology["adapter"] == "maniskill-ppo":
-                # The registered PPO layout already carries PhysX and robot assets
+            elif topology["adapter"] in {"maniskill-ppo", "maniskill-rgb-sac"}:
+                # The registered ManiSkill revision carries PhysX and robot assets
                 # alongside checkpoints in one immutable object revision.
                 layout_name = None
                 family_ok = not self.qualification

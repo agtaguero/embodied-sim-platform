@@ -26,8 +26,10 @@ class Policy(Simulator):
     def command(self, operation, checkpoint_id):
         if checkpoint_id != self.topology["checkpoint_id"]:
             raise ValueError("ManiSkill plan differs from the checkpoint fixed by this profile")
-        return [str(runtime_python(self.project, "maniskill")), "-u", "-m",
-                "local_platform.maniskill_execution.paired_policy", operation, checkpoint_id]
+        module = ("local_platform.maniskill_execution.paired_visual_policy"
+                  if self.topology["adapter"] == "maniskill-rgb-sac"
+                  else "local_platform.maniskill_execution.paired_policy")
+        return [str(runtime_python(self.project, "maniskill")), "-u", "-m", module, operation, checkpoint_id]
 
     def environment(self):
         slots = self.topology["policy_resources"]["cpu_slots"]

@@ -16,6 +16,7 @@ BUDGET_LIMITS = {
 }
 PLACEMENT = {"nodeSelector", "tolerations", "affinity", "priorityClassName", "runtimeClassName"}
 REQUIRED = "requiredDuringSchedulingIgnoredDuringExecution"
+MANISKILL_CPU_POLICIES = {"maniskill-ppo", "maniskill-rgb-sac"}
 PREFERRED = "preferredDuringSchedulingIgnoredDuringExecution"
 
 
@@ -168,6 +169,10 @@ def validate(topology, budgets, placement, identity):
             registered = get_protocol("maniskill-ppo-checkpoints.v1")["configurations"]
             if topology.get("checkpoint_id") not in {row["checkpoint_id"] for row in registered}:
                 raise ValueError("Select a registered ManiSkill PPO checkpoint")
+        if topology["adapter"] == "maniskill-rgb-sac":
+            keys.add("checkpoint_id")
+            if topology.get("checkpoint_id") != "rgb-sac":
+                raise ValueError("Select the registered ManiSkill RGB SAC checkpoint")
         if topology["adapter"] == "pi05-robodojo":
             from local_platform.robodojo.contract import MODEL_IDS
             keys.add("checkpoint_id")
@@ -183,7 +188,8 @@ def validate(topology, budgets, placement, identity):
         if not isinstance(image, str) or not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", image):
             raise ValueError("Companion image must be pinned by digest")
         companion = Resources.from_dict(topology[role + "_resources"])
-        if bool(companion.gpu_count) != (topology["adapter"] not in {"pi05-libero", "maniskill-ppo"}):
+        needs_gpu = topology["adapter"] != "pi05-libero" and topology["adapter"] not in MANISKILL_CPU_POLICIES
+        if bool(companion.gpu_count) != needs_gpu:
             raise ValueError("Companion device requirements differ from its registered adapter")
     fields(budgets, set(BUDGET_LIMITS), set(BUDGET_LIMITS))
     for key, maximum in BUDGET_LIMITS.items():
@@ -232,7 +238,8 @@ def peer_role(topology):
         if pair in {("policy-simulator", "pi05-libero"), ("policy-simulator", "octo-simpler")}:
             return "simulator"
         if pair in {("simulator-policy", "pi05-robotwin"), ("simulator-policy", "pi05-robocasa"),
-                    ("simulator-policy", "pi05-robodojo"), ("simulator-policy", "maniskill-ppo")}:
+                    ("simulator-policy", "pi05-robodojo"), ("simulator-policy", "maniskill-ppo"),
+                    ("simulator-policy", "maniskill-rgb-sac")}:
             return "policy"
     raise ValueError("Unsupported paired execution adapter")
 

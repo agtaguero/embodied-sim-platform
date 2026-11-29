@@ -38,7 +38,10 @@ class ManiSkillExecutionService(NativeExecutionService):
 
     def freeze(self, plan, streams, inputs):
         if plan["protocol"]["id"] == VISUAL_PROTOCOL:
-            return visual.freeze(self.project, streams, inputs.get("model_id"))
+            model_id = inputs.get("model_id")
+            peer = getattr(self, "simulator", None)
+            identity = peer.rpc.call("inspect", model_id) if peer else None
+            return visual.freeze(self.project, streams, model_id, **({"policy": identity} if peer else {}))
         if inputs.get("model_id"):
             raise HTTPException(422, "Legacy PPO plans use their own frozen bindings")
         peer = getattr(self, "simulator", None)
@@ -62,7 +65,10 @@ class ManiSkillExecutionService(NativeExecutionService):
 
     def execute_native(self, run, value, stream, output, **supervision):
         if value["protocol_id"] == VISUAL_PROTOCOL:
-            spec = visual.invocation(self.project, output, value["preflight"], stream)
+            peer = getattr(self, "simulator", None)
+            channel = peer.rpc.call("start", value["preflight"]["model_id"]) if peer else None
+            spec = visual.invocation(self.project, output, value["preflight"], stream, paired_channel=channel,
+                                     wall_seconds=run["_maniskill_budget"].get("wall_seconds", 3600))
         else:
             peer = getattr(self, "simulator", None)
             channel = peer.rpc.call("start", stream["checkpoint_id"]) if peer else None

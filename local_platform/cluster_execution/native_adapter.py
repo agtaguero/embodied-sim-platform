@@ -17,11 +17,15 @@ def execution_profile(cluster, service, request):
         plan = service.plans.get(request["plan_id"], full=True)["plan"]
         bindings = {row.get("checkpoint_id") for row in plan["configurations"]}
         checkpoint = next(iter(bindings)) if len(bindings) == 1 and not model_id else None
+        adapter = "maniskill-ppo"
+        if plan["protocol"]["id"] == "maniskill-visual-default.v1" and model_id:
+            checkpoint = model_id
+            adapter = "maniskill-rgb-sac"
         route = f"{service.source}.{checkpoint}"
         if checkpoint and route in routes:
             profile = cluster.profile_for("service.native", route=route)
             topology = (profile.policy or {}).get("topology")
-            if (not isinstance(topology, dict) or topology.get("adapter") != "maniskill-ppo"
+            if (not isinstance(topology, dict) or topology.get("adapter") != adapter
                     or topology.get("checkpoint_id") != checkpoint):
                 raise ValueError("ManiSkill model route differs from the frozen plan checkpoint")
             return profile

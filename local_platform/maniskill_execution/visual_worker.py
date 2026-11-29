@@ -63,6 +63,30 @@ class PandaPositionMapping:
         return torch.cat([joint_delta.clamp(-1, 1), action[:, 3:]], 1)
 
 
+class RemoteVisualPolicy:
+    def __init__(self, peer):
+        from local_platform.native.policy_rpc import Client
+        from .paired_policy import SOCKET
+        self.client = Client(SOCKET, peer["channel"], timeout_seconds=peer["wall_seconds"])
+
+    def __call__(self, inputs, instruction):
+        import torch
+        pixels = {key: value.detach().cpu().numpy() for key, value in inputs.items()}
+        action = self.client.call("forward", pixels, instruction)
+        return torch.from_numpy(action).to(next(iter(inputs.values())).device)
+
+
+def load_local_policy(torch, model):
+    with Path(model["path"]).open("rb") as weights:
+        checksum = hashlib.sha256()
+        for block in iter(lambda: weights.read(1024 ** 2), b""):
+            checksum.update(block)
+        if checksum.hexdigest() != model["sha256"]:
+            raise ValueError("Selected visual policy changed")
+        weights.seek(0)
+        return torch.jit.load(weights, map_location="cuda").eval()
+
+
 def run(request, output):
     configure_worker("sapien")
     import gymnasium as gym
@@ -79,14 +103,8 @@ def run(request, output):
     torch.manual_seed(seed)
     policy_rng = PolicyRandomStream(torch, seed, torch.device("cuda", torch.cuda.current_device()))
     os.environ["IMAGEIO_FFMPEG_EXE"] = request["ffmpeg"]
-    with Path(model["path"]).open("rb") as weights:
-        checksum = hashlib.sha256()
-        for block in iter(lambda: weights.read(1024 ** 2), b""):
-            checksum.update(block)
-        if checksum.hexdigest() != model["sha256"]:
-            raise ValueError("Selected visual policy changed")
-        weights.seek(0)
-        policy = torch.jit.load(weights, map_location="cuda").eval()
+    peer = request.get("paired_policy")
+    policy = RemoteVisualPolicy(peer) if peer else load_local_policy(torch, model)
     base = gym.make(stream["task_id"], num_envs=1, obs_mode="rgb", sim_backend="physx_cuda", reconfiguration_freq=1)
     env = ManiSkillVectorEnv(base, ignore_terminations=True, auto_reset=False, record_metrics=True)
     try:
@@ -121,11 +139,18 @@ def run(request, output):
                         actions = iter(chunk[:stream["max_steps"] - step])
                         action = next(actions)
                     action = action.reshape(1, -1)
+                    policy_action = action
                     if mapper:
                         action = mapper(action)
                     if not env.single_action_space.contains(action[0].cpu().numpy()):
                         raise ValueError("Action outside the native robot space")
+                    first = None
+                    if peer and index == 0 and step == 0:
+                        first = {name: value.cpu().numpy().copy() for name, value in inputs.items()}
+                        first.update(policy_action=policy_action.cpu().numpy().copy(), robot_action=action.cpu().numpy().copy())
                     obs, _, terminated, truncated, info = env.step(action)
+                    if first is not None:
+                        np.savez_compressed(output / "paired-visual-first-step.npz", **first)
                     if terminated.item() or bool(truncated.item()) != (step + 1 == stream["max_steps"]):
                         raise ValueError("Native truncation differs from the task horizon")
                 episode = info["episode"]

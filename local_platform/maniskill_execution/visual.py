@@ -32,7 +32,7 @@ def installed(project):
     return models
 
 
-def freeze(project, streams, model_id):
+def freeze(project, streams, model_id, *, policy=None):
     model = installed(project).get(model_id)
     if not isinstance(model, dict):
         raise ValueError("Select an installed ManiSkill visual policy")
@@ -81,14 +81,23 @@ def freeze(project, streams, model_id):
              "native_packages": {name: tree_identity(site / name) for name in packages},
              "ffmpeg": file_identity(root / ".runtimes/tools/bin/ffmpeg"),
              "implementation": {name: file_identity(project / name) for name in implementation_sources(visual=True)}}
+    if policy is not None:
+        if (policy.get("checkpoint_id") != model_id or policy.get("checkpoint_sha256") != model["sha256"]
+                or policy.get("device") != "cpu"):
+            raise ValueError("Visual policy companion differs from the frozen checkpoint")
+        value["policy"] = policy
     return {**value, "sha256": digest(value)}
 
 
-def invocation(project, output, frozen, stream):
+def invocation(project, output, frozen, stream, *, paired_channel=None, wall_seconds=None):
     root = Path(frozen["runtime_root"])
     runtime = runtime_python(root, "maniskill")
     config = {k: v for k, v in stream.items() if k != "case_ids"}
     request = {"stream": config, "model": frozen["model"], "ffmpeg": str(root / ".runtimes/tools/bin/ffmpeg")}
+    if paired_channel is not None:
+        if not frozen.get("policy"):
+            raise ValueError("Visual policy companion has no matching preflight")
+        request["paired_policy"] = {"channel": paired_channel, "wall_seconds": wall_seconds}
     return {"visual": request, "cwd": str(output), "requested_cases": stream["requested_cases"],
             "catalog_sha256": frozen["protocol_sha256"], "runtime_root": str(root),
             "argv": ["bash", "-c", BOOTSTRAP, "maniskill-visual", str(project / "scripts/lib/runtime_paths.sh"),
