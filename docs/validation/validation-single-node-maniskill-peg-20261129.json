@@ -1,0 +1,511 @@
+{
+  "date": "2026-11-29",
+  "project": "libero-demo",
+  "access": {
+    "mode": "member",
+    "site_owner": false,
+    "post_restore_login": "oidc"
+  },
+  "plan": {
+    "id": "pp-a6bffc8ece5b4f0a9d10819b565b3ff2",
+    "selection": {
+      "protocol_id": "maniskill-ppo-checkpoints.v1",
+      "expected_sha256": "b669372b064a0ab9729afab80fd56aa0526083e6697b490ed06f1535797bcab5",
+      "configuration_ids": [
+        "maniskill-ppo.LiftPegUpright-v1.pd_ee_delta_pose"
+      ],
+      "overrides": {
+        "episodes": 1,
+        "eval_seeds": [
+          1
+        ]
+      }
+    }
+  },
+  "registry_index_one_based": 2,
+  "binding": {
+    "id": "maniskill-ppo.LiftPegUpright-v1.pd_ee_delta_pose",
+    "task_id": "LiftPegUpright-v1",
+    "robot_ids": [
+      "panda"
+    ],
+    "control_mode": "pd_ee_delta_pose",
+    "action_dimension": 7,
+    "checkpoint": {
+      "path": ".models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/ppo_pd_ee_delta_pose_ckpt.pt",
+      "sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95",
+      "size_bytes": 1134626
+    },
+    "metadata": {
+      "path": ".models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "sha256": "a8b33321ae27e4b92434ce45f2124aa96d5e49ab4c4701b16a7dc9f6f70f5f28",
+      "size_bytes": 191843
+    },
+    "max_episode_steps": 50,
+    "task_source_sha256": "3c8679d25368418edd3a7bd5d43d2122cdd209369350e91f8d471ab9f6fb8063",
+    "reference_budget": {
+      "episodes": 20,
+      "eval_steps": 1000,
+      "seed": 1,
+      "num_eval_envs": 1,
+      "scope_basis": "platform_custom_reference"
+    },
+    "observation_dimension": 32
+  },
+  "checkpoint_repository": "haosulab/ManiSkill_Demonstrations",
+  "checkpoint_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+  "same_images_as_first_binding": true,
+  "image_refs": {
+    "bench": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9",
+    "policy": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+    "control": "registry.sim-platform.internal:15445/workstation/step4-maniskill-control@sha256:ece478248a80d0168b6f5ed4e0a7a16e9f2ccff21d51864af0ca1ad1e710f2ed"
+  },
+  "input_package": {
+    "ref": "artifact://default/846c7ae7-74b2-43e5-9d91-7cb927f1ba2f@1",
+    "manifest_sha256": "e960a976cbc65b29a940e1e27f33d2cd9e9a971f175cbeb97c87623c4862c8ee",
+    "size_bytes": 238031909,
+    "verified_versions": 3
+  },
+  "input_object_versions": [
+    {
+      "path": "assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so",
+      "version": "671393f748cdcd7112875361978b33fa",
+      "size_bytes": 236705440,
+      "sha256": "4c582a16509a71faf5592fe9708586dfcc7ab61ae932eabc1ddd81f290818706"
+    },
+    {
+      "path": "checkpoints/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/ppo_pd_ee_delta_pose_ckpt.pt",
+      "version": "671393f7449988b4f87bf46f606e29d1",
+      "size_bytes": 1134626,
+      "sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95"
+    },
+    {
+      "path": "checkpoints/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "version": "671393f743743d5e65f988893fe8e129",
+      "size_bytes": 191843,
+      "sha256": "a8b33321ae27e4b92434ce45f2124aa96d5e49ab4c4701b16a7dc9f6f70f5f28"
+    }
+  ],
+  "data2_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+  "verified_volumes": [
+    "step3-db",
+    "step3-objects",
+    "step4-objects-extra"
+  ],
+  "runs": {
+    "episode": {
+      "execution_id": "msk-19fe728b270e4338a6429f07663a1a5d",
+      "run_id": "ff8b18b8634c4a19",
+      "attempt_id": "attempt-c917452f88174f9187f507da803e319f",
+      "pod_uid": "0c16a377-9fb7-4e9f-a0cc-a950bef6c4db",
+      "state": "succeeded",
+      "started_at": "2026-11-29 05:13:25.382386+00:00",
+      "first_step_observed": "2026-11-29T05:13:35.937387+00:00",
+      "finished_at": "2026-11-29 05:13:38.887673+00:00",
+      "action": {
+        "checkpoint_id": "maniskill-ppo.LiftPegUpright-v1.pd_ee_delta_pose",
+        "checkpoint_sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95",
+        "robot_ids": [
+          "panda"
+        ],
+        "control_mode": "pd_ee_delta_pose",
+        "observation_shape": [
+          1,
+          32
+        ],
+        "applied_step": 1,
+        "action": [
+          0.1568027287721634,
+          -2.0707786083221436,
+          -2.2855021953582764,
+          -1.57942795753479,
+          0.5773665308952332,
+          -0.347528338432312,
+          2.5132977962493896
+        ],
+        "state_sha256": "c6d995340390c7efd3baf3e4d3111478670947596b56011aad07acc1cfa665e5"
+      },
+      "containers": {
+        "worker": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9",
+          "cuda_visible_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "cpu_quota_slots": 4,
+          "memory_limit_mib": 12288
+        },
+        "policy": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+          "cuda_visible_uuids": [],
+          "cpu_quota_slots": 1,
+          "memory_limit_mib": 2048
+        }
+      },
+      "container_exits": {
+        "policy": {
+          "code": 0,
+          "utc": "2026-11-29T05:13:38.477417+00:00"
+        },
+        "worker": {
+          "code": 0,
+          "utc": "2026-11-29T05:13:38.920678+00:00"
+        }
+      },
+      "cleanup_complete": true,
+      "objects_cleaned": true,
+      "publications": 1,
+      "workspace_host_mounts": false,
+      "evaluation_gpu_usage_after": 0,
+      "memory_peak_bytes": {
+        "worker": 3602423808,
+        "policy": 310349824
+      },
+      "sampled_device_memory_used_max_mib": 4060
+    },
+    "cancel": {
+      "execution_id": "msk-2291675320fc4db18d6fdd23b6cf2c9a",
+      "run_id": "8500f8858a4a4698",
+      "attempt_id": "attempt-76657d9b764440fdaddf3fa427196229",
+      "pod_uid": "bf981c6d-bd7f-428d-9697-54fce026ff85",
+      "state": "cancelled",
+      "started_at": "2026-11-29 05:14:28.693077+00:00",
+      "first_step_observed": "2026-11-29T05:14:39.010006+00:00",
+      "finished_at": "2026-11-29 05:14:40.140303+00:00",
+      "action": {
+        "checkpoint_id": "maniskill-ppo.LiftPegUpright-v1.pd_ee_delta_pose",
+        "checkpoint_sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95",
+        "robot_ids": [
+          "panda"
+        ],
+        "control_mode": "pd_ee_delta_pose",
+        "observation_shape": [
+          1,
+          32
+        ],
+        "applied_step": 1,
+        "action": [
+          0.1568027287721634,
+          -2.0707786083221436,
+          -2.2855021953582764,
+          -1.57942795753479,
+          0.5773665308952332,
+          -0.347528338432312,
+          2.5132977962493896
+        ],
+        "state_sha256": "c6d995340390c7efd3baf3e4d3111478670947596b56011aad07acc1cfa665e5"
+      },
+      "containers": {
+        "worker": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9",
+          "cuda_visible_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "cpu_quota_slots": 4,
+          "memory_limit_mib": 12288
+        },
+        "policy": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+          "cuda_visible_uuids": [],
+          "cpu_quota_slots": 1,
+          "memory_limit_mib": 2048
+        }
+      },
+      "container_exits": {
+        "policy": {
+          "code": 143,
+          "utc": "2026-11-29T05:14:39.207257+00:00"
+        },
+        "worker": {
+          "code": 1,
+          "utc": "2026-11-29T05:14:39.614033+00:00"
+        }
+      },
+      "cleanup_complete": true,
+      "objects_cleaned": true,
+      "publications": 0,
+      "workspace_host_mounts": false,
+      "evaluation_gpu_usage_after": 0,
+      "memory_peak_bytes": {
+        "worker": 3153612800,
+        "policy": 310214656
+      },
+      "sampled_device_memory_used_max_mib": 4014,
+      "member_cancel_acknowledged": "2026-11-29T05:14:39.106Z"
+    },
+    "reuse": {
+      "execution_id": "msk-eb948963d6644f1f844b617dd6a7ad55",
+      "run_id": "85624128eb89440d",
+      "attempt_id": "attempt-981cf8de54b1471cb9d9623f423b9ebe",
+      "pod_uid": "0eb35979-b132-4c5d-85d3-f69262c49f49",
+      "state": "succeeded",
+      "started_at": "2026-11-29 05:14:52.703224+00:00",
+      "first_step_observed": "2026-11-29T05:15:03.032447+00:00",
+      "finished_at": "2026-11-29 05:15:06.159321+00:00",
+      "action": {
+        "checkpoint_id": "maniskill-ppo.LiftPegUpright-v1.pd_ee_delta_pose",
+        "checkpoint_sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95",
+        "robot_ids": [
+          "panda"
+        ],
+        "control_mode": "pd_ee_delta_pose",
+        "observation_shape": [
+          1,
+          32
+        ],
+        "applied_step": 1,
+        "action": [
+          0.1568027287721634,
+          -2.0707786083221436,
+          -2.2855021953582764,
+          -1.57942795753479,
+          0.5773665308952332,
+          -0.347528338432312,
+          2.5132977962493896
+        ],
+        "state_sha256": "c6d995340390c7efd3baf3e4d3111478670947596b56011aad07acc1cfa665e5"
+      },
+      "containers": {
+        "worker": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9",
+          "cuda_visible_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "cpu_quota_slots": 4,
+          "memory_limit_mib": 12288
+        },
+        "policy": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+          "cuda_visible_uuids": [],
+          "cpu_quota_slots": 1,
+          "memory_limit_mib": 2048
+        }
+      },
+      "container_exits": {
+        "policy": {
+          "code": 0,
+          "utc": "2026-11-29T05:15:05.562187+00:00"
+        },
+        "worker": {
+          "code": 0,
+          "utc": "2026-11-29T05:15:06.200406+00:00"
+        }
+      },
+      "cleanup_complete": true,
+      "objects_cleaned": true,
+      "publications": 1,
+      "workspace_host_mounts": false,
+      "evaluation_gpu_usage_after": 0,
+      "memory_peak_bytes": {
+        "worker": 3567538176,
+        "policy": 310054912
+      },
+      "sampled_device_memory_used_max_mib": 4060,
+      "kubernetes_image_ids": {
+        "policy": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+        "worker": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9"
+      }
+    }
+  },
+  "native": {
+    "status": "completed",
+    "case_id": "case-5980c9eb2978d0888cb6fec5067d8c197adc412018976418da8d4b8c7cf11dd8",
+    "success_once": true,
+    "success_at_end": false,
+    "metrics": {
+      "episode_len": 50,
+      "return": 31.868080139160156,
+      "reward": 0.6373615860939026,
+      "success_at_end": 0,
+      "success_once": 1
+    },
+    "episode_index": 0,
+    "native_episode_seed": 1791095845,
+    "execution_errors": 0,
+    "steps": 50
+  },
+  "trajectory": {
+    "env_id": "LiftPegUpright-v1",
+    "control_mode": "pd_ee_delta_pose",
+    "sim_backend": "physx_cuda",
+    "native_seed": 1791095845,
+    "observations": [
+      51,
+      32
+    ],
+    "actions": [
+      50,
+      7
+    ],
+    "successful_steps": 14,
+    "first_success_step": 12,
+    "first_state_sha256": "c6d995340390c7efd3baf3e4d3111478670947596b56011aad07acc1cfa665e5",
+    "success_once": true,
+    "success_at_end": false,
+    "truncated_at_end": true,
+    "files": {
+      "metadata": {
+        "path": "native/test_videos/trajectory.json",
+        "version_id": "671393e4046c22438167bec1bc729314",
+        "size_bytes": 566,
+        "sha256": "b63a14d475d679bb7333db652113dd38e11dab0963fadb4164e31099cfd437b3"
+      },
+      "trajectory": {
+        "path": "native/test_videos/trajectory.h5",
+        "version_id": "671393e40548ed3de499c8ca342cb4f2",
+        "size_bytes": 26348,
+        "sha256": "3e3eadcbf8eb7702757649b68bf51a46ea64f8bcc169e8226bb2b0c61cee13b9"
+      },
+      "checkpoint": {
+        "path": "checkpoints/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/ppo_pd_ee_delta_pose_ckpt.pt",
+        "version_id": "671393f7449988b4f87bf46f606e29d1",
+        "size_bytes": 1134626,
+        "sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95"
+      }
+    },
+    "run": "ff8b18b8634c4a19",
+    "offline_original_actor": {
+      "source_sha256": "3fa4818861d428480244aae889bc679b2c8e89b59d6289014003c266a84dbab0",
+      "torch": "2.9.0+cu128",
+      "device": "cpu",
+      "matched_steps": 50,
+      "matched_values": 350,
+      "max_abs_difference": 0.0
+    }
+  },
+  "output_version": {
+    "run": "ff8b18b8634c4a19",
+    "artifact_id": "8ad2b84a-0a69-4f7e-a0fb-c513eaa6853a",
+    "revision": 1,
+    "manifest_sha256": "4cb844153e21e5cda42f9bdd81daaeca53e6b6b5a504de6765f29892c2c39342",
+    "files": [
+      {
+        "path": "execution-preflight.json",
+        "version_id": "671393e4171f9edb43104de52d35e511",
+        "bytes": 27422,
+        "sha256": "286bcac8e7a27bdb829fbbca583a45a4131e8e75e149362ab95c3d048b277c7b",
+        "model": {
+          "action_dimension": 7,
+          "checkpoint_id": "maniskill-ppo.LiftPegUpright-v1.pd_ee_delta_pose",
+          "checkpoint_sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95",
+          "device": "cpu",
+          "observation_dimension": 32,
+          "source_sha256": "3fa4818861d428480244aae889bc679b2c8e89b59d6289014003c266a84dbab0",
+          "torch": "2.9.0+cu128"
+        },
+        "robot_ids": [
+          "panda"
+        ],
+        "control_mode": "pd_ee_delta_pose",
+        "portable_sha256": "f07910eaa0c43c0a0243e5b1f7e4f20dd6a2e404b6799be0ed75736fb0181e92"
+      },
+      {
+        "path": "native/first-action.json",
+        "version_id": "671393e4117e5596e9e33331d0ab85f3",
+        "bytes": 504,
+        "sha256": "b21e93e6d7a6dcbc654e992be2856d18373f8940e704a2493b9dee9065fdfe7f",
+        "applied_step": 1,
+        "action": [
+          0.1568027287721634,
+          -2.0707786083221436,
+          -2.2855021953582764,
+          -1.57942795753479,
+          0.5773665308952332,
+          -0.347528338432312,
+          2.5132977962493896
+        ]
+      },
+      {
+        "path": "native/test_videos/0.mp4",
+        "version_id": "671393e40709d005e95d45c6900b82fc",
+        "bytes": 117623,
+        "sha256": "8cac7fc665479f1826785f5852f75c4c6f4b5c41bae1bac425d9234b68d1c379",
+        "camera": "native_render",
+        "ffprobe": {
+          "codec_name": "h264",
+          "width": 512,
+          "height": 512,
+          "duration": "1.700000",
+          "nb_read_frames": "51"
+        }
+      }
+    ]
+  },
+  "member_playback": {
+    "camera": "native_render",
+    "ended": true,
+    "frames": 51,
+    "dropped": 0,
+    "duration": 1.7,
+    "width": 512,
+    "height": 512,
+    "sha256": "8cac7fc665479f1826785f5852f75c4c6f4b5c41bae1bac425d9234b68d1c379",
+    "bytes": 117623
+  },
+  "reuse": {
+    "cancelled": "8500f8858a4a4698",
+    "next": "85624128eb89440d",
+    "card": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+    "other_card": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+    "observed": "2026-11-29T05:14:53.083551+00:00",
+    "other_pod_uid": "6708d6bd-d945-4264-96da-f261c73aa3af",
+    "reservation_seconds": 37.889549,
+    "original_gpu_quota": 1,
+    "temporary_gpu_quota": 2,
+    "remaining_gpu_requests": 0
+  },
+  "formal": {
+    "baseline_utc": "2026-11-29T05:10:53.306430+00:00",
+    "closing_utc": "2026-11-29T05:16:22.168964+00:00",
+    "sampling_start": "2026-11-29T05:12:02.686139+00:00",
+    "sampling_end": "2026-11-29T05:16:16.284818+00:00",
+    "samples": 11,
+    "all_admission_active": true,
+    "minimum_ready": 7,
+    "queues": [
+      [
+        "global",
+        true,
+        0
+      ],
+      [
+        "project",
+        true,
+        0
+      ]
+    ],
+    "tasks_before_after": [
+      60,
+      60
+    ],
+    "asset_revisions_before_after": [
+      152,
+      152
+    ],
+    "node_restarts_before_after": [
+      0,
+      0
+    ],
+    "restored": {
+      "config": true,
+      "quota": true,
+      "images": true,
+      "portal": true,
+      "namespace": true,
+      "formal_pod_uids": true
+    },
+    "closing_http": {
+      "origin": 401,
+      "fallback": 403,
+      "oauth/ping": 200,
+      "oauth/ready": 200,
+      "oauth/oauth2/auth": 401,
+      "public": 302
+    }
+  },
+  "scope": {
+    "episodes_in_primary_run": 1,
+    "reference_episodes": 20,
+    "validated_ppo_bindings_to_date": 2,
+    "remaining_ppo_bindings": 24
+  }
+}
