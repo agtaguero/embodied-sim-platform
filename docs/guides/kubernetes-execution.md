@@ -166,6 +166,12 @@ CPU、memory、ephemeral-storage 的 requests 与 limits 相等。CPU/RAM 在 wo
 重新测量实际 cgroup 边界。临时 `emptyDir` 设置 sizeLimit；PVC 输出仍受该存储系统自身配额
 及任务文件预算约束，不能把 PVC 空闲字节检查称为容器临时存储隔离。
 
+使用 S3 固定版本输入时，管理员可在集群配置的 `input_storage_classes` 中为指定 profile
+选择输入卷存储类。执行器为每个 Pod 申请独立的临时 PVC，容量采用任务的临时存储预算。
+初始化容器写入并校验输入，业务容器只读挂载。未指定存储类的 profile 继续使用 `emptyDir`。
+若输入对象与控制面共享磁盘，可在 `input_staging_mib_per_second` 中按 profile 设置正整数
+MiB/s。此限速作用于初始化容器下载对象，卷回收取决于所用存储的回收策略。
+
 新提交的 Job 使用 `sim-platform-portable-payload.v2`。控制面将输入放在同一批次目录的 `files/`，
 将逐文件清单写入 `input-manifest.json`。Job 信封携带清单的大小和 SHA-256。清单上限为
 128 MiB，最多 100,000 个文件。worker 校验清单及输入内容后才调用业务入口。部署时应先准备

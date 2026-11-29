@@ -336,9 +336,27 @@ class ClusterConfiguration:
     exit_seconds: int = 60
     finalize_seconds: int = 600
     artifact_backend: str = "pvc"
+    input_storage_classes: dict[str, str] = field(default_factory=dict)
+    input_staging_mib_per_second: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
+        if not isinstance(self.input_storage_classes, dict):
+            raise ValueError("Input storage classes must map profile IDs to storage classes")
+        for profile_id, storage_class in self.input_storage_classes.items():
+            if self.artifact_backend != "s3" or profile_id not in self.profiles:
+                raise ValueError("Input storage classes require a registered object-backed profile")
+            if not isinstance(storage_class, str) or len(storage_class) > 253:
+                raise ValueError("Invalid input storage class")
+            for component in storage_class.split("."):
+                dns_label(component, "input storage class")
+        if not isinstance(self.input_staging_mib_per_second, dict):
+            raise ValueError("Input staging bandwidth must map profile IDs to rates")
+        for profile_id, rate in self.input_staging_mib_per_second.items():
+            if self.artifact_backend != "s3" or profile_id not in self.profiles:
+                raise ValueError("Input staging bandwidth requires a registered object-backed profile")
+            if type(rate) is not int or rate <= 0:
+                raise ValueError("Input staging bandwidth must be a positive whole number of MiB/s")
         if self.callback_ca_config_map is not None:
             dns_label(self.callback_ca_config_map, "callback CA ConfigMap")
         _url(self.api_url)

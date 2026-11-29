@@ -1,6 +1,7 @@
 """HTTP-level Kubernetes contracts; these tests do not grant native qualification."""
 from copy import deepcopy
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 import json
 import multiprocessing
 import os
@@ -832,3 +833,53 @@ def test_large_input_manifest_is_bound_on_pvc_and_failed_submission_cleanup_is_p
         runner.begin("dataset_inspection", "lost", "cpu.probe", {}, inputs={"data": b"data"}, profile=rig.profile)
     receipt = rig.store.list()[-1]
     assert (inputs / receipt["envelope"]["payload"]["input_subdirectory"] / "files/data").read_bytes() == b"data"
+
+
+def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+
+    profile = rig.profile
+    cfg = replace(rig.config, volumes=(), artifact_backend="s3", callback_url="https://api/internal/v1")
+    with pytest.raises(ValueError, match="registered object-backed profile"):
+        replace(cfg, input_storage_classes={"unknown": "scratch"})
+    with pytest.raises(ValueError, match="input storage class"):
+        replace(cfg, input_storage_classes={profile.id: "./bad"})
+    with pytest.raises(ValueError, match="registered object-backed profile"):
+        replace(cfg, input_staging_mib_per_second={"unknown": 24})
+    for value in (0, -1, True, "24"):
+        with pytest.raises(ValueError, match="positive whole number"):
+            replace(cfg, input_staging_mib_per_second={profile.id: value})
+    attempt = {
+        "attempt_id": "input-volume-test", "job_name": "sim-input", "request_sha256": "a" * 64,
+        "envelope": {"profile_id": profile.id, "profile_sha256": profile.sha256,
+                     "image_digest": profile.image, "callback_url": cfg.callback_url,
+                     "requirements": profile.resources.to_dict(), "payload": {"schema": OBJECT_SCHEMA}},
+    }
+    monkeypatch.setattr(rig.store, "manifest", lambda _: None)
+    rig.executor.configuration = cfg
+    original = rig.executor._manifest(attempt)["spec"]["template"]["spec"]
+    assert original["volumes"][0] == {"name": "execution-inputs", "emptyDir": {"sizeLimit": "1024Mi"}}
+    rate_name = "SIM_PLATFORM_STAGE_MIB_PER_SECOND"
+    assert rate_name not in {v["name"] for v in original["initContainers"][0]["env"]}
+    rig.executor.configuration = replace(cfg, input_storage_classes={profile.id: "scratch.example"},
+                                         input_staging_mib_per_second={profile.id: 24})
+    frozen = rig.executor._manifest(attempt)
+    monkeypatch.setattr(rig.store, "manifest", lambda _: frozen)
+    pod = deepcopy(frozen["spec"]["template"])
+    assert {v["name"]: v.get("value") for v in pod["spec"]["initContainers"][0]["env"]}[rate_name] == "24"
+    assert all(rate_name not in {v["name"] for v in c["env"]} for c in pod["spec"]["containers"])
+    claim = pod["spec"]["volumes"][0]["ephemeral"]["volumeClaimTemplate"]["spec"]
+    assert claim == {"storageClassName": "scratch.example", "accessModes": ["ReadWriteOnce"],
+                     "resources": {"requests": {"storage": "1024Mi"}}}
+    assert pod["spec"]["volumes"][1] == original["volumes"][1]
+    assert next(m for m in pod["spec"]["containers"][0]["volumeMounts"] if m["name"] == "execution-inputs")["readOnly"]
+    rig.executor.configuration = cfg
+    claim["resources"]["requests"]["storage"] = "1Gi"
+    rig.executor._validate_pod_spec(attempt, pod)
+    claim["resources"]["requests"]["storage"] = "2Gi"
+    with pytest.raises(AttemptFenced):
+        rig.executor._validate_pod_spec(attempt, pod)
+    claim["resources"]["requests"]["storage"] = "1Gi"
+    claim["storageClassName"] = "wrong"
+    with pytest.raises(AttemptFenced):
+        rig.executor._validate_pod_spec(attempt, pod)

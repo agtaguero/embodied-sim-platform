@@ -113,7 +113,15 @@ class ClusterExecutor(AttemptProtocol):
             bound = {"sizeLimit":f"{requirements.ephemeral_storage_mib}Mi"}
             mounts.extend([{"name":"execution-inputs","mountPath":config.input_root,"readOnly":True},
                            {"name":"execution-outputs","mountPath":config.output_root}])
-            volume_specs.extend([{"name":"execution-inputs","emptyDir":dict(bound)},
+            storage_class = config.input_storage_classes.get(profile.id)
+            if storage_class:
+                input_volume = {"ephemeral": {"volumeClaimTemplate": {"spec": {
+                    "accessModes": ["ReadWriteOnce"], "storageClassName": storage_class,
+                    "resources": {"requests": {"storage": bound["sizeLimit"]}},
+                }}}}
+            else:
+                input_volume = {"emptyDir": dict(bound)}
+            volume_specs.extend([{"name":"execution-inputs", **input_volume},
                                  {"name":"execution-outputs","emptyDir":dict(bound)}])
             if envelope["payload"].get("source_inputs"):
                 from .artifact_store.source_layout import layout
@@ -206,6 +214,9 @@ class ClusterExecutor(AttemptProtocol):
         if objects:
             init_env = [v for v in environment if v["name"] not in {"NVIDIA_DRIVER_CAPABILITIES","NVIDIA_VISIBLE_DEVICES","CUDA_VISIBLE_DEVICES","SIM_PLATFORM_CONTAINER_GPU_COUNT"}]
             init_env.extend([{"name":"NVIDIA_VISIBLE_DEVICES","value":"void"},{"name":"CUDA_VISIBLE_DEVICES","value":""}])
+            staging_rate = config.input_staging_mib_per_second.get(profile.id)
+            if staging_rate is not None:
+                init_env.append({"name": "SIM_PLATFORM_STAGE_MIB_PER_SECOND", "value": str(staging_rate)})
             init_mounts = [dict(v) for v in mounts if v["name"] in {"execution-inputs","execution-request","execution-scratch","callback-ca"}
                            and not (v["name"] == "execution-inputs" and "subPath" in v)]
             next(v for v in init_mounts if v["name"]=="execution-inputs")["readOnly"]=False
@@ -464,11 +475,16 @@ class ClusterExecutor(AttemptProtocol):
         if len(initializers) != 1:
             raise AttemptFenced("Worker Pod changed its fixed output-directory initializer")
         self._validate_resources(initializers[0].pop("resources", {}), desired["initContainers"][0].pop("resources"))
-        # Quantity serialization may normalize Mi to Gi without changing bounds.
+        # Kubernetes may normalize a requested capacity (for example Mi to Gi).
         for volumes in (actual.get("volumes", []), desired["volumes"]):
             for volume in volumes:
                 if "sizeLimit" in volume.get("emptyDir", {}):
                     volume["emptyDir"]["sizeLimit"] = str(resource_quantity(volume["emptyDir"]["sizeLimit"]))
+                if "ephemeral" in volume:
+                    claim = volume["ephemeral"].get("volumeClaimTemplate", {}).get("spec", {})
+                    requests = claim.get("resources", {}).get("requests", {})
+                    if "storage" in requests:
+                        requests["storage"] = str(resource_quantity(requests["storage"]))
         if attempt["envelope"].get("profile_snapshot"):
             from .profile_v2 import verify_placement
             verify_placement(actual, desired)
