@@ -48,3 +48,5 @@
 15:30 的直接 I/O 小测仍有效。大输入条件下控制面的稳定性尚待独立复验。所有者已同意用第四块 SSD 的专用目录承载隔离作业的临时输入和解包文件。data3 的现场 UUID 为 `5a1375b1-c1f9-41a1-88c0-15b2e55e4e89`，家目录入口为 `~/data3/sim-platform-isolated-inputs`。正式资产、库与节点状态继续使用 data2。
 
 16:26 再次确认无活动任务或排队，在 data2 的现有受控目录留存 etcd 快照（21,319,712 字节、权限 `0600`、SHA-256 `a49663f7620b5fc008d15c60caa0b528464048f00865d9ae1a6442b50c4361b3`）。所有者已把 data3 的专用子目录绑定到宿主机的 `site/k3s-state/isolated-inputs`。16:26:21.545 关闭接单，原节点正常停启后，16:27:51.856 恢复两级接单，间隔约 90.312 秒。节点内按设备号、挂载子目录、inode 和 UUID 标记验证了挂载，选项包含 `nosuid,nodev`。原节点 UID、两张 GPU、56 项稳定资源、业务与身份摘要以及原版本的权重元数据、录像和清单均通过复核。16:27:53 再次验证正式入口。此次为宿主机手动 bind mount，整机重启后需重新核对这项挂载。
+
+16:34 隔离 Pod 使用独立的临时卷申请，现场为这一个 PVC 的 UID 预绑定 8 MiB 本地卷。Pod 以短时、限定单一版本的读取授权，从 data2 获取 ManiSkill 视觉登记文件的 VersionId `67138f832b6a77945d63c46a6ae11603`。Pod 和宿主 data3 子目录分别实际读取 241 字节，SHA-256 均为 `91aaf1854064096dac72a1c7540f399df4d03e89c170516f391513a809497bb6`。Pod 删除后，其临时 PVC 随之删除，维护程序按原 UID 回收专属 PV 和目录。正式站 7/7 就绪，两级接单且排队均为 0。整个小测使用现有操作权限。[Kubernetes 临时卷生命周期](https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/#generic-ephemeral-volumes)
