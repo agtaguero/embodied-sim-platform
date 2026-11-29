@@ -186,8 +186,9 @@ print(json.dumps(result))
         if expected_revision and not reason:
             revision = subprocess.run(["git", "-C", source, "rev-parse", "HEAD"],
                                       capture_output=True, text=True, timeout=10, env=allowed_environment())
+            # A new Pod can rehash the registered simulator assets on its first status check.
             dirty = subprocess.run(["git", "-C", source, "status", "--porcelain", "--untracked-files=no"],
-                                   capture_output=True, text=True, timeout=10, env=allowed_environment())
+                                   capture_output=True, text=True, timeout=30, env=allowed_environment())
             if revision.returncode or dirty.returncode or revision.stdout.strip() != expected_revision or dirty.stdout.strip():
                 reason = "生成器原生源码与固定版本不一致，或有未提交修改"
             info["source_commit"] = revision.stdout.strip()

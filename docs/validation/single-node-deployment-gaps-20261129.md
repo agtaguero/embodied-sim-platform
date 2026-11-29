@@ -1,0 +1,58 @@
+# 单机部署增量验收
+
+2026-11-29，隔离项目 `libero-demo`。现场基点 `e9b0d15b`。成员登录方式为隔离 OIDC，角色为已批准的普通项目成员。正式站与隔离项目共用一个 K3s 控制面。
+
+## 已有网页证据
+
+LIBERO π₀.₅、RoboTwin、SimplerEnv、RoboCasa、RoboDojo 和 ManiSkill 都已有普通会员网页小测。各次原生任务成败见[既有回执索引](../design/roadmap.md#单机部署实施计划)。RoboCasa π₀.₅ 与独立复算前向结果的两处差异继续保留。三个已经实跑的 PPO 配置沿用原回执。正式、隔离和工作站旧外部模型登记均为空，本次按所有者确认跳过。
+
+## ManiSkill 剩余 PPO 配置
+
+本轮在工作站用已登记版本和官方 PPO 策略逐组检查了以下 23 组。核对项包括协议、任务源码摘要、机器人、控制器、权重和示范元数据的大小与 SHA-256，以及观测和动作维度。每组检查点均用严格参数匹配加载，CPU 零观测前向的确定性输出均为有限值。表中维度按观测／动作排列。
+
+| 任务 | 机器人 | 控制器 | 维度 | 权重 SHA-256 前 12 位 |
+| --- | --- | --- | --- | --- |
+| PickCube-v1 | panda | pd_ee_delta_pos | 42／4 | `0b17b5ed9690` |
+| PickCube-v1 | panda | pd_ee_delta_pose | 42／7 | `5b7c5d2da3e1` |
+| PickCube-v1 | panda | pd_joint_delta_pos | 42／8 | `789594172798` |
+| PokeCube-v1 | panda | pd_ee_delta_pos | 54／4 | `c78517e7ac9e` |
+| PokeCube-v1 | panda | pd_ee_delta_pose | 54／7 | `b2debaac0673` |
+| PokeCube-v1 | panda | pd_joint_delta_pos | 54／8 | `eeb259372a0a` |
+| PullCube-v1 | panda | pd_ee_delta_pos | 35／4 | `76a7275c0c67` |
+| PullCube-v1 | panda | pd_ee_delta_pose | 35／7 | `796b1a1a8930` |
+| PullCube-v1 | panda | pd_joint_delta_pos | 35／8 | `fe27ff2ebfc0` |
+| PushCube-v1 | panda | pd_ee_delta_pos | 35／4 | `5210b0d48bed` |
+| PushCube-v1 | panda | pd_ee_delta_pose | 35／7 | `56daf5e46c99` |
+| PushCube-v1 | panda | pd_joint_delta_pos | 35／8 | `3651c85eb563` |
+| PushT-v1 | panda_stick | pd_ee_delta_pos | 31／3 | `310ca96750e2` |
+| PushT-v1 | panda_stick | pd_ee_delta_pose | 31／6 | `86f00ce334ac` |
+| PushT-v1 | panda_stick | pd_joint_delta_pos | 31／7 | `80d76a22a2bd` |
+| RollBall-v1 | panda | pd_ee_delta_pos | 44／4 | `fb2b81ce7001` |
+| RollBall-v1 | panda | pd_ee_delta_pose | 44／7 | `189994541503` |
+| RollBall-v1 | panda | pd_joint_delta_pos | 44／8 | `1a71ec851f4e` |
+| StackCube-v1 | panda_wristcam | pd_ee_delta_pos | 48／4 | `ab2525bf1ead` |
+| StackCube-v1 | panda_wristcam | pd_ee_delta_pose | 48／7 | `c97bbcafa3e6` |
+| StackCube-v1 | panda_wristcam | pd_joint_delta_pos | 48／8 | `680031c3f423` |
+| TwoRobotPickCube-v1 | panda_wristcam + panda_wristcam | pd_joint_delta_pos | 66／16 | `d0d89fad8d02` |
+| TwoRobotStackCube-v1 | panda_wristcam + panda_wristcam | pd_joint_delta_pos | 76／16 | `96a6f3bc2676` |
+
+完整固定权重与来源示范摘要见[登记表](../../config/runtime-specs/maniskill/ppo-checkpoints.json)。以上 23 项只计配置与接口核对。双臂的分臂动作字典和独立 RGB 视觉输入按各自的真实路径登记。
+
+## 普通会员网页生成
+
+隔离会员首次打开新建数据合成页时，六个基准目录均可选择，默认目录列出 20 个任务。配方、能力与会话请求均返回 HTTP 200，浏览器没有页面异常。
+
+| 原生样例 | 作业 | 网页计划校验 | 点击至页面确认 | 业务排队 | 业务执行至发布 | 结果 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| LIBERO 官方关抽屉示范回放 | `gen-d340654ca9cf48438577` | 12.918 秒 | 0.099 秒 | 0.167 秒 | 51.696 秒 | 1 次尝试，1 条合格轨迹，71 帧 |
+| ManiSkill PickCube 专家运动规划 | `gen-db8ba162e5ab4c4dbd22` | 85.277 秒 | 0.391 秒 | 0.980 秒 | 37.233 秒 | 1 次尝试，1 条合格轨迹，96 帧 |
+
+两项均达成各自的原生成功条件。发布清单为 `READY`。从 data2 固定版本实际读回候选轨迹、发布数据与两个 LeRobot v3 ZIP。两份压缩包均通过 CRC 检查，均为一回合、20 Hz。网页下载、单独使用官方库复读、MimicGen 和新的模型评测分别登记。
+
+首次 LIBERO 回放计划在冷 Pod 中检查已登记源码时超时，未产生生成作业。复核当前主线源码后重建隔离镜像，将该完整源码状态检查的时限从 10 秒调整为 30 秒。首次官方导出发现控制服务与导出镜像的一项执行依赖摘要不同。按相同源码快照重建导出镜像后，执行器完成导出。
+
+## 正式站与待验项
+
+14:35 共用 K3s 节点的调度器等组件续租超时，服务端退出后自动重启。同期观察到 etcd 请求过慢，主机 I/O 等待升高，节点退出状态未标记 OOM。已停止本轮两个大镜像的并行构建。14:37:58 正式站 7/7 Pod 就绪，全局与项目均接单、排队均为 0；任务数 60、对象修订数 152，和开始时相同。公网入口 302，源站 401，回退入口 403，OIDC 就绪 200。无法证明故障期间持续可接单。
+
+第二个真实 OIDC 账号的联验、签名密钥和站点证书在 data2 整盘故障时的独立恢复仍待所有者配合。第 0 步原回执继续保留。[data1 联合恢复点与凭据回执](single-node-step0-20261128.md)
