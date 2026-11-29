@@ -5,8 +5,26 @@ The selected provider is checked independently immediately before import.
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 from ..native.source_identity import with_execution_dependencies
+
+
+def verified_release(spec):
+    """The authenticated Pod sets this only after checking the seal and pinning the read-only inputs."""
+    target = os.environ.get("SIM_PLATFORM_VERIFIED_GENERATION_RELEASE")
+    if target is None:
+        return False
+    from local_platform.cluster_execution.artifacts import digest
+    binding = spec.get("cluster", {})
+    release = binding.get("generation_release", {})
+    if (not os.statvfs("/").f_flag & os.ST_RDONLY
+            or target != release.get("target") or release.get("recipe_id") != spec["recipe"]["id"]
+            or os.environ.get("SIM_PLATFORM_EXECUTION_IMAGE") != binding.get("image_digest")
+            or os.environ.get("SIM_PLATFORM_EXECUTION_PROFILE_SHA256") != binding.get("profile_sha256")
+            or digest(spec["execution"]) != release.get("execution_sha256")):
+        raise ValueError("Frozen generation execution differs from its qualified release")
+    return True
 
 WORKER_SOURCES = (
     "local_platform/__init__.py",

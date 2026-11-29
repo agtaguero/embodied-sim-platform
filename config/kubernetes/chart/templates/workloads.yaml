@@ -2,6 +2,8 @@
 {{- $web := eq $role "web" }}
 {{- $api := eq $role "api" }}
 {{- $v := $.Values }}
+{{- $publication := $v.clusterConfiguration.generation_publication | default dict }}
+{{- $readClaim := $v.generationPublicationReadClaim | default $publication.claim }}
 {{- $cache := 0 }}
 {{- $state := 0 }}
 {{- $scratch := "32Mi" }}
@@ -41,7 +43,7 @@ spec:
       serviceAccountName: {{ $.Release.Name }}-{{ $role }}
       automountServiceAccountToken: {{ eq $role "orchestrator" }}
       terminationGracePeriodSeconds: 120
-      securityContext: {runAsNonRoot: true, runAsUser: {{ $v.runtimeUser }}, runAsGroup: {{ $v.runtimeGroup }}, fsGroup: {{ $v.runtimeGroup }}, seccompProfile: {type: RuntimeDefault}}
+      securityContext: {runAsNonRoot: true, runAsUser: {{ $v.runtimeUser }}, runAsGroup: {{ $v.runtimeGroup }}, fsGroup: {{ $v.runtimeGroup }}, {{ if and $readClaim (not $web) }}fsGroupChangePolicy: OnRootMismatch, {{ end }}seccompProfile: {type: RuntimeDefault}}
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -82,6 +84,9 @@ spec:
             - {name: state, mountPath: /state}
             - {name: object-cache, mountPath: /var/cache/sim-platform}
             - {name: config, mountPath: /etc/sim-platform, readOnly: true}
+            {{- if $readClaim }}
+            - {name: generation-cache, mountPath: /var/run/sim-generation-inputs, readOnly: true}
+            {{- end }}
             {{- if $v.benchmarkCatalogs }}
             - {name: benchmark-catalogs, mountPath: /etc/sim-benchmarks, readOnly: true}
             {{- end }}
@@ -133,6 +138,9 @@ spec:
         - {name: state, emptyDir: {sizeLimit: {{ $state | quote }}}}
         - {name: object-cache, emptyDir: {sizeLimit: {{ $cache | quote }}}}
         - {name: config, configMap: {name: {{ $v.clusterConfigMap }}}}
+        {{- if $readClaim }}
+        - {name: generation-cache, persistentVolumeClaim: {claimName: {{ $readClaim | quote }}, readOnly: true}}
+        {{- end }}
         {{- if $v.benchmarkCatalogs }}
         - {name: benchmark-catalogs, configMap: {name: {{ $.Release.Name }}-benchmark-catalogs}}
         {{- end }}

@@ -32,7 +32,7 @@ def transfer_request(request, *, timeout=20):
         raise TransferUnavailable("Object transport did not acknowledge the request") from None
 
 
-def receive_file(row, target, deadline):
+def receive_file(row, target, deadline, meter=None):
     checksum = hashlib.sha256()
     rate = os.environ.get("SIM_PLATFORM_STAGE_MIB_PER_SECOND")
     if rate is not None and (not rate.isascii() or not rate.isdecimal() or int(rate) < 1):
@@ -52,6 +52,8 @@ def receive_file(row, target, deadline):
             last_block = time.monotonic()
             while block := response.read(MIB):
                 count += len(block)
+                if meter is not None:
+                    meter["download_bytes"] += len(block)
                 if count > row["size_bytes"] or time.monotonic() >= deadline:
                     raise ValueError("Input exceeded its frozen byte or startup budget")
                 checksum.update(block)
@@ -76,28 +78,66 @@ def stage(envelope, control, root):
     deadline = time.monotonic() + control.bootstrap_wait
     root = ordinary(root, ".")
     limit = envelope["requirements"]["ephemeral_storage_mib"] * MIB
-    used = _stage_area(
-        control, root, "bundle", payload["artifact_ref"], payload["artifact_manifest_sha256"], payload, limit, deadline
-    )
+    started = time.time()
+    prepared = payload.get("prepared_generation")
+    bundle_meter = {"download_bytes": 0} if prepared else None
+    used = _stage_area(control, root, "bundle", payload["artifact_ref"], payload["artifact_manifest_sha256"],
+                       payload, limit, deadline, meter=bundle_meter)
+    if prepared:
+        from .generation_cache import pin, prepare
+        from ..generation_release import CACHE_MOUNT
+        cache = Path(CACHE_MOUNT)
+        if envelope["handler"] == "generation.freeze":
+            seal, metrics = prepare(cache, prepared, payload, lambda path:
+                                    _fixed_inputs(control, path, payload, limit - used, deadline, measure=True))
+        else:
+            if not os.statvfs(cache).f_flag & os.ST_RDONLY:
+                raise ValueError("Generation input cache must be mounted read-only")
+            with pin(cache, prepared, verify=False) as seal:
+                metrics = {"fixed_download_bytes": 0, "download_seconds": 0, "unpack_seconds": 0}
+        receipt = {**metrics, "started_at_unix": started, "finished_at_unix": time.time(),
+                   "bundle_download_bytes": bundle_meter["download_bytes"], "seal_sha256": digest(seal),
+                   "key": prepared["key"], "files": seal["files"]}
+        (root / "generation-input-stage.json").write_text(json.dumps(receipt))
+        print(json.dumps({"event": "generation_input_stage", **receipt}), flush=True)
+        return
+    _fixed_inputs(control, root, payload, limit - used, deadline)
+
+
+def _fixed_inputs(control, root, payload, limit, deadline, *, measure=False):
+    started = time.monotonic()
+    meter = {"download_bytes": 0} if measure else None
+    used = 0
+    unpack_seconds = 0
     model = payload.get("model_inputs")
     if model:
-        used += _stage_area(control, root, "model", model["ref"], model["sha256"], payload, limit - used, deadline)
+        used += _stage_area(control, root, "model", model["ref"], model["sha256"], payload, limit, deadline, meter=meter)
     source = payload.get("source_inputs")
     if source:
         from .native_package import unpack
         from .source_layout import ARCHIVE, registration
         if used + source["size_bytes"] + source["expanded_bytes"] >= limit:
             raise ValueError("Native source expansion exceeds the remaining Pod storage")
-        _stage_area(control, root, "source-package", source["ref"], source["sha256"], payload, limit - used, deadline)
+        _stage_area(control, root, "source-package", source["ref"], source["sha256"], payload, limit - used, deadline,
+                    meter=meter)
 
         def check_time():
             if time.monotonic() >= deadline:
                 raise TimeoutError("Startup deadline expired during native source expansion")
 
-        unpack(root / "source-package" / ARCHIVE, root / "source", source, check_time, registration(source["layout"]))
+        archive = root / "source-package" / ARCHIVE
+        unpack_start = time.monotonic()
+        unpack(archive, root / "source", source, check_time, registration(source["layout"]))
+        unpack_seconds = time.monotonic() - unpack_start
+        if measure:
+            archive.unlink()
+            archive.parent.rmdir()
+    return {"fixed_download_bytes": meter["download_bytes"] if meter else 0,
+            "download_seconds": round(time.monotonic() - started - unpack_seconds, 6),
+            "unpack_seconds": round(unpack_seconds, 6)}
 
 
-def _stage_area(control, root, area, ref, checksum, payload, limit, deadline):
+def _stage_area(control, root, area, ref, checksum, payload, limit, deadline, *, meter=None):
     from .materialize import verify_tree
 
     destination = ordinary(root, area, exists=False)
@@ -127,7 +167,10 @@ def _stage_area(control, root, area, ref, checksum, payload, limit, deadline):
                 target = ordinary(directory, path, exists=False)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 try:
-                    receive_file(row, target, deadline)
+                    if meter is None:
+                        receive_file(row, target, deadline)
+                    else:
+                        receive_file(row, target, deadline, meter)
                 except (TransferUnavailable, ConnectionError, TimeoutError):
                     # Renew the grant for the same offset and object version.
                     time.sleep(min(0.2, max(0, deadline - time.monotonic())))

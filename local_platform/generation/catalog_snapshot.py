@@ -10,7 +10,7 @@ import time
 PUBLIC_FIELDS = frozenset({
     "id", "name", "benchmark_id", "task_id", "backend_id", "method", "robot_id",
     "control_mode", "description", "available", "reason", "validation_status",
-    "sampling_preset", "source_episode_count", "source_kind", "release",
+    "sampling_preset", "source_episode_count", "source_kind", "release", "prepared_version", "recipe_target", "preparation_state",
     "identity_sha256", "official_benchmark_score",
     "validation_accepted_episodes", "validation_target_episodes",
     "validation_quantity_shortfall", "validation_note",

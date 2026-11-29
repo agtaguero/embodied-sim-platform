@@ -1,5 +1,6 @@
 """One authenticated, fenced Pod attempt; no control-plane database access."""
 from dataclasses import dataclass, field
+from contextlib import ExitStack
 import json
 import math
 import os
@@ -206,6 +207,7 @@ class Context:
     model_mount: dict | None = None
     input_root: Path | None = None
     simulator: object | None = None
+    generation_stage: dict | None = None
     _report: dict = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -253,7 +255,8 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     payload = envelope["payload"]
     allowed = {"schema","inputs","input_subdirectory","invocation"}
     if payload.get("schema") == OBJECT_SCHEMA:
-        allowed.update(("artifact_ref","artifact_manifest_sha256","input_manifest_sha256","model_inputs","source_inputs"))
+        allowed.update(("artifact_ref","artifact_manifest_sha256","input_manifest_sha256","model_inputs","source_inputs",
+                        "prepared_generation"))
     if (set(payload) - allowed
             or payload.get("schema") not in {PAYLOAD_SCHEMA, BUNDLE_SCHEMA, OBJECT_SCHEMA} or not isinstance(payload.get("invocation"), dict)):
         raise ValueError("A new portable payload is required; historical plans cannot be relocated")
@@ -299,6 +302,7 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     heartbeat = threading.Thread(target=_heartbeat, args=(context, done, heartbeat_seconds),
                                  daemon=True, name="cluster-attempt-heartbeat")
     heartbeat.start()
+    input_pins = ExitStack()
     value = None
     original_environment = dict(os.environ)
     try:
@@ -318,6 +322,23 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
             environment["SIM_PLATFORM_FROZEN_MODEL_ROOT"] = str(model_root)
         invocation = resolve_references(payload["invocation"], inputs, output, runtime_root)
         localization={**inputs.provenance,"image_digest":envelope["image_digest"],"request_sha256":envelope["request_sha256"]}
+        if prepared := payload.get("prepared_generation"):
+            from .artifact_store.generation_cache import pin
+            from .generation_release import CACHE_MOUNT
+            from .artifacts import digest
+            cached = Path(CACHE_MOUNT)
+            if not os.statvfs(cached).f_flag & os.ST_RDONLY:
+                raise ValueError("Prepared generation requires a read-only cache mount")
+            checked_at = time.monotonic()
+            seal = input_pins.enter_context(pin(cached, prepared, verify=True))
+            stage = json.loads(ordinary(input_root, "generation-input-stage.json").read_bytes())
+            if stage["seal_sha256"] != digest(seal) or stage["key"] != prepared["key"]:
+                raise ValueError("Input initialization and native worker have different prepared versions")
+            for area in ("model", "source"):
+                if payload.get(area + "_inputs") and not ordinary(input_root, area).samefile(ordinary(cached, area)):
+                    raise ValueError("The worker received a different prepared input mount")
+            context.generation_stage = {**stage, "pin_check_seconds": round(time.monotonic() - checked_at, 6)}
+            localization["generation_stage"] = context.generation_stage
         if payload.get("source_inputs"):
             from .artifact_store.source_layout import layout
             native_source = payload["source_inputs"]
@@ -361,6 +382,7 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
                     manifest = json.loads((output / "artifact-manifest.json").read_bytes())
                     result.update(upload_outputs(control,context,output,manifest,result["artifacts"]))
         finally:
+            input_pins.close()
             done.set()
             heartbeat.join(timeout=12)
     if heartbeat.is_alive():

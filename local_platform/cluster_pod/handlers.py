@@ -108,6 +108,10 @@ def _request_arguments(handler, invocation, context):
 def run_cli(handler, invocation, context):
     import subprocess
     module = CLI_MODULES[handler]
+    release = None
+    if handler == "cli.generation" and "generation_release" in invocation:
+        invocation = dict(invocation)
+        release = invocation.pop("generation_release")
     arguments = _request_arguments(handler, invocation, context)
     executable = sys.executable
     if handler == "cli.generation":
@@ -117,6 +121,12 @@ def run_cli(handler, invocation, context):
             raise ValueError("Generation requires a newly frozen image spec") from exc
         spec = json.loads(Path(spec_path).read_bytes())
         validate_cluster_identity(spec.get("cluster"), context)
+        if release is not None:
+            if (not context.generation_stage or release != spec["cluster"].get("generation_release")
+                    or release["seal_sha256"] != context.generation_stage["seal_sha256"]
+                    or release["execution_sha256"] != digest(spec["execution"])
+                    or spec["recipe"]["id"] != release["recipe_id"]):
+                raise ValueError("The native generation plan differs from the verified release")
         executable = image_python(spec["execution"]["python"], context)
     if handler in {"cli.robotwin_qualification_capture", "cli.robocasa_qualification_capture",
                    "cli.robotwin_policy_validation", "cli.robocasa_policy_validation"}:
@@ -129,6 +139,8 @@ def run_cli(handler, invocation, context):
         # The image is read-only. Plotting libraries must use the Pod's private scratch.
         environment.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
         environment["PYTHONFAULTHANDLER"] = "1"
+        if release is not None:
+            environment["SIM_PLATFORM_VERIFIED_GENERATION_RELEASE"] = release["target"]
     if handler in {"cli.resource_inspection", "cli.scene_composition", "cli.composed_tasks"}:
         if context.input_root is None:
             raise ValueError("Native inspection requires a verified input directory")
@@ -417,16 +429,25 @@ def native_preflight(invocation, context):
 
 def generation_freeze(invocation, context):
     from .catalog_worker import image_runtimes
-    if set(invocation) != {"recipe_id"}:
+    release = invocation.get("generation_release")
+    if set(invocation) != ({"recipe_id", "generation_release"} if release else {"recipe_id"}):
         raise ValueError("Generation image inspection accepts only a fixed recipe identity")
+    if release and (not context.generation_stage or release["key"] != context.generation_stage["key"]):
+        raise ValueError("Preparation must inspect the published read-only input tree")
     from local_platform.generation.catalog import resolve_recipe
     from local_platform.generation.worker import code_identity
     context.check()
+    started = time.monotonic()
     recipe = resolve_recipe(image_runtimes(context), invocation["recipe_id"], data_root=context.output)
     if recipe is None:
         raise ValueError("Recipe is not registered in this image")
     context.check()
+    preparation = ({"generation_release": {**release, "seal_sha256": context.generation_stage["seal_sha256"],
+                                           "execution_sha256": digest(recipe["execution"])},
+                    "stage": context.generation_stage, "native_check_seconds": round(time.monotonic() - started, 6)}
+                   if release else {})
     return {"status": "succeeded", "cleanup_complete": True, "recipe": recipe, "worker_code_sha256": code_identity(),
+            **preparation,
             "cluster": {"image_digest": context.envelope["image_digest"], "profile_sha256": context.envelope["profile_sha256"],
                         "profile_id": context.envelope["profile_id"], "runtime_root": str(context.runtime_root),
                         "native_qualification": False}}

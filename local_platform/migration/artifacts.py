@@ -100,12 +100,19 @@ def main():
     diagnostic.add_argument("--project", required=True)
     diagnostic.add_argument("--attempt", required=True)
     diagnostic.add_argument("--manifest-sha256", help="Queue the reviewed manifest for exact-version collection")
+    commands.add_parser("retire-generation-input", help="Remove a retired, unused expanded input from the project PVC").add_argument("key")
     args = parser.parse_args()
     with closing(
         PostgresAttemptStore(
             Path(os.environ["SIM_PLATFORM_DATA"]), database=PostgresAttemptDatabase(args.credential_file, None)
         )
     ) as ledger:
+        if args.command == "retire-generation-input":
+            from local_platform.cluster_execution.configuration import ClusterConfiguration
+            from local_platform.cluster_execution.generation_release import retire_cache
+            config = ClusterConfiguration.load(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
+            print(json.dumps(retire_cache(ledger, config, args.key)))
+            return
         store = configured_artifacts(ledger)
         if store is None:
             parser.error("A versioned object-store credential file is required")

@@ -109,11 +109,19 @@ class ClusterExecutor(AttemptProtocol):
         mounts, volume_specs = [], []
         from .artifacts import OBJECT_SCHEMA
         objects = envelope["payload"].get("schema") == OBJECT_SCHEMA
+        prepared = envelope["payload"].get("prepared_generation")
         if objects:
             bound = {"sizeLimit":f"{requirements.ephemeral_storage_mib}Mi"}
-            mounts.extend([{"name":"execution-inputs","mountPath":config.input_root,"readOnly":True},
-                           {"name":"execution-outputs","mountPath":config.output_root}])
-            storage_class = config.input_storage_classes.get(profile.id)
+            if prepared:
+                # Mount siblings on the image. runc cannot create a nested target on a
+                # previously mounted read-only /inputs containing only the plan bundle.
+                for name in ("bundle", "generation-input-stage.json"):
+                    mounts.append({"name": "execution-inputs", "mountPath": config.input_root + "/" + name,
+                                   "subPath": name, "readOnly": True})
+            else:
+                mounts.append({"name":"execution-inputs","mountPath":config.input_root,"readOnly":True})
+            mounts.append({"name":"execution-outputs","mountPath":config.output_root})
+            storage_class = None if prepared else config.input_storage_classes.get(profile.id)
             if storage_class:
                 input_volume = {"ephemeral": {"volumeClaimTemplate": {"spec": {
                     "accessModes": ["ReadWriteOnce"], "storageClassName": storage_class,
@@ -123,11 +131,24 @@ class ClusterExecutor(AttemptProtocol):
                 input_volume = {"emptyDir": dict(bound)}
             volume_specs.extend([{"name":"execution-inputs", **input_volume},
                                  {"name":"execution-outputs","emptyDir":dict(bound)}])
+            if prepared:
+                from .generation_release import CACHE_MOUNT
+                publisher = envelope["handler"] == "generation.freeze"
+                volume_specs.append({"name": "generation-cache", "persistentVolumeClaim": {
+                    "claimName": prepared["claim"], "readOnly": not publisher}})
+                mounts.append({"name": "generation-cache", "mountPath": CACHE_MOUNT,
+                               "subPath": prepared["key"], "readOnly": True})
+                for area in ("model", "source"):
+                    if envelope["payload"].get(area + "_inputs"):
+                        mounts.append({"name": "generation-cache", "mountPath": config.input_root + "/" + area,
+                                       "subPath": prepared["key"] + "/" + area, "readOnly": True})
             if envelope["payload"].get("source_inputs"):
                 from .artifact_store.source_layout import layout
                 for area, path in layout(envelope["payload"]["source_inputs"]["layout"]).items():
-                    mounts.append({"name":"execution-inputs", "mountPath":str(PurePosixPath(config.runtime_root) / path),
-                                   "subPath":"source/" + area, "readOnly":True})
+                    mounts.append({"name":"generation-cache" if prepared else "execution-inputs",
+                                   "mountPath":str(PurePosixPath(config.runtime_root) / path),
+                                   "subPath":(prepared["key"] + "/" if prepared else "") + "source/" + area,
+                                   "readOnly":True})
             for volume in config.volumes:
                 if not volume.read_only:
                     raise ValueError("Only read-only runtime volumes may accompany object-backed workers")
@@ -217,14 +238,21 @@ class ClusterExecutor(AttemptProtocol):
             staging_rate = config.input_staging_mib_per_second.get(profile.id)
             if staging_rate is not None:
                 init_env.append({"name": "SIM_PLATFORM_STAGE_MIB_PER_SECOND", "value": str(staging_rate)})
-            init_mounts = [dict(v) for v in mounts if v["name"] in {"execution-inputs","execution-request","execution-scratch","callback-ca"}
-                           and not (v["name"] == "execution-inputs" and "subPath" in v)]
-            next(v for v in init_mounts if v["name"]=="execution-inputs")["readOnly"]=False
+            init_mounts = [dict(v) for v in mounts if v["name"] in {"execution-request","execution-scratch","callback-ca"}]
+            init_mounts.append({"name": "execution-inputs", "mountPath": config.input_root, "readOnly": False})
+            if prepared:
+                cache_mount = {"name": "generation-cache", "mountPath": CACHE_MOUNT, "readOnly": not publisher}
+                if not publisher:
+                    cache_mount["subPath"] = prepared["key"]
+                init_mounts.append(cache_mount)
             pod_spec["initContainers"] = [{"name":"stage-inputs","image":profile.image,"imagePullPolicy":"IfNotPresent",
                 "terminationMessagePolicy":"FallbackToLogsOnError",
                 "command":[profile.command[0],"-m","local_platform.cluster_execution.artifact_store.worker_io"],
                 "resources":init_resources,"env":init_env,"volumeMounts":init_mounts,
                 "securityContext":{"allowPrivilegeEscalation":False,"capabilities":{"drop":["ALL"]}}}]
+            if prepared:
+                for container in (pod_spec["containers"][0], pod_spec["initContainers"][0]):
+                    container["securityContext"]["readOnlyRootFilesystem"] = True
         else:
             initializer = ("from pathlib import Path; import os; "
                            "p=Path('/attempt-volume')/" + repr(output_subpath) + "; "
@@ -308,6 +336,8 @@ class ClusterExecutor(AttemptProtocol):
         security = {key: value for key, value in (("runAsUser", profile.run_as_user),
                     ("runAsGroup", profile.run_as_group), ("fsGroup", profile.fs_group)) if value is not None}
         if security:
+            if prepared and "fsGroup" in security:
+                security["fsGroupChangePolicy"] = "OnRootMismatch"
             pod_spec["securityContext"] = security
         metadata = self._metadata(attempt, attempt["job_name"])
         metadata["finalizers"] = [JOB_FINALIZER]

@@ -18,6 +18,16 @@ class GenerationPlanChecks(PlanCheckQueue):
     missing = "生成计划校验不存在"
     columns = PlanCheckQueue.columns + ",error_status"
 
+    def start(self):
+        super().start()
+        if self.service.releases is not None:
+            self.service.releases.start()
+
+    def close(self):
+        if self.service.releases is not None:
+            self.service.releases.close()
+        super().close()
+
     def _public(self, row):
         return {**super()._public(row), "error_status": row["error_status"]}
 
@@ -48,6 +58,10 @@ class GenerationPlanChecks(PlanCheckQueue):
     def target(self, recipe_id):
         from local_platform.generation.catalog import recipe_definitions
 
+        if self.service.releases is not None:
+            route, profile, release = self.service.releases.selected(recipe_id)
+            return route, profile, release["target"]
+
         declared = next((row for row, _ in recipe_definitions() if row["id"] == recipe_id), None)
         if declared is None:
             raise HTTPException(404, "生成配方不存在")
@@ -75,6 +89,8 @@ class GenerationPlanChecks(PlanCheckQueue):
         if previous and previous.get("id"):
             return self.service.plan(previous["id"])
         _, _, target = self.target(request["recipe_id"])
+        if request.get("recipe_target") is not None and request["recipe_target"] != target:
+            raise HTTPException(409, "所选配方的发布版本已改变，请刷新目录后重新选择")
         return self.enqueue(identifier, key, request_sha, request, target)
 
     def recent(self, recipe_id):
@@ -97,6 +113,8 @@ class GenerationPlanChecks(PlanCheckQueue):
         route, profile, target = self.target(recipe_id)
         if target != expected_target:
             raise HTTPException(409, "生成校验排队期间目标镜像、资源配置或输入绑定已改变")
+        if self.service.releases is not None:
+            return self.service.releases.resolve(recipe_id)
         cluster = self.service.manager.cluster_execution
         runner = RemoteWorkerRunner(cluster)
         with recipe_freeze(runner, self.store, "generation", check_id, recipe_id, route, profile,

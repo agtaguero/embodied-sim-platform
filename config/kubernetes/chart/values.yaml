@@ -66,3 +66,5 @@ networkPolicy:
   capturePort: 8081
 # Supply a complete trusted object-backed cluster configuration or reference the existing ConfigMap.
 clusterConfiguration: {}
+# When control and worker namespaces differ, bind this claim to the same input cache.
+generationPublicationReadClaim: ""

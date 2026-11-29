@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -131,17 +131,18 @@ class S3Versions:
                     output.write(block)
         return size
 
-    def chunks(self, key, version, size, sha256):
+    @contextmanager
+    def _version_errors(self):
         from botocore.exceptions import ClientError, ConnectionError as S3ConnectionError, HTTPClientError, IncompleteReadError
 
         try:
-            yield from self._read_chunks(key, version, size, sha256)
+            yield
         except ClientError as exc:
             code = exc.response.get("Error", {}).get("Code")
             metadata = exc.response.get("ResponseMetadata", {})
             status = metadata.get("HTTPStatusCode", 0)
             marker = metadata.get("HTTPHeaders", {}).get("x-amz-delete-marker") == "true"
-            if exc.operation_name == "GetObject" and (code in {"NoSuchKey", "NoSuchVersion", "NotFound"}
+            if exc.operation_name in {"GetObject", "HeadObject"} and (code in {"NoSuchKey", "NoSuchVersion", "NotFound"}
                                                       or status == 405 and marker):
                 raise ObjectVersionMissing("The registered object version is missing") from exc
             timed_out = status == 400 and code in {"RequestTimeout", "RequestTimeoutException"}
@@ -151,19 +152,32 @@ class S3Versions:
         except (S3ConnectionError, HTTPClientError, IncompleteReadError) as exc:
             raise VersionReadUnavailable("The versioned object read was interrupted") from exc
 
-    def _read_chunks(self, key, version, size, sha256):
+    def _version_response(self, operation, key, version):
         from botocore.exceptions import ClientError
 
         try:
-            response = self.client.get_object(Bucket=self.bucket, Key=key, VersionId=version_identity(version))
+            return operation(Bucket=self.bucket, Key=key, VersionId=version_identity(version))
         except ClientError as exc:
             if (exc.response.get("Error", {}).get("Code") != "404"
                     or exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404):
                 raise
-            # A bare 404 can also mean the bucket is missing. Let the outer
-            # read handler classify transport, authorization and service errors.
+            # Distinguish an absent version from an inaccessible or missing bucket.
             self.client.head_bucket(Bucket=self.bucket)
             raise ObjectVersionMissing("The registered object version is missing") from exc
+
+    def confirm_version(self, key, version, size):
+        """The exact retained version was fully hashed when published. Admission only needs its identity."""
+        with self._version_errors():
+            response = self._version_response(self.client.head_object, key, version)
+            if response.get("VersionId") != version or response["ContentLength"] != size:
+                raise ValueError("Stored artifact version or length differs")
+
+    def chunks(self, key, version, size, sha256):
+        with self._version_errors():
+            yield from self._read_chunks(key, version, size, sha256)
+
+    def _read_chunks(self, key, version, size, sha256):
+        response = self._version_response(self.client.get_object, key, version)
         with closing(response["Body"]) as stream:
             if response.get("VersionId") != version or response["ContentLength"] != size:
                 raise ValueError("Stored artifact version or length differs")

@@ -210,6 +210,44 @@ GPU profile 使用整个 `nvidia.com/gpu: 1`，并声明 `gpu_class`：
 并不提供多个任务共享一张卡的按 MiB 强制隔离。增加不同型号池只需新增经过验证的 profile，
 不依赖机器物理卡号。
 
+### 发布数据合成配方和固定输入
+
+在项目的 S3 执行配置中，用 `generation_publication` 指定专用 PVC 和要发布的配方版本。
+下例发布一项 ManiSkill 专家配方。其 `generation.<provider>` 路由须指向同一个支持
+`generation.freeze` 和 `cli.generation` 的固定镜像与 profile。
+
+```json
+{
+  "generation_publication": {
+    "claim": "generation-inputs",
+    "recipes": {"maniskill.PickCube-v1.script.v1": "r1"}
+  }
+}
+```
+
+自定义数据或权重先发布到本项目的对象库，再把带修订号的引用和清单摘要登记到 profile 的
+`source_artifact` 或 `model_artifact`。源包须符合所选原生配方的布局与内容合同。发布新配置后，
+编排器在后台用作业镜像下载、逐文件校验、解包并检查原生依赖。目录显示准备状态和失败原因。
+网页选中就绪配方时携带发布目标摘要，生成计划和执行均核对当前目标。发布身份包含配方声明、
+版本、输入、镜像、执行资源和挂载配置。数据集用途还要求该版本的原生轨迹与官方导出验收。数据集清单与验收记录持续校对，
+已验收导出包按登记的 SHA-256、data2 原对象版本和大小确认。
+
+PVC 由部署方配置。单机可用 data3 上的本地卷，业务对象与产物仍写 data2。API 和编排器只读挂载
+该卷。控制服务与作业位于不同命名空间时，Helm 的 `generationPublicationReadClaim` 应指向
+同一底层目录的只读声明。固定输入在专用卷暂存，完成后原子改名。同时准备同一输入的发布器共用
+文件锁。运行容器只读挂载已验版本，以独立目录保存自己的计划和输出。每次执行检查封存摘要、
+目录与文件元数据。原生任务继续检查自己的参数、动作、成功条件与结果。发布回执及运行的
+`localization.json` 分别记录固定输入和作业小文件的实际下载量。
+
+缓存遗失或损坏时，以新发布版本号重新准备同一组 data2 引用。旧计划需重新创建。下线一个版本后，
+可在具有专用卷写权限的维护容器内运行以下命令，使用当前项目的执行配置与账本。
+工具检查现行发布和未结束的作业，再尝试独占目录锁。持有共享锁的原生作业会阻止回收。
+
+```sh
+python -m local_platform.migration.artifacts --credential-file "$SIM_PLATFORM_DATABASE_CREDENTIAL_FILE" \
+  retire-generation-input "$RETIRED_INPUT_KEY"
+```
+
 ## 目标镜像的模型资格
 
 VLA、RoboTwin、RoboCasa 的注册和完整资格流水线在同一 Pod 中执行；包括安装身份检查、

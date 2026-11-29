@@ -54,7 +54,9 @@ def generate(spec, output_dir, emit):
         raise RuntimeError("generation requires fixed ManiSkill 3.0.1")
     from .native_maniskill_assets import verify_assets
     package_assets = importlib.metadata.distribution("mani-skill").locate_file("mani_skill/assets")
-    verify_assets(execution.get("panda_expert_assets"), package_assets, recipe["robot_id"])
+    from .identity import verified_release
+    if not verified_release(spec):
+        verify_assets(execution.get("panda_expert_assets"), package_assets, recipe["robot_id"])
     asset_root, cache_root = _runtime_paths(execution)
     os.environ["MS_ASSET_DIR"] = str(asset_root)
     os.environ.setdefault("MPLCONFIGDIR", str(cache_root / "matplotlib"))

@@ -1,0 +1,135 @@
+"""Administrator-published generation versions and their immutable worker input bindings."""
+import json
+from pathlib import Path
+import re
+
+from .artifacts import digest
+from .models import dns_label, document_digest
+
+
+CACHE_MOUNT = "/var/run/sim-generation-inputs"
+SHA = re.compile(r"[0-9a-f]{64}")
+
+
+def validate_publication(value, configuration):
+    if value is None:
+        return
+    if (not isinstance(value, dict) or set(value) != {"claim", "recipes"}
+            or configuration.artifact_backend != "s3" or configuration.volumes):
+        raise ValueError("Generation publication requires fixed image and S3 inputs and a dedicated cache PVC")
+    dns_label(value["claim"], "generation input PVC")
+    recipes = value["recipes"]
+    if (not isinstance(recipes, dict) or len(recipes) > 2048
+            or any(not isinstance(k, str) or not re.fullmatch(r"[a-zA-Z0-9._-]{1,160}", k)
+                   or not isinstance(v, str) or not re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", v)
+                   for k, v in recipes.items())):
+        raise ValueError("Generation publications must identify specific recipe versions")
+
+
+def binding(config, profile, recipe):
+    publication = config.generation_publication
+    version = publication["recipes"].get(recipe["id"])
+    if version is None:
+        raise ValueError("此配方版本尚未发布")
+    route = "generation." + recipe["provider"]
+    if (config.routes.get(route) != profile.id or profile.external_host is not None
+            or not {"generation.freeze", "cli.generation"} <= set(profile.handlers)):
+        raise ValueError("配方发布的固定镜像、执行配置或路由不匹配")
+    fixed = config.immutable_input_identity(profile)
+    if fixed is None:
+        raise ValueError("配方发布需要不可变输入")
+    key = document_digest(["prepared-generation-inputs.v1", config.namespace, publication["claim"],
+                           profile.image, profile.source_artifact, profile.model_artifact])
+    target = document_digest(["generation-release.v1", recipe, version, route, fixed, key])
+    return {"recipe_id": recipe["id"], "version": version, "target": target, "key": key}
+
+
+def declaration(recipe_id):
+    from local_platform.generation.catalog import recipe_definitions
+
+    value = next((row for row, _ in recipe_definitions() if row["id"] == recipe_id), None)
+    if value is None:
+        raise ValueError("生成配方不存在")
+    return value
+
+
+def worker_binding(config, profile, handler, invocation):
+    if not config.generation_publication or handler not in {"generation.freeze", "cli.generation"}:
+        return None
+    release = invocation.get("generation_release")
+    if not isinstance(release, dict):
+        raise ValueError("生成任务缺少当前发布版本的准备证据")
+    current = binding(config, profile, declaration(release.get("recipe_id")))
+    expected = dict(current)
+    if handler == "cli.generation":
+        for name in ("seal_sha256", "execution_sha256"):
+            checksum = release.get(name)
+            if not isinstance(checksum, str) or not SHA.fullmatch(checksum):
+                raise ValueError("执行缺少已发布解包输入或运行身份的封存摘要")
+            expected[name] = checksum
+    elif invocation.get("recipe_id") != current["recipe_id"]:
+        raise ValueError("发布任务配方不匹配")
+    if release != expected:
+        raise ValueError("配方、源数据、权重、镜像或配置版本已改变")
+    return {**expected, "claim": config.generation_publication["claim"]}
+
+
+def require_publication(executor, profile, prepared):
+    """Only the current successful publisher may authorize a frozen execution document."""
+    from .artifact_store.sealed_files import SealedFiles
+
+    release = {k: v for k, v in prepared.items() if k != "claim"}
+    selected = {k: release[k] for k in ("recipe_id", "version", "target", "key")}
+    invocation = {"recipe_id": selected["recipe_id"], "generation_release": selected}
+    with executor.store.unit_of_work(read_only=True):
+        public = executor.store.db.execute(
+            """SELECT a.result::jsonb AS completion FROM tasks t
+            JOIN remote_attempts a ON a.attempt_id = t.current_attempt_id
+            JOIN publications p ON p.task_id = t.id AND p.attempt_id = a.attempt_id
+            WHERE t.project_id='default' AND t.scope='generation_release' AND t.source_id=%s
+              AND t.status='SUCCEEDED' AND t.desired_state='RUN' AND p.result_slot='execution-output'
+              AND a.state='succeeded' AND a.cleanup_complete=1
+              AND a.envelope::jsonb->>'handler'='generation.freeze' AND a.envelope::jsonb->>'profile_sha256'=%s
+              AND a.envelope::jsonb#>'{payload,invocation}'=%s::jsonb""",
+            (selected["target"], profile.sha256, json.dumps(invocation)),
+        ).fetchone()
+    if public is None:
+        raise ValueError("所选发布版本缺少当前项目的原生准备证据")
+    completion = public["completion"]
+    revision = executor.artifacts.resolve("default", completion["artifact_ref"])
+    if revision["sha256"] != completion["artifact_manifest_sha256"]:
+        raise ValueError("配方准备回执与已发布对象版本不符")
+    # Only the small evidence document is read. Bulk source and weight objects are never opened here.
+    files = SealedFiles(executor.artifacts.objects, revision["files"])
+    name = "attempt-result.json"
+    row = files.row(name)
+    if completion["result_file"] != {k: row[k] for k in ("path", "sha256", "size_bytes")}:
+        raise ValueError("配方准备回执摘要已改变")
+    result = json.loads(files.read(name, 16 * 1024 * 1024))
+    if (result.get("generation_release") != release or result["recipe"].get("dependencies_ready") is not True
+            or digest(result["recipe"]["execution"]) != release["execution_sha256"]):
+        raise ValueError("所选执行配置或封存摘要未通过当前版本的原生检查")
+
+
+def retire_cache(store, config, key):
+    """Maintenance runs with this project's PVC mounted read-write at the container cache mount."""
+    from .artifact_store.generation_cache import reclaim
+
+    if not config.generation_publication or not SHA.fullmatch(key):
+        raise ValueError("A generation publication and exact cache key are required")
+    for recipe_id in config.generation_publication["recipes"]:
+        recipe = declaration(recipe_id)
+        profile = config.profiles[config.routes["generation." + recipe["provider"]]]
+        if binding(config, profile, recipe)["key"] == key:
+            raise ValueError("当前发布版本仍引用此输入")
+    with store.unit_of_work(read_only=True):
+        active = store.db.execute(
+            """SELECT 1 FROM tasks t LEFT JOIN remote_attempts a ON a.attempt_id=t.current_attempt_id
+            WHERE t.project_id='default' AND t.spec::jsonb#>>'{payload,prepared_generation,key}'=%s
+              AND (t.status NOT IN ('SUCCEEDED','FAILED','EXPIRED','CANCELLED') OR a.cleanup_complete=0)
+            LIMIT 1""", (key,),
+        ).fetchone()
+    if active:
+        raise ValueError("尚有作业在等待或使用此已验输入")
+    reclaim(Path(CACHE_MOUNT), key)
+    return {"retired_input_key": key}

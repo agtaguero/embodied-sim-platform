@@ -70,7 +70,8 @@ def source_identity(source_id, runtime_root, *, fresh=False):
 
 def verify_source(spec):
     fixed = spec['execution']['official_source']
-    current = source_identity(fixed['source']['id'], spec['execution']['runtime_root'], fresh=True)
+    from .identity import verified_release
+    current = fixed if verified_release(spec) else source_identity(fixed['source']['id'], spec['execution']['runtime_root'], fresh=True)
     if current != fixed:
         raise ValueError('LIBERO source differs from the frozen plan')
     for key in ('task_id', 'benchmark_id', 'robot_id', 'control_mode'):

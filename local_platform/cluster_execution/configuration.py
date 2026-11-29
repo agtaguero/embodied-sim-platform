@@ -338,9 +338,12 @@ class ClusterConfiguration:
     artifact_backend: str = "pvc"
     input_storage_classes: dict[str, str] = field(default_factory=dict)
     input_staging_mib_per_second: dict[str, int] = field(default_factory=dict)
+    generation_publication: dict | None = None
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
+        from .generation_release import validate_publication
+        validate_publication(self.generation_publication, self)
         if not isinstance(self.input_storage_classes, dict):
             raise ValueError("Input storage classes must map profile IDs to storage classes")
         for profile_id, storage_class in self.input_storage_classes.items():

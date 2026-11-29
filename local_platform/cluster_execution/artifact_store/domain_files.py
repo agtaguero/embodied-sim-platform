@@ -70,6 +70,16 @@ class DomainFiles:
             raise ValueError("The domain file binding differs from its committed revision")
         return entry
 
+    def confirms(self, path, checksum):
+        """Check the project's live path, committed SHA and exact remote version without transferring its body."""
+        name = self.name(path)
+        rows = self.lookup(name) if name else []
+        if len(rows) != 1 or rows[0]["sha256"] != checksum:
+            return False
+        entry = self._entry(rows[0])
+        self.store.objects.confirm_version(entry["object_key"], entry["version_id"], entry["size_bytes"])
+        return True
+
     def size(self, path):
         name = self.name(path)
         rows = self.lookup(name) if name else []

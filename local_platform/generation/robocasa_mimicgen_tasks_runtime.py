@@ -233,7 +233,8 @@ def verify_bound_execution(spec, recipe_binding, execution_binding):
     expected = recipe_binding(task_id)
     if any(recipe.get(key) != value for key, value in expected.items()):
         raise ValueError('Unsupported RoboCasa MimicGen task or execution binding')
-    current = execution_binding(execution['runtime_root'], task_id, fresh=True)
+    from .identity import verified_release
+    current = execution if verified_release(spec) else execution_binding(execution['runtime_root'], task_id, fresh=True)
     if any(execution.get(key) != value for key, value in current.items()):
         raise ValueError('RoboCasa task source or preparation changed after plan creation')
     for name, version in execution['versions'].items():

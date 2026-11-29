@@ -1125,10 +1125,14 @@ class DisplayGenerationService(GenerationService):
             self._cloud_display = True
 
     def catalog(self):
+        if self.releases is not None:
+            return self.releases.catalog()
         self._select_display()
         return self._strict_reads.read() if self._strict_reads is not None else super().catalog()
 
     def catalog_snapshot(self, *, refresh=False, known_revision=None):
+        if self.releases is not None:
+            return self.releases.snapshot(known_revision)
         self._select_display()
         result = self.display.read(refresh=refresh, known_revision=known_revision)
         status = result['catalog_status']

@@ -46,8 +46,18 @@ class AttemptProtocol:
             from .artifact_store.bundles import validate_bundle
             if self.configuration.artifact_backend != "s3" or self.artifacts is None:
                 raise ValueError("The selected deployment has no worker object backend")
+            from .generation_release import require_publication, worker_binding
+            prepared = worker_binding(self.configuration, profile, handler, payload.get("invocation", {}))
+            if "prepared_generation" in payload:
+                if not prepared or payload["prepared_generation"] != prepared:
+                    raise ValueError("The request cannot replace the administrator's prepared input binding")
+                payload = {k: v for k, v in payload.items() if k != "prepared_generation"}
             payload = validate_bundle(self.artifacts, payload, profile.resources.ephemeral_storage_mib,
                                       profile.model_artifact, profile.source_artifact)
+            if prepared:
+                if handler == "cli.generation":
+                    require_publication(self, profile, prepared)
+                payload = {**payload, "prepared_generation": prepared}
         if handler == "service.model_qualification":
             payload = json.loads(canonical_json(payload))
             invocation = payload.get("invocation", {})

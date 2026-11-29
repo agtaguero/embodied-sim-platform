@@ -40,6 +40,9 @@ type Recipe = {
   available: boolean
   reason: string
   dependencies_ready?: boolean
+  prepared_version?: string
+  preparation_state?: 'preparing' | 'failed' | 'ready' | 'unpublished'
+  recipe_target?: string
   dependency_reason?: string
   validation_status: string
   sampling_preset: string
@@ -77,6 +80,7 @@ type Catalog = { items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogS
 type GenerationPurpose = 'DATASET' | 'NATIVE_VALIDATION'
 type GenerationRequest = {
   recipe_id: string
+  recipe_target?: string
   purpose: GenerationPurpose
   target_episodes: number
   max_candidates: number
@@ -602,9 +606,11 @@ function GenerationForm({
   // While the catalog is loading, the accepted request identifies its own source.
   const pendingSource = restored?.recipe_id === recipeId ? restored.source_dataset_id || '' : source
   const planSource = recipe ? (requiresSource ? source : '') : pendingSource
+  const recipeTarget = recipe ? recipe.recipe_target : restored?.recipe_target
   const form = useMemo<GenerationRequest>(
     () => ({
       recipe_id: recipeId,
+      ...(recipeTarget ? { recipe_target: recipeTarget } : {}),
       purpose,
       target_episodes: target,
       max_candidates: candidates,
@@ -615,7 +621,7 @@ function GenerationForm({
       split,
       ...(planSource ? { source_dataset_id: planSource } : {}),
     }),
-    [recipeId, purpose, target, candidates, seconds, steps, seed, capacity, split, planSource],
+    [recipeId, recipeTarget, purpose, target, candidates, seconds, steps, seed, capacity, split, planSource],
   )
   useEffect(() => {
     if (!saved) return
@@ -941,7 +947,7 @@ function GenerationForm({
                   : '配方尚未完成检查。'}
             {checkedAt && checking && ` 上次检查：${date(checkedAt)}。`}
             {!checking && refreshReceipt?.completed_at && ` 最近一次刷新于 ${date(refreshReceipt.completed_at)} 结束。`}
-            {(checking || historical) && ' 冻结计划和执行前会再次核验。'}
+            {(checking || historical) && !recipe?.prepared_version && ' 冻结计划和执行前会再次核验。'}
           </p>
           {catalogError && (
             <ResourceError
@@ -1088,7 +1094,16 @@ function GenerationForm({
                     {choices.map((item) => (
                       <option key={item.id} value={item.id}>
                         {shown(item.name)} / {item.backend_id}
-                        {!item.available ? '（待就绪）' : ''}
+                        {item.prepared_version ? ` / ${item.prepared_version}` : ''}
+                        {item.preparation_state === 'preparing'
+                          ? '（准备中）'
+                          : item.preparation_state === 'failed'
+                            ? '（准备失败）'
+                            : item.preparation_state === 'ready' && !item.available
+                              ? '（已准备，待原生验收）'
+                              : !item.available
+                                ? '（待就绪）'
+                                : ''}
                       </option>
                     ))}
                   </select>
@@ -1265,7 +1280,10 @@ function GenerationForm({
             <>
               <p>
                 计划 <code>{plan.id}</code>{' '}
-                已冻结。提交后在生成任务中查看进度；启动时会再次核验依赖，结果不等于验收通过。
+                已冻结。{recipe?.prepared_version
+                  ? `提交时将核对已准备的版本 ${recipe.prepared_version}。`
+                  : '启动时会再次核验依赖。'}
+                提交后可在生成任务中查看进度。
               </p>
               {summary}
             </>

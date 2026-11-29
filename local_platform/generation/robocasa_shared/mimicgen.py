@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from local_platform.data_assets.dataset import validate_arrays
-from ..native import CandidateStop
+from ..native import CandidateStop, record_native_step
 
 CAMERAS = ('robot0_agentview_left', 'robot0_eye_in_hand')
 ACTION_ORDER = ['dx', 'dy', 'dz', 'dax', 'day', 'daz', 'gripper',
@@ -125,6 +125,8 @@ class RecordingEnv:
         success, done = bool(self.env.is_success()['task']), bool(self.env.base_env.done)
         self.account((original, state, np.zeros(32, dtype=np.uint8)))
         result = self.env.step(action)
+        if not self.actions:
+            record_native_step()
         self.actions.append(original)
         self.pre_states.append(state)
         self.pre_successes.append(success)

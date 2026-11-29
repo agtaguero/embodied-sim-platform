@@ -36,6 +36,9 @@ def stage_inputs(store, worker, offset, area="bundle"):
         payload = attempt["envelope"]["payload"]
         if payload.get("schema") != OBJECT_SCHEMA:
             raise AttemptFenced("Attempt has no frozen object input")
+        if (payload.get("prepared_generation") and attempt["envelope"]["handler"] != "generation.freeze"
+                and area in {"model", "source-package"}):
+            raise AttemptFenced("Execution reads its published inputs from the read-only cache")
         identities = {"bundle": {"ref": payload["artifact_ref"], "sha256": payload["artifact_manifest_sha256"]},
                       "model": payload.get("model_inputs"), "source-package": payload.get("source_inputs")}
         identity = identities.get(area)

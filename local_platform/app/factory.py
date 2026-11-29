@@ -159,6 +159,9 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
             from local_platform.persistence.business_queue import BusinessQueue
             generation.import_requests = DatasetImports(generation)
             generation.plan_checks = GenerationPlanChecks(generation, BusinessQueue(cluster_execution.executor.store))
+            if cluster_execution.executor.configuration.generation_publication is not None:
+                from local_platform.generation_control.releases import GenerationReleases
+                generation.releases = GenerationReleases(generation, cluster_execution)
             if getattr(manager.compute_lock, "public_admission", False) is True:
                 capture = CaptureRequests(capture)
             else:

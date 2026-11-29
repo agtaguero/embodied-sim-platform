@@ -17,6 +17,7 @@ type Recipe = {
   method: string
   robot_id: string | string[]
   dependencies_ready?: boolean
+  recipe_target?: string
   dependency_reason?: string
   source_kind?: string
   source_episode_count?: number
@@ -215,10 +216,9 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
             result.error = `回放源仅 ${sourceCount || 0} 条，无法满足 ${budget.target} 条目标`
           else {
             try {
-              // Catalog dependency/count snapshots may predate a completed install.
-              // The backend freshly verifies official inputs before freezing a plan.
               const request = {
                 recipe_id: id,
+                ...(recipe.recipe_target ? { recipe_target: recipe.recipe_target } : {}),
                 purpose: 'NATIVE_VALIDATION',
                 target_episodes: budget.target,
                 max_candidates:

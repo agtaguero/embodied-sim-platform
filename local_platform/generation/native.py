@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import hashlib
+import json
+import os
 import random
 import time
 from pathlib import Path
@@ -14,6 +16,16 @@ from pathlib import Path
 import numpy as np
 
 MAX_EPISODE_BYTES = 512 * 1024 * 1024
+
+_first_native_step = None
+
+
+def record_native_step():
+    """One wall-clock observation after a real transition, across all candidates in this worker."""
+    global _first_native_step
+    if _first_native_step is None and os.environ.get("SIM_PLATFORM_EXECUTION_IMAGE"):
+        _first_native_step = time.time_ns()
+        print(json.dumps({"type": "first_native_step", "unix_ns": _first_native_step}), flush=True)
 
 
 class CandidateStop(Exception):
@@ -141,6 +153,8 @@ class EpisodeBuffer:
         self.terminated.append(bool(terminated))
         self.truncated.append(bool(truncated))
         self.times.append(int(sim_time_ns))
+        if len(self.commands) == 1:
+            record_native_step()
 
     def finish(self):
         if not self.steps:

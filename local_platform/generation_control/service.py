@@ -126,6 +126,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self.dataset_assets = None
         self.import_requests = None
         self.plan_checks = None
+        self.releases = None
 
     def catalog(self):
         value = self.recipe_catalog()
@@ -143,6 +144,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         # Plans/submissions always resolve freshly; presentation snapshots must
         # never authorize execution. Custom catalogs retain the original path.
         cluster = getattr(self.manager, "cluster_execution", None)
+        if self.releases is not None:
+            return self.releases.resolve(recipe_id)
         if cluster is not None:
             from local_platform.cluster_execution.runner import RemoteWorkerRunner
             from local_platform.generation.catalog import recipe_definitions
@@ -162,19 +165,25 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         return next((item for item in self.catalog()["items"] if item["id"] == recipe_id), None)
 
     def bound_recipe(self, recipe_id, route, expected, checked):
-        result, binding = checked.result, checked.result["cluster"]
+        return self.bind_result(recipe_id, route, expected, checked.result, checked.attempt)
+
+    def bind_result(self, recipe_id, route, expected, result, attempt):
+        binding = result["cluster"]
         recipe = dict(result["recipe"])
         if (recipe["id"] != recipe_id or binding["image_digest"] != expected.image
                 or binding["profile_sha256"] != expected.sha256):
             raise HTTPException(409, "生成预检必须使用所选配方及实际生成任务的冻结镜像与资源profile")
-        identity = digest({"recipe_identity": recipe["identity_sha256"], "image_digest": expected.image,
-                           "profile_sha256": expected.sha256, "worker_code_sha256": result["worker_code_sha256"]})
+        identity_fields = {"recipe_identity": recipe["identity_sha256"], "image_digest": expected.image,
+                           "profile_sha256": expected.sha256, "worker_code_sha256": result["worker_code_sha256"]}
+        if "generation_release" in result:
+            identity_fields["release_target"] = result["generation_release"]["target"]
+        identity = digest(identity_fields)
         proof = service_evidence(self, recipe_id, identity)
         recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
             reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
             cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
-                     "preflight_attempt_id": checked.attempt["attempt_id"],
-                     "preflight_result_sha256": checked.attempt["result_sha256"]})
+                     "preflight_attempt_id": attempt["attempt_id"],
+                     "preflight_result_sha256": attempt["result_sha256"]})
         return recipe
 
     def start(self):
@@ -463,6 +472,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                     raise HTTPException(409, "目标生成镜像或资源配置在预检期间已改变")
             if recipe is None:
                 raise HTTPException(404, "生成配方不存在")
+            if (request.get("recipe_target") is not None
+                    and request["recipe_target"] != recipe.get("cluster", {}).get("generation_release", {}).get("target")):
+                raise HTTPException(409, "所选配方的发布版本与计划不匹配，请刷新目录")
             recipe = json.loads(canonical(recipe))
             blocked = self._recipe_block_reason(recipe, request)
             reasons = [blocked] if blocked else []
@@ -539,10 +551,10 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 raise HTTPException(422, "该配方不能指定已发布源数据集")
             plan = {"schema_version": "generation-plan.v1", "id": identifier("gplan"), "created_at": now(),
                     "status": "BLOCKED" if reasons else "READY", "reasons": reasons, "request": request,
-                    "recipe": recipe, "execution": execution, "worker_code_sha256": code_identity()}
+                    "recipe": recipe, "execution": execution,
+                    "worker_code_sha256": recipe["cluster"]["worker_code_sha256"] if recipe.get("cluster") else code_identity()}
             if recipe.get("cluster"):
-                plan.update(schema_version="generation-plan.cluster.v1", cluster=recipe["cluster"],
-                            worker_code_sha256=recipe["cluster"]["worker_code_sha256"])
+                plan.update(schema_version="generation-plan.cluster.v1", cluster=recipe["cluster"])
             if source:
                 plan["source"] = source
                 if recipe.get("cluster"):
@@ -595,15 +607,22 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             raise HTTPException(409, budget_reason)
         if cluster is not None:
             profile = cluster.profile_for("cli.generation", route=binding["route"])
-            if binding["profile_sha256"] != profile.sha256 or binding["image_digest"] != profile.image:
-                raise HTTPException(409, "云端生成镜像或资源profile已变化，请重新冻结计划")
-            proof = cluster.executor.store.get(binding["preflight_attempt_id"])
-            if proof["state"] != "succeeded" or not proof["cleanup_complete"] or proof["result_sha256"] != binding["preflight_result_sha256"]:
-                raise HTTPException(409, "云端生成预检证据不可用")
-            current = plan["recipe"]
-            if plan["request"].get("purpose") != "NATIVE_VALIDATION":
-                if not service_evidence(self, current["id"], current["identity_sha256"]):
-                    raise HTTPException(409, "云端生成资格尚未通过当前镜像的原生运行与官方导出验收")
+            if self.releases is not None:
+                current = self.releases.resolve(plan["recipe"]["id"])
+                if current["cluster"] != binding:
+                    raise HTTPException(409, "版本已更新，须按当前已发布的配方与输入重新创建计划")
+            else:
+                if "generation_release" in binding:
+                    raise HTTPException(409, "生成计划绑定的版本发布已撤回")
+                if binding["profile_sha256"] != profile.sha256 or binding["image_digest"] != profile.image:
+                    raise HTTPException(409, "云端生成镜像或资源profile已变化，请重新冻结计划")
+                proof = cluster.executor.store.get(binding["preflight_attempt_id"])
+                if proof["state"] != "succeeded" or not proof["cleanup_complete"] or proof["result_sha256"] != binding["preflight_result_sha256"]:
+                    raise HTTPException(409, "云端生成预检证据不可用")
+                current = plan["recipe"]
+                if plan["request"].get("purpose") != "NATIVE_VALIDATION":
+                    if not service_evidence(self, current["id"], current["identity_sha256"]):
+                        raise HTTPException(409, "云端生成资格尚未通过当前镜像的原生运行与官方导出验收")
         else:
             current = self._current_recipe(plan["recipe"]["id"])
         if not current or self._recipe_block_reason(current, plan["request"]):
@@ -1042,8 +1061,10 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             attempt = max(attempts, key=lambda row: row["fencing_token"])
             handle = RemoteHandle(runner, attempt)
         else:
-            handle = runner.begin("generation", job_id, "cli.generation",
-                {"arguments": ["--spec", {"$input": "plan.json"}, "--output-dir", {"$output": "result"}]},
+            invocation = {"arguments": ["--spec", {"$input": "plan.json"}, "--output-dir", {"$output": "result"}]}
+            if "generation_release" in plan["cluster"]:
+                invocation["generation_release"] = plan["cluster"]["generation_release"]
+            handle = runner.begin("generation", job_id, "cli.generation", invocation,
                 inputs={"plan.json": canonical(spec)}, route=plan["cluster"]["route"])
         self._update(job_id, remote_attempt_id=handle.attempt_id)
         verified = handle.wait(cancelled=cancelled, allow_failure=True)

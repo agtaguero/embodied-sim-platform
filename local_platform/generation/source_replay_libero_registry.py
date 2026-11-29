@@ -27,7 +27,8 @@ def generate(spec, output_dir, emit):
     source = verify_source(spec)
     recipe, request, execution = spec["recipe"], spec["request"], spec["execution"]
     from local_platform.runners.libero import source_identity, _configure_source, resolve_task, native_task, task_files
-    identity = source_identity(execution["source_path"])
+    from .identity import verified_release
+    identity = execution["libero_source_identity"] if verified_release(spec) else source_identity(execution["source_path"])
     if identity != execution.get("libero_source_identity"):
         raise ValueError("Native LIBERO source/assets differ from the frozen plan")
     config = _configure_source(Path(output_dir), identity["source_path"])

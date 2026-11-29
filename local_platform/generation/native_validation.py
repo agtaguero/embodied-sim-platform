@@ -69,7 +69,7 @@ def evidence_context(data_root):
     return result
 
 
-def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, records=None, domain_files=None):
+def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, records=None, domain_files=None, published=False):
     """None means absent; an invalid local record must not revive a legacy gate."""
     root = Path(data_root) / 'generation'
 
@@ -108,15 +108,20 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, re
         export = record['export']
         metadata = retained(safe_path(root / 'exports', export['id'] + '.json'))
         archive = safe_path(root / 'exports', export['id'] + '.zip')
-        if domain_files is not None and not domain_files.hydrate(archive):
-            return {}
         if (manifest['sha256'] != record['dataset_sha256']
                 or manifest.get('generation_id') != record['job_id']
                 or manifest.get('plan_sha256') != record['plan_sha256']
                 or digest(metadata) != export['metadata_sha256']
-                or metadata.get('verification') != export['verification']
-                or not archive.is_file() or file_digest(archive) != export['sha256']):
+                or metadata.get('verification') != export['verification']):
             return {}
+        if published:
+            if not domain_files.confirms(archive, export['sha256']):
+                return {}
+        else:
+            if domain_files is not None and not domain_files.hydrate(archive):
+                return {}
+            if not archive.is_file() or file_digest(archive) != export['sha256']:
+                return {}
         return record
     except VersionReadUnavailable:
         raise
@@ -128,7 +133,8 @@ def service_evidence(service, recipe_id, identity, *, job_id=None):
     options = {"job_id": job_id} if job_id is not None else {}
     files = getattr(service, "domain_files", None)
     if files is not None:
-        options.update(records=service.records, domain_files=files)
+        options.update(records=service.records, domain_files=files,
+                       published=job_id is None and getattr(service, "releases", None) is not None)
     return read_evidence(service.manager.directory, recipe_id, identity, **options)
 
 

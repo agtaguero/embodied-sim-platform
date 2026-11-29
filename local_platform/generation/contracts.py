@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 class GenerationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     recipe_id: str = Field(min_length=1, max_length=160)
+    # Keep requests saved before version selection byte-for-byte replayable.
+    recipe_target: str | None = Field(default=None, pattern="^[a-f0-9]{64}$", exclude_if=lambda value: value is None)
     purpose: Literal["DATASET", "NATIVE_VALIDATION"] = "DATASET"
     target_episodes: int = Field(default=1, ge=1, le=1000)
     max_candidates: int = Field(default=10, ge=1, le=10000)

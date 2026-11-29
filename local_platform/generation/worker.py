@@ -53,7 +53,8 @@ def verify_runtime(spec):
     for package, expected in fixed.get("versions", {}).items():
         if importlib.metadata.version(package) != expected:
             raise ValueError("Generation runtime package changed: " + package)
-    if fixed.get("native_source_sha256"):
+    from local_platform.generation.identity import verified_release
+    if fixed.get("native_source_sha256") and not verified_release(spec):
         distribution = importlib.metadata.distribution("mani-skill")
         hashes = {}
         for entry in distribution.files or []:

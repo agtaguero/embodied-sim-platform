@@ -108,6 +108,27 @@ def test_exact_version_read_distinguishes_missing_and_temporary_errors(objects, 
         read()
 
 
+def test_prepared_admission_confirms_exact_retained_version_without_a_body(objects, monkeypatch):
+    from local_platform.execution_errors import VersionReadUnavailable
+    from botocore.stub import Stubber
+
+    _, storage = objects
+    key = "prepared-export"
+    version = storage.client.put_object(Bucket=storage.bucket, Key=key, Body=b"qualified")["VersionId"]
+    storage.client.put_object(Bucket=storage.bucket, Key=key, Body=b"a different export")
+    monkeypatch.setattr(storage.client, "get_object", lambda **kw: pytest.fail("Admission downloaded the export"))
+    storage.confirm_version(key, version, 9)
+    with pytest.raises(ValueError, match="length differs"):
+        storage.confirm_version(key, version, 8)
+    with Stubber(storage.client) as stub:
+        stub.add_client_error("head_object", "SlowDown", http_status_code=503)
+        with pytest.raises(VersionReadUnavailable):
+            storage.confirm_version(key, version, 9)
+    storage.client.delete_object(Bucket=storage.bucket, Key=key, VersionId=version)
+    with pytest.raises(ObjectVersionMissing):
+        storage.confirm_version(key, version, 9)
+
+
 @pytest.mark.parametrize("expired", [False, True])
 def test_export_probe_rechecks_its_published_version_after_a_read_error(objects, monkeypatch, expired):
     from datetime import datetime, timezone

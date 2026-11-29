@@ -33,14 +33,15 @@ def catalog_context(service):
             'evidence_index': evidence}
 
 
-def _catalog(items):
+def _catalog(items, *, published=False):
     from local_platform.generation.catalog import ACTIVE_BENCHMARKS, manifest
 
     coverage = []
     for benchmark in ACTIVE_BENCHMARKS:
         recipes = [row for row in items if row['benchmark_id'] == benchmark]
         row = {'benchmark_id': benchmark, 'total_tasks': len(manifest(benchmark)['tasks']),
-               'remaining_reason': '目录仅用于展示；执行必须重新预检目标镜像和原生资格。'}
+               'remaining_reason': ('配方发布时核验固定镜像与输入；可用性还取决于该版本的原生运行与官方导出。'
+                                    if published else '目录仅用于展示；执行必须重新预检目标镜像和原生资格。')}
         for key, method in [('script', 'SCRIPT_PLANNER'), ('policy', 'POLICY_ROLLOUT'),
                             ('augmentation', 'DEMO_AUGMENT'), ('source_replay', 'SOURCE_REPLAY')]:
             row['implemented_' + key + '_tasks'] = len({item['task_id'] for item in recipes if item['method'] == method})
