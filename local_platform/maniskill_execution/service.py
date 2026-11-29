@@ -41,8 +41,13 @@ class ManiSkillExecutionService(NativeExecutionService):
             return visual.freeze(self.project, streams, inputs.get("model_id"))
         if inputs.get("model_id"):
             raise HTTPException(422, "Legacy PPO plans use their own frozen bindings")
-        return freeze(self.project, protocol_id=plan["protocol"]["id"],
-                      configurations=sorted({row["configuration_id"] for row in streams}))
+        peer = getattr(self, "simulator", None)
+        selected = sorted({row["configuration_id"] for row in streams})
+        if peer and len(selected) != 1:
+            raise ValueError("A paired ManiSkill profile serves one fixed checkpoint per plan")
+        policy = peer.rpc.call("inspect", selected[0]) if peer else None
+        return freeze(self.project, protocol_id=plan["protocol"]["id"], configurations=selected,
+                      **({"policy": policy} if peer else {}))
 
     def run_fields(self, stream, execution):
         return {"benchmark_id": "maniskill", "backend_id": "sapien", "task_id": stream["task_id"],
@@ -59,7 +64,10 @@ class ManiSkillExecutionService(NativeExecutionService):
         if value["protocol_id"] == VISUAL_PROTOCOL:
             spec = visual.invocation(self.project, output, value["preflight"], stream)
         else:
-            spec = invocation(self.project, output, checkpoint_id=stream["checkpoint_id"],
+            peer = getattr(self, "simulator", None)
+            channel = peer.rpc.call("start", stream["checkpoint_id"]) if peer else None
+            spec = invocation(self.project, output, checkpoint_id=stream["checkpoint_id"], paired_channel=channel,
+                              wall_seconds=run["_maniskill_budget"].get("wall_seconds", 3600) if peer else None,
                               episodes=stream["requested_cases"], seed=stream["eval_seed"], data_root=self.manager.directory)
         return execute(spec, **run["_maniskill_budget"], **supervision)
 

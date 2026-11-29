@@ -203,6 +203,11 @@ class ClusterProfile:
                 layout_name = (self.source_artifact or {}).get("layout", "")
                 family_ok = (not self.qualification and
                              layout_name in {robodojo_inputs.PREFIX + key for key in robodojo_inputs.FILE_HASHES})
+            elif topology["adapter"] == "maniskill-ppo":
+                # The registered PPO layout already carries PhysX and robot assets
+                # alongside checkpoints in one immutable object revision.
+                layout_name = None
+                family_ok = not self.qualification
             elif role == "policy":
                 paired_handlers.add("service.model_qualification")
                 from .artifact_store import robotwin_inputs, source_layout
@@ -216,8 +221,8 @@ class ClusterProfile:
                 paired_handlers.add("service.model_qualification")
                 layout_name = "libero-native/libero-vla-default.v1"
                 family_ok = self.qualification == {"vla": {"algorithms": [topology["adapter"]]}}
-            if (not primary["gpu_memory_mib"] or not self.model_artifact or not self.source_artifact
-                    or self.source_artifact["layout"] != layout_name or not family_ok
+            if (not primary["gpu_memory_mib"] or not self.model_artifact
+                    or (self.source_artifact or {}).get("layout") != layout_name or not family_ok
                     or self.image.rsplit("@", 1)[-1] == topology[role + "_image"].rsplit("@", 1)[-1]
                     or set(self.handlers) - paired_handlers):
                 raise ValueError("Paired evaluation requires its frozen adapter, inputs and distinct role images")

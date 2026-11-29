@@ -29,6 +29,14 @@ exec "$@"
 '''
 
 
+def catalog_binding(root, checkpoint_id):
+    catalog = json.loads((root / CATALOG).read_bytes())
+    for row in catalog["checkpoints"]:
+        if row["id"] == checkpoint_id:
+            return row, catalog["native_evaluator"]
+    raise ValueError("Unknown registered ManiSkill PPO checkpoint")
+
+
 def runtime_root(project):
     """Resolve the deployment-owned installation independently of checked-out code."""
     configured = os.environ.get("SIM_PLATFORM_RUNTIME_ROOT")
@@ -70,7 +78,7 @@ def verified_bytes(project, item):
     return body
 
 
-def invocation(project, output, *, checkpoint_id, episodes=20, seed=1, data_root=None):
+def invocation(project, output, *, checkpoint_id, episodes=20, seed=1, data_root=None, paired_channel=None, wall_seconds=None):
     """Build one continuous native rollout, with no per-episode reset shim.
 
     A caller must still verify runtime/assets, acquire capacity and supervise the
@@ -92,9 +100,13 @@ def invocation(project, output, *, checkpoint_id, episodes=20, seed=1, data_root
     source = catalog["native_evaluator"]
     runtime = runtime_env(installation, "maniskill")
     steps = episodes * binding["max_episode_steps"]
+    entry = entry_argv(runtime / "bin/python", installation / source["path"], "sapien")
+    if paired_channel:
+        entry = [str(runtime / "bin/python"), "-u", "-m", "local_platform.maniskill_execution.paired_evaluator",
+                 checkpoint_id, paired_channel, str(wall_seconds)]
     command = ["bash", "-c", BOOTSTRAP, "maniskill-native",
                str(project / "scripts/lib/runtime_paths.sh"), str(installation), str(output),
-               str(runtime), str(project), *entry_argv(runtime / "bin/python", installation / source["path"], "sapien"),
+               str(runtime), str(project), *entry,
                "--evaluate", "--env-id", binding["task_id"],
                "--control-mode", binding["control_mode"], "--checkpoint", str(output / "checkpoint.pt"),
                "--num-eval-envs", "1", "--num-eval-steps", str(steps), "--seed", str(seed)]
@@ -102,7 +114,7 @@ def invocation(project, output, *, checkpoint_id, episodes=20, seed=1, data_root
     matches_example = (binding["task_id"] == example["task_id"]
                        and binding["control_mode"] == example["control_mode"]
                        and steps == example["num_eval_steps"] and seed == example["seed"])
-    return {"argv": command, "cwd": str(output), "project": str(project), "runtime_root": str(installation),
+    return {**({"paired": True} if paired_channel else {}), "argv": command, "cwd": str(output), "project": str(project), "runtime_root": str(installation),
             "catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(), "binding": binding,
             "source": source, "physx_library": catalog["physx_library"],
             "eval_seed": seed, "requested_cases": episodes,
@@ -129,6 +141,7 @@ def prepare_workspace(spec):
     verified_bytes(installation, spec["physx_library"])
     physx = asset_root(installation) / "physx"
     output.mkdir(parents=True, exist_ok=False)
-    (output / "checkpoint.pt").write_bytes(checkpoint)
+    if not spec.get("paired"):
+        (output / "checkpoint.pt").write_bytes(checkpoint)
     (output / "home/.sapien").mkdir(parents=True)
     (output / "home/.sapien/physx").symlink_to(physx, target_is_directory=True)

@@ -1,0 +1,624 @@
+{
+  "date": "2026-11-29",
+  "project": "libero-demo",
+  "plan": {
+    "id": "pp-ebf9024ab30944089bba0bc5984f7af1",
+    "selection": {
+      "protocol_id": "maniskill-ppo-checkpoints.v1",
+      "expected_sha256": "b669372b064a0ab9729afab80fd56aa0526083e6697b490ed06f1535797bcab5",
+      "configuration_ids": [
+        "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos"
+      ],
+      "overrides": {
+        "episodes": 1,
+        "eval_seeds": [
+          1
+        ]
+      }
+    }
+  },
+  "checkpoint_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+  "binding": {
+    "id": "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos",
+    "task_id": "AnymalC-Reach-v1",
+    "robot_ids": [
+      "anymal_c"
+    ],
+    "control_mode": "pd_joint_delta_pos",
+    "action_dimension": 12,
+    "checkpoint": {
+      "path": ".models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/AnymalC-Reach-v1/ppo_pd_joint_delta_pos_ckpt.pt",
+      "sha256": "e679a1ec3aa9cf2eeee8f6b2c233a49fa340480ab614af6b06b6b56393857ba9",
+      "size_bytes": 1145890
+    },
+    "metadata": {
+      "path": ".models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/AnymalC-Reach-v1/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "sha256": "64574eb06308b6c19c347b2436e0fcddb5842b21791ee48d29bac366f90eb436",
+      "size_bytes": 217688
+    },
+    "max_episode_steps": 200,
+    "task_source_sha256": "14efe31beee47bb2c9eb0c28ca5c3c736dfcf03a081df8ab8cf840f4c2caa44f",
+    "reference_budget": {
+      "episodes": 20,
+      "eval_steps": 4000,
+      "seed": 1,
+      "num_eval_envs": 1,
+      "scope_basis": "platform_custom_reference"
+    },
+    "observation_dimension": 35
+  },
+  "model_objects": {
+    "ref": "artifact://default/edc2f0f1-4e3b-4c22-a3f6-32cb9a7c4d33@1",
+    "manifest_sha256": "0d7a9b2844595a27ed421b8f8a626383158b7413fec7421450c2b60ccaa50940",
+    "size_bytes": 246895851,
+    "file_count": 51,
+    "verified_versions": 51
+  },
+  "images": {
+    "bench": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9",
+    "policy": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+    "control": "registry.sim-platform.internal:15445/workstation/step4-maniskill-control@sha256:ece478248a80d0168b6f5ed4e0a7a16e9f2ccff21d51864af0ca1ad1e710f2ed"
+  },
+  "member": {
+    "project": "libero-demo",
+    "mode": "member",
+    "site_owner": false
+  },
+  "runs": {
+    "episode": {
+      "execution_id": "msk-5600873b68834aba863c76d2d73d9683",
+      "run_id": "d22dcb3fcf09415e",
+      "attempt_id": "attempt-ecca60b88c384608906cb595b5c65f1e",
+      "pod_uid": "22f0a873-9644-4565-9d8e-4adf8d28d4c4",
+      "state": "succeeded",
+      "started_at": "2026-11-29 04:43:50.985563+00:00",
+      "cancelled_at": null,
+      "finished_at": "2026-11-29 04:44:05.797166+00:00",
+      "cleanup_complete": 1,
+      "objects_cleaned": 1,
+      "publications": 1,
+      "containers": {
+        "worker": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9",
+          "cuda_visible_uuids": [
+            "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+          ],
+          "cpu_quota_slots": 4,
+          "memory_limit_mib": 12288
+        },
+        "policy": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+          "cuda_visible_uuids": [],
+          "cpu_quota_slots": 1,
+          "memory_limit_mib": 2048
+        }
+      },
+      "action": {
+        "checkpoint_id": "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos",
+        "checkpoint_sha256": "e679a1ec3aa9cf2eeee8f6b2c233a49fa340480ab614af6b06b6b56393857ba9",
+        "robot_ids": [
+          "anymal_c"
+        ],
+        "control_mode": "pd_joint_delta_pos",
+        "observation_shape": [
+          1,
+          35
+        ],
+        "applied_step": 1,
+        "action": [
+          1.5117172002792358,
+          -1.4220243692398071,
+          -1.7210564613342285,
+          0.5831752419471741,
+          1.8764309883117676,
+          1.6695700883865356,
+          0.15011149644851685,
+          1.8106071949005127,
+          0.18942523002624512,
+          2.42517352104187,
+          1.5349377393722534,
+          0.897400438785553
+        ],
+        "state_sha256": "cd30bb030a719d016fbf409813100f53b311121acc7bd7d60c32b93a7ac4e6b3"
+      },
+      "exits": [
+        {
+          "role": "policy",
+          "exit_code": 0,
+          "finished": {
+            "seconds": 1795927445,
+            "nanos": 605615706
+          }
+        },
+        {
+          "role": "worker",
+          "exit_code": 0,
+          "finished": {
+            "seconds": 1795927445,
+            "nanos": 837115972
+          }
+        }
+      ],
+      "memory_peak_bytes": {
+        "worker": 4323020800,
+        "policy": 309923840
+      },
+      "requests": {
+        "worker": {
+          "cpu": "4",
+          "ephemeral-storage": "7Gi",
+          "memory": "12Gi",
+          "nvidia.com/gpu": "1"
+        },
+        "policy": {
+          "cpu": "1",
+          "ephemeral-storage": "1Gi",
+          "memory": "2Gi"
+        }
+      },
+      "evaluation_gpu_usage_after": 0,
+      "namespace_gpu_usage_after": 0,
+      "first_step_observed": "2026-11-29T04:44:01.738255+00:00"
+    },
+    "cancel": {
+      "execution_id": "msk-d88c0e7b2dad450f86ea08480ab69209",
+      "run_id": "72ff4e098767411d",
+      "attempt_id": "attempt-da2221eb73394d6d850cb2827299d9fb",
+      "pod_uid": "0d7fdcf4-7911-41df-b3c5-be0cb23712d0",
+      "state": "cancelled",
+      "started_at": "2026-11-29 04:50:34.317887+00:00",
+      "cancelled_at": "2026-11-29 04:50:45.599377+00:00",
+      "finished_at": "2026-11-29 04:50:46.830607+00:00",
+      "cleanup_complete": 1,
+      "objects_cleaned": 1,
+      "publications": 0,
+      "containers": {
+        "worker": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9",
+          "cuda_visible_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "cpu_quota_slots": 4,
+          "memory_limit_mib": 12288
+        },
+        "policy": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+          "cuda_visible_uuids": [],
+          "cpu_quota_slots": 1,
+          "memory_limit_mib": 2048
+        }
+      },
+      "action": {
+        "checkpoint_id": "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos",
+        "checkpoint_sha256": "e679a1ec3aa9cf2eeee8f6b2c233a49fa340480ab614af6b06b6b56393857ba9",
+        "robot_ids": [
+          "anymal_c"
+        ],
+        "control_mode": "pd_joint_delta_pos",
+        "observation_shape": [
+          1,
+          35
+        ],
+        "applied_step": 1,
+        "action": [
+          1.5117172002792358,
+          -1.4220243692398071,
+          -1.7210564613342285,
+          0.5831752419471741,
+          1.8764309883117676,
+          1.6695700883865356,
+          0.15011149644851685,
+          1.8106071949005127,
+          0.18942523002624512,
+          2.42517352104187,
+          1.5349377393722534,
+          0.897400438785553
+        ],
+        "state_sha256": "cd30bb030a719d016fbf409813100f53b311121acc7bd7d60c32b93a7ac4e6b3"
+      },
+      "exits": [
+        {
+          "role": "policy",
+          "exit_code": 143,
+          "finished": {
+            "seconds": 1795927845,
+            "nanos": 645978557
+          }
+        },
+        {
+          "role": "worker",
+          "exit_code": 1,
+          "finished": {
+            "seconds": 1795927846,
+            "nanos": 67813621
+          }
+        }
+      ],
+      "memory_peak_bytes": {
+        "worker": 3877380096,
+        "policy": 309633024
+      },
+      "requests": {
+        "worker": {
+          "cpu": "4",
+          "ephemeral-storage": "7Gi",
+          "memory": "12Gi",
+          "nvidia.com/gpu": "1"
+        },
+        "policy": {
+          "cpu": "1",
+          "ephemeral-storage": "1Gi",
+          "memory": "2Gi"
+        }
+      },
+      "evaluation_gpu_usage_after": 0,
+      "namespace_gpu_usage_after": 1,
+      "first_step_observed": "2026-11-29T04:50:45.236185+00:00"
+    },
+    "reuse": {
+      "execution_id": "msk-b3b8156fda3d48978840a0ed83924b24",
+      "run_id": "8a75783475cf469e",
+      "attempt_id": "attempt-595bcfe14c6a4dd389fa74765bd3f6df",
+      "pod_uid": "1e4e2fd2-bbad-4c6f-8fcc-8fa3eb12b10d",
+      "state": "succeeded",
+      "started_at": "2026-11-29 04:51:01.291325+00:00",
+      "cancelled_at": null,
+      "finished_at": "2026-11-29 04:51:16.620876+00:00",
+      "cleanup_complete": 1,
+      "objects_cleaned": 1,
+      "publications": 1,
+      "containers": {
+        "worker": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-bench@sha256:1c25741bee11b556bae37071d0e3c46e7ece412856491ac73f65709e406b4cb9",
+          "cuda_visible_uuids": [
+            "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+          ],
+          "cpu_quota_slots": 4,
+          "memory_limit_mib": 12288
+        },
+        "policy": {
+          "image_digest": "registry.sim-platform.internal:15445/workstation/step4-maniskill-policy@sha256:6b31a1bd6c1775a97ca90420b6dc131c1c7898830cebdc544b847a393292ddb0",
+          "cuda_visible_uuids": [],
+          "cpu_quota_slots": 1,
+          "memory_limit_mib": 2048
+        }
+      },
+      "action": {
+        "checkpoint_id": "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos",
+        "checkpoint_sha256": "e679a1ec3aa9cf2eeee8f6b2c233a49fa340480ab614af6b06b6b56393857ba9",
+        "robot_ids": [
+          "anymal_c"
+        ],
+        "control_mode": "pd_joint_delta_pos",
+        "observation_shape": [
+          1,
+          35
+        ],
+        "applied_step": 1,
+        "action": [
+          1.5117172002792358,
+          -1.4220243692398071,
+          -1.7210564613342285,
+          0.5831752419471741,
+          1.8764309883117676,
+          1.6695700883865356,
+          0.15011149644851685,
+          1.8106071949005127,
+          0.18942523002624512,
+          2.42517352104187,
+          1.5349377393722534,
+          0.897400438785553
+        ],
+        "state_sha256": "cd30bb030a719d016fbf409813100f53b311121acc7bd7d60c32b93a7ac4e6b3"
+      },
+      "exits": [
+        {
+          "role": "policy",
+          "exit_code": 0,
+          "finished": {
+            "seconds": 1795927876,
+            "nanos": 482095499
+          }
+        },
+        {
+          "role": "worker",
+          "exit_code": 0,
+          "finished": {
+            "seconds": 1795927876,
+            "nanos": 653002660
+          }
+        }
+      ],
+      "memory_peak_bytes": {
+        "worker": 4205281280,
+        "policy": 310091776
+      },
+      "requests": {
+        "worker": {
+          "cpu": "4",
+          "ephemeral-storage": "7Gi",
+          "memory": "12Gi",
+          "nvidia.com/gpu": "1"
+        },
+        "policy": {
+          "cpu": "1",
+          "ephemeral-storage": "1Gi",
+          "memory": "2Gi"
+        }
+      },
+      "evaluation_gpu_usage_after": 0,
+      "namespace_gpu_usage_after": 0,
+      "first_step_observed": "2026-11-29T04:51:12.641407+00:00"
+    }
+  },
+  "native": {
+    "status": "completed",
+    "case_id": "case-799b737125640a8919adb110ce0d496ccbbb31073dc36b7768bd15061ddd4164",
+    "success_once": true,
+    "success_at_end": true,
+    "metrics": {
+      "episode_len": 200,
+      "fail_at_end": 0,
+      "fail_once": 0,
+      "return": 140.0820770263672,
+      "reward": 0.7004103660583496,
+      "success_at_end": 1,
+      "success_once": 1
+    },
+    "episode_index": 0,
+    "native_episode_seed": 1791095845,
+    "execution_errors": 0,
+    "steps": 200
+  },
+  "playback": {
+    "camera": "native_render",
+    "ended": true,
+    "frames": 201,
+    "dropped": 0,
+    "duration": 6.7,
+    "width": 512,
+    "height": 512,
+    "sha256": "0b3edad39699d1315b4e97fc3bbb87d48818d9b8288905cc06ada3dc4eee945a",
+    "bytes": 80251
+  },
+  "object_readback": {
+    "run": "d22dcb3fcf09415e",
+    "artifact_id": "50959b42-b1bb-4020-97dd-89db868a7d7b",
+    "revision": 1,
+    "manifest_sha256": "8a1e6b3c960cce192a24e22cf7178702168afe4715b1eeaf4468bb676cc66625",
+    "files": [
+      {
+        "path": "execution-preflight.json",
+        "version_id": "67139580e113f9e9dc0fc8b9069e874b",
+        "bytes": 27627,
+        "sha256": "14f7ce9e5e9ed8cbdae9dfbf87c8c92e29aea8055946022146fc7753cb17eb76",
+        "model": {
+          "action_dimension": 12,
+          "checkpoint_id": "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos",
+          "checkpoint_sha256": "e679a1ec3aa9cf2eeee8f6b2c233a49fa340480ab614af6b06b6b56393857ba9",
+          "device": "cpu",
+          "observation_dimension": 35,
+          "source_sha256": "3fa4818861d428480244aae889bc679b2c8e89b59d6289014003c266a84dbab0",
+          "torch": "2.9.0+cu128"
+        },
+        "robot_ids": [
+          "anymal_c"
+        ],
+        "control_mode": "pd_joint_delta_pos",
+        "portable_sha256": "6907587b85498d5b6d8be2d4f448079999c87450e27770e80cd7ad8d147d750a"
+      },
+      {
+        "path": "native/first-action.json",
+        "version_id": "67139580df9085d5441a2239e9d8e31c",
+        "bytes": 610,
+        "sha256": "f4ec27d19e41d7fe62705976fa8340009a9eb97835dedbbd475574dd10a1377c",
+        "applied_step": 1,
+        "action": [
+          1.5117172002792358,
+          -1.4220243692398071,
+          -1.7210564613342285,
+          0.5831752419471741,
+          1.8764309883117676,
+          1.6695700883865356,
+          0.15011149644851685,
+          1.8106071949005127,
+          0.18942523002624512,
+          2.42517352104187,
+          1.5349377393722534,
+          0.897400438785553
+        ]
+      },
+      {
+        "path": "native/test_videos/0.mp4",
+        "version_id": "67139580dbbd3cd3d185b9fb5a0e92f7",
+        "bytes": 80251,
+        "sha256": "0b3edad39699d1315b4e97fc3bbb87d48818d9b8288905cc06ada3dc4eee945a",
+        "camera": "native_render",
+        "ffprobe": {
+          "codec_name": "h264",
+          "width": 512,
+          "height": 512,
+          "duration": "6.700000",
+          "nb_read_frames": "201"
+        }
+      }
+    ]
+  },
+  "formal": {
+    "first_sample": "2026-11-29T04:16:22.416769+00:00",
+    "last_sample": "2026-11-29T04:53:08.792426+00:00",
+    "samples": 87,
+    "errors": [],
+    "minimum_ready": 7,
+    "all_accepting": true,
+    "authority_before": "ACTIVE",
+    "tasks_before_after": [
+      60,
+      60
+    ],
+    "revisions_before_after": [
+      152,
+      152
+    ],
+    "restored": {
+      "config": true,
+      "quota": true,
+      "images": true,
+      "portal": true,
+      "namespace": true,
+      "formal_pod_uids": true
+    }
+  },
+  "data2_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+  "other_attempts": [
+    {
+      "run_id": "a0ef784d11254db1",
+      "state": "failed",
+      "cleanup_complete": 1,
+      "publications": 0,
+      "simulator_gpu": [
+        "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+      ]
+    },
+    {
+      "run_id": "1563a915dfe74d39",
+      "state": "cancelled",
+      "cleanup_complete": 1,
+      "publications": 0,
+      "simulator_gpu": [
+        "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+      ]
+    },
+    {
+      "run_id": "5663f0b0e5af4954",
+      "state": "succeeded",
+      "cleanup_complete": 1,
+      "publications": 1,
+      "simulator_gpu": [
+        "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+      ]
+    },
+    {
+      "run_id": "db1abe6342b240bb",
+      "state": "cancelled",
+      "cleanup_complete": 1,
+      "publications": 0,
+      "simulator_gpu": [
+        "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+      ]
+    },
+    {
+      "run_id": "2ab6055249b9424e",
+      "state": "succeeded",
+      "cleanup_complete": 1,
+      "publications": 1,
+      "simulator_gpu": [
+        "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+      ]
+    }
+  ],
+  "free_allocation_pairs": [
+    {
+      "cancel": "1563a915dfe74d39",
+      "following": "5663f0b0e5af4954"
+    },
+    {
+      "cancel": "db1abe6342b240bb",
+      "following": "2ab6055249b9424e"
+    }
+  ],
+  "bounded_gpu_reservation": {
+    "name": "step4-ppo-reuse-82s5t",
+    "uid": "bb597938-e879-47b3-b0f9-b6abfb652753",
+    "created": "2026-11-29T04:50:23.734070+00:00",
+    "original_gpu_limit": 1,
+    "temporary_gpu_limit": 2,
+    "deadline_seconds": 240,
+    "ready": "2026-11-29T04:50:24.928525+00:00",
+    "card": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+    "released": "2026-11-29T04:51:02.085137+00:00",
+    "release_reason": "successor GPU allocation observed"
+  },
+  "successor_allocation": {
+    "cancelled": "72ff4e098767411d",
+    "next": "8a75783475cf469e",
+    "card": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+    "other_card": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+    "observed": "2026-11-29T04:51:02.020496+00:00",
+    "other_pod_uid": "bb597938-e879-47b3-b0f9-b6abfb652753"
+  },
+  "native_trajectory": {
+    "env_id": "AnymalC-Reach-v1",
+    "control_mode": "pd_joint_delta_pos",
+    "sim_backend": "physx_cuda",
+    "native_seed": 1791095845,
+    "observations": [
+      201,
+      35
+    ],
+    "actions": [
+      200,
+      12
+    ],
+    "first_state_sha256": "cd30bb030a719d016fbf409813100f53b311121acc7bd7d60c32b93a7ac4e6b3",
+    "success_once": true,
+    "success_at_end": true,
+    "truncated_at_end": true,
+    "files": {
+      "metadata": {
+        "path": "native/test_videos/trajectory.json",
+        "version_id": "67139580da294012480767c6cc2c22bf",
+        "size_bytes": 591,
+        "sha256": "994fb8e6da0b7142f52592799ad3fdf6bd6f5a7b838cfd2a064d1918378e576b"
+      },
+      "trajectory": {
+        "path": "native/test_videos/trajectory.h5",
+        "version_id": "67139580daf719af261dd9cbeb961374",
+        "size_bytes": 85684,
+        "sha256": "112701def719b32174a3c4537738b2ce45f6d4e974d2e1c8a4074ac9a56e5db9"
+      },
+      "checkpoint": {
+        "path": "checkpoints/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/AnymalC-Reach-v1/ppo_pd_joint_delta_pos_ckpt.pt",
+        "version_id": "671396d2cfa33dde15ab42375490f1a6",
+        "size_bytes": 1145890,
+        "sha256": "e679a1ec3aa9cf2eeee8f6b2c233a49fa340480ab614af6b06b6b56393857ba9"
+      }
+    },
+    "run": "d22dcb3fcf09415e",
+    "offline_original_actor": {
+      "source_sha256": "3fa4818861d428480244aae889bc679b2c8e89b59d6289014003c266a84dbab0",
+      "torch": "2.9.0+cu128",
+      "device": "cpu",
+      "matched_values": 12,
+      "max_abs_difference": 0.0
+    }
+  },
+  "closing_entry": {
+    "origin": 401,
+    "fallback": 403,
+    "oauth/ping": 200,
+    "oauth/ready": 200,
+    "oauth/oauth2/auth": 401,
+    "public": 302
+  },
+  "cancel_acknowledged": "2026-11-29T04:50:45.358Z",
+  "early_exit": {
+    "run_id": "a0ef784d11254db1",
+    "failure": "native recorder missing git executable",
+    "publications": 0,
+    "fix": "Installed git 2.39.5 in benchmark image and created a fresh preflight"
+  },
+  "software_checks": {
+    "backend_filter": "not native and not gpu and not egl",
+    "backend_passed": 9761,
+    "backend_skipped": 40,
+    "backend_deselected": 25,
+    "frontend_build": "passed",
+    "frontend_tests_passed": 32
+  },
+  "build_cleanup": {
+    "verified_source_files": 1329,
+    "removed_entries": 44515,
+    "allocated_bytes_in_removed_paths": 8877133824
+  }
+}

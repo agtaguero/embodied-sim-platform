@@ -335,3 +335,34 @@ def test_robodojo_uses_one_policy_image_and_mounts_only_the_selected_checkpoint(
     assert not any(m.get("subPath", "").startswith("source/") for m in policy["volumeMounts"])
     with pytest.raises(ValueError, match="fixed RoboDojo training checkpoint"):
         ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unknown"}})
+
+
+def test_maniskill_ppo_policy_mounts_only_checkpoints_and_sees_no_gpu(rig):
+    from unittest.mock import patch
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+
+    binding = "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos"
+    ref = {"ref": "artifact://default/00000000-0000-4000-8000-000000000001@1", "sha256": "c" * 64}
+    peer = {"cpu_slots": 1, "memory_mib": 2048, "ephemeral_storage_mib": 1024, "gpu_memory_mib": 0}
+    topology = {"kind": "simulator-policy", "adapter": "maniskill-ppo", "checkpoint_id": binding,
+                "policy_image": "registry/ppo@sha256:" + "b" * 64, "policy_resources": peer}
+    doc = cpu_profile(rig.profile)
+    doc.update(topology=topology, handlers=["service.native", "service.native_preflight"], model_artifact=ref,
+               resources={"cpu_slots": 5, "memory_mib": 14336, "ephemeral_storage_mib": 8192, "gpu_memory_mib": 6144},
+               gpu_class={"product": "fixture", "memory_mib": 24564})
+    profile = ClusterProfile.from_dict(doc)
+    rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(), artifact_backend="s3",
+                                         callback_url="https://api/internal/v1")
+    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256, "requirements": doc["resources"],
+                "callback_url": "https://api/internal/v1", "image_digest": profile.image, "payload": {"schema": OBJECT_SCHEMA}}
+    attempt = {"envelope": envelope, "attempt_id": "ppo-pair", "job_name": "sim-ppo", "request_sha256": "f" * 64}
+    with patch.object(rig.store, "manifest", return_value=None):
+        pod = rig.executor._manifest(attempt)["spec"]["template"]
+        rig.executor._validate_pod_spec(attempt, pod)
+    worker, policy = pod["spec"]["containers"]
+    assert worker["resources"]["requests"]["nvidia.com/gpu"] == "1"
+    assert "nvidia.com/gpu" not in policy["resources"]["limits"]
+    assert {"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"} in policy["env"]
+    assert [m["subPath"] for m in policy["volumeMounts"] if m["name"] == "execution-inputs" and m["readOnly"]] == ["model/checkpoints"]
+    with pytest.raises(ValueError, match="registered ManiSkill PPO"):
+        ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unregistered"}})

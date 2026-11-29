@@ -246,6 +246,8 @@ class ClusterExecutor(AttemptProtocol):
                 if topology["adapter"] == "pi05-robotwin":
                     environment.append({"name": "SIM_PLATFORM_ROBOTWIN_CACHE", "value": "/tmp/robotwin-cache"})
                     command = [profile.command[0], "/var/run/sim-platform/robotwin_peer.py"]
+                elif topology["adapter"] == "maniskill-ppo":
+                    command = [profile.command[0], "-m", "local_platform.maniskill_execution.paired"]
                 elif topology["adapter"] == "pi05-robodojo":
                     from local_platform.robodojo.contracts import ASSET_REVISION
                     command = [profile.command[0], "-m", "local_platform.cluster_execution.robodojo_peer"]
@@ -255,12 +257,16 @@ class ClusterExecutor(AttemptProtocol):
                                             "mountPath": config.runtime_root + "/.models/" + destination})
                 else:
                     command = [profile.command[0], "-m", "local_platform.robocasa_execution.paired"]
-                peer_mounts.append({"name": "execution-inputs", "mountPath": config.input_root + "/model",
-                                    "subPath": "model", "readOnly": True})
-                peer_env.extend([{"name": "SIM_PLATFORM_INPUT_ROOT", "value": config.input_root},
-                                 {"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT",
-                                  "value": str(Resources.from_dict(companion).gpu_count)},
-                                 {"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility"}])
+                area = "model/checkpoints" if topology["adapter"] == "maniskill-ppo" else "model"
+                peer_mounts.append({"name": "execution-inputs", "mountPath": config.input_root + "/" + area,
+                                    "subPath": area, "readOnly": True})
+                peer_env.append({"name": "SIM_PLATFORM_INPUT_ROOT", "value": config.input_root})
+                if Resources.from_dict(companion).gpu_count:
+                    peer_env.extend([{"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT", "value": "1"},
+                                     {"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility"}])
+                else:
+                    peer_env.extend([{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
+                                     {"name": "CUDA_VISIBLE_DEVICES", "value": ""}])
             elif topology["adapter"] == "octo-simpler":
                 mounts.append({"name": "execution-inputs", "mountPath": config.runtime_root + "/.models/octo",
                                "subPath": "model", "readOnly": True})

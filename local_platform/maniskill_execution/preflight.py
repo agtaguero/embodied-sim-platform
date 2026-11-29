@@ -51,7 +51,7 @@ def inspect_interpreter(project, specification):
     return value
 
 
-def freeze(project, *, protocol_id, configurations):
+def freeze(project, *, protocol_id, configurations, policy=None):
     project = Path(project).resolve(strict=True)
     installation = runtime_root(project)
     if protocol_id not in PROTOCOL_IDS:
@@ -97,7 +97,16 @@ def freeze(project, *, protocol_id, configurations):
                 assets[item["path"]] = tree_identity(path)
         selected[identifier] = binding
     implementation_names = implementation_sources()
-    value = {"schema_version": "maniskill-native-preflight.v1", "protocol_id": protocol_id,
+    if policy is not None:
+        binding = selected.get(policy["checkpoint_id"])
+        if (len(selected) != 1 or binding is None or policy["checkpoint_sha256"] != binding["checkpoint"]["sha256"]
+                or policy["source_sha256"] != catalog["native_evaluator"]["sha256"] or policy["device"] != "cpu"
+                or policy["torch"] != specification["packages"]["torch"]
+                or any(policy[key] != binding[key] for key in ("action_dimension", "observation_dimension"))):
+            raise ValueError("Policy container differs from the fixed native ManiSkill binding")
+        implementation_names = execution_sources([*implementation_names,
+            *["local_platform/maniskill_execution/" + entry for entry in ("paired.py", "paired_evaluator.py", "paired_policy.py")]])
+    value = {**({"paired_policy": policy} if policy is not None else {}), "schema_version": "maniskill-native-preflight.v1", "protocol_id": protocol_id,
              "code_root": str(project), "runtime_root": str(installation),
              "protocol_sha256": protocol["sha256"], "runtime": runtime, "sources": sources,
              "driver": driver_identity(),

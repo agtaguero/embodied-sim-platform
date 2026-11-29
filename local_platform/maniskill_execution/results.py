@@ -90,6 +90,12 @@ def collect(spec, log_path, *, exit_code):
                     or not truncated[-1] or truncated[:-1].any()
                     or not all(np.isfinite(a).all() for a in (actions, obs, rewards))):
                 raise ValueError("Invalid or partial native trajectory arrays")
+            if spec.get("paired") and i == 0:
+                first = json.loads((Path(spec["cwd"]) / "first-action.json").read_bytes())
+                if (first["checkpoint_sha256"] != binding["checkpoint"]["sha256"] or first["applied_step"] != 1
+                        or not np.array_equal(first["action"], actions[0])
+                        or first["state_sha256"] != hashlib.sha256(obs[0].tobytes()).hexdigest()):
+                    raise ValueError("Paired first state or action differs from the native trajectory")
             once, end = bool(success.any()), bool(success[-1])
             if episode["success"] is not end:
                 raise ValueError("Native metadata and trajectory final success differ")

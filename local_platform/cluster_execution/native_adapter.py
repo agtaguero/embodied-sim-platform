@@ -12,6 +12,23 @@ def execution_profile(cluster, service, request):
     from local_platform.robodojo.contract import MODEL_IDS
     model_id = request.get("model_id")
     routed = service.source == "simpler_native" or (service.source == "robodojo_native" and model_id in MODEL_IDS.values())
+    routes = cluster.executor.configuration.routes if service.source == "maniskill_native" and request.get("plan_id") else {}
+    if any(route.startswith("maniskill_native.") for route in routes):
+        plan = service.plans.get(request["plan_id"], full=True)["plan"]
+        bindings = {row.get("checkpoint_id") for row in plan["configurations"]}
+        checkpoint = next(iter(bindings)) if len(bindings) == 1 and not model_id else None
+        route = f"{service.source}.{checkpoint}"
+        if checkpoint and route in routes:
+            profile = cluster.profile_for("service.native", route=route)
+            topology = (profile.policy or {}).get("topology")
+            if (not isinstance(topology, dict) or topology.get("adapter") != "maniskill-ppo"
+                    or topology.get("checkpoint_id") != checkpoint):
+                raise ValueError("ManiSkill model route differs from the frozen plan checkpoint")
+            return profile
+        default = cluster.profile_for_model(None, service.manager.models, "service.native", service.source)
+        if isinstance((default.policy or {}).get("topology"), dict):
+            raise ValueError("No paired ManiSkill profile matches this plan's checkpoint selection")
+        return default
     if routed and model_id:
         route = f"{service.source}.{request['model_id']}"
         if route in cluster.executor.configuration.routes:
