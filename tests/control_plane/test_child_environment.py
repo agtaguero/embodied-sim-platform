@@ -13,12 +13,14 @@ CALLS = {"subprocess.run", "subprocess.Popen", "subprocess.check_output", "subpr
 def test_allowlist_keeps_runtime_variables_and_drops_credentials():
     base = {"PATH": "/bin", "HOME": "/home/u", "LC_ALL": "C", "CUDA_VISIBLE_DEVICES": "GPU-a",
             "SIM_PLATFORM_DATA": "/data", "HTTPS_PROXY": "http://proxy", "MUJOCO_GL": "egl",
+            "HUGGINGFACE_HUB_CACHE": "/tmp/hub",
             "SIM_PLATFORM_AUTH_TOKEN": "t", "SIM_PLATFORM_WORKER_TOKEN": "t", "HF_TOKEN": "t",
             "AWS_SECRET_ACCESS_KEY": "s", "OPENAI_API_KEY": "k", "DB_PASSWORD": "p", "GITHUB_TOKEN": "t",
             "UNRELATED": "x", "PYTHONHOME": "/elsewhere", "LD_PRELOAD": "/evil.so"}
     result = allowed_environment(base, TOKENIZERS_PARALLELISM="false", PYTHONPATH="/root")
     assert result == {"PATH": "/bin", "HOME": "/home/u", "LC_ALL": "C", "CUDA_VISIBLE_DEVICES": "GPU-a",
                       "SIM_PLATFORM_DATA": "/data", "HTTPS_PROXY": "http://proxy", "MUJOCO_GL": "egl",
+                      "HUGGINGFACE_HUB_CACHE": "/tmp/hub",
                       "TOKENIZERS_PARALLELISM": "false", "PYTHONPATH": "/root"}
     assert not inherited("sim_platform_session_cookie") and not inherited("CUDA_AUTH_KEY")
 
