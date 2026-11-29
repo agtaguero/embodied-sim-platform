@@ -513,6 +513,12 @@ API 与主备编排器分别在集群内的 `/metrics` 提供 Prometheus 文本�
 
 ### 工作站持久盘和接单水位
 
+工作站将 K3s 状态目录放在 data2，将其中的 `agent/containerd` 单独绑定到 data3 的运行时目录。镜像下载、解包和容器可写层使用 data3。宿主的两个子目录挂载单元（运行时、隔离输入）依赖按 UUID 挂载的 data2 和 data3。数据库、对象存储和 etcd 的 WAL 继续使用 data2。
+
+在使用此布局的 k3d 服务节点上，将[启动检查脚本](../../config/kubernetes/k3d/k3d-entrypoint-runtime-disk.sh)安装为可执行的 `/bin/k3d-entrypoint-runtime-disk.sh`。节点内由 root 管理的 `/etc/sim-platform-runtime-disk` 只有一行，依次填写运行时盘 UUID、该盘上的挂载子目录（如 `/sim-platform-k3s-runtime/containerd`）和状态盘 UUID，以空格分隔。原节点的入口逐个运行 `/bin/k3d-entrypoint-*.sh`。挂载检查失败时入口退出，K3s 保持停止。重建节点时，在首次启动前安装或只读挂载同一脚本与配置，并核实宿主上的运行时和隔离输入两项绑定。
+
+迁移窗口内保留 data2 上的原运行时目录。开放接单前如需回退，停妥节点、撤下新绑定、核对原目录和挂载保护，再启动并读回业务数据。接单后如需回退，先排空并保全新运行时的写入，再核对回退点。见[工作站控制面维护回执](../validation/single-node-k3s-etcd-20261129.md)。
+
 在宿主获取实际挂载 UUID。启动 PostgreSQL、对象存储或节点前，在服务的
 `ExecStartPre` 中运行挂载校验。将 `--directory` 指向预先创建的专用目录。
 独立盘联合备份同时传入 `--distinct-mount` 和 `--distinct-uuid`。
