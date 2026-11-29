@@ -43,7 +43,7 @@ def listening(pid, port):
 
 def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
             startup_seconds=600, log_bytes=128 * 1024**2, cancelled=lambda: False,
-            phase=lambda value: None, lease_fds=(), ownership=None, runtime_environment=None):
+            phase=lambda value: None, lease_fds=(), ownership=None, runtime_environment=None, peer=None, remote=None):
     """Run one configuration/seed with one continuous native policy RNG stream.
 
     This is an internal execution primitive. Its caller must verify frozen
@@ -71,6 +71,8 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
             raise TimeoutError("Native invocation wall budget exhausted")
         if sum(path.stat().st_size for path in logs.values()) > log_bytes:
             raise NativeProcessError("Native invocation log budget exhausted")
+        if peer is not None and engine is not None and not peer.rpc.call("alive"):
+            raise NativeProcessError("RoboDojo policy container lost its model process")
         if policy is not None and policy.poll() is not None:
             raise NativeProcessError(f"Policy server exited (code={policy.returncode})")
 
@@ -80,28 +82,34 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
                 check()
                 phase("loading_policy")
                 check()
-                policy = owner.start(policy_command, cwd=output, env=environment, stdout=policy_log, pass_fds=lease_fds)
-                ready_deadline = min(deadline, time.monotonic() + startup_seconds)
-                while True:
-                    check()
-                    try:
-                        worker_pid = policy.worker_pid
-                    except FileNotFoundError:
-                        worker_pid = None
-                    denied = False
-                    if worker_pid is not None:
+                if peer is not None:
+                    peer.rpc.call("start", remote)
+                    environment.update(SIM_PLATFORM_ROBODOJO_ACTION_EVIDENCE=str(output / "first-action.json"),
+                                       SIM_PLATFORM_RUNTIME_HOME="/tmp/robodojo-home", XDG_CACHE_HOME="/tmp/cache",
+                                       CUDA_CACHE_PATH="/tmp/cuda", TORCH_HOME="/tmp/torch", TRITON_CACHE_DIR="/tmp/triton")
+                else:
+                    policy = owner.start(policy_command, cwd=output, env=environment, stdout=policy_log, pass_fds=lease_fds)
+                    ready_deadline = min(deadline, time.monotonic() + startup_seconds)
+                    while True:
+                        check()
                         try:
-                            if listening(worker_pid, policy_port):
-                                break
-                        except PermissionError:
-                            # Linux can revoke access to the dying child's descriptors
-                            # before its supervisor publishes the exit status.
-                            denied = True
-                    if time.monotonic() >= ready_deadline:
-                        if denied:
-                            raise NativeProcessError("Could not verify policy socket ownership: permission denied")
-                        raise TimeoutError("Native policy startup budget exhausted")
-                    time.sleep(.1)
+                            worker_pid = policy.worker_pid
+                        except FileNotFoundError:
+                            worker_pid = None
+                        denied = False
+                        if worker_pid is not None:
+                            try:
+                                if listening(worker_pid, policy_port):
+                                    break
+                            except PermissionError:
+                                # Linux can revoke access to the dying child's descriptors
+                                # before its supervisor publishes the exit status.
+                                denied = True
+                        if time.monotonic() >= ready_deadline:
+                            if denied:
+                                raise NativeProcessError("Could not verify policy socket ownership: permission denied")
+                            raise TimeoutError("Native policy startup budget exhausted")
+                        time.sleep(.1)
                 phase("evaluating")
                 check()
                 engine = owner.start(spec["argv"], cwd=spec["cwd"], env=environment, stdout=native_log, pass_fds=lease_fds)
@@ -133,5 +141,9 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
     result.update(policy_returncode=policy.returncode if policy is not None else None,
                   cleanup_complete=True, phase="finished", stop_reason=str(failure) if failure else None,
                   logs={name: {"path": str(path), "size_bytes": path.stat().st_size} for name, path in logs.items()})
+    evidence = output / "first-action.json"
+    if peer is not None and result["status"] == "completed":
+        from .contracts import read_json
+        result["first_action"] = read_json(evidence)
     phase("finished")
     return result

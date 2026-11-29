@@ -386,6 +386,21 @@ def test_configuration_rejects_unpinned_image_and_shared_gpu(rig):
         GPUClass("bad", "NVIDIA-A100", 40000, {}, sharing="timeslicing")
 
 
+@pytest.mark.parametrize(("node", "deleting", "terminal"), [(None, True, True), ("assigned", True, False), (None, False, False)])
+def test_reclamation_of_unscheduled_paired_pod(rig, node, deleting, terminal):
+    attempt = submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]], phase="Failed")
+    pod["spec"]["containers"] = [{"name": "worker"}, {"name": "policy"}]
+    pod["spec"].pop("nodeName", None)
+    if node:
+        pod["spec"]["nodeName"] = node
+    if deleting:
+        pod["metadata"]["deletionTimestamp"] = "2026-11-29T00:18:13Z"
+    pod["status"] = {"phase": "Failed", "conditions": [
+        {"type": "PodScheduled", "status": "False", "reason": "Unschedulable"}]}
+    assert rig.store.observe_pod(attempt["attempt_id"], pod) is terminal
+
+
 def test_failed_initializer_proves_main_worker_never_started(rig):
     attempt = submit(rig)
     job = rig.kube.objects["jobs"][attempt["job_name"]]

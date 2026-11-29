@@ -101,7 +101,7 @@ def verify(root: Path, source: Path, seed=0) -> dict:
     os.environ["JAX_PLATFORMS"] = "cpu"
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
     setup_paths(root, source)
-    tokenizer_path = tokenizer(root, install=False)
+    tokenizer_path = bind_local_inputs(root)
     actual = {name: importlib.metadata.version(name) for name in SPEC["core_dependencies"]}
     if actual != SPEC["core_dependencies"]:
         raise RuntimeError(f"Runtime dependency mismatch: {actual}")
@@ -163,9 +163,26 @@ def verify(root: Path, source: Path, seed=0) -> dict:
     }
 
 
+def bind_local_inputs(root: Path) -> Path:
+    """Resolve the registered tokenizer without writing OpenPI cache metadata."""
+    from openpi.shared import download
+
+    fixed = tokenizer(root, install=False)
+
+    def local_only(location, **_kwargs):
+        if str(location) == "gs://big_vision/paligemma_tokenizer.model":
+            return fixed
+        if "://" in str(location):
+            raise ValueError("Unregistered remote RoboDojo input")
+        return Path(location).expanduser().resolve(strict=True)
+
+    download.maybe_download = local_only
+    return fixed
+
+
 def serve(args, root: Path, source: Path) -> None:
     setup_paths(root, source)
-    tokenizer(root, install=False)
+    bind_local_inputs(root)
     checkpoint = args.checkpoint.expanduser().resolve()
     for required in ("params/_METADATA", "params/manifest.ocdbt", "assets/arx_x5_sim/norm_stats.json"):
         if not (checkpoint / required).is_file():

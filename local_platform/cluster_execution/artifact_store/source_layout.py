@@ -5,7 +5,7 @@ import re
 
 from local_platform.robocasa_assets import MANIFEST, TREES
 from ..artifacts import ordinary, relative
-from . import libero_inputs, robotwin_inputs, simpler_inputs
+from . import libero_inputs, robodojo_inputs, robotwin_inputs, simpler_inputs
 
 ARCHIVE = "runtime-data.zip"
 ROBOCASA_EVALUATION = "robocasa-native/pretrain-v4"
@@ -24,6 +24,8 @@ def task_id(name):
 
 
 def mount_paths(definition, task):
+    if definition.get("benchmark_id") == "robodojo":
+        return {"assets": robodojo_inputs.MOUNT}
     if definition.get("benchmark_id") == "simpler":
         return dict(simpler_inputs.MOUNTS)
     if definition.get("benchmark_id") == "robotwin":
@@ -64,6 +66,8 @@ def registration(name):
                 or assets["manifest"] != MANIFEST or assets["schema"] != "robocasa-installed-assets-binding.v1"):
             raise ValueError("RoboCasa evaluation source differs from its registered protocol")
         return protocol, {"assets_manifest_sha256": assets["manifest_sha256"]}
+    if isinstance(name, str) and name.startswith(robodojo_inputs.PREFIX):
+        return robodojo_inputs.registration(ROOT, name)
     if name == simpler_inputs.LAYOUT:
         return simpler_inputs.registration(ROOT)
     if name == robotwin_inputs.LAYOUT:

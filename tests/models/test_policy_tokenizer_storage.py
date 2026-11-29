@@ -3,6 +3,8 @@ import hashlib
 import importlib.util
 from pathlib import Path
 import shutil
+import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -51,6 +53,22 @@ def test_execution_does_not_install_or_fall_back_to_cache(tmp_path, runtime):
     with pytest.raises(FileNotFoundError, match="install first"):
         module.tokenizer(tmp_path, install=False)
     assert not (tmp_path / ".models").exists()
+
+
+def test_openpi_resolves_verified_tokenizer_without_changing_cache_permissions(tmp_path, runtime, monkeypatch):
+    module, payload = runtime
+    target = tmp_path / ".models/robodojo-pi05-tokenizer/openpi/big_vision/paligemma_tokenizer.model"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(payload)
+    before = target.stat()
+    download = SimpleNamespace()
+    monkeypatch.setitem(sys.modules, "openpi.shared", SimpleNamespace(download=download))
+    module.bind_local_inputs(tmp_path)
+    assert download.maybe_download("gs://big_vision/paligemma_tokenizer.model", gs={"token": "anon"}) == target
+    assert download.maybe_download(tmp_path) == tmp_path
+    assert target.stat().st_ctime_ns == before.st_ctime_ns
+    with pytest.raises(ValueError, match="Unregistered remote"):
+        download.maybe_download("gs://other/tokenizer.model")
 
 
 def test_installed_tokenizer_cannot_point_back_into_cache(tmp_path, runtime):

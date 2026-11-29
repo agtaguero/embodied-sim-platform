@@ -12,6 +12,10 @@ from local_platform.native.artifacts import safe_target
 from .contracts import regular_bytes
 
 
+def render_configuration(template, root):
+    return template.decode().replace("${ASSETS_PATH}", str(root)).replace("$ASSETS_PATH", str(root)).encode()
+
+
 def robot_configurations(root, files, *, initialize=False):
     root = Path(root).resolve(strict=True)
     templates = [item for item in files if item["path"].startswith("Assets/Robots/")
@@ -23,7 +27,7 @@ def robot_configurations(root, files, *, initialize=False):
         template = regular_bytes(safe_target(root, item["path"]))
         if hashlib.sha256(template).hexdigest() != item["sha256"]:
             raise ValueError(f"Robot configuration template changed: {item['path']}")
-        expected = template.decode().replace("${ASSETS_PATH}", str(root)).replace("$ASSETS_PATH", str(root)).encode()
+        expected = render_configuration(template, root)
         relative = item["path"].removesuffix("_tmp.yml") + ".yml"
         target = safe_target(root, relative)
         if initialize and not target.exists():

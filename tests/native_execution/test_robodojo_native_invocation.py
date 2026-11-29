@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -88,6 +89,18 @@ def test_serial_protocol_overrides_only_the_private_launch_command(project):
     assert '--num_envs "$num_envs"' in (Path(command['source']) / 'scripts/eval_policy.sh').read_text()
 
 
+def test_paired_workspace_runs_the_action_observer_inside_the_device_boundary(project):
+    from local_platform.robodojo import action_evidence
+
+    command = spec(project, serial=True)
+    prepare_workspace({**command, "paired": True})
+    script = (Path(command["cwd"]) / "scripts/eval_policy.sh").read_text()
+    argv = shlex.split(script.splitlines()[1])
+    assert argv[:7] == ["python", "-u", "-m", "local_platform.native.allocated_entry",
+                        "--renderer", "kit", action_evidence.__file__]
+    assert argv[7:9] == ["--num_envs", "1"]
+
+
 def test_wrong_asset_binding_is_rejected(project):
     link = project / '.runtimes/sources/robodojo-source/Assets'
     link.unlink()
@@ -143,7 +156,7 @@ def test_official_server_receives_matched_training_configuration(tmp_path, monke
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('fixture')
     monkeypatch.setattr(runtime, 'setup_paths', lambda *_: None)
-    monkeypatch.setattr(runtime, 'tokenizer', lambda *_, **__: None)
+    monkeypatch.setattr(runtime, 'bind_local_inputs', lambda _: None)
     seen = []
     def policy_factory():
         return SimpleNamespace(_rng=0)

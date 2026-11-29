@@ -1,0 +1,943 @@
+{
+  "date_local": "2026-11-29",
+  "timezone": "Asia/Shanghai",
+  "status": "isolated_short_budget_accepted",
+  "project": "libero-demo",
+  "plan": {
+    "id": "pp-bbbcf6470cbb4f6d8a2329164566dd36",
+    "protocol": "robodojo-simulation42.v2",
+    "task": "stack_bowls",
+    "eval_seed": 0,
+    "requested_episodes_per_model": 1,
+    "native_step_limit": 800,
+    "full_protocol_episodes_per_model": 6300
+  },
+  "source": {
+    "ref": "artifact://default/4b4236b2-eccf-4147-bb3e-8e53fa56229b@1",
+    "manifest_sha256": "2c2492d5bf69de23508bfee706d7cf6a8554977b0072cf20482beb723ceb5802",
+    "verified_versions": 1,
+    "size_bytes": 340985946,
+    "layout": "robodojo-native/assets-stack-bowls-seed0",
+    "file_count": 274,
+    "expanded_bytes": 464945233,
+    "archive": {
+      "sha256": "1d7392c09932a40921532c1a1c09017c3050c4003dd1b7bcf1e5904d7962e7d1",
+      "size_bytes": 340985946
+    }
+  },
+  "policy_source_revision": "63fcc045f2e974902eb7800d29de48004cf86016",
+  "images": {
+    "policy": "registry.sim-platform.internal:15445/workstation/step4-robodojo-policy@sha256:13a7f8f40a9e88f2e7a605595b4115edc58960d90f87e8cb82bc067c421b6729",
+    "simulator": "registry.sim-platform.internal:15445/workstation/step4-robodojo-bench@sha256:26b500629572206d6616fae05239ace7696294fbe1a43f832a8697af5404234f",
+    "isolated_api": "registry.sim-platform.internal:15445/workstation/step4-robodojo-control@sha256:316bf0b0fc40058555aa40b6c2b39a310d31bec486e8e8b6bc3eb38dafa6ea02"
+  },
+  "resource_requests": {
+    "simulator": {
+      "cpu": 4,
+      "ram_gib": 18,
+      "whole_gpus": 1
+    },
+    "policy": {
+      "cpu": 4,
+      "ram_gib": 21,
+      "whole_gpus": 1
+    }
+  },
+  "models": [
+    {
+      "training_seed": 0,
+      "model_ref": "artifact://default/8babb85b-bb48-4784-a2f2-cfd06c7f2e5d@1",
+      "model_manifest_sha256": "0aa5e87318670ba5eb3fadf60fca8932707b3032b8b83fcf2c950549431fa97a",
+      "run": "1e5add87958549e8",
+      "attempt": "attempt-b83972284c3a4f709699933e3c90a319",
+      "execution": "rdj-f4772716d3f142b698eecd54eb6d3330",
+      "pod_uid": "5bfd1ebc-b345-4d13-8c6b-d61f120fa484",
+      "cards": {
+        "worker": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "policy": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+      },
+      "result_artifact": {
+        "artifact_id": "da50c153-7504-4517-975c-a6c2aa733af6",
+        "revision": 1,
+        "manifest_sha256": "5870470dc2e42a36ec7eabf9914b1291be255a4380ffe2fb434e720ef25a24b5"
+      },
+      "frozen_preflight": {
+        "path": "execution-preflight.json",
+        "version_id": "67139ba466d252b78af9d8986acc737e",
+        "bytes": 56858,
+        "sha256": "64fe16a89f046a42fb5e411a70cf3ec12d61dce214151d0752c95195249c8080",
+        "training_model": "robodojo-pi05-seed0",
+        "training_configuration": "pi05_base_aloha_full_sim_arx-x5_seed_0",
+        "checkpoint_identity": "ddcfa6019efa7f6f87254e67edaa1b33c8cc456cf541e3f477547cd3030e17a4",
+        "portable_sha256": "cb2328fe37134115ad8841736162df19637f70550d6ffa06c8f6246ff3f57c4f",
+        "tokenizer_sha256": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6",
+        "asset_sha256": "0cd57ce25b7508260d5a72c8e826c60dfec9a195a24a486e191687924a27390a"
+      },
+      "native": {
+        "case_id": "case-7dd30f9f09ebe1c96b64e2b1abdd5067238dec6a85d19a50d06dfd8bb6a6b783",
+        "layout_id": 0,
+        "episode_index": 0,
+        "success": true,
+        "score": 1,
+        "execution_errors": 0,
+        "last_logged_step": [
+          298,
+          800
+        ],
+        "log_version": "67139ba45e12e4a5f42f5aa0223ec2b5",
+        "log_sha256": "833ee059ce690e924a4f2f5b8f4cd9d1200faebfb2d197204fb15310a1e3b097",
+        "shader_warning_aluminum_cast": true
+      },
+      "first_action": {
+        "applied_step": 1,
+        "fields": {
+          "left_arm_joint_state": 6,
+          "left_ee_joint_state": 1,
+          "right_arm_joint_state": 6,
+          "right_ee_joint_state": 1
+        },
+        "state": [
+          5.115578100012286e-13,
+          -1.156115904982105e-15,
+          1.767066072491508e-17,
+          7.853062682560905e-16,
+          -9.987136985467604e-13,
+          2.5006576670483227e-12,
+          1.0,
+          5.115569426394906e-13,
+          -1.1561103992679478e-15,
+          1.7667572032507807e-17,
+          7.853009213606109e-16,
+          -9.98713048025457e-13,
+          2.5006572333674537e-12,
+          1.0
+        ],
+        "cameras": {
+          "cam_head": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "606408d51a2be9affd03ed50f7534e5d332af69c5fbf8518f15ec38f74a0ad23"
+          },
+          "cam_left_wrist": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "2aa4fef6a4c530fe72d0677373331ef8addeb65a4617bc272cd45fabddcec9dd"
+          },
+          "cam_right_wrist": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "6683d4d9f7dfff19586b68497e6e113a080d3d7cbb4f730bfb2858fb28211e32"
+          }
+        },
+        "chunk_shape": [
+          50,
+          14
+        ],
+        "chunk_sha256": "004ae9090d5389460d8357b747cad467f04060e69f2a654279630a9f21cd81c1",
+        "dtype": "float64",
+        "applied": [
+          0.0030189396108231126,
+          -0.0017243419222589243,
+          0.0022684287996490656,
+          -0.0008294057692350698,
+          -6.965428087302161e-05,
+          -0.001979595567253689,
+          1.0013744878542423,
+          0.0010669280304193007,
+          0.0009416335901569722,
+          0.0007675746802967235,
+          -0.0010153707922777588,
+          0.0013115366951539364,
+          -0.0018530589337220071,
+          1.0014302666995525
+        ],
+        "predicted_equals_applied": true,
+        "published": {
+          "path": "native/first-action.json",
+          "version_id": "67139ba46129dad9ded9d216d2dcaf0a",
+          "bytes": 1623,
+          "sha256": "4a9ed958f67749630bdc5412aa89a5f67d7f55e9c45a2e413b287e3c77939677",
+          "applied_step": 1,
+          "chunk_sha256": "004ae9090d5389460d8357b747cad467f04060e69f2a654279630a9f21cd81c1"
+        }
+      },
+      "videos": [
+        {
+          "camera": "cam_head",
+          "bytes": 774610,
+          "sha256": "ac2879e7b8932a53f94432964914a81703fbdf6a73a394d6e866517abc56ea9a",
+          "frames": 299,
+          "dropped": 0,
+          "duration": 11.96,
+          "width": 640,
+          "height": 480,
+          "version_id": "67139ba46429f568124a73d6c9596e41",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "11.960000",
+            "nb_read_frames": "299"
+          }
+        },
+        {
+          "camera": "cam_left_wrist",
+          "bytes": 972942,
+          "sha256": "d69575a7085617fea0a6d3873ed865186b87bbb4ac79daf8054b4b99dd7603b6",
+          "frames": 299,
+          "dropped": 0,
+          "duration": 11.96,
+          "width": 640,
+          "height": 480,
+          "version_id": "67139ba46303fd09356456a971c61179",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "11.960000",
+            "nb_read_frames": "299"
+          }
+        },
+        {
+          "camera": "cam_right_wrist",
+          "bytes": 872600,
+          "sha256": "dff47750d72be6bc83666207c90a99b38566fcfc35151363cff2c457c1557c4d",
+          "frames": 299,
+          "dropped": 0,
+          "duration": 11.96,
+          "width": 640,
+          "height": 480,
+          "version_id": "67139ba461f681e74763278997280137",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "11.960000",
+            "nb_read_frames": "299"
+          }
+        }
+      ],
+      "gpu_requests_after": 0
+    },
+    {
+      "training_seed": 1,
+      "model_ref": "artifact://default/153162c6-7e98-48f2-8d95-809d48b0b0a2@1",
+      "model_manifest_sha256": "7c00ffef3bd071c91d98a3c1bc40921dede3082f3542f639d382996b24152543",
+      "run": "e7d112fc6a58464b",
+      "attempt": "attempt-459ee6b57bf1462380df228f0df1694c",
+      "execution": "rdj-4c86eb96ea9e424aadd0f0b3c1d10a39",
+      "pod_uid": "718681e0-83d1-4971-8768-2d588db662e8",
+      "cards": {
+        "worker": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "policy": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+      },
+      "result_artifact": {
+        "artifact_id": "52ced249-a58e-4962-90dd-93fda036cdb4",
+        "revision": 1,
+        "manifest_sha256": "29ecdf8f05ff4c4d31e88008e662691321d5c481a65b83066db45095813c43f6"
+      },
+      "frozen_preflight": {
+        "path": "execution-preflight.json",
+        "version_id": "671399fa67ddd367856d90e625721f34",
+        "bytes": 56858,
+        "sha256": "4ea963767a28143f291f7600db48ffe00a8ec4e3c83eab673f10c9e3d619bb5e",
+        "training_model": "robodojo-pi05-seed1",
+        "training_configuration": "pi05_base_aloha_full_sim_arx-x5_seed_1",
+        "checkpoint_identity": "ff3aaae73707b0bd3de0236462c40ac602a96d6ce2e2611365f564e36dca26ae",
+        "portable_sha256": "94b7d2dc63ede53aaec42f0fc51f368eb54605b28ae68ca6fdfc4bb85ca605cf",
+        "tokenizer_sha256": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6",
+        "asset_sha256": "0cd57ce25b7508260d5a72c8e826c60dfec9a195a24a486e191687924a27390a"
+      },
+      "native": {
+        "case_id": "case-7dd30f9f09ebe1c96b64e2b1abdd5067238dec6a85d19a50d06dfd8bb6a6b783",
+        "layout_id": 0,
+        "episode_index": 0,
+        "success": true,
+        "score": 1,
+        "execution_errors": 0,
+        "last_logged_step": [
+          409,
+          800
+        ],
+        "log_version": "671399fa5e4fff32e63fa935ded3e5d0",
+        "log_sha256": "dbc132c980353604e2f7d8e7a216a8002ce11b5a1ffa0a1193debc03e3e20d72",
+        "shader_warning_aluminum_cast": true
+      },
+      "first_action": {
+        "applied_step": 1,
+        "fields": {
+          "left_arm_joint_state": 6,
+          "left_ee_joint_state": 1,
+          "right_arm_joint_state": 6,
+          "right_ee_joint_state": 1
+        },
+        "state": [
+          5.115578100012286e-13,
+          -1.156115904982105e-15,
+          1.767066072491508e-17,
+          7.853062682560905e-16,
+          -9.987136985467604e-13,
+          2.5006576670483227e-12,
+          1.0,
+          5.115569426394906e-13,
+          -1.1561103992679478e-15,
+          1.7667572032507807e-17,
+          7.853009213606109e-16,
+          -9.98713048025457e-13,
+          2.5006572333674537e-12,
+          1.0
+        ],
+        "cameras": {
+          "cam_head": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "2bb8581b33d50b2686835709a9386f79509a9ca25bc550d4612da98c8a5a30a6"
+          },
+          "cam_left_wrist": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "5a0d28f9fd58fc6d13256ef2fc6c4a23772f76fa839f6063bcd9e5faca4af552"
+          },
+          "cam_right_wrist": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "022e0fc0620a0e99975b9be71677174542c56523c402bacfe753cf7512155863"
+          }
+        },
+        "chunk_shape": [
+          50,
+          14
+        ],
+        "chunk_sha256": "a200fb554ed2b820d588248259ea4ab6502c3a99be7da2fdfa27532fc3884ec0",
+        "dtype": "float64",
+        "applied": [
+          -0.0008699163878160832,
+          0.005938044467331901,
+          0.004222871137985924,
+          -0.0004949399502809371,
+          -6.965428087302161e-05,
+          0.00040320188495490683,
+          1.000886303772211,
+          0.01239050183358037,
+          0.004697157506002744,
+          0.0023496532909719984,
+          -0.0036761723023024384,
+          0.00706475163608089,
+          0.002769296579728797,
+          1.0009420826175213
+        ],
+        "predicted_equals_applied": true,
+        "published": {
+          "path": "native/first-action.json",
+          "version_id": "671399fa61881427debf23381eb44d4c",
+          "bytes": 1605,
+          "sha256": "d5be593b5acc322983c73a06b3a496c07bd745468f418ac7083fc836d921114b",
+          "applied_step": 1,
+          "chunk_sha256": "a200fb554ed2b820d588248259ea4ab6502c3a99be7da2fdfa27532fc3884ec0"
+        }
+      },
+      "videos": [
+        {
+          "camera": "cam_head",
+          "bytes": 1067786,
+          "sha256": "6af52bdb9fe4bf48721afdcd0c28162ad6b4b92ef75a41c9df31535a6d4a66dd",
+          "frames": 410,
+          "dropped": 0,
+          "duration": 16.4,
+          "width": 640,
+          "height": 480,
+          "version_id": "671399fa64df82264145a6c0709cb7ac",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "16.400000",
+            "nb_read_frames": "410"
+          }
+        },
+        {
+          "camera": "cam_left_wrist",
+          "bytes": 1154650,
+          "sha256": "63745dc8fa1bc066ed6f1e3c3fe1cd703cbc5e287f67b14d6d7af5f7180228af",
+          "frames": 410,
+          "dropped": 0,
+          "duration": 16.4,
+          "width": 640,
+          "height": 480,
+          "version_id": "671399fa6386470c42f15d4852c26a91",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "16.400000",
+            "nb_read_frames": "410"
+          }
+        },
+        {
+          "camera": "cam_right_wrist",
+          "bytes": 1435825,
+          "sha256": "57f3a8d79ffb1e1fa38a6e49a0f6bdc82054b34de4faf1fddfa7619d0b8807ab",
+          "frames": 410,
+          "dropped": 0,
+          "duration": 16.4,
+          "width": 640,
+          "height": 480,
+          "version_id": "671399fa6244a64afe9a315786a00954",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "16.400000",
+            "nb_read_frames": "410"
+          }
+        }
+      ],
+      "gpu_requests_after": 0
+    },
+    {
+      "training_seed": 2,
+      "model_ref": "artifact://default/4df3d5f8-c41f-444e-ab4a-73f5533138ab@1",
+      "model_manifest_sha256": "cd822f8de4981cacb946075b3c5b2387ec51d344836b4f0b75484409f65b89f4",
+      "run": "0f5c483172a14ab2",
+      "attempt": "attempt-6c5d9c05a1f14ced968e911bc5280f19",
+      "execution": "rdj-82c62b4c238547a08b9684bd0cf9e643",
+      "pod_uid": "d5605dc8-62bc-474e-8110-dcdd75ad05da",
+      "cards": {
+        "worker": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "policy": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f"
+      },
+      "result_artifact": {
+        "artifact_id": "a169d38b-008d-483f-bf35-6396cf499238",
+        "revision": 1,
+        "manifest_sha256": "4b63f9dede3078afecb712962611416abd7d53f25337f62d39a4b248976d6e54"
+      },
+      "frozen_preflight": {
+        "path": "execution-preflight.json",
+        "version_id": "6713990194125e59e1b000202203cd8a",
+        "bytes": 56858,
+        "sha256": "d03b912c54a38395610b2d18da426dedbff99c3ebf1a8825f2843232ebb5d540",
+        "training_model": "robodojo-pi05-seed2",
+        "training_configuration": "pi05_base_aloha_full_sim_arx-x5_seed_2",
+        "checkpoint_identity": "ab7b9cbb953db9b47ab44054370c0bbf0f76889fc23506f68dac7cdba766ed9e",
+        "portable_sha256": "5f798d990f1973ea6c320a47cfe786a63f3fd166868cffe44613f1c70c5bc8c9",
+        "tokenizer_sha256": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6",
+        "asset_sha256": "0cd57ce25b7508260d5a72c8e826c60dfec9a195a24a486e191687924a27390a"
+      },
+      "native": {
+        "case_id": "case-7dd30f9f09ebe1c96b64e2b1abdd5067238dec6a85d19a50d06dfd8bb6a6b783",
+        "layout_id": 0,
+        "episode_index": 0,
+        "success": true,
+        "score": 1,
+        "execution_errors": 0,
+        "last_logged_step": [
+          314,
+          800
+        ],
+        "log_version": "671399018ba60b714397f5ec6dc5f30e",
+        "log_sha256": "fbddd26e4a49d2c6b380e85dda60d7de347b45cde38273eba9e458243980a0eb",
+        "shader_warning_aluminum_cast": true
+      },
+      "first_action": {
+        "applied_step": 1,
+        "fields": {
+          "left_arm_joint_state": 6,
+          "left_ee_joint_state": 1,
+          "right_arm_joint_state": 6,
+          "right_ee_joint_state": 1
+        },
+        "state": [
+          5.115578100012286e-13,
+          -1.156115904982105e-15,
+          1.767066072491508e-17,
+          7.853062682560905e-16,
+          -9.987136985467604e-13,
+          2.5006576670483227e-12,
+          1.0,
+          5.115569426394906e-13,
+          -1.1561103992679478e-15,
+          1.7667572032507807e-17,
+          7.853009213606109e-16,
+          -9.98713048025457e-13,
+          2.5006572333674537e-12,
+          1.0
+        ],
+        "cameras": {
+          "cam_head": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "57bcdbfe4d4bbdca9ee4caeefaad8e4c959ee7a7003ce0ff4f06472dcc281c5f"
+          },
+          "cam_left_wrist": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "b9772b1d475d1e5da0c03867b2d71b25a4aae5a0a50262a4ff8af407a6509811"
+          },
+          "cam_right_wrist": {
+            "shape": [
+              480,
+              640,
+              3
+            ],
+            "sha256": "29b8ce19d915f6c3bfb0cc5936c2e7bcea92260b357489bb25ab160de8c93ac3"
+          }
+        },
+        "chunk_shape": [
+          50,
+          14
+        ],
+        "chunk_sha256": "835475a6665145340846d1a89c1bdffd126a4dc17961b93a2e271958c5030206",
+        "dtype": "float64",
+        "applied": [
+          0.0030189396108231126,
+          -0.005555535117054559,
+          0.002679890344562182,
+          -0.002167269045051601,
+          -0.0016236672492651039,
+          -0.0003910639324480325,
+          1.0018626719362735,
+          5.789670142475334e-05,
+          0.006574919463925629,
+          0.0023496532909719984,
+          -0.003509872207925868,
+          0.00016089370696847904,
+          -0.004934629276022395,
+          1.00045389853549
+        ],
+        "predicted_equals_applied": true,
+        "published": {
+          "path": "native/first-action.json",
+          "version_id": "671399018e2aae6a35a2edb1a5c6838f",
+          "bytes": 1611,
+          "sha256": "e0288b91e6e598b0de57d5b2b96203bc7daf0b5d90c6f6e3d7e90c88ada09474",
+          "applied_step": 1,
+          "chunk_sha256": "835475a6665145340846d1a89c1bdffd126a4dc17961b93a2e271958c5030206"
+        }
+      },
+      "videos": [
+        {
+          "camera": "cam_head",
+          "bytes": 798232,
+          "sha256": "d26601d9bde628f218e523e22da06028c1872ea40c30916fdb4ff0f2d6870f06",
+          "frames": 315,
+          "dropped": 0,
+          "duration": 12.6,
+          "width": 640,
+          "height": 480,
+          "version_id": "6713990191416d9f52027dd1d6e94f9f",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "12.600000",
+            "nb_read_frames": "315"
+          }
+        },
+        {
+          "camera": "cam_left_wrist",
+          "bytes": 1009279,
+          "sha256": "a3dd354adc03e5db7ea26bbb0303892b3e5c857ba3b3de117ff6fdd08ae70182",
+          "frames": 315,
+          "dropped": 0,
+          "duration": 12.6,
+          "width": 640,
+          "height": 480,
+          "version_id": "67139901902a3bb5484978683f6e3035",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "12.600000",
+            "nb_read_frames": "315"
+          }
+        },
+        {
+          "camera": "cam_right_wrist",
+          "bytes": 926099,
+          "sha256": "a87a585f83641bac5000456d521064d4a8ed91cb4f7c966a4b5c4756c7e4393c",
+          "frames": 315,
+          "dropped": 0,
+          "duration": 12.6,
+          "width": 640,
+          "height": 480,
+          "version_id": "671399018eee768cc40a94bb31202b1a",
+          "ffprobe": {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 480,
+            "duration": "12.600000",
+            "nb_read_frames": "315"
+          }
+        }
+      ],
+      "gpu_requests_after": 0
+    }
+  ],
+  "cancellation": {
+    "run": "006860ea97144b2c",
+    "attempt": "attempt-39e8cb5a08674e318c857e2641c42987",
+    "pod_uid": "76bfd5a9-db44-431b-af05-bb58f416665f",
+    "action_observed_at": "2026-11-29T03:05:07.063101+00:00",
+    "member_cancel_at": "2026-11-29T03:05:07.223Z",
+    "idle_at": "2026-11-29T03:05:28.366906+00:00",
+    "exits": [
+      {
+        "utc": "2026-11-29T03:05:07.773061+00:00",
+        "role": "policy",
+        "uid": "76bfd5a9-db44-431b-af05-bb58f416665f",
+        "run_id": "006860ea97144b2c",
+        "container_id": "64f318b7e8bc967dcfc0911253bcb2a8fc1e9db15bf9a624aa0d24d5c8322b47",
+        "exit_code": 143,
+        "finished": {
+          "seconds": 1795921507,
+          "nanos": 772610700
+        }
+      },
+      {
+        "utc": "2026-11-29T03:05:08.605501+00:00",
+        "role": "worker",
+        "uid": "76bfd5a9-db44-431b-af05-bb58f416665f",
+        "run_id": "006860ea97144b2c",
+        "container_id": "0dacdda345f2a2266239f3d4e8d42908267ada9c92d5cf9799b1df9a41d9358d",
+        "exit_code": 1,
+        "finished": {
+          "seconds": 1795921508,
+          "nanos": 604914159
+        }
+      }
+    ],
+    "cards": {
+      "worker": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+      "policy": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+    },
+    "next_allocation": {
+      "run_id": "native-check-robodojo-75203349bb605d328ac6c08db1469fed5e1cc6fb666e76bb20ded9c85974e4c7-da4ac8f06dee40ac",
+      "uid": "02a96ae0-6b13-4b0b-9ce0-408433a28894",
+      "handler": "service.native_preflight",
+      "profile": "robodojo-pi05-seed1",
+      "cards": {
+        "worker": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "policy": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+      }
+    },
+    "next_completed_run": "e7d112fc6a58464b",
+    "first_action": {
+      "state": [
+        5.115578100012286e-13,
+        -1.156115904982105e-15,
+        1.767066072491508e-17,
+        7.853062682560905e-16,
+        -9.987136985467604e-13,
+        2.5006576670483227e-12,
+        1.0,
+        5.115569426394906e-13,
+        -1.1561103992679478e-15,
+        1.7667572032507807e-17,
+        7.853009213606109e-16,
+        -9.98713048025457e-13,
+        2.5006572333674537e-12,
+        1.0
+      ],
+      "cameras": {
+        "cam_head": {
+          "shape": [
+            480,
+            640,
+            3
+          ],
+          "sha256": "4bf14ca5395b679119bc86c83b481cb00af583ed9ea9d29d04e25fb405f10036"
+        },
+        "cam_left_wrist": {
+          "shape": [
+            480,
+            640,
+            3
+          ],
+          "sha256": "f919faea9b4b1c0bf4ecd7cf0efb2d4b1573ce32469c3a2877760079af15dfef"
+        },
+        "cam_right_wrist": {
+          "shape": [
+            480,
+            640,
+            3
+          ],
+          "sha256": "20b3fa5f33308c65ac89805509acbbe35eb61f433d40ef00a6584a65dbd1d4fd"
+        }
+      },
+      "chunk_shape": [
+        50,
+        14
+      ],
+      "dtype": "float64",
+      "chunk_sha256": "95cdc4d783b405454cdec3f8adf591ca522b7fa841d49762b5148f46b58392d5",
+      "predicted_first": [
+        0.0030189396108231126,
+        -0.0017243419222589243,
+        0.0019598326409644502,
+        -0.0004949399502809371,
+        0.0003188489612250267,
+        -0.0011853297498507498,
+        1.0013744878542423,
+        0.0008426988461983642,
+        0.0009416335901569722,
+        0.0007675746802967235,
+        -0.0008490706979011886,
+        0.0013115366951539364,
+        -0.0018530589337220071,
+        1.0009420826175213
+      ],
+      "applied_step": 1,
+      "fields": {
+        "left_arm_joint_state": 6,
+        "left_ee_joint_state": 1,
+        "right_arm_joint_state": 6,
+        "right_ee_joint_state": 1
+      },
+      "applied": [
+        0.0030189396108231126,
+        -0.0017243419222589243,
+        0.0019598326409644502,
+        -0.0004949399502809371,
+        0.0003188489612250267,
+        -0.0011853297498507498,
+        1.0013744878542423,
+        0.0008426988461983642,
+        0.0009416335901569722,
+        0.0007675746802967235,
+        -0.0008490706979011886,
+        0.0013115366951539364,
+        -0.0018530589337220071,
+        1.0009420826175213
+      ]
+    },
+    "task_status": "cancelled",
+    "publications": 0
+  },
+  "formal": {
+    "samples": 164,
+    "all_ready_accepting": true,
+    "restart_counts": [
+      0
+    ]
+  },
+  "final_health": {
+    "utc": "2026-11-29T03:42:10.043032+00:00",
+    "formal": {
+      "ready": 7,
+      "pods": 7,
+      "same_uids": false,
+      "recreated_during_pause": 7,
+      "same_controller_uids": true,
+      "admission": "ACTIVE",
+      "queues": [
+        [
+          "global",
+          true,
+          0
+        ],
+        [
+          "project",
+          true,
+          0
+        ]
+      ],
+      "tasks": 60,
+      "artifact_revisions": 152
+    },
+    "isolated": {
+      "deployments": {
+        "step3-api": [
+          1,
+          1
+        ],
+        "step3-db": [
+          1,
+          1
+        ],
+        "step3-objects": [
+          1,
+          1
+        ],
+        "step3-orchestrator": [
+          1,
+          1
+        ],
+        "step3-web": [
+          1,
+          1
+        ]
+      },
+      "real_gpu_requests": [],
+      "quota": {
+        "hard": {
+          "requests.cpu": "10",
+          "requests.ephemeral-storage": "48Gi",
+          "requests.memory": "36Gi",
+          "requests.nvidia.com/gpu": "1",
+          "requests.storage": "134Gi"
+        },
+        "used": {
+          "requests.cpu": "1850m",
+          "requests.ephemeral-storage": "4672Mi",
+          "requests.memory": "2144Mi",
+          "requests.nvidia.com/gpu": "0",
+          "requests.storage": "132Gi"
+        }
+      },
+      "same_config": true,
+      "same_images": true,
+      "same_portal": true,
+      "ingresses": 0
+    },
+    "node": {
+      "restarts": 0,
+      "readyz": "ok",
+      "data2_uuid": "42b5bfdf-5926-4d84-a7a8-6472fa713df9",
+      "disk": [
+        "Mounted on     1B-blocks         Avail",
+        "/mnt/data2 4031331647488 2878286065664",
+        "/          4030220222464 2411026247680"
+      ]
+    },
+    "trial_held": false,
+    "all_attempts_cleaned": true
+  },
+  "control_plane_receipt": "single-node-k3s-etcd-20261129.md",
+  "software": {
+    "passed": 9756,
+    "skipped": 44,
+    "deselected": 25,
+    "supplemental": {
+      "source_fixtures": 39,
+      "helm": 4,
+      "libero_native_metric": 2
+    },
+    "frontend": {
+      "build": "passed",
+      "tests_passed": 32
+    }
+  },
+  "deferred": [
+    "full protocols (6300 episodes per model)",
+    "independent recovery or reissue of task signing / site TLS credentials",
+    "joint login with two real OIDC identities"
+  ],
+  "before_maintenance": {
+    "time_local": "09:15",
+    "datastore": "SQLite / Kine",
+    "seed0_failed_run_ids": [
+      "41848f38eef6423d",
+      "9d9068ff39b8434b",
+      "124d1023d53642d1",
+      "41a07df4268946ee"
+    ],
+    "completed_episodes": 0,
+    "offline_rehearsal": {
+      "image": "rancher/k3s@sha256:bc340b84540f351ae23a1cef63b93d05bab20e12318d8186d60ce127c10d2124",
+      "start_utc": "2026-11-29T01:40:13.744815+00:00",
+      "gpu": 0,
+      "host_ports": 0,
+      "real_cluster_mounts": 0,
+      "fixture_namespace": "control-store-proof",
+      "sqlite_start_s": 3.48,
+      "before": {
+        "namespace_uid": "9af5b380-957b-4d01-a587-308ddc741230",
+        "configmap_uid": "7b8ae460-d08f-48db-8823-8e30731caa5f",
+        "data": {
+          "mark": "robodojo-rehearsal"
+        }
+      },
+      "migration_start_s": 4.59,
+      "after_migration": {
+        "namespace_uid": "9af5b380-957b-4d01-a587-308ddc741230",
+        "configmap_uid": "7b8ae460-d08f-48db-8823-8e30731caa5f",
+        "data": {
+          "mark": "robodojo-rehearsal"
+        }
+      },
+      "post_migration_write": true,
+      "rollback_start_s": 2.38,
+      "rollback": {
+        "namespace_uid": "9af5b380-957b-4d01-a587-308ddc741230",
+        "configmap_uid": "7b8ae460-d08f-48db-8823-8e30731caa5f",
+        "data": {
+          "mark": "robodojo-rehearsal"
+        }
+      },
+      "post_conversion_write_in_original": false,
+      "passed": true,
+      "end_utc": "2026-11-29T01:40:36.876802+00:00"
+    },
+    "previous_seed0_runtime_errors": [
+      "policy startup / read-only tokenizer",
+      "Kit pinned URDF extension",
+      "Kit graphics device creation",
+      "stage-inputs exit 255 / shared node restart"
+    ]
+  },
+  "terminal_readback": {
+    "utc": "2026-11-29T03:42:12.478987+00:00",
+    "isolated_marker_cleaned": true,
+    "etcd_ready": true,
+    "objects_matched": 54,
+    "tls_entrances": {
+      "origin": {
+        "http": 401,
+        "tls": "TLSv1.3"
+      },
+      "fallback": {
+        "http": 403,
+        "tls": "TLSv1.3"
+      },
+      "oauth/ping": {
+        "http": 200,
+        "tls": "TLSv1.3"
+      },
+      "oauth/ready": {
+        "http": 200,
+        "tls": "TLSv1.3"
+      },
+      "oauth/oauth2/auth": {
+        "http": 401,
+        "tls": "TLSv1.3"
+      },
+      "public": {
+        "http": 302,
+        "tls_verify": 0,
+        "redirect_host": "fragrant-forest-e3a4.cloudflareaccess.com"
+      }
+    },
+    "restored_test_member": {
+      "project": "libero-demo",
+      "mode": "member",
+      "site_owner": false,
+      "utc": "2026-11-29T03:42:06.496Z",
+      "options_http": 200,
+      "login": "oidc"
+    }
+  }
+}

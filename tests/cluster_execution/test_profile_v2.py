@@ -296,3 +296,42 @@ def test_simpler_mounts_selected_octo_only_in_the_policy_and_leases_two_devices(
     assert {m["subPath"] for m in simulator["volumeMounts"] if m["name"] == "execution-inputs"} == {"source/data", "source/assets"}
     with pytest.raises(ValueError, match="registered Octo checkpoint"):
         ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unknown"}})
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_robodojo_uses_one_policy_image_and_mounts_only_the_selected_checkpoint(rig, seed):
+    from unittest.mock import patch
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    from local_platform.robodojo.contracts import ASSET_REVISION
+
+    checkpoint = f"robodojo-pi05-seed{seed}"
+    layout = "robodojo-native/assets-stack-bowls-seed0"
+    ref = {"ref": "artifact://default/00000000-0000-4000-8000-000000000001@1", "sha256": "c" * 64}
+    peer = {"cpu_slots": 2, "memory_mib": 8192, "gpu_memory_mib": 4096, "ephemeral_storage_mib": 2048}
+    topology = {"kind": "simulator-policy", "adapter": "pi05-robodojo", "checkpoint_id": checkpoint,
+                "policy_image": "registry/robodojo-policy@sha256:" + "b" * 64, "policy_resources": peer}
+    doc = cpu_profile(rig.profile)
+    doc.update(id=checkpoint, topology=topology, model_artifact=ref, handlers=["service.native", "service.native_preflight"],
+               source_artifact={**ref, "layout": layout, "file_count": 274, "expanded_bytes": 464945233},
+               resources={"cpu_slots": 6, "memory_mib": 24576, "gpu_memory_mib": 16384, "ephemeral_storage_mib": 8192},
+               gpu_class={"product": "fixture", "memory_mib": 24564})
+    profile = ClusterProfile.from_dict(doc)
+    rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(), artifact_backend="s3",
+                                         callback_url="https://api/internal/v1")
+    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256, "requirements": doc["resources"],
+                "callback_url": "https://api/internal/v1", "image_digest": profile.image,
+                "payload": {"schema": OBJECT_SCHEMA, "source_inputs": {"layout": layout}}}
+    attempt = {"envelope": envelope, "attempt_id": "dojo-pair", "job_name": "sim-dojo", "request_sha256": "f" * 64}
+    with patch.object(rig.store, "manifest", return_value=None):
+        pod = rig.executor._manifest(attempt)["spec"]["template"]
+        rig.executor._validate_pod_spec(attempt, pod)
+    worker, policy = pod["spec"]["containers"]
+    assert policy["image"] == topology["policy_image"]
+    assert policy["command"][1:] == ["-m", "local_platform.cluster_execution.robodojo_peer"]
+    for container in (worker, policy):
+        assert container["resources"]["requests"]["nvidia.com/gpu"] == "1"
+    paths = [m["mountPath"] for m in policy["volumeMounts"] if m.get("readOnly") and m.get("subPath") == "model"]
+    assert any(path.endswith(f"/.models/{checkpoint}/{ASSET_REVISION}") for path in paths)
+    assert not any(m.get("subPath", "").startswith("source/") for m in policy["volumeMounts"])
+    with pytest.raises(ValueError, match="fixed RoboDojo training checkpoint"):
+        ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unknown"}})

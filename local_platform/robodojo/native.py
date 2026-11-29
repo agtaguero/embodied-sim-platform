@@ -1,6 +1,7 @@
 """Launch the pinned upstream evaluator; it owns the complete evaluation loop."""
 from pathlib import Path
 import hashlib
+import shlex
 import subprocess
 from local_platform.native.allocated_entry import entry_argv
 import re
@@ -98,11 +99,12 @@ def prepare_workspace(spec):
     if hashlib.sha1(b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest() != expected:
         raise ValueError("Native evaluation shell differs from its Git pin")
     text = content.decode()
+    launch_script = Path(__file__).with_name("action_evidence.py") if spec.get("paired") else "src/eval_client/main.py"
     replacements = {
         'export CUDA_VISIBLE_DEVICES="${device_id}"':
             'export CUDA_VISIBLE_DEVICES="${SIM_PLATFORM_ASSIGNED_GPU:?GPU lease required}"',
         'python -u src/eval_client/main.py':
-            ' '.join(entry_argv("python", "src/eval_client/main.py", "kit")),
+            shlex.join(entry_argv("python", launch_script, "kit")),
     }
     if spec.get("serial"):
         replacements['--num_envs "$num_envs"'] = "--num_envs 1"

@@ -317,6 +317,11 @@ class AttemptStore:
         expected_names = {c["name"] for c in pod.get("spec", {}).get("containers", [])}
         if len(expected_names) > 1 and expected_names != {c.get("name") for c in containers}:
             terminal = False
+            # An unschedulable Pod deleted before binding never reached a kubelet.
+            if (phase == "Failed" and metadata.get("deletionTimestamp") and not pod["spec"].get("nodeName")
+                    and not status.get("startTime") and not containers and not status.get("initContainerStatuses")):
+                terminal = any(c.get("type") == "PodScheduled" and c.get("status") == "False"
+                               and c.get("reason") == "Unschedulable" for c in status.get("conditions", []))
         if (phase == "Failed" and init_failed and never_started
                 and pod.get("spec", {}).get("restartPolicy") == "Never"):
             terminal = True

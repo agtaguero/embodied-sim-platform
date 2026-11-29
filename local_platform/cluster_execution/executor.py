@@ -246,6 +246,13 @@ class ClusterExecutor(AttemptProtocol):
                 if topology["adapter"] == "pi05-robotwin":
                     environment.append({"name": "SIM_PLATFORM_ROBOTWIN_CACHE", "value": "/tmp/robotwin-cache"})
                     command = [profile.command[0], "/var/run/sim-platform/robotwin_peer.py"]
+                elif topology["adapter"] == "pi05-robodojo":
+                    from local_platform.robodojo.contracts import ASSET_REVISION
+                    command = [profile.command[0], "-m", "local_platform.cluster_execution.robodojo_peer"]
+                    for subpath, destination in (("model", topology["checkpoint_id"] + "/" + ASSET_REVISION),
+                                                 ("model/tokenizer", "robodojo-pi05-tokenizer")):
+                        peer_mounts.append({"name": "execution-inputs", "subPath": subpath, "readOnly": True,
+                                            "mountPath": config.runtime_root + "/.models/" + destination})
                 else:
                     command = [profile.command[0], "-m", "local_platform.robocasa_execution.paired"]
                 peer_mounts.append({"name": "execution-inputs", "mountPath": config.input_root + "/model",

@@ -9,13 +9,15 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from local_platform.cluster_execution.artifacts import file_identity, relative
-from .source_layout import mount_paths
-from . import libero_inputs, robotwin_inputs, simpler_inputs
+from .source_layout import ROOT, mount_paths
+from . import libero_inputs, robodojo_inputs, robotwin_inputs, simpler_inputs
 from local_platform.native.content import digest
 from local_platform.robocasa_assets import MAX_MANIFEST_BYTES, TREES
 
 
 def _records(definition, task, read):
+    if definition.get("benchmark_id") == "robodojo":
+        return robodojo_inputs.records(task, read)
     if definition.get("benchmark_id") == "simpler":
         return simpler_inputs.records(read)
     if definition.get("benchmark_id") == "robotwin":
@@ -164,12 +166,17 @@ def unpack(path, destination, binding, deadline_check, registered):
         if files.keys() != by_name.keys():
             raise ValueError("Native source archive differs from its complete registered file set")
         executable = simpler_inputs.EXECUTABLE_ASSETS if registered[0].get("benchmark_id") == "simpler" else ()
+        derived = (robodojo_inputs.derived(files, read, os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", ROOT))
+                   if registered[0].get("benchmark_id") == "robodojo" else {})
         if destination.exists():
             if any(not (destination / name).stat().st_mode & stat.S_IXUSR for name in executable):
                 raise ValueError("Staged native asset mode differs from its registered checkout")
             from local_platform.cluster_execution.artifact_store.materialize import verify_tree
-            verify_tree(destination, [{"path": name, "size_bytes": by_name[name].file_size, "sha256": checksum}
-                                      for name, (_, checksum) in files.items()])
+            expected = [{"path": name, "size_bytes": by_name[name].file_size, "sha256": checksum}
+                        for name, (_, checksum) in files.items()]
+            expected.extend({"path": name, "size_bytes": len(raw), "sha256": sha256(raw).hexdigest()}
+                            for name, raw in derived.items())
+            verify_tree(destination, expected)
             return
         with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".source-") as temporary:
             fresh = Path(temporary) / "source"
@@ -185,5 +192,8 @@ def unpack(path, destination, binding, deadline_check, registered):
                     _copy_verified(reader, writer, checksum, member.file_size, name)
                 if name in executable:
                     target.chmod(target.stat().st_mode | stat.S_IXUSR)
+            for name, content in derived.items():
+                with (fresh / name).open("xb") as writer:
+                    writer.write(content)
             deadline_check()
             fresh.rename(destination)

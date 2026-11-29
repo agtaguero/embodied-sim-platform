@@ -198,6 +198,11 @@ class ClusterProfile:
                 from .artifact_store.simpler_inputs import LAYOUT
                 layout_name = LAYOUT
                 family_ok = not self.qualification
+            elif topology["adapter"] == "pi05-robodojo":
+                from .artifact_store import robodojo_inputs
+                layout_name = (self.source_artifact or {}).get("layout", "")
+                family_ok = (not self.qualification and
+                             layout_name in {robodojo_inputs.PREFIX + key for key in robodojo_inputs.FILE_HASHES})
             elif role == "policy":
                 paired_handlers.add("service.model_qualification")
                 from .artifact_store import robotwin_inputs, source_layout

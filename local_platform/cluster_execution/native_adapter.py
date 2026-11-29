@@ -9,10 +9,18 @@ QUALIFIED_SOURCES = frozenset({"libero_native", "robotwin_serial_native", "roboc
 def execution_profile(cluster, service, request):
     # Other native sources have image-owned catalog policy IDs, not entries in
     # ModelControl. Only registered-model sources carry qualification authority.
-    if service.source == "simpler_native" and request.get("model_id"):
+    from local_platform.robodojo.contract import MODEL_IDS
+    model_id = request.get("model_id")
+    routed = service.source == "simpler_native" or (service.source == "robodojo_native" and model_id in MODEL_IDS.values())
+    if routed and model_id:
         route = f"{service.source}.{request['model_id']}"
         if route in cluster.executor.configuration.routes:
-            return cluster.profile_for("service.native", route=route)
+            profile = cluster.profile_for("service.native", route=route)
+            if service.source == "robodojo_native":
+                topology = (profile.policy or {}).get("topology")
+                if not isinstance(topology, dict) or topology.get("checkpoint_id") != request["model_id"]:
+                    raise ValueError("RoboDojo model route differs from its fixed training checkpoint")
+            return profile
     model_id = request.get("model_id") if service.source in QUALIFIED_SOURCES else None
     if service.source in QUALIFIED_SOURCES and not model_id:
         raise ValueError("Native evaluation requires its registered qualified model")

@@ -162,6 +162,11 @@ def validate(topology, budgets, placement, identity):
             keys.add("checkpoint_id")
             if topology.get("checkpoint_id") not in checkpoint_ids():
                 raise ValueError("Select a registered Octo checkpoint for the paired profile")
+        if topology["adapter"] == "pi05-robodojo":
+            from local_platform.robodojo.contract import MODEL_IDS
+            keys.add("checkpoint_id")
+            if topology.get("checkpoint_id") not in MODEL_IDS.values():
+                raise ValueError("Select a fixed RoboDojo training checkpoint")
         if topology["adapter"] == "pi05-robotwin":
             from local_platform.cluster_execution.paired_peer_source import transport_sha256
             keys.add("transport_sha256")
@@ -220,7 +225,8 @@ def peer_role(topology):
         pair = topology.get("kind"), topology.get("adapter")
         if pair in {("policy-simulator", "pi05-libero"), ("policy-simulator", "octo-simpler")}:
             return "simulator"
-        if pair in {("simulator-policy", "pi05-robotwin"), ("simulator-policy", "pi05-robocasa")}:
+        if pair in {("simulator-policy", "pi05-robotwin"), ("simulator-policy", "pi05-robocasa"),
+                    ("simulator-policy", "pi05-robodojo")}:
             return "policy"
     raise ValueError("Unsupported paired execution adapter")
 

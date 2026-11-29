@@ -41,7 +41,7 @@ class RoboDojoExecutionService(NativeExecutionService):
             root = Path(os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", self.project)).resolve(strict=True)
             return freeze(root, configurations=sorted({s["configuration_id"] for s in streams}),
                           seeds=sorted({s["eval_seed"] for s in streams}), asset_component=inputs["asset_component"],
-                          model_id=selected, code_root=self.project)
+                          model_id=selected, code_root=self.project, **({"peer": self.simulator} if getattr(self, "simulator", None) else {}))
         if selected is not None and any(stream["model_id"] != selected for stream in streams):
             raise ValueError("Selected checkpoint must match every evaluation seed in the plan")
         return freeze(self.project, configurations=sorted({row["configuration_id"] for row in streams}),
@@ -77,6 +77,13 @@ class RoboDojoExecutionService(NativeExecutionService):
         layouts = value["preflight"]["layouts"][seed][stream["configuration_id"]]
         if matching:
             options["policy_seed"] = stream["policy_seed"]
+        peer = getattr(self, "simulator", None)
+        if peer is not None:
+            spec["paired"] = True
+            remote = {"task": stream["configuration_id"], "model_id": checkpoint["model_id"],
+                      "policy_seed": stream["policy_seed"], "port": port}
+            return execute(spec, None, layouts, policy_port=port, peer=peer, remote=remote,
+                           **run["_robodojo_budget"], **supervision)
         policy = policy_invocation(root, checkpoint["path"], task=stream["configuration_id"],
                                    seed=int(checkpoint["model_id"][-1]) if matching else stream["eval_seed"], policy_port=port, **options)
         return execute(spec, policy, layouts, policy_port=port,

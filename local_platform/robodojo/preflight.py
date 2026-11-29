@@ -17,12 +17,14 @@ def _sha(path):
     return hashlib.sha256(regular_bytes(path)).hexdigest()
 
 
-def inspect_runtimes(project):
+def inspect_runtimes(project, *, only=None):
     """Probe metadata in each isolated interpreter, without loading GPU modules."""
     project = Path(project)
     result = {}
     for name, spec_name, version_field in (("robodojo", "robodojo", "runtime_packages"),
                                            ("policy-robodojo-pi05", "policy-robodojo-pi05", "core_dependencies")):
+        if only is not None and name != only:
+            continue
         spec = read_json(project / "config/runtime-specs" / spec_name / "source.json")
         python = runtime_python(project, name)
         value = runtime_identity(python)
@@ -32,7 +34,8 @@ def inspect_runtimes(project):
         value["metadata_sha256"] = digest({path: _sha(path) for path in value.pop("metadata_files")})
         value["venv_config_sha256"] = _sha(python.parent.parent / "pyvenv.cfg")
         result[name] = value
-    result["robodojo"]["native_tools"] = native_tools(project)
+    if "robodojo" in result:
+        result["robodojo"]["native_tools"] = native_tools(project)
     return result
 
 
@@ -40,9 +43,9 @@ def implementation_sources():
     """Repository code and fixed inputs bound into the RoboDojo preflight."""
     names = ["local_platform/robodojo/" + name for name in (
         "__init__.py", "contracts.py", "sources.py", "layouts.py", "artifacts.py", "asset_config.py", "preflight.py", "runtime_tools.py",
-        "native.py", "process.py", "results.py", "contract.py", "models.py", "service.py")]
+        "native.py", "process.py", "action_evidence.py", "results.py", "contract.py", "models.py", "service.py")]
     names += ["local_platform/" + name for name in ("__init__.py", "native/processes.py", "native/execution_service.py", "native/runtime_tools.py", "runtime_paths.py", "native/runtime_identity.py")]
-    names += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/robodojo/source.json",
+    names += ["local_platform/cluster_execution/robodojo_peer.py", "scripts/lib/runtime_paths.sh", "config/runtime-specs/robodojo/source.json",
               "config/runtime-specs/robodojo/tasks.json", "config/runtime-specs/robodojo/asset-source.json",
               "config/runtime-specs/policy-robodojo-pi05/source.json",
               "config/runtime-specs/policy-robodojo-pi05/runtime.py",
@@ -54,7 +57,24 @@ def _implementation(project):
     return {name: _sha(project / name) for name in implementation_sources()}
 
 
-def freeze(project, *, configurations, seeds=(0,), asset_component="assets", model_id=None, code_root=None):
+def inspect_checkpoint(project, seed, artifact_spec, policy_spec):
+    component = f"pi05-seed{seed}"
+    checkpoint_root = project / f".models/robodojo-{component}" / ASSET_REVISION
+    checkpoint = verify_installation(checkpoint_root, component)
+    prefix = artifact_spec["components"][component]["prefix"]
+    policy_checkpoint = policy_spec["checkpoints"][str(seed)]
+    if (policy_checkpoint["path"] != prefix
+            or policy_checkpoint["revision"] != checkpoint["revision"]
+            or policy_checkpoint["repository"] != checkpoint["repository"]):
+        raise ValueError("Checkpoint package differs from the policy's fixed training identity")
+    checkpoint_path = checkpoint_root / prefix
+    if (checkpoint_path / "model.safetensors").exists():
+        raise ValueError("A Torch override cannot replace the fixed Orbax checkpoint")
+    return {"model_id": f"robodojo-{component}", "path": str(checkpoint_path),
+            "sha256": checkpoint["sha256"], "train_config_name": policy_checkpoint["train_config_name"]}
+
+
+def freeze(project, *, configurations, seeds=(0,), asset_component="assets", model_id=None, code_root=None, peer=None):
     """Capture one preflight for multiple tasks sharing a single installation.
 
     Shared assets and runtimes are verified once; every requested seed binds
@@ -88,9 +108,15 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets", mod
     for name, expected in policy_spec["files_sha256"].items():
         if _sha(source / name) != expected:
             raise ValueError(f"Fixed policy source bytes differ: {name}")
-    runtimes = inspect_runtimes(project)
-    tokenizer = project / ".models/robodojo-pi05-tokenizer/openpi/big_vision/paligemma_tokenizer.model"
-    if _sha(tokenizer) != policy_spec["tokenizer"]["sha256"]:
+    remote = peer.rpc.call("inspect", model_id) if peer is not None else None
+    if remote is None:
+        runtimes = inspect_runtimes(project)
+        tokenizer = project / ".models/robodojo-pi05-tokenizer/openpi/big_vision/paligemma_tokenizer.model"
+        tokenizer_sha = _sha(tokenizer)
+    else:
+        runtimes = {**inspect_runtimes(project, only="robodojo"), **remote["runtimes"]}
+        tokenizer_sha = remote["tokenizer_sha256"]
+    if tokenizer_sha != policy_spec["tokenizer"]["sha256"]:
         raise ValueError("Policy tokenizer differs from the fixed specification")
     asset_root = project / ".runtimes/assets/robodojo" / ASSET_REVISION
     if (source / "Assets").resolve(strict=True) != asset_root / "Assets":
@@ -105,21 +131,12 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets", mod
     checkpoints = {}
     training_seeds = seeds if model_id is None else [int(model_id[-1])]
     for seed in training_seeds:
-        component = f"pi05-seed{seed}"
-        checkpoint_root = project / f".models/robodojo-{component}" / ASSET_REVISION
-        checkpoint = verify_installation(checkpoint_root, component)
-        prefix = artifact_spec["components"][component]["prefix"]
-        policy_checkpoint = policy_spec["checkpoints"][str(seed)]
-        if (policy_checkpoint["path"] != prefix
-                or policy_checkpoint["revision"] != checkpoint["revision"]
-                or policy_checkpoint["repository"] != checkpoint["repository"]):
-            raise ValueError("Checkpoint package differs from the policy's fixed training identity")
-        checkpoint_path = checkpoint_root / prefix
-        if (checkpoint_path / "model.safetensors").exists():
-            raise ValueError("A Torch override cannot replace the fixed Orbax checkpoint")
-        checkpoints[str(seed)] = {"model_id": f"robodojo-{component}", "path": str(checkpoint_path),
-                                  "sha256": checkpoint["sha256"],
-                                  "train_config_name": policy_checkpoint["train_config_name"]}
+        if remote is None:
+            checkpoints[str(seed)] = inspect_checkpoint(project, seed, artifact_spec, policy_spec)
+        else:
+            checkpoints[str(seed)] = remote["checkpoint"]
+            if checkpoints[str(seed)]["model_id"] != model_id:
+                raise ValueError("Policy image inspected a different training checkpoint")
     if model_id is not None:
         selected = checkpoints[str(training_seeds[0])]
         checkpoints = {str(seed): selected for seed in seeds}
