@@ -106,6 +106,9 @@ def test_gateway_application_decisions_and_project_access(registered_site, tmp_p
     member = dict(applicant, origin=project)
     resource = "/api/resource-files/res_benchmark_" + "b" * 64 + "/versions/ver_" + "a" * 32 + "/content"
     preview = "/api/benchmark-resources/libero/tasks/" + "b" * 32 + "/previews"
+    comparisons = "/api/protocol-comparisons"
+    source = "/api/protocol-comparison-sources/native/libero_native"
+    report = comparisons + "/pcr-" + "c" * 64
     calls = []
     def upstream(request):
         calls.append((request.method, request.url.path))
@@ -125,6 +128,7 @@ def test_gateway_application_decisions_and_project_access(registered_site, tmp_p
                 assert (await api.post("/api/auth/registration", headers=member)).json()["state"] == "pending"
                 assert (await api.get("/api/auth/registrations", headers=member)).status_code == 403
                 assert (await api.get(resource, headers=member)).status_code == 403
+                assert (await api.get(source, headers=member)).status_code == 403
                 listing = (await api.get("/api/auth/registrations", headers=manager)).json()["items"]
                 action = "/api/auth/registrations/" + listing[0]["account_id"]
                 assert (await api.post(action + "/approve", headers=member)).status_code == 403
@@ -136,10 +140,16 @@ def test_gateway_application_decisions_and_project_access(registered_site, tmp_p
                 assert (await api.get(resource, headers=member)).status_code == 200
                 assert (await api.post(preview, headers=member)).status_code == 200
                 assert (await api.post(preview + "/run-1/cancel", headers=member)).status_code == 200
+                assert (await api.get(source, headers=member)).status_code == 200
+                assert (await api.post(comparisons, headers=member)).status_code == 200
+                assert (await api.get(report + "/export", headers=member)).status_code == 200
+                assert (await api.get(other["origin"] + report, headers=applicant)).status_code == 403
                 assert (await api.post(action + "/revoke", headers=admin)).json()["state"] == "revoked"
                 assert (await api.get(resource, headers=member)).status_code == 403
+                assert (await api.get(report, headers=member)).status_code == 403
                 assert (await api.post("/api/auth/registration", headers=member)).json()["state"] == "revoked"
-                assert calls == [("GET", resource), ("POST", preview), ("POST", preview + "/run-1/cancel")]
+                assert calls == [("GET", resource), ("POST", preview), ("POST", preview + "/run-1/cancel"),
+                                 ("GET", source), ("POST", comparisons), ("GET", report + "/export")]
                 other_origin = other["origin"]
                 assert (await api.post(other_origin + "/api/auth/registration", headers=dict(applicant, origin=other_origin))).json()["state"] == "pending"
                 assert (await api.post(other_origin + action + "/reject", headers=dict(manager, origin=other_origin))).json()["state"] == "rejected"
