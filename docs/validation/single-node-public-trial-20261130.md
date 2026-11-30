@@ -1,6 +1,8 @@
 # 单机 K3s 公网试用入口
 
-2026-11-30，北京时间。试用入口为 [SimLab 公网试用](https://sim-trial.agtaguero.win/)。截至 10:43，本机 Google Chrome 已用获批邮箱通过外层 Cloudflare Access，访问试用源站。页面显示 `Trial login is awaiting activation.`。业务 OIDC 客户端凭据等待在工作站的专用终端录入。此时工作台未开放，三条公网业务流程均未提交。
+2026-11-30，北京时间。本记录保留试用域名接入经过。11:04，所有者改为直接部署正式站，试用源站恢复关闭页，试用登录副本归零，激活监听已停止。正式会员入口和验收见[正式公网升级回执](single-node-formal-public-20261130.md)。
+
+当日 10:43 的试用域名为 `sim-trial.agtaguero.win`。截至 10:43，本机 Google Chrome 已用获批邮箱通过外层 Cloudflare Access，访问试用源站。页面显示 `Trial login is awaiting activation.`。随后在工作站的专用终端完成凭据录入。两次真实业务回调均收到提供方的 `invalid_client / Invalid client secret`，签名公钥和 token 端点可达。试用期内没有会员任务通过业务回调。
 
 ## 已发布的入口
 
@@ -14,7 +16,7 @@
 
 ## 公网业务验收
 
-下列为此候选版本的操作入口。网页校验、排队、执行和下载耗时均待真实会员提交后采集。
+下表保留试用关闭时的进度。正式站的数据、任务编号和计时另记于[正式公网升级回执](single-node-formal-public-20261130.md)。
 
 | 流程 | 会员操作 | 当前证据 |
 | --- | --- | --- |
@@ -26,6 +28,6 @@
 
 10:11 和 10:37 两次采样，正式站业务库均为 schema 23、ACTIVE，全局和项目接单均开启，排队数均为 0。正式站 7 个业务 Pod 全部就绪，UID 逐一相同，Helm 修订保持 10。公网匿名 302、正式源站匿名 401、原回退入口 403。隧道配置版本由 21 变为 22。移除新增试用主机名后，配置 SHA-256 与发布前同为 `80f76f8f83a1dbf03388d0dbc38586231212ef51ec01bc43bdeae59a423ccfef`。
 
-正式切换仍须单列验证第二个真人账号的审批与撤权、整机重启，以及 data2 整盘故障后的签名密钥和站点证书恢复或重签。本次未执行这三项，也未切换正式流量。原隔离环境的代表性评测、三种合成、异步导出和 data1 恢复沿用既有回执。[单机部署计划](../design/roadmap.md#单机部署实施计划) · [登录迁接](single-node-login-handoff-20261130.md) · [固定输入、异步导出与恢复](single-node-prepared-generation-20261130.md)
+试用关闭时列出的正式切换门槛包括第二个真人账号的审批与撤权、整机重启，以及 data2 整盘故障后的签名密钥和站点证书恢复或重签。这三项随后由所有者批准后验，正式站现状见本页开头的升级回执。原隔离环境的代表性评测、三种合成、异步导出和 data1 恢复沿用既有回执。[单机部署计划](../design/roadmap.md#单机部署实施计划) · [登录迁接](single-node-login-handoff-20261130.md) · [固定输入、异步导出与恢复](single-node-prepared-generation-20261130.md)
 
-本机精简回执保存在 `.local-data/maintenance/single-node-public-trial-20261130/`。试用接入脚本保存在 data2 的 `projects/sim-public-trial/ops/public-entry-20261130/`。在专用终端录入凭据后，试用接收器通过 TLS、匿名鉴权拒绝和 PKCE 重定向检查，才会接管本机试用端口。
+本机精简回执保存在 `.local-data/maintenance/single-node-public-trial-20261130/`。试用接入脚本保存在 data2 的 `projects/sim-public-trial/ops/public-entry-20261130/`。11:04 的关闭回执为 `retired.json`，试用源站实测 403。
