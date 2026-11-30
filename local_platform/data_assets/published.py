@@ -109,7 +109,21 @@ class PublishedDatasetAssets:
                 raise ValueError('Dataset bytes changed after inspection')
             names.add(entry['path'])
 
-    def _remote_inspect(self, dataset_id, manifest_sha256):
+    def validation_inspection(self, dataset_id, manifest_sha256, registration_id):
+        from .dataset_inspection import code_identity
+        with self.data_assets.repository.lock:
+            row = self.data_assets.repository.db.execute(
+                "SELECT manifest_sha256,current_state FROM managed_bindings WHERE dataset_id=?", (dataset_id,)
+            ).fetchone()
+        if row and row["manifest_sha256"] != manifest_sha256:
+            raise ValueError("Published dataset is bound to a different manifest")
+        receipt = json.loads(row["current_state"]).get("remote_inspection") if row else None
+        profile = self._cluster().profile_for('dataset.inspect', route='dataset_inspection')
+        if receipt and (receipt['profile_sha256'], receipt['implementation_sha256']) == (profile.sha256, code_identity()):
+            return self._sealed_inspection(dataset_id, manifest_sha256, receipt), receipt
+        return self._remote_inspect(dataset_id, manifest_sha256, run_id=registration_id)
+
+    def _remote_inspect(self, dataset_id, manifest_sha256, *, run_id=None):
         from local_platform.worker_resources import cpu_lease
         from local_platform.cluster_execution.runner import stage_tree
         from .dataset_inspection import code_identity
@@ -118,7 +132,7 @@ class PublishedDatasetAssets:
                 raise RuntimeError('Remote inspection cannot wait inside a metadata transaction')
         identity = code_identity()
         directory = self.generation.dataset_directory(dataset_id)
-        with cpu_lease(self.generation.manager.compute_lock, 'dataset_inspection', identifier('inspect'),
+        with cpu_lease(self.generation.manager.compute_lock, 'dataset_inspection', run_id or identifier('inspect'),
                        cancel=self.generation.stop) as lease:
             with lease.run('dataset.inspect', {'request': {'directory': {'$input': 'dataset'},
                 'dataset_id': dataset_id, 'manifest_sha256': manifest_sha256, 'implementation_sha256': identity},

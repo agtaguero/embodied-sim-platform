@@ -156,9 +156,11 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
             from local_platform.generation_control.capture_requests import CaptureRequests
             from local_platform.generation_control.import_requests import DatasetImports
             from local_platform.generation_control.plan_checks import GenerationPlanChecks
+            from local_platform.generation_control.validation_requests import NativeExportRegistrations
             from local_platform.persistence.business_queue import BusinessQueue
             generation.import_requests = DatasetImports(generation)
             generation.plan_checks = GenerationPlanChecks(generation, BusinessQueue(cluster_execution.executor.store))
+            generation.validation_requests = NativeExportRegistrations(generation, cluster_execution.executor.store)
             if cluster_execution.executor.configuration.generation_publication is not None:
                 from local_platform.generation_control.releases import GenerationReleases
                 generation.releases = GenerationReleases(generation, cluster_execution)
@@ -240,7 +242,8 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
         + (asset_inspection, scene_composition, composed_tasks, resource_execution,
          robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
          official_acquisitions, capture, generation_batches)
-        + ((generation.import_requests, generation.plan_checks) if generation.import_requests is not None else ()))
+        + ((generation.import_requests, generation.plan_checks, generation.validation_requests)
+           if generation.import_requests is not None else ()))
 
     if public_app is None:
         if external_controller is not None:

@@ -126,6 +126,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self.dataset_assets = None
         self.import_requests = None
         self.plan_checks = None
+        self.validation_requests = None
         self.releases = None
 
     def catalog(self):

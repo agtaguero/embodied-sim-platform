@@ -412,12 +412,12 @@ class DatasetExportMixin:
             info["reason"] = "LeRobot 目标镜像检查暂不可用"
         return options
 
-    def export_training_dataset(self, dataset_id, request):
+    def export_training_dataset(self, dataset_id, request, *, export_id=None):
         request = ExportRequest.model_validate(request).model_dump()
         with self._export_lease(dataset_id) as directory:
             exports = self.root / "exports"
             exports.mkdir(exist_ok=True)
-            export_id = "export-" + uuid.uuid4().hex
+            export_id = export_id or "export-" + uuid.uuid4().hex
             lerobot = request["format"] == "lerobot_v3"
             extension = ".zip" if lerobot else ".hdf5"
             path = exports / (export_id + extension)

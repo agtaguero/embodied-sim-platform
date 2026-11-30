@@ -61,6 +61,9 @@ def test_cloud_publication_and_refresh_reuse_verified_metadata_without_npz_work(
     generation, assets, bridge, manifest, calls, runner = cloud_dataset
     linked = bridge.ensure_published(manifest)
     assert len(calls) == 1
+    checked, receipt = bridge.validation_inspection(manifest['id'], manifest['sha256'], 'registration-1')
+    assert checked[0] == manifest and receipt['attempt_id']
+    assert len(calls) == 1
     assert not list((Path(runner.configuration.controller_input_root) / 'bundles').iterdir())
     with assets.repository.transaction() as db:
         bridge.require_available(db, linked['version_id'])

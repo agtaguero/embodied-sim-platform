@@ -16,6 +16,7 @@ from .export_identity import verify_code_identity
 from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json, read_manifest
 from local_platform.execution_errors import VersionReadUnavailable
 from local_platform.native.content import digest, file_digest, safe_path
+from local_platform.persistence.controller_lease import ControllerTermLost
 from local_platform.read_cache import ReadCache, file_stamp
 
 
@@ -154,7 +155,7 @@ def service_evidence(service, recipe_id, identity, *, job_id=None, release_targe
 
 
 class NativeValidationMixin:
-    def _publish_native_validation(self, record):
+    def _publish_native_validation(self, record, registration_id=None):
         # Caller owns the service lock. Per-job evidence is immutable; a retry
         # can finish an interrupted index/job-summary write without exporting again.
         records = self.root / 'native-validation-records'
@@ -162,6 +163,9 @@ class NativeValidationMixin:
         path = safe_path(records, record['job_id'] + '.json')
         index = index_path(self.manager.directory, record['recipe_id'])
         pointer = {'job_id':record['job_id'], 'record_sha256':record['sha256']}
+        summary = {key: record[key] for key in
+                   ('status', 'accepted_episodes', 'target_episodes', 'recorded_at', 'dataset_id')}
+        summary['export_id'] = record['export']['id']
         if getattr(self, "domain_files", None) is not None:
             with self.records.transaction():
                 if self.records.exists(path):
@@ -177,8 +181,9 @@ class NativeValidationMixin:
                 if getattr(self, 'releases', None) is not None:
                     self.records.write(release_index_path(self.manager.directory, record['recipe_id'],
                                                           record['identity_sha256']), pointer)
-                self._update(record['job_id'], native_validation={key:record[key] for key in
-                             ('status','accepted_episodes','target_episodes','recorded_at','dataset_id')})
+                self._update(record['job_id'], native_validation=summary)
+                if registration_id is not None:
+                    self.validation_requests.complete(registration_id, record['job_id'])
             return
         if path.exists():
             if read_json(path) != record:
@@ -186,10 +191,26 @@ class NativeValidationMixin:
         else:
             atomic_json(path, record)
         atomic_json(index, pointer)
-        self._update(record['job_id'], native_validation={key:record[key] for key in
-            ('status','accepted_episodes','target_episodes','recorded_at','dataset_id')})
+        self._update(record['job_id'], native_validation=summary)
 
-    def finalize_native_validation(self, job_id):
+    def validation_job(self, job_id):
+        job = self.job(job_id)
+        if job['status'] not in {'succeeded', 'partial'} or not job.get('dataset_id'):
+            raise HTTPException(409, '需要已结束且含合格成功轨迹的原生验收作业')
+        plan = self.plan(job['plan_id'])
+        if plan['request'].get('purpose') != 'NATIVE_VALIDATION':
+            raise HTTPException(409, '只有显式提交的原生验收作业可登记当前能力证据')
+        return job, plan
+
+    def registered_validation(self, job_id):
+        _, plan = self.validation_job(job_id)
+        self._verify_plan(plan)
+        record = service_evidence(self, plan['recipe']['id'], plan['recipe']['identity_sha256'], job_id=job_id)
+        if not record:
+            raise HTTPException(409, '已有验收证据无法读回，请提交新的原生验收作业')
+        return record
+
+    def finalize_native_validation(self, job_id, *, registration_id=None):
         # A dataset export lease prevents deletion throughout audit and publication;
         # expensive CPU work does not hold the supervisor's lock.
         with self.lock:
@@ -197,14 +218,9 @@ class NativeValidationMixin:
                 self._validation_jobs = set()
             if job_id in self._validation_jobs:
                 raise HTTPException(409, '该作业的官方导出与验收登记正在执行')
-            job = self.job(job_id)
-            if job['status'] not in {'succeeded', 'partial'} or not job.get('dataset_id'):
-                raise HTTPException(409, '需要已结束且含合格成功轨迹的原生验收作业')
+            job, plan = self.validation_job(job_id)
             if job_id in self.executing or job_id in self.processes:
                 raise HTTPException(409, '原生作业仍在收尾，请稍后登记验收')
-            plan = self.plan(job['plan_id'])
-            if plan['request'].get('purpose') != 'NATIVE_VALIDATION':
-                raise HTTPException(409, '只有显式提交的原生验收作业可登记当前能力证据')
             lease = self._export_lease(job['dataset_id'])
             directory = lease.__enter__()
             self._validation_jobs.add(job_id)
@@ -243,7 +259,8 @@ class NativeValidationMixin:
             if getattr(self.manager, 'cluster_execution', None) is not None:
                 if self.dataset_assets is None:
                     raise HTTPException(409, '云端原生验收需要已连接的托管数据检查服务')
-                inspection, inspection_receipt = self.dataset_assets._remote_inspect(manifest['id'], manifest['sha256'])
+                inspection, inspection_receipt = self.dataset_assets.validation_inspection(
+                    manifest['id'], manifest['sha256'], registration_id)
                 if inspection[0] != manifest:
                     raise HTTPException(409, '远端数据检查与原生验收清单不一致')
                 episode_metadata = inspection[2]
@@ -273,9 +290,12 @@ class NativeValidationMixin:
                     verify_inputs()
                     if inspection_receipt is not None:
                         self.dataset_assets._sealed_inspection(manifest['id'], manifest['sha256'], inspection_receipt)
-                    self._publish_native_validation(existing)
+                    self._publish_native_validation(existing, registration_id)
                 return existing
-            exported = self.export_training_dataset(job['dataset_id'], {'format':'lerobot_v3'})
+            # The durable parent can reattach to its original K3s child after a
+            # controller handover, including a completed but unpublished export.
+            options = {'export_id': 'export-' + digest(registration_id)[:32]} if registration_id else {}
+            exported = self.export_training_dataset(job['dataset_id'], {'format':'lerobot_v3'}, **options)
             verification = exported.get('verification', {})
             if (verification.get('verified') is not True or verification.get('lerobot_version') != '0.4.4'
                     or verification.get('export_code_sha256') != plan['execution']['lerobot_export_code_sha256']
@@ -314,9 +334,9 @@ class NativeValidationMixin:
                 if self.dataset(job['dataset_id'])['sha256'] != manifest['sha256']:
                     raise HTTPException(409, '验收期间数据集身份已改变')
                 record['sha256'] = digest(record)
-                self._publish_native_validation(record)
+                self._publish_native_validation(record, registration_id)
             return record
-        except VersionReadUnavailable:
+        except (VersionReadUnavailable, ControllerTermLost):
             raise
         except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             raise HTTPException(409, '原生验收登记失败：' + str(exc)) from exc

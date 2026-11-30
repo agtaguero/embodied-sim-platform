@@ -20,7 +20,8 @@ def test_cloud_native_validation_uses_sealed_metadata_and_fences_publication(val
     inspection[2][0]['quality']['native_success'] = accepted
     events = []
     receipt = {'attempt_id': 'verified-inspection'}
-    def inspect(dataset_id, sha):
+    def inspect(dataset_id, sha, registration_id):
+        assert registration_id is None
         assert (dataset_id, sha) == (manifest['id'], manifest['sha256'])
         events.append('inspect')
         return inspection, receipt
@@ -28,7 +29,7 @@ def test_cloud_native_validation_uses_sealed_metadata_and_fences_publication(val
         assert proof == receipt
         events.append('fence')
         return inspection
-    monkeypatch.setattr(service, 'dataset_assets', SimpleNamespace(_remote_inspect=inspect, _sealed_inspection=sealed))
+    monkeypatch.setattr(service, 'dataset_assets', SimpleNamespace(validation_inspection=inspect, _sealed_inspection=sealed))
     monkeypatch.setattr(service.manager, 'cluster_execution', object(), raising=False)
     monkeypatch.setattr(service, '_verify_plan', lambda value: None)
     monkeypatch.setattr(native_validation, 'iter_episodes', lambda *a, **k: pytest.fail('Cloud validation used local iteration'))

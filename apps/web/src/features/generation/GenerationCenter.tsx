@@ -124,10 +124,17 @@ type NativeValidation = {
   target_episodes: number
   recorded_at: string
   dataset_id: string
+  export_id?: string
 }
+type ValidationRegistration = {
+  status: 'QUEUED' | 'ACTIVE' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED'
+  error?: string
+}
+const registering = (receipt?: ValidationRegistration) => receipt?.status === 'QUEUED' || receipt?.status === 'ACTIVE'
 type Job = {
   dispatch?: import('../../shared/api').DispatchReceipt
   native_validation?: NativeValidation
+  validation_registration?: ValidationRegistration
   id: string
   purpose?: GenerationPurpose
   plan_id: string
@@ -225,7 +232,9 @@ export default function GenerationCenter({
         if (controller.signal.aborted) return
         setSelected(value)
         setSelectionError('')
-        if (active(value.status)) timer = window.setTimeout(() => void poll(), 4000)
+        if (!value.native_validation && (registering(value.validation_registration) || value.validation_registration?.status === 'SUCCEEDED'))
+          timer = window.setTimeout(() => void poll(), 1500)
+        else if (active(value.status)) timer = window.setTimeout(() => void poll(), 4000)
       } catch (error) {
         if (!controller.signal.aborted) {
           setSelectionError(failure(error))
@@ -292,13 +301,17 @@ export default function GenerationCenter({
     const sequence = operations.current.sequence
     setBusy(true)
     try {
-      await api(`/generations/${encodeURIComponent(job.id)}/validation`, { method: 'POST' })
+      await api(`/generations/${encodeURIComponent(job.id)}/validation`, {
+        method: 'POST',
+        headers: { Prefer: 'respond-async', 'Idempotency-Key': crypto.randomUUID() },
+      })
       if (sequence !== operations.current.sequence) return
-      showNotice('官方 LeRobot 写入读回通过，已登记本次原生验收证据')
       refresh()
     } catch (error) {
-      if (sequence === operations.current.sequence)
-        showNotice(`验收结果待核对：${failure(error)}。请刷新当前任务后重试。`, true)
+      if (sequence === operations.current.sequence) {
+        showNotice(failure(error), true)
+        refresh()
+      }
     } finally {
       if (sequence === operations.current.sequence) setBusy(false)
     }
@@ -392,23 +405,36 @@ export default function GenerationCenter({
                   <>
                     {selected.purpose === 'NATIVE_VALIDATION' && (
                       <div>
-                        <p>以下为原生执行与轨迹质检结果；能力准入还需官方 LeRobot v3 写入和读回核验。</p>
+                        <p>原生轨迹通过质检后，还需经官方 LeRobot v3 写入和读回才能登记。</p>
                         {selected.native_validation ? (
                           <p role="status">
                             已登记 {selected.native_validation.accepted_episodes} /{' '}
                             {selected.native_validation.target_episodes} 条成功轨迹证据，
                             {date(selected.native_validation.recorded_at)}。当前能力仍以配方重新检查为准。
+                            {selected.native_validation.export_id && (
+                              <a className="text-button" href={`/api/dataset-exports/${encodeURIComponent(selected.native_validation.export_id)}`} download>
+                                下载已核验的 LeRobot v3
+                              </a>
+                            )}
                           </p>
+                        ) : registering(selected.validation_registration) ? (
+                          <p role="status">{selected.validation_registration?.status === 'QUEUED'
+                            ? '官方导出已排队' : '正在导出并核对轨迹'}，完成后会在这里显示登记结果。</p>
                         ) : (
                           ['succeeded', 'partial'].includes(selected.status) &&
                           selected.dataset_id && (
-                            <button
-                              className="button secondary"
-                              disabled={busy}
-                              onClick={() => void finalizeValidation(selected)}
-                            >
-                              {busy && <LoaderCircle size={14} className="spin" />}官方导出、读回并登记验收
-                            </button>
+                            <>
+                              {selected.validation_registration?.error && (
+                                <p role="alert">{selected.validation_registration.error}</p>
+                              )}
+                              <button
+                                className="button secondary"
+                                disabled={busy}
+                                onClick={() => void finalizeValidation(selected)}
+                              >
+                                {busy && <LoaderCircle size={14} className="spin" />}官方导出、读回并登记验收
+                              </button>
+                            </>
                           )
                         )}
                       </div>
