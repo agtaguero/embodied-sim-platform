@@ -103,14 +103,15 @@ def stage(envelope, control, root):
         print(json.dumps({"event": "generation_input_stage", **receipt}), flush=True)
         return
     if evaluation_seals:
-        from .evaluation_inputs import verify_replicas
+        from .evaluation_inputs import MODEL_RECEIPT, verify_replicas
+        from local_platform.native.input_stamp import SOURCE_RECEIPT
         seals = json.loads(evaluation_seals)
         verify_replicas(root, payload, seals, deadline)
-        if "source" in seals:
-            from local_platform.native.input_stamp import SOURCE_RECEIPT
-            with (root / SOURCE_RECEIPT).open("w") as receipt:
-                json.dump({"binding": payload["source_inputs"], "seal": seals["source"],
-                           "directory": str(root / "source")}, receipt)
+        for area, name in (("source", SOURCE_RECEIPT), ("model", MODEL_RECEIPT)):
+            if area in seals:
+                with (root / name).open("w") as receipt:
+                    json.dump({"binding": payload[area + "_inputs"], "seal": seals[area],
+                               "directory": str(root / area)}, receipt)
         print(json.dumps({"event": "evaluation_input_stage", "fixed_download_bytes": 0, "unpack_seconds": 0,
                           "bundle_download_bytes": bundle_meter["download_bytes"], "started_at_unix": started,
                           "finished_at_unix": time.time()}), flush=True)

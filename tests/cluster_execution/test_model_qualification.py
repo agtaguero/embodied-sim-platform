@@ -841,3 +841,49 @@ def test_object_qualification_rejects_historical_or_relocated_model_mount(tmp_pa
     context.model_mount=None
     with pytest.raises(AttemptFenced,match="newly frozen"):
         qualification.verify_proof(old,context)
+
+
+def test_published_model_proof_still_authenticates_attempt_and_hashes_image_files(tmp_path, monkeypatch):
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA, digest
+    from local_platform.cluster_execution.artifact_store.evaluation_inputs import MODEL_RECEIPT
+    from local_platform.native.input_stamp import replica_seal
+
+    model = tmp_path / "model"
+    model.mkdir()
+    shard = model / "shard"
+    shard.write_bytes(b"qualified")
+    executable = tmp_path / "runtime"
+    executable.write_bytes(b"image file")
+    identity = qualification._file_identity
+    binding = {"ref": "artifact://default/model@1", "sha256": "c" * 64,
+               "content_sha256": digest([{"path": shard.name, **identity(shard)}]),
+               "size_bytes": shard.stat().st_size}
+    mount = {**binding, "mount_root": str(model), "layout_version": 1}
+    receipt = {"directory": str(model), "binding": binding, "seal": replica_seal(model, "model", binding, "/app")}
+    (tmp_path / MODEL_RECEIPT).write_text(json.dumps(receipt))
+    proof = proof_for(shard)
+    proof["input_content"].append({"path": str(executable), **identity(executable)})
+    proof["input_content_sha256"] = digest(proof["input_content"])
+    proof["model_mount"] = mount
+    del proof["qualification_sha256"]
+    proof["qualification_sha256"] = digest(proof)
+
+    checked, calls = [], []
+    def read_file(path):
+        checked.append(path)
+        return identity(path)
+    def heartbeat(operation, *, evidence):
+        calls.append((operation, evidence["qualification"]["qualification_sha256"]))
+        return {"cancelled": False}
+    monkeypatch.setattr(qualification.os, "statvfs", lambda _: SimpleNamespace(f_flag=qualification.os.ST_RDONLY))
+    monkeypatch.setattr(qualification, "_file_identity", read_file)
+    envelope = {"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"],
+                "payload": {"schema": OBJECT_SCHEMA, "model_inputs": binding}}
+    ctx = SimpleNamespace(envelope=envelope, model_mount=mount, runtime_root=Path("/app"),
+                          check=lambda: None, control=SimpleNamespace(call=heartbeat))
+    assert qualification.verify_proof(proof, ctx) == proof
+    assert calls == [("heartbeat", proof["qualification_sha256"])]
+    assert checked == [executable]
+    executable.write_bytes(b"changed")
+    with pytest.raises(AttemptFenced, match="input bytes changed"):
+        qualification.verify_proof(proof, ctx)

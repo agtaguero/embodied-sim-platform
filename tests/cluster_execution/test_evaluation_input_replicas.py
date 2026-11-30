@@ -47,3 +47,40 @@ def test_published_source_mounts_only_the_bound_directory_for_each_container():
                           (peer, ["digest/source/inventory"])):
         mounts = [m for m in member["volumeMounts"] if m["name"] == "published-source"]
         assert [m["subPath"] for m in mounts] == paths and all(m["readOnly"] for m in mounts)
+
+
+def test_qualification_reads_only_registered_complete_model_inventory(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from local_platform.cluster_execution.artifacts import digest, file_identity
+
+    directory = tmp_path / "model"
+    directory.mkdir()
+    shard = directory / "weights"
+    shard.write_bytes(b"approved weights")
+    image_file = tmp_path / "python"
+    image_file.write_bytes(b"image-owned")
+    content = [{"path": "weights", **file_identity(shard)}]
+    proof = [{"path": str(shard), **file_identity(shard)}, {"path": str(image_file), **file_identity(image_file)}]
+    binding = {"ref": "asset@3", "sha256": "a" * 64, "content_sha256": digest(content),
+               "size_bytes": shard.stat().st_size}
+    mount = {**binding, "mount_root": str(directory), "layout_version": 1}
+    args = (mount, proof, "/app")
+    assert evaluation_inputs.qualified_model_paths(*args) == set()
+    receipt = tmp_path / evaluation_inputs.MODEL_RECEIPT
+    seal = evaluation_inputs.replica_seal(directory, "model", binding, "/app")
+    receipt.write_text(json.dumps({"binding": binding, "directory": str(directory), "seal": seal}))
+    with pytest.raises(ValueError, match="read-only"):
+        evaluation_inputs.qualified_model_paths(*args)
+    monkeypatch.setattr(os, "statvfs", lambda _: SimpleNamespace(f_flag=os.ST_RDONLY))
+    assert evaluation_inputs.qualified_model_paths(*args) == {shard}
+    assert evaluation_inputs.qualified_model_paths(mount, proof[1:], "/app") == set()
+    assert evaluation_inputs.qualified_model_paths(mount, [dict(proof[0], sha256="0" * 64)], "/app") == set()
+    with pytest.raises(ValueError, match="duplicate"):
+        evaluation_inputs.qualified_model_paths(mount, [proof[0], proof[0]], "/app")
+    before = shard.stat()
+    shard.write_bytes(b"different bytes!")
+    os.utime(shard, ns=(before.st_atime_ns, before.st_mtime_ns))
+    with pytest.raises(ValueError, match="verified model replica"):
+        evaluation_inputs.qualified_model_paths(*args)

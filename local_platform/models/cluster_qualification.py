@@ -322,7 +322,8 @@ def _validate_proof(proof, profile_sha256, image_digest, model_id=None):
 
 
 def verify_proof(proof, context):
-    if proof.get("model_mount") != _model_mount(context):
+    mount = _model_mount(context)
+    if proof.get("model_mount") != mount:
         raise AttemptFenced("Qualification belongs to a different model object or read-only mount layout")
     _validate_proof(proof, context.envelope["profile_sha256"], context.envelope["image_digest"])
     from local_platform.vla.resources import minimum_model_vram
@@ -337,10 +338,14 @@ def verify_proof(proof, context):
     content = proof["input_content"]
     if not isinstance(content, list) or not 1 <= len(content) <= 20000:
         raise ValueError("Portable qualification input inventory is invalid")
+    from local_platform.cluster_execution.artifact_store.evaluation_inputs import qualified_model_paths
+    published = qualified_model_paths(mount, content, context.runtime_root) if mount else set()
     for row in content:
         context.check()
         path = Path(row["path"])
-        if not path.is_absolute() or ".." in path.parts or _file_identity(path) != {
+        if not path.is_absolute() or ".." in path.parts:
+            raise AttemptFenced("Invalid qualified image/model input path")
+        if path not in published and _file_identity(path) != {
                 "sha256": row.get("sha256"), "size_bytes": row.get("size_bytes")}:
             raise AttemptFenced("Qualified image/model input bytes changed")
     return proof

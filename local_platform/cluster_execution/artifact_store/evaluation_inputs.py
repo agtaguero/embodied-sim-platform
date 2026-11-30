@@ -1,12 +1,17 @@
 """Bind published evaluation directories to the exact object versions verified at installation."""
+import json
 import os
+from pathlib import Path
 import re
 import time
 
 from local_platform.native.input_stamp import replica_seal
 
-from ..artifacts import ordinary
+from ..artifacts import digest, ordinary
 from ..models import dns_label
+
+
+MODEL_RECEIPT = "verified-evaluation-model.json"
 
 
 def validate_replicas(config):
@@ -45,3 +50,36 @@ def verify_replicas(root, payload, seals, deadline):
             raise ValueError("Published evaluation input differs from its verified object or filesystem identity")
         if time.monotonic() >= deadline:
             raise TimeoutError("Startup deadline expired checking evaluation inputs")
+
+
+def qualified_model_paths(mount, rows, runtime_root):
+    """Match the complete qualification inventory to the same published, read-only artifact."""
+    directory = Path(mount["mount_root"])
+    receipt_path = directory.parent / MODEL_RECEIPT
+    if not receipt_path.exists():
+        return set()  # Older initializers and per-job staged inputs require a fresh byte scan.
+    if (directory.resolve(strict=True) != directory or receipt_path.is_symlink() or not receipt_path.is_file()
+            or receipt_path.stat().st_size > 4096 or not os.statvfs(receipt_path).f_flag & os.ST_RDONLY
+            or not os.statvfs(directory).f_flag & os.ST_RDONLY):
+        raise ValueError("Model verification receipt requires its original read-only mounts")
+    binding = {key: mount[key] for key in ("ref", "sha256", "content_sha256", "size_bytes")}
+    expected = {"directory": str(directory), "binding": binding,
+                "seal": replica_seal(directory, "model", binding, str(runtime_root))}
+    if json.loads(receipt_path.read_bytes()) != expected:
+        raise ValueError("Qualified checkpoint differs from the verified model replica")
+
+    inventory = []
+    paths = set()
+    for row in rows:
+        path = Path(row["path"])
+        if path.is_relative_to(directory):
+            name = str(path.relative_to(directory))
+            if path in paths or ordinary(directory, name) != path:
+                raise ValueError("Qualification has a duplicate or invalid model path")
+            paths.add(path)
+            inventory.append({"path": name, "size_bytes": row["size_bytes"], "sha256": row["sha256"]})
+    inventory.sort(key=lambda item: item["path"])
+    if (sum(item["size_bytes"] for item in inventory) != binding["size_bytes"]
+            or digest(inventory) != binding["content_sha256"]):
+        return set()  # Some native qualifiers attest only the subset consumed by that model.
+    return paths
