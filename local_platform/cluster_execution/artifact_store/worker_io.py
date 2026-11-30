@@ -141,6 +141,9 @@ def _stage_area(control, root, area, ref, checksum, payload, limit, deadline, *,
     from .materialize import verify_tree
 
     destination = ordinary(root, area, exists=False)
+    mounted_model = area == "model" and os.environ.get("SIM_PLATFORM_VERIFY_MOUNTED_MODEL") == "1"
+    if mounted_model and (not destination.is_dir() or not os.statvfs(destination).f_flag & os.ST_RDONLY):
+        raise ValueError("Published model requires a read-only input mount")
     with tempfile.TemporaryDirectory(dir=root, prefix=".stage-") as tmp:
         directory = Path(tmp) / "bundle"
         directory.mkdir()
@@ -164,18 +167,19 @@ def _stage_area(control, root, area, ref, checksum, payload, limit, deadline, *,
                 path = relative(row["path"])
                 if path in entries or row["size_bytes"] < 0 or total + row["size_bytes"] >= limit:
                     raise ValueError("Input file inventory exceeds the Pod allocation")
-                target = ordinary(directory, path, exists=False)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                try:
-                    if meter is None:
-                        receive_file(row, target, deadline)
-                    else:
-                        receive_file(row, target, deadline, meter)
-                except (TransferUnavailable, ConnectionError, TimeoutError):
-                    # Renew the grant for the same offset and object version.
-                    time.sleep(min(0.2, max(0, deadline - time.monotonic())))
-                    retry = True
-                    break
+                if not mounted_model:
+                    target = ordinary(directory, path, exists=False)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    try:
+                        if meter is None:
+                            receive_file(row, target, deadline)
+                        else:
+                            receive_file(row, target, deadline, meter)
+                    except (TransferUnavailable, ConnectionError, TimeoutError):
+                        # Renew the grant for the same offset and object version.
+                        time.sleep(min(0.2, max(0, deadline - time.monotonic())))
+                        retry = True
+                        break
                 total += row["size_bytes"]
                 entries[path] = row
                 offset += 1
@@ -200,6 +204,11 @@ def _stage_area(control, root, area, ref, checksum, payload, limit, deadline, *,
             verify_tree(destination, entries.values())
         else:
             directory.rename(destination)
+        if mounted_model:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Startup deadline expired checking the published model")
+            print(json.dumps({"event": "published_model_verified", "manifest_sha256": checksum,
+                              "files": len(entries), "verified_bytes": total, "download_bytes": 0}), flush=True)
         return total
 
 

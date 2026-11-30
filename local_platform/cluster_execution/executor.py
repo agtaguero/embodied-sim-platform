@@ -36,6 +36,22 @@ def _resources(requirements):
     return {"requests": dict(value), "limits": dict(value)}
 
 
+def _mount_published_model(pod, claim, checksum, input_root):
+    # One read-only manifest directory replaces only the model portion of the input volume.
+    volume = "published-model"
+    pod["volumes"].append({"name": volume, "persistentVolumeClaim": {"claimName": claim, "readOnly": True}})
+    initializer, = pod["initContainers"]
+    initializer["env"].append({"name": "SIM_PLATFORM_VERIFY_MOUNTED_MODEL", "value": "1"})
+    for container in (initializer, *pod["containers"]):
+        mounts = container["volumeMounts"]
+        if any(m["name"] == "execution-inputs" and m["mountPath"] == input_root for m in mounts):
+            mounts.append({"name": volume, "mountPath": input_root + "/model", "subPath": checksum, "readOnly": True})
+        for mount in mounts:
+            path = PurePosixPath(mount.get("subPath", "."))
+            if mount["name"] == "execution-inputs" and path.is_relative_to("model"):
+                mount.update(name=volume, subPath=str(PurePosixPath(checksum) / path.relative_to("model")), readOnly=True)
+
+
 class ClusterExecutor(AttemptProtocol):
     def __init__(self, store: AttemptStore, client: KubernetesClient, configuration):
         if client.namespace != configuration.namespace:
@@ -331,6 +347,12 @@ class ClusterExecutor(AttemptProtocol):
                 "volumeMounts": [*peer_mounts, {"name": scratch, "mountPath": "/tmp"}],
                 "resources": _resources(companion), "securityContext": pod_spec["containers"][0]["securityContext"],
             })
+        model_claim = config.model_input_claims.get(profile.id)
+        model = envelope["payload"].get("model_inputs")
+        if objects and model_claim and model and not prepared:
+            if any(model.get(k) != v for k, v in profile.model_artifact.items()):
+                raise ValueError("Model claim differs from the frozen profile binding")
+            _mount_published_model(pod_spec, model_claim, model["sha256"], config.input_root)
         if profile.policy:
             from .profile_v2 import effective_placement
             pod_spec.update(effective_placement(profile))

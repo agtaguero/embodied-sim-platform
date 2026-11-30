@@ -45,6 +45,34 @@ def test_paced_input_preserves_the_frozen_object_and_startup_deadline(tmp_path, 
         worker_io.receive_file(row, target, deadline=1)
 
 
+def test_published_model_verifies_frozen_grants_without_download(tmp_path, monkeypatch):
+    model = tmp_path / "model"
+    model.mkdir()
+    weights = model / "weights"
+    weights.write_bytes(b"weights")
+    row = {"path": "weights", **file_identity(weights)}
+    binding = {"ref": "frozen", "sha256": "a" * 64, "size_bytes": 7, "content_sha256": digest([row])}
+    def grant(operation, *, offset, area):
+        assert (operation, offset, area) == ("stage-inputs", 0, "model")
+        return {"ref": binding["ref"], "manifest_sha256": binding["sha256"], "file_count": 1,
+                "files": [{**row, "version_id": "exact"}], "next_offset": None}
+    def check():
+        return worker_io._stage_area(SimpleNamespace(call=grant), tmp_path, "model", binding["ref"], binding["sha256"],
+                                     {"model_inputs": binding}, 100, worker_io.time.monotonic() + 10)
+    monkeypatch.setenv("SIM_PLATFORM_VERIFY_MOUNTED_MODEL", "1")
+    monkeypatch.setattr(worker_io, "receive_file", lambda *args, **kwargs: pytest.fail("read-only model was downloaded"))
+    with pytest.raises(ValueError, match="read-only"):
+        check()
+    readonly(monkeypatch)
+    assert check() == 7
+    weights.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="frozen file inventory"):
+        check()
+    binding["content_sha256"] = "b" * 64
+    with pytest.raises(ValueError, match="administrator inventory"):
+        check()
+
+
 def test_content_identity_survives_inode_and_mount_changes(tmp_path, monkeypatch):
     first, second = tmp_path / "node-a", tmp_path / "node-b"
     first.mkdir(); second.mkdir()

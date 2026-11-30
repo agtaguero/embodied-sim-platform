@@ -835,6 +835,40 @@ def test_large_input_manifest_is_bound_on_pvc_and_failed_submission_cleanup_is_p
     assert (inputs / receipt["envelope"]["payload"]["input_subdirectory"] / "files/data").read_bytes() == b"data"
 
 
+def test_published_model_claim_only_mounts_the_bound_model(rig, monkeypatch):
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    from local_platform.cluster_execution.executor import _mount_published_model
+
+    binding = {"ref": "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@1", "sha256": "a" * 64}
+    profile = replace(rig.profile, model_artifact=binding)
+    cfg = replace(rig.config, artifact_backend="s3", volumes=(), profiles={profile.id: profile},
+                  callback_url="https://api/internal/v1")
+    with pytest.raises(ValueError, match="object-pinned model"):
+        replace(cfg, model_input_claims={"unknown": "published"})
+    rig.executor.configuration = replace(cfg, model_input_claims={profile.id: "published"})
+    monkeypatch.setattr(rig.store, "manifest", lambda _: None)
+    payload = {"schema": OBJECT_SCHEMA, "model_inputs": dict(binding)}
+    attempt = {"attempt_id": "model-claim-test", "job_name": "sim-model", "request_sha256": "b" * 64,
+               "envelope": {"profile_id": profile.id, "profile_sha256": profile.sha256, "image_digest": profile.image,
+                            "callback_url": cfg.callback_url, "requirements": profile.resources.to_dict(), "payload": payload}}
+    pod = rig.executor._manifest(attempt)["spec"]["template"]["spec"]
+    volume = next(v for v in pod["volumes"] if v["name"] == "published-model")
+    assert volume["persistentVolumeClaim"] == {"claimName": "published", "readOnly": True}
+    for c in (*pod["containers"], *pod["initContainers"]):
+        mount = next(m for m in c["volumeMounts"] if m["name"] == "published-model")
+        assert mount == {"name": "published-model", "mountPath": cfg.input_root + "/model",
+                         "subPath": binding["sha256"], "readOnly": True}
+    payload["model_inputs"]["sha256"] = "e" * 64
+    with pytest.raises(ValueError, match="frozen profile"):
+        rig.executor._manifest(attempt)
+    # Some paired policies consume a nested model directory through a separate mount.
+    nested = {"name": "execution-inputs", "mountPath": "/policy", "subPath": "model/checkpoints", "readOnly": True}
+    peer = {"volumeMounts": [nested]}
+    _mount_published_model({"volumes": [], "initContainers": [{"env": [], "volumeMounts": []}], "containers": [peer]},
+                           "published", binding["sha256"], cfg.input_root)
+    assert nested["name"] == "published-model" and nested["subPath"] == binding["sha256"] + "/checkpoints"
+
+
 def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
     from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
 
