@@ -3,13 +3,17 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
 from functools import partial
 from threading import Barrier
+from types import SimpleNamespace
+import hashlib
 import json
 
 from fastapi import HTTPException
 import pytest
 
 from local_platform.benchmark_resources.package_catalog import package_catalog
+from local_platform.benchmark_resources.catalog import locations
 from local_platform.benchmark_resources.publish_catalog import publish_catalog
+from local_platform.benchmark_resources.geometry_pack import PACK
 from local_platform.benchmark_resources.published import PublishedCatalogs
 from local_platform.benchmark_resources.service import BenchmarkResources
 from local_platform.benchmark_resources.workflow import BenchmarkWorkflow
@@ -26,6 +30,94 @@ from tests.resources.test_benchmark_workflow import OBJECT, plan_and_create
 api_db, base_rig = artifact_cases.api_db, artifact_cases.base_rig
 controllers, objects = artifact_cases.controllers, artifact_cases.objects
 browser, workflow = benchmark_cases.browser, workflow_cases.workflow
+
+
+def test_full_catalogue_keeps_unpreviewable_assets_and_reads_sealed_ranges(browser, controllers, objects, tmp_path):
+    _, local, project, source, _ = browser
+    _, roots = locations("libero", {}, project)
+    roots[1].path.mkdir(parents=True)
+    texture = roots[1].path.parent / "textures/ceramic.png"
+    texture.parent.mkdir()
+    texture.write_bytes(b"installed robosuite texture" * 1024)
+    uri = "/old/installation/robosuite/models/assets/textures/ceramic.png"
+    portable = source / "assets/portable/model.xml"
+    portable.parent.mkdir()
+    portable.write_text(f'<mujoco><asset><texture file="{uri}"/></asset></mujoco>')
+    unavailable = source / "assets/bottle/model.xml"
+    unavailable.write_text('<mujoco><asset><mesh file="missing.obj"/></asset></mujoco>')
+    directory = tmp_path / "full"
+    package_catalog("libero", {}, project, directory)
+    store = ArtifactStore(controllers[0].store, objects[1])
+    receipt = publish_catalog(store, directory)
+    assert publish_catalog(store, directory) == receipt
+    pinned = tmp_path / "pinned.json"
+    pinned.write_text(json.dumps({"libero": receipt["ref"]}))
+    service = BenchmarkResources(local.manager, project=tmp_path / "cold", published=PublishedCatalogs(store, pinned))
+    listing = service.listing("libero", "asset")
+    assert {row["path"] for row in listing["items"]} == {
+        "cup/model.xml", "bottle/model.xml", "shared/cup.obj", "portable/model.xml"}
+    assets = {row["path"]: row["id"] for row in listing["items"]}
+    broken = assets["bottle/model.xml"]
+    assert "missing.obj" in service.detail("libero", "asset", broken)["preview_unavailable"]
+    with pytest.raises(HTTPException) as error:
+        service.bundle("libero", broken)
+    assert error.value.status_code == 422
+    cup = assets["cup/model.xml"]
+    assert service.detail("libero", "asset", cup)["related"][0]["name"] == "Move a cup"
+    catalog = service.catalog("libero", refresh=True)
+    assert "packages" not in catalog and assets["portable/model.xml"] in catalog["package_index"]
+    sealed = catalog["sealed"]
+    assert set(sealed.files) == {"catalog.json", PACK}
+    pack = sealed.row(PACK)
+    # Overwriting the object's current version must not change any preview bytes.
+    store.objects.client.put_object(Bucket=store.objects.bucket, Key=pack["object_key"], Body=b"replaced")
+    portable_id = assets["portable/model.xml"]
+    preview = service.bundle("libero", portable_id)
+    members = {row["path"]: row for row in preview["files"]}
+    for path, original in ((preview["texture_aliases"][uri], texture), ("portable/model.xml", portable)):
+        assert service.content("libero", portable_id, path, members[path]["sha256"]) == original.read_bytes()
+    assert service.detail("libero", "asset", portable_id)["reference_unavailable"]
+    with pytest.raises(HTTPException) as denied:
+        BenchmarkWorkflow(service, SimpleNamespace(resources=None), None).plan("libero", portable_id)
+    assert denied.value.status_code == 422
+    for row in service.bundle("libero", cup)["files"]:
+        raw = (source / "assets" / row["path"]).read_bytes()
+        assert service.content("libero", cup, row["path"], row["sha256"]) == raw
+        assert hashlib.sha256(raw).hexdigest() == row["sha256"]
+    with pytest.raises(ValueError, match="checksum"):
+        store.objects.read_member(pack["object_key"], pack["version_id"], pack["size_bytes"], 0, 1, "0" * 64)
+    with pytest.raises(ValueError, match="outside"):
+        store.objects.read_member(pack["object_key"], pack["version_id"], pack["size_bytes"], pack["size_bytes"], 1, "0" * 64)
+    assert store.objects.read_member(pack["object_key"], pack["version_id"], pack["size_bytes"], 0, 0,
+                                     hashlib.sha256(b"").hexdigest()) == b""
+
+
+def test_published_kitchen_layout_and_style_keep_the_original_yaml(browser, controllers, objects, tmp_path):
+    _, local, project, _, _ = browser
+    _, roots = locations("robocasa", {}, project)
+    for root in roots:
+        root.path.mkdir(parents=True, exist_ok=True)
+    scenes = next(root.path for root in roots if root.key == "scenes")
+    original = b"room:\r\n  walls: []\r\n"
+    for name in ("kitchen_layouts/train/layout001.yaml", "kitchen_styles/test/style001.yaml"):
+        path = scenes / name
+        path.parent.mkdir(parents=True)
+        path.write_bytes(original)
+    directory = tmp_path / "kitchen"
+    package_catalog("robocasa", {}, project, directory)
+    store = ArtifactStore(controllers[0].store, objects[1])
+    pinned = tmp_path / "kitchen-ref.json"
+    pinned.write_text(json.dumps({"robocasa": publish_catalog(store, directory)["ref"]}))
+    service = BenchmarkResources(local.manager, project=tmp_path / "cold", published=PublishedCatalogs(store, pinned))
+    listing = service.listing("robocasa", "asset")
+    assert listing["total"] == 2 and all("scene_definition" not in row for row in listing["items"])
+    for row, kind, split in zip(listing["items"], ("layout", "style"), ("train", "test")):
+        entry = service.detail("robocasa", "asset", row["id"])["scene_definition"]
+        assert entry == {"kind": kind, "split": split, "yaml": original.decode(),
+                         "sha256": hashlib.sha256(original).hexdigest()}
+        with pytest.raises(HTTPException) as error:
+            service.bundle("robocasa", row["id"])
+        assert error.value.status_code == 422
 
 
 def test_cold_catalogue_and_transactional_reference(browser, controllers, objects, api_db, postgres_credentials,

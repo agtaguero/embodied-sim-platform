@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from local_platform.runs.media_api import read_manifest
 from local_platform.runs.models import RunCreate
 from .catalog import BENCHMARKS, ROOT, build_catalog
-from .files import MAX_FILE, read_file, visual_bundle
+from .files import read_file, visual_bundle
 
 
 class BenchmarkResources:
@@ -64,7 +64,8 @@ class BenchmarkResources:
 
     @staticmethod
     def compact(item):
-        return {k: v for k, v in item.items() if k not in {'definition', 'dependencies', 'dependency_tokens', 'evidence', 'warnings'}}
+        return {k: v for k, v in item.items()
+                if k not in {'definition', 'scene_definition', 'dependencies', 'dependency_tokens', 'evidence', 'warnings'}}
 
     def listing(self, benchmark, kind, query='', page=1, page_size=24, collection='', refresh=False):
         catalog = self.catalog(benchmark, refresh)
@@ -91,7 +92,8 @@ class BenchmarkResources:
         catalog, item = self.get(benchmark, kind, identifier)
         result = dict(item, source=catalog['source'], engine=catalog['engine'])
         if kind == 'task':
-            result['related'] = [self.compact(a) for a in catalog['assets'] if a['id'] in item['dependencies']]
+            dependencies = set(item['dependencies'])
+            result['related'] = [self.compact(a) for a in catalog['assets'] if a['id'] in dependencies]
             result['dependency_note'] = '以下为固定声明引用或候选资产池。场景中的实际物体、布局和初态由原生任务 reset 决定。'
             result['collections'] = catalog['collections']
             result['links'] = [{'label': '打开原生评测', 'href': '#/evaluation/' + benchmark}]
@@ -107,11 +109,19 @@ class BenchmarkResources:
             result['collection'] = next(r for r in catalog['collections'] if r['id'] == item['collection_id'])
         return result
 
-    def bundle(self, benchmark, identifier):
+    def model(self, benchmark, identifier):
         catalog, item = self.get(benchmark, 'asset', identifier)
+        if 'scene_definition' in item:
+            raise HTTPException(422, '此资源为厨房场景配置，可在详情中查看 YAML 原文')
+        if reason := item.get('preview_unavailable'):
+            raise HTTPException(422, '此模型暂不能静态预览：' + reason)
+        return catalog, item
+
+    def bundle(self, benchmark, identifier):
+        catalog, item = self.model(benchmark, identifier)
         url = f'/api/benchmark-resources/{benchmark}/assets/{identifier}/file'
         if self.published is not None:
-            return self.published.bundle(catalog, catalog['packages'][identifier]['bundle'], url)
+            return self.published.bundle(catalog, self.published.package(catalog, identifier)['bundle'], url)
         root = next(r for r in catalog['roots'] if r.key == item['root'])
         bundle = visual_bundle(root.path, item, url)
         with self.lock:
@@ -123,14 +133,14 @@ class BenchmarkResources:
     def content(self, benchmark, identifier, path, sha256):
         # The caller can only read this model's enumerated dependency closure.
         if self.published is not None:
-            catalog, _ = self.get(benchmark, 'asset', identifier)
-            package = catalog['packages'][identifier]['bundle']
+            catalog, _ = self.model(benchmark, identifier)
+            package = self.published.package(catalog, identifier)['bundle']
             row = next((row for row in self.published.bundle(catalog, package, '')['files'] if row['path'] == path), None)
             if row is None:
                 raise HTTPException(404, '文件不属于该资产的视觉依赖')
             if row['sha256'] != sha256:
                 raise HTTPException(409, '资产文件已变化，请重新加载预览')
-            return catalog['sealed'].read('blobs/' + sha256, MAX_FILE)
+            return self.published.blob(catalog, row, read=True)
         with self.lock:
             cached = self.bundles.get((benchmark, identifier))
         if cached is None:

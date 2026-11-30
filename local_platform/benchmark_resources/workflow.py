@@ -42,10 +42,12 @@ class BenchmarkWorkflow:
             browser.project / '.cache/downloads' / ('mujoco-menagerie-' + PANDA_REVISION[:12]) / 'franka_emika_panda')).resolve()
 
     def _prepare(self, benchmark, identifier, *, obj_materials=None):
-        catalog, item = self.browser.get(benchmark, 'asset', identifier)
+        catalog, item = self.browser.model(benchmark, identifier)
+        if reason := item.get('reference_unavailable'):
+            raise HTTPException(422, reason)
         blobs = {}
         if self.browser.published is not None:
-            package = catalog['packages'][identifier]
+            package = self.browser.published.package(catalog, identifier)
             if obj_materials:
                 package = package.get('display_materials', package)
             bundle = self.browser.published.bundle(catalog, package['bundle'], '', blobs)

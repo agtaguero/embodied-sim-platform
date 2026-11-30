@@ -152,11 +152,11 @@ class S3Versions:
         except (S3ConnectionError, HTTPClientError, IncompleteReadError) as exc:
             raise VersionReadUnavailable("The versioned object read was interrupted") from exc
 
-    def _version_response(self, operation, key, version):
+    def _version_response(self, operation, key, version, **parameters):
         from botocore.exceptions import ClientError
 
         try:
-            return operation(Bucket=self.bucket, Key=key, VersionId=version_identity(version))
+            return operation(Bucket=self.bucket, Key=key, VersionId=version_identity(version), **parameters)
         except ClientError as exc:
             if (exc.response.get("Error", {}).get("Code") != "404"
                     or exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404):
@@ -171,6 +171,26 @@ class S3Versions:
             response = self._version_response(self.client.head_object, key, version)
             if response.get("VersionId") != version or response["ContentLength"] != size:
                 raise ValueError("Stored artifact version or length differs")
+
+    def read_member(self, key, version, object_size, offset, size, sha256):
+        """Read a digest-bound member of an immutable, uncompressed object."""
+        if not 0 <= offset <= offset + size <= object_size:
+            raise ValueError("Member is outside the sealed object")
+        with self._version_errors():
+            if size:
+                end = offset + size - 1
+                response = self._version_response(self.client.get_object, key, version, Range=f"bytes={offset}-{end}")
+                with closing(response["Body"]) as stream:
+                    if (response.get("VersionId") != version or response.get("ContentLength") != size
+                            or response.get("ContentRange") != f"bytes {offset}-{end}/{object_size}"):
+                        raise ValueError("Stored member range or version differs")
+                    raw = stream.read(size + 1)
+            else:
+                self.confirm_version(key, version, object_size)
+                raw = b""
+        if len(raw) != size or hashlib.sha256(raw).hexdigest() != sha256:
+            raise ValueError("Stored member checksum or length differs")
+        return raw
 
     def chunks(self, key, version, size, sha256):
         with self._version_errors():

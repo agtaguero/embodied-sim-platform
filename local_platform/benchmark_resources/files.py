@@ -24,6 +24,8 @@ from .model_xml import MODEL_XML_BYTES, collada_images
 MAX_FILE = 32 * 1024**2
 MAX_BUNDLE = 128 * 1024**2
 MAX_FILES = 512
+_CERAMIC_TEXTURE = 'textures/ceramic.png'
+_PUBLISHED_CERAMIC = '__robosuite__/' + _CERAMIC_TEXTURE
 _WAVEFRONT_REFERENCE = re.compile(
     rb'(?:\A|[\r\n])[ \t]*(mtllib|(?i:map_[^\s#]*|bump|norm|disp))[ \t]+([^\r\n]*)')
 
@@ -88,7 +90,7 @@ def xml_document(raw):
         raise ValueError('模型 XML 格式无效：' + str(exc)) from exc
 
 
-def xml_dependencies(entry, document):
+def xml_dependencies(entry, document, texture_aliases=None):
     compiler = document.find('compiler')
     settings = compiler.attrib if compiler is not None else {}
     result = []
@@ -97,7 +99,14 @@ def xml_dependencies(entry, document):
         if not value:
             continue
         directory = settings.get('meshdir', '') if element.tag == 'mesh' else settings.get('texturedir', '') if element.tag == 'texture' else ''
-        if value.startswith('package://'):
+        if (texture_aliases is not None and element.tag == 'texture' and value.startswith('/')
+                and value.endswith('/robosuite/models/assets/' + _CERAMIC_TEXTURE)
+                and '..' not in PurePosixPath(value).parts):
+            # Some upstream MJCFs recorded the author's absolute installation path.
+            # Only the named component in the publisher's own robosuite is opened.
+            target = _PUBLISHED_CERAMIC
+            texture_aliases[value] = target
+        elif value.startswith('package://'):
             package, _, suffix = value.removeprefix('package://').partition('/')
             ancestors = list(PurePosixPath(entry).parents)
             parent = next((p for p in ancestors if p.name == package), None)
@@ -126,12 +135,13 @@ def snapshot_files(bundle):
             for row in sorted(bundle['files'], key=lambda row: row['path'])]
 
 
-def visual_bundle(root, asset, base_url, *, obj_materials=None, contents=None):
+def visual_bundle(root, asset, base_url, *, obj_materials=None, contents=None, robosuite_assets=None):
     if obj_materials is None:
         # MuJoCo takes mesh materials from MJCF/URDF. A standalone Wavefront
         # preview instead needs the MTL and texture files declared by the OBJ.
         obj_materials = PurePosixPath(asset['path']).suffix.lower() not in {'.xml', '.urdf'}
     files, pending, total = {}, [asset['path']], 0
+    texture_aliases = {} if robosuite_assets is not None else None
     stamps = {} if contents is not None else None
     while pending:
         entry = pending.pop()
@@ -139,14 +149,19 @@ def visual_bundle(root, asset, base_url, *, obj_materials=None, contents=None):
             continue
         if len(files) >= MAX_FILES:
             raise ValueError('模型依赖超过 512 个文件')
-        raw = read_file(root, entry, stamps=stamps)
+        file_root, name = root, entry
+        if entry == _PUBLISHED_CERAMIC and texture_aliases:
+            if (root / '__robosuite__').exists():
+                raise ValueError('官方资产包与 robosuite 组件路径冲突')
+            file_root, name = robosuite_assets, _CERAMIC_TEXTURE
+        raw = read_file(file_root, name, stamps=stamps.setdefault(file_root, {}) if stamps is not None else None)
         total += len(raw)
         if total > MAX_BUNDLE:
             raise ValueError('模型视觉依赖超过 128 MiB')
         suffix = PurePosixPath(entry).suffix.lower()
         refs = []
         if suffix in {'.xml', '.urdf'}:
-            refs = xml_dependencies(entry, xml_document(raw))
+            refs = xml_dependencies(entry, xml_document(raw), texture_aliases)
         elif suffix == '.dae':
             refs.extend(dependency(entry, image) for image in collada_images(raw))
         elif obj_materials and suffix in {'.obj', '.mtl'}:
@@ -180,12 +195,14 @@ def visual_bundle(root, asset, base_url, *, obj_materials=None, contents=None):
             contents[entry] = raw
         pending.extend(refs)
     if stamps is not None:
-        for entry, expected in stamps.items():
-            with _open_file(root, entry) as stream:
-                if _file_stamp(stream) != expected:
-                    raise HTTPException(409, '官方资产在读取期间变化，请重新检查引用')
+        for file_root, entries in stamps.items():
+            for entry, expected in entries.items():
+                with _open_file(file_root, entry) as stream:
+                    if _file_stamp(stream) != expected:
+                        raise HTTPException(409, '官方资产在读取期间变化，请重新检查引用')
     return {'entrypoint': asset['path'], 'format': asset['format'], 'files': list(files.values()),
             'total_bytes': total, 'scope': 'file_visual_geometry',
+            **({'texture_aliases': texture_aliases} if texture_aliases else {}),
             'limitations': ['展示实际文件的静态视觉几何；机器人关节为文件零位，未执行任务 reset 或物理仿真',
                             '预览不授予原生执行资格；任务中的物体选择、缩放和初态以原生运行结果为准']}
 

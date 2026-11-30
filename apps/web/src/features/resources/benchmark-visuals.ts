@@ -16,6 +16,7 @@ export type BenchmarkVisualBundle = {
   files: VisualFile[]
   total_bytes: number
   limitations: string[]
+  texture_aliases?: Record<string, string>
 }
 const base = 'https://benchmark-assets.invalid/'
 const child = (element: Element, tag: string) => Array.from(element.children).find((item) => item.tagName === tag)
@@ -284,7 +285,15 @@ export async function loadBenchmarkVisual(bundle: BenchmarkVisualBundle, signal:
             const mesh = meshes.get(g.mesh)
             if (!mesh) throw new Error('MJCF mesh 未声明：' + g.mesh)
             const m = attrs(mesh)
-            if (m.refpos || m.refquat) throw new Error('此 mesh 使用尚未支持的参考姿态')
+            const refpos = xyz(numbers(m.refpos, [0, 0, 0]))
+            const refquat = numbers(m.refquat, [1, 0, 0, 0])
+            if (
+              refpos.some((v) => v !== 0) ||
+              refquat.length !== 4 ||
+              Math.abs(refquat[0]) !== 1 ||
+              refquat.slice(1).some((v) => v !== 0)
+            )
+              throw new Error('此 mesh 使用尚未支持的参考姿态')
             geometry = await parseMesh(relative(path, [compiler.meshdir, m.file].filter(Boolean).join('/')))
             geometry.scale.fromArray(xyz(numbers(m.scale, [1, 1, 1])))
           } else {
@@ -306,7 +315,10 @@ export async function loadBenchmarkVisual(bundle: BenchmarkVisualBundle, signal:
           decorate(
             geometry,
             g.rgba || mat.rgba,
-            texture.file ? relative(path, [compiler.texturedir, texture.file].filter(Boolean).join('/')) : undefined,
+            texture.file
+              ? (bundle.texture_aliases?.[texture.file] ??
+                  relative(path, [compiler.texturedir, texture.file].filter(Boolean).join('/')))
+              : undefined,
           )
           holder.name = g.name || g.mesh || g.type || 'geom'
           holder.add(geometry)

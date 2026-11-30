@@ -1,14 +1,16 @@
 """Package a selected batch from a verified installation for project artifact publication."""
 import argparse
 from collections import Counter
+import errno
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import BadZipFile
 
 from .catalog import BENCHMARKS, ROOT, build_catalog
 from .component_source import asset_version
 from .files import snapshot_files, visual_bundle
-from .published import INDEX_BYTES, SCHEMA
+from .published import FULL_SCHEMA, INDEX_BYTES, PREPARED_INDEX_BYTES, SCHEMA
 
 
 def package_catalog(benchmark, config, project, destination, *, selected=(), panda=None):
@@ -18,6 +20,10 @@ def package_catalog(benchmark, config, project, destination, *, selected=(), pan
     catalog = build_catalog(benchmark, config, project)
     roots = {root.key: root for root in catalog.pop("roots")}
     selected = set(selected)
+    if not selected:
+        incomplete = [group["name"] for group in catalog["collections"] if group["status"] not in {"installed", "empty"}]
+        if incomplete:
+            raise ValueError("Incomplete installation inventory: " + ", ".join(incomplete))
     if selected:
         catalog["assets"] = [row for row in catalog["assets"] if row["id"] in selected]
         if {row["id"] for row in catalog["assets"]} != selected:
@@ -37,26 +43,48 @@ def package_catalog(benchmark, config, project, destination, *, selected=(), pan
         output = Path(scratch) / "release"
         (output / "blobs").mkdir(parents=True)
 
-        def package(root, item, **options):
+        def collect(root, item, **options):
             blobs = {}
             bundle = visual_bundle(root, item, "", contents=blobs, **options)
             for row in bundle["files"]:
                 del row["url"]
+            return bundle, blobs
+
+        def store(bundle, blobs):
+            for row in bundle["files"]:
                 path = output / "blobs" / row["sha256"]
                 if not path.exists():
                     path.write_bytes(blobs[row["path"]])
-            return bundle, blobs
 
         packages = {}
         for item in catalog["assets"]:
+            if "scene_definition" in item:
+                continue
             root = roots[item["root"]]
-            bundle, blobs = package(root.path, item)
+            materials = (roots["robots"].path.parent if not selected and benchmark in {"libero", "robocasa"}
+                         and item["format"] == "xml" else None)
+            try:
+                bundle, blobs = collect(root.path, item, robosuite_assets=materials)
+            except (OSError, ValueError, BadZipFile) as exc:
+                if selected:
+                    raise
+                if isinstance(exc, OSError):
+                    if exc.errno not in {errno.ENOENT, errno.ENOTDIR, errno.ELOOP}:
+                        raise
+                    reason = "模型依赖缺失或路径无法在资产目录内解析：" + str(exc.filename or item["path"])
+                else:
+                    reason = str(exc)
+                item["preview_unavailable"] = reason[:350]
+                continue
+            store(bundle, blobs)
+            if bundle.get("texture_aliases"):
+                item["reference_unavailable"] = "原始 MJCF 使用上游安装的绝对材质路径。静态查看器已关联固定 robosuite 材质，保存为自建场景资产需先适配该路径。"
             version = asset_version(project, benchmark, root, catalog["source"], snapshot_files(bundle), blobs)
             entry = {"bundle": bundle, "asset_upstream_version": version}
             # Older MJCF/URDF references also pinned available Wavefront display materials.
             if item["format"] in {"xml", "urdf"} and any(path.lower().endswith(".obj") for path in blobs):
                 try:
-                    display, contents = package(root.path, item, obj_materials=True)
+                    display, contents = collect(root.path, item, obj_materials=True, robosuite_assets=materials)
                 except (OSError, ValueError):
                     # The native package remains valid when optional display files are unavailable.
                     display = None
@@ -66,12 +94,17 @@ def package_catalog(benchmark, config, project, destination, *, selected=(), pan
                             raise ValueError("Asset changed while collecting its optional display materials")
                     display_version = asset_version(project, benchmark, root, catalog["source"],
                                                     snapshot_files(display), contents)
+                    store(display, contents)
                     entry["display_materials"] = {"bundle": display, "asset_upstream_version": display_version}
             packages[item["id"]] = entry
-        robot = package(Path(panda), {"path": "panda.xml", "format": "mjcf"}, obj_materials=False)[0] if panda else None
-        index = {**catalog, "schema": SCHEMA, "packages": packages, "panda": robot}
+        robot = None
+        if panda:
+            robot, robot_blobs = collect(Path(panda), {"path": "panda.xml", "format": "mjcf"}, obj_materials=False)
+            store(robot, robot_blobs)
+        model_batch = selected and all("scene_definition" not in item for item in catalog["assets"])
+        index = {**catalog, "schema": SCHEMA if model_batch else FULL_SCHEMA, "packages": packages, "panda": robot}
         raw = json.dumps(index, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
-        if len(raw) > INDEX_BYTES:
+        if len(raw) > (INDEX_BYTES if model_batch else PREPARED_INDEX_BYTES):
             raise ValueError("Catalogue index exceeds the read budget")
         (output / "catalog.json").write_bytes(raw)
         output.rename(destination)

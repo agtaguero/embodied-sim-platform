@@ -86,7 +86,11 @@ def locations(benchmark, config, project=ROOT):
     return source, [AssetRoot(r.key, r.label, r.path.resolve(), r.asset_type) for r in roots]
 
 
-def inventory(root):
+SCENE_YAML_BYTES = 256 * 1024
+KITCHEN_SCENE = re.compile(r'kitchen_(layouts|styles)/(train|test)/[a-zA-Z0-9_.-]+\.yaml')
+
+
+def inventory(root, *, scenes=None):
     paths, models, visited = [], [], 0
     if not root.path.is_dir():
         return [], 'missing', '安装目录不存在'
@@ -100,9 +104,23 @@ def inventory(root):
                 raise ValueError('资产目录超过扫描预算（250000 文件 / 20 秒）')
             path = Path(directory) / name
             suffix = path.suffix.lower()
-            if suffix not in VISUAL_FORMATS or path.is_symlink() or not path.is_file():
+            if suffix not in VISUAL_FORMATS and not (scenes is not None and suffix == '.yaml'):
+                continue
+            if path.is_symlink() or not path.is_file():
                 continue
             relative = path.relative_to(root.path).as_posix()
+            if suffix == '.yaml':
+                if match := KITCHEN_SCENE.fullmatch(relative):
+                    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+                    with os.fdopen(fd, 'rb') as stream:
+                        if not stat.S_ISREG(os.fstat(fd).st_mode):
+                            continue
+                        raw = stream.read(SCENE_YAML_BYTES + 1)
+                    if len(raw) > SCENE_YAML_BYTES:
+                        raise ValueError('厨房场景配置超过 256 KiB')
+                    scenes[relative] = {'kind': 'layout' if match[1] == 'layouts' else 'style', 'split': match[2],
+                                        'sha256': hashlib.sha256(raw).hexdigest(), 'yaml': raw.decode('utf-8')}
+                continue
             if suffix == '.xml':
                 fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
                 with os.fdopen(fd, 'rb') as stream:
@@ -123,7 +141,9 @@ def inventory(root):
         if any(word in path.lower() for word in ('collision', 'coacd', 'convex')):
             continue
         meshes.append(path)
-    entries = sorted(set(models + meshes))
+    entries = sorted(set(models + meshes) | set(scenes or {}))
+    if scenes:
+        return entries, 'installed', '已读取官方厨房布局与样式定义'
     return entries, 'installed' if entries else 'empty', ('已发现实际模型文件；执行资格另行检查' if entries else '目录存在，尚未发现支持的模型文件')
 
 
@@ -246,8 +266,9 @@ def build_catalog(benchmark, config, project=ROOT):
     upstream = manifest.get('source') or read_json(project / 'config/runtime-specs/robodojo/source.json')
     assets, root_states = [], []
     for root in roots:
+        scenes = {} if benchmark == 'robocasa' and root.key == 'scenes' else None
         try:
-            paths, status, reason = inventory(root)
+            paths, status, reason = inventory(root, scenes=scenes)
         except (OSError, ValueError) as exc:
             paths, status, reason = [], 'error', ((exc.strerror or type(exc).__name__) if isinstance(exc, OSError) else str(exc))[:300]
         collection_id = identifier(benchmark, root.key)
@@ -257,6 +278,7 @@ def build_catalog(benchmark, config, project=ROOT):
             entry = Path(path)
             name = entry.parent.as_posix() if entry.stem.lower() in {'model', 'object', 'textured', 'mobility'} else path
             assets.append({'id': identifier(benchmark, root.key, path), 'kind': 'asset', 'benchmark': benchmark,
+                           **({'scene_definition': scenes[path]} if scenes and path in scenes else {}),
                            'name': name, 'path': path, 'root': root.key, 'collection_id': collection_id,
                            'asset_type': ('robot' if 'robots' in entry.parts else root.asset_type),
                            'format': entry.suffix[1:].lower(), 'read_only': True})

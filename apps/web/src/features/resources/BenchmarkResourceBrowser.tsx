@@ -29,6 +29,8 @@ type Entry = {
   path?: string
   format?: string
   asset_type?: string
+  preview_unavailable?: string
+  reference_unavailable?: string
   read_only: true
 }
 type Collection = { id: string; name: string; status: string; reason: string; asset_count: number }
@@ -45,6 +47,7 @@ type Catalog = {
   manifest_sha256: string
 }
 type Detail = Entry & {
+  scene_definition?: { kind: 'layout' | 'style'; split: string; sha256: string; yaml: string }
   source: Record<string, unknown>
   engine: string
   definition?: Record<string, unknown>
@@ -296,16 +299,29 @@ function ResourceDetail({ detail }: { detail: Detail }) {
           ))}
         </div>
       </header>
-      {detail.kind === 'asset' && (
-        <BenchmarkReferencePanel key={detail.id} benchmark={detail.benchmark} identifier={detail.id} />
-      )}
-      {detail.kind === 'asset' ? (
+      {detail.kind === 'asset' &&
+        !detail.scene_definition &&
+        !detail.preview_unavailable &&
+        !detail.reference_unavailable && (
+          <BenchmarkReferencePanel key={detail.id} benchmark={detail.benchmark} identifier={detail.id} />
+        )}
+      {detail.reference_unavailable && <p className="benchmark-empty">{detail.reference_unavailable}</p>}
+      {detail.scene_definition ? (
+        <section className="benchmark-section">
+          <h3>{detail.scene_definition.kind === 'layout' ? '厨房布局' : '厨房样式'}</h3>
+          <p>
+            {detail.scene_definition.split === 'train' ? '训练集' : '测试集'} · SHA-256{' '}
+            <code>{detail.scene_definition.sha256}</code>
+          </p>
+          <pre>{detail.scene_definition.yaml}</pre>
+        </section>
+      ) : detail.kind === 'asset' ? (
         <section className="benchmark-section">
           <div className="benchmark-section-heading">
             <h3>真实模型预览</h3>
             <button
               className="button primary"
-              disabled={busy}
+              disabled={busy || !!detail.preview_unavailable}
               onClick={() => {
                 pending.current?.abort()
                 const abort = new AbortController()
@@ -339,6 +355,8 @@ function ResourceDetail({ detail }: { detail: Detail }) {
             <Suspense fallback={<p role="status">正在准备三维查看器…</p>}>
               <BenchmarkPreview bundle={bundle} />
             </Suspense>
+          ) : detail.preview_unavailable ? (
+            <p className="benchmark-empty">此模型暂不能静态预览。{detail.preview_unavailable}</p>
           ) : (
             <p className="benchmark-empty">
               点击加载实际文件，查看可旋转、缩放的模型。预览使用文件静态姿态，物理与任务适配仍由原生入口检查。
