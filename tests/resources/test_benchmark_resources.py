@@ -65,6 +65,20 @@ def test_all_six_catalogs_and_missing_installations_still_show_tasks(browser):
     assert client.get('/api/benchmark-resources/unknown').status_code == 404
 
 
+def test_task_detail_uses_the_deployed_camera_preview_profile(browser):
+    _, service, _, _, _ = browser
+    task = service.catalog('libero')['tasks'][0]
+
+    def missing(handler, *, route):
+        assert (handler, route) == ('service.evaluation', 'generic_run')
+        raise ValueError('profile unavailable')
+
+    service.manager.cluster_execution = SimpleNamespace(profile_for=missing)
+    assert not service.detail('libero', 'task', task['id'])['preview_supported']
+    service.manager.cluster_execution.profile_for = lambda handler, *, route: 'installed'
+    assert service.detail('libero', 'task', task['id'])['preview_supported']
+
+
 def test_dependencies_are_from_checked_declarations_and_reverse_linked(browser):
     client, service, _, source, _ = browser
     task = service.catalog('libero')['tasks'][0]

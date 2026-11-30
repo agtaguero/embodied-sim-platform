@@ -40,10 +40,18 @@ def write_pack(target, directory, sizes, packages):
 class GeometryPack:
     def __init__(self, sealed, offsets, packages):
         self.objects = sealed.objects
-        self.row = sealed.row(PACK)
+        self.row = row = sealed.row(PACK)
         self.offsets = offsets
-        self.packages = packages
-        self.package = lru_cache(maxsize=32)(self._package)
+        # The cache must not retain its owning catalogue after an explicit refresh.
+        @lru_cache(maxsize=32)
+        def package(identifier):
+            offset, size, sha = packages[identifier]
+            if not 0 < size <= PACKAGE_METADATA_BYTES:
+                raise ValueError("Model package metadata exceeds its read budget")
+            return json.loads(sealed.objects.read_member(row["object_key"], row["version_id"], row["size_bytes"],
+                                                        offset, size, sha))
+
+        self.package = package
 
     def _range(self, offset, size, sha, *, read):
         if (type(offset) is not int or type(size) is not int or not re.fullmatch("[0-9a-f]{64}", sha)
@@ -52,12 +60,6 @@ class GeometryPack:
         if read:
             return self.objects.read_member(self.row["object_key"], self.row["version_id"], self.row["size_bytes"],
                                             offset, size, sha)
-
-    def _package(self, identifier):
-        offset, size, sha = self.packages[identifier]
-        if not 0 < size <= PACKAGE_METADATA_BYTES:
-            raise ValueError("Model package metadata exceeds its read budget")
-        return json.loads(self._range(offset, size, sha, read=True))
 
     def blob(self, sha, size, *, read):
         location = self.offsets[sha]

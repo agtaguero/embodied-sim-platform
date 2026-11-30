@@ -103,6 +103,13 @@ class BenchmarkResources:
             result['preview_supported'] = benchmark != 'robodojo'
             result['preview_note'] = ('通过现有环境检查队列运行 1 步并读取实际相机图像；不产生模型评分。' if benchmark != 'robodojo'
                                       else 'RoboDojo 通过原生评测入口查看任务场景录像；资产模型可直接预览。')
+            cluster = getattr(self.manager, 'cluster_execution', None)
+            if result['preview_supported'] and cluster is not None:
+                try:
+                    cluster.profile_for('service.evaluation', route='generic_run')
+                except ValueError:
+                    result['preview_supported'] = False
+                    result['preview_note'] = '本站尚未配置通用任务场景预览执行器。可查看已有记录，或打开该基准的原生评测。'
         else:
             result['related'] = [self.compact(t) for t in catalog['tasks'] if identifier in t['dependencies']]
             result['dependency_note'] = '直接关联来自任务固定声明；同包资产不表示每次运行都会使用。'
