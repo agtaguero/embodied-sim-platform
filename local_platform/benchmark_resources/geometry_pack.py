@@ -3,6 +3,7 @@ from functools import lru_cache
 import hashlib
 import json
 import re
+from typing import NamedTuple
 import zlib
 
 from ..cluster_execution.artifacts import ordinary
@@ -10,6 +11,14 @@ from .files import MAX_FILE
 
 PACK = "geometry.pack"
 PACKAGE_METADATA_BYTES = 4 * 1024**2
+TRANSFER_PART_BYTES = 512 * 1024
+
+
+class PackMember(NamedTuple):
+    offset: int
+    size_bytes: int
+    sha256: str
+    encoding: str
 
 
 def write_pack(target, directory, sizes, packages):
@@ -53,29 +62,40 @@ class GeometryPack:
 
         self.package = package
 
-    def _range(self, offset, size, sha, *, read):
-        if (type(offset) is not int or type(size) is not int or not re.fullmatch("[0-9a-f]{64}", sha)
-                or not 0 <= offset <= offset + size <= self.row["size_bytes"]):
+    def member(self, sha, size):
+        if type(size) is not int or not 0 <= size <= MAX_FILE or not re.fullmatch("[0-9a-f]{64}", sha):
+            raise ValueError("Invalid published file identity or size")
+        location = self.offsets[sha]
+        if isinstance(location, list):
+            offset, stored_size, stored_sha = location
+            if type(stored_size) is not int or not 0 < stored_size < size:
+                raise ValueError("Invalid compressed model file length")
+            member = PackMember(offset, stored_size, stored_sha, "deflate")
+        else:
+            member = PackMember(location, size, sha, "identity")
+        if (type(member.offset) is not int or not re.fullmatch("[0-9a-f]{64}", member.sha256)
+                or not 0 <= member.offset <= member.offset + member.size_bytes <= self.row["size_bytes"]):
             raise ValueError("Member lies outside its published geometry pack")
-        if read:
-            return self.objects.read_member(self.row["object_key"], self.row["version_id"], self.row["size_bytes"],
-                                            offset, size, sha)
+        return member
+
+    def read(self, member, reader=None):
+        read_member = reader or self.objects.read_member
+        return read_member(self.row["object_key"], self.row["version_id"], self.row["size_bytes"],
+                           member.offset, member.size_bytes, member.sha256)
 
     def blob(self, sha, size, *, read):
-        location = self.offsets[sha]
-        if not isinstance(location, list):
-            return self._range(location, size, sha, read=read)
-        offset, encoded_size, encoded_sha = location
-        if not 0 < encoded_size < size <= MAX_FILE:
-            raise ValueError("Invalid compressed model file length")
-        encoded = self._range(offset, encoded_size, encoded_sha, read=read)
-        if read:
-            decoder = zlib.decompressobj()
-            try:
-                raw = decoder.decompress(encoded, size + 1)
-            except zlib.error as exc:
-                raise ValueError("Invalid compressed model file") from exc
-            if (len(raw) != size or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail
-                    or hashlib.sha256(raw).hexdigest() != sha):
-                raise ValueError("Unpacked model file differs from its declared content")
-            return raw
+        member = self.member(sha, size)
+        if not read:
+            return
+        encoded = self.read(member)
+        if member.encoding == "identity":
+            return encoded
+        decoder = zlib.decompressobj()
+        try:
+            raw = decoder.decompress(encoded, size + 1)
+        except zlib.error as exc:
+            raise ValueError("Invalid compressed model file") from exc
+        if (len(raw) != size or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail
+                or hashlib.sha256(raw).hexdigest() != sha):
+            raise ValueError("Unpacked model file differs from its declared content")
+        return raw

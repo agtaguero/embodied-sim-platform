@@ -7,9 +7,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { USDLoader } from 'three/addons/loaders/USDLoader.js'
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js'
 import { disposeObject } from './AssetPreview'
-import { fetchApi, readJsonResponse } from '../../shared/api'
+import { downloadBenchmarkFiles } from './benchmark-download'
+import type { DownloadProgress, VisualFile } from './benchmark-download'
 
-export type VisualFile = { path: string; size_bytes: number; sha256: string; url: string }
 export type BenchmarkVisualBundle = {
   entrypoint: string
   format: string
@@ -40,8 +40,12 @@ const mime = (path: string) =>
         ? 'image/webp'
         : 'application/octet-stream'
 
-export async function loadBenchmarkVisual(bundle: BenchmarkVisualBundle, signal: AbortSignal, urls: string[]) {
-  const bytes = new Map<string, ArrayBuffer>()
+export async function loadBenchmarkVisual(
+  bundle: BenchmarkVisualBundle,
+  signal: AbortSignal,
+  urls: string[],
+  progress: DownloadProgress,
+) {
   const blobs = new Map<string, string>()
   // Resolve every request from the verified closure. Loaders cannot fetch an
   // arbitrary network URL or silently substitute a different local file.
@@ -74,28 +78,13 @@ export async function loadBenchmarkVisual(bundle: BenchmarkVisualBundle, signal:
       if (!objectURL) throw new Error('视觉依赖未包含：' + path)
       return objectURL
     })
-    let cursor = 0
-    await Promise.all(
-      Array.from({ length: Math.min(4, bundle.files.length) }, async () => {
-        while (cursor < bundle.files.length) {
-          const file = bundle.files[cursor++]
-          signal.throwIfAborted()
-          const response = await fetchApi(file.url, { signal, credentials: 'same-origin', redirect: 'error' })
-          if (!response.ok) await readJsonResponse(response)
-          const data = await response.arrayBuffer()
-          if (data.byteLength !== file.size_bytes) throw new Error('模型文件长度已变化：' + file.path)
-          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (v) =>
-            v.toString(16).padStart(2, '0'),
-          ).join('')
-          if (digest !== file.sha256) throw new Error('模型文件摘要不符：' + file.path)
-          signal.throwIfAborted()
-          bytes.set(file.path, data)
-          const url = URL.createObjectURL(new Blob([data], { type: mime(file.path) }))
-          blobs.set(file.path, url)
-          urls.push(url)
-        }
-      }),
-    )
+    const bytes = await downloadBenchmarkFiles(bundle.files, signal, progress)
+    signal.throwIfAborted()
+    for (const [path, data] of bytes) {
+      const url = URL.createObjectURL(new Blob([data], { type: mime(path) }))
+      blobs.set(path, url)
+      urls.push(url)
+    }
     const relative = (entry: string, value: string) => {
       if (value.startsWith('package://')) {
         const [name, ...tail] = value.slice(10).split('/')

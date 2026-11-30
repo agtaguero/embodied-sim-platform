@@ -137,16 +137,25 @@ class BenchmarkResources:
             self.bundles[benchmark, identifier] = (root.path, bundle)
         return bundle
 
+    def _published_file(self, benchmark, identifier, path, sha256):
+        catalog, _ = self.model(benchmark, identifier)
+        package = self.published.package(catalog, identifier)['bundle']
+        row = next((row for row in self.published.bundle(catalog, package, '')['files'] if row['path'] == path), None)
+        if row is None:
+            raise HTTPException(404, '文件不属于该资产的视觉依赖')
+        if row['sha256'] != sha256:
+            raise HTTPException(409, '资产文件已变化，请重新加载预览')
+        return catalog, row
+
+    def transfer_part(self, benchmark, identifier, path, sha256, index):
+        if self.published is None:
+            raise HTTPException(404, '此目录未发布分段模型文件')
+        catalog, row = self._published_file(benchmark, identifier, path, sha256)
+        return self.published.part(catalog, row, index)
+
     def content(self, benchmark, identifier, path, sha256):
-        # The caller can only read this model's enumerated dependency closure.
         if self.published is not None:
-            catalog, _ = self.model(benchmark, identifier)
-            package = self.published.package(catalog, identifier)['bundle']
-            row = next((row for row in self.published.bundle(catalog, package, '')['files'] if row['path'] == path), None)
-            if row is None:
-                raise HTTPException(404, '文件不属于该资产的视觉依赖')
-            if row['sha256'] != sha256:
-                raise HTTPException(409, '资产文件已变化，请重新加载预览')
+            catalog, row = self._published_file(benchmark, identifier, path, sha256)
             return self.published.blob(catalog, row, read=True)
         with self.lock:
             cached = self.bundles.get((benchmark, identifier))

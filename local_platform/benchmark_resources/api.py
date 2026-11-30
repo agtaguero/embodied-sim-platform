@@ -1,4 +1,6 @@
 """Official resources expose no registration, edit or deletion endpoints."""
+import gzip
+import hashlib
 from typing import Literal
 from zipfile import BadZipFile
 
@@ -34,13 +36,28 @@ def mount_benchmark_resources_api(app, service):
             raise file_error(exc) from exc
 
     @router.get('/{benchmark}/assets/{identifier}/file')
-    def file(benchmark: str, identifier: str, path: str = Query(max_length=1000), sha256: str = Query(pattern='^[a-f0-9]{64}$')):
+    def file(benchmark: str, identifier: str, path: str = Query(max_length=1000),
+             sha256: str = Query(pattern='^[a-f0-9]{64}$'), part: int | None = Query(default=None, ge=0),
+             accept: str = Header(default='')):
         try:
-            raw = service.content(benchmark, identifier, path, sha256)
+            if part is None:
+                raw, etag = service.content(benchmark, identifier, path, sha256), sha256
+            else:
+                raw, etag = service.transfer_part(benchmark, identifier, path, sha256, part)
         except (OSError, ValueError, KeyError, SyntaxError, BadZipFile) as exc:
             raise file_error(exc) from exc
-        return Response(raw, media_type='application/octet-stream', headers={'ETag': '"' + sha256 + '"',
-                        'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff'})
+        media_type = 'application/octet-stream'
+        headers = {'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff'}
+        if part is not None:
+            headers['Vary'] = 'Accept'
+            # Some sealed catalogues predate compression. The member gateways preserve
+            # Accept but explicitly request identity HTTP content-coding at every hop.
+            if len(raw) >= 4096 and 'application/gzip' in {media.strip() for media in accept.split(',')}:
+                encoded = gzip.compress(raw, compresslevel=1, mtime=0)
+                if len(encoded) < len(raw) * 0.9:
+                    raw, media_type = encoded, 'application/gzip'
+                    etag = hashlib.sha256(encoded).hexdigest()
+        return Response(raw, media_type=media_type, headers={**headers, 'ETag': '"' + etag + '"'})
 
     @router.get('/{benchmark}/tasks/{identifier}/previews')
     def previews(benchmark: str, identifier: str):

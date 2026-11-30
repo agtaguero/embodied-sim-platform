@@ -1,4 +1,5 @@
 """Project-local, immutable benchmark catalogues and their exact object versions."""
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
@@ -9,7 +10,7 @@ from fastapi import HTTPException
 from ..cluster_execution.artifact_store.sealed_files import SealedFiles
 from .catalog import BENCHMARKS
 from .files import MAX_BUNDLE, MAX_FILE, MAX_FILES, checked_path
-from .geometry_pack import GeometryPack
+from .geometry_pack import GeometryPack, TRANSFER_PART_BYTES
 
 SCHEMA = "benchmark-asset-catalog.v1"
 FULL_SCHEMA = "benchmark-asset-catalog.v2"
@@ -22,6 +23,8 @@ class PublishedCatalogs:
         from ..cluster_execution.artifact_store.repository import parse_ref
 
         self.store = store
+        # Two large verified members across all catalogues, at most 64 MiB per API replica.
+        self._read_transfer = lru_cache(maxsize=2)(store.objects.read_member)
         self.refs = json.loads(Path(settings).read_bytes())
         if not isinstance(self.refs, dict) or not self.refs or not self.refs.keys() <= BENCHMARKS.keys():
             raise ValueError("Expected benchmark names and fixed project-local catalogue references")
@@ -71,8 +74,26 @@ class PublishedCatalogs:
         result = []
         for row in rows:
             checked_path(row["path"])
-            raw = cls.blob(catalog, row, read=contents is not None)
-            if contents is not None:
-                contents[row["path"]] = raw
-            result.append({**row, "url": url + "?" + urlencode({"path": row["path"], "sha256": row["sha256"]})})
+            file = {**row, "url": url + "?" + urlencode({"path": row["path"], "sha256": row["sha256"]})}
+            if url and contents is None and catalog["schema"] == FULL_SCHEMA:
+                member = catalog["geometry"].member(row["sha256"], row["size_bytes"])
+                file["transfer"] = {"encoding": member.encoding, "size_bytes": member.size_bytes,
+                                    "sha256": member.sha256, "part_bytes": TRANSFER_PART_BYTES}
+            else:
+                raw = cls.blob(catalog, row, read=contents is not None)
+                if contents is not None:
+                    contents[row["path"]] = raw
+            result.append(file)
         return {**package, "files": result}
+
+    def part(self, catalog, row, index):
+        if catalog["schema"] != FULL_SCHEMA:
+            raise HTTPException(404, "此目录未发布分段模型文件")
+        geometry = catalog["geometry"]
+        member = geometry.member(row["sha256"], row["size_bytes"])
+        start = index * TRANSFER_PART_BYTES
+        if index < 0 or start >= max(1, member.size_bytes):
+            raise HTTPException(416, "模型文件分段超出范围")
+        reader = self._read_transfer if member.size_bytes > TRANSFER_PART_BYTES else None
+        raw = geometry.read(member, reader)
+        return raw[start:start + TRANSFER_PART_BYTES], f"{member.sha256}-part{index}"

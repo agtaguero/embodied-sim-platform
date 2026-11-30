@@ -25,7 +25,18 @@ export default function BenchmarkPreview({ bundle }: { bundle: BenchmarkVisualBu
     setStatus('正在读取实际模型文件…')
     void (async () => {
       try {
-        const loaded = await loadBenchmarkVisual(bundle, abort.signal, urls)
+        let lastUpdate = -Infinity
+        const loaded = await loadBenchmarkVisual(bundle, abort.signal, urls, (received, total) => {
+          if (abort.signal.aborted) return
+          const now = performance.now()
+          if (received !== total && now - lastUpdate < 200) return
+          lastUpdate = now
+          setStatus(
+            received === total
+              ? '文件已接收，正在校验并解析模型…'
+              : `正在下载模型 · ${(received / 1024 ** 2).toFixed(1)} / ${(total / 1024 ** 2).toFixed(1)} MiB`,
+          )
+        })
         object = loaded.object
         if (abort.signal.aborted) {
           disposeObject(object)

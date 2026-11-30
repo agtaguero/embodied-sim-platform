@@ -4,12 +4,17 @@ from contextlib import ExitStack, closing
 from functools import partial
 from threading import Barrier
 from types import SimpleNamespace
+import gzip
 import hashlib
 import json
+import random
+import zlib
 
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 import pytest
 
+from local_platform.benchmark_resources.api import mount_benchmark_resources_api
 from local_platform.benchmark_resources.package_catalog import package_catalog
 from local_platform.benchmark_resources.catalog import locations
 from local_platform.benchmark_resources.publish_catalog import publish_catalog
@@ -32,13 +37,16 @@ controllers, objects = artifact_cases.controllers, artifact_cases.objects
 browser, workflow = benchmark_cases.browser, workflow_cases.workflow
 
 
-def test_full_catalogue_keeps_unpreviewable_assets_and_reads_sealed_ranges(browser, controllers, objects, tmp_path):
+@pytest.mark.parametrize("stored_compressed", [True, False])
+def test_full_catalogue_keeps_unpreviewable_assets_and_reads_sealed_ranges(
+        browser, controllers, objects, tmp_path, monkeypatch, stored_compressed):
     _, local, project, source, _ = browser
     _, roots = locations("libero", {}, project)
     roots[1].path.mkdir(parents=True)
     texture = roots[1].path.parent / "textures/ceramic.png"
     texture.parent.mkdir()
-    texture.write_bytes(b"installed robosuite texture" * 1024)
+    rng = random.Random(1130)
+    texture.write_bytes(b"".join(rng.randbytes(8192) + bytes(8192) for _ in range(160)))
     uri = "/old/installation/robosuite/models/assets/textures/ceramic.png"
     portable = source / "assets/portable/model.xml"
     portable.parent.mkdir()
@@ -48,8 +56,13 @@ def test_full_catalogue_keeps_unpreviewable_assets_and_reads_sealed_ranges(brows
     directory = tmp_path / "full"
     package_catalog("libero", {}, project, directory)
     store = ArtifactStore(controllers[0].store, objects[1])
-    receipt = publish_catalog(store, directory)
-    assert publish_catalog(store, directory) == receipt
+    with monkeypatch.context() as patch:
+        if not stored_compressed:
+            # The first production v2 packs stored every member verbatim.
+            patch.setattr("local_platform.benchmark_resources.geometry_pack.zlib",
+                          SimpleNamespace(compress=lambda raw, level: raw))
+        receipt = publish_catalog(store, directory)
+        assert publish_catalog(store, directory) == receipt
     pinned = tmp_path / "pinned.json"
     pinned.write_text(json.dumps({"libero": receipt["ref"]}))
     service = BenchmarkResources(local.manager, project=tmp_path / "cold", published=PublishedCatalogs(store, pinned))
@@ -76,6 +89,35 @@ def test_full_catalogue_keeps_unpreviewable_assets_and_reads_sealed_ranges(brows
     members = {row["path"]: row for row in preview["files"]}
     for path, original in ((preview["texture_aliases"][uri], texture), ("portable/model.xml", portable)):
         assert service.content("libero", portable_id, path, members[path]["sha256"]) == original.read_bytes()
+    app = FastAPI()
+    mount_benchmark_resources_api(app, service)
+    with TestClient(app) as http:
+        file = members[preview["texture_aliases"][uri]]
+        transfer = file["transfer"]
+        assert transfer["encoding"] == ("deflate" if stored_compressed else "identity")
+        parts = (transfer["size_bytes"] + transfer["part_bytes"] - 1) // transfer["part_bytes"]
+        assert parts >= 3
+        blocks = {}
+        for i in reversed(range(parts)):
+            reply = http.get(file["url"] + f"&part={i}")
+            assert reply.status_code == 200 and len(reply.content) <= transfer["part_bytes"]
+            assert reply.headers["etag"] == f'"{transfer["sha256"]}-part{i}"'
+            blocks[i] = reply.content
+        encoded = b"".join(blocks[i] for i in range(parts))
+        assert hashlib.sha256(encoded).hexdigest() == transfer["sha256"]
+        assert (zlib.decompress(encoded) if stored_compressed else encoded) == texture.read_bytes()
+        if not stored_compressed:
+            url = file["url"] + "&part=0"
+            compressed = http.get(url, headers={"Accept": "application/gzip, application/octet-stream"})
+            assert compressed.headers["content-type"] == "application/gzip" and compressed.headers["vary"] == "Accept"
+            assert len(compressed.content) < len(blocks[0]) and gzip.decompress(compressed.content) == blocks[0]
+            assert http.get(url, headers={"Accept": "application/gzip;q=0"}).content == blocks[0]
+        raw_file = members["portable/model.xml"]
+        assert raw_file["transfer"]["encoding"] == "identity"
+        assert http.get(raw_file["url"] + "&part=0").content == portable.read_bytes()
+        assert http.get(file["url"] + f"&part={parts}").status_code == 416
+        assert http.get(file["url"].replace(file["sha256"], "0" * 64) + "&part=0").status_code == 409
+        assert http.get(file["url"].replace(portable_id, cup) + "&part=0").status_code == 404
     assert service.detail("libero", "asset", portable_id)["reference_unavailable"]
     with pytest.raises(HTTPException) as denied:
         BenchmarkWorkflow(service, SimpleNamespace(resources=None), None).plan("libero", portable_id)
