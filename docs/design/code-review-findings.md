@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 4323d556f08b6480acbc403ffe65f5854d79135e
+reviewed-through: d481857a955b6ec99c2577e03a43892db479c994
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -96,6 +96,11 @@ reviewed-through: 4323d556f08b6480acbc403ffe65f5854d79135e
 | R-216 | 次要 | 代码核对 | `local_platform/scene_composition/api.py:26` `inspect` | 新增的异步场景预览（`Prefer: respond-async`）只有提交和进度查询，没有取消入口；排队或运行中的请求只能等完成、失败或排队期限到期，不符合 AGENTS.md 对新增执行入口“使用统一准入、取消、回收与发布合同”的要求。资产检查的异步入口同样没有取消。 | `fa61836e..8d181f45` |
 | R-261 | 次要 | 复现 | `local_platform/benchmark_resources/package_catalog.py:68` `package_catalog`、`local_platform/benchmark_resources/catalog.py:122` `inventory` | 完整发布本应把单个模型的问题记为 `preview_unavailable` 后继续，但只捕获 OSError、ValueError 和 BadZipFile；`visual_bundle` 遇到 JSON 区块为列表的 GLB 会抛 AttributeError（本机用构造的 GLB 复现），`buffers` 为对象、`count` 非数值时也会抛 TypeError，一个畸形官方模型就让整次打包失败。RoboCasa 的厨房场景扫描中任一 YAML 超过 256 KiB 或不是 UTF-8，整个 `scenes` 根目录记为 error、不列出任何资产，完整发布又因“Incomplete installation inventory”整体拒绝。 | `29f0ea3b..4323d556` |
 | R-262 | 次要 | 代码核对 | `apps/web/src/features/resources/BenchmarkAssetPicker.tsx:97` | 场景编辑器的“官方模型”选择器列出列表接口返回的全部条目，不读取 `preview_unavailable`、`reference_unavailable`，也不排除厨房场景 YAML；资源详情页已对这些条目隐藏引用面板，选择器没有。用户选中厨房布局或约 1,598 个引用上游绝对 robosuite 陶瓷材质的 LIBERO MJCF 后，引用检查总是返回 422，这些条目永远加不进场景。 | `29f0ea3b..4323d556` |
+| R-264 | 重要 | 代码核对 | `local_platform/benchmark_resources/published.py:89` `part`、`:27` | 分段下载的每个 512 KiB 分段都通过 `geometry.read(member, reader)` 读取并校验整个成员（最多 32 MiB）再切片，复用只靠 `lru_cache(maxsize=2)`。客户端对最大文件一开始就并发 4 个分段请求，同时未命中缓存，各自读整份；超过 2 个大成员同时被不同用户下载时缓存互相驱逐，每个分段都重新读取 32 MiB，一个 32 MiB 模型约产生 2 GiB 对象读取和哈希。线程池里的并发请求各自持有整份成员，内存远超“每副本 64 MiB”的注释，挤占其他同步端点。 | `4323d556..d481857a` |
+| R-265 | 次要 | 代码核对 | `local_platform/benchmark_resources/api.py:48` `file`、`local_platform/benchmark_resources/files.py:210` `file_error`、`apps/web/src/features/resources/benchmark-download.ts:100` | 分段端点把 VersionReadUnavailable（OSError 子类）等暂时性对象存储错误一律经 `file_error` 映射为 422“实际文件暂不能预览”，而前端只对 502/503/504 和网络错误重试一次，422 被当作终局，整个模型加载中止；经公网隧道或 CDN 时的 520–524 超时同样不重试，`readJsonResponse` 无法解析 HTML 而报错。新加的单分段重试在这些常见暂时故障下不起作用。 | `4323d556..d481857a` |
+| R-266 | 次要 | 推断 | `scripts/setup/benchmark_preview_mesh.py:107`、`:71`、`:47` `collada_input` | COLLADA 修复路径可能静默丢失纹理：只打包 `img.has_data` 为真的图像，而导入后图像通常尚未加载像素，临时目录随即删除，导出的 GLB 没有纹理；规范化后的 .dae 只为单段路径的 `init_from` 建立符号链接，`../textures/a.png` 之类引用解析不到；根元素没有默认 xmlns 时命名空间算成 `COLLADA}`，所有查找落空却仍返回“已修复”。每个对象至少保留 96 个三角形，部件众多的装配体会远超 `--triangles` 目标。 | `4323d556..d481857a` |
+| R-267 | 次要 | 代码核对 | `scripts/setup/benchmark_visual_copy.py:44` `_visible_geoms`、`:57`、`:134` `mujoco_copy` | MJCF 预览副本只遍历 `body` 子节点，`<frame>` 下的 geom 不被收集、frame 随后被 `_keep` 删除，模型静默缺件；碰撞和区域过滤只看 geom 自身的 `class`，经 body `childclass` 继承到 collision 的凸包被保留并叠画在可视网格上；删除全部 `<default>` 前只合并了 geom 默认值，mesh 的 `scale`/`refquat` 以及 material、texture 默认值丢失，预览可能按 1000 倍尺寸或错误颜色显示。 | `4323d556..d481857a` |
+| R-268 | 次要 | 代码核对 | `scripts/setup/benchmark_preview_revision.py:15` `append_previews` | 生成预览修订的 `append_previews` 没有命令行入口，产物只有 `package_index` 而无 `packages`，`publish_catalog` 读取 `index["packages"]` 会 KeyError，仓库中没有能封存它的命令，已发布的修订无法由仓库复现，不符合 AGENTS.md 跟踪配置的要求。脚本也不检查预算内的每个模型都有 `package.json`（缺失的模型静默保持不可预览）、不校验 `bundle.format` 与入口文件类型一致；基础几何包摘要不符时在整份复制后才报错，留下以 `xb` 打开的半成品，重跑报 FileExistsError。 | `4323d556..d481857a` |
 
 ## 评测比较与运行批次
 
