@@ -197,7 +197,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
     qualifications = [
         ("POST", f"/api/models/pretrained/{algorithm}/validate")
         for algorithm in ("pi05-libero", "oft-libero10", "groot17-libero10")
-    ]
+    ] + [("POST", f"/api/native-models/{suite}/validate") for suite in ("robotwin", "robocasa")]
     training_id = str(uuid4())
     training_routes = [("POST", "/api/trainings"), ("GET", "/api/trainings"),
                        ("GET", "/api/datasets/dataset-test/training-options"),
@@ -273,6 +273,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                                      ("POST", f"{catalog}/tasks/{catalog_item}/previews"),
                                      ("POST", "/api/resource-packages/import"),
                                      ("POST", "/api/models/pretrained/other/validate"),
+                                     ("GET", "/api/native-models/robotwin/validate"),
                                      ("POST", "/api/native-models/libero/validate")):
                     assert (await api.request(method, path, headers=normal | {"origin": project["origin"]})).status_code == 403
                 for method, path in training_routes:
