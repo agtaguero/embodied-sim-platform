@@ -19,6 +19,10 @@ def _url(value, *, allow_http=False):
     return value.rstrip("/")
 
 
+def _pinned_image(value):
+    return isinstance(value, str) and re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", value) is not None
+
+
 def _absolute(value):
     path = PurePosixPath(value)
     if not path.is_absolute() or ".." in path.parts or str(path) != value or value == "/":
@@ -125,7 +129,7 @@ class ClusterProfile:
                                 {"run_as_user":self.run_as_user,"run_as_group":self.run_as_group,"fs_group":self.fs_group})
             if self.wall_seconds != self.policy["budgets"]["wall_seconds"]:
                 raise ValueError("Inconsistent frozen wall budget")
-        if not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", self.image):
+        if not _pinned_image(self.image):
             raise ValueError("Cluster profile image must be pinned by sha256 digest")
         if not self.handlers or len(set(self.handlers)) != len(self.handlers):
             raise ValueError("Cluster profile requires distinct trusted handlers")
@@ -339,6 +343,7 @@ class ClusterConfiguration:
     input_storage_classes: dict[str, str] = field(default_factory=dict)
     input_staging_mib_per_second: dict[str, int] = field(default_factory=dict)
     generation_publication: dict | None = None
+    input_staging_images: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
@@ -353,6 +358,13 @@ class ClusterConfiguration:
                 raise ValueError("Invalid input storage class")
             for component in storage_class.split("."):
                 dns_label(component, "input storage class")
+        if not isinstance(self.input_staging_images, dict):
+            raise ValueError("Input staging images must map profile IDs to pinned images")
+        for profile_id, image in self.input_staging_images.items():
+            if self.artifact_backend != "s3" or profile_id not in self.profiles:
+                raise ValueError("Input staging images require a registered object-backed profile")
+            if not _pinned_image(image):
+                raise ValueError("Input staging image must be pinned by sha256 digest")
         if not isinstance(self.input_staging_mib_per_second, dict):
             raise ValueError("Input staging bandwidth must map profile IDs to rates")
         for profile_id, rate in self.input_staging_mib_per_second.items():

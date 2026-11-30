@@ -846,6 +846,13 @@ def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
         replace(cfg, input_storage_classes={profile.id: "./bad"})
     with pytest.raises(ValueError, match="registered object-backed profile"):
         replace(cfg, input_staging_mib_per_second={"unknown": 24})
+    staging_image = "example.invalid/transfer@sha256:" + "c" * 64
+    with pytest.raises(ValueError, match="registered object-backed profile"):
+        replace(cfg, input_staging_images={"unknown": staging_image})
+    with pytest.raises(ValueError, match="registered object-backed profile"):
+        replace(rig.config, input_staging_images={profile.id: staging_image})
+    with pytest.raises(ValueError, match="pinned"):
+        replace(cfg, input_staging_images={profile.id: "example.invalid/transfer:latest"})
     for value in (0, -1, True, "24"):
         with pytest.raises(ValueError, match="positive whole number"):
             replace(cfg, input_staging_mib_per_second={profile.id: value})
@@ -859,13 +866,19 @@ def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
     rig.executor.configuration = cfg
     original = rig.executor._manifest(attempt)["spec"]["template"]["spec"]
     assert original["volumes"][0] == {"name": "execution-inputs", "emptyDir": {"sizeLimit": "1024Mi"}}
+    assert original["initContainers"][0]["image"] == profile.image
+    assert original["initContainers"][0]["command"][0] == profile.command[0]
     rate_name = "SIM_PLATFORM_STAGE_MIB_PER_SECOND"
     assert rate_name not in {v["name"] for v in original["initContainers"][0]["env"]}
     rig.executor.configuration = replace(cfg, input_storage_classes={profile.id: "scratch.example"},
-                                         input_staging_mib_per_second={profile.id: 24})
+                                         input_staging_mib_per_second={profile.id: 24},
+                                         input_staging_images={profile.id: staging_image})
     frozen = rig.executor._manifest(attempt)
     monkeypatch.setattr(rig.store, "manifest", lambda _: frozen)
     pod = deepcopy(frozen["spec"]["template"])
+    assert pod["spec"]["initContainers"][0]["image"] == staging_image
+    assert pod["spec"]["initContainers"][0]["command"][0] == "python"
+    assert pod["spec"]["containers"][0]["image"] == profile.image
     assert {v["name"]: v.get("value") for v in pod["spec"]["initContainers"][0]["env"]}[rate_name] == "24"
     assert all(rate_name not in {v["name"] for v in c["env"]} for c in pod["spec"]["containers"])
     claim = pod["spec"]["volumes"][0]["ephemeral"]["volumeClaimTemplate"]["spec"]
@@ -876,6 +889,10 @@ def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
     rig.executor.configuration = cfg
     claim["resources"]["requests"]["storage"] = "1Gi"
     rig.executor._validate_pod_spec(attempt, pod)
+    pod["spec"]["initContainers"][0]["image"] = profile.image
+    with pytest.raises(AttemptFenced):
+        rig.executor._validate_pod_spec(attempt, pod)
+    pod["spec"]["initContainers"][0]["image"] = staging_image
     claim["resources"]["requests"]["storage"] = "2Gi"
     with pytest.raises(AttemptFenced):
         rig.executor._validate_pod_spec(attempt, pod)

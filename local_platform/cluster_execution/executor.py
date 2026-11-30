@@ -245,9 +245,12 @@ class ClusterExecutor(AttemptProtocol):
                 if not publisher:
                     cache_mount["subPath"] = prepared["key"]
                 init_mounts.append(cache_mount)
-            pod_spec["initContainers"] = [{"name":"stage-inputs","image":profile.image,"imagePullPolicy":"IfNotPresent",
+            staging_image = config.input_staging_images.get(profile.id)
+            # A dedicated transfer image provides its own Python on PATH.
+            staging_python = "python" if staging_image else profile.command[0]
+            pod_spec["initContainers"] = [{"name":"stage-inputs","image":staging_image or profile.image,"imagePullPolicy":"IfNotPresent",
                 "terminationMessagePolicy":"FallbackToLogsOnError",
-                "command":[profile.command[0],"-m","local_platform.cluster_execution.artifact_store.worker_io"],
+                "command":[staging_python,"-m","local_platform.cluster_execution.artifact_store.worker_io"],
                 "resources":init_resources,"env":init_env,"volumeMounts":init_mounts,
                 "securityContext":{"allowPrivilegeEscalation":False,"capabilities":{"drop":["ALL"]}}}]
             if prepared:
