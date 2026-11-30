@@ -1,18 +1,18 @@
 # 正式公网 · Benchmark 资源全量接入
 
-2026-11-30，北京时间。正式项目 `sim-owner-invite` 的普通会员可在 **资产与场景 → Benchmark 资源** 浏览六套目录。已核对项目成员 `sjtuagtaguero@gmail.com`。本轮按用户要求使用正式服务凭据调用后台 GET 接口，网页交互由用户亲自验收。 [打开 Benchmark 资源](https://sim.agtaguero.win/#/resources/benchmarks)
+2026-11-30，北京时间。正式项目 `sim-owner-invite` 的普通会员可在 **资产与场景 → Benchmark 资源** 浏览六套目录。已核对项目成员 `sjtuagtaguero@gmail.com`。正式修订 18 已为原先受限的 208 个模型开放 202 个预览，其余 6 个超出大小上限。 [打开 Benchmark 资源](https://sim.agtaguero.win/#/resources/benchmarks)
 
 ## 目录与模型
 
 | 基准 | 任务配置 | 模型条目 | 可读模型包 | 静态预览受限 | 场景 YAML |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| LIBERO | 130 | 118 | 107 | 11 | 0 |
-| RoboTwin 2.0 | 50 | 1,363 | 1,356 | 7 | 0 |
-| RoboCasa365 | 365 | 4,217 | 4,152 | 65 | 120 |
-| ManiSkill | 62 | 735 | 715 | 20 | 0 |
+| LIBERO | 130 | 118 | 118 | 0 | 0 |
+| RoboTwin 2.0 | 50 | 1,363 | 1,362 | 1 | 0 |
+| RoboCasa365 | 365 | 4,217 | 4,216 | 1 | 120 |
+| ManiSkill | 62 | 735 | 735 | 0 | 0 |
 | SimplerEnv | 72 | 93 | 93 | 0 | 0 |
-| RoboDojo | 54 | 825 | 720 | 105 | 0 |
-| **合计** | **733** | **7,351** | **7,143** | **208** | **120** |
+| RoboDojo | 54 | 825 | 821 | 4 | 0 |
+| **合计** | **733** | **7,351** | **7,345** | **6** | **120** |
 
 正式 API 升级前返回 733 个任务配置，六套安装资产列表均为 0。升级后「安装资产」共 7,471 项，含 7,351 个模型和 120 份厨房配置。布局及样式各 60 份，每类含训练集 50 份、测试集 10 份。详情可读原始 YAML，并核对原文字节的 SHA-256。
 
@@ -29,7 +29,7 @@
 
 ## 固定数据与限制
 
-正式项目版本桶 `sim-owner-invite-formal-20261126` 共封存 6 个目录修订、12 个对象、21,315,687,621 字节。文件服务限定在所选模型的依赖闭包内，按封存的对象版本读取并校验内容。较大的 RoboCasa 目录按模型读取包元数据，打开详情无需下载整个几何包。
+首次接入的修订 15 中，正式项目版本桶 `sim-owner-invite-formal-20261126` 共封存 6 个目录修订、12 个对象、21,315,687,621 字节。文件服务限定在所选模型的依赖闭包内，按封存的对象版本读取并校验内容。较大的 RoboCasa 目录按模型读取包元数据，打开详情无需下载整个几何包。
 
 | 基准 | 固定项目修订 | 封存字节 |
 | --- | --- | ---: |
@@ -40,7 +40,7 @@
 | SimplerEnv | `artifact://default/cb851b4b-6236-42b6-bb92-ec9ab591a2f2@1` | 166,770,799 |
 | RoboDojo | `artifact://default/7bed3716-8423-4402-9260-5ee851674d3b@1` | 6,449,573,348 |
 
-208 个模型的静态文件受限，其中 146 个超出单文件预算，43 个缺少可解析依赖，8 个使用未解析的 URDF 包，10 个路径超出已登记资产根，另有 1 个使用不受支持的文件类型。1,598 个 MJCF 的上游绝对材质路径已关联到封存的 robosuite 材质，这些模型支持查看，保存为自建场景资产仍需路径适配。可读模型包表示实际文件已接入，逐模型的浏览器渲染效果由查看器和格式支持决定。
+在修订 15 首次接入时，208 个模型的静态文件受限，其中 146 个超出单文件预算，43 个缺少可解析依赖，8 个使用未解析的 URDF 包，10 个路径超出已登记资产根，另有 1 个使用不受支持的文件类型。1,598 个 MJCF 的上游绝对材质路径已关联到封存的 robosuite 材质，这些模型支持查看，保存为自建场景资产仍需路径适配。可读模型包表示实际文件已接入，逐模型的浏览器渲染效果由查看器和格式支持决定。
 
 正式项目未配置 `generic_run` 的通用相机预览执行器，任务详情显示历史记录和原生评测入口。RoboDojo 同样沿用原生评测入口。第二真人账号审批与撤权、整机重启及 data2 整盘损失后的密钥与证书恢复，仍按既有正式站计划后验。
 
@@ -78,7 +78,7 @@
 
 ## 会员文件浏览复核
 
-2026-11-30 17:02，两个正式 API 副本分担六套目录的逐项 GET。8,204 个列表条目均有可读详情，
+2026-11-30 17:02，修订 17 的两个正式 API 副本分担六套目录的逐项 GET。8,204 个列表条目均有可读详情，
 其中包括 733 份任务声明、120 份逐字节核对摘要的场景 YAML 和 7,351 个模型。
 7,143 个模型返回文件清单，合计 112,015 个文件引用，按 SHA-256 去重为 101,359 份内容。
 清单中的路径、长度和摘要与六个固定修订逐项一致，另从七个模型实际读回 67 个文件并复算摘要。
@@ -91,12 +91,48 @@ RoboTwin 瓶子 `001_bottle/visual/base0.glb` 在同一浏览器实际显示 1 �
 工作站的 `.local-data/maintenance/benchmark-file-browsing-20261130/benchmark-browsing.csv` 列出每项的实测状态、受限原因和会员详情链接。
 上述全量核验覆盖服务端文件清单，三维画面的验证范围按实际打开的模型记录。[Piper v00 详情](https://sim.agtaguero.win/#/resources/benchmarks?benchmark=robotwin&kind=asset&id=d2ddf53322b3fb1e276425b47e37b1b5)
 
+## 原受限模型与大小上限
+
+正式修订 18 开放了 202 个静态预览，超过 128 MiB 的 6 个模型保留目录和详情。阈值按原始视觉文件统计，同一文件在一个模型中引用多次只计一次。USDZ 按归档大小与解包字节数的较大值判断。单预览文件的 32 MiB 和每包 128 MiB 传输上限继续生效。
+
+| 来源 | 新开放 | 超限仅详情 | 当前目录修订 |
+| --- | ---: | ---: | --- |
+| LIBERO | 11 | 0 | 2 |
+| ManiSkill | 20 | 0 | 2 |
+| RoboCasa365 | 64 | 1 | 3 |
+| RoboDojo | 101 | 4 | 2 |
+| RoboTwin 2.0 | 6 | 1 | 2 |
+
+6 项分别为 RoboTwin 的 `aloha-agilex/urdf/arx5_description_isaac.urdf`（357.5 MiB）、RoboCasa 的 soap_dispenser_2（153.3 MiB）、RoboDojo 的 game_machine/00000（144.0 MiB）、piano/00000（238.2 MiB）和两个 conveyor（各 524.6 MiB）。
+
+196 个模型直接从固定原件生成静态副本。RoboTwin 的 4 个 Piper 版本按各自描述文件装配实际连杆和关节。大 OBJ、USDZ 由 Blender 4.5.17 LTS 离线生成静态 GLB。压缩模型保留真实几何，曲面与纹理可能简化。23 个条目的原贴图缺失，按材质底色显示。每个预览的适用范围均在模型下方说明。
+
+其中 3 个厨房柜体来自 RoboCasa 原生布局 6、风格 1、种子 0。原始 XML 是参数模板，页面标出具体的实例和尺寸。RoboTwin 烤箱 7347 和 RoboDojo Franka 采用同一官方模型的整机视觉文件。ManiSkill 的 Panda 铲斗版仅展示 8 个机械臂连杆，固定 v3.0.1 缺少 `bucket/bucket_45.stl`。这 202 项只取得静态浏览资格。[ManiSkill v3.0.1 固定树](https://github.com/mani-skill/ManiSkill/tree/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/assets/robots/panda)
+
+五套更新目录的原几何包均已读回并核对 SHA-256。两个 API 副本各核对 208 项详情与预览规则。其中一个副本从正式文件接口逐个读回 432 份不同内容，共 791,193,656 字节，逐项匹配 SHA-256。原有 7,143 份模型包、733 项任务及 120 份厨房配置沿用已验版本。
+
+本机 Google Chrome 在独立测试配置中使用正式版查看器逐个绘制 202 项，并检查有效顶点、世界坐标范围和可见像素。公网会员抽查使用已登录的日常 Chrome 配置。
+
+普通会员在公网点击 Piper v00 的「加载实际模型文件」后，页面显示 165 个网格、630,348 个顶点。 [打开 Piper v00](https://sim.agtaguero.win/#/resources/benchmarks?benchmark=robotwin&kind=asset&id=d2ddf53322b3fb1e276425b47e37b1b5)
+
+ALOHA 双臂的公网详情可打开，页面标明原模型 357.5 MiB、展示上限 128 MiB，加载按钮已禁用。 [打开 ALOHA 双臂详情](https://sim.agtaguero.win/#/resources/benchmarks?benchmark=robotwin&kind=asset&id=6c3ce62de6250e65251555d5e349c48c)
+
+Helm 修订 17 滚动至 18，用时 24.29 秒。变更仅为 Benchmark 目录映射和两个服务的配置摘要，API 与编排器各两个副本均就绪，接单队列开启。修订 17 可恢复以前的目录映射。
+
+208 项结果、超限原因、会员详情链接及完整目录分别见项目运行回执目录 `.local-data/maintenance/benchmark-preview-policy-20261130/` 下的 `model-review.csv` 和 `benchmark-browsing.csv`。该目录也保存原文件大小、转换来源、浏览器实测与正式副本摘要。
+
+专项回归 31 项通过。平台软件回归 9,747 项通过、80 项跳过、26 项未选。失败的两项为已有的生成模块循环导入检查和 ManiSkill 采集回执摘要，沿用所有者此前批准的例外。
+
+RoboCasa 第 2 修订是未启用的中间产物，保留在不可变修订链中。data2 的 `ops/formal-benchmark-preview-policy-20261130/` 保存精简核验回执和文件摘要。重建同一正式站时，使用该目录中 `summary.json` 的 `deployed.catalogs` 设置 Helm 的 `benchmarkCatalogs`，并与 `new_revisions` 中的清单摘要核对。
+
+目录切换前北京时间 18:37，etcd 记录慢请求，调度器和控制器续租超时。18:38 K3s 节点容器退出码 1 后自动启动，管理接口一度返回 503，随后就绪检查恢复。该时段没有内核内存耗尽记录，宿主保持运行。这个时间窗内的业务影响时长未测得。
+
 ## 清理后的工作区占用
 
-按实际磁盘占用统计，单位为 GiB。本次清理范围是临时打包目录。以下三类工作数据均有现行用途。
+本轮清理前逐项登记了转换产物、构建目录和临时解包文件。共移除 7,145 项，逻辑大小 52.31 GiB，清单见运行回执中的 `scratch-files.tsv.gz`。Blender 4.5.17 和依赖的 Python 安装材料已归入 `.cache/uv-benchmark-preview/`。下表为清理后实测的磁盘占用（GiB）。
 
 | 目录 | 合计 | 主要子目录及占用 | 用途 |
 | --- | ---: | --- | --- |
-| `.cache/` | 191.43 | `uv` 115.67、`wheels` 30.74、`uv-robotwin` 15.76、`uv-robodojo-pi05` 14.75、`uv-groot17-offline` 4.39、`huggingface` 2.83、`downloads` 2.35、`isaacsim-6.2` 1.52、`ov` 1.47、其余 1.96 | 包管理缓存、离线轮子和依赖下载供重建使用。 |
-| `.local-data/` | 163.00 | `source-replay` 103.87、`platform` 43.44、`validation` 14.76、其余 0.93 | 原始回放、平台数据和历史验收继续使用。 |
-| `.runtimes/` | 220.29 | `envs` 132.82、`sources` 43.05、`assets` 41.47、`tools` 2.45、其余 0.50 | 固定的引擎环境、官方源及模型资产仍为运行依赖。 |
+| `.cache/` | 192.32 | `uv` 115.67、`wheels` 30.74、`uv-robotwin` 15.76、`uv-robodojo-pi05` 14.75、`uv-groot17-offline` 4.39、`huggingface` 2.83、`downloads` 2.35、`isaacsim-6.2` 1.52、`ov` 1.47、`uv-benchmark-preview` 0.89、其余 1.96 | 包管理缓存、离线轮子和依赖下载供重建使用。 |
+| `.local-data/` | 163.00 | `source-replay` 103.87、`platform` 43.44、`validation` 14.76、其余 0.94 | 原始回放、平台数据和验收记录继续使用。 |
+| `.runtimes/` | 220.29 | `envs` 132.82、`sources` 43.05、`assets` 41.47、`tools` 2.45、`python` 0.48、其余 0.02 | 固定引擎环境、官方源、模型资产和 Python 解释器仍为运行依赖。 |
