@@ -837,7 +837,7 @@ def test_large_input_manifest_is_bound_on_pvc_and_failed_submission_cleanup_is_p
 
 def test_published_model_claim_only_mounts_the_bound_model(rig, monkeypatch):
     from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
-    from local_platform.cluster_execution.executor import _mount_published_model
+    from local_platform.cluster_execution.executor import _mount_published_input
 
     binding = {"ref": "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@1", "sha256": "a" * 64}
     profile = replace(rig.profile, model_artifact=binding)
@@ -864,8 +864,8 @@ def test_published_model_claim_only_mounts_the_bound_model(rig, monkeypatch):
     # Some paired policies consume a nested model directory through a separate mount.
     nested = {"name": "execution-inputs", "mountPath": "/policy", "subPath": "model/checkpoints", "readOnly": True}
     peer = {"volumeMounts": [nested]}
-    _mount_published_model({"volumes": [], "initContainers": [{"env": [], "volumeMounts": []}], "containers": [peer]},
-                           "published", binding["sha256"], cfg.input_root)
+    _mount_published_input({"volumes": [], "initContainers": [{"env": [], "volumeMounts": []}], "containers": [peer]},
+                           "published", "model", binding["sha256"], cfg.input_root)
     assert nested["name"] == "published-model" and nested["subPath"] == binding["sha256"] + "/checkpoints"
 
 

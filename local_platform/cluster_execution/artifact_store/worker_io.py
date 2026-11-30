@@ -80,7 +80,8 @@ def stage(envelope, control, root):
     limit = envelope["requirements"]["ephemeral_storage_mib"] * MIB
     started = time.time()
     prepared = payload.get("prepared_generation")
-    bundle_meter = {"download_bytes": 0} if prepared else None
+    evaluation_seals = os.environ.get("SIM_PLATFORM_EVALUATION_INPUT_SEALS")
+    bundle_meter = {"download_bytes": 0} if prepared or evaluation_seals else None
     used = _stage_area(control, root, "bundle", payload["artifact_ref"], payload["artifact_manifest_sha256"],
                        payload, limit, deadline, meter=bundle_meter)
     if prepared:
@@ -100,6 +101,19 @@ def stage(envelope, control, root):
                    "key": prepared["key"], "files": seal["files"]}
         (root / "generation-input-stage.json").write_text(json.dumps(receipt))
         print(json.dumps({"event": "generation_input_stage", **receipt}), flush=True)
+        return
+    if evaluation_seals:
+        from .evaluation_inputs import verify_replicas
+        seals = json.loads(evaluation_seals)
+        verify_replicas(root, payload, seals, deadline)
+        if "source" in seals:
+            from local_platform.native.input_stamp import SOURCE_RECEIPT
+            with (root / SOURCE_RECEIPT).open("w") as receipt:
+                json.dump({"binding": payload["source_inputs"], "seal": seals["source"],
+                           "directory": str(root / "source")}, receipt)
+        print(json.dumps({"event": "evaluation_input_stage", "fixed_download_bytes": 0, "unpack_seconds": 0,
+                          "bundle_download_bytes": bundle_meter["download_bytes"], "started_at_unix": started,
+                          "finished_at_unix": time.time()}), flush=True)
         return
     _fixed_inputs(control, root, payload, limit - used, deadline)
 

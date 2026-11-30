@@ -77,6 +77,21 @@ class TaskRepository:
         )
         return receipt
 
+    def attach_completed(self, identity, digest, task_id, attempt_id):
+        """Bind a new command key to an already verified, published attempt."""
+        previous = self._replay(identity, digest)
+        if previous is not None and previous["task_id"] != task_id:
+            raise AttemptConflict("IDEMPOTENCY_CONFLICT")
+        task = self.get(task_id, lock=True)
+        if (task["project_id"] != identity[0] or task["actor_id"] != identity[1]
+                or task["status"] != "SUCCEEDED" or task["desired_state"] != "RUN"
+                or task["current_attempt_id"] != attempt_id or not self.db.execute(
+                    "SELECT 1 FROM publications WHERE task_id=%s AND attempt_id=%s AND result_slot='execution-output'",
+                    (task_id, attempt_id)).fetchone()):
+            raise AttemptFenced("Completed preflight is no longer published")
+        if previous is None:
+            self._receipt(identity, digest, task)
+
     def event(self, row, kind, payload):
         event = self.db.execute(
             """INSERT INTO task_events(task_id,revision,event_type,payload)

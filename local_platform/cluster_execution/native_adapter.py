@@ -93,6 +93,10 @@ def prepare_native(cluster, service, record, contract, request, *, deferred=Fals
     checks = getattr(cluster, "native_checks", None)
     immutable = cluster.executor.configuration.immutable_input_identity(profile) if checks is not None else None
     if immutable is not None:
+        if check_id is None:
+            previous = checks.completed_with_another_name(service, profile, invocation, inputs, immutable, request, document, key)
+            if previous is not None:
+                return previous
         task, completion = checks.select(service, profile, invocation, inputs, immutable, request, key=key, required=check_id)
         if deferred:
             if task["status"] == "SUCCEEDED" and completion is None:

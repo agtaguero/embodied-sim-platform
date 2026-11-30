@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import json
+import json
 from pathlib import PurePosixPath
 import threading
 import time
@@ -36,20 +37,20 @@ def _resources(requirements):
     return {"requests": dict(value), "limits": dict(value)}
 
 
-def _mount_published_model(pod, claim, checksum, input_root):
-    # One read-only manifest directory replaces only the model portion of the input volume.
-    volume = "published-model"
+def _mount_published_input(pod, claim, area, subpath, input_root):
+    volume = "published-" + area
     pod["volumes"].append({"name": volume, "persistentVolumeClaim": {"claimName": claim, "readOnly": True}})
     initializer, = pod["initContainers"]
-    initializer["env"].append({"name": "SIM_PLATFORM_VERIFY_MOUNTED_MODEL", "value": "1"})
+    if area == "model":
+        initializer["env"].append({"name": "SIM_PLATFORM_VERIFY_MOUNTED_MODEL", "value": "1"})
     for container in (initializer, *pod["containers"]):
         mounts = container["volumeMounts"]
         if any(m["name"] == "execution-inputs" and m["mountPath"] == input_root for m in mounts):
-            mounts.append({"name": volume, "mountPath": input_root + "/model", "subPath": checksum, "readOnly": True})
+            mounts.append({"name": volume, "mountPath": input_root + "/" + area, "subPath": subpath, "readOnly": True})
         for mount in mounts:
             path = PurePosixPath(mount.get("subPath", "."))
-            if mount["name"] == "execution-inputs" and path.is_relative_to("model"):
-                mount.update(name=volume, subPath=str(PurePosixPath(checksum) / path.relative_to("model")), readOnly=True)
+            if mount["name"] == "execution-inputs" and path.is_relative_to(area):
+                mount.update(name=volume, subPath=str(PurePosixPath(subpath) / path.relative_to(area)), readOnly=True)
 
 
 class ClusterExecutor(AttemptProtocol):
@@ -126,6 +127,9 @@ class ClusterExecutor(AttemptProtocol):
         from .artifacts import OBJECT_SCHEMA
         objects = envelope["payload"].get("schema") == OBJECT_SCHEMA
         prepared = envelope["payload"].get("prepared_generation")
+        replica = config.evaluation_input_replicas.get(profile.id) if objects and not prepared else None
+        if replica and not any(envelope["payload"].get(area + "_inputs") for area in ("source", "model")):
+            replica = None
         if objects:
             bound = {"sizeLimit":f"{requirements.ephemeral_storage_mib}Mi"}
             if prepared:
@@ -137,7 +141,7 @@ class ClusterExecutor(AttemptProtocol):
             else:
                 mounts.append({"name":"execution-inputs","mountPath":config.input_root,"readOnly":True})
             mounts.append({"name":"execution-outputs","mountPath":config.output_root})
-            storage_class = None if prepared else config.input_storage_classes.get(profile.id)
+            storage_class = None if prepared or replica else config.input_storage_classes.get(profile.id)
             if storage_class:
                 input_volume = {"ephemeral": {"volumeClaimTemplate": {"spec": {
                     "accessModes": ["ReadWriteOnce"], "storageClassName": storage_class,
@@ -352,7 +356,20 @@ class ClusterExecutor(AttemptProtocol):
         if objects and model_claim and model and not prepared:
             if any(model.get(k) != v for k, v in profile.model_artifact.items()):
                 raise ValueError("Model claim differs from the frozen profile binding")
-            _mount_published_model(pod_spec, model_claim, model["sha256"], config.input_root)
+            _mount_published_input(pod_spec, model_claim, "model", model["sha256"], config.input_root)
+        if replica:
+            seals = {}
+            for area in ("source", "model"):
+                binding = envelope["payload"].get(area + "_inputs")
+                if binding:
+                    if any(binding.get(k) != v for k, v in getattr(profile, area + "_artifact").items()):
+                        raise ValueError("Published evaluation input differs from the frozen profile binding")
+                    seals[area] = replica[area]
+            if "source" in seals:
+                source = envelope["payload"]["source_inputs"]
+                _mount_published_input(pod_spec, replica["claim"], "source", source["sha256"] + "/source", config.input_root)
+            pod_spec["initContainers"][0]["env"].append({
+                "name": "SIM_PLATFORM_EVALUATION_INPUT_SEALS", "value": json.dumps(seals, sort_keys=True)})
         if profile.policy:
             from .profile_v2 import effective_placement
             pod_spec.update(effective_placement(profile))
@@ -361,7 +378,7 @@ class ClusterExecutor(AttemptProtocol):
         security = {key: value for key, value in (("runAsUser", profile.run_as_user),
                     ("runAsGroup", profile.run_as_group), ("fsGroup", profile.fs_group)) if value is not None}
         if security:
-            if prepared and "fsGroup" in security:
+            if (prepared or replica) and "fsGroup" in security:
                 security["fsGroupChangePolicy"] = "OnRootMismatch"
             pod_spec["securityContext"] = security
         metadata = self._metadata(attempt, attempt["job_name"])

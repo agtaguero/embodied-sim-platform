@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from local_platform.execution_errors import AttemptConflict, AttemptFenced, ReplicaCacheStateError
 from local_platform.persistence.business_queue import BusinessQueue, admission_errors
 from .artifact_store.sealed_files import SealedFiles
-from .artifacts import digest
+from .artifacts import canonical, digest
 from .models import document_digest
 from .recipe_freeze import target_lock
 from .runner import RemoteWorkerRunner
@@ -74,6 +74,71 @@ class NativeChecks:
                    WHERE s.project_id='default' AND s.actor_id='team' AND s.operation=%s AND s.key=%s""",
                 (operation, key),
             ).fetchone()
+
+    def completed_with_another_name(self, service, profile, invocation, inputs, immutable, request, document, key):
+        """Reuse a completed check behind a previous execution when only its display name changes."""
+        # The execution is only a lookup hint. select() checks the original bundle, current
+        # model qualification, live request, published result, and reclaimed worker again.
+        fields = {k: v for k, v in request.items() if k != "name"}
+        operation = "native-check:" + service.namespace
+        if key is not None and not 1 <= len(key) <= 128:
+            raise HTTPException(422, "校验幂等键长度应为 1–128")
+        identity = ("default", "team", operation, key)
+        fingerprint = digest(["native-preflight-display.v1", profile.id, profile.sha256, immutable,
+                              self.runner.configuration.callback_url.rstrip("/"), invocation,
+                              {name: hashlib.sha256(raw).hexdigest() for name, raw in inputs.items()}])
+        replay = None
+        if key is not None:
+            with self.store.unit_of_work(read_only=True):
+                replay = self.store.db.execute(
+                    """SELECT t.id,t.spec_digest,s.request_digest FROM submissions s JOIN tasks t ON t.id=s.task_id
+                       WHERE s.project_id=%s AND s.actor_id=%s AND s.operation=%s AND s.key=%s""", identity).fetchone()
+            if replay:
+                if replay["request_digest"] == replay["spec_digest"]:
+                    return None  # A normal queued command is replayed by select().
+                if replay["request_digest"] != fingerprint:
+                    raise HTTPException(409, "IDEMPOTENCY_CONFLICT", headers={"Idempotency-Status": "terminal"})
+        task = self.row(replay["id"], service) if replay else self._completed_execution(service, profile, request, fields)
+        if task is None:
+            return None
+        try:
+            original = self.request(task, service)
+            if original == request or {k: v for k, v in original.items() if k != "name"} != fields:
+                return None
+            historical = {**inputs, "preflight.json": canonical({**document, "inputs": original})}
+            _, completion = self.select(service, profile, invocation, historical, immutable, request, required=task["id"])
+        except ReplicaCacheStateError:
+            raise
+        except HTTPException as exc:
+            if replay or exc.status_code != 409:
+                raise
+            return None
+        except (AttemptFenced, FileNotFoundError, KeyError, ValueError):
+            if replay:
+                raise AttemptFenced("已关联的原生校验结果无法核验")
+            return None
+        if key is not None:
+            try:
+                with self.store.unit_of_work() as work:
+                    work.tasks.attach_completed(identity, fingerprint, task["id"], task["current_attempt_id"])
+            except AttemptConflict as exc:
+                raise HTTPException(409, str(exc), headers={"Idempotency-Status": "terminal"}) from exc
+        return completion
+
+    def _completed_execution(self, service, profile, request, fields):
+        with self.store.unit_of_work(read_only=True):
+            task = self.store.db.execute(
+                f"""SELECT t.* FROM sim_runs.{service.namespace}_list_definitions d
+                    JOIN sim_runs.{service.namespace}_executions e ON e.id=d.id
+                    JOIN remote_attempts a ON a.attempt_id=e.document::jsonb#>>'{{cluster,preflight_attempt_id}}'
+                    JOIN tasks t ON t.id=a.task_id AND t.current_attempt_id=a.attempt_id
+                    WHERE d.plan_id=%s AND e.document::jsonb#>>'{{cluster,profile_sha256}}'=%s
+                      AND ((e.document::jsonb#>'{{cluster,preflight_request}}') - 'name')=%s::jsonb
+                      AND t.project_id='default' AND t.scope=%s AND t.status='SUCCEEDED' AND t.desired_state='RUN'
+                    ORDER BY e.created_at DESC,e.id DESC LIMIT 1""",
+                (request["plan_id"], profile.sha256, json.dumps(fields), SCOPE),
+            ).fetchone()
+        return task
 
     def select(self, service, profile, invocation, inputs, immutable, request, *, key=None, required=None):
         """Coalesce only equal immutable invocations. A new key may retry a terminal failure."""

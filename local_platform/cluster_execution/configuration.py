@@ -345,6 +345,7 @@ class ClusterConfiguration:
     generation_publication: dict | None = None
     input_staging_images: dict[str, str] = field(default_factory=dict)
     model_input_claims: dict[str, str] = field(default_factory=dict)
+    evaluation_input_replicas: dict[str, dict] = field(default_factory=dict)
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
@@ -368,6 +369,8 @@ class ClusterConfiguration:
             dns_label(claim, "model input claim")
         if self.model_input_claims and any(v.name == "published-model" for v in self.volumes):
             raise ValueError("The published-model volume name is reserved for model input claims")
+        from .artifact_store.evaluation_inputs import validate_replicas
+        validate_replicas(self)
         if not isinstance(self.input_staging_images, dict):
             raise ValueError("Input staging images must map profile IDs to pinned images")
         for profile_id, image in self.input_staging_images.items():

@@ -138,6 +138,21 @@ def test_refresh_freeze_and_cancel_use_one_check_per_immutable_input(native_apis
     execution = created.json()
     assert execution["max_wall_seconds"] == 1800
     assert a.post(ROOT, json=request, headers={"Idempotency-Key": "freeze"}).json()["id"] == execution["id"]
+    renamed = dict(request, name="independent second run")
+    ready = a.post(ROOT + "/preview", json=renamed, headers={"Prefer": "respond-async"})
+    assert ready.status_code == 200 and ready.json() == verified.json()["preview"]
+    browser_headers = {"Prefer": "respond-async", "Idempotency-Key": "renamed-in-browser"}
+    for client in (a, b):
+        reply = client.post(ROOT + "/preview", json=renamed, headers=browser_headers)
+        assert reply.status_code == 200 and reply.json() == ready.json()
+    conflict = b.post(ROOT + "/preview", json=dict(renamed, name="different"), headers=browser_headers)
+    assert conflict.status_code == 409 and conflict.headers["Idempotency-Status"] == "terminal"
+    other = b.post(ROOT, json=renamed)
+    assert other.status_code == 201 and other.json()["name"] == renamed["name"]
+    assert other.json()["id"] != execution["id"]
+    with connect(credential) as db:
+        stored = db.execute("SELECT document FROM sim_runs.robodojo_executions WHERE id=%s", (other.json()["id"],)).fetchone()
+        assert json.loads(stored[0])["cluster"]["preflight_attempt_id"] == aid
     stream = execution["streams"][0]["stream_id"]
     for action in ("execute-pending", "retry-failed", f"streams/{stream}/execute", f"streams/{stream}/resume"):
         rejected = a.post(f"{ROOT}/{execution['id']}/{action}", json={"wall_seconds": 86400})

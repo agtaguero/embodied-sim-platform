@@ -143,6 +143,33 @@ def asset_identity(project):
         raise ValueError('RoboCasa native asset manifest binding differs')
     installation = (Path(project) / '.runtimes').resolve().parent
     portable = os.environ.get('SIM_PLATFORM_FROZEN_SOURCE_LAYOUT') == 'robocasa-native/pretrain-v4'
+    model = os.environ.get("SIM_PLATFORM_FROZEN_MODEL_ROOT")
+    if portable and model:
+        from ..native.input_stamp import SOURCE_RECEIPT, replica_seal
+        receipt_path = Path(model).parent / SOURCE_RECEIPT
+        if receipt_path.exists():
+            # The trusted initializer writes this file after checking the exact published
+            # source package. unpack() authenticated each asset against this pinned manifest.
+            if (receipt_path.is_symlink() or not receipt_path.is_file() or receipt_path.stat().st_size > 4096
+                    or not os.statvfs(receipt_path).f_flag & os.ST_RDONLY):
+                raise ValueError("Expected a read-only evaluation source receipt")
+            receipt = json.loads(receipt_path.read_bytes())
+            source = Path(receipt["directory"])
+            mounts = {**robocasa_assets.TREES, "inventory": str(Path(robocasa_assets.MANIFEST).parent)}
+            if (not source.is_absolute() or source != receipt_path.parent / "source"
+                    or source.resolve(strict=True) != source
+                    or receipt["binding"]["layout"] != "robocasa-native/pretrain-v4"
+                    or not os.statvfs(source).f_flag & os.ST_RDONLY):
+                raise ValueError("RoboCasa evaluation source is not the published read-only layout")
+            for area, relative in mounts.items():
+                mounted = installation / relative
+                if not mounted.samefile(source / area) or not os.statvfs(mounted).f_flag & os.ST_RDONLY:
+                    raise ValueError("RoboCasa native mount differs from the verified evaluation source")
+            summary = robocasa_assets.identity(installation, expected_manifest_sha256=binding["manifest_sha256"],
+                                               fresh=False, portable=True)
+            if replica_seal(source, "source", receipt["binding"], str(installation)) != receipt["seal"]:
+                raise ValueError("RoboCasa assets changed after verified publication")
+            return {**summary, "assets_verified": True}
     return robocasa_assets.identity(installation, expected_manifest_sha256=binding['manifest_sha256'], fresh=True,
                                    **({'portable': True} if portable else {}))
 

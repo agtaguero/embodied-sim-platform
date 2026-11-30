@@ -1,13 +1,13 @@
 """Publish verified, expanded generation inputs on a project-owned PVC."""
 from contextlib import contextmanager
 import fcntl
-import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
-import stat
 import tempfile
+
+from local_platform.native.input_stamp import input_tree_stamp
 
 from ..artifacts import canonical, digest, ordinary
 from ..generation_release import SHA
@@ -15,33 +15,7 @@ from ..generation_release import SHA
 
 def tree_stamp(entry):
     """The publisher hashes bytes during transfer/expansion. Detect changes on the read-only replica."""
-    checksum = hashlib.sha256()
-    count = 0
-
-    def visit(folder):
-        nonlocal count
-        with os.scandir(folder) as children:
-            for child in sorted(children, key=lambda v: v.name):
-                info = child.stat(follow_symlinks=False)
-                if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
-                    raise ValueError("Prepared inputs contain a nonordinary filesystem entry")
-                checksum.update(os.fsencode(child.name) + b"\0")
-                checksum.update(("%d:%d:%d:%d:%d\n" % (info.st_ino, info.st_mode, info.st_size,
-                                info.st_mtime_ns, info.st_ctime_ns)).encode())
-                if stat.S_ISDIR(info.st_mode):
-                    visit(child.path)
-                    checksum.update(b"/\0")
-                else:
-                    count += 1
-
-    for area in ("source", "model"):
-        path = entry / area
-        if path.exists() or path.is_symlink():
-            if path.is_symlink() or not path.is_dir():
-                raise ValueError("Prepared input area is not an ordinary directory")
-            checksum.update(area.encode())
-            visit(path)
-    return checksum.hexdigest(), count
+    return input_tree_stamp((area, entry / area) for area in ("source", "model"))
 
 
 def read_seal(entry, binding):
