@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { EvaluationWarmup } from './EvaluationWarmup'
+import { EvaluationWarmup, useEvaluationWarmups } from './EvaluationWarmup'
 import { api } from '../../shared/api'
 import type { NativeEvaluationResult } from '../../shared/native-results'
 import { workspaceHref } from '../../shared/workspace-navigation'
@@ -705,15 +705,32 @@ export default function NativeEvaluationsPanel({
     sequence = benchmark === 'robocasa' || benchmark === 'libero'
   const base = serialModel ? `/${benchmark}-serial-executions` : `/${benchmark}-executions`
   const id = navigation.get('execution') || ''
+  const { session: warmups, rows: preparations } = useEvaluationWarmups()
+  const pendingPreparation =
+    !id &&
+    !navigation.has('check') &&
+    [...preparations].reverse().find((row) => {
+      if (row.benchmark !== benchmark) return false
+      const draft = JSON.parse(row.body)
+      const plan = navigation.get('plan'),
+        model = navigation.get('model')
+      // A link back to an expired/cancelled selection must not acquire another GPU.
+      return (
+        (!plan || draft.plan_id === plan) && (!model || draft.model_id === model) && (row.phase !== 'done' || !!plan)
+      )
+    })
+  const savedSelection = pendingPreparation ? JSON.parse(pendingPreparation.body) : null
   const navigationKey = navigation.toString()
   const scope = `${active}:${navigationKey}`
   const [revision, setRevision] = useState(0),
-    [planId, setPlanId] = useState(navigation.get('plan') || '')
-  const [name, setName] = useState(`${config.label} 原生评测`),
+    [planId, setPlanId] = useState<string>(navigation.get('plan') || savedSelection?.plan_id || '')
+  const [name, setName] = useState<string>(savedSelection?.name || `${config.label} 原生评测`),
     [asset, setAsset] = useState('assets')
-  const [modelId, setModelId] = useState(navigation.get('model') || '')
+  const [modelId, setModelId] = useState<string>(navigation.get('model') || savedSelection?.model_id || '')
   const autoModel = useRef('')
-  const selectedAt = useRef(performance.timeOrigin + performance.now())
+  const selectedAt = useRef(
+    pendingPreparation ? pendingPreparation.selectedAt : performance.timeOrigin + performance.now(),
+  )
   const [wallEdit, setWallEdit] = useState<{ execution: string; value: string } | null>(null),
     [busy, setBusy] = useState(''),
     [error, setError] = useState('')
@@ -833,11 +850,36 @@ export default function NativeEvaluationsPanel({
           ? !!protocolId
           : !qualifiedModel || selectedModel?.status === 'READY'
   const models = options.data?.models?.items
+  const versions = models?.filter((row) => row.id && row.status === 'READY' && row.warmup_idle_seconds) ?? []
+  const family = (row: NonNullable<typeof selectedModel>) => row.algorithm || (serialModel ? benchmark : row.name)
+  const warmModels = versions.filter(
+    (row, index) => versions.findIndex((other) => family(other) === family(row)) === index,
+  )
+  const compactPicker = qualifiedModel && warmModels.length > 0
+  const algorithmName = (row: NonNullable<typeof selectedModel>) =>
+    row.algorithm === 'oft-libero10'
+      ? 'OpenVLA-OFT'
+      : row.algorithm === 'groot17-libero10'
+        ? 'GR00T N1.7'
+        : serialModel && row.warmup_idle_seconds
+          ? 'π0.5'
+          : shown(row.name)
+  function replaceSelection() {
+    const current = preparations.find((row) => row.benchmark === benchmark && row.body === body && row.phase !== 'done')
+    if (current) warmups?.cancel(current.key)
+    selectedAt.current = performance.timeOrigin + performance.now()
+  }
+  function chooseModel(value: string) {
+    if (value === modelId) return
+    if (modelId || !planId) replaceSelection()
+    autoModel.current = benchmark
+    setModelId(value)
+  }
   useEffect(() => {
     // The serial benchmark names its policy. LIBERO plans can be run with different algorithms.
     if (!serialModel || !active || id || checkId || modelId || !models || autoModel.current === benchmark) return
-    const eligible = models.filter((row) => row.id && row.warmup_idle_seconds)
-    if (eligible.length === 1 && eligible[0].id) {
+    const eligible = models.filter((row) => row.id && row.status === 'READY' && row.warmup_idle_seconds)
+    if (eligible[0]?.id && new Set(eligible.map((row) => row.algorithm || benchmark)).size === 1) {
       autoModel.current = benchmark
       setModelId(eligible[0].id)
     }
@@ -1013,13 +1055,30 @@ export default function NativeEvaluationsPanel({
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
+              {compactPicker && (
+                <label>
+                  评测算法
+                  <select
+                    value={warmModels.some((row) => row.id === modelId) ? modelId : ''}
+                    disabled={!!busy}
+                    onChange={(e) => chooseModel(e.target.value)}
+                  >
+                    <option value="">{selectedModel ? '已选择其他模型版本' : '请选择算法'}</option>
+                    {warmModels.map((row) => (
+                      <option key={row.id!} value={row.id!}>
+                        {algorithmName(row)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 固定方案
                 <select
                   disabled={!!busy}
                   value={planId}
                   onChange={(e) => {
-                    selectedAt.current = performance.timeOrigin + performance.now()
+                    replaceSelection()
                     setPlanId(e.target.value)
                   }}
                 >
@@ -1048,36 +1107,6 @@ export default function NativeEvaluationsPanel({
                           {shown(row.name)} / {(row.robots || row.tasks)?.join('、')}
                         </option>
                       ))}
-                  </select>
-                </label>
-              )}
-              {qualifiedModel && (
-                <label>
-                  {benchmark === 'libero' ? '模型版本' : '已验证模型'}
-                  <select
-                    disabled={!!busy}
-                    value={modelId}
-                    onChange={(e) => {
-                      autoModel.current = benchmark
-                      setModelId(e.target.value)
-                    }}
-                  >
-                    <option value="">{benchmark === 'libero' ? '选择已有前向记录' : '选择当前前向资格'}</option>
-                    {options.data?.models?.items.map((row) => (
-                      <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
-                        {shown(row.name)}
-                        {row.id ? ` / ${row.id.slice(0, 8)}` : ''} /{' '}
-                        {row.warmup_idle_seconds
-                          ? '支持选方案预热'
-                          : row.status === 'READY'
-                            ? benchmark === 'libero'
-                              ? '待当前身份核验'
-                              : '前向通过'
-                            : row.status === 'VALIDATING'
-                              ? '验证中'
-                              : '需要验证'}
-                      </option>
-                    ))}
                   </select>
                 </label>
               )}
@@ -1112,68 +1141,105 @@ export default function NativeEvaluationsPanel({
                 onChange={setPlanOffset}
               />
             )}
-            {serialModel && (
-              <div className="native-eval-note">
-                {options.data?.models?.items.map((row) => (
-                  <div key={row.id || 'uninstalled'}>
-                    <p>
-                      {shown(row.name)}
-                      {row.id && <> / {row.id.slice(0, 8)}</>}
-                    </p>
-                    <p role="status">
-                      {row.status === 'READY' ? '前向验证通过' : row.status === 'VALIDATING' ? '验证中' : '需要验证'}
-                      {row.status === 'VALIDATING' && row.validation_stage && (
-                        <> / {validationStages[row.validation_stage] || row.validation_stage}</>
-                      )}
-                    </p>
-                    {row.error && <p role="alert">{row.error}</p>}
-                    {row.status === 'VALIDATING' ? (
-                      <button
-                        className="button secondary"
-                        disabled={!!busy}
-                        onClick={() =>
-                          void action('正在取消前向验证…', `/models/${encode(row.id!)}/cancel-validation`, {}, () => {})
-                        }
-                      >
-                        取消模型验证
-                      </button>
-                    ) : (
-                      <button
-                        className="button secondary"
-                        disabled={!!busy}
-                        onClick={() =>
-                          void action<{ id: string }>(
-                            '正在提交前向验证…',
-                            `/native-models/${benchmark}/validate`,
-                            {},
-                            (data) => setModelId(data.id),
-                          )
-                        }
-                      >
-                        验证当前模型
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            {benchmark === 'libero' && (
-              <div className="native-eval-note">
-                {selectedModel?.supported_suites && (
-                  <p>该 checkpoint 支持的套件：{selectedModel.supported_suites.join('、')}</p>
+            {qualifiedModel && (
+              <details className="native-eval-protocol" key={compactPicker ? 'compact' : 'all'} open={!compactPicker}>
+                <summary>模型版本详情</summary>
+                {qualifiedModel && (
+                  <label>
+                    {benchmark === 'libero' ? '模型版本' : '已验证模型'}
+                    <select disabled={!!busy} value={modelId} onChange={(e) => chooseModel(e.target.value)}>
+                      <option value="">{benchmark === 'libero' ? '选择已有前向记录' : '选择当前前向资格'}</option>
+                      {options.data?.models?.items.map((row) => (
+                        <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
+                          {shown(row.name)}
+                          {row.id ? ` / ${row.id.slice(0, 8)}` : ''} /{' '}
+                          {row.warmup_idle_seconds
+                            ? '支持选方案预热'
+                            : row.status === 'READY'
+                              ? benchmark === 'libero'
+                                ? '待当前身份核验'
+                                : '前向通过'
+                              : row.status === 'VALIDATING'
+                                ? '验证中'
+                                : '需要验证'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
-                <p>
-                  <a
-                    href={workspaceHref('evaluation', 'models', {
-                      tab: 'install',
-                      model: modelId || undefined,
-                      algorithm: selectedModel?.algorithm,
-                    })}
-                  >
-                    前往模型页验证当前版本
-                  </a>
-                </p>
-              </div>
+                {serialModel && (
+                  <div className="native-eval-note">
+                    {options.data?.models?.items.map((row) => (
+                      <div key={row.id || 'uninstalled'}>
+                        <p>
+                          {shown(row.name)}
+                          {row.id && <> / {row.id.slice(0, 8)}</>}
+                        </p>
+                        <p role="status">
+                          {row.status === 'READY'
+                            ? '前向验证通过'
+                            : row.status === 'VALIDATING'
+                              ? '验证中'
+                              : '需要验证'}
+                          {row.status === 'VALIDATING' && row.validation_stage && (
+                            <> / {validationStages[row.validation_stage] || row.validation_stage}</>
+                          )}
+                        </p>
+                        {row.error && <p role="alert">{row.error}</p>}
+                        {row.status === 'VALIDATING' ? (
+                          <button
+                            className="button secondary"
+                            disabled={!!busy}
+                            onClick={() =>
+                              void action(
+                                '正在取消前向验证…',
+                                `/models/${encode(row.id!)}/cancel-validation`,
+                                {},
+                                () => {},
+                              )
+                            }
+                          >
+                            取消模型验证
+                          </button>
+                        ) : (
+                          <button
+                            className="button secondary"
+                            disabled={!!busy}
+                            onClick={() =>
+                              void action<{ id: string }>(
+                                '正在提交前向验证…',
+                                `/native-models/${benchmark}/validate`,
+                                {},
+                                (data) => setModelId(data.id),
+                              )
+                            }
+                          >
+                            验证当前模型
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {benchmark === 'libero' && (
+                  <div className="native-eval-note">
+                    {selectedModel?.supported_suites && (
+                      <p>该 checkpoint 支持的套件：{selectedModel.supported_suites.join('、')}</p>
+                    )}
+                    <p>
+                      <a
+                        href={workspaceHref('evaluation', 'models', {
+                          tab: 'install',
+                          model: modelId || undefined,
+                          algorithm: selectedModel?.algorithm,
+                        })}
+                      >
+                        前往模型页验证当前版本
+                      </a>
+                    </p>
+                  </div>
+                )}
+              </details>
             )}
             <details className="native-eval-protocol">
               <summary>协议说明</summary>
@@ -1184,12 +1250,14 @@ export default function NativeEvaluationsPanel({
             {warmupIdle && name.trim() ? (
               <EvaluationWarmup
                 key={planId + ':' + modelId}
-                base={base}
+                benchmark={benchmark as 'libero' | 'robocasa' | 'robotwin'}
                 body={body}
+                label={algorithmName(selectedModel!) + ' · ' + (listedPlan?.name || name)}
                 idle={warmupIdle}
                 selectedAt={selectedAt.current}
-                onOpen={(execution) => onNavigate({ execution, plan: undefined, check: undefined })}
               />
+            ) : compactPicker && !checkId && (!modelId || selectedModel?.warmup_idle_seconds) ? (
+              <p className="native-eval-note">选好算法和固定方案后自动开始准备。</p>
             ) : (
               <div className="native-eval-actions">
                 <button

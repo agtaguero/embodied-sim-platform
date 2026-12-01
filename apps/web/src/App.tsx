@@ -26,6 +26,7 @@ import { dataReturnParams } from './features/data/data-workspace-state'
 import type { GenerationDestination, GenerationNavigation } from './features/generation/generation-navigation'
 import RuntimeInspectionNotice from './features/runs/RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
+import { WarmupNotice } from './features/evaluation/EvaluationWarmup'
 import { LogoutButton, ProjectSelector, useResourceRegistrationAllowed } from './features/auth/AccessGate'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref, workspaceSections } from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
@@ -433,6 +434,7 @@ export default function App() {
           <span className="topbar-title">{section === 'overview' ? '工作台' : workspaceSections[section].name}</span>
         </header>
         <main>
+          <WarmupNotice />
           <div className="page-heading">
             <h1>{section === 'overview' ? '工作台' : title}</h1>
             <div className="page-actions">

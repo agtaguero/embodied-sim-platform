@@ -550,46 +550,121 @@ test('ManiSkill task overview links directly to the matching PickCube capture re
   other.unmount()
 })
 
-test('selecting a qualified plan prepares once and a discarded selection cannot enqueue', async () => {
-  const h = harness('EvaluationWarmup.tsx', {base:'/libero-executions',body:JSON.stringify({plan_id:'p',model_id:'m',name:'test'}),
-    selectedAt:0,idle:90,onOpen(){}},undefined,'EvaluationWarmup')
-  await h.flush()
-  const check=find(h,'/libero-executions/preview')[0]
-  assert.ok(check)
-  h.unmount()
-  check.resolve({id:'check-1',status:'RUNNING'})
-  await h.flush()
-  assert.equal(find(h,'/libero-executions/preview?release_check=check-1').length,1)
-  assert.equal(h.requests.some(r=>r.url.includes('/execute')),false)
-})
+const selectedAt = 1_800_000_000_000
+const warmSelection = {benchmark:'libero', body:JSON.stringify({plan_id:'p',model_id:'m',name:'test'}),
+  label:'OFT · plan',selectedAt,idle:90}
+const memoryStorage = () => {
+  const entries = new Map()
+  return {getItem: key => entries.get(key) || null, setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key)}
+}
+const warmPage = (storage, project='approved') => {
+  const page = harness('EvaluationWarmup.tsx', {testStorage:storage},undefined,'WarmupNotice')
+  const store = new (page.module('warmup-session.ts').WarmupSession)(project)
+  const detach = store.attach()
+  return {page,store,leave:()=>{detach();page.unmount()}}
+}
 
-test('ready stream stays paused until a single member click', async () => {
-  const path='/libero-executions/e/streams/s'
-  const selectedAt = 1_800_000_000_000
-  const h=harness('EvaluationWarmup.tsx',{path,selectedAt,idle:90,onOpen(){}},undefined,'PreparedStream')
-  await h.flush()
-  find(h,path+'/execute?warmup=prepare')[0].resolve({id:'e',streams:[{stream_id:'s',run_id:'run'}]})
-  await h.flush()
-  find(h,path+'/attempts/run?warmup=true')[0].resolve({stage:'ready',
-    server_now:new Date(selectedAt).toISOString(),expires_at:new Date(selectedAt + 90_000).toISOString()})
-  await h.flush()
-  const submit=button(h,'提交已就绪评测')
-  assert.equal(submit.props.disabled,false)
-  const endpoint=path+'/execute?warmup=submit&run_id=run'
-  assert.equal(h.requests.filter(r=>r.url.includes(endpoint)).length,0)
-  submit.props.onClick();submit.props.onClick()
-  await h.flush()
-  const submitted = h.requests.filter(r=>r.url.includes(endpoint))
-  assert.equal(submitted.length,1)
-  const query = new URLSearchParams(submitted[0].url.split('?')[1])
+test('reload at preview, freeze and prepare replays the same commands and only an explicit click submits', async () => {
+  const storage=memoryStorage(), base='/libero-executions', path=base+'/e/streams/s'
+  let h=warmPage(storage)
+  const key=h.store.begin(warmSelection)
+  await h.page.flush()
+  const preview=find(h.page,base+'/preview')[0]
+  assert.equal(preview.init.headers['Idempotency-Key'],key)
+  h.leave()
+  preview.resolve({id:'c',status:'RUNNING'})
+  await h.page.flush()
+  assert.equal(h.page.requests.some(r=>r.url.includes('release_check')),false)
+  h=warmPage(storage)
+  await h.page.flush()
+  const same=find(h.page,base+'/preview')[0]
+  assert.equal(same.init.headers['Idempotency-Key'],key)
+  same.resolve({id:'c',status:'SUCCEEDED'})
+  await h.page.flush()
+  assert.equal(find(h.page,base+'?check_id=c')[0].init.headers['Idempotency-Key'],key+'-freeze')
+  h.leave()
+  h=warmPage(storage)
+  await h.page.flush()
+  const freeze=find(h.page,base+'?check_id=c')[0]
+  assert.equal(freeze.init.headers['Idempotency-Key'],key+'-freeze')
+  freeze.resolve({id:'e',streams:[{stream_id:'s',configuration_id:'s',can_execute:true}]})
+  await h.page.flush()
+  assert.equal(find(h.page,path+'/execute?warmup=prepare').length,1)
+  h.leave()
+  h=warmPage(storage)
+  await h.page.flush()
+  find(h.page,path+'/execute?warmup=prepare')[0].resolve({id:'e',streams:[{stream_id:'s',run_id:'run'}]})
+  await h.page.flush()
+  const ready={stage:'ready',server_now:new Date(selectedAt).toISOString(),expires_at:new Date(selectedAt+90_000).toISOString()}
+  find(h.page,path+'/attempts/run?warmup=true')[0].resolve(ready)
+  await h.page.flush()
+  h.leave()
+  const other=warmPage(storage,'other-project')
+  assert.equal(other.store.snapshot().length,0)
+  other.leave()
+  h=warmPage(storage)
+  await h.page.flush()
+  assert.equal(h.page.requests.length,1)
+  find(h.page,path+'/attempts/run?warmup=true')[0].resolve(ready)
+  await h.page.flush()
+  assert.equal(h.store.snapshot()[0].key,key)
+  assert.equal(h.store.begin(warmSelection),key)
+  assert.equal(h.store.snapshot().length,1)
+  h.store.submit(key); h.store.submit(key)
+  const clicks=h.page.requests.filter(r=>r.url.includes('warmup=submit'))
+  assert.equal(clicks.length,1)
+  const query=new URLSearchParams(clicks[0].url.split('?')[1])
+  assert.equal(query.get('run_id'),'run')
   assert.equal(query.get('click_ms'),String(selectedAt))
   assert.equal(query.get('selection_to_click_ms'),'0')
-  submitted[0].resolve({stage:'submitted'})
-  await h.flush()
-  h.unmount()
-  assert.equal(find(h,path+'/cancel').length,0)
+  clicks[0].resolve({stage:'submitted'})
+  await h.page.flush()
+  h.leave()
+  assert.equal(h.page.requests.some(r=>r.url.endsWith('/cancel')),false)
 })
 
+test('explicit cancel while preview response is in flight releases just that owner',async()=>{
+  const h=warmPage(memoryStorage()), base='/libero-executions'
+  const key=h.store.begin(warmSelection)
+  await h.page.flush()
+  h.store.cancel(key)
+  find(h.page,base+'/preview')[0].resolve({id:'check',status:'RUNNING'})
+  await h.page.flush()
+  const release=find(h.page,base+'/preview?release_check=check')[0]
+  assert.equal(release.init.headers['Idempotency-Key'],key)
+  release.resolve({})
+  await h.page.flush()
+  assert.equal(h.store.snapshot()[0].stage,'cancelled')
+  assert.equal(h.page.requests.some(r=>r.url.includes('warmup=prepare')),false)
+  h.leave()
+})
+
+test('refresh with cancel pending during prepare reattaches before releasing the correct stream',async()=>{
+  const storage=memoryStorage(), base='/libero-executions', path=base+'/e/streams/s'
+  let h=warmPage(storage)
+  const key=h.store.begin(warmSelection)
+  await h.page.flush()
+  find(h.page,base+'/preview')[0].resolve({id:'check',status:'SUCCEEDED'})
+  await h.page.flush()
+  find(h.page,base+'?check_id=check')[0].resolve({id:'e',streams:[{stream_id:'s',can_execute:true}]})
+  await h.page.flush()
+  h.store.cancel(key);h.leave()
+  h=warmPage(storage)
+  await h.page.flush()
+  assert.equal(h.store.begin(warmSelection),key)
+  assert.equal(h.store.snapshot().length,1)
+  find(h.page,path+'/execute?warmup=prepare')[0].resolve({id:'e',streams:[{stream_id:'s',run_id:'same-run'}]})
+  await h.page.flush()
+  find(h.page,path+'/attempts/same-run?warmup=true')[0].resolve({stage:'running'})
+  await h.page.flush()
+  find(h.page,path+'/cancel')[0].resolve({})
+  await h.page.flush()
+  assert.equal(h.store.snapshot()[0].stage,'cancelled')
+  assert.equal(h.store.begin(warmSelection),key)
+  assert.equal(find(h.page,base+'/preview').length,0)
+  h.leave()
+})
 
 test('a serial plan defaults to its one prepared policy and respects clearing the selection', async () => {
   const page = start('robotwin', {plan:'p'})
@@ -598,9 +673,10 @@ test('a serial plan defaults to its one prepared policy and respects clearing th
       {id:'candidate',name:'Current',status:'READY',warmup_idle_seconds:90}]}}
   find(page,'/robotwin-serial-executions/options?offset=0&limit=25')[0].resolve(catalog)
   await page.flush()
-  const selector=() => nodes(page.tree).find(n=>n?.type==='select' && text(n).includes('选择当前前向资格'))
+  const selector=() => nodes(page.tree).find(n=>n?.type==='select' && text(n).includes('π0.5'))
   assert.equal(selector().props.value,'candidate')
-  assert.ok(text(selector()).includes('支持选方案预热'))
+  assert.doesNotMatch(text(selector()),/Previous|candidate|前向资格/)
+  assert.equal(nodes(page.tree).find(n=>n?.type==='details' && text(n).includes('模型版本详情')).props.open,false)
   selector().props.onChange({target:{value:''}})
   await page.flush()
   assert.equal(selector().props.value,'')

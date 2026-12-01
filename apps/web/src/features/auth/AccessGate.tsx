@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Box, Eye, EyeOff, LogOut } from 'lucide-react'
 import { api, AUTH_REQUIRED_EVENT } from '../../shared/api'
+import { forgetWarmups } from '../evaluation/warmup-session'
 import { rememberQueuedCapture } from '../../shared/pending-capture'
 import { workspaceSections, type WorkspaceSection } from '../../shared/workspace-navigation'
 import './AccessGate.css'
@@ -75,6 +76,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
       .then((value) => {
         if (active) {
           if (value.authenticated && value.mode === 'oidc' && value.project) restoreProjectRoute(value.project)
+          if (!value.authenticated) forgetWarmups()
           setSession(value)
           setAccess(value.authenticated ? 'ready' : 'required')
         }
@@ -94,6 +96,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
     const required = (event: Event) => {
       if ((event as CustomEvent).detail?.reloadAfterLogin) reloadAfterLogin.current = true
       rememberQueuedCapture(null)
+      forgetWarmups()
       setAccess('required')
     }
     window.addEventListener(AUTH_REQUIRED_EVENT, required)
@@ -204,6 +207,10 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   )
 }
 
+export function useWorkspaceProject() {
+  return useContext(IdentityContext)?.project || 'local'
+}
+
 export function useResourceRegistrationAllowed() {
   const session = useContext(IdentityContext)
   return session?.mode !== 'oidc' || session.can_register_resources !== false
@@ -247,6 +254,7 @@ export function LogoutButton({ onError }: { onError: (message: string) => void }
     try {
       const result = await api<{ redirect?: string }>('/auth/logout', { method: 'POST' })
       rememberQueuedCapture(null)
+      forgetWarmups()
       if (result.redirect === '/oauth2/sign_out?rd=%2Fsigned-out') {
         window.location.assign(result.redirect)
         return

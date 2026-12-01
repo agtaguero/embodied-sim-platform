@@ -1,0 +1,42 @@
+.evaluation-warmups {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+  max-height: 42vh;
+  overflow: auto;
+}
+.evaluation-preparation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+.evaluation-preparation.is-ready {
+  border-color: var(--success-border);
+  border-inline-start-color: var(--success);
+  background: var(--success-soft);
+}
+.evaluation-preparation-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.8rem;
+}
+.evaluation-preparation small {
+  color: var(--text-secondary);
+}
+.evaluation-preparation .native-eval-actions {
+  margin: 0;
+}
+.evaluation-preparation-times {
+  flex-basis: 100%;
+}

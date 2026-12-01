@@ -111,6 +111,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     const context = {
       CustomEvent: class { constructor(type, options) {this.type=type; this.detail=options.detail} },
       sessionStorage: initialProps.testStorage,
+      crypto: require('node:crypto').webcrypto,
       module, exports: module.exports, AbortController, URLSearchParams, Error, console, window, __APP_VERSION__: 'test', Event: class {constructor(type) {this.type = type}},
       performance: {timeOrigin: 1_800_000_000_000, now: () => now},
       setTimeout: window.setTimeout, clearTimeout: window.clearTimeout,
@@ -119,6 +120,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         dependency = sourceSpecifier(name, dependency)
         if (dependency === 'react') return React
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
+        if (dependency === './warmup-session') return load('warmup-session.ts')
         if (dependency === './EvaluationWarmup') return load('EvaluationWarmup.tsx')
         if (dependency === './DeleteEvaluationDialog') return load('DeleteEvaluationDialog.tsx')
         if (dependency === './protocol-comparison-state') return load('protocol-comparison-state.ts')
@@ -142,7 +144,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
       },
     }
     const code = ts.transpileModule(fs.readFileSync(sourceFile(name), 'utf8') + (name === entry && componentName ? `\nexport {${componentName} as TestedComponent}` : ''), {
-      compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022},
+      fileName: name, compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022},
     }).outputText.replace(/Promise\.resolve\(\)\.then\(\(\) => (require\([^()]*\))\)/g, '({then: resolve => resolve($1)})')
     vm.runInNewContext(code, context, {filename: name})
     modules.set(name, module.exports)
@@ -166,7 +168,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     guard(callback) { return load('workspace-navigation.ts').registerWorkspaceGuard(callback) },
     emit(type, detail) {window.dispatchEvent({type,detail}); return render()},
     reloads,
-    requests, timers, events, get tree() { return render() }, flush,
+    module: load, requests, timers, events, get tree() { return render() }, flush,
     update(next) { props = {...props, ...next}; dirty = true; return render() },
     async advance(ms) {
       const target = now + ms
