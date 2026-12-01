@@ -71,6 +71,7 @@ class PolicyClient:
             if self.observation is None:
                 raise ValueError("Native update_obs is required before get_action")
             if self.gate and not self.gate.activated:
+                self.policy.wait_until_ready()
                 self.gate.before_inference()
             actions = io.action_chunk(self.policy.predict_chunk(self.observation), max_actions=50)
             if self.gate and not self.gate.recorded:

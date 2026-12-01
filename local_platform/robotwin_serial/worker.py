@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from local_platform.native.processes import OwnedProcesses
+from local_platform.native.evaluation_warmup import NativeActionGate
 from local_platform.native.input_identity import file_identity
 from ..robotwin_execution.policy import JsonPolicyProcess, binding_identity
 from ..robotwin_execution.reference import evaluate
@@ -35,7 +36,8 @@ def run(request, output, lease_fds):
         with JsonPolicyProcess(command, request["model_identity"], stderr_path=output / "policy.log",
                                timeout=120, startup_timeout=300, pass_fds=lease_fds,
                                process_starting=owner.starting, process_started=owner.started,
-                               bind_parent=True) as policy:
+                               bind_parent=True, defer_handshake=bool(request.get("paired_policy") and
+                                                                    NativeActionGate.from_environment())) as policy:
             (output / "phase.json").write_text('{"phase":"evaluating"}\n')
             forward_evidence = {}
             def record_forward(observation, actions, report):

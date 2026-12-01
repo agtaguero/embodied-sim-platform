@@ -44,7 +44,8 @@ class JsonPolicyTransport(ABC):
         """Reject RNG state incompatible with the profile and model identity."""
 
     def __init__(self, command, identity_sha256, *, timeout=120, startup_timeout=300, stderr_path=None,
-                 allow_synthetic=False, pass_fds=(), process_started=None, process_starting=None, bind_parent=False):
+                 allow_synthetic=False, pass_fds=(), process_started=None, process_starting=None, bind_parent=False,
+                 defer_handshake=False):
         if (not isinstance(command, (list, tuple)) or not command or
                 any(not isinstance(x, str) or not x for x in command) or not _sha(identity_sha256)):
             raise ValueError("Explicit command argv and model identity SHA256 are required")
@@ -54,6 +55,7 @@ class JsonPolicyTransport(ABC):
         self.allow_synthetic = allow_synthetic
         self._sequence, self._buffer, self._closed = 0, bytearray(), False
         self._stderr = None
+        self._hello_deadline = None
         self.last_forward = None
         self.last_error = None
         self.cleanup_error = None
@@ -90,10 +92,13 @@ class JsonPolicyTransport(ABC):
                 gate_write = None
             os.set_blocking(self.process.stdin.fileno(), False)
             os.set_blocking(self.process.stdout.fileno(), False)
-            self.metadata = self._request("hello", {}, timeout=startup_timeout)
-            self._validate_metadata(self.metadata)
-            if self.metadata.get("synthetic_worker") and not allow_synthetic:
-                raise PolicyError("Synthetic worker is only allowed in explicit transport tests")
+            if defer_handshake:
+                # The peer loads and compiles after hello. The simulator can now build
+                # its own scene before it needs a reply. No scored request is in flight.
+                self._hello_deadline = time.monotonic() + startup_timeout
+                self._write_packet(self._packet("hello", {}), self._hello_deadline)
+            else:
+                self._accept_hello(self._request("hello", {}, timeout=startup_timeout))
         except BaseException as error:
             self.close(error=error)
             raise
@@ -102,13 +107,35 @@ class JsonPolicyTransport(ABC):
                 if fd is not None:
                     os.close(fd)
 
+    def _accept_hello(self, metadata):
+        self._validate_metadata(metadata)
+        if metadata.get("synthetic_worker") and not self.allow_synthetic:
+            raise PolicyError("Synthetic worker is only allowed in explicit transport tests")
+        self.metadata = metadata
+
+    def wait_until_ready(self):
+        if self._hello_deadline is not None:
+            deadline, self._hello_deadline = self._hello_deadline, None
+            try:
+                self._accept_hello(self._request("hello", {}, sent_deadline=deadline))
+            except BaseException as error:
+                self.close(error=error)
+                raise
+
     def _exchange(self, packet, timeout):
-        deadline, sent = time.monotonic() + timeout, 0
+        deadline = time.monotonic() + timeout
+        self._write_packet(packet, deadline)
+        return self._read_response(deadline)
+
+    def _write_packet(self, packet, deadline):
+        sent = 0
         while sent < len(packet):
             remaining = deadline - time.monotonic()
             if remaining <= 0 or not select.select([], [self.process.stdin], [], remaining)[1]:
                 raise PolicyTimeout("Policy request write timed out; action outcome is unknown")
             sent += os.write(self.process.stdin.fileno(), packet[sent:])
+
+    def _read_response(self, deadline):
         while b"\n" not in self._buffer:
             remaining = deadline - time.monotonic()
             if remaining <= 0 or not select.select([self.process.stdout], [], [], remaining)[0]:
@@ -123,17 +150,24 @@ class JsonPolicyTransport(ABC):
         self._buffer = bytearray(rest)
         return json.loads(line, parse_constant=lambda x: (_ for _ in ()).throw(ValueError(f"Nonfinite JSON {x}")))
 
-    def _request(self, operation, payload, *, timeout=None):
-        if self._closed:
-            raise PolicyError("Policy process is closed")
+    def _packet(self, operation, payload):
         request = {"protocol": self.protocol, "request_id": self._sequence + 1, "identity_sha256": self.identity_sha256,
                    "op": operation, "payload": payload}
         packet = _json(request) + b"\n"
         if len(packet) > self.max_packet:
             raise ValueError("Policy request exceeds packet budget")
+        return packet
+
+    def _request(self, operation, payload, *, timeout=None, sent_deadline=None):
+        if self._closed:
+            raise PolicyError("Policy process is closed")
+        if operation != "hello":
+            self.wait_until_ready()
+        packet = self._packet(operation, payload)
         self._sequence += 1
         try:
-            response = self._exchange(packet, self.timeout if timeout is None else timeout)
+            response = (self._read_response(sent_deadline) if sent_deadline is not None else
+                        self._exchange(packet, self.timeout if timeout is None else timeout))
             if (not isinstance(response, dict) or response.get("protocol") != self.protocol
                     or type(response.get("request_id")) is not int or response["request_id"] != self._sequence
                     or response.get("identity_sha256") != self.identity_sha256):

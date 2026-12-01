@@ -62,6 +62,7 @@ class PolicyClient:
 
     def infer(self, inputs):
         if self.gate and not self.gate.activated:
+            self.policy.wait_until_ready()
             self.gate.before_inference()
         actions = self.policy.predict_native(inputs)
         if self.record_first or (self.gate and not self.gate.recorded and self.first_chunk is None):

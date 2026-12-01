@@ -331,3 +331,20 @@ def test_unregistered_pytorch_file_cannot_change_orbax_loading(synthetic_binding
     (weights.parent.parent / "model.safetensors").write_text("substitute")
     with pytest.raises(ValueError, match="PyTorch substitution"):
         policy.validate_pi05_binding(binding)
+
+
+def test_deferred_handshake_overlaps_scene_and_precedes_first_request(tmp_path):
+    with client(command(tmp_path), IDENTITY, defer_handshake=True) as worker:
+        # hello was sent, but the simulator is free to construct its scene.
+        assert worker._hello_deadline is not None
+        assert worker.reset()["reseeded"] is False
+        worker.wait_until_ready()
+        assert worker.metadata["synthetic_worker"] and worker.forward_count == 0
+        assert worker._sequence == 2
+
+
+def test_bad_deferred_peer_is_reaped_before_becoming_ready(tmp_path):
+    with client(command(tmp_path, "wrong_id"), IDENTITY, defer_handshake=True) as worker:
+        with pytest.raises(policy.PolicyError, match="identity mismatch"):
+            worker.wait_until_ready()
+        assert worker.process.poll() is not None and worker.forward_count == 0
