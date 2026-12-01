@@ -208,6 +208,7 @@ class Context:
     input_root: Path | None = None
     simulator: object | None = None
     generation_stage: dict | None = None
+    warmup: object | None = None
     _report: dict = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -227,16 +228,25 @@ class Context:
 
     def evidence(self):
         with self._lock:
-            return dict(self._report)
+            value = dict(self._report)
+        if self.warmup and not self.warmup.acknowledged:
+            value["warmup"] = self.warmup.evidence()
+        return value
 
 
 def _heartbeat(context, done, interval):
     while True:
         remaining = context.control.remaining() if isinstance(context.control, ControlClient) else None
-        if done.wait(min(interval,remaining) if remaining is not None else interval):
+        delay = min(interval, 0.5) if context.warmup and not context.warmup.acknowledged else interval
+        if done.wait(min(delay, remaining) if remaining is not None else delay):
             return
         try:
-            value = context.control.call("heartbeat", evidence=context.evidence())
+            evidence = context.evidence()
+            value = context.control.call("heartbeat", evidence=evidence)
+            if context.warmup and value.get("warmup_activation"):
+                context.warmup.grant(value["warmup_activation"])
+                if evidence.get("warmup", {}).get("first"):
+                    context.warmup.acknowledged = True
             if value.get("cancelled") is True:
                 context.stop.set()
                 return
@@ -298,6 +308,10 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     context = Context(envelope, pod_uid, output, runtime_root, environment, token, control, stop,
                       time.monotonic() + envelope["deadline_seconds"])
     context.simulator = simulator
+    if "warmup" in payload["invocation"]:
+        from local_platform.native.evaluation_warmup import WorkerWarmup
+        context.warmup = WorkerWarmup(envelope, pod_uid)
+        environment["SIM_PLATFORM_EVALUATION_WARMUP"] = "1"
     done = threading.Event()
     heartbeat = threading.Thread(target=_heartbeat, args=(context, done, heartbeat_seconds),
                                  daemon=True, name="cluster-attempt-heartbeat")
@@ -359,6 +373,12 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         os.environ.clear()
         os.environ.update(handler_environment(environment))
         value = handler_runner(envelope["handler"], invocation, context)
+        if context.warmup and not context.warmup.acknowledged:
+            evidence = context.evidence()
+            if evidence.get("warmup", {}).get("first"):
+                control.call("heartbeat", evidence=evidence)
+            elif value.get("status") == "succeeded":
+                raise RuntimeError("A prepared native result requires a submitted and applied first action")
         context.check()
         if not isinstance(value, dict) or value.get("cleanup_complete") is not True:
             raise RuntimeError("Handler did not report complete reclamation")

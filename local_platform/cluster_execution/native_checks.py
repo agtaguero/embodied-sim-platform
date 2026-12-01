@@ -43,6 +43,33 @@ class NativeChecks:
                 raise HTTPException(404, "原生校验不存在")
             return row
 
+    def release_selection(self, identifier, service, key):
+        task = self.row(identifier, service)
+        operation = "native-check:" + service.namespace
+        withdrawn = "withdraw:" + operation
+        target = task["source_id"].removeprefix(self.namespace(service)).rsplit("-", 1)[0]
+        # Elect new owners and withdraw on the same immutable input. One browser
+        # cannot stop another browser's preflight, including across API replicas.
+        with target_lock(self.store, target), self.store.unit_of_work() as work:
+            task = work.tasks.get(identifier, lock=True)
+            rows = self.store.db.execute("""SELECT operation,key FROM submissions
+                WHERE task_id=%s AND project_id='default' AND actor_id='team' AND operation IN (%s,%s)""",
+                (identifier, operation, withdrawn)).fetchall()
+            owners = {r["key"] for r in rows if r["operation"] == operation}
+            if key not in owners:
+                raise HTTPException(409, "预检与此次方案选择不符")
+            remaining = owners - {r["key"] for r in rows if r["operation"] == withdrawn}
+            if key in remaining and task["status"] in {"QUEUED", "STARTING", "RUNNING"}:
+                self.store.db.execute("""INSERT INTO submissions(project_id,actor_id,operation,key,request_digest,task_id,receipt)
+                    SELECT project_id,actor_id,%s,key,request_digest,task_id,'{"released":true}'::jsonb
+                    FROM submissions WHERE task_id=%s AND project_id='default' AND actor_id='team' AND operation=%s AND key=%s""",
+                    (withdrawn, identifier, operation, key))
+                if remaining == {key}:
+                    work.tasks.cancel(identifier, project="default", actor="team", key=key,
+                                      expected_revision=task["revision"], operation="release-native-check",
+                                      reason="USER_CANCELLED")
+        return {"released": True}
+
     def request(self, task, service):
         """Recover only the original form fields from this project's sealed input."""
         payload = json.loads(task["spec"])["payload"]

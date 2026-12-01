@@ -47,6 +47,8 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None, s
     torch.manual_seed(config['seed'])
     rng = EnvironmentRNG(config['environment_seed'])
     results = []
+    from local_platform.native.evaluation_warmup import NativeActionGate
+    gate = NativeActionGate.from_environment()
     renderer = None
     for task_index, task in enumerate(tasks):
         entry = task['entry']
@@ -81,6 +83,8 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None, s
                     action_digest = hashlib.sha256()
                     first_action = None
                     for step in range(1, config['max_steps'] + 1):
+                        if gate and not gate.activated:
+                            gate.before_inference()
                         action = np.asarray(policy.get_action(observation_input(obs)))
                         if action.shape != (7,) or not np.isfinite(action).all() or np.any(np.abs(action) > 1.000001):
                             raise ValueError('LIBERO policy returned an invalid 7D action')
@@ -88,6 +92,8 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None, s
                         if first_action is None:
                             first_action = action.tolist()
                         obs, _, _, _ = rng.call(env.step, action)
+                        if gate and not gate.recorded:
+                            gate.after_step(action)
                         success = bool(rng.call(env.check_success))
                         recorder.capture(obs['agentview_image'][::-1].copy(), step=step, simulation_time=step / 20.)
                         if success:

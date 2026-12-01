@@ -263,10 +263,17 @@ class ExecutionFacade(ExecutionRecordsFacade):
                 db.execute(f"DELETE FROM {ns}_list_definitions")
                 db.execute("INSERT INTO native_list_versions VALUES(?,?) ON CONFLICT(namespace) DO UPDATE SET version=excluded.version", (ns, NATIVE_LIST_VERSION))
 
+    def release_warmup_check(self, identifier, key):
+        cluster = self.lifecycle.manager.cluster_execution
+        checks = getattr(cluster, "native_checks", None)
+        if checks is None or not key:
+            raise HTTPException(409, "缺少预检选择凭据")
+        return checks.release_selection(identifier, self.service, key)
+
     def model_options(self):
         cluster = self.lifecycle.manager.cluster_execution
         if not self.service.image_policy_catalog or cluster is None:
-            return {"items": self.service.models()}
+            return {"items": self.service.option_models()}
         try:
             return {"items": cluster.native_models(self.service)}
         except HTTPException as error:
@@ -391,8 +398,17 @@ class ExecutionFacade(ExecutionRecordsFacade):
     def resume(self, identifier, *, _preflight=None):
         return self._mutate("resume", identifier, _preflight=_preflight)
 
-    def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None):
-        return self._mutate("enqueue", identifier, stream_id, budget, resume=resume, _preflight=_preflight)
+    def warmup_status(self, identifier, stream_id, run_id, *, submit=False, browser_timing=None):
+        if not submit:
+            return self.service.warmup_status(identifier, stream_id, run_id)
+        with self.lifecycle.mutation(self.service):
+            self.lifecycle.assert_available(self.kind, identifier)
+            self.lifecycle.assert_available("plan", self.service._load(identifier)["plan_id"])
+            return self.service.warmup_status(identifier, stream_id, run_id, submit=True, browser_timing=browser_timing)
+
+    def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None, prepare=False):
+        options = {"prepare": True} if prepare else {}
+        return self._mutate("enqueue", identifier, stream_id, budget, resume=resume, _preflight=_preflight, **options)
 
     def enqueue_pending(self, identifier, budget, *, _preflight=None):
         return self._mutate("enqueue_pending", identifier, budget, _preflight=_preflight)

@@ -323,3 +323,29 @@ def test_sealed_form_read_errors_keep_the_same_number(native_apis, monkeypatch):
             if code == 503:
                 assert answer.headers["Retry-After"] == "2"
     assert b.get(path).json() == first.json()
+
+
+def test_last_browser_can_release_shared_preflight_across_replicas(native_apis):
+    first, other = native_apis
+    plan = create(first, selected=selection("robodojo-simulation42.v2", episodes=1))
+    request = {"plan_id": plan["id"], "model_id": "robodojo-pi05-seed0", "name": "shared selection"}
+    def select(api, key):
+        response = api.post(ROOT + "/preview", json=request,
+                            headers={"Prefer": "respond-async", "Idempotency-Key": key})
+        assert response.status_code == 202, response.text
+        return response.json()["id"]
+
+    check = select(first, "selection-one")
+    assert select(other, "selection-two") == check
+    def withdraw(api, key):
+        return api.post(ROOT + "/preview", params={"release_check": check}, json=request,
+                        headers={"Idempotency-Key": key})
+
+    assert withdraw(other, "unrelated").status_code == 409
+    assert withdraw(other, "selection-one").status_code == 200
+    assert withdraw(first, "selection-one").status_code == 200
+    path = ROOT + "/checks/" + check
+    assert other.get(path).json()["status"] == "QUEUED"
+    assert withdraw(first, "selection-two").status_code == 200
+    assert first.get(path).json()["status"] == "CANCELLED"
+    assert select(other, "selection-three") != check

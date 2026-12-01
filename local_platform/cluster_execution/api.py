@@ -111,7 +111,7 @@ def mount_worker_callbacks(app, prefix, callbacks, *, internal=False):
         if not internal:
             return value
         return {key: value[key] for key in ("accepted", "attempt_id", "fencing_token", "pod_uid",
-                "worker_lease", "cancelled", "candidate_receipt") if key in value}
+                "worker_lease", "cancelled", "candidate_receipt", "warmup_activation") if key in value}
 
     @app.post(prefix + '/{attempt_id}/' + grant)
     def start(attempt_id: str, body: WorkerStart, authorization: str | None = Header(default=None)):

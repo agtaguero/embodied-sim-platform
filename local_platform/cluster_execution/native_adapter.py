@@ -151,6 +151,8 @@ def execute_native(cluster, service, run, value, stream, output, cancelled):
         document = {"schema": "cluster-native-invocation.v1", "cluster": value["cluster"],
                     "source": service.source, "run": projected, "value": value, "stream": stream}
         invocation, inputs = {"document": {"$input": "invocation.json"}}, {"invocation.json": canonical(document)}
+        if run.get("_evaluation_warmup"):
+            invocation["warmup"] = run["_evaluation_warmup"]
         if service.source in QUALIFIED_SOURCES:
             qualification = cluster.model_qualifications.binding(value["cluster"]["preflight_request"]["model_id"], profile)
             inputs["qualification.json"] = canonical(qualification)

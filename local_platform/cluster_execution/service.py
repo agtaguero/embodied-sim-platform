@@ -242,6 +242,28 @@ class ClusterService:
         from .native_adapter import execution_profile
         return execution_profile(self, service, request)
 
+    def native_warmup_capability(self, service, model_id):
+        from .native_adapter import QUALIFIED_SOURCES
+        settings = getattr(self.executor.configuration, "evaluation_warmup_seconds", {})
+        if settings and service.source in QUALIFIED_SOURCES:
+            if any(m["id"] == model_id and m["status"] == "READY" for m in service.option_models()):
+                profile = self.native_profile(service, {"model_id": model_id})
+                if profile.id in settings:
+                    return {"supported": True, "idle_seconds": settings[profile.id]}
+        return {"supported": False}
+
+    def native_warmup_status(self, run_id, seconds, **options):
+        from .ledger.evaluation_warmup import member_status
+        return member_status(self.executor.store, run_id, seconds, **options)
+
+    def native_warmup_timing(self, run_id):
+        from .ledger.evaluation_warmup import recorded_timing
+        return recorded_timing(self.executor.store, run_id)
+
+    def native_warmup_lock(self, stream_id):
+        from .recipe_freeze import target_lock
+        return target_lock(self.executor.store, "native-warmup:" + stream_id)
+
     def native_models(self, service):
         from .models import ClusterExecutionError
         from .native_adapter import catalog_profile, read_native_models

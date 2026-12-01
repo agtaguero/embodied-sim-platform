@@ -39,6 +39,9 @@ class PolicyClient:
     _robotwin_protocol = "ws"
 
     def __init__(self, policy, environment=None, asset_guard=None, on_forward=None):
+        from local_platform.native.evaluation_warmup import NativeActionGate
+        self.gate = NativeActionGate.from_environment()
+        self.pending_action = None
         self.on_forward = on_forward
         self.asset_guard = asset_guard
         self.policy = policy
@@ -67,7 +70,11 @@ class PolicyClient:
         elif func_name == "get_action":
             if self.observation is None:
                 raise ValueError("Native update_obs is required before get_action")
+            if self.gate and not self.gate.activated:
+                self.gate.before_inference()
             actions = io.action_chunk(self.policy.predict_chunk(self.observation), max_actions=50)
+            if self.gate and not self.gate.recorded:
+                self.pending_action = actions[0].copy()
             self.forward_count += 1
             if self.on_forward:
                 self.on_forward(self.observation, actions, self.policy.last_forward)
@@ -171,6 +178,19 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
         video_size = f"{camera['w']}x{camera['h']}"
         env = evaluator.class_decorator(task_id)
         client = PolicyClient(policy, env, assets, on_forward)
+        if client.gate:
+            native_take_action = env.take_action
+            def observe_action(action, *args, **kwargs):
+                returned = native_take_action(action, *args, **kwargs)
+                if client.pending_action is not None:
+                    import numpy as np
+                    actual = np.asarray(action).reshape(-1)
+                    if not np.array_equal(actual, client.pending_action):
+                        raise ValueError("RoboTwin applied a different first policy action")
+                    client.gate.after_step(actual)
+                    client.pending_action = None
+                return returned
+            env.take_action = observe_action
         try:
             next_seed, successes = evaluator.eval_remote_policy(
                 task_id, env, args, client, 100000 * (1 + eval_seed),

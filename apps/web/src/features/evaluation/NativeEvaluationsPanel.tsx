@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { EvaluationWarmup } from './EvaluationWarmup'
 import { api } from '../../shared/api'
 import type { NativeEvaluationResult } from '../../shared/native-results'
 import { workspaceHref } from '../../shared/workspace-navigation'
@@ -180,11 +181,19 @@ type Options = {
       robots?: string[]
       tasks?: string[]
       supported_suites?: string[]
+      warmup_idle_seconds?: number
     }[]
   }
 }
 const hasValidatingModels = (data: Options) => !!data.models?.items.some((row) => row.status === 'VALIDATING')
-type Attempt = { run_id: string; status: string; created_at: string; error: string | null; run_deleted: boolean }
+type Attempt = {
+  run_id: string
+  status: string
+  created_at: string
+  error: string | null
+  run_deleted: boolean
+  warmup_timing?: { selection_to_action_ms: number; click_to_action_ms: number; clock_error_ms: number }
+}
 const metric = (value: number | undefined, precision = 1) =>
   value === undefined ? '尚无结果' : `${(value * 100).toFixed(precision)}%`
 
@@ -703,6 +712,8 @@ export default function NativeEvaluationsPanel({
   const [name, setName] = useState(`${config.label} 原生评测`),
     [asset, setAsset] = useState('assets')
   const [modelId, setModelId] = useState(navigation.get('model') || '')
+  const autoModel = useRef('')
+  const selectedAt = useRef(performance.timeOrigin + performance.now())
   const [wallEdit, setWallEdit] = useState<{ execution: string; value: string } | null>(null),
     [busy, setBusy] = useState(''),
     [error, setError] = useState('')
@@ -821,6 +832,17 @@ export default function NativeEvaluationsPanel({
         : benchmark === 'maniskill' || benchmark === 'simpler'
           ? !!protocolId
           : !qualifiedModel || selectedModel?.status === 'READY'
+  const models = options.data?.models?.items
+  useEffect(() => {
+    // The serial benchmark names its policy. LIBERO plans can be run with different algorithms.
+    if (!serialModel || !active || id || checkId || modelId || !models || autoModel.current === benchmark) return
+    const eligible = models.filter((row) => row.id && row.warmup_idle_seconds)
+    if (eligible.length === 1 && eligible[0].id) {
+      autoModel.current = benchmark
+      setModelId(eligible[0].id)
+    }
+  }, [serialModel, active, id, checkId, modelId, models, benchmark])
+  const warmupIdle = !checkId && planId && modelReady ? selectedModel?.warmup_idle_seconds : undefined
   const checkMatches =
     !paused &&
     !observed.error &&
@@ -984,11 +1006,23 @@ export default function NativeEvaluationsPanel({
             <div className="native-eval-form">
               <label>
                 任务名称
-                <input disabled={!!busy} value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
+                <input
+                  disabled={!!busy || !!warmupIdle}
+                  value={name}
+                  maxLength={160}
+                  onChange={(e) => setName(e.target.value)}
+                />
               </label>
               <label>
                 固定方案
-                <select disabled={!!busy} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                <select
+                  disabled={!!busy}
+                  value={planId}
+                  onChange={(e) => {
+                    selectedAt.current = performance.timeOrigin + performance.now()
+                    setPlanId(e.target.value)
+                  }}
+                >
                   <option value="">请选择</option>
                   {planId && !options.data?.plans.items.some((row) => row.id === planId) && (
                     <option value={planId}>{planId}</option>
@@ -1020,19 +1054,28 @@ export default function NativeEvaluationsPanel({
               {qualifiedModel && (
                 <label>
                   {benchmark === 'libero' ? '模型版本' : '已验证模型'}
-                  <select disabled={!!busy} value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                  <select
+                    disabled={!!busy}
+                    value={modelId}
+                    onChange={(e) => {
+                      autoModel.current = benchmark
+                      setModelId(e.target.value)
+                    }}
+                  >
                     <option value="">{benchmark === 'libero' ? '选择已有前向记录' : '选择当前前向资格'}</option>
                     {options.data?.models?.items.map((row) => (
                       <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
                         {shown(row.name)}
                         {row.id ? ` / ${row.id.slice(0, 8)}` : ''} /{' '}
-                        {row.status === 'READY'
-                          ? benchmark === 'libero'
-                            ? '待当前身份核验'
-                            : '前向通过'
-                          : row.status === 'VALIDATING'
-                            ? '验证中'
-                            : '需要验证'}
+                        {row.warmup_idle_seconds
+                          ? '支持选方案预热'
+                          : row.status === 'READY'
+                            ? benchmark === 'libero'
+                              ? '待当前身份核验'
+                              : '前向通过'
+                            : row.status === 'VALIDATING'
+                              ? '验证中'
+                              : '需要验证'}
                       </option>
                     ))}
                   </select>
@@ -1138,18 +1181,29 @@ export default function NativeEvaluationsPanel({
               <p>{config.instructions}</p>
               <p>{config.disclosure}</p>
             </details>
-            <div className="native-eval-actions">
-              <button
-                className="button secondary"
-                disabled={!!busy || !planId || !name.trim() || !modelReady}
-                onClick={check}
-              >
-                核验安装与方案
-              </button>
-              <button className="button primary" disabled={!!busy || !validPreview} onClick={create}>
-                冻结并创建任务
-              </button>
-            </div>
+            {warmupIdle && name.trim() ? (
+              <EvaluationWarmup
+                key={planId + ':' + modelId}
+                base={base}
+                body={body}
+                idle={warmupIdle}
+                selectedAt={selectedAt.current}
+                onOpen={(execution) => onNavigate({ execution, plan: undefined, check: undefined })}
+              />
+            ) : (
+              <div className="native-eval-actions">
+                <button
+                  className="button secondary"
+                  disabled={!!busy || !planId || !name.trim() || !modelReady}
+                  onClick={check}
+                >
+                  核验安装与方案
+                </button>
+                <button className="button primary" disabled={!!busy || !validPreview} onClick={create}>
+                  冻结并创建任务
+                </button>
+              </div>
+            )}
             {checkId && (
               <div role="status">
                 校验 {checkId} ·{' '}
@@ -1528,6 +1582,13 @@ export default function NativeEvaluationsPanel({
                         尝试 {runId} / {executionPhase(attempt.data)} /{' '}
                         <a href={workspaceHref('runs', 'history', { run: runId })}>查看运行记录</a>
                       </p>
+                      {attempt.data.warmup_timing && (
+                        <p>
+                          选定方案到首动作 {(attempt.data.warmup_timing.selection_to_action_ms / 1000).toFixed(2)} 秒
+                          {' · '}点击提交到首动作 {(attempt.data.warmup_timing.click_to_action_ms / 1000).toFixed(2)} 秒
+                          {' · '}对时误差上限 {(attempt.data.warmup_timing.clock_error_ms / 1000).toFixed(2)} 秒
+                        </p>
+                      )}
                       {benchmark === 'robocasa' && (
                         <nav className="native-eval-actions" aria-label="运行证据">
                           {[

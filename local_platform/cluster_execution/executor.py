@@ -351,6 +351,12 @@ class ClusterExecutor(AttemptProtocol):
                 "volumeMounts": [*peer_mounts, {"name": scratch, "mountPath": "/tmp"}],
                 "resources": _resources(companion), "securityContext": pod_spec["containers"][0]["securityContext"],
             })
+        if "warmup" in envelope["payload"].get("invocation", {}):
+            for container in pod_spec["containers"]:
+                container["env"].append({"name": "SIM_PLATFORM_EVALUATION_WARMUP", "value": "1"})
+            if topology["adapter"] in {"pi05-robotwin", "pi05-robocasa"}:
+                pod_spec["containers"][-1]["command"] = [
+                    profile.command[0], "-m", "local_platform.cluster_pod.prewarm_policy", "peer", topology["adapter"]]
         model_claim = config.model_input_claims.get(profile.id)
         model = envelope["payload"].get("model_inputs")
         if objects and model_claim and model and not prepared:

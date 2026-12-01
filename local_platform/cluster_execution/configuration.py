@@ -346,6 +346,7 @@ class ClusterConfiguration:
     input_staging_images: dict[str, str] = field(default_factory=dict)
     model_input_claims: dict[str, str] = field(default_factory=dict)
     evaluation_input_replicas: dict[str, dict] = field(default_factory=dict)
+    evaluation_warmup_seconds: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
@@ -371,6 +372,13 @@ class ClusterConfiguration:
             raise ValueError("The published-model volume name is reserved for model input claims")
         from .artifact_store.evaluation_inputs import validate_replicas
         validate_replicas(self)
+        from local_platform.native.evaluation_warmup import ADAPTERS
+        for profile_id, seconds in self.evaluation_warmup_seconds.items():
+            profile = self.profiles.get(profile_id)
+            if (self.artifact_backend != "s3" or profile is None or "service.native" not in profile.handlers
+                    or ((profile.policy or {}).get("topology") or {}).get("adapter") not in ADAPTERS
+                    or type(seconds) is not int or not 1 <= seconds <= 3600):
+                raise ValueError("Invalid native evaluation warmup profile or idle timeout")
         if not isinstance(self.input_staging_images, dict):
             raise ValueError("Input staging images must map profile IDs to pinned images")
         for profile_id, image in self.input_staging_images.items():

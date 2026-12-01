@@ -54,13 +54,17 @@ def load_evaluator(source):
 
 class PolicyClient:
     def __init__(self, policy, record_first=False):
+        from local_platform.native.evaluation_warmup import NativeActionGate
+        self.gate = NativeActionGate.from_environment()
         self.policy = policy
         self.record_first = record_first
         self.first_chunk = None
 
     def infer(self, inputs):
+        if self.gate and not self.gate.activated:
+            self.gate.before_inference()
         actions = self.policy.predict_native(inputs)
-        if self.record_first:
+        if self.record_first or (self.gate and not self.gate.recorded and self.first_chunk is None):
             self.first_chunk = actions.copy()
             self.record_first = False
         return {"actions": actions}
@@ -252,11 +256,15 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
                 chunk = client.first_chunk
                 if chunk.shape != (50, 12) or not np.array_equal(applied, chunk[0]):
                     raise ValueError("Native action differs from the first verified checkpoint command")
-                on_first_action({"task_id": observations.task_id, "shape": list(chunk.shape),
+                if client.gate:
+                    client.gate.after_step(applied)
+                receipt = {"task_id": observations.task_id, "shape": list(chunk.shape),
                                  "native_component_sizes": {key: int(np.size(action[key])) for key in components},
                                  "actions_sha256": policy.last_forward["actions_sha256"],
                                  "first_action_sha256": hashlib.sha256(applied.tobytes()).hexdigest(),
-                                 "model_identity": policy.last_forward["identity_sha256"]})
+                                 "model_identity": policy.last_forward["identity_sha256"]}
+                if on_first_action:
+                    on_first_action(receipt)
                 client.first_chunk = None
             observations.advance(result[0], result[4]["success"])
             return result

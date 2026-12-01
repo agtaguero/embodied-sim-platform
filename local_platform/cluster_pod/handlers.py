@@ -183,6 +183,9 @@ def run_cli(handler, invocation, context):
 
 
 def run_native(invocation, context):
+    warmup = invocation.get("warmup")
+    if warmup is not None:
+        invocation = {k: v for k, v in invocation.items() if k != "warmup"}
     qualification_file = invocation.get("qualification_file")
     frozen_cluster = None
     if set(invocation) in ({"document"}, {"document", "qualification_file"}):
@@ -202,6 +205,8 @@ def run_native(invocation, context):
     data_root = _output_path(context, invocation["data_root"])
     data_root.mkdir(parents=True, exist_ok=True)
     run = invocation["run"]
+    if run.get("_evaluation_warmup") != warmup:
+        raise ValueError("Frozen native run differs from its evaluation warmup reservation")
     if run.get("id") != context.envelope["run_id"]:
         raise ValueError("Native run identity differs from its attempt")
     budget = run.get("_" + source.removesuffix("_native") + "_budget", {})

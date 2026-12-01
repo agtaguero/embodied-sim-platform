@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.encoders import jsonable_encoder
 
@@ -16,7 +16,9 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
         return service.options(offset=offset, limit=limit, defer_models=defer_models)
 
     @router.get("/model-options")
-    def model_options():
+    def model_options(warmup_model: str | None = None):
+        if warmup_model is not None:
+            return service.warmup_capability(warmup_model)
         return service.model_options()
 
     def check_response(result):
@@ -28,7 +30,10 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
             "Preference-Applied": "respond-async", "Cache-Control": "no-store"})
 
     @router.post("/preview")
-    def preview(spec: create_schema, prefer: str = Header(default=""), idempotency_key: str | None = Header(default=None)):
+    def preview(spec: create_schema, prefer: str = Header(default=""), idempotency_key: str | None = Header(default=None),
+                release_check: UUID | None = None):
+        if release_check is not None:
+            return service.release_warmup_check(str(release_check), idempotency_key)
         if prefer.strip().lower() == "respond-async":
             return check_response(service.preview(spec.model_dump(), deferred=True, key=idempotency_key))
         return service.preview(spec.model_dump())
@@ -65,7 +70,22 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
         return service.cancel(execution_id)
 
     @router.post("/{execution_id}/streams/{stream_id}/execute")
-    def execute(execution_id: str, stream_id: str, spec: budget_schema):
+    def execute(execution_id: str, stream_id: str, spec: budget_schema,
+                warmup: Literal["prepare", "submit"] | None = None, run_id: str | None = None,
+                click_ms: float | None = Query(None, gt=0, le=1e14),
+                selection_to_click_ms: float | None = Query(None, ge=0, le=1e11),
+                clock_error_ms: float | None = Query(None, ge=0, le=86400000)):
+        if warmup == "submit":
+            if not run_id or spec.model_fields_set:
+                raise HTTPException(422, "提交已预热任务需要原运行编号和冻结预算")
+            timing = {"click_ms": click_ms, "selection_to_click_ms": selection_to_click_ms, "clock_error_ms": clock_error_ms}
+            if all(v is None for v in timing.values()):
+                timing = None
+            elif any(v is None for v in timing.values()):
+                raise HTTPException(422, "浏览器计时记录不完整")
+            return service.warmup_status(execution_id, stream_id, run_id, submit=True, browser_timing=timing)
+        if warmup == "prepare":
+            return service.enqueue(execution_id, stream_id, spec.model_dump(exclude_unset=True), prepare=True)
         return service.enqueue(execution_id, stream_id, spec.model_dump(exclude_unset=True))
 
     @router.post("/{execution_id}/streams/{stream_id}/resume")
@@ -81,7 +101,10 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
         return service.attempts(execution_id, stream_id, offset=offset, limit=limit)
 
     @router.get("/{execution_id}/streams/{stream_id}/attempts/{run_id}")
-    def attempt(execution_id: str, stream_id: str, run_id: str):
+    def attempt(execution_id: str, stream_id: str, run_id: str, warmup: bool = False):
+        if warmup:
+            return JSONResponse(jsonable_encoder(service.warmup_status(execution_id, stream_id, run_id)),
+                                headers={"Cache-Control": "no-store"})
         return service.attempt(execution_id, stream_id, run_id)
 
     @router.get("/{execution_id}/streams/{stream_id}/attempts/{run_id}/logs")

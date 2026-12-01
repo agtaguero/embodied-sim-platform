@@ -549,3 +549,60 @@ test('ManiSkill task overview links directly to the matching PickCube capture re
   assert.doesNotMatch(text(other.tree), /打开 PickCube 键鼠采集/)
   other.unmount()
 })
+
+test('selecting a qualified plan prepares once and a discarded selection cannot enqueue', async () => {
+  const h = harness('EvaluationWarmup.tsx', {base:'/libero-executions',body:JSON.stringify({plan_id:'p',model_id:'m',name:'test'}),
+    selectedAt:0,idle:90,onOpen(){}},undefined,'EvaluationWarmup')
+  await h.flush()
+  const check=find(h,'/libero-executions/preview')[0]
+  assert.ok(check)
+  h.unmount()
+  check.resolve({id:'check-1',status:'RUNNING'})
+  await h.flush()
+  assert.equal(find(h,'/libero-executions/preview?release_check=check-1').length,1)
+  assert.equal(h.requests.some(r=>r.url.includes('/execute')),false)
+})
+
+test('ready stream stays paused until a single member click', async () => {
+  const path='/libero-executions/e/streams/s'
+  const selectedAt = 1_800_000_000_000
+  const h=harness('EvaluationWarmup.tsx',{path,selectedAt,idle:90,onOpen(){}},undefined,'PreparedStream')
+  await h.flush()
+  find(h,path+'/execute?warmup=prepare')[0].resolve({id:'e',streams:[{stream_id:'s',run_id:'run'}]})
+  await h.flush()
+  find(h,path+'/attempts/run?warmup=true')[0].resolve({stage:'ready',
+    server_now:new Date(selectedAt).toISOString(),expires_at:new Date(selectedAt + 90_000).toISOString()})
+  await h.flush()
+  const submit=button(h,'提交已就绪评测')
+  assert.equal(submit.props.disabled,false)
+  const endpoint=path+'/execute?warmup=submit&run_id=run'
+  assert.equal(h.requests.filter(r=>r.url.includes(endpoint)).length,0)
+  submit.props.onClick();submit.props.onClick()
+  await h.flush()
+  const submitted = h.requests.filter(r=>r.url.includes(endpoint))
+  assert.equal(submitted.length,1)
+  const query = new URLSearchParams(submitted[0].url.split('?')[1])
+  assert.equal(query.get('click_ms'),String(selectedAt))
+  assert.equal(query.get('selection_to_click_ms'),'0')
+  submitted[0].resolve({stage:'submitted'})
+  await h.flush()
+  h.unmount()
+  assert.equal(find(h,path+'/cancel').length,0)
+})
+
+
+test('a serial plan defaults to its one prepared policy and respects clearing the selection', async () => {
+  const page = start('robotwin', {plan:'p'})
+  const catalog = {plans:{items:[{id:'p',name:'Small',protocol_id:'robotwin-serial-native.v4'}],total:1},
+    models:{items:[{id:'old',name:'Previous',status:'READY'},
+      {id:'candidate',name:'Current',status:'READY',warmup_idle_seconds:90}]}}
+  find(page,'/robotwin-serial-executions/options?offset=0&limit=25')[0].resolve(catalog)
+  await page.flush()
+  const selector=() => nodes(page.tree).find(n=>n?.type==='select' && text(n).includes('选择当前前向资格'))
+  assert.equal(selector().props.value,'candidate')
+  assert.ok(text(selector()).includes('支持选方案预热'))
+  selector().props.onChange({target:{value:''}})
+  await page.flush()
+  assert.equal(selector().props.value,'')
+  page.unmount()
+})

@@ -95,7 +95,7 @@ class NativeExecutionService:
     def options(self, *, offset=0, limit=50):
         page = self.plans.list(offset=offset, limit=limit, archived=False, protocol_ids=self.protocol_ids)
         cluster = getattr(self.manager, "cluster_execution", None)
-        models = cluster.native_models(self) if self.image_policy_catalog and cluster is not None else self.models()
+        models = cluster.native_models(self) if self.image_policy_catalog and cluster is not None else self.option_models()
         return {"protocol_ids": sorted(self.protocol_ids), "execution_profile": self.profile,
                 "plans": {**page, "items": [{"id": row["id"], "name": row["name"],
                     "protocol_id": row["plan"]["protocol"]["id"], "archived": row["archived"]} for row in page["items"]]},
@@ -341,7 +341,59 @@ class NativeExecutionService:
             budget["wall_seconds"] = ceiling
         return budget
 
-    def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None):
+    def option_models(self):
+        models = self.models()
+        cluster = getattr(self.manager, "cluster_execution", None)
+        config = getattr(getattr(cluster, "executor", None), "configuration", None)
+        settings = getattr(config, "evaluation_warmup_seconds", {})
+        serial = self.source in {"robotwin_serial_native", "robocasa_serial_native"}
+        if not settings or (not serial and self.source != "libero_native"):
+            return models
+        registered = {m["id"]: m for m in self.manager.models.list() if m.get("status") == "READY"}
+        if serial:
+            # Each qualified profile remains selectable during a candidate rollout.
+            seen = {m.get("cluster_profile_id") for m in models if m.get("status") == "READY"}
+            known = {m.get("id") for m in models}
+            for model in registered.values():
+                profile = model.get("cluster_profile_id")
+                if (profile in config.profiles and profile not in seen and model["id"] not in known
+                        and self.registry.owns(model)):
+                    item = self.registry.model(model["id"])
+                    if item["status"] == "READY":
+                        models.append(item)
+                        seen.add(profile)
+        options = []
+        for item in models:
+            model = registered.get(item.get("id"), {})
+            profile = config.profiles.get(model.get("cluster_profile_id"))
+            if (profile and profile.id in settings and item["status"] == "READY"
+                    and model.get("cluster_profile_sha256") == profile.sha256
+                    and model.get("cluster_image_digest") == profile.image):
+                item = {**item, "warmup_idle_seconds": settings[profile.id]}
+            options.append(item)
+        return options
+
+    def warmup_capability(self, model_id):
+        cluster = getattr(self.manager, "cluster_execution", None)
+        if cluster and hasattr(cluster, "native_warmup_capability"):
+            return cluster.native_warmup_capability(self, model_id)
+        return {"supported": False}
+
+    def warmup_status(self, identifier, stream_id, run_id, *, submit=False, browser_timing=None):
+        value, row = self._attempt_record(identifier, stream_id, run_id)
+        if row["run_deleted"]:
+            raise HTTPException(410, "预热记录已删除")
+        run = self.store.get(run_id, private=True)
+        warmup = run.get("_evaluation_warmup")
+        if not warmup or (submit and self._latest(stream_id)["run_id"] != run_id):
+            raise HTTPException(409, "此配置没有对应的预热任务")
+        status = self.manager.cluster_execution.native_warmup_status(
+            run_id, warmup["idle_seconds"], submit=submit, browser_timing=browser_timing)
+        if status["stage"] == "queued" and row["status"] in TERMINAL:
+            status["stage"] = row["status"]
+        return status
+
+    def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None, prepare=False):
         value = self._load(identifier)
         budget = self.run_budget(value, budget)
         stream = self._stream(value, stream_id)
@@ -349,8 +401,18 @@ class NativeExecutionService:
             self._verify(value)
         else:
             _preflight.check(value)
-        with self.lock, self.manager.proc_lock:
+        warmup = None
+        if prepare:
+            capability = self.warmup_capability(value.get("model_id"))
+            if not capability["supported"]:
+                raise HTTPException(409, "当前模型没有获准使用预热资源")
+            warmup = {"idle_seconds": capability["idle_seconds"]}
+        election = self.manager.cluster_execution.native_warmup_lock(stream_id) if prepare else nullcontext()
+        with self.lock, self.manager.proc_lock, election:
             latest = self._latest(stream_id)
+            if prepare and latest and not latest["run_deleted"]:
+                if self.store.get(latest["run_id"], private=True).get("_evaluation_warmup") == warmup:
+                    return self.get(identifier)
             if self._active(latest):
                 raise HTTPException(409, "前一尝试尚在运行或清理")
             if latest:
@@ -361,6 +423,8 @@ class NativeExecutionService:
                     current = self.get(identifier)
                     if self._stream(current, stream_id)["results_complete"]:
                         return current
+            if warmup:
+                return self._queue_streams(value, [stream], budget, warmup=warmup)
             return self._queue_streams(value, [stream], budget)
 
     def enqueue_pending(self, identifier, budget, *, _preflight=None):
@@ -375,7 +439,7 @@ class NativeExecutionService:
             streams = [stream for stream in value["streams"] if self._latest(stream["stream_id"]) is None]
             return self._queue_streams(value, streams, budget)
 
-    def _queue_streams(self, value, streams, budget):
+    def _queue_streams(self, value, streams, budget, *, warmup=None):
         # Both callers hold service/proc locks. Persist the entire selection and
         # its logs before publishing queue entries, so a failed transaction adds none.
         runs = []
@@ -384,6 +448,7 @@ class NativeExecutionService:
             run_id = uuid.uuid4().hex[:16]
             runs.append({"id": run_id, "status": "queued", "created_at": now(), "source_kind": self.source,
                 f"{self.namespace}_execution_id": value["id"], f"{self.namespace}_stream_id": stream["stream_id"],
+                **({"_evaluation_warmup": warmup} if warmup else {}),
                 **self.run_fields(stream, value), "purpose": "model_evaluation", "policy_id": "registered",
                 "episodes": stream["requested_cases"], "seed": stream["eval_seed"], "max_steps": stream["max_steps"],
                 "max_wall_seconds": budget["wall_seconds"], "capture_mode": "video", f"_{self.namespace}_budget": budget,
@@ -528,7 +593,14 @@ class NativeExecutionService:
         with self.store.lock:
             state = self.store.db.execute(f"SELECT * FROM {self.namespace}_attempt_state WHERE run_id=?", (run_id,)).fetchone()
         result = self._result(state, value, self._stream(value, stream_id), run_id)
-        return {**dict(row), "phase": state["phase"], "result": result, **DISCLOSURE}
+        cluster = getattr(self.manager, "cluster_execution", None)
+        config = getattr(getattr(cluster, "executor", None), "configuration", None)
+        detail = {**dict(row), "phase": state["phase"], "result": result, **DISCLOSURE}
+        if getattr(config, "evaluation_warmup_seconds", None):
+            timing = cluster.native_warmup_timing(run_id)
+            if timing:
+                detail["warmup_timing"] = timing
+        return detail
 
     @staticmethod
     def _result(state, value, stream, run_id):

@@ -112,11 +112,14 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
       CustomEvent: class { constructor(type, options) {this.type=type; this.detail=options.detail} },
       sessionStorage: initialProps.testStorage,
       module, exports: module.exports, AbortController, URLSearchParams, Error, console, window, __APP_VERSION__: 'test', Event: class {constructor(type) {this.type = type}},
+      performance: {timeOrigin: 1_800_000_000_000, now: () => now},
+      setTimeout: window.setTimeout, clearTimeout: window.clearTimeout,
       document: {getElementById() {return null}},
       require(dependency) {
         dependency = sourceSpecifier(name, dependency)
         if (dependency === 'react') return React
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
+        if (dependency === './EvaluationWarmup') return load('EvaluationWarmup.tsx')
         if (dependency === './DeleteEvaluationDialog') return load('DeleteEvaluationDialog.tsx')
         if (dependency === './protocol-comparison-state') return load('protocol-comparison-state.ts')
         if (dependency === './pending-capture') return load('pending-capture.ts')

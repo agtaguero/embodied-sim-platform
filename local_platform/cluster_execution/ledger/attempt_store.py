@@ -472,7 +472,12 @@ class PostgresAttemptStore(AttemptStore):
             if work.scheduler.deadline(task["id"])[0] == "RUN_DEADLINE":
                 raise AttemptFenced("RUN_DEADLINE")
             work.leases.renew(attempt, hashlib.sha256(token.encode()).hexdigest(), seconds=self.lease_seconds)
-            return {**attempt, "worker_lease": work.leases.timing(attempt_id)}
+            grant = {}
+            warmup = attempt["envelope"]["payload"].get("invocation", {}).get("warmup")
+            if warmup and "warmup" in (evidence or {}):
+                from .evaluation_warmup import heartbeat
+                grant = heartbeat(work, task, attempt, (evidence or {}).get("warmup", {}), warmup["idle_seconds"])
+            return {**attempt, "worker_lease": work.leases.timing(attempt_id), **grant}
 
     def publish(self, attempt_id, *, fencing_token, pod_uid, token, result):
         with self.unit_of_work(attempt_id=attempt_id) as work:

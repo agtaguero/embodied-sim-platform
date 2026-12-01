@@ -41,6 +41,11 @@ class AttemptProtocol:
         profile = self._profile(profile_id)
         if handler not in profile.handlers:
             raise ValueError("Handler is not authorized by the trusted execution profile")
+        requested = payload.get("invocation", {}).get("warmup")
+        if requested is not None:
+            seconds = self.configuration.evaluation_warmup_seconds.get(profile.id)
+            if handler != "service.native" or seconds is None or requested != {"idle_seconds": seconds}:
+                raise ValueError("This profile does not admit the requested evaluation warmup")
         from .artifacts import OBJECT_SCHEMA
         if self.configuration.artifact_backend == "s3" or payload.get("schema") == OBJECT_SCHEMA:
             from .artifact_store.bundles import validate_bundle
