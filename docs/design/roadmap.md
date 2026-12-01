@@ -116,7 +116,7 @@ schema 26 的登记回执及 19 个对象原版本已从 data1 在同机独立�
 
 正式评测已接入 RoboTwin、RoboCasa 的 π0.5，以及 LIBERO-10 的 OpenVLA-OFT 和 GR00T N1.7。六个基准共 14 个新增组合在正式 K3s 完成单回合，20 段录像均按 data2 原版本读回并完整解码。OFT、GR00T、RoboTwin 和 RoboDojo 三份权重完成各自任务。RoboCasa 完成 900 步，原生判定未成功，执行异常为 0。发布期间两次 K3s 节点容器因控制器续租失败自动重启，正式服务已恢复，具体 I/O 根因仍待定位。[正式模型、回合耗时与公网录像](../validation/single-node-formal-evaluations-20261130.md)
 
-2026-12-01 隔离分支的选方案预热已在正式 r33 以普通会员完成四项单回合。就绪后点击至首动作均低于 10 秒。记录同时保留选方案起算的总等待、原生回放、主动取消和空闲回收。等待项目负责人决定是否合入。[公网实测与模型入口](../validation/single-node-formal-evaluation-startup-20261201.md#选定方案预热的公网候选)
+2026-12-01 正式 r35 已用本机 Chrome 验证跨页、刷新后恢复同一次预热和就绪提醒。四种模型在就绪后点击至原生首动作为 0.89–3.19 秒。RoboCasa、RoboTwin 选方案至就绪分别缩短约 21、64 秒。主动取消及就绪后 90 秒空闲均已核对 GPU 租约和 Pod 回收。隔离分支待项目负责人决定是否合入。[逐回合计时、录像和模型入口](../validation/single-node-formal-evaluation-startup-20261201.md#跨页预热与并行准备)
 
 2026-12-01 正式评测改用 data3 上按版本发布的只读输入。RoboCasa 快速启动版在同一方案下，首次预检 50.78 秒，再次预检 0.21 秒，入队到首个真实动作 190.96 秒。RoboTwin 的输入校验从 303 秒降至 0.28 秒，原生动作仍需等待权重加载和首次前向。[正式启动分段、镜像清理与回退](../validation/single-node-formal-evaluation-startup-20261201.md)
 
