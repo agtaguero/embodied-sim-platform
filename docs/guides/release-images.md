@@ -37,7 +37,9 @@ python3 "$release" rollback --site "$site" --from "$CURRENT_REVISION"
 python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 ```
 
-分步部署可先用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。若 Helm 已原子回退并产生新修订号，发布器逐项比较原修订和新修订的 Helm 值，验证运行副本后同步修订号，并保留原回退组合。主动执行 `rollback` 成功后，切换前的现役组合进入唯一回退槽。
+模型资格绑定最终正式地址。新镜像在候选验收后，可执行 `reserve --site "$site" plan.json --from "$CURRENT_REVISION" --values values.json`，使验收任务能够用正式地址拉取已验摘要。待发布记录保护候选和正式内容，两个已接受版本继续服务。模型取得目标配置下的资格后对同一份计划执行 `promote`。取消资格迁移可执行 `withdraw`。同一角色选用两个已接受版本中已有的摘要时，发布器复用正式库内的确切内容和构建来源。
+
+分步部署可用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。若 Helm 已原子回退并产生新修订号，发布器逐项比较原修订和新修订的 Helm 值，验证运行副本后同步修订号，并保留原回退组合。主动执行 `rollback` 成功后，切换前的现役组合进入唯一回退槽。
 
 站点的[发布器配置](../../config/kubernetes/images/workstation/publisher.json)记录端点、凭据文件路径、消费者集群和发布名称。集群节点使用读账号。宿主标签可用 `host` 核对。每日 04:15 起，[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定发布程序 `RELEASE_TOOL`、站点配置 `RELEASE_SITE`、Distribution 程序 `REGISTRY_BINARY` 和配置目录 `REGISTRY_CONFIG_DIR` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
 

@@ -135,8 +135,18 @@ def qualify(site, receipt, catalog, job):
     raise ValueError("No successful acceptance Pod ran the supplied candidate digest")
 
 
+def accepted_builds(state):
+    builds = {}
+    for slot in ("rollback", "current"):
+        for key, row in ((state or {}).get(slot) or {}).get("images", {}).items():
+            role = key.partition("/")[0]
+            builds[role, split_ref(row["source"])[1]] = row
+    return builds
+
+
 def proposed(state, plan, expected, catalog, evidence):
     existing = records(state) if state else {}
+    accepted = accepted_builds(state)
     images = plan["images"]
     if {k.split("/")[0] for k in existing} - {k.split("/")[0] for k in images}:
         raise ValueError("Release must cover every previously active role")
@@ -152,7 +162,9 @@ def proposed(state, plan, expected, catalog, evidence):
         prior = (state or {}).get("current", {}).get("images", {}).get(key)
         if "/" in key and existing.get(key) != digest:
             raise ValueError(f"New and replaced builds need one qualified digest per role: {key}")
-        if prior and existing[key] == digest:
+        if not prior or existing[key] != digest:
+            prior = accepted.get((role, digest))
+        if prior:
             rows[key] = {k: v for k, v in prior.items() if k != "tag"}
             continue
         proof = evidence(key, digest)
@@ -304,6 +316,7 @@ def operate(args, catalog, site):
     with inventory.lock(str(directory.resolve())):
         state = inventory.read(state_file) if state_file.exists() else None
         pending = inventory.read(pending_file) if pending_file.exists() else None
+        qualification_only = pending is not None and pending.pop("qualificationOnly", False)
         if args.command == "enroll":
             if state or pending:
                 raise ValueError("Enrollment requires a new release ledger")
@@ -338,7 +351,7 @@ def operate(args, catalog, site):
             rev = "r" + str(int(args.expected[1:]) + 1)
             restored = {"current": {**target, "revision": rev}, "rollback": state["current"]}
             inventory.validate(restored, catalog)
-            if pending and pending != restored:
+            if pending and (qualification_only or pending != restored):
                 raise ValueError("Another release is pending")
             target_values = command_json([*helm, "get", "values", site["release"], "--revision", target["revision"][1:],
                                           "--all", "-o", "json"])
@@ -363,7 +376,7 @@ def operate(args, catalog, site):
             inventory.write(state_file, restored)
             pending_file.unlink()
             return
-        if args.command == "prepare":
+        if args.command in {"reserve", "prepare"}:
             plan = inventory.read(args.plan)
             proposed_state = proposed(state, plan, args.expected, catalog, proof)
             if pending and pending != proposed_state:
@@ -371,20 +384,28 @@ def operate(args, catalog, site):
             values = inventory.read(args.values)
             values["releaseImageBindings"] = image_bindings(values)
             check_values(site, proposed_state, values, legacy)
-            verify_models(site, values)
+            if args.command == "prepare":
+                verify_models(site, values)
             if not pending:
-                inventory.write(pending_file, proposed_state)
+                journal = dict(proposed_state, qualificationOnly=True) if args.command == "reserve" else proposed_state
+                inventory.write(pending_file, journal)
+            accepted = accepted_builds(state)
             for key, row in proposed_state["current"]["images"].items():
-                repo = "sim-platform/" + key.partition("/")[0]
+                role = key.partition("/")[0]
+                repo = "sim-platform/" + role
                 source, digest = split_ref(row["source"])
-                if formal.manifest(repo, row["tag"], missing=True):
+                if (role, digest) in accepted or formal.manifest(repo, row["tag"], missing=True):
                     formal.copy(repo, digest, repo, row["tag"])
                 else:
                     if source != "sim-platform-build/" + key:
                         raise ValueError(f"Existing accepted image is missing from formal storage: {key}")
                     formal.copy(source, digest, repo, row["tag"], origin=candidate)
+            if args.command == "reserve":
+                return
             # External deployment tools can pass this private values overlay to Helm.
             inventory.write(directory / "prepared-image-values.json", {"releaseImageBindings": values["releaseImageBindings"]})
+            if qualification_only:
+                inventory.write(pending_file, proposed_state)
             return
         if args.command in {"confirm", "withdraw"}:
             if not pending or pending["current"]["revision"] != args.revision:
@@ -393,6 +414,8 @@ def operate(args, catalog, site):
                     return
                 raise ValueError("Pending release differs from the requested revision")
             if args.command == "confirm":
+                if qualification_only:
+                    raise ValueError("Prepare the qualified model bindings before confirming this release")
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True)
                 inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
                 inventory.write(state_file, pending)
@@ -500,7 +523,7 @@ def operate(args, catalog, site):
 
 
 def configure(commands):
-    for name in ("stage", "qualify", "prepare", "promote", "confirm", "withdraw", "sweep", "discard", "enroll", "rollback", "compact"):
+    for name in ("stage", "qualify", "reserve", "prepare", "promote", "confirm", "withdraw", "sweep", "discard", "enroll", "rollback", "compact"):
         parser = commands.add_parser(name)
         parser.add_argument("--site", type=Path, required=True)
         if name in {"stage", "qualify"}:
@@ -512,7 +535,7 @@ def configure(commands):
         if name == "enroll":
             parser.add_argument("--legacy-registry", required=True)
             parser.add_argument("--legacy-pull", required=True)
-        if name in {"prepare", "promote"}:
+        if name in {"reserve", "prepare", "promote"}:
             parser.add_argument("plan", type=Path)
             parser.add_argument("--from", dest="expected", required=True)
             parser.add_argument("--values", type=Path, required=True)

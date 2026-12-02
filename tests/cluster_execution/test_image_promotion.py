@@ -65,6 +65,47 @@ def test_only_the_original_consumer_can_keep_an_enrolled_legacy_ref():
         flow.check_values(site, state, values, allow)
 
 
+def test_reserved_formal_pin_can_be_qualified_without_rotating_either_slot(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    catalog = {"worker": {}}
+    sha = digest(b"accepted")
+    source = "old/warm@" + sha
+    current = inv.advance(None, {"revision": "r2", "images": {"worker/warm": source}}, "none", catalog)
+    state_file = tmp_path / "releases.json"
+    journal = tmp_path / "pending.json"
+    inv.write(state_file, current)
+    plan = tmp_path / "plan"
+    values = tmp_path / "values"
+    inv.write(plan, {"revision": "r3", "images": {"worker": sha}})
+    inv.write(values, {"images": {}, "clusterConfiguration": {"profiles": [
+        {"id": "gpu", "image": "formal/sim-platform/worker@" + sha}]}})
+    site = {"stateDirectory": str(tmp_path), "candidate": {"url": "http://localhost:1", "pull": "candidate"},
+            "formal": {"url": "http://localhost:2", "pull": "formal"}}
+    copies = []
+    monkeypatch.setattr(Registry, "copy", lambda self, src, digest, dst, tag: copies.append((src, digest, dst, tag)))
+    args = SimpleNamespace(command="reserve", plan=plan, values=values, expected="r2", revision="r3")
+    flow.operate(args, catalog, site)
+    flow.operate(args, catalog, site)
+    assert set(copies) == {("sim-platform/worker", sha, "sim-platform/worker", "r3")}
+    assert inv.read(journal)["qualificationOnly"] and inv.read(state_file) == current
+    args.command = "confirm"
+    with pytest.raises(ValueError, match="Prepare"):
+        flow.operate(args, catalog, site)
+    args.command = "prepare"
+    def unqualified(*args):
+        raise ValueError("Missing READY model")
+    monkeypatch.setattr(flow, "verify_models", unqualified)
+    with pytest.raises(ValueError, match="READY"):
+        flow.operate(args, catalog, site)
+    assert inv.read(journal)["qualificationOnly"] and inv.read(state_file) == current
+    monkeypatch.setattr(flow, "verify_models", lambda *args: {})
+    flow.operate(args, catalog, site)
+    assert "qualificationOnly" not in inv.read(journal)
+    assert inv.read(journal)["current"]["images"]["worker"]["source"] == source
+    assert inv.read(state_file) == current
+
+
 def test_failed_online_confirmation_keeps_both_slots_and_pending_journal(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
