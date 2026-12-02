@@ -106,6 +106,59 @@ def test_reserved_formal_pin_can_be_qualified_without_rotating_either_slot(tmp_p
     assert inv.read(state_file) == current
 
 
+def test_external_workloads_share_a_chart_role_and_require_each_named_container(tmp_path, monkeypatch):
+    from scripts.dev import release_workloads as workloads
+
+    control, db = digest(b"control"), digest(b"postgres")
+    site = {"formal": {"pull": "registry"}, "consumers": [["kubectl"]], "timeout": "1m"}
+    etc = {"cluster": 0, "namespace": "identity", "kind": "StatefulSet", "name": "identity"}
+    site["releaseWorkloads"] = [dict(etc, group="containers", container="sql", role="postgres"),
+                                dict(etc, group="initContainers", container="config", role="control")]
+    state = inv.advance(None, {"revision": "r2", "images": {"control": "old/control@" + control,
+                                                             "postgres": "old/postgres@" + db}}, "none",
+                        {"control": {}, "postgres": {}})
+    c = "registry/sim-platform/control@" + control
+    d = "registry/sim-platform/postgres@" + db
+    key_sql, key_init = workloads.targets(site)
+    values = {"images": {"control": c}, "clusterConfiguration": {"profiles": []},
+              "releaseWorkloadImages": {key_sql: d, key_init: c}}
+    assert flow.check_values(site, state, values) == {}
+    with pytest.raises(ValueError, match="Auxiliary"):
+        flow.check_values(site, state, {**values, "releaseWorkloadImages": {key_sql: d}})
+
+    live = {key_sql: ("/spec/template/spec/containers/0/image", "old/sql@" + db),
+            key_init: ("/spec/template/spec/initContainers/0/image", "old/config@" + control)}
+    def read(site, identity, group):
+        return ["kubectl"], {"uid": "pod-owner", "resourceVersion": "12"}, {k: live[k] for k in group}
+    monkeypatch.setattr(workloads, "_read", read)
+    calls = []
+    def run(args, **kwargs):
+        calls.append(args)
+        if "patch" in args:
+            patch = json.loads(args[-1])
+            assert patch[:2] == [{"op": "test", "path": "/metadata/uid", "value": "pod-owner"},
+                                 {"op": "test", "path": "/metadata/resourceVersion", "value": "12"}]
+            for change in patch[2:]:
+                key = next(k for k, row in live.items() if row[0] == change["path"])
+                if change["op"] == "test":
+                    assert live[key][1] == change["value"]
+                else:
+                    live[key] = change["path"], change["value"]
+    monkeypatch.setattr(workloads.subprocess, "run", run)
+    after = values["releaseWorkloadImages"]
+    before = workloads.snapshot(site, tmp_path, "r1", {}, after)
+    workloads.apply(site, before, after)
+    workloads.apply(site, before, after)
+    assert len([args for args in calls if "patch" in args]) == 1
+    assert workloads.snapshot(site, tmp_path, "r1", {}, after) == before
+    workloads.apply(site, after, workloads.previous(tmp_path, "r1", after))
+    assert {k: ref for k, (_, ref) in live.items()} == before
+    live[key_sql] = live[key_sql][0], "unrelated/sql@" + digest(b"somebody else's rollout")
+    with pytest.raises(ValueError, match="Concurrent change"):
+        workloads.apply(site, before, after)
+    assert len([args for args in calls if "patch" in args]) == 2
+
+
 def test_failed_online_confirmation_keeps_both_slots_and_pending_journal(tmp_path, monkeypatch):
     from types import SimpleNamespace
 

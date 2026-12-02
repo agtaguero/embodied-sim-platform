@@ -7,8 +7,10 @@ import subprocess
 
 if __package__:
     from .release_registry import split_ref
+    from . import release_workloads
 else:
     from release_registry import split_ref
+    import release_workloads
 
 
 def command_json(args):
@@ -63,7 +65,9 @@ def check_values(site, state, values, legacy=None):
     digests = records(state)
     pins = {key: pin(site["formal"]["pull"], key, digest) for key, digest in digests.items()}
     canonical = set(pins.values())
-    expected = {v for k, v in pins.items() if k not in site.get("externalWorkloads", {})}
+    external = {pins[k] for k in site.get("externalWorkloads", {}) if k in pins}
+    if "releaseWorkloadImages" in values:
+        external.update(release_workloads.selected(site, state, values).values())
     used, remaining = set(), {}
     for binding, ref in image_bindings(values).items():
         allowed = (legacy or {}).get(binding)
@@ -77,7 +81,7 @@ def check_values(site, state, values, legacy=None):
         if binding in {"images/control", "images/web"} and target != pins[binding.split("/")[1]]:
             raise ValueError(f"Incorrect release role at {binding}")
         used.add(target)
-    if used != expected:
+    if used | external != canonical:
         raise ValueError("The release and the selected control, worker, paired and staging images differ")
     return remaining
 
@@ -88,7 +92,7 @@ def verify_models(site, values, before=None):
                                      input=json.dumps({"after": values["clusterConfiguration"], "before": before}).encode())
     return json.loads(result)
 
-def deployed_workload(kubectl, kind, name, ref, ids):
+def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="containers"):
     obj = command_json([*kubectl, "get", kind, name, "-o", "json"])
     spec, status = obj["spec"], obj["status"]
     if kind.lower() == "pod":
@@ -102,7 +106,8 @@ def deployed_workload(kubectl, kind, name, ref, ids):
     if (replicas < 1 or status.get("observedGeneration", 0) < obj["metadata"]["generation"]
             or min(status.get("readyReplicas", 0), status.get("updatedReplicas", 0)) != replicas):
         raise ValueError(f"Rollout incomplete: {name}")
-    containers = [c["name"] for c in spec["template"]["spec"]["containers"] if c["image"] == ref]
+    containers = [c["name"] for c in spec["template"]["spec"].get(group, [])
+                  if c["image"] == ref and (container is None or container == c["name"])]
     if not containers:
         raise ValueError(f"{name} does not select the intended digest")
     labels = ",".join(k + "=" + v for k, v in spec["selector"]["matchLabels"].items())
@@ -118,10 +123,15 @@ def deployed_workload(kubectl, kind, name, ref, ids):
             o["uid"] in allowed_owners and o.get("controller") for o in pod["metadata"].get("ownerReferences", [])
         ):
             continue
-        selected = {c["name"]: c["image"] for c in pod["spec"]["containers"]}
-        actual = {c["name"]: c for c in pod["status"].get("containerStatuses", [])}
-        if all(selected.get(c) == ref and actual.get(c, {}).get("ready") and observed_digest(actual[c]) in ids
-               for c in containers):
+        selected = {c["name"]: c for c in pod["spec"].get(group, [])}
+        field = "containerStatuses" if group == "containers" else "initContainerStatuses"
+        actual = {c["name"]: c for c in pod["status"].get(field, [])}
+        def verified(c):
+            request, status = selected.get(c, {}), actual.get(c, {})
+            healthy = status.get("ready") if group == "containers" or request.get("restartPolicy") == "Always" else (
+                status.get("state", {}).get("terminated", {}).get("exitCode") == 0)
+            return request.get("image") == ref and healthy and observed_digest(status) in ids
+        if all(verified(c) for c in containers):
             ready.append(pod["metadata"]["uid"])
     if len(ready) != replicas:
         raise ValueError(f"Ready Pods have not read back the proposed digest: {name}")
@@ -138,6 +148,8 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
     status()
     values = command_json([*helm, "get", "values", release, "--all", "-o", "json"])
     remaining = check_values(site, state, values, legacy)
+    if require_bindings and site.get("releaseWorkloads"):
+        release_workloads.selected(site, state, values)
     if (require_bindings or values.get("releaseImageBindings")) and values.get("releaseImageBindings") != image_bindings(values):
         raise ValueError("Helm has not registered the complete verified image bindings")
     cm = command_json([*kubectl, "get", "configmap", values["clusterConfigMap"], "-o", "json"])
@@ -161,6 +173,15 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
             ids = runtime_ids(registry, repo, registry.closure(repo, roles[role]))
             observed[role] = deployed_workload([*site["kubectl"], "-n", target["namespace"]], target["kind"],
                                                target["name"], ref, ids)
+    targets = release_workloads.targets(site)
+    for key, ref in values.get("releaseWorkloadImages", {}).items():
+        target = targets[key]
+        role = target["role"]
+        repo = "sim-platform/" + role
+        ids = runtime_ids(registry, repo, registry.closure(repo, roles[role]))
+        client = [*site["consumers"][target["cluster"]], "-n", target["namespace"]]
+        observed[key] = deployed_workload(client, target["kind"], target["name"], ref, ids,
+                                          container=target["container"], group=target["group"])
     models = verify_models(site, values)
     status()
     return {"protectedModels": models["protectedModels"], "revision": state["current"]["revision"], "readyPods": observed, "configMapUID": cm["metadata"]["uid"],

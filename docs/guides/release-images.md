@@ -49,6 +49,12 @@ python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 
 RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把官方安装目录中的 `runtime-assets.json` 和 `background_texture.zip.revision` 原样放入 `layer/`。此目标只复制两个文件，保留镜像内 Git 源码目录的所有者。使用原生解释器、正式只读素材挂载验收镜像时，给 `scripts/validation/verify_evaluation_scene_coverage.py` 同时传入布局、解包目录和 `--robotwin-simulator` 指定的仿真器源码目录。检查会逐项运行固定协议的原生身份预检。
 
+### 一起发布辅助服务
+
+站点发布配置的 `releaseWorkloads` 登记每个随主发布切换的辅助容器。每项给出所用 `consumers` 集群的零基索引 `cluster`、`namespace`、`kind`、`name`、`group`、`container` 和目录中的 `role`。支持 Deployment 和 StatefulSet 的普通及初始化容器。同一角色可以同时服务主应用和多个辅助容器。
+
+把这些容器的正式地址写入本次 Helm values 的 `releaseWorkloadImages`，键依次由集群索引、命名空间、工作负载种类、名称、容器组和容器名组成，用斜线连接。首次接管时，发布器读取并保存原模板中的固定摘要。同一工作负载的镜像字段一起更新，遇到并发修改时保留待发布记录。发布验收逐容器核对就绪 Pod 的所有者和实际 imageID。整套回退读取原修订的辅助清单。按独立流程部署时，使用同一份辅助镜像映射更新相应工作负载，再执行 `confirm`。
+
 ## 备份和恢复旧镜像
 
 对需要长期恢复的备份，在停写或存储快照上使用归档工具。它将镜像层复制到独立磁盘，逐个验证 SHA-256 后生成不可覆盖的索引。恢复过程依据原仓库名、标签、digest、索引子项与镜像层重建可独立运行的 Distribution 数据目录。

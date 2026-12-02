@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 if __package__:
     from . import release_inventory as inventory
+    from . import release_workloads
     from .collect_image_references import collect
     from .release_gc import compact
     from .release_host import sync_host
@@ -19,6 +20,7 @@ if __package__:
                                pin, records, runtime_ids, verify_models)
 else:
     import release_inventory as inventory
+    import release_workloads
     from collect_image_references import collect
     from release_gc import compact
     from release_host import sync_host
@@ -284,11 +286,20 @@ def run(args, catalog):
                 current = command_json([*helm, "status", site["release"], "-o", "json"])
                 if current["info"]["status"] != "deployed":
                     raise ValueError("Another rollout or recovery is active")
+                external = values.get("releaseWorkloadImages", {})
+                before = release_workloads.previous(state_path.parent, args.expected, external)
                 if "r" + str(current["version"]) != rev:
                     if not inventory.REVISION.fullmatch(rev) or int(rev[1:]) != current["version"] + 1:
                         raise ValueError("Plan the next Helm revision from the actual deployment")
-                    subprocess.run([*helm, "upgrade", site["release"], str(inventory.ROOT / "config/kubernetes/chart"),
-                                    "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]], check=True)
+                    try:
+                        release_workloads.apply(site, before, external)
+                        subprocess.run([*helm, "upgrade", site["release"], str(inventory.ROOT / "config/kubernetes/chart"),
+                                        "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]], check=True)
+                    except (ValueError, subprocess.CalledProcessError):
+                        release_workloads.apply(site, external, before)
+                        raise
+                else:
+                    release_workloads.apply(site, before, external)
         elif records(inventory.read(state_path)) != plan["images"]:
             raise ValueError("Confirmed revision differs from the supplied plan")
         args.command, args.revision = "confirm", rev
@@ -366,12 +377,26 @@ def operate(args, catalog, site):
             if actual not in {args.expected, rev}:
                 raise ValueError("Live Helm release changed before rollback")
             inventory.write(pending_file, restored)
+            current_values = command_json([*helm, "get", "values", site["release"], "--revision", args.expected[1:],
+                                           "--all", "-o", "json"]) if site.get("releaseWorkloads") else {}
+            required = current_values.get("releaseWorkloadImages", {}) | target_values.get("releaseWorkloadImages", {})
+            external = release_workloads.previous(directory, args.expected, required)
+            desired_external = release_workloads.previous(directory, target["revision"], required)
             if actual != rev:
-                subprocess.run([*helm, "rollback", site["release"], target["revision"][1:], "--wait",
-                                "--timeout", site["timeout"]], check=True)
+                try:
+                    release_workloads.apply(site, external, desired_external)
+                    subprocess.run([*helm, "rollback", site["release"], target["revision"][1:], "--wait",
+                                    "--timeout", site["timeout"]], check=True)
+                except (ValueError, subprocess.CalledProcessError):
+                    release_workloads.apply(site, desired_external, external)
+                    raise
+            else:
+                release_workloads.apply(site, external, desired_external)
             observed = live_readback(site, restored, formal, allowed)
             inventory.write(directory / ("observed-" + rev + ".json"), observed)
             inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
+            if desired_external:
+                inventory.write(directory / ("workloads-" + rev + ".json"), desired_external)
             inventory.write(legacy_path, observed["legacyBindings"])
             inventory.write(state_file, restored)
             pending_file.unlink()
@@ -384,8 +409,14 @@ def operate(args, catalog, site):
             values = inventory.read(args.values)
             values["releaseImageBindings"] = image_bindings(values)
             check_values(site, proposed_state, values, legacy)
+            external = release_workloads.selected(site, proposed_state, values)
             if args.command == "prepare":
                 verify_models(site, values)
+                if external:
+                    previous = command_json([*site["helm"], "-n", site["namespace"], "get", "values",
+                                             site["release"], "--revision", args.expected[1:], "--all", "-o", "json"])
+                    release_workloads.snapshot(site, directory, args.expected,
+                                               previous.get("releaseWorkloadImages", {}), external)
             if not pending:
                 journal = dict(proposed_state, qualificationOnly=True) if args.command == "reserve" else proposed_state
                 inventory.write(pending_file, journal)
@@ -403,7 +434,10 @@ def operate(args, catalog, site):
             if args.command == "reserve":
                 return
             # External deployment tools can pass this private values overlay to Helm.
-            inventory.write(directory / "prepared-image-values.json", {"releaseImageBindings": values["releaseImageBindings"]})
+            overlay = {"releaseImageBindings": values["releaseImageBindings"]}
+            if external:
+                overlay["releaseWorkloadImages"] = external
+            inventory.write(directory / "prepared-image-values.json", overlay)
             if qualification_only:
                 inventory.write(pending_file, proposed_state)
             return
@@ -417,6 +451,10 @@ def operate(args, catalog, site):
                 if qualification_only:
                     raise ValueError("Prepare the qualified model bindings before confirming this release")
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True)
+                prepared_path = directory / "prepared-image-values.json"
+                external = inventory.read(prepared_path).get("releaseWorkloadImages", {}) if prepared_path.exists() else {}
+                if external:
+                    inventory.write(directory / ("workloads-" + args.revision + ".json"), external)
                 inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
                 inventory.write(state_file, pending)
                 inventory.write(legacy_path, observed["legacyBindings"])
@@ -435,6 +473,13 @@ def operate(args, catalog, site):
                     values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
                     if actual["version"] <= int(accepted[1:]) or command_json([*values, rev[1:]]) != command_json([*values, accepted[1:]]):
                         raise ValueError("The live release does not match the last accepted Helm values")
+                prepared_path = directory / "prepared-image-values.json"
+                if not qualification_only and prepared_path.exists():
+                    external = inventory.read(prepared_path).get("releaseWorkloadImages", {})
+                    before = release_workloads.previous(directory, accepted, external)
+                    release_workloads.apply(site, external, before)
+                    if rev != accepted and before:
+                        inventory.write(directory / ("workloads-" + rev + ".json"), before)
                 previous["current"]["revision"] = rev
                 observed = live_readback(site, previous, formal, legacy)
                 if rev != accepted:
