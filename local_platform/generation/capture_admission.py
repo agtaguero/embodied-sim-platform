@@ -76,7 +76,7 @@ def get_catalog(generation, config=None, *, include_portable=True):
     except (OSError, ValueError):
         evidence = {}
     for item in value['items']:
-        entry = evidence.get(item['id'], {})
+        entry = capture_catalog.execution_evidence(evidence, item['id'], item['identity_sha256'])
         if entry.get('acceptance_policy') is not None:
             verified = (entry.get('identity_sha256') == item['identity_sha256']
                 and entry.get('hardware_validated') == [] and evidence_meets_minimum(entry))

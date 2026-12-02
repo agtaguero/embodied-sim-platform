@@ -30,6 +30,19 @@ def catalog_fixture(monkeypatch, *, entry, dependencies=True, legacy_available=F
     return item
 
 
+def test_capture_keeps_separate_host_and_image_qualifications(monkeypatch):
+    image = dict(identity_sha256='capture-identity', accepted_episodes=10,
+                 hardware_validated=[], **admission_evidence_fields(10))
+    host = dict(image, identity_sha256='host-identity')
+    evidence = dict(host, executions={'capture-identity': image, 'stale': image})
+    catalog_fixture(monkeypatch, entry=evidence)
+    item = admission.get_catalog({})['items'][0]
+    assert item['available'] and item['validation_evidence'] == image
+    registry = {'capture-task': evidence}
+    assert admission.capture_catalog.execution_evidence(registry, 'capture-task', 'host-identity') == host
+    assert admission.capture_catalog.execution_evidence(registry, 'capture-task', 'stale') == host
+
+
 @pytest.mark.parametrize('count', [1, 9, 10])
 def test_capture_positive_policy_keeps_native_identity_and_reports_quantity(monkeypatch, count):
     entry = dict(identity_sha256='capture-identity', accepted_episodes=count, hardware_validated=[],

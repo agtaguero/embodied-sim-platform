@@ -50,9 +50,22 @@ def portable_recipe(config=None):
     return recipe, '' if runtime.get('available') else runtime.get('reason') or '采集运行时不可用'
 
 
+def execution_evidence(evidence, recipe_id, identity):
+    """Select the recorded qualification for this recipe's exact runtime identity."""
+    primary = evidence.get(recipe_id, {})
+    executions = primary.get('executions')
+    if not isinstance(executions, dict):
+        return primary
+    if primary.get('identity_sha256') != identity:
+        entry = executions.get(identity)
+        if isinstance(entry, dict) and entry.get('identity_sha256') == identity:
+            return entry
+    return {key: value for key, value in primary.items() if key != 'executions'}
+
+
 def _admit(recipe, reason, evidence):
     identity = digest(recipe)
-    entry = evidence.get(recipe['id'], {})
+    entry = execution_evidence(evidence, recipe['id'], identity)
     verified = (entry.get('status') == 'passed' and entry.get('identity_sha256') == identity
                 and entry.get('accepted_episodes', 0) > 0 and entry.get('hardware_validated') == [])
     return {**recipe, 'identity_sha256': identity, 'available': not reason and verified,

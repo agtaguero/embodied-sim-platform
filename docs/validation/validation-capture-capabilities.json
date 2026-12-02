@@ -117,6 +117,29 @@
       "independent_audit": {
         "path": ".local-data/validation/portable-capture-review-20261121/formal-reaper/independent-audit.json",
         "sha256": "9e8d8b57dc26e62a22de1d598fe439e0f22929b54ecc549ebe127a9e2f0d3fb8"
+      },
+      "executions": {
+        "886e8baa7ff5994919c4741264b1f5bd6f45d1ff3e589629b75f6373e96c8a0b": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "886e8baa7ff5994919c4741264b1f5bd6f45d1ff3e589629b75f6373e96c8a0b",
+          "capture_code_sha256": "d783de4a69affb2b0315a716c19a280c26f6aeb2a33c3cd4109d48d3046f0591",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Kubernetes worker-mujoco used external commands and NVIDIA rendering for ten published scenes. Independent MuJoCo replay verified each action, camera frame and measured state.",
+          "formal_batch": {
+            "path": ".local-data/maintenance/registry-cutover-20261202/portable-cloud-formal-batch.json",
+            "sha256": "76d82c368fc849d7981719cedcacc0f39c3ca1a3cb1e6db38428cbcae8958a75"
+          },
+          "independent_audit": {
+            "path": ".local-data/maintenance/registry-cutover-20261202/portable-cloud-independent-audit.json",
+            "sha256": "883558c7370c3ea91c8bf0c56a17deb69e0bfb2e5845b0e066942bb78359e391"
+          }
+        }
       }
     }
   }
