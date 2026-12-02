@@ -62,6 +62,20 @@ def image_bindings(values):
         raise ValueError("Unregistered image field in the cluster configuration")
     return result
 
+def site_for_revision(site, values):
+    """Match an installed Helm revision to the consumers enrolled in its recorded values."""
+    result = dict(site)
+    for field, recorded, registry in (("releaseWorkloads", "releaseWorkloadImages", release_workloads),
+                                      ("releaseHelm", "releaseHelmValues", release_helm)):
+        targets = registry.targets(site)
+        keys = values.get(recorded, {}).keys()
+        unknown = keys - targets.keys()
+        if unknown:
+            raise ValueError(f"Historical release has unregistered {field} consumers: {sorted(unknown)}")
+        result[field] = [targets[key] for key in keys]
+    return result
+
+
 def check_values(site, state, values, legacy=None):
     digests = records(state)
     pins = {key: pin(site["formal"]["pull"], key, digest) for key, digest in digests.items()}
@@ -178,9 +192,11 @@ def auxiliary_models(site, target, selection, live):
 
 
 def check_auxiliary_models(site, selections):
-    for key, target in release_helm.targets(site).items():
+    registered = release_helm.targets(site)
+    for key, selection in selections.items():
+        target = registered[key]
         _, live = release_helm.read(target)
-        auxiliary_models(site, target, selections[key], live)
+        auxiliary_models(site, target, selection, live)
 
 
 def auxiliary_readback(site, registry, selections):
@@ -218,6 +234,8 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
             raise ValueError("The deployed Helm revision differs from the proposed release")
     status()
     values = command_json([*helm, "get", "values", release, "--all", "-o", "json"])
+    if not require_bindings:
+        site = site_for_revision(site, values)
     remaining = check_values(site, state, values, legacy)
     auxiliary = (release_helm.selected(site, values) if require_bindings or "releaseHelmValues" in values else {})
     if require_bindings and site.get("releaseWorkloads"):

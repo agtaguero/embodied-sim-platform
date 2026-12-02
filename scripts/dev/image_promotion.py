@@ -17,7 +17,7 @@ if __package__:
     from .release_host import sync_host
     from .release_registry import DIGEST, Registry, split_ref
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
-                               pin, records, runtime_ids, verify_models)
+                               pin, records, runtime_ids, site_for_revision, verify_models)
 else:
     import release_inventory as inventory
     import release_workloads
@@ -27,7 +27,7 @@ else:
     from release_host import sync_host
     from release_registry import DIGEST, Registry, split_ref
     from release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
-                               pin, records, runtime_ids, verify_models)
+                               pin, records, runtime_ids, site_for_revision, verify_models)
 
 
 def client(settings):
@@ -375,7 +375,7 @@ def operate(args, catalog, site):
             target_values = command_json([*helm, "get", "values", site["release"], "--revision", target["revision"][1:],
                                           "--all", "-o", "json"])
             allowed = inventory.read(directory / ("bindings-" + target["revision"] + ".json"))
-            check_values(site, restored, target_values, allowed)
+            check_values(site_for_revision(site, target_values), restored, target_values, allowed)
             verify_models(site, target_values)
             for repo, tags in inventory.desired(restored).items():
                 for tag, (_, digest) in tags.items():

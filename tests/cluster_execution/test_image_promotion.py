@@ -219,6 +219,46 @@ def test_auxiliary_helm_binds_worker_only_roles_and_rolls_the_original_revision(
     assert len(calls) == 2
 
 
+def test_historical_release_does_not_require_later_consumers(monkeypatch):
+    from scripts.dev import release_helm, release_site, release_workloads
+
+    sha = digest(b"release")
+    base = {"cluster": 0, "namespace": "lab", "kind": "StatefulSet", "group": "containers",
+            "container": "object", "role": "seaweedfs"}
+    app = {"cluster": 0, "namespace": "lab", "helm": ["helm"], "chart": "/chart"}
+    site = {"consumers": [["kubectl"]], "formal": {"pull": "formal"},
+            "releaseWorkloads": [dict(base, name=name) for name in ("first-store", "second-store")],
+            "releaseHelm": [dict(app, release=name) for name in ("first-app", "second-app")]}
+    old_work, added_work = release_workloads.targets(site)
+    old_app, added_app = release_helm.targets(site)
+    state = inv.advance(None, {"revision": "r1", "images": {role: "old/" + role + "@" + sha
+                        for role in ("web", "control", "seaweedfs")}}, "none",
+                        {role: {} for role in ("web", "control", "seaweedfs")})
+    primary = {"images": {role: flow.pin("formal", role, sha) for role in ("control", "web")},
+               "clusterConfiguration": {"profiles": []}}
+    obj = flow.pin("formal", "seaweedfs", sha)
+    historical = dict(primary, releaseWorkloadImages={old_work: obj}, releaseHelmValues={old_app: primary})
+    complete = dict(primary, releaseWorkloadImages={old_work: obj, added_work: obj},
+                    releaseHelmValues={old_app: primary, added_app: primary})
+    assert flow.check_values(site, state, complete) == {}
+    with pytest.raises(ValueError, match="Auxiliary"):
+        flow.check_values(site, state, historical)
+    recorded = release_site.site_for_revision(site, historical)
+    assert flow.check_values(recorded, state, historical) == {}
+    assert set(release_workloads.targets(recorded)) == {old_work}
+    assert set(release_helm.targets(recorded)) == {old_app}
+    with pytest.raises(ValueError, match="unregistered releaseWorkloads"):
+        release_site.site_for_revision(site, dict(historical, releaseWorkloadImages={"other": obj}))
+    with pytest.raises(ValueError, match="unregistered releaseHelm"):
+        release_site.site_for_revision(site, dict(historical, releaseHelmValues={"other": primary}))
+    contacted = []
+    monkeypatch.setattr(release_helm, "read", lambda target: (1, primary))
+    monkeypatch.setattr(release_site, "auxiliary_models", lambda site, target, selected, live:
+                        contacted.append(target["release"]))
+    release_site.check_auxiliary_models(site, historical["releaseHelmValues"])
+    assert contacted == ["first-app"]
+
+
 def test_suspended_auxiliary_helm_keeps_model_admission_closed(monkeypatch):
     from scripts.dev import release_site
 
