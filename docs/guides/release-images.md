@@ -79,6 +79,14 @@ python3 "$release" bootstrap "$ledger" --consumer "$consumer" --slot rollback --
 
 把这些容器的正式地址写入本次 Helm values 的 `releaseWorkloadImages`，键依次由集群索引、命名空间、工作负载种类、名称、容器组和容器名组成，用斜线连接。首次接管时，发布器读取并保存原模板中的固定摘要。同一工作负载的镜像字段一起更新，遇到并发修改时保留待发布记录。发布验收逐容器核对就绪 Pod 的所有者和实际 imageID。整套回退读取原修订的辅助清单。按独立流程部署时，使用同一份辅助镜像映射更新相应工作负载，再执行 `confirm`。
 
+宿主连接器和恢复工具可按工作负载读取现役或回退槽的容器镜像。此命令从本地的发布清单、该修订的 `observed-rNN.json` 与 `workloads-rNN.json` 取出当时已验收的容器，核对完整正式地址和角色摘要。
+
+```bash
+workload=0/sim-launch-preview-identity/StatefulSet/launch-preview-identity
+python3 "$release" workload-bindings --site "$site" --slot current "$workload"
+python3 "$release" workload-bindings --site "$site" --slot rollback "$workload"
+```
+
 独立 Helm 部署通过 `releaseHelm` 加入站点发布。每项登记消费者集群索引 `cluster`、`namespace`、`release`、该集群的 Helm 命令数组 `helm` 和此命令能读取的项目 chart 路径 `chart`。命令需要支持通过标准输入读取 values。保留 Web、已冻结 API 和编排器的站点可登记 `suspended: true`，此状态要求两个业务 Deployment 的期望副本数均为零。
 
 主发布 values 的 `releaseHelmValues` 按 `集群索引/命名空间/发布名` 登记每个辅助部署的 `images` 和完整 `clusterConfiguration`。每个部署在自己的数据库检查模型选择。部署完成后读回原命名空间的配置、工作负载、实际镜像和副本。发布器把每个辅助 Helm 修订记入 `stateDirectory/helm-<站点修订>.json`，整套回退时使用该修订执行 Helm rollback。独立修改的服务配置需要先与站点发布记录核对，然后再继续切换。 历史发布按该次 Helm 修订实际登记的消费者验收。之后首次加入的服务使用接管前保存的配置恢复，新的正式发布须覆盖当时登记的全部服务。

@@ -267,6 +267,45 @@ def test_bootstrap_reads_each_accepted_slots_original_auxiliary_revision_offline
         release_helm.bootstrap(tmp_path, "r3", key)
 
 
+def test_workload_bootstrap_uses_only_containers_accepted_in_the_selected_slot(tmp_path, monkeypatch, capsys):
+    from scripts.dev import manage_release_images, release_workloads
+
+    workload = "0/identity/StatefulSet/gateway"
+    gateway = workload + "/containers/gateway"
+    receiver = workload + "/initContainers/receiver"
+    target = {"cluster": 0, "namespace": "identity", "kind": "StatefulSet", "name": "gateway", "role": "control"}
+    site = {"stateDirectory": str(tmp_path), "formal": {"pull": "formal"}, "consumers": [["kubectl"]],
+            "releaseWorkloads": [dict(target, group="containers", container="gateway"),
+                                 dict(target, group="initContainers", container="receiver")]}
+    config = tmp_path / "site.json"
+    inv.write(config, site)
+    sha1, sha2 = digest(b"prior"), digest(b"current")
+    def plan(revision, sha):
+        return {"revision": revision, "images": {"control": "sim-platform-build/control@" + sha}}
+    catalog = inv.read(inv.CATALOG)
+    old = inv.advance(None, plan("r2", sha1), "none", catalog)
+    ledger = inv.advance(old, plan("r3", sha2), "r2", catalog)
+    inv.write(tmp_path / "releases.json", ledger)
+    def pin(sha):
+        return flow.pin("formal", "control", sha)
+    # Preparing another enrollment can append its previous template to the older snapshot.
+    # Only the gateway had been observed in the older accepted release.
+    inv.write(tmp_path / "observed-r2.json", {"revision": "r2", "readyPods": {gateway: ["pod-1"]}})
+    inv.write(tmp_path / "workloads-r2.json", {gateway: pin(sha1), receiver: {"image": pin(sha1)}})
+    inv.write(tmp_path / "observed-r3.json", {"revision": "r3", "readyPods": {gateway: ["pod-2"], receiver: ["pod-2"]}})
+    inv.write(tmp_path / "workloads-r3.json", {gateway: {"image": pin(sha2)}, receiver: {"image": pin(sha2)}})
+    for slot, expected in (("current", {gateway: pin(sha2), receiver: pin(sha2)}), ("rollback", {gateway: pin(sha1)})):
+        monkeypatch.setattr("sys.argv", ["release", "workload-bindings", "--site", str(config), "--slot", slot, workload])
+        manage_release_images.main()
+        assert json.loads(capsys.readouterr().out) == expected
+
+    inv.write(tmp_path / "workloads-r3.json", {gateway: {"image": pin(sha1)}, receiver: {"image": pin(sha2)}})
+    with pytest.raises(ValueError, match="differs from its accepted role"):
+        release_workloads.bootstrap(site, tmp_path, ledger["current"], workload)
+    with pytest.raises(ValueError, match="No accepted workload"):
+        release_workloads.bootstrap(site, tmp_path, ledger["current"], workload + "-other")
+
+
 def test_historical_release_does_not_require_later_consumers(monkeypatch):
     from scripts.dev import release_helm, release_site, release_workloads
 

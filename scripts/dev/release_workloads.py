@@ -169,6 +169,33 @@ def previous(directory, revision, required):
     return {key: record[key] if isinstance(record[key], str) else record[key]["image"] for key in required}
 
 
+def bootstrap(site, directory, release, workload):
+    """Read the declared containers of one Kubernetes workload from an accepted slot."""
+    revision = release["revision"]
+    if not inventory.REVISION.fullmatch(revision):
+        raise ValueError("Workload recovery requires an accepted release revision")
+    observed = inventory.read(Path(directory) / ("observed-" + revision + ".json"))
+    if observed["revision"] != revision:
+        raise ValueError("Workload observation belongs to a different release")
+    registered = {
+        key: row for key, row in targets(site).items()
+        if row["kind"] != "ComposeService" and key.rsplit("/", 2)[0] == workload and key in observed["readyPods"]
+    }
+    if not registered:
+        raise ValueError(f"No accepted workload bindings for {workload} at {revision}")
+    images = previous(directory, revision, registered)
+    prefix = site["formal"]["pull"] + "/sim-platform/"
+    for key, target in registered.items():
+        role = target["role"]
+        allowed = {
+            prefix + role + "@" + inventory.split_ref(row["source"])[1]
+            for name, row in release["images"].items() if name.partition("/")[0] == role
+        }
+        if images[key] not in allowed:
+            raise ValueError(f"Workload recovery image differs from its accepted role at {key}")
+    return images
+
+
 def restore(site, directory, revision, before, after):
     if not after:
         return

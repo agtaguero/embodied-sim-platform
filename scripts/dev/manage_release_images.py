@@ -30,6 +30,10 @@ def main():
     bootstrap.add_argument("--consumer", required=True, help="Registered cluster/namespace/release")
     bootstrap.add_argument("--slot", choices=("current", "rollback"), default="current")
     bootstrap.add_argument("--format", choices=("values", "manifest", "bindings"), default="values")
+    workload = commands.add_parser("workload-bindings", help="Read the accepted image pins of one Kubernetes workload")
+    workload.add_argument("--site", required=True, type=Path)
+    workload.add_argument("--slot", choices=("current", "rollback"), default="current")
+    workload.add_argument("workload", help="Registered cluster/namespace/kind/name")
     service = commands.add_parser("host-service", help="Start or supervise a registered Compose recovery input")
     service.add_argument("--site", required=True, type=Path)
     service.add_argument("--consumer", required=True, help="Registered docker/project/service")
@@ -70,6 +74,19 @@ def main():
                 with release_compose.service_lock(target):
                     image, cid = release_compose.current(site, target)
             print(json.dumps({"image": image, "id": cid}))
+    elif args.command == "workload-bindings":
+        site = inv.read(args.site)
+        directory = Path(site["stateDirectory"])
+        state = inv.read(directory / "releases.json")
+        inv.validate(state, catalog)
+        release = state[args.slot]
+        if release is None:
+            parser.error(f"No {args.slot} release is enrolled")
+        try:
+            bindings = release_workloads.bootstrap(site, directory, release, args.workload)
+        except (KeyError, ValueError, FileNotFoundError) as exc:
+            parser.error(f"Cannot read {args.workload} at {release['revision']}: {exc}")
+        print(json.dumps(bindings, indent=2, sort_keys=True))
     elif args.command in {"show", "host", "bootstrap"}:
         state = inv.read(args.state)
         inv.validate(state, catalog)
