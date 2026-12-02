@@ -50,18 +50,22 @@ def main():
         meta = Path(tmp) / "build.json"
         subprocess.run(["docker", "buildx", "build", "--load", "--provenance=false", "--network=none",
                         "--file", str(dockerfile), "--target", target, "--build-arg", "RUNTIME_IMAGE=" + base,
+                        "--label", "org.opencontainers.image.revision=" + rev,
                         "--metadata-file", str(meta), str(args.context)], check=True)
         result = json.loads(meta.read_bytes())
         digest = result["containerimage.digest"]
         pinned("result@" + digest)
         local_id = result["containerimage.config.digest"]
         # Containerd and classic Docker stores expose different image IDs.
-        identity = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", digest],
+        fields = '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}'
+        identity = subprocess.run(["docker", "image", "inspect", "--format", fields, digest],
                                   capture_output=True, text=True)
         if identity.returncode != 0:
-            identity = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", local_id],
+            identity = subprocess.run(["docker", "image", "inspect", "--format", fields, local_id],
                                       check=True, capture_output=True, text=True)
-        image_id = identity.stdout.strip()
+        image_id, _, observed_revision = identity.stdout.strip().partition(" ")
+        if observed_revision != rev:
+            raise ValueError("Built image revision differs from the selected Git commit")
         tag = f"sim-platform-build/{args.role}:build-{date}-g{rev[:12]}-{digest[7:19]}"
         subprocess.run(["docker", "image", "tag", image_id, tag], check=True)
         receipt = {"schema": "sim-platform-image-receipt.v1", "role": args.role, "source_commit": rev,

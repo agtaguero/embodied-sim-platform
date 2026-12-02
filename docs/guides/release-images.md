@@ -23,6 +23,8 @@ python3 "$release" show "$state"
 
 ## 发布一个新构建
 
+应用发布层和 Web 发布层将所选 Git 提交写入镜像的 `org.opencontainers.image.revision` 标签。构建器从实际加载的镜像读回标签，再生成构建回执。
+
 1. 使用[项目构建器](kubernetes-execution.md#固定能力镜像与-profile-v2)或[应用发布层](../../config/kubernetes/images/Dockerfile.release)从指定 Git 提交构建，保存 JSON 回执。缓存检查也进入候选流程。上游镜像的回执包含 `role`、目录中的完整 `upstream` 引用（含 `@sha256`）及同一 `manifest_digest`，使用 Skopeo 保留原始多架构索引。
 2. 执行 `stage` 并使用输出的候选拉取地址运行该角色的真实验收。验收 Job 在站点指定的隔离命名空间运行，标签 `sim-platform.io/qualification-role` 指定角色。只有验收者可以在该命名空间创建 Job。GPU 或模型相关路径沿用已有原生前向、输入读回与资格流程。用 `qualify` 关联受控 Job、成功 Pod、容器退出状态和实际 imageID。
 3. 准备本次完整的 `plan.json`，字段 `revision` 是下一个 Helm 修订号，`images` 将每个启用角色映射到完整 manifest 摘要。站点 `values.json` 为准备部署的完整 Helm 值。新增或更换的构建使用正式名称，继承的旧路径必须匹配原执行位置和原摘要。发布器会从线上模型登记库检查冻结的 profile 与镜像身份。仍被 READY 或 VALIDATING 模型引用的配置需要保留，替换模型须在新的执行配置下完成原生资格验收。

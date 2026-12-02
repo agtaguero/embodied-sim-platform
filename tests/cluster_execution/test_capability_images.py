@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +15,51 @@ from local_platform.cluster_pod.catalog_worker import image_runtimes
 
 ROOT = Path(__file__).resolve().parents[2]
 build = runpy.run_path(str(ROOT / "scripts/dev/build_capability_image.py"))
+
+
+@pytest.mark.parametrize("wrong_revision", [False, True])
+def test_release_layer_reads_its_own_revision_before_tagging(tmp_path, monkeypatch, wrong_revision):
+    from scripts.dev import build_release_layer
+
+    commit = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+    manifest, config = ("sha256:" + char * 64 for char in ("a", "b"))
+    context = tmp_path / "source"
+    (context / "layer").mkdir(parents=True)
+    receipt = tmp_path / "receipt.json"
+    original = subprocess.run
+    tagged = []
+
+    def docker(argv, **options):
+        if argv[0] != "docker":
+            return original(argv, **options)
+        if argv[1:3] == ["buildx", "build"]:
+            assert argv[argv.index("--label") + 1] == "org.opencontainers.image.revision=" + commit
+            Path(argv[argv.index("--metadata-file") + 1]).write_text(json.dumps({
+                "containerimage.digest": manifest, "containerimage.config.digest": config}))
+            return subprocess.CompletedProcess(argv, 0)
+        if argv[1:3] == ["image", "inspect"]:
+            assert "org.opencontainers.image.revision" in argv[4]
+            if argv[-1] == manifest:
+                return subprocess.CompletedProcess(argv, 1, "")
+            assert argv[-1] == config
+            revision = "0" * 40 if wrong_revision else commit
+            return subprocess.CompletedProcess(argv, 0, f"{config} {revision}\n")
+        assert argv[1:4] == ["image", "tag", config]
+        tagged.append(argv[-1])
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, "run", docker)
+    monkeypatch.setattr(sys, "argv", ["build_release_layer", "web", "--commit", commit,
+        "--base", "registry.example/web@" + manifest, "--context", str(context), "--receipt", str(receipt)])
+    if wrong_revision:
+        with pytest.raises(ValueError, match="revision"):
+            build_release_layer.main()
+        assert tagged == [] and not receipt.exists()
+    else:
+        build_release_layer.main()
+        recorded = json.loads(receipt.read_bytes())
+        assert recorded["source_commit"] == commit and recorded["local_id"] == config
+        assert tagged == [recorded["local_tag"]]
 
 
 def test_mimicgen_lock_and_pip_diagnostics_match_only_the_registered_compatibility():
