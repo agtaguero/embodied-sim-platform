@@ -217,6 +217,22 @@ def test_models_bound_to_old_paths_require_a_qualified_replacement_profile():
     assert check(start, end, bound) == 1
 
 
+def test_registered_id_switches_to_verified_release_and_back_to_its_original_proof():
+    from types import SimpleNamespace
+    from scripts.dev.check_release_model_bindings import check
+
+    old, new = (SimpleNamespace(id="gpu", sha256=h, image=ref, handlers=["service.model_qualification"])
+                for h, ref in (("old", "legacy/repo@" + digest(b"x")), ("qualified", "formal/role@" + digest(b"x"))))
+    start = SimpleNamespace(profiles={"gpu": old}, routes={"evaluation": "gpu"})
+    end = SimpleNamespace(profiles={"gpu": new}, routes={"evaluation": "gpu"},
+                          release_model_qualifications={"saved": {"profile_id": "gpu"}})
+    rows = [("saved", "READY", "gpu", old.sha256, old.image)]
+    with pytest.raises(ValueError, match="sealed qualification"):
+        check(start, end, rows)
+    assert check(start, end, rows, {"saved": (new.id, new.sha256, new.image)}) == 1
+    assert check(end, start, rows) == 1
+
+
 def test_upstream_import_requires_the_catalog_digest():
     catalog = inv.read(inv.CATALOG)
     role = "postgres"

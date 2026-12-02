@@ -11,7 +11,7 @@ import subprocess
 import threading
 
 from fastapi import HTTPException
-from local_platform.execution_errors import VersionReadUnavailable
+from local_platform.execution_errors import AttemptFenced, VersionReadUnavailable
 from local_platform.persistence.domain import connect_domain, local_statement
 from local_platform.native.serde import canonical, digest, bounded_json
 
@@ -19,6 +19,7 @@ from local_platform.native.serde import canonical, digest, bounded_json
 class ModelControl:
     def __init__(self, directory: Path, terminate, compute_lock):
         self.directory, self.terminate = directory, terminate
+        self.release_qualifications = None
         self.lock = threading.RLock()
         self.db = connect_domain(directory / "models.sqlite3", "models", rows=False)
 
@@ -83,6 +84,11 @@ class ModelControl:
         for registry in self.native_registries:
             if registry.owns(model):
                 return registry.model(model["id"])
+        if self.release_qualifications:
+            try:
+                return self.release_qualifications.project_registered(model)
+            except AttemptFenced as exc:
+                return dict(model, status="BLOCKED", model_ready=False, qualified_status=model["status"], error=str(exc))
         return model
 
     def model(self, identifier):

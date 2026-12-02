@@ -348,9 +348,21 @@ class ClusterConfiguration:
     model_input_claims: dict[str, str] = field(default_factory=dict)
     evaluation_input_replicas: dict[str, dict] = field(default_factory=dict)
     evaluation_warmup_seconds: dict[str, int] = field(default_factory=dict)
+    release_model_qualifications: dict[str, dict] = field(default_factory=dict)
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
+        if not isinstance(self.release_model_qualifications, dict):
+            raise ValueError("Release model qualifications must map registered model IDs to sealed attempts")
+        for model_id, selection in self.release_model_qualifications.items():
+            if (not isinstance(model_id, str) or not re.fullmatch(r"[a-f0-9]{16}", model_id)
+                    or not isinstance(selection, dict) or set(selection) != {"profile_id", "attempt_id", "qualification_sha256"}
+                    or not isinstance(selection["profile_id"], str) or selection["profile_id"] not in self.profiles
+                    or "service.model_qualification" not in self.profiles[selection["profile_id"]].handlers
+                    or not isinstance(selection["qualification_sha256"], str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", selection["qualification_sha256"])):
+                raise ValueError("Invalid model qualification in the release configuration")
+            identifier(selection["attempt_id"], "released model qualification attempt")
         from .generation_release import validate_publication
         validate_publication(self.generation_publication, self)
         if not isinstance(self.input_storage_classes, dict):

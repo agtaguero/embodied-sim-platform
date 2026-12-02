@@ -6,16 +6,29 @@ from pathlib import Path
 import sys
 
 
-def check(before, after, registrations):
+def check(before, after, registrations, verified=None):
+    verified = verified or {}
+    selected = getattr(after, "release_model_qualifications", {})
+    if set(verified) != set(selected):
+        raise ValueError("Every selected release model needs its sealed qualification")
     protected, ready = set(), set()
     for identifier, state, key, saved_hash, image in registrations:
         previous, proposed = before.profiles.get(key), after.profiles.get(key)
-        if state == "READY" and proposed and (proposed.sha256, proposed.image) == (saved_hash, image):
+        target_matches = bool(proposed and (proposed.sha256, proposed.image) == (saved_hash, image))
+        if identifier in selected:
+            target = after.profiles[selected[identifier]["profile_id"]]
+            if state != "READY" or verified[identifier] != (target.id, target.sha256, target.image):
+                raise ValueError(f"Model {identifier} has no enrolled qualification for its release target")
+            ready.add(target.id)
+        elif state == "READY" and target_matches:
             ready.add(key)
-        if previous and (previous.sha256, previous.image) == (saved_hash, image):
-            if not proposed or (proposed.sha256, proposed.image) != (saved_hash, image):
+        prior_selection = getattr(before, "release_model_qualifications", {}).get(identifier)
+        if prior_selection or previous and (previous.sha256, previous.image) == (saved_hash, image):
+            if not target_matches and identifier not in verified:
                 raise ValueError(f"Model {identifier} still depends on the enrolled identity of {key}")
             protected.add(identifier)
+    if set(selected) - {row[0] for row in registrations}:
+        raise ValueError("A released model is missing from the live registry")
     for route, key in after.routes.items():
         profile = after.profiles[key]
         if ("service.model_qualification" in profile.handlers and not route.startswith("model_validation")
@@ -23,6 +36,33 @@ def check(before, after, registrations):
                      or before.profiles[key].sha256 != profile.sha256) and key not in ready):
             raise ValueError(f"Route {route} needs a READY model qualified with the proposed profile {key}")
     return len(protected)
+
+
+def verify_selected(config, models):
+    from contextlib import ExitStack, closing
+    from local_platform.app.public_dispatch import PublicDispatch
+    from local_platform.cluster_execution.artifact_store.api import configured_artifacts
+    from local_platform.cluster_execution.ledger.attempt_store import PostgresAttemptStore
+    from local_platform.cluster_execution.ledger.postgres_attempts import PostgresAttemptDatabase
+    from local_platform.cluster_execution.service import ClusterService
+    from local_platform.models.cluster_qualification import ClusterModelQualifications
+    from local_platform.persistence.postgres import credential_path
+
+    with ExitStack() as stack:
+        store = stack.enter_context(closing(PostgresAttemptStore(Path(os.environ["SIM_PLATFORM_DATA"]),
+            database=PostgresAttemptDatabase(credential_path(), None), startup_seconds=config.startup_seconds,
+            lease_seconds=config.lease_seconds, exit_seconds=config.exit_seconds, finalize_seconds=config.finalize_seconds)))
+        executor = PublicDispatch(store, config)
+        executor.artifacts = configured_artifacts(store)
+        stack.callback(executor.artifacts.objects.close)
+        qualifications = ClusterModelQualifications(ClusterService(executor))
+        verified = {}
+        for model_id in config.release_model_qualifications:
+            if model_id not in models or models[model_id]["status"] != "READY":
+                raise ValueError("Release qualification needs a live READY model")
+            row = qualifications.project_registered(models[model_id])
+            verified[model_id] = (row["cluster_profile_id"], row["cluster_profile_sha256"], row["cluster_image_digest"])
+        return verified
 
 
 def main():
@@ -35,10 +75,12 @@ def main():
     after = ClusterConfiguration.from_dict(request["after"])
     with connect(credential_path(), options="-c default_transaction_read_only=on") as db:
         rows = db.execute("""SELECT id, p->>'status', p->>'cluster_profile_id',
-                             p->>'cluster_profile_sha256', p->>'cluster_image_digest'
+                                    p->>'cluster_profile_sha256', p->>'cluster_image_digest', p
                              FROM (SELECT id, payload::jsonb AS p FROM sim_models.models) AS m
                              WHERE p->>'status' IN ('READY','VALIDATING') AND p ? 'cluster_profile_id'""")
-        print(json.dumps({"protectedModels": check(before, after, rows)}))
+        registrations = list(rows)
+    verified = verify_selected(after, {row[0]: row[5] for row in registrations}) if getattr(after, "release_model_qualifications", {}) else {}
+    print(json.dumps({"protectedModels": check(before, after, [row[:5] for row in registrations], verified)}))
 
 
 if __name__ == "__main__":

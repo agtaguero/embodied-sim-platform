@@ -447,16 +447,17 @@ class ClusterModelQualifications:
 
         row = {"installation_status": "STAGED", "status": "STAGED", "installed_bytes": sum(files.values()),
                "input_source": "cluster_artifact", "input_revision": profile.model_artifact["ref"]}
-        model = next((m for m in registered if owns_model(m) and m.get("algorithm") == algorithm
-                      and (m.get("retained_model_artifact") == profile.model_artifact
-                           or m.get("cluster_profile_sha256") == profile.sha256 and m.get("cluster_image_digest") == profile.image)), None)
+        candidates = [m for m in registered if owns_model(m) and m.get("algorithm") == algorithm]
+        model = next((m for m in candidates if (m.get("cluster_profile_sha256"), m.get("cluster_image_digest")) ==
+                      (profile.sha256, profile.image)), None)
+        if model is None:
+            model = next((m for m in candidates if m.get("retained_model_artifact") == profile.model_artifact), None)
         if model is None:
             return row
         row.update(model_id=model["id"], validation_stage=model.get("validation_stage"), validation_created_at=model.get("created_at"))
         if model["status"] == "READY":
             try:
-                self.executor.store.verify_qualification(model["id"], model.get("cluster_qualification_sha256"),
-                                                        profile_sha256=profile.sha256, image_digest=profile.image)
+                self._verify_registered(model, profile)
             except AttemptFenced as exc:
                 row.update(validated_installation_matches=False, error=str(exc))
             else:
@@ -520,6 +521,8 @@ class ClusterModelQualifications:
                                      "WHERE key_sha256=?", (key_sha,)).fetchone()
                 if receipt is not None:
                     model = control._owned(receipt[1])
+                    if model.get("status") == "READY":
+                        model = self.project_registered(model)
                     if receipt[0] != request_sha:
                         if (model.get("cluster_profile_sha256") != profile.sha256
                                 or model.get("cluster_image_digest") != profile.image):
@@ -532,9 +535,7 @@ class ClusterModelQualifications:
                         raise HTTPException(409, "原资格轮次已被替换", headers={"Idempotency-Status": "terminal"})
                     if model["status"] == "READY":
                         try:
-                            self.executor.store.verify_qualification(
-                                model["id"], model.get("cluster_qualification_sha256"),
-                                profile_sha256=profile.sha256, image_digest=profile.image)
+                            self._verify_registered(model, profile)
                         except AttemptFenced as exc:
                             raise HTTPException(409, "原资格证明与当前登记不一致",
                                                 headers={"Idempotency-Status": "terminal"}) from exc
@@ -559,6 +560,11 @@ class ClusterModelQualifications:
                 raise QualificationRegistrationConflict("The restored model already has a pending qualification on a different profile")
             predecessor = original.get("previous_qualification_attempt")
             if original.get("status") == "READY":
+                released = self.project_registered(original)
+                if released is not original:
+                    if (released["cluster_profile_sha256"], released["cluster_image_digest"]) != (profile.sha256, profile.image):
+                        raise QualificationRegistrationConflict("This model is qualified for another released profile")
+                    return remember(released)
                 old_profile, old_image = original.get("cluster_profile_sha256"), original.get("cluster_image_digest")
                 prior = self.executor.store.verify_qualification(original["id"], original.get("cluster_qualification_sha256"),
                                                                  profile_sha256=old_profile, image_digest=old_image)
@@ -738,6 +744,68 @@ class ClusterModelQualifications:
     def binding(self, model_id, profile):
         return self._binding_and_directory(model_id, profile)[0]
 
+    def _verify_registered(self, model, profile):
+        if getattr(self.executor.configuration, "release_model_qualifications", {}).get(model["id"]):
+            proof = self.binding(model["id"], profile)
+            if proof["qualification_sha256"] != model.get("cluster_qualification_sha256"):
+                raise AttemptFenced("Registered model differs from its release qualification")
+        else:
+            self.executor.store.verify_qualification(model["id"], model.get("cluster_qualification_sha256"),
+                                                    profile_sha256=profile.sha256, image_digest=profile.image)
+
+    def project_registered(self, model):
+        """Use the immutable qualification selected by the deployed release for this model ID."""
+        selections = getattr(getattr(self.executor, "configuration", None), "release_model_qualifications", {})
+        selection = selections.get(model["id"])
+        if not selection or model.get("status") != "READY":
+            return model
+        profile = self.executor.configuration.profiles[selection["profile_id"]]
+        proof, folder = self._released_binding(model["id"], profile, selection)
+        if (proof["kind"] != model.get("cluster_model_kind")
+                or proof["model"].get("algorithm") != model.get("algorithm")
+                or proof["model"].get("weights_sha256") != model.get("weights_sha256")):
+            raise AttemptFenced("Release qualification differs from the enrolled model or weights")
+        return {**model, **proof["model"], "name": model["name"], "created_at": model["created_at"],
+                "cluster_profile_id": profile.id, "cluster_profile_sha256": profile.sha256,
+                "cluster_image_digest": profile.image, "cluster_qualification_sha256": proof["qualification_sha256"],
+                "qualification_sha256": proof["qualification_sha256"], "qualification_path": str(folder / "cluster-qualification.json")}
+
+    def _released_binding(self, model_id, profile, selection):
+        from local_platform.cluster_execution.artifact_store.repository import artifact_ref
+        from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+        if profile.id != selection["profile_id"] or self.executor.configuration.artifact_backend != "s3":
+            raise AttemptFenced("Release model qualification belongs to another execution profile")
+        original = self.executor.store.qualification_record(model_id)
+        if original is None:
+            raise AttemptFenced("Released model has no original enrollment")
+        self.executor.store.verify_qualification(model_id, original["qualification_sha256"],
+                                                profile_sha256=original["profile_sha256"], image_digest=original["image_digest"])
+        attempt = self.executor.store.get(selection["attempt_id"])
+        handle = RemoteHandle(RemoteWorkerRunner(self.service), attempt)
+        handle.assert_current(require_completed=True)
+        envelope = attempt["envelope"]
+        previous = self.executor.store.get(original["attempt_id"])["envelope"]
+        archive = previous.get("profile_snapshot", {}).get("model_artifact")
+        if (not archive or archive != profile.model_artifact or archive != envelope.get("profile_snapshot", {}).get("model_artifact")
+                or envelope["handler"] != HANDLER or envelope["payload"]["invocation"].get("model_id") != model_id
+                or (envelope["profile_id"], envelope["profile_sha256"], envelope["image_digest"]) !=
+                (profile.id, profile.sha256, profile.image)):
+            raise AttemptFenced("Released attempt does not qualify the requested model, profile and image")
+        path = self.directory / model_id / "qualifications" / selection["attempt_id"] / "cluster-qualification.json"
+        files = self.executor.artifacts.domain_files
+        rows = files.lookup(files.name(path))
+        if (len(rows) != 1 or rows[0]["file_path"] != "cluster-qualification.json"
+                or artifact_ref("default", rows[0]["artifact_id"], rows[0]["revision"]) !=
+                (attempt.get("result") or {}).get("artifact_ref")
+                or not files.confirms(path, rows[0]["sha256"]) or files.hydrate(path, max_bytes=MAX_PROOF_BYTES) != [path]):
+            raise AttemptFenced("Released model proof is missing from its sealed worker publication")
+        proof = _validate_proof(_read(path), profile.sha256, profile.image, model_id)
+        if proof["qualification_sha256"] != selection["qualification_sha256"]:
+            raise AttemptFenced("Released model qualification digest differs from its sealed proof")
+        from local_platform.vla.resources import require_model_vram
+        require_model_vram(profile, proof["model"])
+        return proof, path.parent
+
     def artifact_binding(self, model):
         """Select the same published qualification as model admission on this replica."""
         kind = model.get("cluster_model_kind")
@@ -758,7 +826,13 @@ class ClusterModelQualifications:
         if kind not in {"robotwin", "robocasa"} or not model.get("manifest_sha256"):
             raise AttemptFenced("No native request is registered for this qualification")
         arguments = {"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"]}
-        record = self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
+        released = getattr(self.executor.configuration, "release_model_qualifications", {}).get(model["id"])
+        if released:
+            if released["qualification_sha256"] != proof["qualification_sha256"]:
+                raise AttemptFenced("Native manifest belongs to a different released qualification")
+            record = released
+        else:
+            record = self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
         attempt = self.executor.store.get(record["attempt_id"])
         runner = RemoteWorkerRunner(self.service)
         handle = RemoteHandle(runner, attempt)
@@ -806,11 +880,17 @@ class ClusterModelQualifications:
         except (KeyError, FileNotFoundError, ValueError) as exc:
             raise AttemptFenced("Native request is missing or invalid in the sealed output") from exc
         handle.assert_current(require_completed=True)
-        self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
+        if released:
+            self._released_binding(model["id"], self.executor.configuration.profiles[released["profile_id"]], released)
+        else:
+            self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
         return content
 
     def _binding_and_directory(self, model_id, profile):
         _identifier(model_id)
+        released = getattr(self.executor.configuration, "release_model_qualifications", {}).get(model_id)
+        if released:
+            return self._released_binding(model_id, profile, released)
         root = self.directory / model_id
         record = self.executor.store.qualification_record(model_id)
         paths = [root / "cluster-qualification.json"]
@@ -839,7 +919,10 @@ class ClusterModelQualifications:
         model = control._owned(identifier)
         if model["status"] == "READY":
             try:
-                self.binding(identifier, self._profile(kind, model=model))
+                projected = self.project_registered(model)
+                if projected is model:
+                    self.binding(identifier, self._profile(kind, model=model))
+                model = projected
             except VersionReadUnavailable:
                 raise
             except (OSError, ValueError, AttemptFenced) as exc:

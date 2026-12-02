@@ -63,6 +63,8 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
         from .public_dispatch import PublicCapacity
         capacity = PublicCapacity(cluster_execution)
     manager = Manager(directory, cluster_execution=cluster_execution, capacity=capacity)
+    if cluster_execution and getattr(cluster_execution.executor.configuration, "release_model_qualifications", {}):
+        manager.models.release_qualifications = cluster_execution.model_qualifications
     artifacts = getattr(cluster_execution.executor, "artifacts", None) if cluster_execution is not None else None
     manager.domain_files = artifacts.domain_files if artifacts is not None else None
 

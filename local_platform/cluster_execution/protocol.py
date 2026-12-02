@@ -13,6 +13,7 @@ class AttemptProtocol:
         self.configuration = configuration
         self.lookup_recipe = lookup_recipe
         self.artifacts = None
+        self.release_qualification_binding = None
 
     def configured_snapshot(self):
         return {"backend": "kubernetes", "namespace": self.configuration.namespace,
@@ -162,8 +163,20 @@ class AttemptProtocol:
             proof = evidence["qualification"]
             if not isinstance(proof, dict) or set(proof) != {"model_id", "qualification_sha256"}:
                 raise AttemptFenced("Invalid model qualification authorization request")
-            self.store.verify_qualification(**proof, profile_sha256=attempt["envelope"]["profile_sha256"],
-                                            image_digest=attempt["envelope"]["image_digest"])
+            envelope = attempt["envelope"]
+            model_id = proof["model_id"]
+            if not isinstance(model_id, str):
+                raise AttemptFenced("Invalid registered model identity")
+            selection = getattr(self.configuration, "release_model_qualifications", {}).get(model_id)
+            if selection:
+                profile = self.configuration.profiles[selection["profile_id"]]
+                if (self.release_qualification_binding is None or proof["qualification_sha256"] != selection["qualification_sha256"]
+                        or (profile.id, profile.sha256, profile.image) !=
+                        (envelope["profile_id"], envelope["profile_sha256"], envelope["image_digest"])):
+                    raise AttemptFenced("Worker requested a model qualification outside its release profile")
+                self.release_qualification_binding(model_id, profile)
+            else:
+                self.store.verify_qualification(**proof, profile_sha256=envelope["profile_sha256"], image_digest=envelope["image_digest"])
         if isinstance(evidence, dict) and "external_validation" in evidence:
             attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token)
             proof = evidence["external_validation"]

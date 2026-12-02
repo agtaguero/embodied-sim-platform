@@ -61,6 +61,8 @@ class ClusterService:
         if self.model_qualifications is not None or self.external_models is not None:
             raise RuntimeError('Cluster model adapters are already attached')
         self.model_qualifications, self.external_models = model_qualifications, external_models
+        if getattr(getattr(self.executor, "configuration", None), "release_model_qualifications", {}):
+            self.executor.release_qualification_binding = model_qualifications.binding
 
     def start(self):
         if self.model_qualifications is None or self.external_models is None:
@@ -226,6 +228,8 @@ class ClusterService:
             self.external_models.projection(model_id, profile)
         else:
             model = models._get('models', model_id)
+            if model_id in getattr(self.executor.configuration, "release_model_qualifications", {}):
+                model = self.model_qualifications.project_registered(model)
             profile = self.executor.configuration.profiles.get(model.get('cluster_profile_id'))
             if (model.get('status') != 'READY' or profile is None
                     or model.get('cluster_profile_sha256') != profile.sha256

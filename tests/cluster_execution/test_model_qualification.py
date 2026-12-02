@@ -70,12 +70,79 @@ def proof_for(path):
     return value
 
 
+def test_released_model_follows_the_sealed_attempt_and_rollback_keeps_the_registration(tmp_path):
+    from dataclasses import replace
+    from uuid import uuid4
+    from local_platform.cluster_execution.configuration import ClusterProfile
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.execution_capacity.resources import Resources
+    from tests.cluster_execution.test_profile_v2 import cpu_profile
+
+    material = tmp_path / "weights"
+    material.write_bytes(b"fixture")
+    proof = proof_for(material)
+    mid = proof["model_id"]
+    archive = {"ref": "artifact://default/" + str(uuid4()) + "@1", "sha256": "e" * 64}
+    base = ClusterProfile("test", proof["image_digest"], (qualification.HANDLER,), Resources(1, 512, 0, 1024))
+    profile = ClusterProfile.from_dict(dict(cpu_profile(base), model_artifact=archive))
+    proof["profile_sha256"] = profile.sha256
+    proof["qualification_sha256"] = qualification._digest({k: v for k, v in proof.items() if k != "qualification_sha256"})
+    artifact = str(uuid4())
+    store = AttemptStore(tmp_path / "ledger")
+    try:
+        old_profile = replace(profile, image="previous@sha256:" + "d" * 64)
+        previous = {**proof, "profile_sha256": old_profile.sha256, "image_digest": old_profile.image}
+        previous["qualification_sha256"] = qualification._digest({k: v for k, v in previous.items() if k != "qualification_sha256"})
+        enrolled = recorded_attempt(store, previous, run_id="qualification-" + mid, snapshot=old_profile.snapshot())
+        store.record_qualification(enrolled["attempt_id"], previous)
+        attempt = recorded_attempt(store, proof, snapshot=profile.snapshot(), result={"status": "succeeded", "cleanup_complete": True,
+                                  "artifact_ref": f"artifact://default/{artifact}@1"})
+        select = dict(attempt_id=attempt["attempt_id"], qualification_sha256=proof["qualification_sha256"], profile_id=profile.id)
+        path = tmp_path / "ledger" / "models" / mid / "qualifications" / select["attempt_id"] / "cluster-qualification.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(proof))
+        bound = dict(file_path=path.name, artifact_id=artifact, revision=1, sha256=qualification._file_identity(path)["sha256"])
+        files = SimpleNamespace(name=str, lookup=lambda _: [bound], confirms=lambda dest, sha: dest == path,
+                                hydrate=lambda dest, **kw: [dest])
+        config = SimpleNamespace(artifact_backend="s3", profiles={"test": profile}, release_model_qualifications={mid: select})
+        service = SimpleNamespace(executor=SimpleNamespace(store=store, configuration=config, artifacts=SimpleNamespace(domain_files=files)))
+        facade = qualification.ClusterModelQualifications(service)
+        original = dict(id=mid, name="enrolled", status="READY", created_at="original", cluster_model_kind="robotwin",
+                        cluster_qualification_sha256=previous["qualification_sha256"])
+        new = facade.project_registered(original)
+        assert new["cluster_qualification_sha256"] == select["qualification_sha256"] and new["id"] == mid
+        assert original["cluster_qualification_sha256"] == previous["qualification_sha256"]
+        assert store.qualification_record(mid)["attempt_id"] == enrolled["attempt_id"]
+        protocol = AttemptProtocol(SimpleNamespace(authenticate=lambda *_, **kw: store.get(attempt["attempt_id"]),
+            heartbeat=lambda *_, **kw: {"cancel_requested": False}), config)
+        protocol.release_qualification_binding = facade.binding
+        auth = dict(fencing_token=1, pod_uid="pod", token="worker")
+        callback = {"qualification": {"model_id": mid, "qualification_sha256": proof["qualification_sha256"]}}
+        assert protocol.heartbeat("consumer", evidence=callback, **auth)["accepted"]
+        with pytest.raises(AttemptFenced, match="outside its release profile"):
+            protocol.heartbeat("consumer", evidence={"qualification": dict(callback["qualification"],
+                               qualification_sha256=previous["qualification_sha256"])}, **auth)
+        bound["revision"] = 2
+        with pytest.raises(AttemptFenced, match="sealed worker publication"):
+            facade.project_registered(original)
+        bound["revision"] = 1
+        select["qualification_sha256"] = "0" * 64
+        with pytest.raises(AttemptFenced, match="digest differs"):
+            facade.project_registered(original)
+        config.release_model_qualifications.clear()
+        assert facade.project_registered(original) is original
+    finally:
+        store.close()
+
+
 def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fixture", retry=False,
-                     scope="robotwin_model_validation", payload=None, result=None, frozen=None):
+                     scope="robotwin_model_validation", payload=None, result=None, frozen=None, snapshot=None):
     request = {"profile_id": "test", "profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"],
         "handler": handler, "payload": payload or {"invocation": {"model_id": proof["model_id"]}},
         "requirements": {"cpu_slots": 1, "memory_mib": 512, "gpu_memory_mib": 1024, "ephemeral_storage_mib": 1024},
         "callback_url": "https://controller.example", "deadline_seconds": 3600}
+    if snapshot is not None:
+        request.update(profile_snapshot=snapshot, requirements=snapshot["resources"], deadline_seconds=snapshot["budgets"]["wall_seconds"])
     value = store.create(scope=scope, run_id=run_id, namespace="test", request=frozen or request, retry=retry)
     store.bind_job(value["attempt_id"], "job-uid")
     auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
