@@ -48,6 +48,31 @@ def test_external_policy_transport_registration_closes_startup_gap(tmp_path):
     assert not _live_group(identity)
 
 
+def test_slow_durable_registration_can_acknowledge_a_live_child():
+    read_fd, write_fd = os.pipe()
+    child = """
+import os, sys
+from local_platform.native.processes import await_startup_gate
+print('waiting', flush=True)
+await_startup_gate(int(sys.argv[1]), os.getppid())
+print('acknowledged', flush=True)
+"""
+    with subprocess.Popen([sys.executable, '-B', '-c', child, str(read_fd)],
+                          env=ENV, cwd=ROOT, pass_fds=(read_fd,), stdout=subprocess.PIPE,
+                          text=True) as process:
+        os.close(read_fd)
+        try:
+            assert process.stdout.readline().strip() == 'waiting'
+            # Storage sync on the workstation exceeded the old 30-second gate.
+            with pytest.raises(subprocess.TimeoutExpired):
+                process.wait(timeout=31)
+            os.write(write_fd, b'1')
+        finally:
+            os.close(write_fd)
+        output, _ = process.communicate(timeout=5)
+        assert process.returncode == 0 and output.strip() == 'acknowledged'
+
+
 def test_command_observes_its_durable_identity_before_starting(tmp_path):
     registry, marker = tmp_path / "processes.json", tmp_path / "ready"
     code = """import json,os,sys

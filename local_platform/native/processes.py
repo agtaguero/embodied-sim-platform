@@ -8,7 +8,6 @@ import contextlib
 import json
 import os
 from pathlib import Path
-import select
 import signal
 import subprocess
 import sys
@@ -70,7 +69,10 @@ def bind_parent_lifetime(expected_parent):
 def await_startup_gate(fd, expected_parent):
     bind_parent_lifetime(expected_parent)
     try:
-        if not select.select([fd], [], [], 30)[0] or os.read(fd, 1) != b"1":
+        # The supervisor opens the gate only after syncing the child's identity.
+        # The owning task enforces its deadline. EOF cancels startup and parent
+        # death terminates this process even while the registration is pending.
+        if os.read(fd, 1) != b"1":
             raise RuntimeError("Model startup was not acknowledged by its supervisor")
         if os.getppid() != expected_parent:
             raise RuntimeError("Model supervisor exited before startup acknowledgement")
