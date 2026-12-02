@@ -154,17 +154,9 @@
         "source": "workstation/prepared-data@sha256:2c91119a5e99f3aa2fbf62b4e59bd9e6d4d0081881259a29929ab7a5061c1a1b",
         "tag": "r33"
       },
-      "worker-data/legacy": {
-        "source": "workstation/cpu-data@sha256:b7ae8cd745376321ca1b8dba29b0a932850cd8a03a5453a8219a4fc25b4bf39d",
-        "tag": "r33-legacy"
-      },
       "worker-lerobot-export": {
         "source": "workstation/export-registration-data@sha256:1233104423ddc5a2f00c30a4e64ce59b4aa71930554aa58875632bfe802ca424",
         "tag": "r33"
-      },
-      "worker-lerobot-export/legacy": {
-        "source": "workstation/cpu-data@sha256:ae1d383818ff1a797dc38c6c0e4f24e986ef925e2aefb9f75f6fd2aa9f84baf3",
-        "tag": "r33-legacy"
       },
       "worker-resource": {
         "source": "workstation/cpu-resource@sha256:3b439c4c96dc3a61158e012c7b73ce3eba1954cb90e7cb7b7709b7aa4d53932e",
@@ -176,7 +168,7 @@
         "tag": "r33-qualification"
       }
     },
-    "revision": "r38"
+    "revision": "r39"
   },
   "rollback": {
     "images": {
@@ -255,15 +247,6 @@
         "recipe": "config/kubernetes/images/Dockerfile.release#application",
         "source": "workstation/evaluation-assets-controller@sha256:b7141da58a3912cd755c8a691701da3c3f847915b500c62748f3efb5e02c6f3d",
         "tag": "r37"
-      },
-      "control/staging": {
-        "source": "workstation/formal-evaluation-inputs@sha256:c5df1e2f7af1bb6e7132f18b5b87b08f1dd6f0c58103ca7ecf1ad62bbad8eeb8",
-        "tag": "r33-staging"
-      },
-      "control/staging-warm": {
-        "recipe": "config/kubernetes/images/Dockerfile.release#application",
-        "source": "workstation/eval-warm-control@sha256:490dc76982e85c85f384a5dd87b0983cfc378978a80ec1676b321213fc81562a",
-        "tag": "r33-staging-warm"
       },
       "gen-maniskill": {
         "source": "workstation/prepared-expert@sha256:974ac80d0553cae9640e6196c4446040fea9dd7f61f3e50e614d786cbfebf7e7",
@@ -364,6 +347,6 @@
         "tag": "r33-qualification"
       }
     },
-    "revision": "r37"
+    "revision": "r38"
   }
 }
