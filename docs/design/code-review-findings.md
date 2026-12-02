@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 143b1bc5392dcd91587c0fe8752109db09f08eee
+reviewed-through: b64048f49d8c04371459f7e384a0c16c50f6e430
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -83,6 +83,7 @@ reviewed-through: 143b1bc5392dcd91587c0fe8752109db09f08eee
 | R-258 | 次要 | 代码核对 | `local_platform/generation_control/validation_requests.py:67` `execute` | 后台登记捕获所有非 HTTP 异常，只写入固定的“官方导出登记失败”和状态 500，不记录日志。`finalize_native_validation` 特意上抛、本应映射为 503 的 VersionReadUnavailable 也在此变成 FAILED/500：对象存储短暂报错时，界面只显示泛化的失败文本，控制器日志里也没有原因。 | `05d8ec2d..29f0ea3b` |
 | R-259 | 次要 | 代码核对 | `local_platform/generation_control/validation_requests.py:83` `wait_for_result`、`local_platform/generation_control/api.py:88` | 改为异步队列后仍保留不带 `Prefer: respond-async` 的阻塞路径，但 Web 端总是发送 Prefer，也没有测试覆盖，不符合 AGENTS.md 迁移后清理旧入口的要求。该路径在 SUCCEEDED 后调用 `registered_validation`，重新做计划身份校验并下载、哈希整份导出 ZIP：轮询期间若发布了新配方版本或计划被归档，已成功提交的登记会返回 409“版本已更新”或“生成计划已归档”。 | `05d8ec2d..29f0ea3b` |
 | R-260 | 次要 | 代码核对 | `local_platform/generation_control/validation_requests.py:15` `NativeExportRegistrations` | 新的 `native-export` 业务通道有准入、排队期限和发布，但没有取消：排队或进行中的登记及其导出子任务只能等完成、失败或 86400 s 排队期限，界面也不提供取消，不符合 AGENTS.md 对新增执行入口“统一准入、取消、回收与发布合同”的要求。 | `05d8ec2d..29f0ea3b` |
+| R-279 | 重要 | 复现 | `docs/validation/validation-capture-capabilities.json:45`、`local_platform/native/processes.py:69` `await_startup_gate` | `1cfd33e6` 修改了 `native/processes.py`，它属于采集代码身份（`capture_identity.code_sources`）。本机复算：ManiSkill 采集代码身份由该提交前的 `fbee9e88` 变为当前的 `a22519b6`，portable 由 `d783de4a` 变为 `7246fc28`。随后的 `be01a569` 记录的 Kubernetes `gen-maniskill` PushCube、PickCube `executions` 证据仍是 `fbee9e88`，portable 容器证据仍是 `d783de4a`。镜像内准入按镜像自带代码计算身份：在当前代码上重建的镜像对不上这些证据，旧镜像又没有这些证据条目，集群采集都会以“当前采集身份尚未完成独立原生协议验收”被拒；`docs/guides/data-capture.md:17` 称容器验收已绑定运行身份，与此不符。 | `143b1bc5..b64048f4` |
 
 ## 数据集导入导出、资产检查与身份
 
@@ -116,3 +117,12 @@ reviewed-through: 143b1bc5392dcd91587c0fe8752109db09f08eee
 | --- | --- | --- | --- | --- | --- |
 | R-203 | 次要 | 推断 | `local_platform/evaluation/comparison/reports.py:263` `_entries` / `:555` `_adopt` | `_open_unlocked` 把任何非 ENOENT 的 OSError（EMFILE、EIO、ENOMEM）都映射成 409；新的 `_entries(legacy=True)` 遇到 409 就 `_evict` 删除旧版报告目录，`_adopt` 遇到 409 也删除。没有配置 `domain_files` 时旧目录是唯一副本，一次暂时的 I/O 错误就让一份未过期的升级前报告在有效期内变成 410。 | `eb9c581e..fa61836e` |
 | R-204 | 次要 | 代码核对 | `local_platform/evaluation/comparison/reports.py:532` `_adopt` | `identity()` 对已过期或未知的报告返回 None，`_open` 随即进入 `_adopt`，以阻塞方式获取 `.legacy-<首位十六进制>.lock` 分桶锁；同一分桶里另一份旧报告正在下载和发布（最多 512 MiB）时，打开一个已过期的旧链接要等那次下载结束才返回 410，与“其他报告的读取不等待这类 I/O”的目标相反。 | `eb9c581e..fa61836e` |
+
+## 镜像发布与站点回退
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-278 | 重要 | 代码核对 | `scripts/dev/release_helm.py:61` `read`、`:173` `apply` | 辅助 Helm 发布用 `helm get values --all` 读取配置，它会并入图表默认值；`settings()` 对这些值求摘要，项目图表每新增一个默认键（近来已多次发生，如 `releaseImageBindings`、`generationPublicationReadClaim`）摘要就变。辅助发布已按新镜像升级成功后，173 行的复核因摘要不同而报失败；随后 `restore()` 重新调用 `apply`，又在“settings changed independently”处拒绝回退，辅助发布停在未验收的镜像上而主发布仍是旧版，`withdraw` 也同样失败。 | `143b1bc5..b64048f4` |
+| R-280 | 次要 | 代码核对 | `scripts/dev/image_promotion.py:302`、`:405`、`:516` `withdraw`、`:387` `rollback` | 发布与回退的失败处理只捕获 ValueError 和 CalledProcessError，新 Compose 路径的 OSError（`.env` 或 compose 文件缺失、权限、`os.replace`/`fsync` 失败）会跳过恢复，而 Kubernetes 工作负载已先被改到新镜像。`withdraw` 中辅助 Helm 恢复与工作负载恢复之间没有 `try/finally`，前者失败时 StatefulSet 和 Compose 服务都不恢复。`rollback` 先写 `pending.json`，再读取辅助发布记录和核对模型资格，后者失败时留下待处理回退日志，阻止后续 `prepare` 并让 `sweep` 不做清理。 | `143b1bc5..b64048f4` |
+| R-281 | 次要 | 推断 | `scripts/dev/release_site.py:138` `deployed_workload` | 新增的 `imagePullPolicy == Never` 拒绝也作用于已登记的工作负载；`d045effe` 之前的 `release_workloads.apply` 只改镜像，从预加载镜像迁来的容器保留着 `Never`。在下一次发布修改拉取策略之前，现役版本的每次 `live_readback`（`sweep`、已确认的 `confirm`、`withdraw`）都报“cannot pull its released image”，镜像保留服务停止清理。 | `143b1bc5..b64048f4` |
+| R-282 | 次要 | 代码核对 | `scripts/dev/release_compose.py:137` | 滚动 Compose 时用 `NamedTemporaryFile`（权限 0600）替换 `.env`，不保留原权限；以其他用户运行的宿主服务单元或 `docker compose` 在首次发布后读不到 `.env`，重启后无法启动服务。写入或 fsync 失败（如磁盘满）时临时文件留在 compose 目录，因为清理的 `try/finally` 在 `with` 块之后才开始。 | `143b1bc5..b64048f4` |
