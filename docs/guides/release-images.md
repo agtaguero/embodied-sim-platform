@@ -51,7 +51,9 @@ RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把�
 
 ### 一起发布辅助服务
 
-站点发布配置的 `releaseWorkloads` 登记每个随主发布切换的辅助容器。每项给出所用 `consumers` 集群的零基索引 `cluster`、`namespace`、`kind`、`name`、`group`、`container` 和目录中的 `role`。支持 Deployment 和 StatefulSet 的普通及初始化容器。同一角色可以同时服务主应用和多个辅助容器。
+站点发布配置的 `releaseWorkloads` 登记每个随主发布切换的辅助容器。每项给出所用 `consumers` 集群的零基索引 `cluster`、`namespace`、`kind`、`name`、`group`、`container` 和目录中的 `role`。支持 Deployment 和 StatefulSet 的普通及初始化容器。同一角色可以同时服务主应用和多个辅助容器。 对实际停用的零副本服务登记 `suspended: true`。更新和回退都核对副本数和所属 Pod。
+
+宿主独立服务可在同一份 `releaseWorkloads` 中登记 `kind: ComposeService`，提供 `project`、`service`、固定容器名 `name`、角色 `role`、Compose 文件绝对路径 `file` 和其字节摘要 `fileSha256`。每份定义管理一个服务，`image` 从 `SIM_PLATFORM_RELEASE_IMAGE` 读取。同目录的 `.env` 只存这一条完整的摘要地址，供宿主重建时使用。发布器按宿主只读地址启动服务，核对 Compose 所有权、配置摘要、健康状态和 Docker 镜像 ID 后更新该恢复文件。回退同步恢复容器与文件。可用 `waitSeconds` 指定服务就绪时限，默认 600 秒。
 
 登记容器从节点预装镜像迁到正式库时，发布器会在同一次 Pod 模板更新中把 `Never` 改为 `IfNotPresent`。节点上已有相同摘要时直接启动，缺少摘要时从正式库拉取。`Always` 策略继续生效。发布记录保存实际镜像和拉取策略，回退到历史预装镜像时可恢复原策略。
 

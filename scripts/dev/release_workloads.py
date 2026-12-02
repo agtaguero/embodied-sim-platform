@@ -6,8 +6,10 @@ import re
 import subprocess
 
 if __package__:
+    from . import release_compose
     from . import release_inventory as inventory
 else:
+    import release_compose
     import release_inventory as inventory
 
 
@@ -18,14 +20,20 @@ def targets(site):
     """Keys are stable across container reordering and unique across registered clusters."""
     result = {}
     for target in site.get("releaseWorkloads", []):
-        index = target["cluster"]
-        kind, group = target["kind"], target["group"]
-        names = (target["namespace"], target["name"], target["container"], target["role"])
-        if (type(index) is not int or not 0 <= index < len(site["consumers"])
-                or kind not in {"Deployment", "StatefulSet"} or group not in {"containers", "initContainers"}
-                or any(not isinstance(name, str) or not _NAME.fullmatch(name) for name in names)):
-            raise ValueError("Invalid release workload target")
-        key = "/".join((str(index), names[0], kind, names[1], group, names[2]))
+        kind = target["kind"]
+        if kind == "ComposeService":
+            if any(not _NAME.fullmatch(target[name]) for name in ("role", "name")):
+                raise ValueError("Invalid Compose release role or container")
+            key = release_compose.validate(target)
+        else:
+            index, group = target["cluster"], target["group"]
+            names = (target["namespace"], target["name"], target["container"], target["role"])
+            if (type(index) is not int or not 0 <= index < len(site["consumers"])
+                    or kind not in {"Deployment", "StatefulSet"} or group not in {"containers", "initContainers"}
+                    or type(target.get("suspended", False)) is not bool
+                    or any(not isinstance(name, str) or not _NAME.fullmatch(name) for name in names)):
+                raise ValueError("Invalid release workload target")
+            key = "/".join((str(index), names[0], kind, names[1], group, names[2]))
         if key in result:
             raise ValueError(f"Duplicate release workload container: {key}")
         result[key] = target
@@ -53,7 +61,8 @@ def _groups(site, images):
     groups = {}
     for key in sorted(images):
         target = registered[key]
-        identity = (target["cluster"], target["namespace"], target["kind"], target["name"])
+        identity = (("docker", key) if target["kind"] == "ComposeService" else
+                    (target["cluster"], target["namespace"], target["kind"], target["name"]))
         groups.setdefault(identity, {})[key] = target
     return groups
 
@@ -62,6 +71,9 @@ def _read(site, identity, group):
     index, namespace, kind, name = identity
     kubectl = [*site["consumers"][index], "-n", namespace]
     document = json.loads(subprocess.check_output([*kubectl, "get", kind, name, "-o", "json"]))
+    enrolled = {target.get("suspended", False) for target in group.values()}
+    if enrolled != {document["spec"].get("replicas", 1) == 0}:
+        raise ValueError(f"Auxiliary workload active state differs from its enrollment: {name}")
     spec = document["spec"]["template"]["spec"]
     positions = {}
     for key, target in group.items():
@@ -76,6 +88,14 @@ def _read(site, identity, group):
             raise ValueError(f"Unknown image pull policy for release container: {key}")
         positions[key] = (f"/spec/template/spec/{field}/{i}", row["image"], policy)
     return kubectl, document["metadata"], positions
+
+
+def _observed(site, identity, group):
+    if identity[0] == "docker":
+        key, target = next(iter(group.items()))
+        return {key: {"image": release_compose.current(site, target)[0]}}
+    _, _, positions = _read(site, identity, group)
+    return {key: {"image": image, "pullPolicy": policy} for key, (_, image, policy) in positions.items()}
 
 
 def snapshot(site, directory, revision, expected, new):
@@ -93,8 +113,8 @@ def snapshot(site, directory, revision, expected, new):
     missing = {key for key in new if key not in before or isinstance(before[key], str)}
     changed = False
     for identity, group in _groups(site, dict.fromkeys(missing)).items():
-        _, _, positions = _read(site, identity, group)
-        for key, (_, image, policy) in positions.items():
+        for key, row in _observed(site, identity, group).items():
+            image = row["image"]
             if key in before and image != before[key]:
                 # Older releases stored just the image. During an interrupted roll the old
                 # template may already be gone, so its pull policy cannot be reconstructed.
@@ -105,7 +125,7 @@ def snapshot(site, directory, revision, expected, new):
                 raise ValueError(f"Auxiliary rollback requires the actual previous immutable image: {key}")
             if key in expected and image != expected[key]:
                 raise ValueError(f"Auxiliary workload differs from the accepted release: {key}")
-            before[key] = {"image": image, "pullPolicy": policy}
+            before[key] = row
             changed = True
     if changed:
         inventory.write(path, before)
@@ -117,6 +137,10 @@ def apply(site, before, after, *, policies=None):
     if before.keys() != after.keys():
         raise ValueError("The transition must protect a prior image for every auxiliary container")
     for identity, group in _groups(site, after).items():
+        if identity[0] == "docker":
+            key, target = next(iter(group.items()))
+            release_compose.apply(site, target, before[key], after[key])
+            continue
         kubectl, meta, positions = _read(site, identity, group)
         patch = [{"op": "test", "path": "/metadata/uid", "value": meta["uid"]},
                  {"op": "test", "path": "/metadata/resourceVersion", "value": meta["resourceVersion"]}]
@@ -149,7 +173,7 @@ def restore(site, directory, revision, before, after):
     if not after:
         return
     record = inventory.read(Path(directory) / ("workloads-" + revision + ".json"))
-    policies = {key: record[key]["pullPolicy"] for key in after if not isinstance(record[key], str)}
+    policies = {key: record[key]["pullPolicy"] for key in after if isinstance(record[key], dict) and "pullPolicy" in record[key]}
     apply(site, before, after, policies=policies)
 
 
@@ -157,9 +181,9 @@ def confirmed(site, directory, revision, images):
     """Persist observed template fields alongside the accepted release, including after rollback."""
     rows = {}
     for identity, group in _groups(site, images).items():
-        _, _, positions = _read(site, identity, group)
-        for key, (_, image, policy) in positions.items():
-            if image != images[key] or (image.startswith(site["formal"]["pull"] + "/sim-platform/") and policy == "Never"):
+        for key, row in _observed(site, identity, group).items():
+            image = row["image"]
+            if image != images[key] or (image.startswith(site["formal"]["pull"] + "/sim-platform/") and row.get("pullPolicy") == "Never"):
                 raise ValueError(f"Auxiliary workload cannot pull its accepted image: {key}")
-            rows[key] = {"image": image, "pullPolicy": policy}
+            rows[key] = row
     inventory.write(Path(directory) / ("workloads-" + revision + ".json"), rows)

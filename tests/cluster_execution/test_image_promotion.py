@@ -500,3 +500,76 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
     monkeypatch.setattr(subprocess, "run", rollback)
     flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
     assert inv.read(tmp_path / "releases.json") == {"current": {**one["current"], "revision": "r5"}, "rollback": recovered["current"]}
+
+
+def test_compose_service_snapshots_and_restores_the_host_recovery_image(tmp_path, monkeypatch):
+    from scripts.dev import release_compose, release_workloads
+
+    file = tmp_path / "compose.yaml"
+    file.write_text("single registered service")
+    env = tmp_path / ".env"
+    old = "old.example/relay@" + digest(b"previous")
+    new = "kube.example/sim-platform/web@" + digest(b"current")
+    local = new.replace("kube.example", "localhost:15450")
+    env.write_text("SIM_PLATFORM_RELEASE_IMAGE=" + old + "\n")
+    target = dict(kind="ComposeService", role="web", service="relay", project="owners",
+                  name="owners-relay", file=str(file), fileSha256=digest(file.read_bytes())[7:])
+    site = {"consumers": [], "formal": {"pull": "kube.example", "dockerPull": "localhost:15450"},
+            "releaseWorkloads": [target]}
+    actual = {"image": old, "ready": True}
+    transitions = []
+
+    def compose(settings, image, args):
+        assert settings == target
+        if args[:2] == ["config", "--hash"]:
+            return "relay " + digest(image.encode())[7:]
+        if args[0] == "config":
+            return json.dumps({"services": {"relay": {"image": image, "container_name": "owners-relay"}}})
+        assert args[:2] == ["up", "--detach"] and "--wait" in args
+        actual.update(image=image, ready=True)
+        transitions.append(image)
+        return ""
+
+    def container(_):
+        return dict(id="container-id", image_id=digest(actual["image"].encode()), **actual,
+                    recipe=digest(actual["image"].encode())[7:])
+
+    monkeypatch.setattr(release_compose, "_compose", compose)
+    monkeypatch.setattr(release_compose, "_container", container)
+    monkeypatch.setattr(release_compose.subprocess, "check_output", lambda args, **kw: digest(args[-1].encode()))
+    key, = release_workloads.targets(site)
+    after = {key: new}
+    before = release_workloads.snapshot(site, tmp_path, "r3", {}, after)
+    assert before == {key: old}
+    release_workloads.apply(site, before, after)
+    release_workloads.confirmed(site, tmp_path, "r4", after)
+    assert env.read_text().split("=")[1].strip() == local
+    assert release_workloads.previous(tmp_path, "r4", after) == after
+    release_workloads.apply(site, before, after)
+    release_workloads.restore(site, tmp_path, "r3", after, before)
+    assert env.read_text().split("=")[1].strip() == old
+    assert transitions == [local, old]
+    actual["image"] = "elsewhere/owner@" + digest(b"unrelated")
+    with pytest.raises(ValueError, match="Concurrent"):
+        release_workloads.apply(site, before, after)
+    file.write_text("changed network")
+    with pytest.raises(ValueError, match="definition changed"):
+        release_compose.current(site, target)
+
+
+def test_preparing_a_suspended_container_checks_actual_desired_replicas(monkeypatch):
+    from scripts.dev import release_workloads
+
+    target = dict(cluster=0, namespace="closed", kind="Deployment", name="login", group="containers",
+                  container="gateway", role="control", suspended=True)
+    site = dict(consumers=[["kubectl"]], releaseWorkloads=[target])
+    key, = release_workloads.targets(site)
+    spec = dict(replicas=0, template={"spec": {"containers": [
+        {"name": "gateway", "image": "original@" + digest(b"original"), "imagePullPolicy": "Never"}]}})
+    monkeypatch.setattr(release_workloads.subprocess, "check_output",
+                        lambda *_: json.dumps({"metadata": {"uid": "old"}, "spec": spec}).encode())
+    group = {key: target}
+    assert release_workloads._read(site, (0, "closed", "Deployment", "login"), group)[2][key][2] == "Never"
+    spec["replicas"] = 1
+    with pytest.raises(ValueError, match="active state"):
+        release_workloads._read(site, (0, "closed", "Deployment", "login"), group)

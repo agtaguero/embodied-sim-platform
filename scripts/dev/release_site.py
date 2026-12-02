@@ -7,9 +7,10 @@ import subprocess
 
 if __package__:
     from .release_registry import split_ref
-    from . import release_helm, release_workloads
+    from . import release_compose, release_helm, release_workloads
 else:
     from release_registry import split_ref
+    import release_compose
     import release_workloads
     import release_helm
 
@@ -269,9 +270,12 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
         role = target["role"]
         repo = "sim-platform/" + role
         ids = runtime_ids(registry, repo, registry.closure(repo, roles[role]))
+        if target["kind"] == "ComposeService":
+            observed[key] = [release_compose.current(site, target, expected=ref, ids=ids)[1]]
+            continue
         client = [*site["consumers"][target["cluster"]], "-n", target["namespace"]]
         observed[key] = deployed_workload(client, target["kind"], target["name"], ref, ids,
-                                          container=target["container"], group=target["group"])
+                                          container=target["container"], group=target["group"], suspended=target.get("suspended", False))
     models = verify_models(site, values)
     auxiliary_observed = auxiliary_readback(site, registry, auxiliary)
     status()
