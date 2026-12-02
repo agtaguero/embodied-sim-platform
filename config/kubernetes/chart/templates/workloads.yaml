@@ -1,3 +1,4 @@
+{{- include "sim.checkReleaseBindings" . -}}
 {{- range $role := list "api" "orchestrator" "web" }}
 {{- $web := eq $role "web" }}
 {{- $api := eq $role "api" }}

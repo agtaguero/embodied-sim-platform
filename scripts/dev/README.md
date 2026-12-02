@@ -6,7 +6,7 @@
 - `check_doc_links.py`、`index_validation.py`：可分别运行的只读文档检查。
 - `isolate_runtime_environments.py`、`compact_uv_cache.py`：当前安装链路使用的环境隔离和缓存去重。
 - `audit_data_retention.py`、`prune_validation_files.py`：检查数据依赖，按明确清单清理验证产物。
-- `manage_release_images.py` 按角色列出镜像、Dockerfile、现役和回退版本，并在发布时退役历史构建。构建与引用收集命令见[镜像发布与退役](../../docs/guides/release-images.md)。
+- `manage_release_images.py` 从独立候选库验收入库、按原始摘要晋级，线上读回成功后轮换现役和回退版本。构建与引用收集命令见[镜像发布与退役](../../docs/guides/release-images.md)。
 - `run_generation_campaign.py`：提交数据生产计划。
 
 前两个脚本执行即开始生成，不支持无副作用的 `--help` 检查。

@@ -8,7 +8,7 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True)
 
 
-def sync_host(state, authority, completed, holds, apply, catalog, release_tag, registry, *, promoted=False):
+def sync_host(state, authority, completed, holds, apply, catalog, release_tag, registry, *, promoted=False, previous_authority=None):
     images = [json.loads(line) for line in docker("image", "ls", "-a", "--digests", "--no-trunc",
                                                   "--format", "{{json .}}").splitlines()]
     prefix = authority + "/sim-platform/"
@@ -78,3 +78,25 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
             if docker("image", "inspect", "--format", "{{.Id}}", tag).strip() != ident:
                 raise ValueError(f"Image changed before removal: {tag}")
             docker("image", "rm", "--no-prune", tag)
+
+    if previous_authority and previous_authority != authority:
+        selected = set()
+        if container_ids:
+            selected.update(docker("container", "inspect", "--format", "{{.Config.Image}}", *container_ids).splitlines())
+        for new, digest in current.items():
+            old = previous_authority + "/" + new.removeprefix(authority + "/")
+            row = local.get(old)
+            if not row or old in selected or row["ID"] in holds or digest in holds:
+                continue
+            if to_add.get(new, local.get(new, {}).get("ID")) != row["ID"]:
+                continue
+            print("replace-local-alias", old, new)
+            if apply:
+                repo_tag = new.removeprefix(authority + "/")
+                repo, tag = repo_tag.rsplit(":", 1)
+                if not registry or registry.manifest(repo, tag)[0] != digest:
+                    raise ValueError(f"Formal tag not readable: {new}")
+                for name in (old, new):
+                    if docker("image", "inspect", "--format", "{{.Id}}", name).strip() != row["ID"]:
+                        raise ValueError(f"Local tag changed during migration: {name}")
+                docker("image", "rm", "--no-prune", old)

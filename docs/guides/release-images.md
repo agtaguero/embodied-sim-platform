@@ -1,59 +1,56 @@
-# 单机镜像发布与退役
+# 镜像构建、发布与回退
 
-[部署清单](../design/scheduling-deployment-audit.md#镜像清单)定义 27 个职责。[构建目录](../../config/kubernetes/images/catalog.json)将 24 个项目角色逐一指向仓库内的 Dockerfile、目标阶段和已有依赖清单，另外 3 个角色使用上游发行镜像。评测的普通版、预热版、组合运行时等仍有真实调用方时，在同一职责下登记各自的用途。
+[职责目录](../../config/kubernetes/images/catalog.json)登记 27 个角色。24 个项目角色对应 Git 中的 Dockerfile 和目标阶段，PostgreSQL、SeaweedFS 和 OAuth2 Proxy 对应厂商版本与固定 manifest 摘要。正式库按角色建仓，角色实际发布时才出现。每个新角色使用一个通过验收的摘要。已上线的历史变体可以在原消费者继续运行；合并普通、预热或组合运行时，需要逐个验证对应的执行方式。
 
-## 查当前版本
+## 工作站地址
+
+| 用途 | 镜像拉取地址 | 写端与访问范围 |
+| --- | --- | --- |
+| 正式发布和上一套可回退版本 | `registry.sim-platform.internal:15449/sim-platform/<角色>` | `127.0.0.1:15448`，发布账号 |
+| 候选构建及上线前验收 | `registry.sim-platform.internal:15447/sim-platform-build/<角色>` | `127.0.0.1:15446`，构建账号 |
+| 过渡期的原有消费者 | `registry.sim-platform.internal:15445/workstation/…` | 原本机端口 `15444` 只读 |
+| 历史恢复点 | data1 备份盘的 `sim-platform-backups/oci-archive` | 离线索引、镜像字节及独立恢复工具位于同一备份盘 |
+
+正式库和候选库有独立的 Distribution 存储目录、凭据和 TLS 读端。正式标签形如 `sim-platform/web:r35`，修订号记录该内容首次验收的版本。部署固定完整的 `repository@sha256:…`。节点按需要拉取缺失内容，然后由本机 containerd 启动容器；工作站 Docker 的镜像列表和节点缓存分别管理。回退清单保存上一套完整组合，两套共用的内容只保留一份。
 
 ```bash
 state=config/kubernetes/images/workstation-release.json
-python3 scripts/dev/manage_release_images.py catalog
-python3 scripts/dev/manage_release_images.py show "$state"
-# 工作站已驻留的正式镜像
-docker image ls --filter 'reference=127.0.0.1:15444/sim-platform/*'
+release=scripts/dev/manage_release_images.py
+site=/mnt/data2/sim-platform/site/conf/image-release.json
+python3 "$release" catalog
+python3 "$release" show "$state"
 ```
 
-每行给出当前或回退、正式修订号、镜像名与标签、完整摘要和构建目标。已知使用应用发布层的镜像单列其 Dockerfile，其余列出对应职责的构建配方。[工作站登记](../../config/kubernetes/images/workstation-release.json)来自正式 Web、控制面、按需作业和输入准备配置。独立部署的数据库、对象存储和登录代理版本随各自服务登记。某个目标角色尚无正式构建时，仍可在 `catalog` 查看配方。
+## 发布一个新构建
 
-私库使用 `sim-platform/<职责>:r<首次登记的修订>[-<用途>]`。例如 `sim-platform/web:r35` 和 `sim-platform/bench-robotwin:r35-parallel-warm`。相同摘要在后续修订继续使用时沿用原标签。新标签固定指向其首次发布的完整 manifest 摘要。Kubernetes 执行配置继续以 `仓库/职责@sha256:完整摘要` 固定身份。已有模型资格或恢复点绑定了原仓库路径时，原路径在该绑定退役前继续可读。
-
-## 构建来源
-
-标准、原生和 Web 构建使用[能力镜像构建器](kubernetes-execution.md#固定能力镜像与-profile-v2)。本机构建标签如 `sim-platform-build/worker-data:build-20261201-g0123456789ab-abcdef012345`，日期来自源码提交，末段标识构建输入。缓存验证使用 `check-<名称>-...`。回执包含角色、Dockerfile、目标阶段、源提交、基础镜像以及产物摘要。构建独立导出镜像时给 `cpu-data` 指定 `--role worker-lerobot-export`。
-
-需要在集群验收候选时，给回执中的本地标签加上私库地址并推送，使用相同的 `sim-platform-build/<角色>` 路径。验收输入登记该私库路径和实际推送摘要。正式标签可读后，`promote` 同时回收私库和本机上已无消费者的候选。仍在验证的其他候选按各自验收结果收尾。
-
-原生策略和仿真器共用 Dockerfile 时用 `--target` 选择目录列出的阶段。RoboCasa、RoboTwin、RoboDojo、Simpler 和 ManiSkill 的材料布局来自相应单机验收使用的构建上下文。OFT 和 GR00T 使用各自锁定的解释器、环境和来源代码。构建者将验明的运行材料按 Dockerfile 的 `COPY` 路径放到独立上下文，`app/` 只放该版本的应用文件。传给 `BASE_IMAGE`、`GRAPHICS_IMAGE`、`POLICY_IMAGE` 或 `LOCKED_NATIVE_IMAGE` 的基础镜像按完整摘要固定。回放和数据作业可从同一构建目标分别发布。外部策略的供应方运行时及模型适配根据实际协议单独验证。
-
-对已验证的运行时更新应用文件，使用同一个受 Git 管理的[发布层 Dockerfile](../../config/kubernetes/images/Dockerfile.release)。上下文的 `layer/` 放已核对的应用文件或已构建的 Web 资产，目标 `application` 复制到 `/app/`，目标 `web` 复制到 `/usr/share/nginx/html/`。
+1. 使用[项目构建器](kubernetes-execution.md#固定能力镜像与-profile-v2)或[应用发布层](../../config/kubernetes/images/Dockerfile.release)从指定 Git 提交构建，保存 JSON 回执。缓存检查也进入候选流程。上游镜像的回执包含 `role`、目录中的完整 `upstream` 引用（含 `@sha256`）及同一 `manifest_digest`，使用 Skopeo 保留原始多架构索引。
+2. 执行 `stage` 并使用输出的候选拉取地址运行该角色的真实验收。验收 Job 在站点指定的隔离命名空间运行，标签 `sim-platform.io/qualification-role` 指定角色。只有验收者可以在该命名空间创建 Job。GPU 或模型相关路径沿用已有原生前向、输入读回与资格流程。用 `qualify` 关联受控 Job、成功 Pod、容器退出状态和实际 imageID。
+3. 准备本次完整的 `plan.json`，字段 `revision` 是下一个 Helm 修订号，`images` 将每个启用角色映射到完整 manifest 摘要。站点 `values.json` 为准备部署的完整 Helm 值。新增或更换的构建使用正式名称，继承的旧路径必须匹配原执行位置和原摘要。发布器会从线上模型登记库检查冻结的 profile 与镜像身份。仍被 READY 或 VALIDATING 模型引用的配置需要保留，替换模型须在新的执行配置下完成原生资格验收。
+4. `promote` 从候选库传输原始 manifest、索引子项、配置和镜像层，随后执行 Helm 原子更新。它核对实际修订号、就绪副本及其 imageID、挂载的集群配置、输入准备和成对 worker 引用，再将原现役清单移入唯一回退槽。每个绑定都进入 Helm 校验。失败保留原有正式清单和待处理的发布记录，用相同计划恢复。
+5. 成功后根据站点登记的全部集群重新收集在用引用，回收两份清单之外的正式镜像。候选完成发布后可清理；显式放弃的构建用 `discard`。工作站对尚未完成的候选设七天保留期，`sweep` 在发布或日常维护时按实际暂存时间回收。在用或在途摘要优先保留。额外离线运行所需的确切引用通过 `--in-use` 传入。将经过读回的 `stateDirectory/releases.json` 同步到 Git 中的工作站清单。
 
 ```bash
-python3 scripts/dev/build_release_layer.py bench-robotwin --commit HEAD \
-  --base "$VERIFIED_RUNTIME_REF" --context "$RELEASE_CONTEXT" --receipt "$BUILD_RECEIPT"
+python3 "$release" stage --site "$site" "$BUILD_RECEIPT"
+python3 "$release" qualify --site "$site" "$BUILD_RECEIPT" --job "$ACCEPTANCE_JOB"
+python3 "$release" promote --site "$site" plan.json --from "$CURRENT_REVISION" --values values.json
+python3 "$release" rollback --site "$site" --from "$CURRENT_REVISION"
+python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 ```
+
+分步部署可先用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。站点配置只存端点、凭据文件路径、消费者集群、命名空间和发布名称，凭据由对应账号私下持有；集群节点只使用读账号。宿主标签另可用 `host` 核对。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
 
 RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把官方安装目录中的 `runtime-assets.json` 和 `background_texture.zip.revision` 原样放入 `layer/`。此目标只复制两个文件，保留镜像内 Git 源码目录的所有者。使用原生解释器、正式只读素材挂载验收镜像时，给 `scripts/validation/verify_evaluation_scene_coverage.py` 同时传入布局、解包目录和 `--robotwin-simulator` 指定的仿真器源码目录。检查会逐项运行固定协议的原生身份预检。
 
-构建配方和版本登记可以追溯到 Git。上架新构建时，沿用对应作业的身份、资格和数据读回验收。
+## 备份和恢复旧镜像
 
-## 发布与清理
-
-1. 新版通过验收后，准备 JSON 文件，字段 `revision` 是已验 Helm 修订，`images` 是该版本完整的 `职责[/用途]` 到 `私库内仓库路径@sha256:摘要` 映射。需要记录具体发行层时，映射值使用包含 `source` 和 `recipe` 的对象，后者取构建回执的 Dockerfile 路径及 `#目标`。
-2. 用 `collect_image_references.py` 核对共享该私库的各集群。它读取非终态 Pod/Job、已配置服务、定时作业和它们挂载的运行配置。用 `--also` 纳入仍要读回的独立恢复点、在途任务或复现输入。引用文件只保存私库相对仓库路径及完整摘要。回退槽只保留一个正式版本。这些独立消费者的保留理由随各自任务结束解除。
-3. 验收发布统一运行 `promote`。它先在私库核对两版的 manifest、索引子项和层，成功后原子地登记现役和唯一回退版，随即退役两个槽以外、已无消费者或其他标签引用的镜像。某一步中断时用同一验收输入重跑。写操作使用单机锁，共享私库使用一个发布写端。
-4. 同一次发布给宿主已有的现役镜像加上职责标签，删除过期的受管标签及已发布的本地候选。回退版本从私库按摘要拉取。为额外的离线引用提供 `--local-in-use`。完成或放弃的其他构建用 `--completed-build` 指定回执，可重复传入。主机容器、上游基础镜像和构建缓存按实际用途管理。
+对需要长期恢复的备份，在停写或存储快照上使用归档工具。它将镜像层复制到独立磁盘，逐个验证 SHA-256 后生成不可覆盖的索引。恢复过程依据原仓库名、标签、digest、索引子项与镜像层重建可独立运行的 Distribution 数据目录。
 
 ```bash
-python3 scripts/dev/collect_image_references.py --registry "$REGISTRY_WRITER_URL" \
-  --authority "$REGISTRY_PULL_HOST" --authority "$REGISTRY_PUSH_HOST" \
-  --kubeconfig "$KUBECONFIG" --also "$RECOVERY_REFS" > "$IN_USE_REFS"
-python3 scripts/dev/manage_release_images.py promote "$state" "$ACCEPTED_JSON" \
-  --from "$CURRENT_REVISION" --registry "$REGISTRY_WRITER_URL" --authority "$REGISTRY_PUSH_HOST" \
-  --in-use "$IN_USE_REFS" --legacy-inventory "$LEGACY_INVENTORY" --completed-build "$BUILD_RECEIPT" --apply
+python3 scripts/dev/archive_release_images.py capture --source "$FROZEN_STORE" --archive "$BACKUP_POOL" --index "$POINT_INDEX"
+python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" --index "$POINT_INDEX" --target "$NEW_STORE" --ref "$ORIGINAL_REPO_DIGEST"
 ```
 
-首次登记用 `--from none`，后续传入替换前的正式版本。省略 `--apply` 可预览。工作站旧仓库在已盘点的 `LEGACY_INVENTORY` 中逐项记录原路径、摘要及已有标签。将当前消费者、可恢复备份和构建材料的引用合并到 `IN_USE_REFS`。消费者退役后重新收集引用并运行 `sync` 就可回收。新部署可省略 `--legacy-inventory`。单独收尾本地候选使用 `host --completed-build`。发布后的登记按工程约定提交到 Git。
-
-已有私库产物可跨仓库挂载镜像层并原样复制 manifest。写端需要允许 manifest 删除。要释放无引用层的磁盘空间，先停止所有上传，在只读窗口运行 Distribution 自带的垃圾回收并复核现役和回退摘要。[Distribution HTTP API](https://distribution.github.io/distribution/spec/api/) · [垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
+在隔离恢复环境用只读 Registry 打开 `NEW_STORE`，将恢复节点中原私库名称的 mirror 指向该端点。原模型身份、数据库和已保存计划保持可读。只有完成独立恢复读回、确认所有在线和离线消费者都有替代来源的旧仓库才可退役。部署主机的下层空间回收另在停止上传、验证备份后执行。[Distribution 垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
 
 ## 工作站首次退役记录（2026-12-02）
 
@@ -72,4 +69,4 @@ python3 scripts/dev/manage_release_images.py promote "$state" "$ACCEPTED_JSON" \
 
 BuildKit 解析了 12 份 Dockerfile 和 19 个具名目标，并在实际的控制面和 Web 基础镜像上构建发行层、读回容器内文件、按回执清理测试标签。独立私库连续发布三个测试版本后，私库只剩第二、三版，宿主只剩第三版，候选标签清空。三个版本各自再次执行时均无待处理动作。其余原生环境沿用既有验收摘要。
 
-本机逐项清单保存在 `.local-data/maintenance/image-retirement-20261202/`。其中 `legacy-inventory.json` 可作为后续发布的 `--legacy-inventory`，`retention-reasons.json` 记录首次核对的各项保留原因。每次执行清理都应采用当时的引用清单。
+本机逐项清单保存在 `.local-data/maintenance/image-retirement-20261202/`。其中 `legacy-inventory.json` 和 `retention-reasons.json` 保存当时的仓库清单和逐项保留原因。

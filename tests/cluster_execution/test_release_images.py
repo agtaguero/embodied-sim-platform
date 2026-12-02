@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from scripts.dev import build_capability_image as build
-from scripts.dev import manage_release_images as release
+from scripts.dev import release_inventory as release
 
 
 CAT = release.read(release.CATALOG)

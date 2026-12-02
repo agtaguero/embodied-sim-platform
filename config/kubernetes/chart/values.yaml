@@ -1,3 +1,5 @@
+# The release publisher supplies one verified pin per image consumer.
+releaseImageBindings: {}
 images:
   control: ""
   web: ""

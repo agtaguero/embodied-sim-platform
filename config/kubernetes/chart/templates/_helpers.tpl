@@ -35,3 +35,30 @@ namespaceSelector:
 podSelector:
   matchLabels: {app.kubernetes.io/instance: {{ .root.Release.Name }}, app.kubernetes.io/component: {{ .role }}}
 {{- end -}}
+
+{{- define "sim.checkReleaseBindings" -}}
+{{- with .Values.releaseImageBindings -}}
+{{- $expected := . -}}
+{{- $actual := dict -}}
+{{- range $role, $ref := $.Values.images -}}
+{{- $_ := set $actual (printf "images/%s" $role) $ref -}}
+{{- end -}}
+{{- range $id, $ref := $.Values.clusterConfiguration.input_staging_images -}}
+{{- $_ := set $actual (printf "staging/%s" $id) $ref -}}
+{{- end -}}
+{{- range $.Values.clusterConfiguration.profiles -}}
+{{- $prefix := printf "profile/%s" .id -}}
+{{- $_ := set $actual $prefix .image -}}
+{{- if kindIs "map" .topology -}}
+{{- range $field, $ref := .topology -}}
+{{- if hasSuffix "_image" $field -}}
+{{- $_ := set $actual (printf "%s/%s" $prefix $field) $ref -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if not (deepEqual $actual $expected) -}}
+{{- fail "The control, worker, paired or input-staging image differs from the verified release bindings" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

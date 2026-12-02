@@ -1,0 +1,188 @@
+"""Exercise candidate/production separation, exact copies, cutover and independent recovery."""
+
+import hashlib
+import json
+import os
+import shutil
+import socket
+import subprocess
+import time
+from urllib.parse import urlsplit
+
+import pytest
+
+from scripts.dev import archive_release_images as archive
+from scripts.dev import image_promotion as flow
+from scripts.dev import release_inventory as inv
+from scripts.dev.release_registry import INDEX, MANIFEST, Registry
+
+
+def digest(raw):
+    return "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+def test_complete_plan_rejects_unqualified_builds_new_variants_and_incomplete_roles():
+    sha, new = digest(b"one"), digest(b"two")
+    catalog = {"control": {}, "web": {}, "worker": {}}
+    images = {k: "workstation/old@" + sha for k in ("control", "web", "worker", "worker/warm")}
+    state = inv.advance(None, {"revision": "r2", "images": images}, "none", catalog)
+    def proof(key, actual):
+        assert (key, actual) == ("worker", new)
+        return {"digest": actual, "role": key, "podUID": "worker-pod", "recipe": None}
+    plan = {"revision": "r3", "images": {"control": sha, "web": sha, "worker": new}}
+    result = flow.proposed(state, plan, "r2", catalog, proof)
+    assert result["rollback"] == state["current"]
+    assert result["current"]["images"]["worker"]["source"] == "sim-platform-build/worker@" + new
+    for images in ({"control": sha}, {**plan["images"], "worker/warm": new}):
+        with pytest.raises(ValueError):
+            flow.proposed(state, dict(plan, images=images), "r2", catalog, proof)
+    with pytest.raises(ValueError, match="Missing qualified"):
+        flow.proposed(state, plan, "r2", catalog, lambda key, sha: dict(role=key, digest=sha))
+
+
+def test_only_the_original_consumer_can_keep_an_enrolled_legacy_ref():
+    sha = digest(b"x")
+    roles = ["control", "web", "worker"]
+    state = inv.advance(None, {"revision": "r1", "images": {k: "old/" + k + "@" + sha for k in roles}},
+                        "none", dict.fromkeys(roles, {}))
+    site = {"formal": {"pull": "formal:443"}}
+    refs = {k: flow.pin("formal:443", k, sha) for k in roles}
+    profile = {"id": "gpu", "image": "legacy/old/worker@" + sha,
+               "topology": {"policy_image": refs["worker"]}}
+    values = {"images": {k: refs[k] for k in ("control", "web")}, "clusterConfiguration": {
+        "profiles": [profile], "input_staging_images": {"gpu": refs["worker"]}}}
+    allow = {"profile/gpu": {"key": "worker", "legacy": profile["image"], "canonical": refs["worker"]}}
+    assert flow.check_values(site, state, values, allow) == allow
+    profile["id"] = "new"
+    with pytest.raises(ValueError, match="profile/new"):
+        flow.check_values(site, state, values, allow)
+    profile["image"] = refs["worker"]
+    assert flow.check_values(site, state, values, allow) == {}
+    profile["topology"] = "single"
+    assert flow.check_values(site, state, values, allow) == {}
+    values["clusterConfiguration"]["input_staging_images"]["gpu"] = "other.invalid/worker:latest"
+    with pytest.raises(ValueError, match="staging/gpu"):
+        flow.check_values(site, state, values, allow)
+
+
+def test_failed_online_confirmation_keeps_both_slots_and_pending_journal(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    sha = digest(b"layer")
+    cat = {"web": {}}
+    first = inv.advance(None, {"revision": "r1", "images": {"web": "old/web@" + sha}}, "none", cat)
+    second = inv.advance(first, {"revision": "r2", "images": {"web": "old/web@" + sha}}, "r1", cat)
+    proposed = inv.advance(second, {"revision": "r3", "images": {"web": "old/web@" + sha}}, "r2", cat)
+    site = {"stateDirectory": str(tmp_path), "candidate": {"url": "http://localhost:1", "pull": "candidate"},
+            "formal": {"url": "http://localhost:2", "pull": "formal"}}
+    inv.write(tmp_path / "releases.json", second)
+    inv.write(tmp_path / "pending.json", proposed)
+    def unavailable(*args, **kwargs):
+        raise ValueError("Pods not ready")
+    monkeypatch.setattr(flow, "live_readback", unavailable)
+    args = SimpleNamespace(command="confirm", revision="r3")
+    with pytest.raises(ValueError, match="not ready"):
+        flow.operate(args, cat, site)
+    assert inv.read(tmp_path / "releases.json") == second
+    assert inv.read(tmp_path / "pending.json") == proposed
+    monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: {"readyPods": {"web": ["uid"]}, "legacyBindings": {}})
+    flow.operate(args, cat, site)
+    assert inv.read(tmp_path / "releases.json") == proposed
+    assert not (tmp_path / "pending.json").exists()
+
+
+@pytest.fixture
+def server(tmp_path):
+    binary = os.environ.get("DISTRIBUTION_BIN") or shutil.which("docker-registry")
+    if not binary:
+        pytest.skip("Set DISTRIBUTION_BIN to exercise independent Distribution stores")
+    children = []
+    def start(store):
+        with socket.socket() as reserve:
+            reserve.bind(("127.0.0.1", 0))
+            port = reserve.getsockname()[1]
+        endpoint = f"127.0.0.1:{port}"
+        config = tmp_path / f"registry-{port}.json"
+        config.write_text(json.dumps({"version": "0.1", "http": {"addr": endpoint},
+                                     "storage": {"filesystem": {"rootdirectory": str(store)}, "delete": {"enabled": True}}}))
+        proc = subprocess.Popen([binary, "serve", str(config)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        children.append(proc)
+        registry = Registry("http://" + endpoint)
+        for _ in range(80):
+            try:
+                registry.request("GET", "/v2/")
+                return registry
+            except OSError:
+                if proc.poll() is not None:
+                    pytest.fail("Disposable registry exited")
+                time.sleep(.05)
+        pytest.fail("Registry did not start")
+    yield start
+    for proc in children:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def test_two_store_copy_and_restore_after_source_removal(tmp_path, server):
+    candidate, formal = server(tmp_path / "candidate"), server(tmp_path / "formal")
+    source, target = "sim-platform-build/web", "sim-platform/web"
+    config = b'{"architecture":"amd64","os":"linux"}'
+    _, headers, _ = candidate.request("POST", f"/v2/{source}/blobs/uploads/", b"")
+    where = urlsplit(headers["Location"])
+    candidate.request("PUT", where.path + "?" + where.query + "&digest=" + digest(config), config, "application/octet-stream")
+    raw = json.dumps({"schemaVersion": 2, "mediaType": MANIFEST[0], "layers": [], "config": {
+        "mediaType": "application/vnd.oci.image.config.v1+json", "digest": digest(config), "size": len(config)}}).encode()
+    candidate.request("PUT", f"/v2/{source}/manifests/{digest(raw)}", raw, MANIFEST[0])
+    index = json.dumps({"schemaVersion": 2, "mediaType": INDEX[0], "manifests": [
+        {"mediaType": MANIFEST[0], "digest": digest(raw), "size": len(raw)}]}).encode()
+    candidate.request("PUT", f"/v2/{source}/manifests/candidate", index, INDEX[0])
+    formal.copy(source, digest(index), target, "r3", origin=candidate)
+    formal.copy(source, digest(index), target, "r3", origin=candidate)
+    assert formal.tags(source) == set() and candidate.tags(target) == set()
+    assert formal.closure(target, "r3") == {digest(index), digest(raw)}
+    pool, inventory = tmp_path / "backup", tmp_path / "point.json"
+    receipt = archive.capture(tmp_path / "formal", pool, inventory)
+    assert receipt["blobs"] == 3
+    candidate.retire(source, digest(index))
+    formal.retire(target, digest(index))
+    recovery = tmp_path / "restored"
+    archive.restore(pool, inventory, recovery, [target + "@" + digest(index)])
+    restored = server(recovery)
+    assert restored.manifest(target, "r3")[2] == index
+    assert restored.request("GET", f"/v2/{target}/blobs/{digest(config)}")[2] == config
+    archive.blob_path(pool / "blobs", digest(config)).write_bytes(b"broken")
+    with pytest.raises(ValueError, match="Corrupt"):
+        archive.restore(pool, inventory, tmp_path / "broken")
+    assert not (tmp_path / "broken").exists()
+
+
+def test_models_bound_to_old_paths_require_a_qualified_replacement_profile():
+    from types import SimpleNamespace
+    from scripts.dev.check_release_model_bindings import check
+
+    def profile(sha, image):
+        return SimpleNamespace(sha256=sha, image=image, handlers=["service.model_qualification"])
+    old = profile("old-hash", "legacy/repo@" + digest(b"x"))
+    new = profile("new-hash", "formal/repo@" + digest(b"x"))
+    start = SimpleNamespace(profiles={"gpu": old}, routes={"evaluation": "gpu"})
+    end = SimpleNamespace(profiles={"gpu": new}, routes={"evaluation": "gpu"})
+    bound = [("saved-model", "READY", "gpu", old.sha256, old.image)]
+    with pytest.raises(ValueError, match="saved-model"):
+        check(start, end, bound)
+    end = SimpleNamespace(profiles={"gpu": old, "gpu-new": new}, routes={"evaluation": "gpu-new"})
+    with pytest.raises(ValueError, match="READY model"):
+        check(start, end, bound)
+    bound.append(("new-model", "READY", "gpu-new", new.sha256, new.image))
+    assert check(start, end, bound) == 1
+
+
+def test_upstream_import_requires_the_catalog_digest():
+    catalog = inv.read(inv.CATALOG)
+    role = "postgres"
+    recipe = catalog[role]
+    sha = recipe["digest"]
+    upstream = recipe["upstream"]
+    assert flow.check_receipt({"role": role, "manifest_digest": sha, "upstream": upstream + "@" + sha}, catalog) == (role, sha, None)
+    wrong = digest(b"another upstream release")
+    with pytest.raises(ValueError, match="Unregistered upstream"):
+        flow.check_receipt({"role": role, "manifest_digest": wrong, "upstream": upstream + "@" + wrong}, catalog)

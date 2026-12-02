@@ -1,11 +1,15 @@
-"""Copy and retire content-addressed manifests within one OCI Distribution registry."""
+"""Copy and retire content-addressed manifests between OCI Distribution registries."""
 
+import base64
 import hashlib
 import json
 import re
+import ssl
+import time
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urljoin, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
@@ -23,21 +27,49 @@ def split_ref(ref):
     return repo, digest
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
 class Registry:
-    def __init__(self, url):
+    def __init__(self, url, credentials=None, ca=None, upload_mibps=None):
         addr = urlsplit(url)
         if (addr.scheme not in {"http", "https"} or not addr.hostname or addr.username is not None
                 or addr.path not in {"", "/"} or addr.query or addr.fragment):
             raise ValueError("Expected the origin of the private registry writer")
         self.url = url.rstrip("/")
+        self.upload_limit = None if upload_mibps is None else float(upload_mibps) * 1024**2
+        if self.upload_limit is not None and self.upload_limit <= 0:
+            raise ValueError("Upload bandwidth must be positive")
 
-    def request(self, method, path, data=None, content_type=None, missing=False):
-        headers = {"Accept": ", ".join((*INDEX, *MANIFEST))}
+        self.headers = {"Accept": ", ".join((*INDEX, *MANIFEST))}
+        self.context = ssl.create_default_context(cafile=str(ca)) if ca else None
+        if credentials:
+            if addr.scheme == "http" and addr.hostname not in {"localhost", "127.0.0.1", "::1"}:
+                raise ValueError("Credentials require TLS or a loopback writer")
+            path = Path(credentials)
+            if path.stat().st_mode & 0o077:
+                raise ValueError("Registry credential file must be private")
+            auth = json.loads(path.read_bytes())
+            pair = (auth["username"] + ":" + auth["password"]).encode()
+            self.headers["Authorization"] = "Basic " + base64.b64encode(pair).decode()
+
+    def open(self, method, path, data=None, content_type=None, size=None):
+        headers = dict(self.headers)
         if content_type:
             headers["Content-Type"] = content_type
-        req = Request(self.url + path, data=data, headers=headers, method=method)
+        if size is not None:
+            headers["Content-Length"] = str(size)
+        request = Request(self.url + path, data=data, headers=headers, method=method)
+        # A credential belongs to this origin only. Our private filesystem backends
+        # serve blobs directly and never require redirects to object storage.
+        opener = build_opener(NoRedirect(), HTTPSHandler(context=self.context))
+        return opener.open(request, timeout=120)
+
+    def request(self, method, path, data=None, content_type=None, missing=False):
         try:
-            with urlopen(req, timeout=30) as response:
+            with self.open(method, path, data, content_type) as response:
                 return response.status, response.headers, response.read()
         except HTTPError as exc:
             if missing and exc.code == 404:
@@ -102,15 +134,40 @@ class Registry:
                     yield from self.retirement_order(repo, child["digest"])
             yield digest
 
-    def copy(self, source, digest, dest, tag):
-        identity, mime, raw = self.manifest(source, digest)
+    def upload_blob(self, origin, source, dest, blob):
+        sha, size = blob["digest"], blob["size"]
+        status, headers, _ = self.request("POST", f"/v2/{dest}/blobs/uploads/", b"")
+        where = urlsplit(urljoin(self.url, headers["Location"]))
+        endpoint = urlsplit(self.url)
+        if (status != 202 or (where.scheme, where.netloc) != (endpoint.scheme, endpoint.netloc)
+                or not where.path.startswith(f"/v2/{dest}/blobs/uploads/")):
+            raise ValueError("Invalid registry upload location")
+        path = where.path + "?" + (where.query + "&" if where.query else "") + urlencode({"digest": sha})
+        with origin.open("GET", f"/v2/{source}/blobs/{sha}") as stream:
+            if stream.headers.get("Docker-Content-Digest") != sha or int(stream.headers["Content-Length"]) != size:
+                raise ValueError(f"Source blob differs: {source}@{sha}")
+            # Distribution computes the submitted digest before committing the upload.
+            def blocks():
+                start, sent = time.monotonic(), 0
+                for block in iter(lambda: stream.read(256 * 1024), b""):
+                    sent += len(block)
+                    if self.upload_limit:
+                        time.sleep(max(0, sent / self.upload_limit - (time.monotonic() - start)))
+                    yield block
+            with self.open("PUT", path, blocks(), "application/octet-stream", size) as result:
+                if result.status != 201:
+                    raise ValueError(f"Registry rejected {dest}@{sha}")
+
+    def copy(self, source, digest, dest, tag, *, origin=None):
+        origin = origin or self
+        identity, mime, raw = origin.manifest(source, digest)
         old = self.manifest(dest, tag, missing=True)
         if old and old[0] != identity:
             raise ValueError(f"Immutable release tag changed: {dest}:{tag}")
         doc = json.loads(raw)
         if mime in INDEX:
             for child in doc["manifests"]:
-                self.copy(source, child["digest"], dest, child["digest"])
+                self.copy(source, child["digest"], dest, child["digest"], origin=origin)
         else:
             for blob in [doc["config"], *doc["layers"]]:
                 ident = blob["digest"]
@@ -119,10 +176,13 @@ class Registry:
                 link = f"/v2/{dest}/blobs/{ident}"
                 status, headers, _ = self.request("HEAD", link, missing=True)
                 if status == 404:
-                    query = urlencode({"from": source, "mount": ident})
-                    status, _, _ = self.request("POST", f"/v2/{dest}/blobs/uploads/?{query}", b"")
-                    if status != 201:
-                        raise ValueError(f"Registry could not mount {source}@{ident} in {dest}")
+                    if origin.url == self.url:
+                        query = urlencode({"from": source, "mount": ident})
+                        status, _, _ = self.request("POST", f"/v2/{dest}/blobs/uploads/?{query}", b"")
+                        if status != 201:
+                            raise ValueError(f"Registry could not mount {source}@{ident} in {dest}")
+                    else:
+                        self.upload_blob(origin, source, dest, blob)
                     _, headers, _ = self.request("HEAD", link)
                 if int(headers["Content-Length"]) != blob["size"] or headers.get("Docker-Content-Digest") != ident:
                     raise ValueError(f"Blob readback differs: {dest}@{ident}")

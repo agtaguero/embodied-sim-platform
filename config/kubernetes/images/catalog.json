@@ -23,7 +23,7 @@
   "worker-lerobot-export": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-data"},
   "worker-resource": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-resource"},
   "worker-mujoco": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "native", "materials": "config/runtime-specs/capture-mujoco/image-build.json"},
-  "postgres": {"upstream": "docker.io/library/postgres"},
-  "seaweedfs": {"upstream": "docker.io/chrislusf/seaweedfs"},
-  "oauth2-proxy": {"upstream": "quay.io/oauth2-proxy/oauth2-proxy"}
+  "postgres": {"upstream": "docker.io/library/postgres", "version": "16.16-bookworm", "digest": "sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37"},
+  "seaweedfs": {"upstream": "docker.io/chrislusf/seaweedfs", "version": "4.53", "digest": "sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0"},
+  "oauth2-proxy": {"upstream": "quay.io/oauth2-proxy/oauth2-proxy", "version": "v7.15.6", "digest": "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"}
 }

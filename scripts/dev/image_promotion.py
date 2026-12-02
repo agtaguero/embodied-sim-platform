@@ -1,0 +1,459 @@
+"""Candidate intake and two-phase promotion for a single deployment site."""
+
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+from urllib.parse import urlsplit
+
+if __package__:
+    from . import release_inventory as inventory
+    from .collect_image_references import collect
+    from .release_host import sync_host
+    from .release_registry import DIGEST, Registry, split_ref
+    from .release_site import (check_values, command_json, image_bindings, live_readback, observed_digest,
+                               pin, records, runtime_ids, verify_models)
+else:
+    import release_inventory as inventory
+    from collect_image_references import collect
+    from release_host import sync_host
+    from release_registry import DIGEST, Registry, split_ref
+    from release_site import (check_values, command_json, image_bindings, live_readback, observed_digest,
+                               pin, records, runtime_ids, verify_models)
+
+
+def client(settings):
+    return Registry(settings["url"], settings.get("credentials"), settings.get("ca"), settings.get("uploadMiBps"))
+
+
+def check_receipt(receipt, catalog):
+    role = receipt["role"]
+    recipe = catalog[role]
+    digest = receipt["manifest_digest"]
+    if not DIGEST.fullmatch(digest):
+        raise ValueError("Expected a manifest digest")
+    if "upstream" in recipe:
+        if digest != recipe.get("digest") or receipt.get("upstream") != recipe["upstream"] + "@" + digest:
+            raise ValueError(f"Unregistered upstream source for {role}")
+        return role, digest, None
+    commit, path, target = receipt["source_commit"], receipt["dockerfile"], receipt.get("target")
+    local_repo, sep, tag = receipt["local_tag"].partition(":")
+    if (receipt.get("schema") != "sim-platform-image-receipt.v1" or not re.fullmatch(r"[0-9a-f]{40}", commit)
+            or not sep or local_repo != "sim-platform-build/" + role
+            or not inventory.CANDIDATE_TAG.fullmatch(tag) or "-g" + commit[:12] + "-" not in tag
+            or not DIGEST.fullmatch(receipt["local_id"])):
+        raise ValueError("Invalid build receipt or local candidate identity")
+    allowed = {(recipe["dockerfile"], recipe.get("target")),
+               (inventory.LAYER, "web" if role == "web" else "application")}
+    if role == "bench-robotwin":
+        allowed.add((inventory.LAYER, "robotwin-installation"))
+    if (path, target) not in allowed:
+        raise ValueError(f"Unregistered Dockerfile or target for {role}")
+    definition = subprocess.check_output(["git", "-C", str(inventory.ROOT), "show", commit + ":" + path])
+    if (receipt["dockerfile_sha256"] != hashlib.sha256(definition).hexdigest()
+            or (target and not re.search(rb"^FROM .+ AS " + re.escape(target.encode()) + rb"\s*$", definition, re.I | re.M))):
+        raise ValueError("Receipt does not match its committed Dockerfile")
+    return role, digest, path + ("#" + target if target else "")
+
+
+def stage(site, receipt, catalog):
+    role, digest, recipe = check_receipt(receipt, catalog)
+    cfg = site["candidate"]
+    dest = client(cfg)
+    authority = urlsplit(dest.url).netloc
+    tag = receipt["local_tag"].partition(":")[2] if recipe else "upstream-" + digest[7:19]
+    repo = "sim-platform-build/" + role
+    old = dest.manifest(repo, tag, missing=True)
+    if old and old[0] != digest:
+        raise ValueError("This candidate tag already identifies another build")
+    if not old:
+        with tempfile.TemporaryDirectory() as tmp:
+            auth = dest.headers["Authorization"].removeprefix("Basic ")
+            config = Path(tmp) / "config.json"
+            config.write_text(json.dumps({"auths": {authority: {"auth": auth}}}))
+            config.chmod(0o600)
+            remote = f"{authority}/{repo}:{tag}"
+            if recipe:
+                local = receipt["local_tag"]
+                inspected = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", local], text=True)
+                if inspected.strip() != receipt["local_id"]:
+                    raise ValueError("Local tag no longer points to the recorded build")
+                resident = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", remote],
+                                          capture_output=True, text=True)
+                if resident.returncode == 0 and resident.stdout.strip() != receipt["local_id"]:
+                    raise ValueError(f"Local staging tag in use by another build: {remote}")
+                if resident.returncode:
+                    subprocess.run(["docker", "tag", local, remote], check=True)
+                try:
+                    subprocess.run(["docker", "--config", tmp, "push", remote], check=True)
+                finally:
+                    if resident.returncode:
+                        subprocess.run(["docker", "image", "rm", "--no-prune", remote], check=True)
+            else:
+                args = [site["skopeo"], "--policy", site["upstreamPolicy"], "copy", "--all", "--preserve-digests",
+                        "--dest-authfile", str(config)]
+                if urlsplit(dest.url).scheme == "http":
+                    args.append("--dest-tls-verify=false")
+                subprocess.run([*args, "docker://" + receipt["upstream"], "docker://" + remote], check=True)
+    if dest.manifest(repo, tag)[0] != digest:
+        raise ValueError("Staging changed the manifest digest")
+    return cfg["pull"] + "/" + repo + "@" + digest
+
+
+def qualify(site, receipt, catalog, job):
+    """Bind a completed Kubernetes acceptance Job to its actual candidate Pod image."""
+    role, digest, recipe = check_receipt(receipt, catalog)
+    cfg = site["candidate"]
+    ref = cfg["pull"] + "/sim-platform-build/" + role + "@" + digest
+    registry = client(cfg)
+    repo = "sim-platform-build/" + role
+    manifest_digests = registry.closure(repo, digest)
+    ids = runtime_ids(registry, repo, manifest_digests)
+    kubectl = [*site["kubectl"], "-n", site["qualificationNamespace"]]
+    actual = command_json([*kubectl, "get", "job", job, "-o", "json"])
+    uid = actual["metadata"]["uid"]
+    if (actual["metadata"].get("labels", {}).get("sim-platform.io/qualification-role") != role
+            or not any(c["type"] == "Complete" and c["status"] == "True" for c in actual["status"]["conditions"])):
+        raise ValueError("Candidate qualification Job has not completed for this role")
+    pods = command_json([*kubectl, "get", "pods", "-l", "job-name=" + job, "-o", "json"])["items"]
+    for pod in pods:
+        if (pod["status"].get("phase") != "Succeeded"
+                or not any(o["uid"] == uid and o.get("controller") for o in pod["metadata"].get("ownerReferences", []))):
+            continue
+        statuses = {c["name"]: c for c in pod["status"]["containerStatuses"]}
+        for container in pod["spec"]["containers"]:
+            result = statuses.get(container["name"], {})
+            if (container["image"] == ref and result.get("state", {}).get("terminated", {}).get("exitCode") == 0
+                    and observed_digest(result) in ids):
+                return {"role": role, "digest": digest, "recipe": recipe, "job": job, "jobUID": uid,
+                        "podUID": pod["metadata"]["uid"], "imageID": result["imageID"], "receipt": receipt}
+    raise ValueError("No successful acceptance Pod ran the supplied candidate digest")
+
+
+def proposed(state, plan, expected, catalog, evidence):
+    existing = records(state) if state else {}
+    images = plan["images"]
+    if {k.split("/")[0] for k in existing} - {k.split("/")[0] for k in images}:
+        raise ValueError("Release must cover every previously active role")
+    rows = {}
+    for key, digest in images.items():
+        role = key.partition("/")[0]
+        if role not in catalog or not DIGEST.fullmatch(digest):
+            raise ValueError(f"Unknown role or invalid digest for {key}")
+        prior = (state or {}).get("current", {}).get("images", {}).get(key)
+        if "/" in key and existing.get(key) != digest:
+            raise ValueError(f"New and replaced builds need one qualified digest per role: {key}")
+        if prior and existing[key] == digest:
+            rows[key] = {k: v for k, v in prior.items() if k != "tag"}
+            continue
+        proof = evidence(key, digest)
+        if (proof["role"], proof["digest"]) != (key, digest) or not proof.get("podUID"):
+            raise ValueError(f"Missing qualified candidate for {key}")
+        rows[key] = {"source": "sim-platform-build/" + key + "@" + digest}
+        if proof["recipe"]:
+            rows[key]["recipe"] = proof["recipe"]
+    return inventory.advance(state, {"revision": plan["revision"], "images": rows}, expected, catalog)
+
+
+def proof_path(base, role, digest):
+    return base / "qualified" / role / (digest[7:] + ".json")
+
+
+def legacy_bindings(site, state, values, legacy_pull):
+    original = {legacy_pull + "/" + row["source"]: key for key, row in state["current"]["images"].items()}
+    bindings = {}
+    for k, ref in image_bindings(values).items():
+        if ref in original:
+            key = original[ref]
+            digest = split_ref(ref.split("/", 1)[1])[1]
+            bindings[k] = {"key": key, "legacy": ref, "canonical": pin(site["formal"]["pull"], key, digest)}
+    check_values(site, state, values, bindings)
+    return bindings
+
+
+def enroll(site, directory, catalog, legacy_registry, legacy_pull):
+    """Bootstrap only the release committed to main, with independent live and registry readback."""
+    commit = subprocess.check_output(["git", "-C", str(inventory.ROOT), "rev-parse", "main"], text=True).strip()
+    def committed(path):
+        return subprocess.check_output(["git", "-C", str(inventory.ROOT), "show", commit + ":" + path])
+    state = json.loads(committed("config/kubernetes/images/workstation-release.json"))
+    inventory.validate(state, json.loads(committed("config/kubernetes/images/catalog.json")))
+    for slot in state.values():
+        for key, row in (slot or {}).get("images", {}).items():
+            if "recipe" in row:
+                path, _, target = row["recipe"].partition("#")
+                if target and not re.search(rb"^FROM .+ AS " + re.escape(target.encode()) + rb"\s*$",
+                                            committed(path), re.I | re.M):
+                    raise ValueError(f"Release recipe absent from commit {commit}: {key}")
+    inventory.validate(state, catalog)
+    formal = client(site["formal"])
+    old = Registry(legacy_registry)
+    # Preflight the *whole* release, including provenance, before the first write.
+    for repo, tags in inventory.desired(state).items():
+        for tag, (origin, digest) in tags.items():
+            if old.manifest(repo, tag)[0] != digest or old.manifest(origin, digest)[0] != digest:
+                raise ValueError(f"Committed tag or source unavailable: {repo}:{tag}")
+    helm = [*site["helm"], "-n", site["namespace"]]
+    values = command_json([*helm, "get", "values", site["release"], "--all", "-o", "json"])
+    bindings = legacy_bindings(site, state, values, legacy_pull)
+    if rollback := state["rollback"]:
+        saved = command_json([*helm, "get", "values", site["release"], "--revision", rollback["revision"][1:],
+                              "--all", "-o", "json"])
+        historical = legacy_bindings(site, {"current": rollback}, saved, legacy_pull)
+        inventory.write(directory / ("bindings-" + rollback["revision"] + ".json"), historical)
+    live_readback(site, state, old, bindings)
+    for repo, tags in inventory.desired(state).items():
+        for tag, (_, digest) in tags.items():
+            formal.copy(repo, digest, repo, tag, origin=old)
+    observed = live_readback(site, state, formal, bindings)
+    inventory.write(directory / "legacy-bindings.json", bindings)
+    inventory.write(directory / ("bindings-" + state["current"]["revision"] + ".json"), bindings)
+    inventory.write(directory / ("observed-" + state["current"]["revision"] + ".json"), observed)
+    inventory.write(directory / "releases.json", state)
+
+
+def run(args, catalog):
+    site = inventory.read(args.site)
+    with inventory.lock("publisher/" + site["formal"]["url"].rstrip("/")):
+        if args.command == "rollback":
+            operate(args, catalog, site)
+            args.command = "sweep"
+            return operate(args, catalog, site)
+        if args.command != "promote":
+            return operate(args, catalog, site)
+        plan = inventory.read(args.plan)
+        values = inventory.read(args.values)
+        rev = plan["revision"]
+        helm = [*site["helm"], "-n", site["namespace"]]
+        state_path = Path(site["stateDirectory"]) / "releases.json"
+        recorded = inventory.read(state_path)["current"]["revision"] if state_path.exists() else None
+        if recorded != rev:
+            # Prepare and deploy the same private snapshot even if the input files change.
+            with tempfile.TemporaryDirectory() as tmp:
+                args.plan, args.values = Path(tmp) / "plan.json", Path(tmp) / "values.json"
+                values["releaseImageBindings"] = image_bindings(values)
+                inventory.write(args.plan, plan)
+                inventory.write(args.values, values)
+                args.command = "prepare"
+                operate(args, catalog, site)
+                current = command_json([*helm, "status", site["release"], "-o", "json"])
+                if current["info"]["status"] != "deployed":
+                    raise ValueError("Another rollout or recovery is active")
+                if "r" + str(current["version"]) != rev:
+                    if not inventory.REVISION.fullmatch(rev) or int(rev[1:]) != current["version"] + 1:
+                        raise ValueError("Plan the next Helm revision from the actual deployment")
+                    subprocess.run([*helm, "upgrade", site["release"], str(inventory.ROOT / "config/kubernetes/chart"),
+                                    "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]], check=True)
+        elif records(inventory.read(state_path)) != plan["images"]:
+            raise ValueError("Confirmed revision differs from the supplied plan")
+        args.command, args.revision = "confirm", rev
+        operate(args, catalog, site)
+        args.command = "sweep"
+        operate(args, catalog, site)
+
+
+def operate(args, catalog, site):
+    if (site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
+            or site["formal"]["pull"] == site["candidate"]["pull"]):
+        raise ValueError("Candidates and formal releases require separate registries")
+    if args.command == "stage":
+        receipt = inventory.read(args.receipt)
+        ref = stage(site, receipt, catalog)
+        record = Path(site["candidateDirectory"]) / receipt["role"] / (receipt["manifest_digest"][7:] + ".json")
+        record.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not record.exists():
+            inventory.write(record, {"staged": time.time(), "receipt": receipt})
+        print(ref)
+        return
+    directory = Path(site["stateDirectory"])
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    state_file, pending_file = directory / "releases.json", directory / "pending.json"
+    with inventory.lock(str(directory.resolve())):
+        state = inventory.read(state_file) if state_file.exists() else None
+        pending = inventory.read(pending_file) if pending_file.exists() else None
+        if args.command == "enroll":
+            if state or pending:
+                raise ValueError("Enrollment requires a new release ledger")
+            enroll(site, directory, catalog, args.legacy_registry, args.legacy_pull)
+            return
+        if args.command == "qualify":
+            result = qualify(site, inventory.read(args.receipt), catalog, args.job)
+            dest = proof_path(directory, result["role"], result["digest"])
+            dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            inventory.write(dest, result)
+            return
+        formal = client(site["formal"])
+        candidate = client(site["candidate"])
+        def proof(role, sha):
+            result = inventory.read(proof_path(directory, role, sha))
+            rec = result["receipt"]
+            check_receipt(rec, catalog)
+            if "source_commit" in rec:
+                subprocess.run(["git", "-C", str(inventory.ROOT), "merge-base", "--is-ancestor",
+                                rec["source_commit"], "main"], check=True)
+            return result
+        legacy_path = directory / "legacy-bindings.json"
+        legacy = inventory.read(legacy_path) if legacy_path.exists() else {}
+        if args.command == "rollback":
+            if not state or not state["rollback"] or state["current"]["revision"] != args.expected:
+                raise ValueError("Rollback needs the current accepted revision and a complete previous release")
+            target = state["rollback"]
+            helm = [*site["helm"], "-n", site["namespace"]]
+            current = command_json([*helm, "status", site["release"], "-o", "json"])
+            rev = "r" + str(int(args.expected[1:]) + 1)
+            restored = {"current": {**target, "revision": rev}, "rollback": target}
+            inventory.validate(restored, catalog)
+            if pending and pending != restored:
+                raise ValueError("Another release is pending")
+            target_values = command_json([*helm, "get", "values", site["release"], "--revision", target["revision"][1:],
+                                          "--all", "-o", "json"])
+            allowed = inventory.read(directory / ("bindings-" + target["revision"] + ".json"))
+            check_values(site, restored, target_values, allowed)
+            verify_models(site, target_values)
+            for repo, tags in inventory.desired(restored).items():
+                for tag, (_, digest) in tags.items():
+                    if formal.manifest(repo, tag)[0] != digest:
+                        raise ValueError("Rollback artifact differs from its verified digest")
+            actual = "r" + str(current["version"])
+            if actual not in {args.expected, rev}:
+                raise ValueError("Live Helm release changed before rollback")
+            inventory.write(pending_file, restored)
+            if actual != rev:
+                subprocess.run([*helm, "rollback", site["release"], target["revision"][1:], "--wait",
+                                "--timeout", site["timeout"]], check=True)
+            observed = live_readback(site, restored, formal, allowed)
+            inventory.write(directory / ("observed-" + rev + ".json"), observed)
+            inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
+            inventory.write(legacy_path, observed["legacyBindings"])
+            inventory.write(state_file, restored)
+            pending_file.unlink()
+            return
+        if args.command == "prepare":
+            plan = inventory.read(args.plan)
+            proposed_state = proposed(state, plan, args.expected, catalog, proof)
+            if pending and pending != proposed_state:
+                raise ValueError("Finish or withdraw the pending release first")
+            values = inventory.read(args.values)
+            values["releaseImageBindings"] = image_bindings(values)
+            check_values(site, proposed_state, values, legacy)
+            verify_models(site, values)
+            if not pending:
+                inventory.write(pending_file, proposed_state)
+            for key, row in proposed_state["current"]["images"].items():
+                repo = "sim-platform/" + key.partition("/")[0]
+                source, digest = split_ref(row["source"])
+                if formal.manifest(repo, row["tag"], missing=True):
+                    formal.copy(repo, digest, repo, row["tag"])
+                else:
+                    if source != "sim-platform-build/" + key:
+                        raise ValueError(f"Existing accepted image is missing from formal storage: {key}")
+                    formal.copy(source, digest, repo, row["tag"], origin=candidate)
+            # External deployment tools can pass this private values overlay to Helm.
+            inventory.write(directory / "prepared-image-values.json", {"releaseImageBindings": values["releaseImageBindings"]})
+            return
+        if args.command in {"confirm", "withdraw"}:
+            if not pending or pending["current"]["revision"] != args.revision:
+                if args.command == "confirm" and state and state["current"]["revision"] == args.revision:
+                    live_readback(site, state, formal, legacy)
+                    return
+                raise ValueError("Pending release differs from the requested revision")
+            if args.command == "confirm":
+                observed = live_readback(site, pending, formal, legacy, require_bindings=True)
+                inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
+                inventory.write(state_file, pending)
+                inventory.write(legacy_path, observed["legacyBindings"])
+                inventory.write(directory / ("bindings-" + args.revision + ".json"), observed["legacyBindings"])
+            elif not state:
+                raise ValueError("Cannot withdraw initial enrollment without an accepted deployment")
+            else:
+                # A failed Helm upgrade may have rolled back under a new revision.
+                # Check actual values and Pods before unprotecting the prepared artifacts.
+                previous = json.loads(json.dumps(state))
+                actual = command_json([*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"])
+                previous["current"]["revision"] = "r" + str(actual["version"])
+                live_readback(site, previous, formal, legacy)
+            pending_file.unlink()
+            (directory / "prepared-image-values.json").unlink(missing_ok=True)
+            return
+        if args.command in {"sweep", "discard"}:
+            holds = inventory.read_holds(args.in_use) or set()
+            if not site.get("consumers"):
+                raise ValueError("Register all consumer clusters before retiring images")
+            configs = [(site["candidate"], candidate)] if args.command == "discard" else [
+                (site["formal"], formal), (site["candidate"], candidate)]
+            for settings, registry in configs:
+                authorities = [settings["pull"], urlsplit(registry.url).netloc]
+                for cmd in site["consumers"]:
+                    holds.update(split_ref(ref) for ref in collect(cmd, authorities, registry))
+            if args.command == "sweep":
+                if not state or pending:
+                    raise ValueError("Cleanup requires a confirmed release and no pending publication")
+                live_readback(site, state, formal, legacy)
+                inventory.retire_versions(formal, state, catalog, holds, True)
+            elif pending:
+                for key, row in pending["current"]["images"].items():
+                    holds.add(("sim-platform-build/" + key.split("/")[0], split_ref(row["source"])[1]))
+            receipts = [inventory.read(p) for p in args.completed_build]
+            ledger = Path(site["candidateDirectory"])
+            if args.command == "sweep":
+                keep_days = site["candidateRetentionDays"]
+                if keep_days <= 0:
+                    raise ValueError("Candidate retention must be positive")
+                accepted = {(k.split("/")[0], split_ref(r["source"])[1])
+                            for slot in state.values() if slot for k, r in slot["images"].items()}
+                for f in ledger.glob("*/*.json"):
+                    record = inventory.read(f)
+                    rec = record["receipt"]
+                    if (rec["role"], rec["manifest_digest"]) in accepted or time.time() - record["staged"] >= keep_days * 86400:
+                        receipts.append(rec)
+            finished = []
+            for rec in receipts:
+                role, sha, recipe = check_receipt(rec, catalog)
+                repo = "sim-platform-build/" + role
+                if (repo, sha) in holds:
+                    continue
+                tag = rec["local_tag"].partition(":")[2] if recipe else "upstream-" + sha[7:19]
+                pattern = inventory.CANDIDATE_TAG if recipe else re.compile(r"upstream-[0-9a-f]{12}\Z")
+                old = candidate.manifest(repo, tag, missing=True)
+                if old and old[0] != sha:
+                    raise ValueError(f"Candidate tag differs from its build receipt: {tag}")
+                for d in inventory.expired(candidate, repo, {}, holds, pattern=pattern, completed={sha}):
+                    candidate.retire(repo, d)
+                if candidate.manifest(repo, sha, missing=True) is None:
+                    finished.append(rec)
+            local = [r for r in finished if "local_tag" in r]
+            if state or local:
+                sync_host(state or {"current": {"images": {}}, "rollback": None},
+                          site["formal"]["pull"] if state else urlsplit(candidate.url).netloc, local,
+                          {d for _, d in holds}, True, catalog, inventory.RELEASE_TAG, formal)
+            for rec in finished:
+                (ledger / rec["role"] / (rec["manifest_digest"][7:] + ".json")).unlink(missing_ok=True)
+                proof_path(directory, rec["role"], rec["manifest_digest"]).unlink(missing_ok=True)
+            return
+
+
+def configure(commands):
+    for name in ("stage", "qualify", "prepare", "promote", "confirm", "withdraw", "sweep", "discard", "enroll", "rollback"):
+        parser = commands.add_parser(name)
+        parser.add_argument("--site", type=Path, required=True)
+        if name in {"stage", "qualify"}:
+            parser.add_argument("receipt", type=Path)
+        if name == "rollback":
+            parser.add_argument("--from", dest="expected", required=True)
+        if name == "qualify":
+            parser.add_argument("--job", required=True)
+        if name == "enroll":
+            parser.add_argument("--legacy-registry", required=True)
+            parser.add_argument("--legacy-pull", required=True)
+        if name in {"prepare", "promote"}:
+            parser.add_argument("plan", type=Path)
+            parser.add_argument("--from", dest="expected", required=True)
+            parser.add_argument("--values", type=Path, required=True)
+        if name in {"confirm", "withdraw"}:
+            parser.add_argument("revision")
+        if name in {"promote", "sweep", "discard", "rollback"}:
+            parser.add_argument("--in-use", type=Path)
+            parser.add_argument("--completed-build", action="append", type=Path, default=[], required=name == "discard")
