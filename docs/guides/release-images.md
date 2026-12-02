@@ -66,6 +66,12 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 在隔离恢复环境用只读 Registry 打开 `NEW_STORE`，将恢复节点中原私库名称的 mirror 指向该端点。原模型身份、数据库和已保存计划保持可读。只有完成独立恢复读回、确认所有在线和离线消费者都有替代来源的旧仓库才可退役。同一定时器每周最多为各库实际清理一次无引用层。待发布清单、活跃连接或近一小时的上传会推迟清理。作业只暂停对应写端，完成后重新读回标签和摘要。[Distribution 垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
 
+## 工作站现役 r40 和回退版 r39
+
+r40 使用 21 个角色、38 个现役摘要。r39 的控制面摘要是回退时额外需要的一个版本，两版合计 39 个正式标签。当前 API 和编排器各有两个就绪 Pod，Web 有一个。49 套执行配置的输入准备已使用 r40 控制面，在候选 Job 中从 44 份不同的封存输入实际读取并校验了文件。14 个受保护模型继续使用已登记的资格。161 处部署引用中仍有 106 处使用旧私库。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
+
+data1 的独立恢复演练逐项恢复了 31 个历史恢复点所需的 114 条镜像引用。从隔离的只读 Distribution 读回并校验了 126 个可达 manifest、562 份配置和镜像层，共 86,021,711,644 字节。工作站保留了逐项回执 `.local-data/maintenance/registry-cutover-20261202/offline-recovery.json`。
+
 ## 工作站 r39 CPU 数据迁移（2026-12-02）
 
 r39 和唯一回退版 r38 覆盖 21 个角色。现役有 38 个摘要。数据和 LeRobot 导出各收敛为一个正式镜像，移除已退役的训练配置。两种镜像在隔离集群任务中导出同一条已发布的 100 帧 PushT 轨迹，并逐字段读回 HDF5 的 14 组数组。数据镜像执行了数据集检查，LeRobot 0.4.4 的官方读取器逐帧核对了导出。切换后已读回 5 个就绪副本及 14 个已登记模型的原资格。当前 161 个镜像配置位置中有 106 个仍使用旧地址。逐项回执见工作站 `.local-data/maintenance/registry-cutover-20261202/`。
