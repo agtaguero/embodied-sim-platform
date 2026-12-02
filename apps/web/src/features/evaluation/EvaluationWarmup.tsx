@@ -55,22 +55,22 @@ export function EvaluationWarmup({ benchmark, body, label, selectedAt, idle }: S
 
 export function WarmupNotice() {
   const { session, rows } = useEvaluationWarmups()
-  const ready = rows.find(
+  const readyBenchmark = rows.find(
     (row) =>
       row.stage === 'ready' &&
       !row.clicked &&
       !row.cancelling &&
       row.receipt?.expires_at &&
       now() + (row.offset || 0) < Date.parse(row.receipt.expires_at),
-  )
+  )?.benchmark
   useEffect(() => {
-    if (!ready) return
+    if (!readyBenchmark) return
     const previous = document.title
-    document.title = '评测已就绪 · ' + names[ready.benchmark] + ' | ' + previous
+    document.title = '评测已就绪 · ' + names[readyBenchmark] + ' | ' + previous
     return () => {
       document.title = previous
     }
-  }, [ready?.key])
+  }, [readyBenchmark])
   if (!session || !rows.length) return null
   return (
     <aside className="evaluation-warmups" aria-label="评测准备">

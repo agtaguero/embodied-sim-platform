@@ -232,7 +232,10 @@ export default function GenerationCenter({
         if (controller.signal.aborted) return
         setSelected(value)
         setSelectionError('')
-        if (!value.native_validation && (registering(value.validation_registration) || value.validation_registration?.status === 'SUCCEEDED'))
+        if (
+          !value.native_validation &&
+          (registering(value.validation_registration) || value.validation_registration?.status === 'SUCCEEDED')
+        )
           timer = window.setTimeout(() => void poll(), 1500)
         else if (active(value.status)) timer = window.setTimeout(() => void poll(), 4000)
       } catch (error) {
@@ -412,14 +415,22 @@ export default function GenerationCenter({
                             {selected.native_validation.target_episodes} 条成功轨迹证据，
                             {date(selected.native_validation.recorded_at)}。当前能力仍以配方重新检查为准。
                             {selected.native_validation.export_id && (
-                              <a className="text-button" href={`/api/dataset-exports/${encodeURIComponent(selected.native_validation.export_id)}`} download>
+                              <a
+                                className="text-button"
+                                href={`/api/dataset-exports/${encodeURIComponent(selected.native_validation.export_id)}`}
+                                download
+                              >
                                 下载已核验的 LeRobot v3
                               </a>
                             )}
                           </p>
                         ) : registering(selected.validation_registration) ? (
-                          <p role="status">{selected.validation_registration?.status === 'QUEUED'
-                            ? '官方导出已排队' : '正在导出并核对轨迹'}，完成后会在这里显示登记结果。</p>
+                          <p role="status">
+                            {selected.validation_registration?.status === 'QUEUED'
+                              ? '官方导出已排队'
+                              : '正在导出并核对轨迹'}
+                            ，完成后会在这里显示登记结果。
+                          </p>
                         ) : (
                           ['succeeded', 'partial'].includes(selected.status) &&
                           selected.dataset_id && (
@@ -1305,8 +1316,8 @@ function GenerationForm({
           {current === 4 && plan && (
             <>
               <p>
-                计划 <code>{plan.id}</code>{' '}
-                已冻结。{recipe?.prepared_version
+                计划 <code>{plan.id}</code> 已冻结。
+                {recipe?.prepared_version
                   ? `提交时将核对已准备的版本 ${recipe.prepared_version}。`
                   : '启动时会再次核验依赖。'}
                 提交后可在生成任务中查看进度。
