@@ -233,3 +233,46 @@ def test_compaction_waits_for_prepared_release_or_recent_upload(tmp_path):
     (tmp_path / "registry-formal-writer.json").write_text(json.dumps(config))
     compact({"registryConfigDirectory": str(tmp_path)}, directory, {"formal": reg})
     assert not (directory / "last-gc-formal").exists()
+
+
+def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    cat = {"web": {}}
+    def plan(revision, version):
+        return {"revision": revision, "images": {"web": "old/web@" + digest(version)}}
+    one = inv.advance(None, plan("r1", b"one"), "none", cat)
+    two = inv.advance(one, plan("r2", b"two"), "r1", cat)
+    pending = inv.advance(two, plan("r3", b"three"), "r2", cat)
+    site = {"stateDirectory": str(tmp_path), "helm": ["helm"], "namespace": "work", "release": "project", "timeout": "1m",
+            "candidate": {"url": "http://localhost:1", "pull": "candidate"}, "formal": {"url": "http://localhost:2", "pull": "formal"}}
+    inv.write(tmp_path / "releases.json", two)
+    inv.write(tmp_path / "pending.json", pending)
+    inv.write(tmp_path / "bindings-r1.json", {})
+    current_rev = [4]
+    saved = {"1": {"web": "first"}, "2": {"web": "second"}, "4": {"web": "unexpected"}}
+    def helm(command):
+        if "status" in command:
+            return {"version": current_rev[0], "info": {"status": "deployed"}}
+        return saved[command[command.index("--revision") + 1]]
+    monkeypatch.setattr(flow, "command_json", helm)
+    monkeypatch.setattr(flow, "live_readback", lambda *a, **k: {"legacyBindings": {}})
+    withdraw = SimpleNamespace(command="withdraw", revision="r3")
+    with pytest.raises(ValueError, match="last accepted Helm values"):
+        flow.operate(withdraw, cat, site)
+    assert inv.read(tmp_path / "releases.json") == two and (tmp_path / "pending.json").exists()
+    saved["4"] = saved["2"]
+    flow.operate(withdraw, cat, site)
+    recovered = inv.read(tmp_path / "releases.json")
+    assert recovered == {"current": {**two["current"], "revision": "r4"}, "rollback": one["current"]}
+    assert not (tmp_path / "pending.json").exists()
+    monkeypatch.setattr(flow, "check_values", lambda *a: {})
+    monkeypatch.setattr(flow, "verify_models", lambda *a: {})
+    tags = inv.desired(recovered)
+    monkeypatch.setattr(Registry, "manifest", lambda self, repo, tag: (tags[repo][tag][1], None, None))
+    def rollback(command, check):
+        assert "rollback" in command and command[command.index("rollback") + 2] == "1"
+        current_rev[0] = 5
+    monkeypatch.setattr(subprocess, "run", rollback)
+    flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
+    assert inv.read(tmp_path / "releases.json") == {"current": {**one["current"], "revision": "r5"}, "rollback": recovered["current"]}

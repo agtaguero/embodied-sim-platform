@@ -336,7 +336,7 @@ def operate(args, catalog, site):
             helm = [*site["helm"], "-n", site["namespace"]]
             current = command_json([*helm, "status", site["release"], "-o", "json"])
             rev = "r" + str(int(args.expected[1:]) + 1)
-            restored = {"current": {**target, "revision": rev}, "rollback": target}
+            restored = {"current": {**target, "revision": rev}, "rollback": state["current"]}
             inventory.validate(restored, catalog)
             if pending and pending != restored:
                 raise ValueError("Another release is pending")
@@ -404,9 +404,22 @@ def operate(args, catalog, site):
                 # A failed Helm upgrade may have rolled back under a new revision.
                 # Check actual values and Pods before unprotecting the prepared artifacts.
                 previous = json.loads(json.dumps(state))
-                actual = command_json([*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"])
-                previous["current"]["revision"] = "r" + str(actual["version"])
-                live_readback(site, previous, formal, legacy)
+                helm = [*site["helm"], "-n", site["namespace"]]
+                actual = command_json([*helm, "status", site["release"], "-o", "json"])
+                rev = "r" + str(actual["version"])
+                accepted = state["current"]["revision"]
+                if rev != accepted:
+                    values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
+                    if actual["version"] <= int(accepted[1:]) or command_json([*values, rev[1:]]) != command_json([*values, accepted[1:]]):
+                        raise ValueError("The live release does not match the last accepted Helm values")
+                previous["current"]["revision"] = rev
+                observed = live_readback(site, previous, formal, legacy)
+                if rev != accepted:
+                    inventory.validate(previous, catalog)
+                    inventory.write(directory / ("observed-" + rev + ".json"), observed)
+                    inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
+                    inventory.write(legacy_path, observed["legacyBindings"])
+                    inventory.write(state_file, previous)
             pending_file.unlink()
             (directory / "prepared-image-values.json").unlink(missing_ok=True)
             return
