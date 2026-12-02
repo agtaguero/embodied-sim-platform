@@ -1,0 +1,12 @@
+[Unit]
+Description=Collect unreferenced OCI blobs in the %i registry
+
+[Service]
+Type=oneshot
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+EnvironmentFile=%h/.config/sim-platform/image-release.env
+ExecStartPre=/usr/bin/systemctl --user stop sim-platform-registry-%i-writer.service
+ExecStart=/usr/bin/env ${REGISTRY_BINARY} garbage-collect ${REGISTRY_CONFIG_DIR}/registry-%i-writer.json
+ExecStopPost=/usr/bin/systemctl --user start sim-platform-registry-%i-writer.service

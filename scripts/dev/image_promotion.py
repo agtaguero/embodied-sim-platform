@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 if __package__:
     from . import release_inventory as inventory
     from .collect_image_references import collect
+    from .release_gc import compact
     from .release_host import sync_host
     from .release_registry import DIGEST, Registry, split_ref
     from .release_site import (check_values, command_json, image_bindings, live_readback, observed_digest,
@@ -19,6 +20,7 @@ if __package__:
 else:
     import release_inventory as inventory
     from collect_image_references import collect
+    from release_gc import compact
     from release_host import sync_host
     from release_registry import DIGEST, Registry, split_ref
     from release_site import (check_values, command_json, image_bindings, live_readback, observed_digest,
@@ -315,6 +317,8 @@ def operate(args, catalog, site):
             return
         formal = client(site["formal"])
         candidate = client(site["candidate"])
+        if args.command == "compact":
+            return compact(site, directory, {"candidate": candidate, "formal": formal})
         def proof(role, sha):
             result = inventory.read(proof_path(directory, role, sha))
             rec = result["receipt"]
@@ -474,7 +478,7 @@ def operate(args, catalog, site):
 
 
 def configure(commands):
-    for name in ("stage", "qualify", "prepare", "promote", "confirm", "withdraw", "sweep", "discard", "enroll", "rollback"):
+    for name in ("stage", "qualify", "prepare", "promote", "confirm", "withdraw", "sweep", "discard", "enroll", "rollback", "compact"):
         parser = commands.add_parser(name)
         parser.add_argument("--site", type=Path, required=True)
         if name in {"stage", "qualify"}:

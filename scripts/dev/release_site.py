@@ -91,6 +91,13 @@ def verify_models(site, values, before=None):
 def deployed_workload(kubectl, kind, name, ref, ids):
     obj = command_json([*kubectl, "get", kind, name, "-o", "json"])
     spec, status = obj["spec"], obj["status"]
+    if kind.lower() == "pod":
+        selected = {c["name"] for c in spec["containers"] if c["image"] == ref}
+        statuses = {c["name"]: c for c in status.get("containerStatuses", [])}
+        if (obj["metadata"].get("deletionTimestamp") or not selected or status.get("phase") != "Running"
+                or not all(statuses.get(c, {}).get("ready") and observed_digest(statuses[c]) in ids for c in selected)):
+            raise ValueError(f"Pod is not ready on the intended digest: {name}")
+        return [obj["metadata"]["uid"]]
     replicas = spec.get("replicas", 1)
     if (replicas < 1 or status.get("observedGeneration", 0) < obj["metadata"]["generation"]
             or min(status.get("readyReplicas", 0), status.get("updatedReplicas", 0)) != replicas):

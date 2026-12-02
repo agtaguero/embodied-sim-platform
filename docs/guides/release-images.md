@@ -50,7 +50,7 @@ python3 scripts/dev/archive_release_images.py capture --source "$FROZEN_STORE" -
 python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" --index "$POINT_INDEX" --target "$NEW_STORE" --ref "$ORIGINAL_REPO_DIGEST"
 ```
 
-在隔离恢复环境用只读 Registry 打开 `NEW_STORE`，将恢复节点中原私库名称的 mirror 指向该端点。原模型身份、数据库和已保存计划保持可读。只有完成独立恢复读回、确认所有在线和离线消费者都有替代来源的旧仓库才可退役。部署主机的下层空间回收另在停止上传、验证备份后执行。[Distribution 垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
+在隔离恢复环境用只读 Registry 打开 `NEW_STORE`，将恢复节点中原私库名称的 mirror 指向该端点。原模型身份、数据库和已保存计划保持可读。只有完成独立恢复读回、确认所有在线和离线消费者都有替代来源的旧仓库才可退役。同一定时器每周最多为各库实际清理一次无引用层。待发布清单、活跃连接或近一小时的上传会推迟清理。作业只暂停对应写端，完成后重新读回标签和摘要。[Distribution 垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
 
 ## 工作站首次退役记录（2026-12-02）
 

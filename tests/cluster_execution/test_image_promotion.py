@@ -213,3 +213,23 @@ def test_unregistered_candidates_get_a_grace_period_and_active_holds(tmp_path):
     flow.sweep_unregistered(reg, tmp_path, set(), cutoff=12, now=21)
     assert not reg.alive
     assert inv.read(tmp_path / "unregistered.json") == {}
+
+
+def test_compaction_waits_for_prepared_release_or_recent_upload(tmp_path):
+    from scripts.dev.release_gc import compact
+
+    directory = tmp_path / "state"
+    directory.mkdir()
+    (directory / "releases.json").write_text("{}")
+    (directory / "pending.json").touch()
+    compact({}, directory, {"formal": object()})
+    (directory / "pending.json").unlink()
+    store = tmp_path / "store"
+    upload = store / "docker/registry/v2/repositories/sim-platform/web/_uploads/build/data"
+    upload.parent.mkdir(parents=True)
+    upload.touch()
+    reg = Registry("http://localhost:5000")
+    config = {"http": {"addr": "localhost:5000"}, "storage": {"filesystem": {"rootdirectory": str(store)}}}
+    (tmp_path / "registry-formal-writer.json").write_text(json.dumps(config))
+    compact({"registryConfigDirectory": str(tmp_path)}, directory, {"formal": reg})
+    assert not (directory / "last-gc-formal").exists()

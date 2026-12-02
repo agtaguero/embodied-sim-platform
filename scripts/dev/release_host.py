@@ -21,7 +21,7 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
     by_digest = {r["Digest"]: r["ID"] for r in images if r["Digest"] != "<none>"}
     by_digest.update({r["ID"]: r["ID"] for r in images})
     for receipt in completed:
-        row = local.get(receipt["local_tag"])
+        row = local.get(receipt.get("local_tag"))
         if row and row["ID"] == receipt.get("local_id"):
             by_digest[receipt["manifest_digest"]] = row["ID"]
     to_add = {}
@@ -43,7 +43,7 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
     used = set()
     if container_ids:
         used.update(docker("container", "inspect", "--format", "{{.Image}}", *container_ids).splitlines())
-    managed = {prefix + role for role, recipe in catalog.items() if "dockerfile" in recipe}
+    managed = {prefix + role for role in catalog}
     protected = used | holds
     retired = {tag for tag, row in local.items() if row["Repository"] in managed and release_tag.fullmatch(row["Tag"])
                and tag not in current}
@@ -54,7 +54,7 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
         finished.update(tag for tag, row in local.items() if tag.removeprefix(authority + "/").startswith("sim-platform-build/")
                         and (row["Digest"] in recorded or row["ID"] in recorded))
     for receipt in completed:
-        tag = receipt["local_tag"]
+        tag = receipt.get("local_tag", "")
         if not tag.startswith("sim-platform-build/"):
             continue
         for name in (tag, authority + "/" + tag):

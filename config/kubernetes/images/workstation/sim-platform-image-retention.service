@@ -8,3 +8,4 @@ Nice=10
 IOSchedulingClass=idle
 EnvironmentFile=%h/.config/sim-platform/image-release.env
 ExecStart=/usr/bin/python3 -B ${RELEASE_TOOL} sweep --site ${RELEASE_SITE}
+ExecStart=/usr/bin/python3 -B ${RELEASE_TOOL} compact --site ${RELEASE_SITE}
