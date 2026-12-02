@@ -767,7 +767,8 @@ class ClusterModelQualifications:
                 or proof["model"].get("algorithm") != model.get("algorithm")
                 or proof["model"].get("weights_sha256") != model.get("weights_sha256")):
             raise AttemptFenced("Release qualification differs from the enrolled model or weights")
-        return {**model, **proof["model"], "name": model["name"], "created_at": model["created_at"],
+        qualified = {key: value for key, value in proof["model"].items() if key not in {"name", "created_at"}}
+        return {**model, **qualified,
                 "cluster_profile_id": profile.id, "cluster_profile_sha256": profile.sha256,
                 "cluster_image_digest": profile.image, "cluster_qualification_sha256": proof["qualification_sha256"],
                 "qualification_sha256": proof["qualification_sha256"], "qualification_path": str(folder / "cluster-qualification.json")}

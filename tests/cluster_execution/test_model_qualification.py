@@ -82,6 +82,7 @@ def test_released_model_follows_the_sealed_attempt_and_rollback_keeps_the_regist
     material.write_bytes(b"fixture")
     proof = proof_for(material)
     mid = proof["model_id"]
+    proof["model"].update(name="validation", created_at="validation-time")
     archive = {"ref": "artifact://default/" + str(uuid4()) + "@1", "sha256": "e" * 64}
     base = ClusterProfile("test", proof["image_digest"], (qualification.HANDLER,), Resources(1, 512, 0, 1024))
     profile = ClusterProfile.from_dict(dict(cpu_profile(base), model_artifact=archive))
@@ -111,6 +112,9 @@ def test_released_model_follows_the_sealed_attempt_and_rollback_keeps_the_regist
                         cluster_qualification_sha256=previous["qualification_sha256"])
         new = facade.project_registered(original)
         assert new["cluster_qualification_sha256"] == select["qualification_sha256"] and new["id"] == mid
+        assert (new["name"], new["created_at"]) == ("enrolled", "original")
+        legacy = {key: value for key, value in original.items() if key != "created_at"}
+        assert facade.project_registered(legacy) == {key: value for key, value in new.items() if key != "created_at"}
         assert original["cluster_qualification_sha256"] == previous["qualification_sha256"]
         assert store.qualification_record(mid)["attempt_id"] == enrolled["attempt_id"]
         protocol = AttemptProtocol(SimpleNamespace(authenticate=lambda *_, **kw: store.get(attempt["attempt_id"]),
