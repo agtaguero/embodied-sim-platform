@@ -6,13 +6,15 @@ from pathlib import Path
 import sys
 
 if __package__:
-    from . import image_promotion, release_helm, release_inventory
+    from . import image_promotion, release_compose, release_helm, release_inventory, release_workloads
     from .release_host import sync_host
     from .release_registry import Registry, split_ref
 else:
     import image_promotion
+    import release_compose
     import release_helm
     import release_inventory
+    import release_workloads
     from release_host import sync_host
     from release_registry import Registry, split_ref
 
@@ -28,6 +30,11 @@ def main():
     bootstrap.add_argument("--consumer", required=True, help="Registered cluster/namespace/release")
     bootstrap.add_argument("--slot", choices=("current", "rollback"), default="current")
     bootstrap.add_argument("--format", choices=("values", "manifest", "bindings"), default="values")
+    service = commands.add_parser("host-service", help="Start or supervise a registered Compose recovery input")
+    service.add_argument("--site", required=True, type=Path)
+    service.add_argument("--consumer", required=True, help="Registered docker/project/service")
+    service.add_argument("action", choices=("check", "start", "watch", "stop"))
+    service.add_argument("--receipt", type=Path, help="Per-unit supervisor record used by watch and stop")
     host = commands.add_parser("host", help="Reconcile this Docker host with a verified release")
     host.add_argument("state", type=Path)
     host.add_argument("--authority", required=True)
@@ -45,6 +52,24 @@ def main():
         for role, row in catalog.items():
             print(role, row.get("upstream") or row["dockerfile"], row.get("target") or row.get("version", ""),
                   row.get("digest", ""), sep="\t")
+    elif args.command == "host-service":
+        site = inv.read(args.site)
+        target = release_workloads.targets(site).get(args.consumer)
+        if not target or target["kind"] != "ComposeService":
+            parser.error("Choose an enrolled Compose consumer")
+        if (args.action in {"watch", "stop"}) != (args.receipt is not None):
+            parser.error("Supply --receipt for watch and stop")
+        if args.action == "watch":
+            sys.exit(release_compose.watch(site, target, args.receipt))
+        elif args.action == "stop":
+            release_compose.stop_watched(target, args.receipt)
+        else:
+            if args.action == "start":
+                image, cid = release_compose.start(site, target)
+            else:
+                with release_compose.service_lock(target):
+                    image, cid = release_compose.current(site, target)
+            print(json.dumps({"image": image, "id": cid}))
     elif args.command in {"show", "host", "bootstrap"}:
         state = inv.read(args.state)
         inv.validate(state, catalog)

@@ -579,6 +579,8 @@ def test_compose_service_snapshots_and_restores_the_host_recovery_image(tmp_path
         return ""
 
     def container(_):
+        if not actual["image"]:
+            return None
         return dict(id="container-id", image_id=digest(actual["image"].encode()), **actual,
                     recipe=digest(actual["image"].encode())[7:])
 
@@ -597,12 +599,60 @@ def test_compose_service_snapshots_and_restores_the_host_recovery_image(tmp_path
     release_workloads.restore(site, tmp_path, "r3", after, before)
     assert env.read_text().split("=")[1].strip() == old
     assert transitions == [local, old]
+    actual.update(image=None, ready=False)
+    assert release_compose.start(site, target) == (old, "container-id")
+    assert transitions == [local, old, old]
+    actual.update(image=local, ready=True)
+    with pytest.raises(ValueError, match="Concurrent"):
+        release_compose.start(site, target)
+    assert transitions == [local, old, old]
     actual["image"] = "elsewhere/owner@" + digest(b"unrelated")
     with pytest.raises(ValueError, match="Concurrent"):
         release_workloads.apply(site, before, after)
     file.write_text("changed network")
     with pytest.raises(ValueError, match="definition changed"):
         release_compose.current(site, target)
+
+
+def test_supervisor_stops_only_the_container_owned_by_its_invocation(tmp_path, monkeypatch):
+    import fcntl
+    from scripts.dev import release_compose as compose
+
+    file = tmp_path / "compose.yaml"
+    file.write_text("enrolled database")
+    image = "local.example/postgres@" + digest(b"database")
+    (tmp_path / ".env").write_text("SIM_PLATFORM_RELEASE_IMAGE=" + image + "\n")
+    target = dict(file=str(file), fileSha256=digest(file.read_bytes())[7:], project="site", service="db", name="site-db")
+    receipt = tmp_path / "supervisor.json"
+    running = ["original"]
+    stopped = []
+    checked = []
+    monkeypatch.setattr(compose, "_roll", lambda *args: (image, running[0]))
+    monkeypatch.setattr(compose, "_container", lambda target: {"id": running[0]})
+
+    def docker(args, **kwargs):
+        if args[:2] == ["docker", "wait"]:
+            with (tmp_path / ".release-compose.lock").open("r") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            assert args[-1] == running[0] == checked[-1] == json.loads(receipt.read_bytes())["id"]
+        else:
+            assert args[:4] == ["docker", "stop", "--time", "35"]
+            stopped.append(args[-1])
+
+    monkeypatch.setattr(compose.subprocess, "run", docker)
+    monkeypatch.setenv("INVOCATION_ID", "old-unit")
+    assert compose.watch({}, target, receipt, verify=checked.append) == 1
+    running[0] = "released"
+    compose.stop_watched(target, receipt)
+    assert not stopped and not receipt.exists()
+    monkeypatch.setenv("INVOCATION_ID", "new-unit")
+    assert compose.watch({}, target, receipt, verify=checked.append) == 1
+    monkeypatch.setenv("INVOCATION_ID", "old-unit")
+    compose.stop_watched(target, receipt)
+    assert not stopped and receipt.exists()
+    monkeypatch.setenv("INVOCATION_ID", "new-unit")
+    compose.stop_watched(target, receipt)
+    assert stopped == ["released"] and not receipt.exists()
 
 
 def test_preparing_a_suspended_container_checks_actual_desired_replicas(monkeypatch):

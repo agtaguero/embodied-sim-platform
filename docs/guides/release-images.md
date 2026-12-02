@@ -55,6 +55,15 @@ RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把�
 
 宿主独立服务可在同一份 `releaseWorkloads` 中登记 `kind: ComposeService`，提供 `project`、`service`、固定容器名 `name`、角色 `role`、Compose 文件绝对路径 `file` 和其字节摘要 `fileSha256`。每份定义管理一个服务，`image` 从 `SIM_PLATFORM_RELEASE_IMAGE` 读取。同目录的 `.env` 只存这一条完整的摘要地址，供宿主重建时使用。发布器按宿主只读地址启动服务，核对 Compose 所有权、配置摘要、健康状态和 Docker 镜像 ID 后更新该恢复文件。回退同步恢复容器与文件。可用 `waitSeconds` 指定服务就绪时限，默认 600 秒。
 
+宿主重新启动时，以相同的站点配置和 `docker/<项目>/<服务>` 键执行 `host-service start`。它从持久化的 `.env` 重新拉起服务并校验运行身份。`host-service check` 读回现有容器。需要持续监护的 systemd 服务在启动前检查数据盘和挂载目录，随后以 `watch` 监视本次启动的容器 ID，在 `ExecStop` 使用 `stop` 和同一运行记录。每个 unit 使用自己的记录文件。发布和恢复通过 Compose 定义旁的文件锁串行进行，发布期间替换容器时，上一轮监护退出只会停止自己记录的容器。
+
+```bash
+python3 "$release" host-service --site "$site" --consumer "$service_key" start
+python3 "$release" host-service --site "$site" --consumer "$service_key" check
+python3 "$release" host-service --site "$site" --consumer "$service_key" watch --receipt "$unit_runtime/compose.json"
+python3 "$release" host-service --site "$site" --consumer "$service_key" stop --receipt "$unit_runtime/compose.json"
+```
+
 登记容器从节点预装镜像迁到正式库时，发布器会在同一次 Pod 模板更新中把 `Never` 改为 `IfNotPresent`。节点上已有相同摘要时直接启动，缺少摘要时从正式库拉取。`Always` 策略继续生效。发布记录保存实际镜像和拉取策略，回退到历史预装镜像时可恢复原策略。
 
 需要离线恢复的辅助 Helm 服务在 `releaseHelm` 条目中设置 `bootstrap: true`。发布器按该服务自身的 Helm 修订保存完整 values、渲染清单和内容摘要。副本数、访问控制、模型资格和工作路由随发布槽一同恢复。凭据由原站点的 Secret 恢复流程提供。将 `releases.json` 和对应两个修订的 `helm-rNN.json` 一起备份，离线时也可以按服务取回启动配置。

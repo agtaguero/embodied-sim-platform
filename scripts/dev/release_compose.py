@@ -1,5 +1,7 @@
 """Roll a registered, single-service Docker Compose project by immutable image."""
 
+from contextlib import contextmanager
+import fcntl
 from hashlib import sha256
 import json
 import os
@@ -7,6 +9,11 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+
+if __package__:
+    from . import release_inventory
+else:
+    import release_inventory
 
 
 _IMAGE = re.compile(r"[a-z0-9][a-z0-9.:/_-]*@sha256:[0-9a-f]{64}\Z")
@@ -105,7 +112,16 @@ def current(site, target, *, expected=None, ids=None):
     return declared_image(site, saved), row["id"]
 
 
-def apply(site, target, before, after):
+@contextmanager
+def service_lock(target):
+    file, _, _ = _files(target)
+    descriptor = os.open(file.with_name(".release-compose.lock"), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        yield
+
+
+def _roll(site, target, before, after):
     file, env, saved = _files(target)
     old, new = local_image(site, before), local_image(site, after)
     if saved not in {old, new}:
@@ -134,4 +150,46 @@ def apply(site, target, before, after):
                 os.close(directory)
         finally:
             replacement.unlink(missing_ok=True)
-    current(site, target, expected=after)
+    return current(site, target, expected=after)
+
+
+def apply(site, target, before, after):
+    with service_lock(target):
+        return _roll(site, target, before, after)
+
+
+def start(site, target):
+    """Start the last recorded image, including on a host with no container."""
+    with service_lock(target):
+        saved = _files(target)[2]
+        return _roll(site, target, saved, saved)
+
+
+def watch(site, target, receipt, *, verify=None):
+    """Bind this supervisor invocation to the specific container it started."""
+    with service_lock(target):
+        saved = _files(target)[2]
+        _, cid = _roll(site, target, saved, saved)
+        if verify is not None:
+            verify(cid)
+        release_inventory.write(receipt, {"consumer": validate(target), "id": cid,
+                                          "invocation": os.environ.get("INVOCATION_ID")})
+    subprocess.run(["docker", "wait", cid], check=True, stdout=subprocess.DEVNULL)
+    # The systemd restart policy also covers a clean exit of a persistent store.
+    return 1
+
+
+def stop_watched(target, receipt):
+    """Stop only the container bound to this invocation, even across a rollout."""
+    with service_lock(target):
+        if not receipt.exists():
+            return
+        record = release_inventory.read(receipt)
+        if record["consumer"] != validate(target):
+            raise ValueError("Supervisor receipt belongs to another Compose service")
+        if record["invocation"] != os.environ.get("INVOCATION_ID"):
+            return
+        row = _container(target)
+        if row and row["id"] == record["id"]:
+            subprocess.run(["docker", "stop", "--time", "35", row["id"]], check=True, stdout=subprocess.DEVNULL)
+        receipt.unlink()
