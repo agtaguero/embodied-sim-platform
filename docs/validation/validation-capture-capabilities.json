@@ -8,30 +8,30 @@
       "formal_target_episodes": 10,
       "target_reached": true,
       "quantity_shortfall": null,
-      "identity_sha256": "d162a9d34979b0109412ca6ec519f791ab33e0761ea63469eb3c60844bf75214",
-      "capture_code_sha256": "f7d72f60b9c42ebc87824fff161c4081356767e1db5d1c57838cb9e6a71659a9",
+      "identity_sha256": "64fb6f0e0133b40d1505c462e5ba1545345b39e55754e16544ab85a59de2fdb8",
+      "capture_code_sha256": "fbee9e88b66b19b3b3a8d91bd729f0b5d71cbf19734705f64d2c7a56098eee4b",
       "accepted_episodes": 10,
       "hardware_validated": [],
-      "scope": "Automated external-input native PushCube capture and independent readback after the shared ManiSkill adapter update.",
+      "scope": "Automated external-input native PushCube capture. Independent readback verified the cube position against the native goal radius and height thresholds at every step.",
       "small_batch": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pushcube/diagnostic-2/report.json",
-        "sha256": "5205d4862fa0fc32f45a331070a689d463b35621275bf94a3712d59f5e623c64"
+        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/diagnostic-2/report.json",
+        "sha256": "0bc99e334ee950683d68d22b9e90ff191028bf54b99b24b88abfb45b0b4a6ecb"
       },
       "formal_batch": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pushcube/formal-10/report.json",
-        "sha256": "4a9ce9ae323ef6c2fcd30cd81cddc682be81ff615b027bf07098398cee8aab76"
+        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/formal-10/report.json",
+        "sha256": "4fc1848ac11c8354de105538bcae691663a5073a89eaf2c371c6f1ddbe3a8ca9"
       },
       "independent_audit": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pushcube/independent-audit.json",
-        "sha256": "94802a2e62972c975568546ef355d1c6f8d15275b2f93951d5fa3d01bf53c627"
+        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/independent-audit.json",
+        "sha256": "d4c472b9ed17c1eb49e9b727948ec7c67aa36d082e96a79df20580f7c8fc35fa"
       },
       "predicate_readback": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pushcube/measured-readback.json",
-        "sha256": "385eadecaac596a252582a0f3a313cd43e308c67c275a530dc4a124e2ffb548b"
+        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/measured-readback.json",
+        "sha256": "c812f3841ed657a43f1778813ad089daaf8bcbaa21052990b6379944bd201ef5"
       },
       "source_bindings": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pushcube/maniskill-baseline.json",
-        "sha256": "1da6b61a42a826149a9b87a090b29c1a105e9029d34e914afd28aa6e8b7714fb"
+        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/maniskill-baseline.json",
+        "sha256": "f63c222ea810d47945761c9de4d90231e4385e29cf6caf917036b2fbddb92280"
       }
     },
     "maniskill.PickCube-v1.capture.v1": {
@@ -41,30 +41,30 @@
       "formal_target_episodes": 10,
       "target_reached": true,
       "quantity_shortfall": null,
-      "identity_sha256": "924765acaa0cd80b9beff4bec1e1e1cd33cf10e2769fbb69b69a68ae37ff719e",
-      "capture_code_sha256": "f7d72f60b9c42ebc87824fff161c4081356767e1db5d1c57838cb9e6a71659a9",
+      "identity_sha256": "26f8e83271e1a00ee7c58d8007479b081aaf132e858a193be0b65c11a43b9197",
+      "capture_code_sha256": "fbee9e88b66b19b3b3a8d91bd729f0b5d71cbf19734705f64d2c7a56098eee4b",
       "accepted_episodes": 10,
       "hardware_validated": [],
-      "scope": "Automated external-input native capture. Independently verified seeded raw observations, commands, native predicates and the live recording digest.",
+      "scope": "Automated external-input native PickCube capture. Independent readback verified seeded raw observations, recording digests, goal distance and arm velocity.",
       "small_batch": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pickcube/diagnostic-2/report.json",
-        "sha256": "bc2ad44ed9a56b23ec5bbb0505c8a8677bae514627ce89f9317cb746870eebe3"
+        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/diagnostic-2/report.json",
+        "sha256": "ba6b243a26030ad45029c3cb68513e54dc2450d7f090c2761fd8172c296e2046"
       },
       "formal_batch": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pickcube/formal-10/report.json",
-        "sha256": "560197bf66a0bd973d5a670df77a300288315020c0f89d79c4dd756bf0a90e8a"
+        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/formal-10/report.json",
+        "sha256": "78d1d7ecc163d321d4fb0773de0d7fcf00e0ffb2d820e5e2093a4032eff378c3"
       },
       "independent_audit": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pickcube/independent-audit.json",
-        "sha256": "f2813cd43a20031110e04327d9fadb22ab63725298662d6a74dd4c185ef86886"
+        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/independent-audit.json",
+        "sha256": "2602183707eaf99029c299fa78c45e0d0b53e5f8786f6d765883c282ad8dc78b"
       },
       "source_bindings": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pickcube/source-bindings.json",
-        "sha256": "b014dd4b7afe97f9a14e35280be1d46a7a518bb0ebbe946511be05952bef9802"
+        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/source-bindings.json",
+        "sha256": "83c5b1748b3d82cff43eb5d2e9653138acc4682039389c788a18bdc9ea777b0b"
       },
       "predicate_readback": {
-        "path": ".local-data/validation/native-ui-repairs-20261122/pickcube/measured-readback.json",
-        "sha256": "31bdf308acfff5253fb9c688e3a9cd6401d069ff8740d82a15ba857bb8938c5a"
+        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/measured-readback.json",
+        "sha256": "8b0ded2b127602fc939e0e618dc7615b46084cf25959895a92ed08b092c5f573"
       }
     },
     "robotwin.stack_blocks_two.clean.capture.v1": {
