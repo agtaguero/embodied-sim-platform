@@ -8,30 +8,53 @@
       "formal_target_episodes": 10,
       "target_reached": true,
       "quantity_shortfall": null,
-      "identity_sha256": "64fb6f0e0133b40d1505c462e5ba1545345b39e55754e16544ab85a59de2fdb8",
-      "capture_code_sha256": "fbee9e88b66b19b3b3a8d91bd729f0b5d71cbf19734705f64d2c7a56098eee4b",
+      "identity_sha256": "4d1b653c19344094f4123288f9b99643bf71c407c0653c8281484303596e520f",
+      "capture_code_sha256": "a22519b6b237af6950e757ff21026db64c18fb238f227156e1e18505c28cdb3d",
       "accepted_episodes": 10,
       "hardware_validated": [],
       "scope": "Automated external-input native PushCube capture. Independent readback verified the cube position against the native goal radius and height thresholds at every step.",
       "small_batch": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/diagnostic-2/report.json",
-        "sha256": "0bc99e334ee950683d68d22b9e90ff191028bf54b99b24b88abfb45b0b4a6ecb"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pushcube/diagnostic-2/report.json",
+        "sha256": "88c9fe6b5f2a4327056dcad74478edee0a6b98064929d806d1b79cc1a2386d5f"
       },
       "formal_batch": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/formal-10/report.json",
-        "sha256": "4fc1848ac11c8354de105538bcae691663a5073a89eaf2c371c6f1ddbe3a8ca9"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pushcube/formal-10/report.json",
+        "sha256": "b0a1ac11d94a28297a71c40d44a0cedf62f6383639c702f3a26d9f75d989f4e4"
       },
       "independent_audit": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/independent-audit.json",
-        "sha256": "d4c472b9ed17c1eb49e9b727948ec7c67aa36d082e96a79df20580f7c8fc35fa"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pushcube/independent-audit.json",
+        "sha256": "d08b6ca32caa8bbd204bf5053e507400c76091e206eac873d173b4eb89b18ce2"
       },
       "predicate_readback": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/measured-readback.json",
-        "sha256": "c812f3841ed657a43f1778813ad089daaf8bcbaa21052990b6379944bd201ef5"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pushcube/measured-readback.json",
+        "sha256": "73c323edc616b44c6bfe271cfbb929942491a29a320a4e7527db3b8eb0cbd613"
       },
       "source_bindings": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pushcube/maniskill-baseline.json",
-        "sha256": "f63c222ea810d47945761c9de4d90231e4385e29cf6caf917036b2fbddb92280"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pushcube/maniskill-baseline.json",
+        "sha256": "3d430d3a51f3594e2a1364b99a986f7b167566a8ba1714c4cebc4aa3040a5817"
+      },
+      "executions": {
+        "8485a598b31fd267290fe1f4115968628f3f43fba93914b324a08d7c66052d97": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "8485a598b31fd267290fe1f4115968628f3f43fba93914b324a08d7c66052d97",
+          "capture_code_sha256": "fbee9e88b66b19b3b3a8d91bd729f0b5d71cbf19734705f64d2c7a56098eee4b",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Kubernetes gen-maniskill published ten seeded scenes through the capture protocol. Independent dataset readback verified commands, source families, initial poses and the native success predicate.",
+          "formal_batch": {
+            "path": ".local-data/maintenance/registry-cutover-20261202/portable-maniskill-4f52b495-cloud-layer-PushCube-v1-formal-batch.json",
+            "sha256": "6a5628f31c22a7c1112279c68816fa161eebf0feeccc733371a8ca67dfafb7a1"
+          },
+          "independent_audit": {
+            "path": ".local-data/maintenance/registry-cutover-20261202/portable-maniskill-4f52b495-cloud-layer-PushCube-v1-independent-audit.json",
+            "sha256": "5de2c5d033490a9905172fac76e9094a71b0df406c9a1228d627b218a1d6a1e3"
+          }
+        }
       }
     },
     "maniskill.PickCube-v1.capture.v1": {
@@ -41,30 +64,53 @@
       "formal_target_episodes": 10,
       "target_reached": true,
       "quantity_shortfall": null,
-      "identity_sha256": "26f8e83271e1a00ee7c58d8007479b081aaf132e858a193be0b65c11a43b9197",
-      "capture_code_sha256": "fbee9e88b66b19b3b3a8d91bd729f0b5d71cbf19734705f64d2c7a56098eee4b",
+      "identity_sha256": "8c6151a131fbb739ae2a1d70ac357845f40a3fd4b7e051e0f5c674ce44c82558",
+      "capture_code_sha256": "a22519b6b237af6950e757ff21026db64c18fb238f227156e1e18505c28cdb3d",
       "accepted_episodes": 10,
       "hardware_validated": [],
       "scope": "Automated external-input native PickCube capture. Independent readback verified seeded raw observations, recording digests, goal distance and arm velocity.",
       "small_batch": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/diagnostic-2/report.json",
-        "sha256": "ba6b243a26030ad45029c3cb68513e54dc2450d7f090c2761fd8172c296e2046"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pickcube/diagnostic-2/report.json",
+        "sha256": "16d1cbfb43a91f1de2bb149bd14ac2a46362b8ce7c88392e01df54f9ff642a6e"
       },
       "formal_batch": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/formal-10/report.json",
-        "sha256": "78d1d7ecc163d321d4fb0773de0d7fcf00e0ffb2d820e5e2093a4032eff378c3"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pickcube/formal-10/report.json",
+        "sha256": "f3ea5acb0d868f532c5dd1f4c2d7034fb7072a0b5070394e0886a534e6429487"
       },
       "independent_audit": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/independent-audit.json",
-        "sha256": "2602183707eaf99029c299fa78c45e0d0b53e5f8786f6d765883c282ad8dc78b"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pickcube/independent-audit.json",
+        "sha256": "18c5a4898b98aea47c1151aa6bf253aecfebca3372f4bba78fd41fc077aea1b3"
       },
       "source_bindings": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/source-bindings.json",
-        "sha256": "83c5b1748b3d82cff43eb5d2e9653138acc4682039389c788a18bdc9ea777b0b"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pickcube/source-bindings.json",
+        "sha256": "c2fd5566516ce332bb53c33d5c56e628fa185c1164bc6f9c333e8f3ae216d04c"
       },
       "predicate_readback": {
-        "path": ".local-data/validation/maniskill-capture-20261202/pickcube/measured-readback.json",
-        "sha256": "8b0ded2b127602fc939e0e618dc7615b46084cf25959895a92ed08b092c5f573"
+        "path": ".local-data/validation/registry-native-gate-1cfd33e6/pickcube/measured-readback.json",
+        "sha256": "8c56d1de26e27af6c4c2242fdf28a2670713623d56255901344c565dcfe5eedb"
+      },
+      "executions": {
+        "9039d4f6f14e17772189ba30760a3256e21b9df02d4ec8e21da7e26403ec814d": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "9039d4f6f14e17772189ba30760a3256e21b9df02d4ec8e21da7e26403ec814d",
+          "capture_code_sha256": "fbee9e88b66b19b3b3a8d91bd729f0b5d71cbf19734705f64d2c7a56098eee4b",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Kubernetes gen-maniskill published ten seeded scenes through the capture protocol. Independent dataset readback verified commands, source families, initial poses and the native success predicate.",
+          "formal_batch": {
+            "path": ".local-data/maintenance/registry-cutover-20261202/portable-maniskill-4f52b495-cloud-layer-PickCube-v1-formal-batch.json",
+            "sha256": "a2d483a26a1bb0ba00cc26aa163bbf13b9462ba67fcd66e5e0e57911a353c360"
+          },
+          "independent_audit": {
+            "path": ".local-data/maintenance/registry-cutover-20261202/portable-maniskill-4f52b495-cloud-layer-PickCube-v1-independent-audit.json",
+            "sha256": "0b2811666f369b2b0413f57b18ed5a83ffc97111b47f9355a7f7b37e1930ace3"
+          }
+        }
       }
     },
     "robotwin.stack_blocks_two.clean.capture.v1": {

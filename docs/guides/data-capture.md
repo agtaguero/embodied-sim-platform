@@ -11,9 +11,10 @@ Portable 使用 `portable.panda_push_cube.mujoco.capture.v1`，旧自动合成�
 独立采集证据；不满足准入时拒绝创建并显示原因。首次严格预检可能需要较长时间。
 云端选项保留目标镜像/profile 的资格状态；创建时仍重新核验。
 
-2026-12-02 已按当前采集代码和运行身份重新验证 ManiSkill 的 PickCube 和 PushCube。
+工作站的原生子进程启动确认改动后，已按新的采集代码和运行身份重新验证 ManiSkill 的 PickCube 和 PushCube。
 每项的 2 条诊断示范和 10 条正式示范均通过。从发布轨迹逐步复算了 PickCube 的目标距离和机械臂速度，
 以及 PushCube 的目标半径和方块高度，并对全部 20 条正式示范完成独立审计。
+Kubernetes 的 `gen-maniskill` 执行环境也分别发布了 10 条不同种子的示范，逐条读回数据集并复算原生成功判据。工作站和容器的验收分别绑定各自的运行身份。
 两项的运行身份、批次与读回摘要见[采集准入记录](../validation/validation-capture-capabilities.json)。
 
 ## 从任务或保存的实例开始操控
