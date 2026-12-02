@@ -66,40 +66,53 @@ def _read(site, identity, group):
     positions = {}
     for key, target in group.items():
         field = target["group"]
-        matches = [(i, row["image"]) for i, row in enumerate(spec.get(field, []))
+        matches = [(i, row) for i, row in enumerate(spec.get(field, []))
                    if row["name"] == target["container"]]
         if len(matches) != 1:
             raise ValueError(f"Auxiliary workload no longer contains its registered container: {key}")
-        i, image = matches[0]
-        positions[key] = (f"/spec/template/spec/{field}/{i}/image", image)
+        i, row = matches[0]
+        policy = row["imagePullPolicy"]
+        if policy not in {"Always", "IfNotPresent", "Never"}:
+            raise ValueError(f"Unknown image pull policy for release container: {key}")
+        positions[key] = (f"/spec/template/spec/{field}/{i}", row["image"], policy)
     return kubectl, document["metadata"], positions
 
 
 def snapshot(site, directory, revision, expected, new):
-    """Capture only previously unmanaged containers, before making a change to either system."""
+    """Capture immutable images and their pull policies before changing either system."""
     if not new:
         return {}
     if not inventory.REVISION.fullmatch(revision):
         raise ValueError("Auxiliary workloads require an enrolled Helm revision")
     path = Path(directory) / ("workloads-" + revision + ".json")
     before = inventory.read(path) if path.exists() else {}
-    if any(key in before and before[key] != value for key, value in expected.items()):
+    def image_of(row):
+        return row if isinstance(row, str) else row["image"]
+    if any(key in before and image_of(before[key]) != value for key, value in expected.items()):
         raise ValueError("Previous release workload snapshot differs from its Helm values")
-    missing = new.keys() - before.keys()
+    missing = {key for key in new if key not in before or isinstance(before[key], str)}
+    changed = False
     for identity, group in _groups(site, dict.fromkeys(missing)).items():
         _, _, positions = _read(site, identity, group)
-        for key, (_, image) in positions.items():
+        for key, (_, image, policy) in positions.items():
+            if key in before and image != before[key]:
+                # Older releases stored just the image. During an interrupted roll the old
+                # template may already be gone, so its pull policy cannot be reconstructed.
+                if image == new[key]:
+                    continue
+                raise ValueError(f"Auxiliary workload differs from the accepted release: {key}")
             if not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", image):
                 raise ValueError(f"Auxiliary rollback requires the actual previous immutable image: {key}")
             if key in expected and image != expected[key]:
                 raise ValueError(f"Auxiliary workload differs from the accepted release: {key}")
-            before[key] = image
-    if missing:
+            before[key] = {"image": image, "pullPolicy": policy}
+            changed = True
+    if changed:
         inventory.write(path, before)
-    return {key: before[key] for key in new}
+    return {key: image_of(before[key]) for key in new}
 
 
-def apply(site, before, after):
+def apply(site, before, after, *, policies=None):
     """Change just the selected images, once per workload. Resume an interrupted roll in place."""
     if before.keys() != after.keys():
         raise ValueError("The transition must protect a prior image for every auxiliary container")
@@ -108,13 +121,16 @@ def apply(site, before, after):
         patch = [{"op": "test", "path": "/metadata/uid", "value": meta["uid"]},
                  {"op": "test", "path": "/metadata/resourceVersion", "value": meta["resourceVersion"]}]
         replacements = []
-        for key, (path, image) in positions.items():
-            if image == after[key]:
-                continue
-            if image != before[key]:
+        for key, (path, image, policy) in positions.items():
+            if image not in (before[key], after[key]):
                 raise ValueError(f"Concurrent change to auxiliary workload image: {key}")
-            patch.append({"op": "test", "path": path, "value": image})
-            replacements.append({"op": "replace", "path": path, "value": after[key]})
+            desired = (policies or {}).get(key, policy)
+            if after[key].startswith(site["formal"]["pull"] + "/sim-platform/") and desired == "Never":
+                desired = "IfNotPresent"
+            for field, current, proposed in (("image", image, after[key]), ("imagePullPolicy", policy, desired)):
+                if current != proposed:
+                    patch.append({"op": "test", "path": path + "/" + field, "value": current})
+                    replacements.append({"op": "replace", "path": path + "/" + field, "value": proposed})
         kind, name = identity[2:]
         if replacements:
             subprocess.run([*kubectl, "patch", kind, name, "--type=json", "-p", json.dumps(patch + replacements)],
@@ -126,4 +142,24 @@ def previous(directory, revision, required):
     if not required:
         return {}
     record = inventory.read(Path(directory) / ("workloads-" + revision + ".json"))
-    return {key: record[key] for key in required}
+    return {key: record[key] if isinstance(record[key], str) else record[key]["image"] for key in required}
+
+
+def restore(site, directory, revision, before, after):
+    if not after:
+        return
+    record = inventory.read(Path(directory) / ("workloads-" + revision + ".json"))
+    policies = {key: record[key]["pullPolicy"] for key in after if not isinstance(record[key], str)}
+    apply(site, before, after, policies=policies)
+
+
+def confirmed(site, directory, revision, images):
+    """Persist observed template fields alongside the accepted release, including after rollback."""
+    rows = {}
+    for identity, group in _groups(site, images).items():
+        _, _, positions = _read(site, identity, group)
+        for key, (_, image, policy) in positions.items():
+            if image != images[key] or (image.startswith(site["formal"]["pull"] + "/sim-platform/") and policy == "Never"):
+                raise ValueError(f"Auxiliary workload cannot pull its accepted image: {key}")
+            rows[key] = {"image": image, "pullPolicy": policy}
+    inventory.write(Path(directory) / ("workloads-" + revision + ".json"), rows)

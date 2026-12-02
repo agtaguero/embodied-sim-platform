@@ -303,7 +303,7 @@ def run(args, catalog):
                         try:
                             release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
                         finally:
-                            release_workloads.apply(site, external, before)
+                            release_workloads.restore(site, state_path.parent, args.expected, external, before)
                         raise
                 else:
                     release_workloads.apply(site, before, external)
@@ -398,7 +398,7 @@ def operate(args, catalog, site):
                 check_auxiliary_models(site, desired_helm)
             if actual != rev:
                 try:
-                    release_workloads.apply(site, external, desired_external)
+                    release_workloads.restore(site, directory, target["revision"], external, desired_external)
                     release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
                     subprocess.run([*helm, "rollback", site["release"], target["revision"][1:], "--wait",
                                     "--timeout", site["timeout"]], check=True)
@@ -406,16 +406,16 @@ def operate(args, catalog, site):
                     try:
                         release_helm.restore(site, current_helm, desired_helm, image_bindings)
                     finally:
-                        release_workloads.apply(site, desired_external, external)
+                        release_workloads.restore(site, directory, args.expected, desired_external, external)
                     raise
             else:
-                release_workloads.apply(site, external, desired_external)
+                release_workloads.restore(site, directory, target["revision"], external, desired_external)
                 release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
             observed = live_readback(site, restored, formal, allowed)
             inventory.write(directory / ("observed-" + rev + ".json"), observed)
             inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
             if desired_external:
-                inventory.write(directory / ("workloads-" + rev + ".json"), desired_external)
+                release_workloads.confirmed(site, directory, rev, desired_external)
             if desired_helm:
                 release_helm.snapshot(site, directory, rev, desired_helm, desired_helm)
             inventory.write(legacy_path, observed["legacyBindings"])
@@ -481,7 +481,7 @@ def operate(args, catalog, site):
                 overlay = inventory.read(prepared_path) if prepared_path.exists() else {}
                 external = overlay.get("releaseWorkloadImages", {})
                 if external:
-                    inventory.write(directory / ("workloads-" + args.revision + ".json"), external)
+                    release_workloads.confirmed(site, directory, args.revision, external)
                 auxiliaries = overlay.get("releaseHelmValues", {})
                 if auxiliaries:
                     facts = observed["auxiliaryHelm"]
@@ -514,9 +514,9 @@ def operate(args, catalog, site):
                     auxiliaries = overlay.get("releaseHelmValues", {})
                     prior_helm = release_helm.enrolled(directory, accepted, auxiliaries)
                     release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
-                    release_workloads.apply(site, external, before)
+                    release_workloads.restore(site, directory, accepted, external, before)
                     if rev != accepted and before:
-                        inventory.write(directory / ("workloads-" + rev + ".json"), before)
+                        release_workloads.confirmed(site, directory, rev, before)
                     if rev != accepted and prior_helm:
                         expected = {key: row["values"] for key, row in prior_helm.items()}
                         release_helm.snapshot(site, directory, rev, expected, expected)

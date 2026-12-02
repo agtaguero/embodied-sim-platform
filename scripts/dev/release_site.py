@@ -120,6 +120,9 @@ def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="c
                   if c["image"] == ref and (container is None or container == c["name"])]
     if not containers:
         raise ValueError(f"{name} does not select the intended digest")
+    if container is not None and any(c["name"] in containers and c.get("imagePullPolicy") == "Never"
+                                     for c in spec["template"]["spec"].get(group, [])):
+        raise ValueError(f"Registered container cannot pull its released image: {name}/{container}")
     labels = ",".join(k + "=" + v for k, v in spec["selector"]["matchLabels"].items())
     pods = command_json([*kubectl, "get", "pods", "-l", labels, "-o", "json"])["items"]
     allowed_owners = {obj["metadata"]["uid"]}

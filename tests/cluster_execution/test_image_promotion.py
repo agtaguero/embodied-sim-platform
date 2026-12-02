@@ -126,8 +126,8 @@ def test_external_workloads_share_a_chart_role_and_require_each_named_container(
     with pytest.raises(ValueError, match="Auxiliary"):
         flow.check_values(site, state, {**values, "releaseWorkloadImages": {key_sql: d}})
 
-    live = {key_sql: ("/spec/template/spec/containers/0/image", "old/sql@" + db),
-            key_init: ("/spec/template/spec/initContainers/0/image", "old/config@" + control)}
+    live = {key_sql: ["/spec/template/spec/containers/0", "old/sql@" + db, "Never"],
+            key_init: ["/spec/template/spec/initContainers/0", "old/config@" + control, "Always"]}
     def read(site, identity, group):
         return ["kubectl"], {"uid": "pod-owner", "resourceVersion": "12"}, {k: live[k] for k in group}
     monkeypatch.setattr(workloads, "_read", read)
@@ -139,21 +139,27 @@ def test_external_workloads_share_a_chart_role_and_require_each_named_container(
             assert patch[:2] == [{"op": "test", "path": "/metadata/uid", "value": "pod-owner"},
                                  {"op": "test", "path": "/metadata/resourceVersion", "value": "12"}]
             for change in patch[2:]:
-                key = next(k for k, row in live.items() if row[0] == change["path"])
+                path, field = change["path"].rsplit("/", 1)
+                key = next(k for k, row in live.items() if row[0] == path)
+                index = {"image": 1, "imagePullPolicy": 2}[field]
                 if change["op"] == "test":
-                    assert live[key][1] == change["value"]
+                    assert live[key][index] == change["value"]
                 else:
-                    live[key] = change["path"], change["value"]
+                    live[key][index] = change["value"]
     monkeypatch.setattr(workloads.subprocess, "run", run)
     after = values["releaseWorkloadImages"]
     before = workloads.snapshot(site, tmp_path, "r1", {}, after)
     workloads.apply(site, before, after)
     workloads.apply(site, before, after)
     assert len([args for args in calls if "patch" in args]) == 1
+    assert live[key_sql][2] == "IfNotPresent" and live[key_init][2] == "Always"
+    workloads.confirmed(site, tmp_path, "r2", after)
     assert workloads.snapshot(site, tmp_path, "r1", {}, after) == before
-    workloads.apply(site, after, workloads.previous(tmp_path, "r1", after))
-    assert {k: ref for k, (_, ref) in live.items()} == before
-    live[key_sql] = live[key_sql][0], "unrelated/sql@" + digest(b"somebody else's rollout")
+    workloads.restore(site, tmp_path, "r1", after, workloads.previous(tmp_path, "r1", after))
+    assert {k: ref for k, (_, ref, _) in live.items()} == before and live[key_sql][2] == "Never"
+    inv.write(tmp_path / "workloads-r1.json", before)
+    assert workloads.snapshot(site, tmp_path, "r1", before, after) == before
+    live[key_sql][1] = "unrelated/sql@" + digest(b"somebody else's rollout")
     with pytest.raises(ValueError, match="Concurrent change"):
         workloads.apply(site, before, after)
     assert len([args for args in calls if "patch" in args]) == 2

@@ -53,6 +53,8 @@ RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把�
 
 站点发布配置的 `releaseWorkloads` 登记每个随主发布切换的辅助容器。每项给出所用 `consumers` 集群的零基索引 `cluster`、`namespace`、`kind`、`name`、`group`、`container` 和目录中的 `role`。支持 Deployment 和 StatefulSet 的普通及初始化容器。同一角色可以同时服务主应用和多个辅助容器。
 
+登记容器从节点预装镜像迁到正式库时，发布器会在同一次 Pod 模板更新中把 `Never` 改为 `IfNotPresent`。节点上已有相同摘要时直接启动，缺少摘要时从正式库拉取。`Always` 策略继续生效。发布记录保存实际镜像和拉取策略，回退到历史预装镜像时可恢复原策略。
+
 把这些容器的正式地址写入本次 Helm values 的 `releaseWorkloadImages`，键依次由集群索引、命名空间、工作负载种类、名称、容器组和容器名组成，用斜线连接。首次接管时，发布器读取并保存原模板中的固定摘要。同一工作负载的镜像字段一起更新，遇到并发修改时保留待发布记录。发布验收逐容器核对就绪 Pod 的所有者和实际 imageID。整套回退读取原修订的辅助清单。按独立流程部署时，使用同一份辅助镜像映射更新相应工作负载，再执行 `confirm`。
 
 独立 Helm 部署通过 `releaseHelm` 加入站点发布。每项登记消费者集群索引 `cluster`、`namespace`、`release`、该集群的 Helm 命令数组 `helm` 和此命令能读取的项目 chart 路径 `chart`。命令需要支持通过标准输入读取 values。保留 Web、已冻结 API 和编排器的站点可登记 `suspended: true`，此状态要求两个业务 Deployment 的期望副本数均为零。
