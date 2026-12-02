@@ -2,7 +2,7 @@
 
 ## 跨页预热与并行准备
 
-2026-12-01 在 `byd-MS-7E06` 的正式项目 `sim-owner-invite`，使用普通会员已登录的本机 Chrome 完成实测。正式站当前运行 Helm r35，隔离分支为 `codex/evaluation-first-action`。r34 发布了工作台预热和两个 π0.5 仿真镜像。r35 仅更新网页，修复了从固定方案链接返回时恢复原选择的行为。r33 保留为本轮之前的回退版本。项目负责人决定是否合入主线。[正式评测入口](https://sim.agtaguero.win/#/evaluation/libero)
+2026-12-01 在 `byd-MS-7E06` 的正式项目 `sim-owner-invite`，使用普通会员已登录的本机 Chrome 完成实测。r34 发布了工作台预热和两个 π0.5 仿真镜像。最终验收使用 Helm r35，修复了从固定方案链接返回时恢复原选择的行为。r33 保留为本轮之前的回退版本。2026-12-02 项目负责人批准将隔离分支 `codex/evaluation-first-action` 的已验版本合入 `main`，继续在正式项目试用。[正式评测入口](https://sim.agtaguero.win/#/evaluation/libero)
 
 从「模型评测」选择基准。LIBERO 在「评测算法」中选择 OpenVLA-OFT 或 GR00T N1.7，再选「LIBERO-10 食材入篮 / 一回合」。RoboCasa 和 RoboTwin 默认选中已核验的 π0.5，直接选固定方案即可。旧资格和验证按钮位于「模型版本详情」。预热开始后，可以在同一标签页打开别的任务、运行记录或资产，也可以刷新页面。工作台顶部持续显示进度，就绪时显示提醒并更改标签页标题。点击「提交已就绪评测」启动原生动作，「查看任务与录像」打开对应的任务及尝试。
 
@@ -36,7 +36,7 @@
 
 ## 选定方案预热的公网候选
 
-2026-12-01 在正式项目 `sim-owner-invite` 从本机 Chrome 用普通会员实测。隔离分支为 `codex/evaluation-first-action`，该轮验收使用 Helm r33。r29 保存了启用预热前的配置。此次代码是否进入主线由项目负责人决定。[正式模型评测入口](https://sim.agtaguero.win/#/evaluation/models)
+2026-12-01 在正式项目 `sim-owner-invite` 从本机 Chrome 用普通会员实测，该轮验收使用 Helm r33。r29 保存了启用预热前的配置。后续 r35 验收及合入决定见本页开头。[正式模型评测入口](https://sim.agtaguero.win/#/evaluation/models)
 
 RoboCasa、RoboTwin 在模型栏自动选中唯一支持预热的策略。选固定方案即开始原生预检和准备。LIBERO 可先选标有「支持选方案预热」的 OFT 或 GR00T，再选「LIBERO-10 食材入篮 / 一回合」。页面显示排队、模型加载或编译、场景与首帧准备、就绪倒计时。「提交已就绪评测」按钮变为可点后，点击即可启动该回合的策略动作。「查看任务与录像 → 查看尝试」可回看原生结果和已记录的计时。
 
