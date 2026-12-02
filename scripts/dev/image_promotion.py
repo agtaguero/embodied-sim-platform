@@ -461,7 +461,7 @@ def operate(args, catalog, site):
                 for f in ledger.glob("*/*.json"):
                     record = inventory.read(f)
                     rec = record["receipt"]
-                    if (rec["role"], rec["manifest_digest"]) in accepted or time.time() - record["staged"] >= keep_days * 86400:
+                    if record.get("retireLocal") or (rec["role"], rec["manifest_digest"]) in accepted or time.time() - record["staged"] >= keep_days * 86400:
                         receipts.append(rec)
             finished = []
             for rec in receipts:
@@ -479,13 +479,22 @@ def operate(args, catalog, site):
                 if candidate.manifest(repo, sha, missing=True) is None:
                     finished.append(rec)
             local = [r for r in finished if "local_tag" in r]
+            deferred = set()
             if state or local:
-                sync_host(state or {"current": {"images": {}}, "rollback": None},
-                          site["formal"].get("dockerPull", site["formal"]["pull"]) if state else urlsplit(candidate.url).netloc, local,
-                          {d for _, d in holds}, True, catalog, inventory.RELEASE_TAG, formal,
-                          previous_authority=site.get("previousDockerAuthority") if state else None)
+                deferred = sync_host(state or {"current": {"images": {}}, "rollback": None},
+                                     site["formal"].get("dockerPull", site["formal"]["pull"]) if state else urlsplit(candidate.url).netloc,
+                                     local, {d for _, d in holds}, True, catalog, inventory.RELEASE_TAG, formal,
+                                     candidate_holds={d for repo, d in holds if repo.startswith("sim-platform-build/")},
+                                     candidate_authorities=(site["candidate"]["pull"], urlsplit(candidate.url).netloc),
+                                     previous_authority=site.get("previousDockerAuthority") if state else None)
             for rec in finished:
-                (ledger / rec["role"] / (rec["manifest_digest"][7:] + ".json")).unlink(missing_ok=True)
+                path = ledger / rec["role"] / (rec["manifest_digest"][7:] + ".json")
+                if rec.get("local_tag") in deferred:
+                    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    record = inventory.read(path) if path.exists() else {"receipt": rec, "staged": time.time()}
+                    inventory.write(path, {**record, "retireLocal": True})
+                    continue
+                path.unlink(missing_ok=True)
                 proof_path(directory, rec["role"], rec["manifest_digest"]).unlink(missing_ok=True)
             return
 

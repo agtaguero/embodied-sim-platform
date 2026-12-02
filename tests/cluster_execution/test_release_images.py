@@ -190,6 +190,40 @@ def test_host_uses_manifest_for_release_and_preserves_running_and_unmanaged_tags
     assert changes == [("image", "tag", "config-b", "local/sim-platform/web:r2")]
 
 
+def test_active_formal_pod_allows_retiring_only_its_completed_candidate_alias(monkeypatch):
+    import json
+    from scripts.dev import release_host
+
+    state = release.advance(None, accepted("r2", web=B), "none", CAT)
+    candidate = "sim-platform-build/web:build-example"
+    receipt = {"role": "web", "local_tag": candidate, "local_id": "config", "manifest_digest": B}
+    rows = [{"Repository": repo, "Tag": tag, "Digest": B, "ID": "config"}
+            for repo, tag in [("local/sim-platform/web", "r2"), candidate.split(":"),
+                              ("build-reader/sim-platform-build/web", "build-example")]]
+    running = ["host-container"]
+    removed = []
+    def docker(*args):
+        if args[:2] == ("image", "ls"):
+            return "\n".join(json.dumps(row) for row in rows)
+        if args[:2] == ("ps", "-aq"):
+            return "\n".join(running)
+        if args[:2] in {("container", "inspect"), ("image", "inspect")}:
+            return "config"
+        assert args[:3] == ("image", "rm", "--no-prune")
+        removed.append(args[-1])
+        return ""
+    monkeypatch.setattr(release_host, "docker", docker)
+    def reconcile(candidate_holds):
+        return release_host.sync_host(state, "local", [receipt], {B}, True, CAT, release.RELEASE_TAG, None,
+                                      candidate_holds=candidate_holds, candidate_authorities=("build-reader", "build-writer"))
+    assert reconcile(set()) == {candidate}
+    running.clear()
+    assert reconcile({B}) == {candidate}
+    assert not removed
+    assert reconcile(set()) == set()
+    assert removed == ["build-reader/" + candidate, candidate]
+
+
 def test_distribution_release_rotation_with_shared_child_and_readback(tmp_path):
     import hashlib
     import json

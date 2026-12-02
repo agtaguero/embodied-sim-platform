@@ -8,7 +8,8 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True)
 
 
-def sync_host(state, authority, completed, holds, apply, catalog, release_tag, registry, *, promoted=False, previous_authority=None):
+def sync_host(state, authority, completed, holds, apply, catalog, release_tag, registry, *,
+              candidate_holds=None, candidate_authorities=(), previous_authority=None):
     images = [json.loads(line) for line in docker("image", "ls", "-a", "--digests", "--no-trunc",
                                                   "--format", "{{json .}}").splitlines()]
     prefix = authority + "/sim-platform/"
@@ -47,24 +48,25 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
     protected = used | holds
     retired = {tag for tag, row in local.items() if row["Repository"] in managed and release_tag.fullmatch(row["Tag"])
                and tag not in current}
-    # A candidate for an accepted artifact is now available by its immutable release name.
+    # A formal Pod and a candidate Pod may use the same content through different repositories.
+    candidate_protection = used | (holds if candidate_holds is None else candidate_holds)
     finished = set()
-    if promoted:
-        recorded = {row["source"].split("@")[1] for slot in state.values() if slot for row in slot["images"].values()}
-        finished.update(tag for tag, row in local.items() if tag.removeprefix(authority + "/").startswith("sim-platform-build/")
-                        and (row["Digest"] in recorded or row["ID"] in recorded))
+    deferred = set()
     for receipt in completed:
         tag = receipt.get("local_tag", "")
         if not tag.startswith("sim-platform-build/"):
             continue
-        for name in (tag, authority + "/" + tag):
+        names = [tag, *(host + "/" + tag for host in candidate_authorities or (authority,))]
+        for name in names:
             if name in local:
                 row, digest = local[name], receipt["manifest_digest"]
                 if digest not in {row["ID"], row["Digest"]} and row["ID"] != receipt.get("local_id"):
                     raise ValueError(f"Completed build tag no longer matches its receipt: {name}")
-                if digest not in holds:
+                if candidate_protection.isdisjoint({digest, row["ID"], row["Digest"]}):
                     finished.add(name)
-    remove = {tag for tag in retired | finished if local[tag]["Digest"] not in holds and local[tag]["ID"] not in protected}
+                else:
+                    deferred.add(tag)
+    remove = finished | {tag for tag in retired if local[tag]["Digest"] not in holds and local[tag]["ID"] not in protected}
     for tag in sorted(remove):
         ident = local[tag]["ID"]
         print("untag", tag, ident)
@@ -100,3 +102,4 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
                     if docker("image", "inspect", "--format", "{{.Id}}", name).strip() != row["ID"]:
                         raise ValueError(f"Local tag changed during migration: {name}")
                 docker("image", "rm", "--no-prune", old)
+    return deferred
