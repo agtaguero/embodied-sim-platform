@@ -65,9 +65,12 @@ def read(target, revision=None):
     return version, values
 
 
-def record(target):
-    version, values = read(target)
+def describe(version, values):
     return {"revision": version, "values": {k: values[k] for k in FIELDS}, "settings": settings(values)}
+
+
+def record(target):
+    return describe(*read(target))
 
 
 def enrolled(directory, revision, keys):
@@ -82,6 +85,10 @@ def recovery(target, row):
     version, values = read(target, row["revision"])
     if {k: values[k] for k in FIELDS} != row["values"] or settings(values) != row["settings"]:
         raise ValueError(f"Recovery values differ from the enrolled Helm revision: {target['release']}")
+    return recovery_inputs(target, version, values)
+
+
+def recovery_inputs(target, version, values):
     manifest = subprocess.check_output([*target["helm"], "-n", target["namespace"], "get", "manifest",
                                         target["release"], "--revision", str(version)]).decode()
     if not manifest.strip():
@@ -94,7 +101,13 @@ def recovery(target, row):
 def bootstrap(directory, revision, key):
     if not inventory.REVISION.fullmatch(revision):
         raise ValueError("Recovery inputs require an accepted release revision")
-    row = enrolled(directory, revision, [key])[key]
+    if key == "primary":
+        observed = inventory.read(Path(directory) / ("observed-" + revision + ".json"))
+        row = observed.get("primaryHelm", {})
+        if observed.get("revision") != revision or row and row["revision"] != int(revision[1:]):
+            raise ValueError(f"Primary Helm observation belongs to another release at {revision}")
+    else:
+        row = enrolled(directory, revision, [key])[key]
     if "recovery" not in row:
         raise ValueError(f"No Helm recovery snapshot was enrolled for {key} at {revision}")
     snapshot = row["recovery"]

@@ -68,11 +68,13 @@ python3 "$release" host-service --site "$site" --consumer "$service_key" stop --
 
 登记容器从节点预装镜像迁到正式库时，发布器会在同一次 Pod 模板更新中把 `Never` 改为 `IfNotPresent`。节点上已有相同摘要时直接启动，缺少摘要时从正式库拉取。`Always` 策略继续生效。发布记录保存实际镜像和拉取策略，回退到历史预装镜像时可恢复原策略。
 
-需要离线恢复的辅助 Helm 服务在 `releaseHelm` 条目中设置 `bootstrap: true`。发布器按该服务自身的 Helm 修订保存完整 values、渲染清单和内容摘要。副本数、访问控制、模型资格和工作路由随发布槽一同恢复。凭据由原站点的 Secret 恢复流程提供。将 `releases.json` 和对应两个修订的 `helm-rNN.json` 一起备份，离线时也可以按服务取回启动配置。
+工作站在发布器配置中设置 `bootstrapPrimary: true`，需要离线恢复的辅助服务在 `releaseHelm` 条目中设置 `bootstrap: true`。发布器按每个服务实际验收的 Helm 修订保存完整 values、渲染清单和内容摘要。副本数、访问控制、模型资格和工作路由随发布槽一同恢复。凭据由原站点的 Secret 恢复流程提供。备份 `releases.json` 以及两个修订各自的 `observed-rNN.json` 和 `helm-rNN.json`，即可离线取回主服务与辅助服务的启动配置。
 
 ```bash
 ledger=/mnt/data2/sim-platform/site/release-images/releases.json
 consumer=0/sim-workbench/workstation
+python3 "$release" bootstrap "$ledger" --consumer primary --slot current --format values
+python3 "$release" bootstrap "$ledger" --consumer primary --slot rollback --format manifest
 python3 "$release" bootstrap "$ledger" --consumer "$consumer" --slot current --format values
 python3 "$release" bootstrap "$ledger" --consumer "$consumer" --slot rollback --format manifest
 ```

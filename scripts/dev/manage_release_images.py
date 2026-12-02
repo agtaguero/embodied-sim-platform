@@ -27,7 +27,7 @@ def main():
     show.add_argument("state", type=Path)
     bootstrap = commands.add_parser("bootstrap", help="Read the enrolled service's offline recovery inputs")
     bootstrap.add_argument("state", type=Path, help="Accepted releases.json beside its Helm snapshots")
-    bootstrap.add_argument("--consumer", required=True, help="Registered cluster/namespace/release")
+    bootstrap.add_argument("--consumer", required=True, help="primary or a registered cluster/namespace/release")
     bootstrap.add_argument("--slot", choices=("current", "rollback"), default="current")
     bootstrap.add_argument("--format", choices=("values", "manifest", "bindings"), default="values")
     workload = commands.add_parser("workload-bindings", help="Read the accepted image pins of one Kubernetes workload")

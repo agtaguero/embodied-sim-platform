@@ -14,6 +14,7 @@
   "stateDirectory": "/mnt/data2/sim-platform/site/release-images",
   "candidateDirectory": "/mnt/data2/sim-platform/site/candidate-images",
   "candidateRetentionDays": 7,
+  "bootstrapPrimary": true,
   "kubectl": [
     "/mnt/data2/sim-platform/site/bin/kubectl",
     "--kubeconfig",

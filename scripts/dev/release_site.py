@@ -278,6 +278,13 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
                                           container=target["container"], group=target["group"], suspended=target.get("suspended", False))
     models = verify_models(site, values)
     auxiliary_observed = auxiliary_readback(site, registry, auxiliary)
+    revision = state["current"]["revision"]
+    result = {"protectedModels": models["protectedModels"], "revision": revision,
+              "readyPods": observed, "configMapUID": cm["metadata"]["uid"],
+              "legacyBindings": remaining, "auxiliaryHelm": auxiliary_observed}
+    if site.get("bootstrapPrimary") is True:
+        version = int(revision[1:])
+        result["primaryHelm"] = release_helm.describe(version, values)
+        result["primaryHelm"]["recovery"] = release_helm.recovery_inputs(site, version, values)
     status()
-    return {"protectedModels": models["protectedModels"], "revision": state["current"]["revision"], "readyPods": observed, "configMapUID": cm["metadata"]["uid"],
-            "legacyBindings": remaining, "auxiliaryHelm": auxiliary_observed}
+    return result

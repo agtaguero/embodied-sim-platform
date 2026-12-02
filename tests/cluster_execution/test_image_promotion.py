@@ -267,6 +267,51 @@ def test_bootstrap_reads_each_accepted_slots_original_auxiliary_revision_offline
         release_helm.bootstrap(tmp_path, "r3", key)
 
 
+def test_primary_bootstrap_restores_the_selected_release_offline(tmp_path, monkeypatch, capsys):
+    from scripts.dev import manage_release_images, release_helm
+
+    source = "local/control@" + digest(b"control")
+    site = {"helm": ["helm"], "namespace": "production", "release": "platform"}
+    state = None
+    records = {}
+    for number in (7, 8):
+        revision = f"r{number}"
+        expected = "none" if state is None else state["current"]["revision"]
+        state = inv.advance(state, {"revision": revision, "images": {"control": source}}, expected, {"control": {}})
+        values = {"images": {"control": source}, "clusterConfiguration": {"profiles": []},
+                  "secrets": {"database": "existing-db"}, "replicas": {"web": number}}
+        manifest = f"# accepted primary manifest {number}\n"
+        def get_manifest(cmd):
+            assert cmd == ["helm", "-n", "production", "get", "manifest", "platform", "--revision", str(number)]
+            return manifest.encode()
+        monkeypatch.setattr(release_helm.subprocess, "check_output", get_manifest)
+        row = release_helm.describe(number, values)
+        row["recovery"] = release_helm.recovery_inputs(site, number, values)
+        records[revision] = {"revision": revision, "primaryHelm": row}
+        inv.write(tmp_path / f"observed-{revision}.json", records[revision])
+    ledger = tmp_path / "releases.json"
+    inv.write(ledger, state)
+    monkeypatch.setattr(release_helm.subprocess, "check_output", lambda *a: pytest.fail("offline export called Helm"))
+    for slot, number in (("current", 8), ("rollback", 7)):
+        monkeypatch.setattr(manage_release_images.sys, "argv", [
+            "release", "bootstrap", str(ledger), "--consumer", "primary", "--slot", slot, "--format", "manifest"])
+        manage_release_images.main()
+        assert capsys.readouterr().out == f"# accepted primary manifest {number}\n"
+        restored, _ = release_helm.bootstrap(tmp_path, f"r{number}", "primary")
+        assert restored["replicas"] == {"web": number} and restored["secrets"] == {"database": "existing-db"}
+    path = tmp_path / "observed-r7.json"
+    inv.write(path, records["r8"])
+    with pytest.raises(ValueError, match="another release"):
+        release_helm.bootstrap(tmp_path, "r7", "primary")
+    records["r7"]["primaryHelm"]["recovery"]["settingsValues"]["replicas"]["web"] = 42
+    inv.write(path, records["r7"])
+    with pytest.raises(ValueError, match="Recovery inputs differ"):
+        release_helm.bootstrap(tmp_path, "r7", "primary")
+    inv.write(path, {"revision": "r7"})
+    with pytest.raises(ValueError, match="No Helm recovery snapshot"):
+        release_helm.bootstrap(tmp_path, "r7", "primary")
+
+
 def test_workload_bootstrap_uses_only_containers_accepted_in_the_selected_slot(tmp_path, monkeypatch, capsys):
     from scripts.dev import manage_release_images, release_workloads
 
