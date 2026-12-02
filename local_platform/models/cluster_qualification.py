@@ -756,8 +756,10 @@ class ClusterModelQualifications:
     def project_registered(self, model):
         """Use the immutable qualification selected by the deployed release for this model ID."""
         selections = getattr(getattr(self.executor, "configuration", None), "release_model_qualifications", {})
+        if not selections or model.get("status") != "READY":
+            return model
         selection = selections.get(model["id"])
-        if not selection or model.get("status") != "READY":
+        if not selection:
             return model
         profile = self.executor.configuration.profiles[selection["profile_id"]]
         proof, folder = self._released_binding(model["id"], profile, selection)
