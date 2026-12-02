@@ -37,7 +37,9 @@ python3 "$release" rollback --site "$site" --from "$CURRENT_REVISION"
 python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 ```
 
-分步部署可先用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。站点配置只存端点、凭据文件路径、消费者集群、命名空间和发布名称，凭据由对应账号私下持有。集群节点只使用读账号。宿主标签另可用 `host` 核对。工作站的[发布器配置](../../config/kubernetes/images/workstation/publisher.json)只记录凭据文件位置。每日 04:15 起由[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定 `RELEASE_TOOL` 和 `RELEASE_SITE` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
+分步部署可先用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。若 Helm 已原子回退并产生新修订号，发布器逐项比较原修订和新修订的 Helm 值，验证运行副本后同步修订号，并保留原回退组合。主动执行 `rollback` 成功后，切换前的现役组合进入唯一回退槽。
+
+站点的[发布器配置](../../config/kubernetes/images/workstation/publisher.json)记录端点、凭据文件路径、消费者集群和发布名称。集群节点使用读账号。宿主标签可用 `host` 核对。每日 04:15 起，[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定发布程序 `RELEASE_TOOL`、站点配置 `RELEASE_SITE`、Distribution 程序 `REGISTRY_BINARY` 和配置目录 `REGISTRY_CONFIG_DIR` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
 
 RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把官方安装目录中的 `runtime-assets.json` 和 `background_texture.zip.revision` 原样放入 `layer/`。此目标只复制两个文件，保留镜像内 Git 源码目录的所有者。使用原生解释器、正式只读素材挂载验收镜像时，给 `scripts/validation/verify_evaluation_scene_coverage.py` 同时传入布局、解包目录和 `--robotwin-simulator` 指定的仿真器源码目录。检查会逐项运行固定协议的原生身份预检。
 
@@ -51,6 +53,22 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 ```
 
 在隔离恢复环境用只读 Registry 打开 `NEW_STORE`，将恢复节点中原私库名称的 mirror 指向该端点。原模型身份、数据库和已保存计划保持可读。只有完成独立恢复读回、确认所有在线和离线消费者都有替代来源的旧仓库才可退役。同一定时器每周最多为各库实际清理一次无引用层。待发布清单、活跃连接或近一小时的上传会推迟清理。作业只暂停对应写端，完成后重新读回标签和摘要。[Distribution 垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
+
+## 工作站 r38 和唯一回退版 r37（2026-12-02）
+
+r38 正式库在 `15449`，直接列出 21 个角色仓库。现役使用 40 个摘要，r37 比现役多两份旧的输入准备镜像。两版合计 42 个标签，宿主保留 40 个现役标签。候选库在本轮真实构建、集群验收和清理后剩余 0 个标签。角色名称、标签、内容摘要和构建定义可以用上方的 `show` 命令查询。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
+
+| r38 已核对的范围 | 结果 |
+| --- | --- |
+| API、调度器、Web | 五个就绪副本逐一按 Pod 的 imageID 核对，两个队列恢复接单 |
+| 输入准备 | 同一个 control 镜像对 49 套配置、44 份不同版本的输入完成文件下载和 SHA-256 读回 |
+| 过渡期执行配置 | 共 162 个镜像引用位置，已有 51 个使用正式地址，111 个 worker 或成对执行位置继承已登记的旧引用 |
+| 模型资格 | 14 个线上注册模型绑定含镜像全名的执行配置摘要；后续切换使用另行验收的配置和模型登记 |
+| 宿主 Docker | 80 条镜像记录、75 个不同镜像 ID；`docker images -a` 包含 82 行、77 个 ID。共 51 个容器，49 个运行中 |
+
+原私库 `15445` 曾列出 96 个仓库。已退役 14 个空仓库和 11 个仅供备份恢复的仓库，剩余 71 个仓库只读。三套登记集群仍引用其中 43 个仓库中的 72 个镜像地址与摘要组合。旧路径按实际消费者逐步退出，每种普通、预热或组合执行方式须完成相应原生资格验证。发布器对新构建和新增消费者执行正式名称约束。
+
+data1 独立归档已覆盖 31 份恢复记录的 114 条历史镜像引用，校验 236 个 manifest 和 894 份内容数据。三份代表镜像在隔离私库以原名称恢复，实际下载并复核了 59 份内容数据。首次回收清除了候选库 23 份、正式库 2 份无引用数据，随后逐个复核了 42 个正式标签。初期镜像层复制与 data2 控制面写入同时出现延迟，随后使用已校验的同卷不可变层硬链接完成导入。线上发布和备份归档的存储目录独立。该轮逐项回执位于工作站 `.local-data/maintenance/registry-promotion-20261202/`。
 
 ## 工作站首次退役记录（2026-12-02）
 
