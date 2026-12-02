@@ -159,6 +159,74 @@ def test_external_workloads_share_a_chart_role_and_require_each_named_container(
     assert len([args for args in calls if "patch" in args]) == 2
 
 
+def test_auxiliary_helm_binds_worker_only_roles_and_rolls_the_original_revision(tmp_path, monkeypatch):
+    from copy import deepcopy
+    from scripts.dev import release_helm
+
+    sha = digest(b"capture")
+    roles = ("control", "web", "worker-mujoco")
+    state = inv.advance(None, {"revision": "r2", "images": {r: "build/" + r + "@" + sha for r in roles}},
+                        "none", {r: {} for r in roles})
+    site = {"formal": {"pull": "formal"}, "timeout": "1m", "consumers": [["kubectl"]],
+            "releaseHelm": [{"cluster": 0, "namespace": "lab", "release": "capture", "helm": ["helm"], "chart": "/chart"}]}
+    key, = release_helm.targets(site)
+    control = {r: flow.pin("formal", r, sha) for r in ("control", "web")}
+    main = {"images": control, "clusterConfiguration": {"profiles": []}}
+    worker = {"id": "portable", "image": flow.pin("formal", "worker-mujoco", sha)}
+    new = {"images": control, "clusterConfiguration": {"profiles": [worker]}}
+    selections = {key: new}
+    assert flow.check_values(site, state, main | {"releaseHelmValues": selections}) == {}
+    with pytest.raises(ValueError, match="cover every"):
+        flow.check_values(site, state, main | {"releaseHelmValues": {}})
+    wrong = deepcopy(new)
+    wrong["images"]["control"] = control["web"]
+    with pytest.raises(ValueError, match="images/control"):
+        flow.check_values(site, state, main | {"releaseHelmValues": {key: wrong}})
+    old = deepcopy(new)
+    old["clusterConfiguration"]["profiles"][0]["image"] = "old/capture@" + sha
+    history = {7: old | {"secrets": {"apiDatabase": "original-enrollment"}, "replicas": {"api": 1, "web": 1}}}
+    current = [7]
+    monkeypatch.setattr(release_helm, "read", lambda target, revision=None: (
+        revision or current[0], deepcopy(history[revision or current[0]])))
+    calls = []
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if "upgrade" in cmd:
+            values = json.loads(kwargs["input"])
+            assert values["secrets"] == history[7]["secrets"] and values["releaseImageBindings"] == flow.image_bindings(new)
+        else:
+            assert cmd[cmd.index("rollback") + 2] == "7"
+            values = deepcopy(history[7])
+        current[0] += 1
+        history[current[0]] = values
+    monkeypatch.setattr(release_helm.subprocess, "run", run)
+    release_helm.snapshot(site, tmp_path, "r1", {}, selections)
+    before = release_helm.enrolled(tmp_path, "r1", selections)
+    release_helm.apply(site, before, selections, flow.image_bindings)
+    release_helm.apply(site, before, selections, flow.image_bindings)
+    assert len(calls) == 1
+    release_helm.restore(site, before, selections, flow.image_bindings)
+    assert len(calls) == 2 and history[current[0]] == history[7]
+    history[current[0]]["replicas"]["api"] = 2
+    with pytest.raises(ValueError, match="settings changed independently"):
+        release_helm.apply(site, before, selections, flow.image_bindings)
+    assert len(calls) == 2
+
+
+def test_suspended_auxiliary_helm_keeps_model_admission_closed(monkeypatch):
+    from scripts.dev import release_site
+
+    config = {"profiles": [{"id": "offline", "image": "registry/worker@" + digest(b"w")}]}
+    live = {"replicas": {"api": 0, "orchestrator": 0, "web": 1}, "clusterConfiguration": config, "clusterConfigMap": "frozen"}
+    target = {"cluster": 0, "namespace": "lab", "release": "inactive", "suspended": True}
+    monkeypatch.setattr(release_site, "command_json", lambda _: {"metadata": {"uid": "map"}, "data": {"cluster.json": json.dumps(config)}})
+    result = release_site.auxiliary_models({"consumers": [["kubectl"]]}, target, live, live)
+    assert result == ({"suspended": True}, "map")
+    live["replicas"]["api"] = 1
+    with pytest.raises(ValueError, match="Suspended model service"):
+        release_site.auxiliary_models({"consumers": [["kubectl"]]}, target, live, live)
+
+
 def test_failed_online_confirmation_keeps_both_slots_and_pending_journal(tmp_path, monkeypatch):
     from types import SimpleNamespace
 

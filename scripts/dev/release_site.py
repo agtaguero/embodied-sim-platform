@@ -7,10 +7,11 @@ import subprocess
 
 if __package__:
     from .release_registry import split_ref
-    from . import release_workloads
+    from . import release_helm, release_workloads
 else:
     from release_registry import split_ref
     import release_workloads
+    import release_helm
 
 
 def command_json(args):
@@ -68,6 +69,13 @@ def check_values(site, state, values, legacy=None):
     external = {pins[k] for k in site.get("externalWorkloads", {}) if k in pins}
     if "releaseWorkloadImages" in values:
         external.update(release_workloads.selected(site, state, values).values())
+    if "releaseHelmValues" in values:
+        for key, selection in release_helm.selected(site, values).items():
+            for position, image in image_bindings(selection).items():
+                if image not in canonical or (position in {"images/control", "images/web"}
+                                              and image != pins[position.split("/")[1]]):
+                    raise ValueError(f"Unexpected auxiliary release image at {key}/{position}: {image}")
+                external.add(image)
     used, remaining = set(), {}
     for binding, ref in image_bindings(values).items():
         allowed = (legacy or {}).get(binding)
@@ -92,7 +100,8 @@ def verify_models(site, values, before=None):
                                      input=json.dumps({"after": values["clusterConfiguration"], "before": before}).encode())
     return json.loads(result)
 
-def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="containers"):
+def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="containers", suspended=False,
+                      expected_replicas=None):
     obj = command_json([*kubectl, "get", kind, name, "-o", "json"])
     spec, status = obj["spec"], obj["status"]
     if kind.lower() == "pod":
@@ -103,7 +112,8 @@ def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="c
             raise ValueError(f"Pod is not ready on the intended digest: {name}")
         return [obj["metadata"]["uid"]]
     replicas = spec.get("replicas", 1)
-    if (replicas < 1 or status.get("observedGeneration", 0) < obj["metadata"]["generation"]
+    if ((expected_replicas is not None and replicas != expected_replicas) or (replicas == 0) != suspended
+            or status.get("observedGeneration", 0) < obj["metadata"]["generation"]
             or min(status.get("readyReplicas", 0), status.get("updatedReplicas", 0)) != replicas):
         raise ValueError(f"Rollout incomplete: {name}")
     containers = [c["name"] for c in spec["template"]["spec"].get(group, [])
@@ -123,6 +133,10 @@ def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="c
             o["uid"] in allowed_owners and o.get("controller") for o in pod["metadata"].get("ownerReferences", [])
         ):
             continue
+        if suspended and pod["status"].get("phase") not in {"Succeeded", "Failed"}:
+            raise ValueError(f"Suspended auxiliary workload has a live Pod: {name}")
+        if suspended:
+            continue
         selected = {c["name"]: c for c in pod["spec"].get(group, [])}
         field = "containerStatuses" if group == "containers" else "initContainerStatuses"
         actual = {c["name"]: c for c in pod["status"].get(field, [])}
@@ -137,6 +151,60 @@ def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="c
         raise ValueError(f"Ready Pods have not read back the proposed digest: {name}")
     return sorted(ready)
 
+
+def auxiliary_site(site, target):
+    client = list(site["consumers"][target["cluster"]])
+    if client[:2] == ["docker", "exec"] and "-i" not in client[2:4]:
+        client.insert(2, "-i")
+    return {**site, "kubectl": client, "namespace": target["namespace"], "release": target["release"]}
+
+
+def auxiliary_models(site, target, selection, live):
+    aux = auxiliary_site(site, target)
+    cm = command_json([*aux["kubectl"], "-n", aux["namespace"], "get", "configmap", live["clusterConfigMap"], "-o", "json"])
+    config = json.loads(cm["data"]["cluster.json"])
+    if config != live["clusterConfiguration"]:
+        raise ValueError(f"Auxiliary mounted configuration differs from Helm: {target['release']}")
+    if target.get("suspended"):
+        if (live["replicas"]["api"] or live["replicas"]["orchestrator"]
+                or selection["clusterConfiguration"].get("release_model_qualifications")
+                or any(p.get("model_artifact") for p in selection["clusterConfiguration"]["profiles"])):
+            raise ValueError("Suspended model service requires its own active qualification check")
+        return {"suspended": True}, cm["metadata"]["uid"]
+    return verify_models(aux, selection, config), cm["metadata"]["uid"]
+
+
+def check_auxiliary_models(site, selections):
+    for key, target in release_helm.targets(site).items():
+        _, live = release_helm.read(target)
+        auxiliary_models(site, target, selections[key], live)
+
+
+def auxiliary_readback(site, registry, selections):
+    result = {}
+    registered = release_helm.targets(site)
+    for key, selection in selections.items():
+        target = registered[key]
+        version, live = release_helm.read(target)
+        if ({field: live[field] for field in release_helm.FIELDS} != selection
+                or live.get("releaseImageBindings") != image_bindings(selection)):
+            raise ValueError(f"Auxiliary Helm release differs from the proposed worker configuration: {key}")
+        models, uid = auxiliary_models(site, target, selection, live)
+        pods = {}
+        kubectl = [*site["consumers"][target["cluster"]], "-n", target["namespace"]]
+        for component, role in (("api", "control"), ("orchestrator", "control"), ("web", "web")):
+            ref = selection["images"][role]
+            repo = "sim-platform/" + role
+            ids = runtime_ids(registry, repo, registry.closure(repo, split_ref(ref.split("/", 1)[1])[1]))
+            suspended = bool(target.get("suspended") and component in {"api", "orchestrator"})
+            pods[component] = deployed_workload(kubectl, "deployment", target["release"] + "-" + component,
+                                                ref, ids, suspended=suspended, expected_replicas=live["replicas"][component])
+        if release_helm.read(target)[0] != version:
+            raise ValueError(f"Auxiliary Helm release changed during readback: {key}")
+        result[key] = {"revision": version, "settings": release_helm.settings(live),
+                       "configMapUID": uid, "models": models, "readyPods": pods}
+    return result
+
 def live_readback(site, state, registry, legacy=None, *, require_bindings=False):
     release = site["release"]
     helm = [*site["helm"], "-n", site["namespace"]]
@@ -148,6 +216,7 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
     status()
     values = command_json([*helm, "get", "values", release, "--all", "-o", "json"])
     remaining = check_values(site, state, values, legacy)
+    auxiliary = (release_helm.selected(site, values) if require_bindings or "releaseHelmValues" in values else {})
     if require_bindings and site.get("releaseWorkloads"):
         release_workloads.selected(site, state, values)
     if (require_bindings or values.get("releaseImageBindings")) and values.get("releaseImageBindings") != image_bindings(values):
@@ -183,6 +252,7 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
         observed[key] = deployed_workload(client, target["kind"], target["name"], ref, ids,
                                           container=target["container"], group=target["group"])
     models = verify_models(site, values)
+    auxiliary_observed = auxiliary_readback(site, registry, auxiliary)
     status()
     return {"protectedModels": models["protectedModels"], "revision": state["current"]["revision"], "readyPods": observed, "configMapUID": cm["metadata"]["uid"],
-            "legacyBindings": remaining}
+            "legacyBindings": remaining, "auxiliaryHelm": auxiliary_observed}

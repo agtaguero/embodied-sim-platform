@@ -1,0 +1,134 @@
+"""Roll registered auxiliary Helm releases with their original service settings and model selections."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import subprocess
+
+if __package__:
+    from . import release_inventory as inventory
+else:
+    import release_inventory as inventory
+
+
+NAME = re.compile(r"[a-z0-9](?:[-.a-z0-9]*[a-z0-9])?\Z")
+FIELDS = ("images", "clusterConfiguration")
+
+
+def targets(site):
+    result = {}
+    for item in site.get("releaseHelm", []):
+        index = item["cluster"]
+        namespace, name = item["namespace"], item["release"]
+        if (type(index) is not int or not 0 <= index < len(site["consumers"])
+                or not all(isinstance(v, str) and NAME.fullmatch(v) for v in (namespace, name))
+                or not isinstance(item["helm"], list) or not item["helm"] or not all(isinstance(arg, str) and arg for arg in item["helm"])
+                or not isinstance(item["chart"], str) or not item["chart"] or not isinstance(item.get("suspended", False), bool)):
+            raise ValueError("Invalid auxiliary Helm enrollment")
+        key = f"{index}/{namespace}/{name}"
+        if key in result or (namespace, name, site["consumers"][index]) == (
+                site.get("namespace"), site.get("release"), site.get("kubectl")):
+            raise ValueError(f"Duplicate auxiliary Helm release: {key}")
+        result[key] = item
+    return result
+
+
+def selected(site, values):
+    selections = values.get("releaseHelmValues", {})
+    if selections.keys() != targets(site).keys():
+        raise ValueError("The auxiliary Helm configurations must cover every enrolled release")
+    if any(set(v) != set(FIELDS) for v in selections.values()):
+        raise ValueError("Auxiliary Helm selections require images and cluster configuration")
+    return selections
+
+
+def settings(values):
+    rest = {k: v for k, v in values.items() if k not in (*FIELDS, "releaseImageBindings")}
+    return sha256(json.dumps(rest, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def read(target, revision=None):
+    helm = [*target["helm"], "-n", target["namespace"]]
+    name = target["release"]
+    def status():
+        row = json.loads(subprocess.check_output([*helm, "status", name, "-o", "json"]))
+        if row["info"]["status"] != "deployed":
+            raise ValueError(f"Auxiliary Helm release is not deployed: {name}")
+        return row["version"]
+    version = revision or status()
+    values = json.loads(subprocess.check_output([*helm, "get", "values", name, "--revision", str(version),
+                                                 "--all", "-o", "json"]))
+    if revision is None and status() != version:
+        raise ValueError(f"Auxiliary Helm revision changed during inspection: {name}")
+    return version, values
+
+
+def record(target):
+    version, values = read(target)
+    return {"revision": version, "values": {k: values[k] for k in FIELDS}, "settings": settings(values)}
+
+
+def enrolled(directory, revision, keys):
+    if not keys:
+        return {}
+    path = Path(directory) / ("helm-" + revision + ".json")
+    rows = inventory.read(path)
+    return {key: rows[key] for key in keys}
+
+
+def snapshot(site, directory, revision, expected, desired):
+    if not desired:
+        return
+    if not inventory.REVISION.fullmatch(revision):
+        raise ValueError("Auxiliary Helm snapshots need an accepted release revision")
+    path = Path(directory) / ("helm-" + revision + ".json")
+    rows = inventory.read(path) if path.exists() else {}
+    registered = targets(site)
+    for key in desired:
+        if key not in rows:
+            rows[key] = record(registered[key])
+        if key in expected and rows[key]["values"] != expected[key]:
+            raise ValueError(f"Auxiliary Helm configuration differs from its accepted release: {key}")
+    inventory.write(path, rows)
+
+
+def apply(site, previous, desired, bindings, *, restore=None):
+    if previous.keys() != desired.keys():
+        raise ValueError("Every auxiliary Helm transition needs its prior configuration")
+    registered = targets(site)
+    for key, proposed in desired.items():
+        target = registered[key]
+        revision, live = read(target)
+        current = {k: live[k] for k in FIELDS}
+        if settings(live) != previous[key]["settings"]:
+            raise ValueError(f"Auxiliary Helm service settings changed independently: {key}")
+        if current == proposed and (restore is not None or live.get("releaseImageBindings") == bindings(proposed)):
+            continue
+        if current != previous[key]["values"]:
+            raise ValueError(f"Auxiliary Helm image or worker configuration changed independently: {key}")
+        helm = [*target["helm"], "-n", target["namespace"]]
+        name = target["release"]
+        flags = ["--wait", "--timeout", site["timeout"]]
+        if restore is not None:
+            target_revision = restore[key]["revision"]
+            _, prior = read(target, target_revision)
+            if {k: prior[k] for k in FIELDS} != proposed or settings(prior) != restore[key]["settings"]:
+                raise ValueError(f"Auxiliary rollback revision differs from its stored configuration: {key}")
+            if read(target)[0] != revision:
+                raise ValueError(f"Auxiliary Helm release changed before rollback: {key}")
+            subprocess.run([*helm, "rollback", name, str(target_revision), *flags], check=True)
+        else:
+            values = live | proposed | {"releaseImageBindings": bindings(proposed)}
+            if read(target)[0] != revision:
+                raise ValueError(f"Auxiliary Helm release changed before upgrade: {key}")
+            subprocess.run([*helm, "upgrade", name, target["chart"], "--values", "-", "--reset-values",
+                            "--atomic", *flags], input=json.dumps(values).encode(), check=True)
+        after = record(target)
+        if after["values"] != proposed or after["settings"] != previous[key]["settings"]:
+            raise ValueError(f"Auxiliary Helm deployment did not preserve its enrollment: {key}")
+
+
+def restore(site, before, attempted, bindings):
+    from_attempt = {key: {**before[key], "values": values} for key, values in attempted.items()}
+    apply(site, from_attempt, {key: row["values"] for key, row in before.items()}, bindings, restore=before)

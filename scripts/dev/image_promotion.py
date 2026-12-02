@@ -11,21 +11,22 @@ from urllib.parse import urlsplit
 
 if __package__:
     from . import release_inventory as inventory
-    from . import release_workloads
+    from . import release_helm, release_workloads
     from .collect_image_references import collect
     from .release_gc import compact
     from .release_host import sync_host
     from .release_registry import DIGEST, Registry, split_ref
-    from .release_site import (check_values, command_json, image_bindings, live_readback, observed_digest,
+    from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, verify_models)
 else:
     import release_inventory as inventory
     import release_workloads
+    import release_helm
     from collect_image_references import collect
     from release_gc import compact
     from release_host import sync_host
     from release_registry import DIGEST, Registry, split_ref
-    from release_site import (check_values, command_json, image_bindings, live_readback, observed_digest,
+    from release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, verify_models)
 
 
@@ -288,18 +289,25 @@ def run(args, catalog):
                     raise ValueError("Another rollout or recovery is active")
                 external = values.get("releaseWorkloadImages", {})
                 before = release_workloads.previous(state_path.parent, args.expected, external)
+                auxiliaries = values.get("releaseHelmValues", {})
+                prior_helm = release_helm.enrolled(state_path.parent, args.expected, auxiliaries)
                 if "r" + str(current["version"]) != rev:
                     if not inventory.REVISION.fullmatch(rev) or int(rev[1:]) != current["version"] + 1:
                         raise ValueError("Plan the next Helm revision from the actual deployment")
                     try:
                         release_workloads.apply(site, before, external)
+                        release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
                         subprocess.run([*helm, "upgrade", site["release"], str(inventory.ROOT / "config/kubernetes/chart"),
                                         "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]], check=True)
                     except (ValueError, subprocess.CalledProcessError):
-                        release_workloads.apply(site, external, before)
+                        try:
+                            release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
+                        finally:
+                            release_workloads.apply(site, external, before)
                         raise
                 else:
                     release_workloads.apply(site, before, external)
+                    release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
         elif records(inventory.read(state_path)) != plan["images"]:
             raise ValueError("Confirmed revision differs from the supplied plan")
         args.command, args.revision = "confirm", rev
@@ -378,25 +386,38 @@ def operate(args, catalog, site):
                 raise ValueError("Live Helm release changed before rollback")
             inventory.write(pending_file, restored)
             current_values = command_json([*helm, "get", "values", site["release"], "--revision", args.expected[1:],
-                                           "--all", "-o", "json"]) if site.get("releaseWorkloads") else {}
+                                           "--all", "-o", "json"]) if site.get("releaseWorkloads") or site.get("releaseHelm") else {}
             required = current_values.get("releaseWorkloadImages", {}) | target_values.get("releaseWorkloadImages", {})
             external = release_workloads.previous(directory, args.expected, required)
             desired_external = release_workloads.previous(directory, target["revision"], required)
+            required_helm = current_values.get("releaseHelmValues", {}) | target_values.get("releaseHelmValues", {})
+            current_helm = release_helm.enrolled(directory, args.expected, required_helm)
+            previous_helm = release_helm.enrolled(directory, target["revision"], required_helm)
+            desired_helm = {key: row["values"] for key, row in previous_helm.items()}
+            if desired_helm:
+                check_auxiliary_models(site, desired_helm)
             if actual != rev:
                 try:
                     release_workloads.apply(site, external, desired_external)
+                    release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
                     subprocess.run([*helm, "rollback", site["release"], target["revision"][1:], "--wait",
                                     "--timeout", site["timeout"]], check=True)
                 except (ValueError, subprocess.CalledProcessError):
-                    release_workloads.apply(site, desired_external, external)
+                    try:
+                        release_helm.restore(site, current_helm, desired_helm, image_bindings)
+                    finally:
+                        release_workloads.apply(site, desired_external, external)
                     raise
             else:
                 release_workloads.apply(site, external, desired_external)
+                release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
             observed = live_readback(site, restored, formal, allowed)
             inventory.write(directory / ("observed-" + rev + ".json"), observed)
             inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
             if desired_external:
                 inventory.write(directory / ("workloads-" + rev + ".json"), desired_external)
+            if desired_helm:
+                release_helm.snapshot(site, directory, rev, desired_helm, desired_helm)
             inventory.write(legacy_path, observed["legacyBindings"])
             inventory.write(state_file, restored)
             pending_file.unlink()
@@ -410,13 +431,16 @@ def operate(args, catalog, site):
             values["releaseImageBindings"] = image_bindings(values)
             check_values(site, proposed_state, values, legacy)
             external = release_workloads.selected(site, proposed_state, values)
+            auxiliaries = release_helm.selected(site, values)
             if args.command == "prepare":
                 verify_models(site, values)
-                if external:
+                check_auxiliary_models(site, auxiliaries)
+                if external or auxiliaries:
                     previous = command_json([*site["helm"], "-n", site["namespace"], "get", "values",
                                              site["release"], "--revision", args.expected[1:], "--all", "-o", "json"])
                     release_workloads.snapshot(site, directory, args.expected,
                                                previous.get("releaseWorkloadImages", {}), external)
+                    release_helm.snapshot(site, directory, args.expected, previous.get("releaseHelmValues", {}), auxiliaries)
             if not pending:
                 journal = dict(proposed_state, qualificationOnly=True) if args.command == "reserve" else proposed_state
                 inventory.write(pending_file, journal)
@@ -437,6 +461,8 @@ def operate(args, catalog, site):
             overlay = {"releaseImageBindings": values["releaseImageBindings"]}
             if external:
                 overlay["releaseWorkloadImages"] = external
+            if auxiliaries:
+                overlay["releaseHelmValues"] = auxiliaries
             inventory.write(directory / "prepared-image-values.json", overlay)
             if qualification_only:
                 inventory.write(pending_file, proposed_state)
@@ -452,9 +478,16 @@ def operate(args, catalog, site):
                     raise ValueError("Prepare the qualified model bindings before confirming this release")
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True)
                 prepared_path = directory / "prepared-image-values.json"
-                external = inventory.read(prepared_path).get("releaseWorkloadImages", {}) if prepared_path.exists() else {}
+                overlay = inventory.read(prepared_path) if prepared_path.exists() else {}
+                external = overlay.get("releaseWorkloadImages", {})
                 if external:
                     inventory.write(directory / ("workloads-" + args.revision + ".json"), external)
+                auxiliaries = overlay.get("releaseHelmValues", {})
+                if auxiliaries:
+                    facts = observed["auxiliaryHelm"]
+                    if facts.keys() != auxiliaries.keys():
+                        raise ValueError("The deployed auxiliary Helm set differs from the prepared release")
+                    release_helm.snapshot(site, directory, args.revision, auxiliaries, auxiliaries)
                 inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
                 inventory.write(state_file, pending)
                 inventory.write(legacy_path, observed["legacyBindings"])
@@ -475,11 +508,18 @@ def operate(args, catalog, site):
                         raise ValueError("The live release does not match the last accepted Helm values")
                 prepared_path = directory / "prepared-image-values.json"
                 if not qualification_only and prepared_path.exists():
-                    external = inventory.read(prepared_path).get("releaseWorkloadImages", {})
+                    overlay = inventory.read(prepared_path)
+                    external = overlay.get("releaseWorkloadImages", {})
                     before = release_workloads.previous(directory, accepted, external)
+                    auxiliaries = overlay.get("releaseHelmValues", {})
+                    prior_helm = release_helm.enrolled(directory, accepted, auxiliaries)
+                    release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
                     release_workloads.apply(site, external, before)
                     if rev != accepted and before:
                         inventory.write(directory / ("workloads-" + rev + ".json"), before)
+                    if rev != accepted and prior_helm:
+                        expected = {key: row["values"] for key, row in prior_helm.items()}
+                        release_helm.snapshot(site, directory, rev, expected, expected)
                 previous["current"]["revision"] = rev
                 observed = live_readback(site, previous, formal, legacy)
                 if rev != accepted:
