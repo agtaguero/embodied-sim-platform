@@ -1,6 +1,6 @@
 # 镜像构建、发布与回退
 
-[职责目录](../../config/kubernetes/images/catalog.json)登记 27 个角色。24 个项目角色对应 Git 中的 Dockerfile 和目标阶段，PostgreSQL、SeaweedFS 和 OAuth2 Proxy 对应厂商版本与固定 manifest 摘要。正式库按角色建仓，角色实际发布时才出现。每个新角色使用一个通过验收的摘要。已上线的历史变体可以在原消费者继续运行；合并普通、预热或组合运行时，需要逐个验证对应的执行方式。
+[职责目录](../../config/kubernetes/images/catalog.json)登记 27 个角色。24 个项目角色对应 Git 中的 Dockerfile 和目标阶段，PostgreSQL、SeaweedFS 和 OAuth2 Proxy 对应厂商版本与固定 manifest 摘要。正式库按角色建仓，角色实际发布时才出现。每个新角色使用一个通过验收的摘要。已上线的历史变体可以在原消费者继续运行。合并普通、预热或组合运行时，需要逐个验证对应的执行方式。
 
 ## 工作站地址
 
@@ -11,7 +11,7 @@
 | 过渡期的原有消费者 | `registry.sim-platform.internal:15445/workstation/…` | 原本机端口 `15444` 只读 |
 | 历史恢复点 | data1 备份盘的 `sim-platform-backups/oci-archive` | 离线索引、镜像字节及独立恢复工具位于同一备份盘 |
 
-正式库和候选库有独立的 Distribution 存储目录、凭据和 TLS 读端。正式标签形如 `sim-platform/web:r35`，修订号记录该内容首次验收的版本。部署固定完整的 `repository@sha256:…`。节点按需要拉取缺失内容，然后由本机 containerd 启动容器；工作站 Docker 的镜像列表和节点缓存分别管理。回退清单保存上一套完整组合，两套共用的内容只保留一份。
+正式库和候选库有独立的 Distribution 存储目录、凭据和 TLS 读端。正式标签形如 `sim-platform/web:r35`，修订号记录该内容首次验收的版本。部署固定完整的 `repository@sha256:…`。节点按需要拉取缺失内容，然后由本机 containerd 启动容器。工作站 Docker 的镜像列表和节点缓存分别管理。宿主 Docker 与 BuildKit 从只读回环地址 `127.0.0.1:15450/sim-platform/<角色>@sha256:…` 拉取正式基础镜像。回退清单保存上一套完整组合，两套共用的内容只保留一份。
 
 ```bash
 state=config/kubernetes/images/workstation-release.json
@@ -27,7 +27,7 @@ python3 "$release" show "$state"
 2. 执行 `stage` 并使用输出的候选拉取地址运行该角色的真实验收。验收 Job 在站点指定的隔离命名空间运行，标签 `sim-platform.io/qualification-role` 指定角色。只有验收者可以在该命名空间创建 Job。GPU 或模型相关路径沿用已有原生前向、输入读回与资格流程。用 `qualify` 关联受控 Job、成功 Pod、容器退出状态和实际 imageID。
 3. 准备本次完整的 `plan.json`，字段 `revision` 是下一个 Helm 修订号，`images` 将每个启用角色映射到完整 manifest 摘要。站点 `values.json` 为准备部署的完整 Helm 值。新增或更换的构建使用正式名称，继承的旧路径必须匹配原执行位置和原摘要。发布器会从线上模型登记库检查冻结的 profile 与镜像身份。仍被 READY 或 VALIDATING 模型引用的配置需要保留，替换模型须在新的执行配置下完成原生资格验收。
 4. `promote` 从候选库传输原始 manifest、索引子项、配置和镜像层，随后执行 Helm 原子更新。它核对实际修订号、就绪副本及其 imageID、挂载的集群配置、输入准备和成对 worker 引用，再将原现役清单移入唯一回退槽。每个绑定都进入 Helm 校验。失败保留原有正式清单和待处理的发布记录，用相同计划恢复。
-5. 成功后根据站点登记的全部集群重新收集在用引用，回收两份清单之外的正式镜像。候选完成发布后可清理；显式放弃的构建用 `discard`。工作站对尚未完成的候选设七天保留期，`sweep` 在发布或日常维护时按实际暂存时间回收。在用或在途摘要优先保留。额外离线运行所需的确切引用通过 `--in-use` 传入。将经过读回的 `stateDirectory/releases.json` 同步到 Git 中的工作站清单。
+5. 成功后根据站点登记的全部集群重新收集在用引用，回收两份清单之外的正式镜像。候选完成发布后可清理。显式放弃的构建用 `discard`。工作站对尚未完成的候选设七天保留期，绕过暂存入口留下的候选从首次盘点起计算，`sweep` 在发布或日常维护时按实际暂存时间回收。在用或在途摘要优先保留。额外离线运行所需的确切引用通过 `--in-use` 传入。将经过读回的 `stateDirectory/releases.json` 同步到 Git 中的工作站清单。
 
 ```bash
 python3 "$release" stage --site "$site" "$BUILD_RECEIPT"
@@ -37,7 +37,7 @@ python3 "$release" rollback --site "$site" --from "$CURRENT_REVISION"
 python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 ```
 
-分步部署可先用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。站点配置只存端点、凭据文件路径、消费者集群、命名空间和发布名称，凭据由对应账号私下持有；集群节点只使用读账号。宿主标签另可用 `host` 核对。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
+分步部署可先用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。站点配置只存端点、凭据文件路径、消费者集群、命名空间和发布名称，凭据由对应账号私下持有。集群节点只使用读账号。宿主标签另可用 `host` 核对。工作站的[发布器配置](../../config/kubernetes/images/workstation/publisher.json)只记录凭据文件位置。每日 04:15 起由[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定 `RELEASE_TOOL` 和 `RELEASE_SITE` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
 
 RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把官方安装目录中的 `runtime-assets.json` 和 `background_texture.zip.revision` 原样放入 `layer/`。此目标只复制两个文件，保留镜像内 Git 源码目录的所有者。使用原生解释器、正式只读素材挂载验收镜像时，给 `scripts/validation/verify_evaluation_scene_coverage.py` 同时传入布局、解包目录和 `--robotwin-simulator` 指定的仿真器源码目录。检查会逐项运行固定协议的原生身份预检。
 

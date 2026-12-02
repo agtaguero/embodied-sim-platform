@@ -76,23 +76,20 @@ class Registry:
                 return 404, exc.headers, b""
             raise
 
-    def tags(self, repo):
-        path = f"/v2/{repo}/tags/list?n=100"
-        seen = set()
-        tags = set()
+    def listing(self, resource, field, repo=None):
+        path = resource + "?n=100"
+        seen, entries = set(), set()
         while path:
             if path in seen:
-                raise ValueError(f"Registry repeated a page of tags for {repo}")
+                raise ValueError(f"Registry repeated a page for {resource}")
             seen.add(path)
-            status, headers, data = self.request("GET", path, missing=True)
+            status, headers, data = self.request("GET", path, missing=repo is not None)
             if status == 404 and len(seen) == 1:
                 return set()
-            if status != 200:
-                raise ValueError(f"Incomplete tag list for {repo}")
             page = json.loads(data)
-            if page["name"] != repo:
-                raise ValueError(f"Unexpected tag list for {repo}")
-            tags.update(page["tags"] or [])
+            if status != 200 or (repo is not None and page.get("name") != repo):
+                raise ValueError(f"Incomplete registry listing for {resource}")
+            entries.update(page[field] or [])
             link = headers.get("Link")
             if not link:
                 break
@@ -100,10 +97,21 @@ class Registry:
             if not match:
                 raise ValueError("Invalid registry pagination link")
             next_url = urlsplit(urljoin(self.url + path, match[1]))
-            if next_url.netloc != urlsplit(self.url).netloc or next_url.path != f"/v2/{repo}/tags/list":
+            if (next_url.scheme, next_url.netloc, next_url.path) != (
+                urlsplit(self.url).scheme, urlsplit(self.url).netloc, resource
+            ):
                 raise ValueError("Unexpected registry pagination URL")
             path = next_url.path + "?" + next_url.query
-        return tags
+        return entries
+
+    def tags(self, repo):
+        return self.listing(f"/v2/{repo}/tags/list", "tags", repo)
+
+    def repositories(self):
+        repos = self.listing("/v2/_catalog", "repositories")
+        if any(not REPO.fullmatch(repo) for repo in repos):
+            raise ValueError("Invalid repository name in registry catalog")
+        return repos
 
     def manifest(self, repo, ref, missing=False):
         status, headers, body = self.request("GET", f"/v2/{repo}/manifests/{ref}", missing=missing)

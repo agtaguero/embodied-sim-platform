@@ -186,3 +186,30 @@ def test_upstream_import_requires_the_catalog_digest():
     wrong = digest(b"another upstream release")
     with pytest.raises(ValueError, match="Unregistered upstream"):
         flow.check_receipt({"role": role, "manifest_digest": wrong, "upstream": upstream + "@" + wrong}, catalog)
+
+
+def test_unregistered_candidates_get_a_grace_period_and_active_holds(tmp_path):
+    repo = "workstation/stray"
+    sha = digest(b"stray build")
+    class Stray:
+        def repositories(self):
+            return {repo}
+        def tags(self, name):
+            return {"manual"} if self.alive else set()
+        def manifest(self, name, ref, missing=False):
+            return (sha, None, None) if self.alive else None
+        def closure(self, name, ref):
+            return {sha}
+        def retirement_order(self, name, ref):
+            return [sha]
+        def retire(self, name, ref):
+            assert (name, ref) == (repo, sha)
+            self.alive = False
+    reg = Stray()
+    reg.alive = True
+    flow.sweep_unregistered(reg, tmp_path, set(), cutoff=1, now=10)
+    flow.sweep_unregistered(reg, tmp_path, {(repo, sha)}, cutoff=11, now=20)
+    assert reg.alive
+    flow.sweep_unregistered(reg, tmp_path, set(), cutoff=12, now=21)
+    assert not reg.alive
+    assert inv.read(tmp_path / "unregistered.json") == {}

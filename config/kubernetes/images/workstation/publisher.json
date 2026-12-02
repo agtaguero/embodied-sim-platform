@@ -1,0 +1,57 @@
+{
+  "candidate": {
+    "url": "http://127.0.0.1:15446",
+    "pull": "registry.sim-platform.internal:15447",
+    "credentials": "/mnt/data2/sim-platform/site/private/registry/candidate-writer.json"
+  },
+  "formal": {
+    "url": "http://127.0.0.1:15448",
+    "pull": "registry.sim-platform.internal:15449",
+    "credentials": "/mnt/data2/sim-platform/site/private/registry/formal-writer.json",
+    "uploadMiBps": 4,
+    "dockerPull": "127.0.0.1:15450"
+  },
+  "stateDirectory": "/mnt/data2/sim-platform/site/release-images",
+  "candidateDirectory": "/mnt/data2/sim-platform/site/candidate-images",
+  "candidateRetentionDays": 7,
+  "kubectl": [
+    "/mnt/data2/sim-platform/site/bin/kubectl",
+    "--kubeconfig",
+    "/mnt/data2/sim-platform/site/private/kubeconfig"
+  ],
+  "helm": [
+    "/mnt/data2/sim-platform/site/bin/helm",
+    "--kubeconfig",
+    "/mnt/data2/sim-platform/site/private/kubeconfig"
+  ],
+  "namespace": "sim-launch-preview",
+  "release": "sim-workbench-launch-preview",
+  "qualificationNamespace": "sim-image-qualification",
+  "timeout": "10m",
+  "consumers": [
+    [
+      "/mnt/data2/sim-platform/site/bin/kubectl",
+      "--kubeconfig",
+      "/mnt/data2/sim-platform/site/private/kubeconfig"
+    ],
+    [
+      "docker",
+      "exec",
+      "k3d-sim-ad-worker-disk-1124-server-0",
+      "kubectl",
+      "--kubeconfig",
+      "/etc/rancher/k3s/k3s.yaml"
+    ],
+    [
+      "docker",
+      "exec",
+      "k3d-sim-gpu-cold-1127-server-0",
+      "kubectl",
+      "--kubeconfig",
+      "/etc/rancher/k3s/k3s.yaml"
+    ]
+  ],
+  "skopeo": "/mnt/data2/sim-platform/site/bin/skopeo",
+  "upstreamPolicy": "/mnt/data2/sim-platform/site/conf/upstream-policy.json",
+  "previousDockerAuthority": "127.0.0.1:15444"
+}

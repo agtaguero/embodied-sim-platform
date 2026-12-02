@@ -138,6 +138,10 @@ def proposed(state, plan, expected, catalog, evidence):
     images = plan["images"]
     if {k.split("/")[0] for k in existing} - {k.split("/")[0] for k in images}:
         raise ValueError("Release must cover every previously active role")
+    for role in {key.split("/")[0] for key in images}:
+        selected = {key: sha for key, sha in images.items() if key.split("/")[0] == role}
+        if len(set(selected.values())) > 1 and any(existing.get(key) != sha for key, sha in selected.items()):
+            raise ValueError(f"Consolidate the active variants before replacing the build for {role}")
     rows = {}
     for key, digest in images.items():
         role = key.partition("/")[0]
@@ -213,6 +217,30 @@ def enroll(site, directory, catalog, legacy_registry, legacy_pull):
     inventory.write(directory / ("bindings-" + state["current"]["revision"] + ".json"), bindings)
     inventory.write(directory / ("observed-" + state["current"]["revision"] + ".json"), observed)
     inventory.write(directory / "releases.json", state)
+
+
+def sweep_unregistered(registry, ledger, holds, cutoff, now):
+    # An interrupted push or an out-of-band build has no receipt. Its grace period
+    # starts at the first complete catalog observation, independently of tag dates.
+    path = ledger / "unregistered.json"
+    previous = inventory.read(path) if path.exists() else {}
+    observed = {}
+    for repo in sorted(registry.repositories()):
+        role = repo.removeprefix("sim-platform-build/")
+        expired = set()
+        for tag in registry.tags(repo):
+            sha = registry.manifest(repo, tag)[0]
+            if repo.startswith("sim-platform-build/") and "/" not in role and (ledger / role / (sha[7:] + ".json")).exists():
+                continue
+            ref = repo + "@" + sha
+            observed[ref] = previous.get(ref, now)
+            if observed[ref] <= cutoff:
+                expired.add(sha)
+        if expired:
+            for digest in inventory.expired(registry, repo, {}, holds, pattern=re.compile(r".+"), completed=expired):
+                registry.retire(repo, digest)
+                observed.pop(repo + "@" + digest, None)
+    inventory.write(path, observed)
 
 
 def run(args, catalog):
@@ -379,6 +407,9 @@ def operate(args, catalog, site):
             (directory / "prepared-image-values.json").unlink(missing_ok=True)
             return
         if args.command in {"sweep", "discard"}:
+            if args.command == "sweep" and pending:
+                print("Pending release", pending["current"]["revision"], "protects the current and prepared artifacts")
+                return
             holds = inventory.read_holds(args.in_use) or set()
             if not site.get("consumers"):
                 raise ValueError("Register all consumer clusters before retiring images")
@@ -392,6 +423,9 @@ def operate(args, catalog, site):
                 if not state or pending:
                     raise ValueError("Cleanup requires a confirmed release and no pending publication")
                 live_readback(site, state, formal, legacy)
+                unknown = formal.repositories() - {"sim-platform/" + role for role in catalog}
+                if unknown:
+                    raise ValueError(f"Unexpected repositories in formal storage: {sorted(unknown)}")
                 inventory.retire_versions(formal, state, catalog, holds, True)
             elif pending:
                 for key, row in pending["current"]["images"].items():
@@ -399,9 +433,12 @@ def operate(args, catalog, site):
             receipts = [inventory.read(p) for p in args.completed_build]
             ledger = Path(site["candidateDirectory"])
             if args.command == "sweep":
+                ledger.mkdir(mode=0o700, parents=True, exist_ok=True)
                 keep_days = site["candidateRetentionDays"]
                 if keep_days <= 0:
                     raise ValueError("Candidate retention must be positive")
+                now = time.time()
+                sweep_unregistered(candidate, ledger, holds, now - keep_days * 86400, now)
                 accepted = {(k.split("/")[0], split_ref(r["source"])[1])
                             for slot in state.values() if slot for k, r in slot["images"].items()}
                 for f in ledger.glob("*/*.json"):
@@ -427,8 +464,9 @@ def operate(args, catalog, site):
             local = [r for r in finished if "local_tag" in r]
             if state or local:
                 sync_host(state or {"current": {"images": {}}, "rollback": None},
-                          site["formal"]["pull"] if state else urlsplit(candidate.url).netloc, local,
-                          {d for _, d in holds}, True, catalog, inventory.RELEASE_TAG, formal)
+                          site["formal"].get("dockerPull", site["formal"]["pull"]) if state else urlsplit(candidate.url).netloc, local,
+                          {d for _, d in holds}, True, catalog, inventory.RELEASE_TAG, formal,
+                          previous_authority=site.get("previousDockerAuthority") if state else None)
             for rec in finished:
                 (ledger / rec["role"] / (rec["manifest_digest"][7:] + ".json")).unlink(missing_ok=True)
                 proof_path(directory, rec["role"], rec["manifest_digest"]).unlink(missing_ok=True)
