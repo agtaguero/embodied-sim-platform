@@ -52,6 +52,14 @@ Helm 修订 14 将同一 π0.5 权重发布为正式 worker 命名空间单独�
 
 按所有者决定，第二个真人账号的审批与撤权、整机重启、data2 整盘故障后的签名密钥与证书恢复或重签均留待后验。原隔离项目已有的三种合成、代表性评测和 data1 恢复沿用原回执。[单机部署计划](../design/roadmap.md#单机部署实施计划) · [固定输入、导出及 data1 既有验收](single-node-prepared-generation-20261130.md)
 
+## 旧私网登录服务退役
+
+2026-12-02，工作站停止并注销了用户服务 `sim-owner-invite-private-backend-20261126.service` 和 `sim-owner-invite-private-gate-20261126.service`。两项服务在 systemd 中均为 `not-found`，原私网端口 `127.0.0.1:18978` 已拒绝连接。
+
+09:32 至 09:36 的退役前后核对中，正式隧道均为第 24 版，配置摘要一致。正式源站 `18989` 和关闭页 `18973` 的 TLS 1.3 匿名会话探测分别返回 401 和 403。正式源站、OAuth 转发、会员网关转发和关闭页四项服务在退役前后的运行实例编号逐项相同。退役后，从公网匿名访问正式首页返回 302，跳转到 Cloudflare Access 登录页。
+
+工作站删除了 `/home/byd/Projects/sim-platform-session-only-20261125`，实占 224 KiB。目录中的 4 个 Python 文件和 24 份 SQL 迁移均已与主线历史提交 `04794f87529f` 逐字节核对。历史登录校验如需重放，可按 `.local-data/maintenance/private-login-retirement-20261202/files.json` 从该提交取回固定文件。同目录的 `verification.json` 保存端口、服务及存储核对结果。
+
 ## 正式会员会话有效期
 
 正式源站在 OIDC 回调成功后曾把站点会话的有效期取为 300 秒与当前 Access 身份剩余有效期中的较小值。
