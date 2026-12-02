@@ -5,3 +5,7 @@ COPY layer/ /app/
 
 FROM ${RUNTIME_IMAGE} AS web
 COPY layer/ /usr/share/nginx/html/
+
+# Keep the verified SDK checkout and its parent directories owned by the native worker.
+FROM ${RUNTIME_IMAGE} AS robotwin-installation
+COPY layer/runtime-assets.json layer/background_texture.zip.revision /app/.runtimes/sources/robotwin-source/assets/

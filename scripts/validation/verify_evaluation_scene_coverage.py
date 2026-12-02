@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -91,9 +92,35 @@ def verify(layout, directory):
     return result
 
 
+def verify_robotwin_simulator(layout, directory, source):
+    """Run the evaluator's own identity probe against the actual image and its mounts."""
+    from local_platform.robotwin_execution.probe import batch_identity
+
+    if layout not in robotwin_inputs.INVENTORIES:
+        raise ValueError("A RoboTwin simulator requires a registered RoboTwin layout")
+    mounts, _ = robotwin_inputs.INVENTORIES[layout]
+    for area, target in mounts.items():
+        relative = Path(target).relative_to(robotwin_inputs.SOURCE)
+        if not os.path.samefile(directory / area, source / relative):
+            raise ValueError(f"The RoboTwin simulator is not using the audited {area} mount")
+    protocol, _ = source_layout.registration(layout)
+    configs = [{"task_id": row["task_id"], "difficulty": row["groups"]["difficulty"]}
+               for row in protocol["configurations"]
+               if row["groups"]["difficulty"] == "easy" or layout == robotwin_inputs.FULL_LAYOUT]
+    identities = batch_identity(str(source), configs, protocol_id=protocol["id"])["items"]
+    if len(identities) != len(configs):
+        raise ValueError("Incomplete RoboTwin runtime identities")
+    return {"configurations": len(identities), "difficulties": sorted({row["difficulty"] for row in configs})}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("layout")
     parser.add_argument("source_directory", type=Path)
+    parser.add_argument("--robotwin-simulator", type=Path,
+                        help="Also probe the simulator source tree mounted in this image, using its native Python")
     args = parser.parse_args()
-    print(json.dumps(verify(args.layout, args.source_directory), ensure_ascii=False))
+    report = verify(args.layout, args.source_directory)
+    if args.robotwin_simulator is not None:
+        report["simulator"] = verify_robotwin_simulator(args.layout, args.source_directory, args.robotwin_simulator)
+    print(json.dumps(report, ensure_ascii=False))

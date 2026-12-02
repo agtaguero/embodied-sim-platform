@@ -74,7 +74,7 @@ def validate(state, catalog):
             _, digest = split_ref(row["source"])
             if "recipe" in row:
                 path, _, target = row["recipe"].partition("#")
-                if (path, target) not in recipes:
+                if (path, target) not in recipes and (role, path, target) != ("bench-robotwin", LAYER, "robotwin-installation"):
                     raise ValueError(f"Unknown Dockerfile or build target for {key}")
             tag = row["tag"]
             if not RELEASE_TAG.fullmatch(tag) or len(tag) > 128 or tag.partition("-")[2] != variant:

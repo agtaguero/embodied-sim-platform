@@ -31,6 +31,8 @@ python3 scripts/dev/build_release_layer.py bench-robotwin --commit HEAD \
   --base "$VERIFIED_RUNTIME_REF" --context "$RELEASE_CONTEXT" --receipt "$BUILD_RECEIPT"
 ```
 
+RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把官方安装目录中的 `runtime-assets.json` 和 `background_texture.zip.revision` 原样放入 `layer/`。此目标只复制两个文件，保留镜像内 Git 源码目录的所有者。使用原生解释器、正式只读素材挂载验收镜像时，给 `scripts/validation/verify_evaluation_scene_coverage.py` 同时传入布局、解包目录和 `--robotwin-simulator` 指定的仿真器源码目录。检查会逐项运行固定协议的原生身份预检。
+
 构建配方和版本登记可以追溯到 Git。上架新构建时，沿用对应作业的身份、资格和数据读回验收。
 
 ## 发布与清理

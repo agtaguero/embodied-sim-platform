@@ -30,6 +30,15 @@ def test_release_rotation_reuses_immutable_tags_and_only_keeps_last_accepted_rel
             release.advance(third, spec, expected, CAT)
 
 
+def test_robotwin_installation_recipe_is_scoped_to_the_simulator():
+    recipe = release.LAYER + "#robotwin-installation"
+    source = {"source": "workstation/robotwin@" + A, "recipe": recipe}
+    state = release.advance(None, {"revision": "r1", "images": {"bench-robotwin/easy-hard": source}}, "none", CAT)
+    assert state["current"]["images"]["bench-robotwin/easy-hard"]["recipe"] == recipe
+    with pytest.raises(ValueError, match="Unknown Dockerfile"):
+        release.advance(None, {"revision": "r1", "images": {"control": source}}, "none", CAT)
+
+
 def test_catalog_points_at_real_stages_and_materials():
     import re
 

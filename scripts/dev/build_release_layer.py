@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--base", required=True, help="Qualified runtime repository@sha256:digest")
     parser.add_argument("--context", type=Path, required=True, help="Prepared build directory containing layer/")
     parser.add_argument("--commit", default="HEAD")
+    parser.add_argument("--target", choices=("application", "web", "robotwin-installation"))
     parser.add_argument("--receipt", type=Path, required=True)
     args = parser.parse_args()
     roles = json.loads((ROOT / "config/kubernetes/images/catalog.json").read_bytes())
@@ -31,7 +32,15 @@ def main():
     date = git(ROOT, "show", "-s", "--format=%cs", rev).replace("-", "")
     recipe = "config/kubernetes/images/Dockerfile.release"
     definition = subprocess.check_output(["git", "-C", str(ROOT), "show", rev + ":" + recipe])
-    target = "web" if args.role == "web" else "application"
+    default_target = "web" if args.role == "web" else "application"
+    target = args.target or default_target
+    if target != default_target and (args.role, target) != ("bench-robotwin", "robotwin-installation"):
+        parser.error("The selected release target does not apply to this image role")
+    if target == "robotwin-installation":
+        entries = list((args.context / "layer").iterdir())
+        if ({f.name for f in entries} != {"runtime-assets.json", "background_texture.zip.revision"}
+                or any(f.is_symlink() or not f.is_file() for f in entries)):
+            parser.error("Use the official RoboTwin background revision and installation receipt")
     args.receipt.parent.mkdir(parents=True, exist_ok=True)
     if args.receipt.exists():
         parser.error("Choose a new receipt path")
