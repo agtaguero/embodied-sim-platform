@@ -1,14 +1,17 @@
 """Stage, qualify and promote project images, or inspect the accepted release inventory."""
 
 import argparse
+import json
 from pathlib import Path
+import sys
 
 if __package__:
-    from . import image_promotion, release_inventory
+    from . import image_promotion, release_helm, release_inventory
     from .release_host import sync_host
     from .release_registry import Registry, split_ref
 else:
     import image_promotion
+    import release_helm
     import release_inventory
     from release_host import sync_host
     from release_registry import Registry, split_ref
@@ -20,6 +23,11 @@ def main():
     commands.add_parser("catalog", help="List planned roles and their Dockerfile or upstream source")
     show = commands.add_parser("show", help="Show current and rollback image identities")
     show.add_argument("state", type=Path)
+    bootstrap = commands.add_parser("bootstrap", help="Read the enrolled service's offline recovery inputs")
+    bootstrap.add_argument("state", type=Path, help="Accepted releases.json beside its Helm snapshots")
+    bootstrap.add_argument("--consumer", required=True, help="Registered cluster/namespace/release")
+    bootstrap.add_argument("--slot", choices=("current", "rollback"), default="current")
+    bootstrap.add_argument("--format", choices=("values", "manifest", "bindings"), default="values")
     host = commands.add_parser("host", help="Reconcile this Docker host with a verified release")
     host.add_argument("state", type=Path)
     host.add_argument("--authority", required=True)
@@ -37,10 +45,23 @@ def main():
         for role, row in catalog.items():
             print(role, row.get("upstream") or row["dockerfile"], row.get("target") or row.get("version", ""),
                   row.get("digest", ""), sep="\t")
-    elif args.command in {"show", "host"}:
+    elif args.command in {"show", "host", "bootstrap"}:
         state = inv.read(args.state)
         inv.validate(state, catalog)
-        if args.command == "show":
+        if args.command == "bootstrap":
+            if not state.get(args.slot):
+                parser.error(f"No {args.slot} release is enrolled")
+            revision = state[args.slot]["revision"]
+            try:
+                values, manifest = release_helm.bootstrap(args.state.parent, revision, args.consumer)
+            except (KeyError, ValueError, FileNotFoundError) as exc:
+                parser.error(f"Cannot read {args.consumer} at {revision}: {exc}")
+            if args.format == "manifest":
+                sys.stdout.write(manifest)
+            else:
+                data = values if args.format == "values" else image_promotion.image_bindings(values)
+                print(json.dumps(data, indent=2, sort_keys=True))
+        elif args.command == "show":
             for slot, release in state.items():
                 if release:
                     for key, row in sorted(release["images"].items()):

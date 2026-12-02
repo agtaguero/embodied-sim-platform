@@ -24,7 +24,8 @@ def targets(site):
         if (type(index) is not int or not 0 <= index < len(site["consumers"])
                 or not all(isinstance(v, str) and NAME.fullmatch(v) for v in (namespace, name))
                 or not isinstance(item["helm"], list) or not item["helm"] or not all(isinstance(arg, str) and arg for arg in item["helm"])
-                or not isinstance(item["chart"], str) or not item["chart"] or not isinstance(item.get("suspended", False), bool)):
+                or not isinstance(item["chart"], str) or not item["chart"] or not isinstance(item.get("suspended", False), bool)
+                or not isinstance(item.get("bootstrap", False), bool)):
             raise ValueError("Invalid auxiliary Helm enrollment")
         key = f"{index}/{namespace}/{name}"
         if key in result or (namespace, name, site["consumers"][index]) == (
@@ -77,6 +78,35 @@ def enrolled(directory, revision, keys):
     return {key: rows[key] for key in keys}
 
 
+def recovery(target, row):
+    version, values = read(target, row["revision"])
+    if {k: values[k] for k in FIELDS} != row["values"] or settings(values) != row["settings"]:
+        raise ValueError(f"Recovery values differ from the enrolled Helm revision: {target['release']}")
+    manifest = subprocess.check_output([*target["helm"], "-n", target["namespace"], "get", "manifest",
+                                        target["release"], "--revision", str(version)]).decode()
+    if not manifest.strip():
+        raise ValueError(f"Empty recovery manifest for {target['release']}")
+    return {"settingsValues": {k: v for k, v in values.items() if k not in FIELDS},
+            "valuesSha256": sha256(json.dumps(values, sort_keys=True).encode()).hexdigest(),
+            "manifest": manifest, "manifestSha256": sha256(manifest.encode()).hexdigest()}
+
+
+def bootstrap(directory, revision, key):
+    if not inventory.REVISION.fullmatch(revision):
+        raise ValueError("Recovery inputs require an accepted release revision")
+    row = enrolled(directory, revision, [key])[key]
+    if "recovery" not in row:
+        raise ValueError(f"No Helm recovery snapshot was enrolled for {key} at {revision}")
+    snapshot = row["recovery"]
+    values = snapshot["settingsValues"] | row["values"]
+    manifest = snapshot["manifest"]
+    if (settings(values) != row["settings"]
+            or sha256(json.dumps(values, sort_keys=True).encode()).hexdigest() != snapshot["valuesSha256"]
+            or sha256(manifest.encode()).hexdigest() != snapshot["manifestSha256"]):
+        raise ValueError(f"Recovery inputs differ from their enrolled contents: {key} at {revision}")
+    return values, manifest
+
+
 def snapshot(site, directory, revision, expected, desired):
     if not desired:
         return
@@ -90,6 +120,8 @@ def snapshot(site, directory, revision, expected, desired):
             rows[key] = record(registered[key])
         if key in expected and rows[key]["values"] != expected[key]:
             raise ValueError(f"Auxiliary Helm configuration differs from its accepted release: {key}")
+        if registered[key].get("bootstrap") and "recovery" not in rows[key]:
+            rows[key]["recovery"] = recovery(registered[key], rows[key])
     inventory.write(path, rows)
 
 

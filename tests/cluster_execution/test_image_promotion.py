@@ -219,6 +219,54 @@ def test_auxiliary_helm_binds_worker_only_roles_and_rolls_the_original_revision(
     assert len(calls) == 2
 
 
+def test_bootstrap_reads_each_accepted_slots_original_auxiliary_revision_offline(tmp_path, monkeypatch, capsys):
+    from copy import deepcopy
+    from scripts.dev import manage_release_images, release_helm
+
+    sha = digest(b"site")
+    formal = flow.pin("formal", "control", sha)
+    target = {"cluster": 0, "namespace": "workbench", "release": "site", "helm": ["helm"],
+              "chart": "/chart", "bootstrap": True, "suspended": True}
+    site = {"releaseHelm": [target], "consumers": [["kubectl"]]}
+    key, = release_helm.targets(site)
+    old = {"images": {"control": "old/control@" + sha}, "clusterConfiguration": {"profiles": []},
+           "secrets": {"access": "original-account"}, "replicas": {"api": 0, "orchestrator": 0, "web": 1}}
+    new = dict(old, images={"control": formal})
+    new["releaseImageBindings"] = flow.image_bindings(new)
+    history = {17: old, 19: new}
+    live = [17]
+    monkeypatch.setattr(release_helm, "read", lambda _, revision=None: (
+        revision or live[0], deepcopy(history[revision or live[0]])))
+    def manifest(cmd):
+        assert cmd[:-1] == ["helm", "-n", "workbench", "get", "manifest", "site", "--revision"]
+        return ("# Helm revision " + cmd[-1] + "\n").encode()
+    monkeypatch.setattr(release_helm.subprocess, "check_output", manifest)
+    for revision, helm_revision in (("r2", 17), ("r3", 19)):
+        live[0] = helm_revision
+        release_helm.snapshot(site, tmp_path, revision, {}, {key: {}})
+    monkeypatch.setattr(release_helm, "read", lambda *args: pytest.fail("offline export contacted Helm"))
+    monkeypatch.setattr(release_helm.subprocess, "check_output", lambda *args: pytest.fail("offline export executed Helm"))
+    source = "local/control@" + sha
+    state = inv.advance(None, {"revision": "r2", "images": {"control": source}}, "none", {"control": {}})
+    state = inv.advance(state, {"revision": "r3", "images": {"control": source}}, "r2", {"control": {}})
+    path = tmp_path / "releases.json"
+    inv.write(path, state)
+    def output(slot, kind):
+        monkeypatch.setattr(manage_release_images.sys, "argv", ["release", "bootstrap", str(path),
+                            "--consumer", key, "--slot", slot, "--format", kind])
+        manage_release_images.main()
+        return capsys.readouterr().out
+    assert json.loads(output("current", "values")) == new
+    assert output("current", "manifest") == "# Helm revision 19\n"
+    assert json.loads(output("rollback", "values")) == old
+    assert json.loads(output("rollback", "bindings")) == flow.image_bindings(old)
+    current = inv.read(tmp_path / "helm-r3.json")
+    current[key]["recovery"]["manifest"] = "# different\n"
+    inv.write(tmp_path / "helm-r3.json", current)
+    with pytest.raises(ValueError, match="differ from"):
+        release_helm.bootstrap(tmp_path, "r3", key)
+
+
 def test_historical_release_does_not_require_later_consumers(monkeypatch):
     from scripts.dev import release_helm, release_site, release_workloads
 
