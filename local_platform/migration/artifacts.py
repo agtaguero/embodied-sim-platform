@@ -110,8 +110,9 @@ def main():
         if args.command == "retire-generation-input":
             from local_platform.cluster_execution.configuration import ClusterConfiguration
             from local_platform.cluster_execution.generation_release import retire_cache
+            from local_platform.generation_control.capabilities import declared_recipe
             config = ClusterConfiguration.load(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
-            print(json.dumps(retire_cache(ledger, config, args.key)))
+            print(json.dumps(retire_cache(ledger, config, args.key, lookup_recipe=declared_recipe)))
             return
         store = configured_artifacts(ledger)
         if store is None:

@@ -8,9 +8,10 @@ from .models import AttemptFenced, canonical_json
 
 
 class AttemptProtocol:
-    def __init__(self, store, configuration):
+    def __init__(self, store, configuration, *, lookup_recipe=None):
         self.store = store
         self.configuration = configuration
+        self.lookup_recipe = lookup_recipe
         self.artifacts = None
 
     def configured_snapshot(self):
@@ -52,7 +53,9 @@ class AttemptProtocol:
             if self.configuration.artifact_backend != "s3" or self.artifacts is None:
                 raise ValueError("The selected deployment has no worker object backend")
             from .generation_release import require_publication, worker_binding
-            prepared = worker_binding(self.configuration, profile, handler, payload.get("invocation", {}))
+            prepared = worker_binding(
+                self.configuration, profile, handler, payload.get("invocation", {}), lookup_recipe=self.lookup_recipe
+            )
             if "prepared_generation" in payload:
                 if not prepared or payload["prepared_generation"] != prepared:
                     raise ValueError("The request cannot replace the administrator's prepared input binding")

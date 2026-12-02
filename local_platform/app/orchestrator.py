@@ -16,6 +16,7 @@ from local_platform.cluster_execution.executor import ClusterExecutor
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
 from local_platform.cluster_execution.service import ClusterService
 from local_platform.cluster_execution.watch import ObjectWatch
+from local_platform.generation_control.capabilities import declared_recipe
 from local_platform.persistence.controller_lease import (
     ControllerLease,
     ControllerTerm,
@@ -115,7 +116,9 @@ class Orchestrator:
         config = ClusterConfiguration.load(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
         if not internal_callbacks(config.callback_url):
             raise ValueError("The orchestrator requires the internal v1 callback path")
-        executor = ClusterExecutor.from_configuration(Path(os.environ["SIM_PLATFORM_DATA"]), config)
+        executor = ClusterExecutor.from_configuration(
+            Path(os.environ["SIM_PLATFORM_DATA"]), config, lookup_recipe=declared_recipe
+        )
         try:
             return cls(executor)
         except BaseException:

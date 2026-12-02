@@ -92,3 +92,10 @@ def build_matrix(audit, declarations, catalog):
 
 def declared_recipes():
     return [item for item, _runtime in recipe_definitions()]
+
+
+def declared_recipe(recipe_id):
+    for recipe, _runtime in recipe_definitions():
+        if recipe["id"] == recipe_id:
+            return recipe
+    raise ValueError("生成配方不存在")

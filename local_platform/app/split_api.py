@@ -15,6 +15,7 @@ from local_platform.cluster_execution.models import internal_callbacks
 from local_platform.cluster_execution.ledger.attempt_store import PostgresAttemptStore
 from local_platform.cluster_execution.ledger.postgres_attempts import PostgresAttemptDatabase
 from local_platform.cluster_execution.protocol import AttemptProtocol
+from local_platform.generation_control.capabilities import declared_recipe
 from local_platform.persistence.postgres import application_connections, credential_path
 from local_platform.persistence.domain import selected_backend
 from local_platform.persistence.domain_postgres import DomainConnection
@@ -54,7 +55,8 @@ def create_api():
                 "SELECT instance_id::text FROM domain_authority WHERE singleton"
             ).fetchone()[0]
             app.state.database_sessions = sessions
-            app.state.protocol = PublicDispatch(store, config) if domains else AttemptProtocol(store, config)
+            protocol_type = PublicDispatch if domains else AttemptProtocol
+            app.state.protocol = protocol_type(store, config, lookup_recipe=declared_recipe)
             app.state.artifacts = configured_artifacts(store)
             app.state.protocol.artifacts = app.state.artifacts
             if config.artifact_backend == "s3" and app.state.artifacts is None:

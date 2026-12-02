@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import base64
 import json
-import json
 from pathlib import PurePosixPath
 import threading
 import time
@@ -54,12 +53,12 @@ def _mount_published_input(pod, claim, area, subpath, input_root):
 
 
 class ClusterExecutor(AttemptProtocol):
-    def __init__(self, store: AttemptStore, client: KubernetesClient, configuration):
+    def __init__(self, store: AttemptStore, client: KubernetesClient, configuration, *, lookup_recipe=None):
         if client.namespace != configuration.namespace:
             raise ValueError("Kubernetes client and execution configuration namespaces differ")
         if internal_callbacks(configuration.callback_url) and not hasattr(store, "invalidate_absent_pods"):
             raise ValueError("The internal worker protocol requires the PostgreSQL authority")
-        super().__init__(store, configuration)
+        super().__init__(store, configuration, lookup_recipe=lookup_recipe)
         if configuration.artifact_backend == "s3":
             from .artifact_store.api import configured_artifacts
             self.artifacts = configured_artifacts(store)
@@ -69,11 +68,12 @@ class ClusterExecutor(AttemptProtocol):
         self.lock = threading.RLock()
 
     @classmethod
-    def from_configuration(cls, directory, configuration):
+    def from_configuration(cls, directory, configuration, *, lookup_recipe=None):
         store = AttemptStore.from_environment(directory, startup_seconds=configuration.startup_seconds,
             lease_seconds=configuration.lease_seconds,exit_seconds=configuration.exit_seconds,finalize_seconds=configuration.finalize_seconds)
         try:
-            return cls(store, KubernetesClient.from_configuration(configuration), configuration)
+            client = KubernetesClient.from_configuration(configuration)
+            return cls(store, client, configuration, lookup_recipe=lookup_recipe)
         except BaseException:
             store.close()
             raise

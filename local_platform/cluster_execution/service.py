@@ -41,7 +41,7 @@ class ClusterService:
         self.rate_limited = 0
 
     @classmethod
-    def from_environment(cls, directory):
+    def from_environment(cls, directory, *, lookup_recipe=None):
         path = os.environ.get('SIM_PLATFORM_CLUSTER_CONFIG')
         backend = os.environ.get('SIM_PLATFORM_EXECUTION_BACKEND', 'kubernetes' if path else 'local')
         if backend not in {'local', 'kubernetes'}:
@@ -55,7 +55,7 @@ class ClusterService:
         from .configuration import ClusterConfiguration
         from .executor import ClusterExecutor
         configuration = ClusterConfiguration.load(Path(path))
-        return cls(ClusterExecutor.from_configuration(directory, configuration))
+        return cls(ClusterExecutor.from_configuration(directory, configuration, lookup_recipe=lookup_recipe))
 
     def attach_model_adapters(self, *, model_qualifications, external_models):
         if self.model_qualifications is not None or self.external_models is not None:

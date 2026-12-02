@@ -44,22 +44,15 @@ def binding(config, profile, recipe):
     return {"recipe_id": recipe["id"], "version": version, "target": target, "key": key}
 
 
-def declaration(recipe_id):
-    from local_platform.generation.catalog import recipe_definitions
-
-    value = next((row for row, _ in recipe_definitions() if row["id"] == recipe_id), None)
-    if value is None:
-        raise ValueError("生成配方不存在")
-    return value
-
-
-def worker_binding(config, profile, handler, invocation):
+def worker_binding(config, profile, handler, invocation, *, lookup_recipe):
     if not config.generation_publication or handler not in {"generation.freeze", "cli.generation"}:
         return None
     release = invocation.get("generation_release")
     if not isinstance(release, dict):
         raise ValueError("生成任务缺少当前发布版本的准备证据")
-    current = binding(config, profile, declaration(release.get("recipe_id")))
+    if lookup_recipe is None:
+        raise ValueError("生成发布需要已配置的配方目录")
+    current = binding(config, profile, lookup_recipe(release.get("recipe_id")))
     expected = dict(current)
     if handler == "cli.generation":
         for name in ("seal_sha256", "execution_sha256"):
@@ -111,14 +104,14 @@ def require_publication(executor, profile, prepared):
         raise ValueError("所选执行配置或封存摘要未通过当前版本的原生检查")
 
 
-def retire_cache(store, config, key):
+def retire_cache(store, config, key, *, lookup_recipe):
     """Maintenance runs with this project's PVC mounted read-write at the container cache mount."""
     from .artifact_store.generation_cache import reclaim
 
     if not config.generation_publication or not SHA.fullmatch(key):
         raise ValueError("A generation publication and exact cache key are required")
     for recipe_id in config.generation_publication["recipes"]:
-        recipe = declaration(recipe_id)
+        recipe = lookup_recipe(recipe_id)
         profile = config.profiles[config.routes["generation." + recipe["provider"]]]
         if binding(config, profile, recipe)["key"] == key:
             raise ValueError("当前发布版本仍引用此输入")

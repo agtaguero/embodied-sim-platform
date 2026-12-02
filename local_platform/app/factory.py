@@ -46,10 +46,13 @@ def run_domain_controller(directory, cluster_service):
 
 
 def _compose(directory: Path, *, external_controller=None, public_app=None):
-    # The execution backend depends only on the data root; services receive it at construction.
-    from local_platform.cluster_execution.service import ClusterService
     from local_platform.cluster_execution.api import mount_cluster_execution_api
-    cluster_execution = external_controller or ClusterService.from_environment(directory)
+    from local_platform.cluster_execution.service import ClusterService
+    from local_platform.generation_control.capabilities import declared_recipe
+
+    cluster_execution = external_controller or ClusterService.from_environment(
+        directory, lookup_recipe=declared_recipe
+    )
     if cluster_execution is not None:
         from local_platform.models.cluster_qualification import ClusterModelQualifications
         from local_platform.model_entry.cluster import ClusterExternalModels

@@ -11,8 +11,9 @@ from fastapi import HTTPException
 
 from local_platform.cluster_execution.artifacts import canonical, digest, OBJECT_SCHEMA
 from local_platform.cluster_execution.artifact_store.generation_cache import pin, prepare, reclaim
-from local_platform.cluster_execution.generation_release import binding, declaration, require_publication, worker_binding
+from local_platform.cluster_execution.generation_release import binding, require_publication, retire_cache, worker_binding
 from local_platform.generation.contracts import GenerationRequest
+from local_platform.generation_control.capabilities import declared_recipe
 from local_platform.generation_control.plan_checks import GenerationPlanChecks
 from tests.cluster_execution import test_executor as cluster
 
@@ -135,21 +136,26 @@ def test_input_failure_has_no_visible_version(tmp_path):
 
 
 def test_recipe_source_weight_profile_and_namespace_fence_each_release():
-    recipe = declaration("maniskill.PickCube-v1.script.v1")
+    recipe = declared_recipe("maniskill.PickCube-v1.script.v1")
     profile = SimpleNamespace(id="panda", image="image@sha256:" + "1" * 64, external_host=None,
                               handlers=["generation.freeze", "cli.generation"], source_artifact=None,
                               model_artifact={"ref": "fixed@1", "sha256": "a" * 64})
     cfg = SimpleNamespace(generation_publication={"claim": "project-cache", "recipes": {recipe["id"]: "r1"}},
-                          namespace="project-a", routes={"generation." + recipe["provider"]: profile.id},
+                          namespace="project-a", profiles={profile.id: profile}, routes={"generation." + recipe["provider"]: profile.id},
                           immutable_input_identity=lambda selected: digest(vars(selected)))
     original = binding(cfg, profile, recipe)
-    invocation = {"recipe_id":recipe["id"], "generation_release": original}
-    assert worker_binding(cfg, profile, "generation.freeze", invocation)["claim"] == "project-cache"
+    invocation = {"recipe_id": recipe["id"], "generation_release": original}
+    prepared = worker_binding(cfg, profile, "generation.freeze", invocation, lookup_recipe=declared_recipe)
+    assert prepared["claim"] == "project-cache"
+    with pytest.raises(ValueError, match="当前发布版本仍引用此输入"):
+        retire_cache(None, cfg, original["key"], lookup_recipe=declared_recipe)
+    with pytest.raises(ValueError, match="配方目录"):
+        worker_binding(cfg, profile, "generation.freeze", invocation, lookup_recipe=None)
     cfg.generation_publication["recipes"][recipe["id"]] = "r2"
     new = binding(cfg, profile, recipe)
     assert new["target"] != original["target"] and new["key"] == original["key"]
     with pytest.raises(ValueError, match="已改变"):
-        worker_binding(cfg, profile, "generation.freeze", invocation)
+        worker_binding(cfg, profile, "generation.freeze", invocation, lookup_recipe=declared_recipe)
     versions = []
     for attr, value in [("source_artifact", {"ref":"custom@2","sha256":"f" * 64}),
                         ("model_artifact", {"ref":"fixed@2","sha256":"b" * 64}), ("image","other@sha256:"+"2"*64)]:
