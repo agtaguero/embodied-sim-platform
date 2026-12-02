@@ -7,7 +7,11 @@ import pytest
 
 from local_platform.native.evaluation_warmup import NativeActionGate, WorkerWarmup
 from local_platform.cluster_execution.ledger import evaluation_warmup as ledger
-from tests.cluster_execution.test_postgres_tasks import base_rig, cluster, controllers
+from tests.cluster_execution import test_executor as cluster
+from tests.cluster_execution import test_postgres_tasks as tasks
+
+base_rig = cluster.rig
+controllers = tasks.controllers
 
 
 def test_simulator_waits_and_reports_only_after_step(tmp_path):
