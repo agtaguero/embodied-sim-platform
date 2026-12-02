@@ -1,0 +1,29 @@
+ARG BASE_IMAGE
+ARG GRAPHICS_IMAGE
+FROM ${GRAPHICS_IMAGE} AS graphics
+FROM ${BASE_IMAGE} AS runtime
+USER root
+COPY --from=graphics /usr/lib/x86_64-linux-gnu/ /usr/lib/x86_64-linux-gnu/
+COPY --from=graphics /usr/bin/git /usr/bin/git
+WORKDIR /app
+COPY --chown=1000:1000 openpi-robocasa-source/ /app/.runtimes/sources/openpi-robocasa-source/
+COPY python/ /app/.runtimes/python/cpython-3.11.16-linux-x86_64-gnu/
+RUN getent group 1000 >/dev/null || groupadd -g 1000 simworker
+RUN getent passwd 1000 >/dev/null || useradd -u 1000 -g 1000 -d /tmp -s /bin/false simworker
+ENV PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl SIM_PLATFORM_STAGE_MIB_PER_SECOND=64
+ENV PATH=/app/.runtimes/tools/bin:/app/.venv/bin:/usr/local/bin:/usr/bin:/bin
+
+FROM runtime AS policy
+COPY --chown=1000:1000 policy-pi05-robocasa/ /app/.runtimes/envs/policy-pi05-robocasa/
+COPY app/ /app/
+RUN ldconfig
+USER 1000:1000
+
+FROM runtime AS bench
+COPY --chown=1000:1000 robocasa-source/ /app/.runtimes/sources/robocasa-source/
+COPY --chown=1000:1000 robocasa-robosuite-source/ /app/.runtimes/sources/robocasa-robosuite-source/
+COPY --chown=1000:1000 robocasa/ /app/.runtimes/envs/robocasa/
+COPY ffmpeg /app/.runtimes/tools/bin/ffmpeg
+COPY app/ /app/
+RUN ldconfig
+USER 1000:1000

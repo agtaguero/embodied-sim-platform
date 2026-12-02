@@ -1,0 +1,7 @@
+# The context contains only the reviewed application files or built Web assets.
+ARG RUNTIME_IMAGE
+FROM ${RUNTIME_IMAGE} AS application
+COPY layer/ /app/
+
+FROM ${RUNTIME_IMAGE} AS web
+COPY layer/ /usr/share/nginx/html/

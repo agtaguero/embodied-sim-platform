@@ -1,0 +1,17 @@
+# Supply the qualified policy base and the selected interpreter, environment and sources.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE} AS common
+WORKDIR /app
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl PYTHONDONTWRITEBYTECODE=1 HUGGINGFACE_HUB_CACHE=/tmp/hub
+COPY --chown=1000:1000 runtime/sources/ /app/.runtimes/sources/
+COPY app/ /app/
+
+FROM common AS groot
+COPY runtime/python/ /app/.runtimes/python/cpython-3.12.14-linux-x86_64-gnu/
+COPY runtime/env/ /app/.runtimes/envs/policy-groot17/
+RUN /app/.runtimes/envs/policy-groot17/bin/python -I -B -c "import torch, flash_attn; from importlib.metadata import version; assert version('torch').startswith('2.9.0')"
+
+FROM common AS oft
+COPY runtime/python/ /app/.runtimes/python/cpython-3.10.12-linux-x86_64-gnu/
+COPY runtime/env/ /app/.runtimes/envs/policy-oft/
+RUN /app/.runtimes/envs/policy-oft/bin/python -I -B -c "import torch, transformers; from importlib.metadata import version; assert version('transformers') == '4.40.1'"

@@ -1,0 +1,26 @@
+ARG BASE_IMAGE
+ARG GRAPHICS_IMAGE
+FROM ${GRAPHICS_IMAGE} AS graphics
+FROM ${BASE_IMAGE} AS runtime
+USER root
+COPY --from=graphics /usr/lib/x86_64-linux-gnu/ /usr/lib/x86_64-linux-gnu/
+COPY --from=graphics /usr/bin/git /usr/bin/git
+WORKDIR /app
+COPY --chown=1000:1000 simpler-source/ /app/.runtimes/sources/simpler-source/
+COPY python/ /app/.runtimes/python/cpython-3.10.12-linux-x86_64-gnu/
+RUN python -c "import grp,pwd; from pathlib import Path; g=Path('/etc/group'); p=Path('/etc/passwd'); g.open('a').write('simworker:x:1000:\\n') if 1000 not in {r.gr_gid for r in grp.getgrall()} else None; p.open('a').write('simworker:*:1000:1000:Simulation worker:/tmp:/bin/false\\n') if 1000 not in {r.pw_uid for r in pwd.getpwall()} else None"
+ENV PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl SIM_PLATFORM_STAGE_MIB_PER_SECOND=64
+ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin
+
+FROM runtime AS policy
+COPY --chown=1000:1000 policy-octo-source/ /app/.runtimes/sources/policy-octo-source/
+COPY policy-octo/ /app/.runtimes/envs/policy-octo/
+COPY app/ /app/
+RUN ldconfig
+USER 1000:1000
+
+FROM runtime AS bench
+COPY simpler/ /app/.runtimes/envs/simpler/
+COPY app/ /app/
+RUN ldconfig
+USER 1000:1000

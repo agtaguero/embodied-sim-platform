@@ -328,6 +328,8 @@ Kubernetes 允许 Job 程序重复启动，且 GPU requests/limits 有独立约�
 
 ## 固定能力镜像与 profile v2
 
+角色名、构建标签、逐角色 Dockerfile、工作站现役清单和唯一回退版本统一见[镜像发布与退役](release-images.md)。
+
 从已提交源码构建镜像。构建器从指定 Git 提交提取源码、配置和依赖锁，写出包含源提交、基础镜像及 OCI manifest digest 的本地回执。Web 使用锁定的 npm 依赖，数据镜像另装 Python 3.11 与官方 LeRobot 0.4.4 导出环境。控制面和 CPU 资源镜像使用 Python 3.10。以下命令需要将环境变量设为部署方实际读回的固定镜像引用。
 
 ```bash

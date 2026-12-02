@@ -519,10 +519,36 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     return pinned(spec["base_image"]), inventory
 
 
+def release_role(args, materials):
+    standard = {"web": "web", "control": "control", "cpu-resource": "worker-resource",
+                "cpu-data": "worker-data"}
+    if args.capability in standard:
+        default = standard[args.capability]
+        allowed = {default, "worker-lerobot-export"} if args.capability == "cpu-data" else {default}
+        if args.role is not None and args.role not in allowed:
+            raise ValueError(f"{args.role} does not use the {args.capability} target")
+        return args.role or default
+    catalog = json.loads((ROOT / "config/kubernetes/images/catalog.json").read_bytes())
+    known = {"generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
+             "generation-libero": "replay-libero-cpu", "capture-mujoco": "worker-mujoco",
+             "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
+    names = sorted(row["name"] for row in materials["runtimes"])
+    if args.role:
+        if args.role not in catalog or args.role in standard.values() or args.role == "worker-lerobot-export" or "upstream" in catalog[args.role]:
+            raise ValueError("Choose an applicable native image role from the catalog")
+        if len(names) == 1 and names[0] in known and args.role != known[names[0]]:
+            raise ValueError(f"{names[0]} belongs to the {known[names[0]]} role")
+        return args.role
+    if len(names) == 1:
+        return known.get(names[0], names[0])
+    return "bundle-" + "-".join(names)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capability", choices=["control", "cpu-resource", "cpu-data", "web", "native"])
     parser.add_argument("--commit", default="HEAD")
+    parser.add_argument("--role", help="Release role for a shared Dockerfile target or a custom native recipe")
     parser.add_argument("--python-image")
     parser.add_argument("--export-python-image")
     parser.add_argument("--node-image")
@@ -580,7 +606,7 @@ def main():
             arguments = {"NATIVE_IMAGE": base}
             if "runtime_python_image" in materials:
                 arguments["NATIVE_PYTHON_IMAGE"] = materials["runtime_python_image"]
-            target = []
+            target = ["--target", "native"]
         else:
             filename = "Dockerfile.platform"
             arguments = {"PYTHON_IMAGE": pinned(args.python_image)}
@@ -613,10 +639,13 @@ def main():
             inputs["build_mirrors"] = build_sources
             inputs["local_releases"] = release_hashes
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]
-        repository = f"sim-platform-local/{args.capability}"
+        role = release_role(args, materials)
+        source_date = git(ROOT, "show", "-s", "--format=%cs", commit).replace("-", "")
+        repository = f"sim-platform-build/{role}"
+        purpose = "build"
         if args.cache_check:
-            repository = f"sim-platform-check/{args.cache_check}/{args.capability}"
-        tag = f"{repository}:{commit[:12]}-{key}"
+            purpose = "check-" + args.cache_check
+        tag = f"{repository}:{purpose}-{source_date}-g{commit[:12]}-{key}"
         metadata = tmp / "build.json"
         cmd = [
             "docker",
@@ -648,7 +677,11 @@ def main():
         digest = json.loads(metadata.read_text())["containerimage.digest"]
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise ValueError("The builder did not report a manifest digest")
-        result = {"schema": "sim-platform-image-receipt.v1", **inputs, "local_tag": tag, "manifest_digest": digest}
+        local_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", tag], text=True).strip()
+        result = {"schema": "sim-platform-image-receipt.v1", **inputs, "local_tag": tag, "manifest_digest": digest,
+                  "local_id": local_id,
+                  "role": role, "dockerfile": definition.relative_to(context).as_posix(),
+                  "target": target[-1] if target else None}
         if args.cache_check:
             result["build_check"] = {"namespace": args.cache_check, "layers_disabled": args.cold,
                                      "source_date_epoch": int(epoch), "build_seconds": elapsed}

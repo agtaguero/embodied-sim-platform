@@ -1,0 +1,17 @@
+ARG BASE_IMAGE
+ARG GRAPHICS_IMAGE
+FROM ${GRAPHICS_IMAGE} AS graphics
+FROM ${BASE_IMAGE} AS bench
+USER root
+COPY --from=graphics /usr/lib/x86_64-linux-gnu/ /usr/lib/x86_64-linux-gnu/
+COPY --from=graphics /usr/bin/git /usr/bin/git
+WORKDIR /app
+COPY python/ /opt/robotwin-python/
+COPY robotwin/ /app/.runtimes/envs/robotwin/
+COPY curobo-src/ /app/.runtimes/sources/robotwin-curobo-source/src/
+COPY --chown=1000:1000 robotwin-source/ /app/.runtimes/sources/robotwin-source/
+COPY ffmpeg /app/.runtimes/tools/bin/
+COPY app/ /app/
+RUN mkdir -p /app/.cache/robotwin && chmod 755 /app/.cache/robotwin && ldconfig
+ENV PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display PATH=/app/.runtimes/tools/bin:/app/.venv/bin:/usr/local/bin:/usr/bin:/bin
+USER 1000:1000
