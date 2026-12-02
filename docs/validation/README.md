@@ -9,7 +9,7 @@
 
 2026-11-28 的[训练入口移除及七项审查修复](platform-review-fixes-20261128.md)记录了工作站和 PostgreSQL 双副本的验收结果。
 
-正式站六项评测的输入版本、只读挂载覆盖与原生验收进度见[单机正式评测的素材覆盖](single-node-evaluation-assets-20261202.md)。
+正式站六项评测的输入版本、只读挂载覆盖、公网会员回合与首动作耗时见[单机正式评测的素材覆盖](single-node-evaluation-assets-20261202.md)。
 
 第二轮上线验收的精简记录：
 
