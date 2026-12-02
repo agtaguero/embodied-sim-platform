@@ -29,7 +29,7 @@ def mount_paths(definition, task):
     if definition.get("benchmark_id") == "simpler":
         return dict(simpler_inputs.MOUNTS)
     if definition.get("benchmark_id") == "robotwin":
-        return dict(robotwin_inputs.MOUNTS)
+        return dict(robotwin_inputs.INVENTORIES[task["layout"]][0])
     if definition.get("benchmark_id") == "libero":
         return libero_inputs.mounts(definition)
     if definition.get("id") == "robocasa-pretrain-default.v4" and definition.get("benchmark_id") == "robocasa":
@@ -70,8 +70,8 @@ def registration(name):
         return robodojo_inputs.registration(ROOT, name)
     if name == simpler_inputs.LAYOUT:
         return simpler_inputs.registration(ROOT)
-    if name == robotwin_inputs.LAYOUT:
-        return robotwin_inputs.registration(ROOT)
+    if isinstance(name, str) and name in robotwin_inputs.INVENTORIES:
+        return robotwin_inputs.registration(ROOT, name)
     if isinstance(name, str) and (name == libero_inputs.EVALUATION_LAYOUT or name.startswith(libero_inputs.PREFIX)):
         return libero_inputs.registration(ROOT, name)
     identifier = task_id(name)

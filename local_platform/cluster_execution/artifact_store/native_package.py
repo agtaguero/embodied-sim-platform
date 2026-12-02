@@ -21,7 +21,7 @@ def _records(definition, task, read):
     if definition.get("benchmark_id") == "simpler":
         return simpler_inputs.records(read)
     if definition.get("benchmark_id") == "robotwin":
-        return robotwin_inputs.records(read)
+        return robotwin_inputs.records(read, task["layout"])
     if definition.get("benchmark_id") == "libero":
         return libero_inputs.records(definition, task, read)
     files = {}
@@ -102,7 +102,7 @@ def prepare(runtime_root, task_layout, destination, binding):
     elif benchmark == "simpler":
         index = simpler_inputs.index_bytes(root)
     elif benchmark == "robotwin":
-        index = robotwin_inputs.index_bytes(root)
+        index = robotwin_inputs.index_bytes(root, binding[1]["layout"])
 
     def input_stream(name):
         if index is not None and name == libero_inputs.INDEX:

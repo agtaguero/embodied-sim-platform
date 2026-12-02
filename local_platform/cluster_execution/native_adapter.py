@@ -35,6 +35,10 @@ def execution_profile(cluster, service, request):
         return default
     if routed and model_id:
         route = f"{service.source}.{request['model_id']}"
+        if service.source == "robodojo_native":
+            component_route = route + "." + request.get("asset_component", "assets")
+            if component_route in cluster.executor.configuration.routes:
+                route = component_route
         if route in cluster.executor.configuration.routes:
             profile = cluster.profile_for("service.native", route=route)
             if service.source == "robodojo_native":
@@ -46,6 +50,30 @@ def execution_profile(cluster, service, request):
     if service.source in QUALIFIED_SOURCES and not model_id:
         raise ValueError("Native evaluation requires its registered qualified model")
     return cluster.profile_for_model(model_id, service.manager.models, "service.native", service.source)
+
+
+def check_scene_inputs(source, profile, streams, request):
+    """Check the selected streams against the image-owned source mount before admission."""
+    from .artifact_store import robodojo_inputs, robotwin_inputs
+
+    binding = profile.source_artifact
+    if not binding:
+        return  # Image-owned installations are checked by the native preflight.
+    layout = binding["layout"]
+    if source == "robotwin_serial_native" and layout == robotwin_inputs.LAYOUT:
+        hard = next((row for row in streams if row["difficulty"] == "hard"), None)
+        if hard:
+            raise ValueError(f'{hard["configuration_id"]} 需要 assets/background_texture。'
+                             '当前执行配置仅挂载 Easy 素材，请使用包含 Hard 纹理的版本。')
+    if source == "robodojo_native":
+        component = request.get("asset_component", "assets")
+        if layout != robodojo_inputs.PREFIX + component:
+            raise ValueError(f'所选素材需要 {component}.inventory.json，当前挂载的是 {layout}。')
+        if component == "assets-stack-bowls-seed0":
+            for row in streams:
+                if row["configuration_id"] != "stack_bowls" or row["eval_seed"] != 0:
+                    raise ValueError(f'{row["configuration_id"]} / seed {row["eval_seed"]} '
+                                     '需要完整官方资产。精简包仅含 stack_bowls / seed 0 的布局。')
 
 
 # A catalog read is a short file scan once its Pod has started.
@@ -81,6 +109,7 @@ def prepare_native(cluster, service, record, contract, request, *, deferred=Fals
     from local_platform.cluster_execution.artifacts import canonical
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
     profile = execution_profile(cluster, service, request)
+    check_scene_inputs(service.source, profile, contract["streams"], request)
     document = {"schema": "cluster-native-preflight.v1",
         "cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256},
         "source": service.source, "plan": record["plan"], "streams": contract["streams"], "inputs": request}

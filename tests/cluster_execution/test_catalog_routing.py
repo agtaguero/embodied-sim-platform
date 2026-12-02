@@ -567,6 +567,46 @@ def test_public_options_keep_plans_and_capacity_when_image_catalog_fails(tmp_pat
         rig.manager.store.db.close()
 
 
+def test_source_coverage_checks_every_stream_before_gpu_admission():
+    from local_platform.cluster_execution.artifact_store import robotwin_inputs
+    from local_platform.cluster_execution.native_adapter import check_scene_inputs
+
+    streams = [{"configuration_id": "click_bell:easy", "difficulty": "easy"},
+               {"configuration_id": "click_alarmclock:hard", "difficulty": "hard"}]
+    easy = SimpleNamespace(source_artifact={"layout": robotwin_inputs.LAYOUT})
+    full = SimpleNamespace(source_artifact={"layout": robotwin_inputs.FULL_LAYOUT})
+    check_scene_inputs("robotwin_serial_native", easy, streams[:1], {})
+    with pytest.raises(ValueError, match="click_alarmclock:hard.*assets/background_texture"):
+        check_scene_inputs("robotwin_serial_native", easy, streams, {})
+    check_scene_inputs("robotwin_serial_native", full, streams, {})
+
+
+def test_robodojo_binds_the_requested_component_to_the_selected_checkpoint():
+    from local_platform.cluster_execution.native_adapter import check_scene_inputs, execution_profile
+    from local_platform.cluster_execution.service import ClusterService
+
+    source, model = "robodojo_native", "robodojo-pi05-seed2"
+    mini = "assets-stack-bowls-seed0"
+    profiles = {key: SimpleNamespace(policy={"topology": {"checkpoint_id": model}},
+                source_artifact={"layout": "robodojo-native/" + key}) for key in (mini, "assets")}
+    routes = {f"{source}.{model}": mini, f"{source}.{model}.assets": "assets"}
+    cluster = ClusterService(SimpleNamespace(configuration=SimpleNamespace(routes=routes)))
+    cluster.profile_for = lambda handler, *, route: profiles[routes[route]]
+    service = SimpleNamespace(source=source)
+    streams = [{"configuration_id": "stack_bowls", "eval_seed": 0},
+               {"configuration_id": "align_blocks", "eval_seed": 2}]
+    request = {"model_id": model}
+    assert execution_profile(cluster, service, request) is profiles["assets"]
+    check_scene_inputs(source, profiles["assets"], streams, request)
+    with pytest.raises(ValueError, match="assets.inventory.json"):
+        check_scene_inputs(source, profiles[mini], streams, request)
+    request["asset_component"] = mini
+    assert execution_profile(cluster, service, request) is profiles[mini]
+    check_scene_inputs(source, profiles[mini], streams[:1], request)
+    with pytest.raises(ValueError, match="align_blocks / seed 2"):
+        check_scene_inputs(source, profiles[mini], streams, request)
+
+
 def test_paired_simpler_catalog_selects_each_deployments_fixed_checkpoint():
     from local_platform.cluster_execution.native_adapter import execution_profile
     from local_platform.cluster_execution.service import ClusterService

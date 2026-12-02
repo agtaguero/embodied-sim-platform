@@ -205,6 +205,7 @@ def test_reclamation_waits_for_both_named_exits(rig):
 
 @pytest.mark.parametrize(("family", "layout"), [
     ("robotwin", "robotwin-native/serial-easy-v4"),
+    ("robotwin", "robotwin-native/serial-easy-hard-v4"),
     ("robocasa", "robocasa-native/pretrain-v4"),
 ])
 def test_native_policy_scopes_each_card_and_mounts_only_the_model(rig, family, layout):
@@ -238,6 +239,11 @@ def test_native_policy_scopes_each_card_and_mounts_only_the_model(rig, family, l
         pod = rig.executor._manifest(attempt)["spec"]["template"]
         rig.executor._validate_pod_spec(attempt, pod)
     sim, policy = pod["spec"]["containers"]
+    if family == "robotwin":
+        scene = [m for m in sim["volumeMounts"] if m["mountPath"].endswith("/assets/background_texture")]
+        assert bool(scene) == (layout == "robotwin-native/serial-easy-hard-v4")
+        if scene:
+            assert scene[0]["readOnly"] and scene[0]["subPath"] == "source/background_texture"
     assert sim["resources"]["requests"]["nvidia.com/gpu"] == policy["resources"]["requests"]["nvidia.com/gpu"] == "1"
     for container in (sim, policy):
         assert {"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT", "value": "1"} in container["env"]

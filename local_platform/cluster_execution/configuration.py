@@ -215,11 +215,12 @@ class ClusterProfile:
             elif role == "policy":
                 paired_handlers.add("service.model_qualification")
                 from .artifact_store import robotwin_inputs, source_layout
-                family, layout_name = {
-                    "pi05-robotwin": ("robotwin", robotwin_inputs.LAYOUT),
-                    "pi05-robocasa": ("robocasa", source_layout.ROBOCASA_EVALUATION),
+                family, layouts = {
+                    "pi05-robotwin": ("robotwin", robotwin_inputs.INVENTORIES),
+                    "pi05-robocasa": ("robocasa", {source_layout.ROBOCASA_EVALUATION}),
                 }[topology["adapter"]]
-                family_ok = (set(self.qualification) == {family}
+                layout_name = (self.source_artifact or {}).get("layout")
+                family_ok = (layout_name in layouts and set(self.qualification) == {family}
                              and self.qualification[family]["binding_path"].startswith("$model/"))
             else:
                 paired_handlers.add("service.model_qualification")
