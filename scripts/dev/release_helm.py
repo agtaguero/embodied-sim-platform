@@ -44,9 +44,34 @@ def selected(site, values):
     return selections
 
 
+def _service_values(values):
+    return {k: v for k, v in values.items() if k not in (*FIELDS, "releaseImageBindings")}
+
+
 def settings(values):
-    rest = {k: v for k, v in values.items() if k not in (*FIELDS, "releaseImageBindings")}
-    return sha256(json.dumps(rest, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return sha256(json.dumps(_service_values(values), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _contains(effective, submitted):
+    if isinstance(submitted, dict):
+        return isinstance(effective, dict) and all(
+            key in effective and _contains(effective[key], value) for key, value in submitted.items()
+        )
+    return type(effective) is type(submitted) and effective == submitted
+
+
+def _preserved(target, revision, live, expected, *, release_input):
+    if settings(live) == expected:
+        return True
+    if not release_input:
+        return False
+    # An upgrade submits every previous effective setting. Helm can then add new chart
+    # defaults. Read the actual submitted overrides for this immutable revision.
+    overrides = json.loads(subprocess.check_output([
+        *target["helm"], "-n", target["namespace"], "get", "values", target["release"],
+        "--revision", str(revision), "-o", "json",
+    ])) or {}
+    return settings(overrides) == expected and _contains(_service_values(live), _service_values(overrides))
 
 
 def read(target, revision=None):
@@ -146,11 +171,20 @@ def apply(site, previous, desired, bindings, *, restore=None):
         target = registered[key]
         revision, live = read(target)
         current = {k: live[k] for k in FIELDS}
-        if settings(live) != previous[key]["settings"]:
+        before = previous[key]
+        desired_settings = restore[key]["settings"] if restore is not None else before["settings"]
+        recorded_bindings = live.get("releaseImageBindings") == bindings(current)
+        if current == proposed:
+            if restore is not None and settings(live) == desired_settings:
+                continue
+            if restore is None and recorded_bindings and _preserved(
+                target, revision, live, desired_settings, release_input=True
+            ):
+                continue
+        if not _preserved(target, revision, live, before["settings"],
+                          release_input=restore is not None and current == before["values"] and recorded_bindings):
             raise ValueError(f"Auxiliary Helm service settings changed independently: {key}")
-        if current == proposed and (restore is not None or live.get("releaseImageBindings") == bindings(proposed)):
-            continue
-        if current != previous[key]["values"]:
+        if current != before["values"]:
             raise ValueError(f"Auxiliary Helm image or worker configuration changed independently: {key}")
         helm = [*target["helm"], "-n", target["namespace"]]
         name = target["release"]
@@ -169,8 +203,10 @@ def apply(site, previous, desired, bindings, *, restore=None):
                 raise ValueError(f"Auxiliary Helm release changed before upgrade: {key}")
             subprocess.run([*helm, "upgrade", name, target["chart"], "--values", "-", "--reset-values",
                             "--atomic", *flags], input=json.dumps(values).encode(), check=True)
-        after = record(target)
-        if after["values"] != proposed or after["settings"] != previous[key]["settings"]:
+        number, after = read(target)
+        settings_ok = _preserved(target, number, after, desired_settings, release_input=restore is None)
+        if ({k: after[k] for k in FIELDS} != proposed or not settings_ok
+                or restore is None and after.get("releaseImageBindings") != bindings(proposed)):
             raise ValueError(f"Auxiliary Helm deployment did not preserve its enrollment: {key}")
 
 

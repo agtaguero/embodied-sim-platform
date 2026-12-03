@@ -299,7 +299,7 @@ def run(args, catalog):
                         release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
                         subprocess.run([*helm, "upgrade", site["release"], str(inventory.ROOT / "config/kubernetes/chart"),
                                         "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]], check=True)
-                    except (ValueError, subprocess.CalledProcessError):
+                    except (ValueError, OSError, subprocess.CalledProcessError):
                         try:
                             release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
                         finally:
@@ -384,7 +384,6 @@ def operate(args, catalog, site):
             actual = "r" + str(current["version"])
             if actual not in {args.expected, rev}:
                 raise ValueError("Live Helm release changed before rollback")
-            inventory.write(pending_file, restored)
             current_values = command_json([*helm, "get", "values", site["release"], "--revision", args.expected[1:],
                                            "--all", "-o", "json"]) if site.get("releaseWorkloads") or site.get("releaseHelm") else {}
             required = current_values.get("releaseWorkloadImages", {}) | target_values.get("releaseWorkloadImages", {})
@@ -396,13 +395,14 @@ def operate(args, catalog, site):
             desired_helm = {key: row["values"] for key, row in previous_helm.items()}
             if desired_helm:
                 check_auxiliary_models(site, desired_helm)
+            inventory.write(pending_file, restored)
             if actual != rev:
                 try:
                     release_workloads.restore(site, directory, target["revision"], external, desired_external)
                     release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
                     subprocess.run([*helm, "rollback", site["release"], target["revision"][1:], "--wait",
                                     "--timeout", site["timeout"]], check=True)
-                except (ValueError, subprocess.CalledProcessError):
+                except (ValueError, OSError, subprocess.CalledProcessError):
                     try:
                         release_helm.restore(site, current_helm, desired_helm, image_bindings)
                     finally:
@@ -513,8 +513,10 @@ def operate(args, catalog, site):
                     before = release_workloads.previous(directory, accepted, external)
                     auxiliaries = overlay.get("releaseHelmValues", {})
                     prior_helm = release_helm.enrolled(directory, accepted, auxiliaries)
-                    release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
-                    release_workloads.restore(site, directory, accepted, external, before)
+                    try:
+                        release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
+                    finally:
+                        release_workloads.restore(site, directory, accepted, external, before)
                     if rev != accepted and before:
                         release_workloads.confirmed(site, directory, rev, before)
                     if rev != accepted and prior_helm:

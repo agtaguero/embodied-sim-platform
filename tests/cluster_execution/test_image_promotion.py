@@ -194,12 +194,20 @@ def test_auxiliary_helm_binds_worker_only_roles_and_rolls_the_original_revision(
     current = [7]
     monkeypatch.setattr(release_helm, "read", lambda target, revision=None: (
         revision or current[0], deepcopy(history[revision or current[0]])))
+    overrides = {}
+    def submitted(cmd):
+        assert cmd[cmd.index("get") + 1] == "values" and "--all" not in cmd
+        return json.dumps(overrides[int(cmd[cmd.index("--revision") + 1])]).encode()
+    monkeypatch.setattr(release_helm.subprocess, "check_output", submitted)
     calls = []
     def run(cmd, **kwargs):
         calls.append(cmd)
         if "upgrade" in cmd:
             values = json.loads(kwargs["input"])
             assert values["secrets"] == history[7]["secrets"] and values["releaseImageBindings"] == flow.image_bindings(new)
+            overrides[current[0] + 1] = deepcopy(values)
+            values["generationPublicationReadClaim"] = ""
+            values["replicas"]["newComponent"] = 0
         else:
             assert cmd[cmd.index("rollback") + 2] == "7"
             values = deepcopy(history[7])
@@ -211,6 +219,10 @@ def test_auxiliary_helm_binds_worker_only_roles_and_rolls_the_original_revision(
     release_helm.apply(site, before, selections, flow.image_bindings)
     release_helm.apply(site, before, selections, flow.image_bindings)
     assert len(calls) == 1
+    history[current[0]]["replicas"]["api"] = 3
+    with pytest.raises(ValueError, match="settings changed independently"):
+        release_helm.restore(site, before, selections, flow.image_bindings)
+    history[current[0]]["replicas"]["api"] = 1
     release_helm.restore(site, before, selections, flow.image_bindings)
     assert len(calls) == 2 and history[current[0]] == history[7]
     history[current[0]]["replicas"]["api"] = 2
@@ -644,6 +656,7 @@ def test_compose_service_snapshots_and_restores_the_host_recovery_image(tmp_path
     new = "kube.example/sim-platform/web@" + digest(b"current")
     local = new.replace("kube.example", "localhost:15450")
     env.write_text("SIM_PLATFORM_RELEASE_IMAGE=" + old + "\n")
+    env.chmod(0o640)
     target = dict(kind="ComposeService", role="web", service="relay", project="owners",
                   name="owners-relay", file=str(file), fileSha256=digest(file.read_bytes())[7:])
     site = {"consumers": [], "formal": {"pull": "kube.example", "dockerPull": "localhost:15450"},
@@ -677,6 +690,7 @@ def test_compose_service_snapshots_and_restores_the_host_recovery_image(tmp_path
     assert before == {key: old}
     release_workloads.apply(site, before, after)
     release_workloads.confirmed(site, tmp_path, "r4", after)
+    assert env.stat().st_mode & 0o777 == 0o640
     assert env.read_text().split("=")[1].strip() == local
     assert release_workloads.previous(tmp_path, "r4", after) == after
     release_workloads.apply(site, before, after)
@@ -693,6 +707,15 @@ def test_compose_service_snapshots_and_restores_the_host_recovery_image(tmp_path
     actual["image"] = "elsewhere/owner@" + digest(b"unrelated")
     with pytest.raises(ValueError, match="Concurrent"):
         release_workloads.apply(site, before, after)
+    actual.update(image=old, ready=True)
+    prior_files = set(tmp_path.iterdir())
+    with monkeypatch.context() as fail:
+        def full_disk(fd):
+            raise OSError("disk full")
+        fail.setattr(release_compose.os, "fsync", full_disk)
+        with pytest.raises(OSError, match="disk full"):
+            release_workloads.apply(site, before, after)
+    assert set(tmp_path.iterdir()) == prior_files and env.read_text().split("=")[1].strip() == old
     file.write_text("changed network")
     with pytest.raises(ValueError, match="definition changed"):
         release_compose.current(site, target)

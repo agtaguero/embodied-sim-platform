@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tempfile
 
@@ -134,12 +135,18 @@ def _roll(site, target, before, after):
         _compose(target, new, ["up", "--detach", "--no-deps", "--no-build", "--wait",
                                "--wait-timeout", str(target.get("waitSeconds", 600)), target["service"]])
     if saved != new:
-        with tempfile.NamedTemporaryFile(mode="w", dir=file.parent, delete=False) as out:
-            replacement = Path(out.name)
-            out.write(_VARIABLE + "=" + new + "\n")
-            out.flush()
-            os.fsync(out.fileno())
+        metadata = env.stat()
+        temp = tempfile.NamedTemporaryFile(mode="w", dir=file.parent, delete=False)
+        replacement = Path(temp.name)
         try:
+            with temp as out:
+                out.write(_VARIABLE + "=" + new + "\n")
+                out.flush()
+                created = os.fstat(out.fileno())
+                if (created.st_uid, created.st_gid) != (metadata.st_uid, metadata.st_gid):
+                    os.fchown(out.fileno(), metadata.st_uid, metadata.st_gid)
+                os.fchmod(out.fileno(), stat.S_IMODE(metadata.st_mode))
+                os.fsync(out.fileno())
             if _files(target)[2] != saved:
                 raise ValueError("Compose recovery input changed during rollout")
             os.replace(replacement, env)
