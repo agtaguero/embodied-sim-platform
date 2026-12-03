@@ -69,6 +69,11 @@ def validate(state, catalog):
         for key, row in release["images"].items():
             role, variant = image_key(key, catalog)
             _, digest = split_ref(row["source"])
+            source = catalog[role]
+            if "archive" in source:
+                registered = source["dockerfile"] + "#" + source["target"]
+                if variant or digest != source["digest"] or row.get("recipe", registered) != registered:
+                    raise ValueError(f"Archived role differs from its registered digest or recipe: {key}")
             if "recipe" in row:
                 path, _, target = row["recipe"].partition("#")
                 if (path, target) not in recipes and (role, path, target) != ("bench-robotwin", LAYER, "robotwin-installation"):

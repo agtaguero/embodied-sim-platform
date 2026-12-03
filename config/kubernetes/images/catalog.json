@@ -19,6 +19,15 @@
   "gen-robocasa-mimicgen": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "native", "materials": "config/runtime-specs/robocasa/mimicgen-image-build.json"},
   "web": {"dockerfile": "config/kubernetes/images/Dockerfile.web"},
   "control": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "control"},
+  "oidc-recovery": {
+    "dockerfile": "config/kubernetes/images/Dockerfile.platform",
+    "target": "control",
+    "archive": "workstation/control",
+    "digest": "sha256:062cde68b949f71b61bfc835568af58d1f0684263ef84870e5aa7821ba087a76",
+    "sourceRevision": "078ddc77cf95029938fadbf861a8447c10a88e88",
+    "recipeRevision": "9a5856261d6cfa9dc54cb657e81e70a261924112",
+    "dockerfileSha256": "f0969d54bd29d1e72fe623af30acfc088537503d84c4e340123a9075b87aa551"
+  },
   "worker-data": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-data"},
   "worker-lerobot-export": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-data"},
   "worker-resource": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-resource"},

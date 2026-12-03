@@ -40,6 +40,16 @@ def check_receipt(receipt, catalog):
     digest = receipt["manifest_digest"]
     if not DIGEST.fullmatch(digest):
         raise ValueError("Expected a manifest digest")
+    if "archive" in recipe:
+        if (set(receipt) != {"role", "archive", "manifest_digest"} or digest != recipe["digest"]
+                or receipt["archive"] != recipe["archive"] + "@" + digest):
+            raise ValueError(f"Unregistered archived source for {role}")
+        path, target = recipe["dockerfile"], recipe["target"]
+        definition = subprocess.check_output(["git", "-C", str(inventory.ROOT), "show", recipe["recipeRevision"] + ":" + path])
+        if (hashlib.sha256(definition).hexdigest() != recipe["dockerfileSha256"]
+                or not re.search(rb"^FROM .+ AS " + re.escape(target.encode()) + rb"\s*$", definition, re.I | re.M)):
+            raise ValueError("Archived source differs from its registered Dockerfile")
+        return role, digest, path + "#" + target
     if "upstream" in recipe:
         if digest != recipe.get("digest") or receipt.get("upstream") != recipe["upstream"] + "@" + digest:
             raise ValueError(f"Unregistered upstream source for {role}")
@@ -64,17 +74,47 @@ def check_receipt(receipt, catalog):
     return role, digest, path + ("#" + target if target else "")
 
 
-def stage(site, receipt, catalog):
+def candidate_tag(receipt):
+    if "archive" in receipt:
+        return "archive-" + receipt["manifest_digest"][7:19]
+    if "upstream" in receipt:
+        return "upstream-" + receipt["manifest_digest"][7:19]
+    return receipt["local_tag"].partition(":")[2]
+
+
+def verify_archive_revision(registry, repo, digest, recipe):
+    manifest = json.loads(registry.manifest(repo, digest)[2])
+    descriptor = manifest.get("config")
+    if not descriptor or not DIGEST.fullmatch(descriptor["digest"]):
+        raise ValueError("Archived receiver needs a platform-specific image configuration")
+    _, _, raw = registry.request("GET", f"/v2/{repo}/blobs/{descriptor['digest']}")
+    if (len(raw) != descriptor["size"] or "sha256:" + hashlib.sha256(raw).hexdigest() != descriptor["digest"]
+            or (json.loads(raw).get("config", {}).get("Labels") or {}).get("org.opencontainers.image.revision") != recipe["sourceRevision"]):
+        raise ValueError("Archived image differs from its recorded build revision")
+
+
+def stage(site, receipt, catalog, *, archive_registry=None):
     role, digest, recipe = check_receipt(receipt, catalog)
     cfg = site["candidate"]
     dest = client(cfg)
     authority = urlsplit(dest.url).netloc
-    tag = receipt["local_tag"].partition(":")[2] if recipe else "upstream-" + digest[7:19]
+    tag = candidate_tag(receipt)
     repo = "sim-platform-build/" + role
     old = dest.manifest(repo, tag, missing=True)
     if old and old[0] != digest:
         raise ValueError("This candidate tag already identifies another build")
-    if not old:
+    if "archive" in receipt:
+        archived = catalog[role]
+        if not old:
+            if not archive_registry or urlsplit(archive_registry).hostname not in {"127.0.0.1", "::1"}:
+                raise ValueError("Staging an archived role needs its restored loopback registry")
+            source = Registry(archive_registry)
+            verify_archive_revision(source, archived["archive"], digest, archived)
+            dest.copy(archived["archive"], digest, repo, tag, origin=source)
+        verify_archive_revision(dest, repo, digest, archived)
+    elif archive_registry:
+        raise ValueError("An archive registry is only applicable to a registered archived role")
+    elif not old:
         with tempfile.TemporaryDirectory() as tmp:
             auth = dest.headers["Authorization"].removeprefix("Basic ")
             config = Path(tmp) / "config.json"
@@ -322,7 +362,7 @@ def operate(args, catalog, site):
         raise ValueError("Candidates and formal releases require separate registries")
     if args.command == "stage":
         receipt = inventory.read(args.receipt)
-        ref = stage(site, receipt, catalog)
+        ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None))
         record = Path(site["candidateDirectory"]) / receipt["role"] / (receipt["manifest_digest"][7:] + ".json")
         record.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not record.exists():
@@ -579,8 +619,8 @@ def operate(args, catalog, site):
                 repo = "sim-platform-build/" + role
                 if (repo, sha) in holds:
                     continue
-                tag = rec["local_tag"].partition(":")[2] if recipe else "upstream-" + sha[7:19]
-                pattern = inventory.CANDIDATE_TAG if recipe else re.compile(r"upstream-[0-9a-f]{12}\Z")
+                tag = candidate_tag(rec)
+                pattern = inventory.CANDIDATE_TAG if "local_tag" in rec else re.compile(re.escape(tag) + r"\Z")
                 old = candidate.manifest(repo, tag, missing=True)
                 if old and old[0] != sha:
                     raise ValueError(f"Candidate tag differs from its build receipt: {tag}")
@@ -613,6 +653,8 @@ def configure(commands):
     for name in ("stage", "qualify", "reserve", "prepare", "promote", "confirm", "withdraw", "sweep", "discard", "enroll", "rollback", "compact"):
         parser = commands.add_parser(name)
         parser.add_argument("--site", type=Path, required=True)
+        if name == "stage":
+            parser.add_argument("--archive-registry", help="Loopback Distribution restored from the registered OCI archive")
         if name in {"stage", "qualify"}:
             parser.add_argument("receipt", type=Path)
         if name == "rollback":

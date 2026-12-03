@@ -1,6 +1,6 @@
 # 镜像构建、发布与回退
 
-[职责目录](../../config/kubernetes/images/catalog.json)登记 27 个角色。24 个项目角色对应 Git 中的 Dockerfile 和目标阶段，PostgreSQL、SeaweedFS 和 OAuth2 Proxy 对应厂商版本与固定 manifest 摘要。正式库按角色建仓，角色实际发布时才出现。每个新角色使用一个通过验收的摘要。已上线的历史变体可以在原消费者继续运行。合并普通、预热或组合运行时，需要逐个验证对应的执行方式。
+[职责目录](../../config/kubernetes/images/catalog.json)登记 28 个角色。24 个角色从项目构建，OIDC 灾备接收器登记原项目 Dockerfile 并复用归档摘要，PostgreSQL、SeaweedFS 和 OAuth2 Proxy 对应厂商版本与固定 manifest 摘要。正式库按角色建仓，角色实际发布时才出现。每个新角色使用一个通过验收的摘要。已上线的历史变体可以在原消费者继续运行。合并普通、预热或组合运行时，需要逐个验证对应的执行方式。
 
 ## 工作站地址
 
@@ -20,6 +20,12 @@ site=/mnt/data2/sim-platform/site/conf/image-release.json
 python3 "$release" catalog
 python3 "$release" show "$state"
 ```
+
+## OIDC 灾备接收器
+
+所有者的恢复客户端校验接收器的完整镜像摘要。`oidc-recovery` 从 data1 的 OCI 归档恢复 `workstation/control`，原构建使用 `config/kubernetes/images/Dockerfile.platform` 的 `control` 阶段。原始镜像提交、主线中可追溯的 Dockerfile 版本及其 SHA-256 均登记在角色目录中。
+
+使用本文的离线恢复命令将该摘要恢复到独立的回环 Registry。构建回执包含 `role`、`archive`（原仓库名和完整摘要）及 `manifest_digest`。执行 `stage --site "$site" --archive-registry "$archive_url" receipt.json`，发布器核对镜像配置的构建提交，并将原 manifest 和镜像层原样放入候选库。候选标签使用 `archive-<摘要前12位>`。接下来按同一套 `qualify`、`promote` 和回收流程发布。所有者通过现有私有恢复客户端完成授权并实际登录，作为恢复链路的业务验收。
 
 ## 发布一个新构建
 

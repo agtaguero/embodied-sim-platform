@@ -534,7 +534,8 @@ def release_role(args, materials):
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])
     if args.role:
-        if args.role not in catalog or args.role in standard.values() or args.role == "worker-lerobot-export" or "upstream" in catalog[args.role]:
+        if (args.role not in catalog or args.role in standard.values() or args.role == "worker-lerobot-export"
+                or {"upstream", "archive"}.intersection(catalog[args.role])):
             raise ValueError("Choose an applicable native image role from the catalog")
         if len(names) == 1 and names[0] in known and args.role != known[names[0]]:
             raise ValueError(f"{names[0]} belongs to the {known[names[0]]} role")

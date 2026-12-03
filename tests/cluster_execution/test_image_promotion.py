@@ -508,6 +508,33 @@ def test_two_store_copy_and_restore_after_source_removal(tmp_path, server):
     assert not (tmp_path / "broken").exists()
 
 
+def test_stage_archived_receiver_preserves_its_manifest_and_source(tmp_path, server):
+    original, candidate = server(tmp_path / "historical"), server(tmp_path / "candidate")
+    recipe = inv.read(inv.CATALOG)["oidc-recovery"].copy()
+    repo = recipe["archive"]
+    config = json.dumps({"config": {"Labels": {"org.opencontainers.image.revision": recipe["sourceRevision"]}}}).encode()
+    _, headers, _ = original.request("POST", f"/v2/{repo}/blobs/uploads/", b"")
+    upload = urlsplit(headers["Location"])
+    original.request("PUT", upload.path + "?" + upload.query + "&digest=" + digest(config), config, "application/octet-stream")
+    manifest = json.dumps({"schemaVersion": 2, "mediaType": MANIFEST[0],
+                           "config": {"mediaType": "application/vnd.oci.image.config.v1+json",
+                                      "digest": digest(config), "size": len(config)}, "layers": []}).encode()
+    original.request("PUT", f"/v2/{repo}/manifests/original", manifest, MANIFEST[0])
+    recipe["digest"] = digest(manifest)
+    catalog = {"oidc-recovery": recipe}
+    site = {"candidate": {"url": candidate.url, "pull": "candidate"}}
+    receipt = {"role": "oidc-recovery", "archive": repo + "@" + digest(manifest), "manifest_digest": digest(manifest)}
+    with pytest.raises(ValueError, match="restored loopback"):
+        flow.stage(site, receipt, catalog)
+    with pytest.raises(ValueError, match="recorded build revision"):
+        flow.stage(site, receipt, {"oidc-recovery": {**recipe, "sourceRevision": "0" * 40}}, archive_registry=original.url)
+    ref = flow.stage(site, receipt, catalog, archive_registry=original.url)
+    assert ref == flow.stage(site, receipt, catalog)
+    assert candidate.manifest("sim-platform-build/oidc-recovery", flow.candidate_tag(receipt))[2] == manifest
+    with pytest.raises(ValueError, match="Unregistered archived source"):
+        flow.check_receipt({**receipt, "local_tag": "another/build:test"}, catalog)
+
+
 def test_models_bound_to_old_paths_require_a_qualified_replacement_profile():
     from types import SimpleNamespace
     from scripts.dev.check_release_model_bindings import check
