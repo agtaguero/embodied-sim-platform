@@ -104,9 +104,11 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 在隔离恢复环境用只读 Registry 打开 `NEW_STORE`，将恢复节点中原私库名称的 mirror 指向该端点。原模型身份、数据库和已保存计划保持可读。只有完成独立恢复读回、确认所有在线和离线消费者都有替代来源的旧仓库才可退役。同一定时器每周最多为各库实际清理一次无引用层。待发布清单、活跃连接或近一小时的上传会推迟清理。作业只暂停对应写端，完成后重新读回标签和摘要。[Distribution 垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
 
-## 工作站现役 r40 和回退版 r39
+## 工作站现役 r42 和回退版 r41
 
-r40 使用 21 个角色、38 个现役摘要。r39 的控制面摘要是回退时额外需要的一个版本，两版合计 39 个正式标签。当前 API 和编排器各有两个就绪 Pod，Web 有一个。49 套执行配置的输入准备已使用 r40 控制面，在候选 Job 中从 44 份不同的封存输入实际读取并校验了文件。14 个受保护模型继续使用已登记的资格。161 处部署引用中仍有 106 处使用旧私库。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
+截至 2026-12-03，两个已接受版本各启用 21 个角色，现役 r42 使用 23 个摘要，回退版 r41 使用 38 个摘要。两套清单共引用 46 个正式标签，已从正式库逐个按标签和摘要读回。r42 的 160 处镜像引用中有 74 处仍用旧地址，r41 的 161 处中有 106 处仍用旧地址。两个版本各保留 14 个模型的资格记录。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
+
+此次盘点时，正式库有 23 个角色仓库、56 个标签。46 个标签属于已接受的两个版本，4 个额外标签由待验的 r43 保留，另有 6 个早期标签待发布器核对消费者后回收。r43 已为 23 个角色各预留一个摘要，旧库仍服务现役和回退版。现场逐项回执位于 `.local-data/maintenance/registry-cutover-20261202/`。
 
 data1 的独立恢复演练逐项恢复了 31 个历史恢复点所需的 114 条镜像引用。从隔离的只读 Distribution 读回并校验了 126 个可达 manifest、562 份配置和镜像层，共 86,021,711,644 字节。工作站保留了逐项回执 `.local-data/maintenance/registry-cutover-20261202/offline-recovery.json`。
 
