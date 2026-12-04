@@ -27,6 +27,12 @@ python3 "$release" show "$state"
 
 使用本文的离线恢复命令将该摘要恢复到独立的回环 Registry。构建回执包含 `role`、`archive`（原仓库名和完整摘要）及 `manifest_digest`。执行 `stage --site "$site" --archive-registry "$archive_url" receipt.json`，发布器核对镜像配置的构建提交，并将原 manifest 和镜像层原样放入候选库。候选标签使用 `archive-<摘要前12位>`。接下来按同一套 `qualify`、`promote` 和回收流程发布。所有者通过现有私有恢复客户端完成授权并实际登录，作为恢复链路的业务验收。
 
+恢复接收器前，用原发布槽导出资源清单，从原项目的公开配置读取已登记的 issuer。工作站重启后，域名解析出的地址可能改变。以下命令逐个验证解析地址的 TLS 证书、issuer 和授权端点，然后把同一个已验证地址写入 Pod 的 `hostAliases` 和网络策略的 TCP 443 单地址规则。演练站点如果有专用的提供方转发地址，可用 `--address` 指定，校验相同。成功生成的文件用于本次部署，原归档可用于下一次恢复。
+
+```bash
+python3 scripts/dev/resolve_recovery_oidc.py "$slot_manifest" --issuer "$registered_issuer" > "$rendered_manifest"
+```
+
 ## 发布一个新构建
 
 应用发布层和 Web 发布层将所选 Git 提交写入镜像的 `org.opencontainers.image.revision` 标签。构建器从实际加载的镜像读回标签，再生成构建回执。
