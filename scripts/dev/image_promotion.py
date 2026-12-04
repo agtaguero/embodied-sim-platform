@@ -83,6 +83,36 @@ def candidate_tag(receipt):
     return receipt["local_tag"].partition(":")[2]
 
 
+def revision_number(revision):
+    if not isinstance(revision, str) or not inventory.REVISION.fullmatch(revision):
+        raise ValueError("Expected a release revision such as r44")
+    return int(revision[1:])
+
+
+def stage_record(site, args, catalog):
+    receipt = inventory.read(args.receipt)
+    planned = None
+    plan_path = getattr(args, "for_plan", None)
+    if plan_path:
+        plan = inventory.read(plan_path)
+        planned = plan["revision"]
+        state_file = Path(site["stateDirectory"]) / "releases.json"
+        current = revision_number(inventory.read(state_file)["current"]["revision"]) if state_file.exists() else 0
+        if (revision_number(planned) <= current
+                or plan["images"].get(receipt["role"]) != receipt["manifest_digest"]):
+            raise ValueError("The future release plan must select this exact role and digest")
+    ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None))
+    path = Path(site["candidateDirectory"]) / receipt["role"] / (receipt["manifest_digest"][7:] + ".json")
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    existing = inventory.read(path) if path.exists() else None
+    if existing is None or (planned is not None and existing.get("plannedRevision") != planned):
+        record = existing or {"staged": time.time(), "receipt": receipt}
+        if planned is not None:
+            record["plannedRevision"] = planned
+        inventory.write(path, record)
+    print(ref)
+
+
 def verify_archive_revision(registry, repo, digest, recipe):
     manifest = json.loads(registry.manifest(repo, digest)[2])
     descriptor = manifest.get("config")
@@ -381,14 +411,7 @@ def operate(args, catalog, site):
             or site["formal"]["pull"] == site["candidate"]["pull"]):
         raise ValueError("Candidates and formal releases require separate registries")
     if args.command == "stage":
-        receipt = inventory.read(args.receipt)
-        ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None))
-        record = Path(site["candidateDirectory"]) / receipt["role"] / (receipt["manifest_digest"][7:] + ".json")
-        record.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if not record.exists():
-            inventory.write(record, {"staged": time.time(), "receipt": receipt})
-        print(ref)
-        return
+        return stage_record(site, args, catalog)
     directory = Path(site["stateDirectory"])
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     state_file, pending_file = directory / "releases.json", directory / "pending.json"
@@ -617,6 +640,21 @@ def operate(args, catalog, site):
                 print("Pending release", pending["current"]["revision"], "protects the current and prepared artifacts")
                 return
             holds = inventory.read_holds(args.in_use) or set()
+            ledger = Path(site["candidateDirectory"])
+            staged = [inventory.read(f) for f in ledger.glob("*/*.json")]
+            receipts = [inventory.read(p) for p in args.completed_build]
+            abandoned = {(r["role"], r["manifest_digest"]) for r in receipts} if args.command == "discard" else set()
+            current = revision_number(state["current"]["revision"]) if state else 0
+            due = set()
+            for record in staged:
+                if "plannedRevision" not in record:
+                    continue
+                rec = record["receipt"]
+                build = (rec["role"], rec["manifest_digest"])
+                if revision_number(record["plannedRevision"]) <= current:
+                    due.add(build)
+                elif build not in abandoned:
+                    holds.add(("sim-platform-build/" + rec["role"], rec["manifest_digest"]))
             if not site.get("consumers"):
                 raise ValueError("Register all consumer clusters before retiring images")
             configs = [(site["candidate"], candidate)] if args.command == "discard" else [
@@ -636,8 +674,6 @@ def operate(args, catalog, site):
             elif pending:
                 for key, row in pending["current"]["images"].items():
                     holds.add(("sim-platform-build/" + key.split("/")[0], split_ref(row["source"])[1]))
-            receipts = [inventory.read(p) for p in args.completed_build]
-            ledger = Path(site["candidateDirectory"])
             if args.command == "sweep":
                 ledger.mkdir(mode=0o700, parents=True, exist_ok=True)
                 keep_days = site["candidateRetentionDays"]
@@ -647,10 +683,11 @@ def operate(args, catalog, site):
                 sweep_unregistered(candidate, ledger, holds, now - keep_days * 86400, now)
                 accepted = {(k.split("/")[0], split_ref(r["source"])[1])
                             for slot in state.values() if slot for k, r in slot["images"].items()}
-                for f in ledger.glob("*/*.json"):
-                    record = inventory.read(f)
+                for record in staged:
                     rec = record["receipt"]
-                    if record.get("retireLocal") or (rec["role"], rec["manifest_digest"]) in accepted or time.time() - record["staged"] >= keep_days * 86400:
+                    build = (rec["role"], rec["manifest_digest"])
+                    if (record.get("retireLocal") or build in accepted or build in due
+                            or now - record["staged"] >= keep_days * 86400):
                         receipts.append(rec)
             finished = []
             for rec in receipts:
@@ -694,6 +731,7 @@ def configure(commands):
         parser.add_argument("--site", type=Path, required=True)
         if name == "stage":
             parser.add_argument("--archive-registry", help="Loopback Distribution restored from the registered OCI archive")
+            parser.add_argument("--for-plan", type=Path, help="Keep this candidate until the revision in this release plan")
         if name in {"stage", "qualify"}:
             parser.add_argument("receipt", type=Path)
         if name == "rollback":

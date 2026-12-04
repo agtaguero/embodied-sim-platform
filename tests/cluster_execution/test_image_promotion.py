@@ -7,6 +7,7 @@ import shutil
 import socket
 import subprocess
 import time
+from argparse import Namespace
 from urllib.parse import urlsplit
 
 import pytest
@@ -587,6 +588,118 @@ def test_upstream_import_requires_the_catalog_digest():
     wrong = digest(b"another upstream release")
     with pytest.raises(ValueError, match="Unregistered upstream"):
         flow.check_receipt({"role": role, "manifest_digest": wrong, "upstream": upstream + "@" + wrong}, catalog)
+
+
+def test_planned_stage_checks_revision_and_exact_digest_before_transfer(tmp_path, monkeypatch):
+    sha = digest(b"scheduled")
+    receipt, plan = tmp_path / "receipt.json", tmp_path / "plan.json"
+    inv.write(receipt, {"role": "web", "manifest_digest": sha})
+    inv.write(tmp_path / "releases.json", {"current": {"revision": "r42"}})
+    site = {"stateDirectory": str(tmp_path), "candidate": {"url": "http://c", "pull": "c"},
+            "formal": {"url": "http://f", "pull": "f"}}
+    monkeypatch.setattr(flow, "stage", lambda *a, **kw: pytest.fail("invalid plan reached the registry"))
+    for revision, images in (("latest", {"web": sha}), ("r42", {"web": sha}), ("r41", {"web": sha}),
+                             ("r43", {"other": sha}), ("r43", {"web": digest(b"different")})):
+        inv.write(plan, {"revision": revision, "images": images})
+        with pytest.raises(ValueError):
+            flow.operate(Namespace(command="stage", receipt=receipt, for_plan=plan), {}, site)
+
+
+def test_future_candidates_survive_post_promotion_sweep_until_used_or_abandoned(tmp_path, server, monkeypatch):
+    candidate, formal = server(tmp_path / "builds"), server(tmp_path / "releases")
+    ledger, state = tmp_path / "ledger", tmp_path / "state"
+    state.mkdir()
+    site = {"formal": {"url": formal.url, "pull": "formal"}, "candidate": {"url": candidate.url, "pull": "candidate"},
+            "stateDirectory": str(state), "candidateDirectory": str(ledger), "candidateRetentionDays": 7,
+            "consumers": [["kubectl"]], "helm": ["helm"], "namespace": "test", "release": "app"}
+    site_file = tmp_path / "site.json"
+    inv.write(site_file, site)
+    catalog, shas = {}, {}
+    live = []
+    monkeypatch.setattr(flow, "collect", lambda *args: live)
+    monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: {"legacyBindings": {}})
+    host_holds = []
+    def sync(*args, candidate_holds, **kwargs):
+        host_holds.append(candidate_holds)
+        return set()
+    monkeypatch.setattr(flow, "sync_host", sync)
+    def run(command, **args):
+        flow.run(Namespace(command=command, site=site_file, **({"in_use": None, "completed_build": []} | args)), catalog)
+
+    def staged(role):
+        return ledger / role / (shas[role][7:] + ".json")
+
+    def assert_present(role, present):
+        repo = "sim-platform-build/" + role
+        assert (candidate.manifest(repo, shas[role], missing=True) is not None) == present
+        assert staged(role).exists() == present
+        assert flow.proof_path(state, role, shas[role]).exists() == present
+
+    for role in ("control", "worker", "web", "cancelled", "unplanned", "superseded"):
+        repo = "sim-platform-build/" + role
+        config = json.dumps({"architecture": "amd64", "os": "linux", "config": {"Labels": {"role": role}}}).encode()
+        _, headers, _ = candidate.request("POST", f"/v2/{repo}/blobs/uploads/", b"")
+        upload = urlsplit(headers["Location"])
+        candidate.request("PUT", upload.path + "?" + upload.query + "&digest=" + digest(config), config, "application/octet-stream")
+        manifest = json.dumps({"schemaVersion": 2, "mediaType": MANIFEST[0], "layers": [], "config": {
+            "mediaType": "application/vnd.oci.image.config.v1+json", "digest": digest(config), "size": len(config)}}).encode()
+        sha = shas[role] = digest(manifest)
+        catalog[role] = {"upstream": "example.invalid/" + role, "digest": sha}
+        receipt = {"role": role, "upstream": catalog[role]["upstream"] + "@" + sha, "manifest_digest": sha}
+        candidate.request("PUT", f"/v2/{repo}/manifests/{flow.candidate_tag(receipt)}", manifest, MANIFEST[0])
+        inv.write(tmp_path / role, receipt)
+        run("stage", receipt=tmp_path / role)
+        proof = flow.proof_path(state, role, sha)
+        proof.parent.mkdir(parents=True)
+        inv.write(proof, {"role": role, "digest": sha})
+        if role != "superseded":
+            inv.write(staged(role), {"receipt": receipt, "staged": time.time() - 8 * 86400})
+
+    control = {"control": "sim-platform-build/control@" + shas["control"]}
+    formal.copy("sim-platform-build/control", shas["control"], "sim-platform/control", "r42", origin=candidate)
+    r42 = inv.advance(None, {"revision": "r42", "images": control}, "none", catalog)
+    r43 = inv.advance(r42, {"revision": "r43", "images": control}, "r42", catalog)
+    inv.write(state / "releases.json", r42)
+    inv.write(state / "pending.json", r43)
+    for role, rev in (("worker", "r44"), ("superseded", "r44"), ("web", "r45"), ("cancelled", "r45")):
+        plan = tmp_path / "future-plan"
+        inv.write(plan, {"revision": rev, "images": {role: shas[role]}})
+        previous = inv.read(staged(role))
+        for extra in ({"for_plan": plan}, {"for_plan": plan}, {}):
+            run("stage", receipt=tmp_path / role, **extra)
+            assert inv.read(staged(role)) == {**previous, "plannedRevision": rev}
+
+    run("sweep")
+    assert_present("unplanned", True)
+    run("discard", completed_build=[tmp_path / "control"])
+    assert_present("control", True)  # Still required by the pending release.
+    run("confirm", revision="r43")
+    plan, values = tmp_path / "accepted-plan", tmp_path / "values"
+    inv.write(plan, {"revision": "r43", "images": {"control": shas["control"]}})
+    inv.write(values, {})
+    run("promote", plan=plan, values=values, expected="r42", completed_build=[tmp_path / "worker"])
+    assert_present("unplanned", False)
+    assert_present("control", False)
+    for role in ("worker", "web", "cancelled", "superseded"):
+        assert_present(role, True)
+    assert host_holds[-1] == {shas[r] for r in ("worker", "web", "cancelled", "superseded")}
+    live.append("sim-platform-build/cancelled@" + shas["cancelled"])
+    run("discard", completed_build=[tmp_path / "cancelled"])
+    assert_present("cancelled", True)
+    live.clear()
+    run("discard", completed_build=[tmp_path / "cancelled"])
+    assert_present("cancelled", False)
+
+    formal.copy("sim-platform-build/worker", shas["worker"], "sim-platform/worker", "r44", origin=candidate)
+    accepted = control | {"worker": "sim-platform-build/worker@" + shas["worker"]}
+    inv.write(state / "pending.json", inv.advance(r43, {"revision": "r44", "images": accepted}, "r43", catalog))
+    run("confirm", revision="r44")
+    run("sweep")
+    assert_present("worker", False)
+    assert_present("superseded", False)  # The target passed even though the candidate was less than seven days old.
+    assert_present("web", True)
+    assert formal.manifest("sim-platform/worker", "r44")[0] == shas["worker"]
+    assert formal.tags("sim-platform/control") == {"r42"} and not formal.tags("sim-platform/web")
 
 
 def test_unregistered_candidates_get_a_grace_period_and_active_holds(tmp_path):
