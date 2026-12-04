@@ -135,9 +135,9 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 正式库有 23 个角色仓库、56 个标签。46 个标签供已接受的两个版本使用，4 个额外标签由 r43 预留，另有 6 个早期标签待发布器核对消费者后回收。已按构建回执清理一份被替代的 control 候选，候选库剩 9 个标签。r44、r45 草案均为 26 个启用角色，每个角色一个摘要，覆盖主站 160 个镜像字段、10 套辅助 Helm 部署的 64 个字段和 42 处独立容器绑定。按发布器和 7 份候选 Pod 记录推算，两版之间只有 Web 更新，两槽合计应有 26 个正式仓库、27 个版本标签。逐角色名称、标签、摘要和构建来源见现场回执 `projected-two-slot-image-tags.json`。其余两个目录角色 `policy-external-host`、`replay-robocasa` 未在该站启用。
 
-逐摘要读回候选库，PostgreSQL 和 SeaweedFS 已由 r43 预留并进入两份草案，`bench-libero`、`gen-maniskill`、`oauth2-proxy`、`oidc-recovery`、`policy-openpi`、`worker-mujoco` 供 r44 和 r45 共用，Web 新摘要用于 r45。现场回执为 `current-node-and-candidate-consumers.json`。
+九个候选已通过站点发布器登记首次使用的修订。PostgreSQL 和 SeaweedFS 归入 r43，`bench-libero`、`gen-maniskill`、`oauth2-proxy`、`oidc-recovery`、`policy-openpi`、`worker-mujoco` 归入 r44，新 Web 归入 r45。已逐个比对原始暂存时间、镜像摘要和验收 Pod 回执，并从定时服务使用的入口执行清理，读回两套正式清单和全部候选。现场记录为 `planned-candidate-retention.json`。data1 增量中保存了九份暂存记录和九份资格回执。断网读回时逐项匹配了三个计划的摘要，归档位置及 SHA-256 见 `independent-inflight-scheduled-candidates.json`。续迁所用的发布、数据库和媒体读取工具从工作站项目及已恢复的运维目录导入。
 
-r43 已通过 40 项验收中的 39 项。最后一项为 RoboDojo Pi0.5 seed2 完整模型。09:39 系统盘 SATA 链路复位后，原节点丢失领导租约。预检因租约到期关闭，任务对象已回收，没有结果或可提交的上传。09:51 在迁移 GPU 任务已经结束后，内核再次记录 `/dev/sdd` 读 I/O 错误。etcd WAL 位于该盘。10:03 到 13:46，原节点容器的累计重启数从 22 增至 39。13:39 仍有慢刷盘记录，13:44:27 再次丢失领导租约，13:44:37 重新启动。硬件检修后从原冻结用例继续，通过后再发布，并在屏蔽旧库与候选库的空节点验证现役、真实上一版和模型任务。发布后的原 OIDC 接收 Pod 还需由所有者通过私有恢复客户端恢复并实际登录。
+r43 已通过 40 项验收中的 39 项。最后一项为 RoboDojo Pi0.5 seed2 完整模型。09:39 系统盘 SATA 链路复位后，原节点丢失领导租约。预检因租约到期关闭，任务对象已回收，没有结果或可提交的上传。09:51 在迁移 GPU 任务已经结束后，内核再次记录 `/dev/sdd` 读 I/O 错误。etcd WAL 位于该盘。10:03 到 14:20，原节点容器的累计重启数从 22 增至 41。14:00:42 云控制器续租超时并丢失领导租约，14:00:44 容器重新启动。硬件检修后从原冻结用例继续，通过后再发布，并在屏蔽旧库与候选库的空节点验证现役、真实上一版和模型任务。发布后的原 OIDC 接收 Pod 还需由所有者通过私有恢复客户端恢复并实际登录。
 
 data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 manifest 和 689 份配置及镜像层，共 86,883,180,227 字节。独立恢复读回覆盖 31 个历史恢复点的 114 条引用和 21 条辅助引用。另从 data1 的 08:00 原生 K3s 快照，在仅有回环网络的内存环境恢复了 etcd 成员和引导证书。恢复后的 API 通过就绪检查，读回的原节点、身份命名空间、OIDC StatefulSet 的 UID 和正式 Web 镜像摘要均匹配。快照 SHA-256 为 `bbd5416395b24d209c9c03e675a7aa3ec72d587f16b39d65b05ff9d190003a2b`。
 
