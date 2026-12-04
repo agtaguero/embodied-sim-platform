@@ -1,5 +1,6 @@
 """Record and roll named auxiliary containers with the same two releases as Helm."""
 
+from functools import partial
 import json
 from pathlib import Path
 import re
@@ -200,8 +201,11 @@ def restore(site, directory, revision, before, after):
     if not after:
         return
     record = inventory.read(Path(directory) / ("workloads-" + revision + ".json"))
-    policies = {key: record[key]["pullPolicy"] for key in after if isinstance(record[key], dict) and "pullPolicy" in record[key]}
-    apply(site, before, after, policies=policies)
+    def restore_group(group):
+        policies = {key: record[key]["pullPolicy"] for key in group if isinstance(record[key], dict) and "pullPolicy" in record[key]}
+        apply(site, {key: before[key] for key in group}, {key: after[key] for key in group}, policies=policies)
+
+    inventory.recover_each((", ".join(group), partial(restore_group, group)) for group in _groups(site, after).values())
 
 
 def confirmed(site, directory, revision, images):

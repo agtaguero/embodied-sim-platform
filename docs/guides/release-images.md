@@ -27,10 +27,10 @@ python3 "$release" show "$state"
 
 使用本文的离线恢复命令将该摘要恢复到独立的回环 Registry。构建回执包含 `role`、`archive`（原仓库名和完整摘要）及 `manifest_digest`。执行 `stage --site "$site" --archive-registry "$archive_url" receipt.json`，发布器核对镜像配置的构建提交，并将原 manifest 和镜像层原样放入候选库。候选标签使用 `archive-<摘要前12位>`。接下来按同一套 `qualify`、`promote` 和回收流程发布。所有者通过现有私有恢复客户端完成授权并实际登录，作为恢复链路的业务验收。
 
-恢复接收器前，用原发布槽导出资源清单，从原项目的公开配置读取已登记的 issuer。工作站重启后，域名解析出的地址可能改变。以下命令逐个验证解析地址的 TLS 证书、issuer 和授权端点，然后把同一个已验证地址写入 Pod 的 `hostAliases` 和网络策略的 TCP 443 单地址规则。演练站点如果有专用的提供方转发地址，可用 `--address` 指定，校验相同。成功生成的文件用于本次部署，原归档可用于下一次恢复。
+恢复接收器前，从所选发布槽的身份服务归档取出原接收器的 7 个 Kubernetes 资源，从原项目的公开配置读取登记的 issuer。接收器独立于主 Helm 服务。工具接受 Kubernetes List JSON 或含接收器 StatefulSet 与配套 NetworkPolicy 的多文档 YAML。它逐个验证候选地址的 TLS 证书和 OIDC 发现文档，核对授权、令牌交换及签名密钥端点，再从同一地址读取公开签名密钥。验证通过后，它把该地址写入 Pod 的 `hostAliases` 和网络策略的 TCP 443 单地址规则，并原子替换输出文件。演练站点可以用 `--address` 验证通往原提供方的专用地址。
 
 ```bash
-python3 scripts/dev/resolve_recovery_oidc.py "$slot_manifest" --issuer "$registered_issuer" > "$rendered_manifest"
+python3 scripts/dev/resolve_recovery_oidc.py "$slot_manifest" --issuer "$registered_issuer" --output "$rendered_manifest"
 ```
 
 ## 发布一个新构建
@@ -118,11 +118,19 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 ## 工作站现役 r42 和回退版 r41
 
-截至 2026-12-03，两个已接受版本各启用 21 个角色，现役 r42 使用 23 个摘要，回退版 r41 使用 38 个摘要。两套清单共引用 46 个正式标签，已从正式库逐个按标签和摘要读回。r42 的 160 处镜像引用中有 74 处仍用旧地址，r41 的 161 处中有 106 处仍用旧地址。两个版本各保留 14 个模型的资格记录。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
+2026-12-04 读回正式站点，现役仍为 r42，唯一回退版为 r41。两个版本各启用 21 个角色，各保留 14 个模型的资格记录。r42 的 160 处镜像引用使用 23 个摘要，其中 74 处仍从旧地址拉取。r41 的 161 处引用使用 38 个摘要，其中 106 处仍从旧地址拉取。旧库继续服务这两套清单。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
 
-此次盘点时，正式库有 23 个角色仓库、56 个标签。46 个标签属于已接受的两个版本，4 个额外标签由待验的 r43 保留，另有 6 个早期标签待发布器核对消费者后回收。r43 已为 23 个角色各预留一个摘要，旧库仍服务现役和回退版。现场逐项回执位于 `.local-data/maintenance/registry-cutover-20261202/`。
+正式库有 23 个角色仓库、56 个标签。46 个标签供已接受的两个版本使用，4 个额外标签由 r43 预留，另有 6 个早期标签待发布器核对消费者后回收。已按构建回执清理一份被替代的 control 候选，候选库剩 9 个标签。r44、r45 草案均为 26 个启用角色，每个角色一个摘要，覆盖主站 160 个镜像字段、10 套辅助 Helm 部署的 64 个字段和 42 处独立容器绑定。按发布器和 7 份候选 Pod 记录推算，两版之间只有 Web 更新，两槽合计应有 26 个正式仓库、27 个版本标签。逐角色名称、标签、摘要和构建来源见现场回执 `projected-two-slot-image-tags.json`。其余两个目录角色 `policy-external-host`、`replay-robocasa` 未在该站启用。
 
-data1 的独立恢复演练逐项恢复了 31 个历史恢复点所需的 114 条镜像引用。从隔离的只读 Distribution 读回并校验了 126 个可达 manifest、562 份配置和镜像层，共 86,021,711,644 字节。工作站保留了逐项回执 `.local-data/maintenance/registry-cutover-20261202/offline-recovery.json`。
+r43 已通过 40 项验收中的 39 项。最后一项为 RoboDojo Pi0.5 seed2 完整模型。09:39 系统盘 SATA 链路复位后，原节点丢失领导租约。预检因租约到期关闭，任务对象已回收，没有结果或可提交的上传。09:51 在迁移 GPU 任务已经结束后，内核再次记录 `/dev/sdd` 读 I/O 错误。etcd WAL 位于该盘。10:03 到 11:52，原节点容器的累计重启数从 22 增至 30。硬件检修后从原冻结用例继续，通过后再发布，并在屏蔽旧库与候选库的空节点验证现役、真实上一版和模型任务。发布后的原 OIDC 接收 Pod 还需由所有者通过私有恢复客户端恢复并实际登录。
+
+data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 manifest 和 689 份配置及镜像层，共 86,883,180,227 字节。独立恢复读回覆盖 31 个历史恢复点的 114 条引用和 21 条辅助引用。另从 data1 的 08:00 原生 K3s 快照，在仅有回环网络的内存环境恢复了 etcd 成员和引导证书。恢复后的 API 通过就绪检查，读回的原节点、身份命名空间、OIDC StatefulSet 的 UID 和正式 Web 镜像摘要均匹配。快照 SHA-256 为 `bbd5416395b24d209c9c03e675a7aa3ec72d587f16b39d65b05ff9d190003a2b`。
+
+工作站的逐项回执位于 `.local-data/maintenance/registry-cutover-20261202/`。发布槽与故障记录见 `post-incident-accepted-slots-and-storage.json`，历史镜像和控制面恢复分别见 `all-legacy-registry-content-on-data1.json`、`independent-native-control-restore-20261204.json`。检修前已将 39 项成功验收的回执、冻结输入和续迁脚本封存在 data1 的 root 专用恢复目录，归档位置与完整摘要见 `independent-inflight-release-checkpoint.json`。
+
+三个辅助站点共 5 个对象存储目录已预复制到 data1，合计 1,137 个文件、229,470,615,345 字节。源、目标逐文件元数据匹配，索引完整读回，较大的数据卷分别抽取头、中、尾各 64 KiB 校验。范围和逐文件清单见 `verified-auxiliary-volume-precopy.json`。业务切换时仍需补齐停写后的卷增量和同一时点的数据库，并从隔离站点验证模型与对象存储读回。
+
+隔离集群的发布器回归覆盖了主 Helm 回退失败后两套辅助服务恢复到各自原配置，以及下一次实际回退。原 OIDC 提供方返回了同源的令牌端点和可读取的签名密钥；JSON 和多文档 YAML 各渲染出相同的 7 个资源，均通过 Kubernetes 服务端模拟。现场回执为 `publisher-repairs-real-helm.json` 与 `publisher-repairs-real-oidc.json`。
 
 ## 工作站 r39 CPU 数据迁移（2026-12-02）
 

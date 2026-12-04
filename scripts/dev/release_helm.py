@@ -1,5 +1,6 @@
 """Roll registered auxiliary Helm releases with their original service settings and model selections."""
 
+from functools import partial
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -55,7 +56,8 @@ def settings(values):
 def _contains(effective, submitted):
     if isinstance(submitted, dict):
         return isinstance(effective, dict) and all(
-            key in effective and _contains(effective[key], value) for key, value in submitted.items()
+            (_contains(effective[key], value) if key in effective else value is None)
+            for key, value in submitted.items()
         )
     return type(effective) is type(submitted) and effective == submitted
 
@@ -210,6 +212,9 @@ def apply(site, previous, desired, bindings, *, restore=None):
             raise ValueError(f"Auxiliary Helm deployment did not preserve its enrollment: {key}")
 
 
-def restore(site, before, attempted, bindings):
-    from_attempt = {key: {**before[key], "values": values} for key, values in attempted.items()}
-    apply(site, from_attempt, {key: row["values"] for key, row in before.items()}, bindings, restore=before)
+def restore(site, before, attempted, bindings, *, attempted_records=None):
+    def restore_one(key, row):
+        source = attempted_records[key] if attempted_records is not None else {**row, "values": attempted[key]}
+        apply(site, {key: source}, {key: row["values"]}, bindings, restore={key: row})
+
+    inventory.recover_each((key, partial(restore_one, key, row)) for key, row in before.items())

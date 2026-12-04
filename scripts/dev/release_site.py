@@ -116,7 +116,7 @@ def verify_models(site, values, before=None):
     return json.loads(result)
 
 def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="containers", suspended=False,
-                      expected_replicas=None):
+                      expected_replicas=None, allow_preloaded=False):
     obj = command_json([*kubectl, "get", kind, name, "-o", "json"])
     spec, status = obj["spec"], obj["status"]
     if kind.lower() == "pod":
@@ -135,8 +135,8 @@ def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="c
                   if c["image"] == ref and (container is None or container == c["name"])]
     if not containers:
         raise ValueError(f"{name} does not select the intended digest")
-    if container is not None and any(c["name"] in containers and c.get("imagePullPolicy") == "Never"
-                                     for c in spec["template"]["spec"].get(group, [])):
+    if container is not None and not allow_preloaded and any(c["name"] in containers and c.get("imagePullPolicy") == "Never"
+                                                             for c in spec["template"]["spec"].get(group, [])):
         raise ValueError(f"Registered container cannot pull its released image: {name}/{container}")
     labels = ",".join(k + "=" + v for k, v in spec["selector"]["matchLabels"].items())
     pods = command_json([*kubectl, "get", "pods", "-l", labels, "-o", "json"])["items"]
@@ -265,7 +265,13 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
             observed[role] = deployed_workload([*site["kubectl"], "-n", target["namespace"]], target["kind"],
                                                target["name"], ref, ids)
     targets = release_workloads.targets(site)
-    for key, ref in values.get("releaseWorkloadImages", {}).items():
+    external = values.get("releaseWorkloadImages", {})
+    policies = {}
+    if external and not require_bindings and site.get("stateDirectory"):
+        snapshot = Path(site["stateDirectory"]) / ("workloads-" + state["current"]["revision"] + ".json")
+        if snapshot.exists():
+            policies = json.loads(snapshot.read_bytes())
+    for key, ref in external.items():
         target = targets[key]
         role = target["role"]
         repo = "sim-platform/" + role
@@ -274,8 +280,12 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
             observed[key] = [release_compose.current(site, target, expected=ref, ids=ids)[1]]
             continue
         client = [*site["consumers"][target["cluster"]], "-n", target["namespace"]]
+        saved = policies.get(key, ref)
+        preloaded = not require_bindings and (saved == ref or isinstance(saved, dict) and
+                                               saved.get("image") == ref and saved.get("pullPolicy") == "Never")
         observed[key] = deployed_workload(client, target["kind"], target["name"], ref, ids,
-                                          container=target["container"], group=target["group"], suspended=target.get("suspended", False))
+                                          container=target["container"], group=target["group"], suspended=target.get("suspended", False),
+                                          allow_preloaded=preloaded)
     models = verify_models(site, values)
     auxiliary_observed = auxiliary_readback(site, registry, auxiliary)
     revision = state["current"]["revision"]

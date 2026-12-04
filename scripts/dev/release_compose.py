@@ -1,6 +1,7 @@
 """Roll a registered, single-service Docker Compose project by immutable image."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+import errno
 import fcntl
 from hashlib import sha256
 import json
@@ -122,6 +123,37 @@ def service_lock(target):
         yield
 
 
+@contextmanager
+def _prepared_env(env, image):
+    metadata = env.stat()
+    with tempfile.NamedTemporaryFile(mode="w", dir=env.parent, delete=False) as out:
+        replacement = Path(out.name)
+        try:
+            out.write(_VARIABLE + "=" + image + "\n")
+            out.flush()
+            created = os.fstat(out.fileno())
+            mode = stat.S_IMODE(metadata.st_mode)
+            if created.st_gid != metadata.st_gid:
+                try:
+                    os.fchown(out.fileno(), -1, metadata.st_gid)
+                except PermissionError as error:
+                    group_access, other_access = (mode >> 3) & 7, mode & 7
+                    if error.errno != errno.EPERM or group_access != other_access:
+                        raise
+            if created.st_uid != metadata.st_uid:
+                try:
+                    os.fchown(out.fileno(), metadata.st_uid, -1)
+                except PermissionError as error:
+                    # Directory write access allows replacing a file owned by another user.
+                    if error.errno != errno.EPERM:
+                        raise
+            os.fchmod(out.fileno(), mode)
+            os.fsync(out.fileno())
+            yield replacement
+        finally:
+            replacement.unlink(missing_ok=True)
+
+
 def _roll(site, target, before, after):
     file, env, saved = _files(target)
     old, new = local_image(site, before), local_image(site, after)
@@ -131,22 +163,11 @@ def _roll(site, target, before, after):
     row = _container(target)
     if row and (row["image"] not in {old, new} or row["recipe"] != _service(target, row["image"])):
         raise ValueError("Concurrent change to the enrolled Docker container")
-    if not row or row["image"] != new or row["recipe"] != recipe or not row["ready"]:
-        _compose(target, new, ["up", "--detach", "--no-deps", "--no-build", "--wait",
-                               "--wait-timeout", str(target.get("waitSeconds", 600)), target["service"]])
-    if saved != new:
-        metadata = env.stat()
-        temp = tempfile.NamedTemporaryFile(mode="w", dir=file.parent, delete=False)
-        replacement = Path(temp.name)
-        try:
-            with temp as out:
-                out.write(_VARIABLE + "=" + new + "\n")
-                out.flush()
-                created = os.fstat(out.fileno())
-                if (created.st_uid, created.st_gid) != (metadata.st_uid, metadata.st_gid):
-                    os.fchown(out.fileno(), metadata.st_uid, metadata.st_gid)
-                os.fchmod(out.fileno(), stat.S_IMODE(metadata.st_mode))
-                os.fsync(out.fileno())
+    with _prepared_env(env, new) if saved != new else nullcontext() as replacement:
+        if not row or row["image"] != new or row["recipe"] != recipe or not row["ready"]:
+            _compose(target, new, ["up", "--detach", "--no-deps", "--no-build", "--wait",
+                                   "--wait-timeout", str(target.get("waitSeconds", 600)), target["service"]])
+        if replacement:
             if _files(target)[2] != saved:
                 raise ValueError("Compose recovery input changed during rollout")
             os.replace(replacement, env)
@@ -155,8 +176,6 @@ def _roll(site, target, before, after):
                 os.fsync(directory)
             finally:
                 os.close(directory)
-        finally:
-            replacement.unlink(missing_ok=True)
     return current(site, target, expected=after)
 
 

@@ -190,7 +190,7 @@ def test_auxiliary_helm_binds_worker_only_roles_and_rolls_the_original_revision(
         flow.check_values(site, state, main | {"releaseHelmValues": {key: wrong}})
     old = deepcopy(new)
     old["clusterConfiguration"]["profiles"][0]["image"] = "old/capture@" + sha
-    history = {7: old | {"secrets": {"apiDatabase": "original-enrollment"}, "replicas": {"api": 1, "web": 1}}}
+    history = {7: old | {"secrets": {"apiDatabase": "original-enrollment", "optional": None}, "replicas": {"api": 1, "web": 1}}}
     current = [7]
     monkeypatch.setattr(release_helm, "read", lambda target, revision=None: (
         revision or current[0], deepcopy(history[revision or current[0]])))
@@ -206,11 +206,13 @@ def test_auxiliary_helm_binds_worker_only_roles_and_rolls_the_original_revision(
             values = json.loads(kwargs["input"])
             assert values["secrets"] == history[7]["secrets"] and values["releaseImageBindings"] == flow.image_bindings(new)
             overrides[current[0] + 1] = deepcopy(values)
+            del values["secrets"]["optional"]
             values["generationPublicationReadClaim"] = ""
             values["replicas"]["newComponent"] = 0
         else:
-            assert cmd[cmd.index("rollback") + 2] == "7"
-            values = deepcopy(history[7])
+            version = int(cmd[cmd.index("rollback") + 2])
+            values = deepcopy(history[version])
+            overrides[current[0] + 1] = deepcopy(overrides.get(version, {}))
         current[0] += 1
         history[current[0]] = values
     monkeypatch.setattr(release_helm.subprocess, "run", run)
@@ -219,16 +221,20 @@ def test_auxiliary_helm_binds_worker_only_roles_and_rolls_the_original_revision(
     release_helm.apply(site, before, selections, flow.image_bindings)
     release_helm.apply(site, before, selections, flow.image_bindings)
     assert len(calls) == 1
+    accepted_new = {key: release_helm.record(site["releaseHelm"][0])}
     history[current[0]]["replicas"]["api"] = 3
     with pytest.raises(ValueError, match="settings changed independently"):
         release_helm.restore(site, before, selections, flow.image_bindings)
     history[current[0]]["replicas"]["api"] = 1
     release_helm.restore(site, before, selections, flow.image_bindings)
     assert len(calls) == 2 and history[current[0]] == history[7]
+    release_helm.restore(site, accepted_new, {key: old}, flow.image_bindings, attempted_records=before)
+    assert history[current[0]] == history[8]
+    release_helm.apply(site, accepted_new, {key: old}, flow.image_bindings, restore=before)
     history[current[0]]["replicas"]["api"] = 2
     with pytest.raises(ValueError, match="settings changed independently"):
         release_helm.apply(site, before, selections, flow.image_bindings)
-    assert len(calls) == 2
+    assert len(calls) == 4
 
 
 def test_bootstrap_reads_each_accepted_slots_original_auxiliary_revision_offline(tmp_path, monkeypatch, capsys):
@@ -665,6 +671,14 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
     monkeypatch.setattr(flow, "verify_models", lambda *a: {})
     tags = inv.desired(recovered)
     monkeypatch.setattr(Registry, "manifest", lambda self, repo, tag: (tags[repo][tag][1], None, None))
+    def interrupted(command, check):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(subprocess, "run", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
+    assert inv.read(tmp_path / "pending.json")["rollbackTarget"] == "r1"
+    flow.operate(SimpleNamespace(command="withdraw", revision="r5"), cat, site)
+    assert inv.read(tmp_path / "releases.json") == recovered and not (tmp_path / "pending.json").exists()
     def rollback(command, check):
         assert "rollback" in command and command[command.index("rollback") + 2] == "1"
         current_rev[0] = 5
@@ -743,6 +757,18 @@ def test_compose_service_snapshots_and_restores_the_host_recovery_image(tmp_path
         with pytest.raises(OSError, match="disk full"):
             release_workloads.apply(site, before, after)
     assert set(tmp_path.iterdir()) == prior_files and env.read_text().split("=")[1].strip() == old
+    assert transitions == [local, old, old]
+    with monkeypatch.context() as unprivileged:
+        import errno
+        from types import SimpleNamespace
+        inode = env.stat()
+        unprivileged.setattr(release_compose.os, "fstat", lambda fd: SimpleNamespace(st_uid=inode.st_uid + 1, st_gid=inode.st_gid))
+        def cannot_chown(fd, uid, gid):
+            assert (uid, gid) == (inode.st_uid, -1)
+            raise PermissionError(errno.EPERM, "another owner")
+        unprivileged.setattr(release_compose.os, "fchown", cannot_chown)
+        release_workloads.apply(site, before, after)
+    assert transitions[-1] == local and env.stat().st_mode & 0o777 == 0o640
     file.write_text("changed network")
     with pytest.raises(ValueError, match="definition changed"):
         release_compose.current(site, target)
@@ -805,3 +831,67 @@ def test_preparing_a_suspended_container_checks_actual_desired_replicas(monkeypa
     spec["replicas"] = 1
     with pytest.raises(ValueError, match="active state"):
         release_workloads._read(site, (0, "closed", "Deployment", "login"), group)
+
+
+@pytest.mark.parametrize("phase,number,compensate", [("deployed", 12, True), ("failed", 13, True),
+                                                      ("deployed", 13, False), ("pending-rollback", 13, False),
+                                                      ("deployed", 14, True)])
+def test_primary_client_interrupt_checks_committed_revision(monkeypatch, phase, number, compensate):
+    steps = []
+    def stop(*args, **kwargs):
+        raise KeyboardInterrupt
+    def primary(cmd):
+        if "status" in cmd:
+            return {"version": number, "info": {"status": phase}}
+        return {"old": True}
+    monkeypatch.setattr(flow.subprocess, "run", stop)
+    monkeypatch.setattr(flow, "command_json", primary)
+    with pytest.raises(KeyboardInterrupt):
+        flow.transition(["helm"], "primary", 12, 13, lambda: steps.append("deploy"),
+                        [("aux", lambda: steps.append("restore"))], ["helm", "upgrade"])
+    assert steps == (["deploy", "restore"] if compensate else ["deploy"])
+
+
+def test_partial_auxiliary_roll_attempts_every_recovery(monkeypatch):
+    from scripts.dev import release_helm
+
+    steps = []
+    def failed_roll():
+        raise KeyError("invalid response")
+    def rollback(site, previous, desired, bindings, *, restore):
+        key, = desired
+        steps.append(key)
+        if key == "first":
+            raise OSError("independent release unavailable")
+    monkeypatch.setattr(release_helm, "apply", rollback)
+    rows = {key: {"values": {}} for key in ("first", "second")}
+    def recover_helm():
+        release_helm.restore({}, rows, dict.fromkeys(rows, {}), None)
+    with pytest.raises(OSError, match="independent release") as error:
+        flow.transition(["helm"], "primary", 2, 3, failed_roll,
+                        [("Helm", recover_helm), ("workloads", lambda: steps.append("workloads"))], [])
+    assert isinstance(error.value.__context__, KeyError)
+    assert steps == ["first", "second", "workloads"]
+
+
+def test_only_previously_enrolled_preloaded_container_can_pass_readback(monkeypatch):
+    from scripts.dev import release_site
+
+    sha = digest(b"runtime")
+    ref = "formal/sim-platform/receiver@" + sha
+    container = {"name": "receiver", "image": ref, "imagePullPolicy": "Never"}
+    workload = {"metadata": {"uid": "owner", "generation": 1},
+                "spec": {"replicas": 1, "selector": {"matchLabels": {"role": "receiver"}},
+                         "template": {"spec": {"containers": [container]}}},
+                "status": {"observedGeneration": 1, "updatedReplicas": 1, "readyReplicas": 1}}
+    pod = {"metadata": {"uid": "pod", "ownerReferences": [{"controller": True, "uid": "owner"}]},
+           "spec": {"containers": [container]},
+           "status": {"containerStatuses": [{"name": "receiver", "ready": True, "imageID": ref}]}}
+    monkeypatch.setattr(release_site, "command_json", lambda args: {"items": [pod]} if "pods" in args else workload)
+    args = (["kubectl"], "StatefulSet", "test", ref, {sha})
+    with pytest.raises(ValueError, match="cannot pull"):
+        release_site.deployed_workload(*args, container="receiver")
+    assert release_site.deployed_workload(*args, container="receiver", allow_preloaded=True) == ["pod"]
+    pod["status"]["containerStatuses"][0]["imageID"] = "formal/wrong@" + digest(b"other")
+    with pytest.raises(ValueError, match="proposed digest"):
+        release_site.deployed_workload(*args, container="receiver", allow_preloaded=True)

@@ -37,6 +37,21 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
+def recover_each(operations):
+    """Attempt every independent recovery even if another one fails or is interrupted."""
+    errors = []
+    for name, operation in operations:
+        try:
+            operation()
+        except BaseException as error:
+            errors.append((name, error))
+    if len(errors) == 1:
+        raise errors[0][1]
+    if errors:
+        details = ", ".join(f"{name}: {type(error).__name__}: {error}" for name, error in errors)
+        raise ValueError(f"Incomplete release recovery ({details})") from errors[0][1]
+
+
 def write(path, data):
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as stream:
         if path.exists():

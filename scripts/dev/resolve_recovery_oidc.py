@@ -5,10 +5,12 @@ from hashlib import sha256
 import http.client
 from ipaddress import IPv4Address, IPv4Network
 import json
+import os
 from pathlib import Path
 import socket
 import ssl
 import sys
+import tempfile
 from urllib.parse import urlsplit
 
 
@@ -21,9 +23,7 @@ def endpoint(issuer):
     return url
 
 
-def discovery(issuer, address):
-    url = endpoint(issuer)
-    path = url.path + "/.well-known/openid-configuration"
+def _public_json(url, path, address):
     context = ssl.create_default_context()
     with socket.create_connection((str(IPv4Address(address)), 443), timeout=6) as connection:
         with context.wrap_socket(connection, server_hostname=url.hostname) as peer:
@@ -32,14 +32,33 @@ def discovery(issuer, address):
             with http.client.HTTPResponse(peer) as response:
                 response.begin()
                 if response.status != 200:
-                    raise ValueError(f"Issuer discovery returned HTTP {response.status}")
+                    raise ValueError(f"Provider endpoint returned HTTP {response.status}")
                 body = response.read(131073)
     if len(body) > 131072:
-        raise ValueError("Issuer discovery document exceeded its size limit")
-    document = json.loads(body)
+        raise ValueError("Provider document exceeded its size limit")
+    return json.loads(body), certificate
+
+
+def discovery(issuer, address):
+    url = endpoint(issuer)
+    document, certificate = _public_json(url, url.path + "/.well-known/openid-configuration", address)
     if (not isinstance(document, dict) or document.get("issuer") != issuer
             or document.get("authorization_endpoint") != issuer + "/authorization"):
         raise ValueError("Discovery did not match the enrolled issuer and authorization endpoint")
+    for field in ("token_endpoint", "jwks_uri"):
+        value = document.get(field)
+        if not isinstance(value, str) or not value.isascii() or any(ch.isspace() for ch in value):
+            raise ValueError(f"Invalid provider {field}")
+        location = urlsplit(value)
+        if (location.scheme != "https" or location.hostname != url.hostname or location.port not in (None, 443)
+                or location.username is not None or location.password is not None or not location.path or location.fragment):
+            raise ValueError(f"Provider {field} is outside the enrolled HTTPS route")
+    keys_url = urlsplit(document["jwks_uri"])
+    key_set, _ = _public_json(url, keys_url.path + ("?" + keys_url.query if keys_url.query else ""), address)
+    if not isinstance(key_set, dict) or not isinstance(key_set.get("keys"), list) or not any(
+        isinstance(key, dict) and key.get("kty") for key in key_set["keys"]
+    ):
+        raise ValueError("The provider has no usable public signing keys")
     return certificate
 
 
@@ -95,16 +114,63 @@ def resolve(document, issuer, address=None):
     raise ValueError("No address passed TLS and the enrolled provider's discovery checks") from last
 
 
+def load_manifest(path):
+    objects = []
+    raw = path.read_text()
+    try:
+        resources = [json.loads(raw)]
+    except json.JSONDecodeError:
+        import yaml
+        # Kubernetes decodes unquoted date/timestamp scalars as JSON strings.
+        class ManifestLoader(yaml.SafeLoader):
+            pass
+        ManifestLoader.add_constructor("tag:yaml.org,2002:timestamp", ManifestLoader.construct_scalar)
+        resources = [doc for doc in yaml.load_all(raw, Loader=ManifestLoader) if doc is not None]
+    metadata = {"apiVersion": "v1", "kind": "List"}
+    for resource in resources:
+        if resource is None:
+            continue
+        if not isinstance(resource, dict):
+            raise ValueError("Expected a Kubernetes object or List")
+        if resource.get("kind") == "List" or "kind" not in resource and "items" in resource:
+            if not isinstance(resource["items"], list):
+                raise ValueError("Expected Kubernetes List items")
+            objects.extend(resource["items"])
+            if len(resources) == 1:
+                metadata.update(resource)
+        else:
+            objects.append(resource)
+    if not all(isinstance(obj, dict) and isinstance(obj.get("kind"), str) and isinstance(obj.get("metadata"), dict)
+               for obj in objects):
+        raise ValueError("Expected Kubernetes objects with kind and metadata")
+    return {**metadata, "items": objects}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--issuer", required=True)
     parser.add_argument("--address", help="Verify a site-local route to the same provider")
+    parser.add_argument("--output", type=Path, help="Atomically write the verified Kubernetes List")
     args = parser.parse_args()
-    document = json.loads(args.manifest.read_bytes())
+    if args.output and args.output.resolve() == args.manifest.resolve():
+        parser.error("Choose a separate output file for the restored route")
+    document = load_manifest(args.manifest)
     resolve(document, args.issuer, args.address)
-    json.dump(document, sys.stdout, indent=2)
-    print()
+    if args.output is None:
+        json.dump(document, sys.stdout, indent=2)
+        print()
+        return
+    with tempfile.NamedTemporaryFile(mode="w", dir=args.output.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            json.dump(document, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(temp, args.output)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

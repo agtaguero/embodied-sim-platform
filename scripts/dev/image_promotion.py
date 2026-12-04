@@ -1,6 +1,7 @@
 """Candidate intake and two-phase promotion for a single deployment site."""
 
 import hashlib
+from functools import partial
 import json
 from pathlib import Path
 import re
@@ -300,6 +301,28 @@ def sweep_unregistered(registry, ledger, holds, cutoff, now):
     inventory.write(path, observed)
 
 
+def transition(helm, release, previous, requested, deploy_auxiliaries, recover_auxiliaries, command):
+    """Keep the pending journal until the primary and its consumers agree."""
+    started = False
+    try:
+        deploy_auxiliaries()
+        started = True
+        subprocess.run(command, check=True)
+    except BaseException:
+        recover = not started
+        if started:
+            status = command_json([*helm, "status", release, "-o", "json"])
+            revision, phase = status["version"], status["info"]["status"]
+            recover = (revision == previous and phase == "deployed") or (revision == requested and phase == "failed")
+            if revision > requested and phase == "deployed":
+                # Helm --atomic can restore the previous release under a new revision.
+                values = [*helm, "get", "values", release, "--all", "-o", "json", "--revision"]
+                recover = command_json([*values, str(revision)]) == command_json([*values, str(previous)])
+        if recover:
+            inventory.recover_each(recover_auxiliaries)
+        raise
+
+
 def run(args, catalog):
     site = inventory.read(args.site)
     with inventory.lock("publisher/" + site["formal"]["url"].rstrip("/")):
@@ -334,17 +357,14 @@ def run(args, catalog):
                 if "r" + str(current["version"]) != rev:
                     if not inventory.REVISION.fullmatch(rev) or int(rev[1:]) != current["version"] + 1:
                         raise ValueError("Plan the next Helm revision from the actual deployment")
-                    try:
+                    def deploy_auxiliaries():
                         release_workloads.apply(site, before, external)
                         release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
-                        subprocess.run([*helm, "upgrade", site["release"], str(inventory.ROOT / "config/kubernetes/chart"),
-                                        "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]], check=True)
-                    except (ValueError, OSError, subprocess.CalledProcessError):
-                        try:
-                            release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
-                        finally:
-                            release_workloads.restore(site, state_path.parent, args.expected, external, before)
-                        raise
+                    recovery = [("Helm", partial(release_helm.restore, site, prior_helm, auxiliaries, image_bindings)),
+                                ("workloads", partial(release_workloads.restore, site, state_path.parent, args.expected, external, before))]
+                    transition(helm, site["release"], current["version"], int(rev[1:]), deploy_auxiliaries, recovery,
+                               [*helm, "upgrade", site["release"], str(inventory.ROOT / "config/kubernetes/chart"),
+                                "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]])
                 else:
                     release_workloads.apply(site, before, external)
                     release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
@@ -376,6 +396,7 @@ def operate(args, catalog, site):
         state = inventory.read(state_file) if state_file.exists() else None
         pending = inventory.read(pending_file) if pending_file.exists() else None
         qualification_only = pending is not None and pending.pop("qualificationOnly", False)
+        rollback_target = pending.pop("rollbackTarget", None) if pending else None
         if args.command == "enroll":
             if state or pending:
                 raise ValueError("Enrollment requires a new release ledger")
@@ -410,7 +431,7 @@ def operate(args, catalog, site):
             rev = "r" + str(int(args.expected[1:]) + 1)
             restored = {"current": {**target, "revision": rev}, "rollback": state["current"]}
             inventory.validate(restored, catalog)
-            if pending and (qualification_only or pending != restored):
+            if pending and (qualification_only or pending != restored or rollback_target not in (None, target["revision"])):
                 raise ValueError("Another release is pending")
             target_values = command_json([*helm, "get", "values", site["release"], "--revision", target["revision"][1:],
                                           "--all", "-o", "json"])
@@ -424,6 +445,8 @@ def operate(args, catalog, site):
             actual = "r" + str(current["version"])
             if actual not in {args.expected, rev}:
                 raise ValueError("Live Helm release changed before rollback")
+            if current["info"]["status"] != "deployed":
+                raise ValueError("The primary Helm release must finish recovery before rollback can resume")
             current_values = command_json([*helm, "get", "values", site["release"], "--revision", args.expected[1:],
                                            "--all", "-o", "json"]) if site.get("releaseWorkloads") or site.get("releaseHelm") else {}
             required = current_values.get("releaseWorkloadImages", {}) | target_values.get("releaseWorkloadImages", {})
@@ -435,19 +458,16 @@ def operate(args, catalog, site):
             desired_helm = {key: row["values"] for key, row in previous_helm.items()}
             if desired_helm:
                 check_auxiliary_models(site, desired_helm)
-            inventory.write(pending_file, restored)
+            inventory.write(pending_file, dict(restored, rollbackTarget=target["revision"]))
             if actual != rev:
-                try:
+                def deploy_auxiliaries():
                     release_workloads.restore(site, directory, target["revision"], external, desired_external)
                     release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
-                    subprocess.run([*helm, "rollback", site["release"], target["revision"][1:], "--wait",
-                                    "--timeout", site["timeout"]], check=True)
-                except (ValueError, OSError, subprocess.CalledProcessError):
-                    try:
-                        release_helm.restore(site, current_helm, desired_helm, image_bindings)
-                    finally:
-                        release_workloads.restore(site, directory, args.expected, desired_external, external)
-                    raise
+                recovery = [("Helm", partial(release_helm.restore, site, current_helm, desired_helm, image_bindings,
+                                             attempted_records=previous_helm)),
+                            ("workloads", partial(release_workloads.restore, site, directory, args.expected, desired_external, external))]
+                transition(helm, site["release"], current["version"], int(rev[1:]), deploy_auxiliaries, recovery,
+                           [*helm, "rollback", site["release"], target["revision"][1:], "--wait", "--timeout", site["timeout"]])
             else:
                 release_workloads.restore(site, directory, target["revision"], external, desired_external)
                 release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
@@ -463,6 +483,8 @@ def operate(args, catalog, site):
             pending_file.unlink()
             return
         if args.command in {"reserve", "prepare"}:
+            if rollback_target:
+                raise ValueError("Finish or withdraw the pending rollback first")
             plan = inventory.read(args.plan)
             proposed_state = proposed(state, plan, args.expected, catalog, proof)
             if pending and pending != proposed_state:
@@ -516,6 +538,8 @@ def operate(args, catalog, site):
             if args.command == "confirm":
                 if qualification_only:
                     raise ValueError("Prepare the qualified model bindings before confirming this release")
+                if rollback_target:
+                    raise ValueError("Resume the pending rollback to confirm its original enrollment")
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True)
                 prepared_path = directory / "prepared-image-values.json"
                 overlay = inventory.read(prepared_path) if prepared_path.exists() else {}
@@ -540,6 +564,8 @@ def operate(args, catalog, site):
                 previous = json.loads(json.dumps(state))
                 helm = [*site["helm"], "-n", site["namespace"]]
                 actual = command_json([*helm, "status", site["release"], "-o", "json"])
+                if actual["info"]["status"] != "deployed":
+                    raise ValueError("The primary Helm release must finish recovery before withdrawal")
                 rev = "r" + str(actual["version"])
                 accepted = state["current"]["revision"]
                 if rev != accepted:
@@ -547,16 +573,29 @@ def operate(args, catalog, site):
                     if actual["version"] <= int(accepted[1:]) or command_json([*values, rev[1:]]) != command_json([*values, accepted[1:]]):
                         raise ValueError("The live release does not match the last accepted Helm values")
                 prepared_path = directory / "prepared-image-values.json"
-                if not qualification_only and prepared_path.exists():
-                    overlay = inventory.read(prepared_path)
-                    external = overlay.get("releaseWorkloadImages", {})
+                if rollback_target or not qualification_only and prepared_path.exists():
+                    attempted_helm = None
+                    if rollback_target:
+                        if not state["rollback"] or rollback_target != state["rollback"]["revision"]:
+                            raise ValueError("Rollback recovery target differs from the accepted ledger")
+                        get_values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
+                        slots = [command_json([*get_values, number[1:]]) for number in (accepted, rollback_target)]
+                        workload_keys = slots[0].get("releaseWorkloadImages", {}) | slots[1].get("releaseWorkloadImages", {})
+                        helm_keys = slots[0].get("releaseHelmValues", {}) | slots[1].get("releaseHelmValues", {})
+                        external = release_workloads.previous(directory, rollback_target, workload_keys)
+                        attempted_helm = release_helm.enrolled(directory, rollback_target, helm_keys)
+                        auxiliaries = {key: row["values"] for key, row in attempted_helm.items()}
+                    else:
+                        overlay = inventory.read(prepared_path)
+                        external = overlay.get("releaseWorkloadImages", {})
+                        auxiliaries = overlay.get("releaseHelmValues", {})
                     before = release_workloads.previous(directory, accepted, external)
-                    auxiliaries = overlay.get("releaseHelmValues", {})
                     prior_helm = release_helm.enrolled(directory, accepted, auxiliaries)
-                    try:
-                        release_helm.restore(site, prior_helm, auxiliaries, image_bindings)
-                    finally:
-                        release_workloads.restore(site, directory, accepted, external, before)
+                    inventory.recover_each([
+                        ("Helm", partial(release_helm.restore, site, prior_helm, auxiliaries, image_bindings,
+                                         attempted_records=attempted_helm)),
+                        ("workloads", partial(release_workloads.restore, site, directory, accepted, external, before)),
+                    ])
                     if rev != accepted and before:
                         release_workloads.confirmed(site, directory, rev, before)
                     if rev != accepted and prior_helm:
