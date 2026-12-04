@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: a7777fb72286a1db602556c7bd873a8ff1d02f8c
+reviewed-through: 4dc1bcf52b36be8c1a9d52b6265a27bb33302dc6
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -122,4 +122,8 @@ reviewed-through: a7777fb72286a1db602556c7bd873a8ff1d02f8c
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
+| R-278 | 重要 | 代码核对 | `scripts/dev/release_helm.py:69` `_preserved`、`:184` `apply`、`:213` `restore` | `ca1f3948` 关闭了本条：正向升级后的复核改读本修订实际提交的覆盖值，图表新增默认键时升级本身不再误报。但两条路径仍会失败。其一：主发布 `helm rollback` 失败后，`restore()` 用当前登记（S2）的设置去核对已回滚到旧修订（S1）的辅助发布，读到的是旧修订的覆盖值，仍报“settings changed independently”，辅助发布停在回滚目标版本而主发布仍在新版本。其二：正向升级提交 `live \| proposed`，其中 `--all` 读出的 null 默认值作为用户值提交后会被 Helm 删除，`_contains` 却要求每个提交键都存在于有效值中，升级后复核与恢复前核对都会失败。 | `143b1bc5..b64048f4`、`a7777fb7..4dc1bcf5` |
 | R-281 | 次要 | 推断 | `scripts/dev/release_site.py:138` `deployed_workload` | 新增的 `imagePullPolicy == Never` 拒绝也作用于已登记的工作负载；`d045effe` 之前的 `release_workloads.apply` 只改镜像，从预加载镜像迁来的容器保留着 `Never`。在下一次发布修改拉取策略之前，现役版本的每次 `live_readback`（`sweep`、已确认的 `confirm`、`withdraw`）都报“cannot pull its released image”，镜像保留服务停止清理。 | `143b1bc5..b64048f4` |
+| R-283 | 次要 | 代码核对 | `scripts/dev/image_promotion.py:342`、`:445`、`scripts/dev/release_helm.py:213` `restore` | 发布、回退和撤回的失败处理现已捕获 OSError，但仍只处理 ValueError、OSError 和 CalledProcessError：操作员在漫长的 `helm upgrade --atomic --wait` 中按 Ctrl-C（KeyboardInterrupt），或格式异常的 Helm、账本记录引发 KeyError/TypeError 时，跳过全部恢复，已切换的工作负载和辅助发布留在未验收的镜像上。`restore()` 按顺序恢复各辅助发布，遇到第一个失败就停止，后面已成功升级的辅助发布不再回滚。 | `a7777fb7..4dc1bcf5` |
+| R-284 | 次要 | 推断 | `scripts/dev/release_compose.py:147` `_roll` | 为保留 `.env` 原属主，替换文件在属主不同时调用 `os.fchown`；发布器不是 root 且不拥有 `.env`（如 root 拥有的 `.env` 位于发布器可写的目录）时抛 EPERM，而此时 `docker compose up` 已切换了容器，每次滚动都会失败并回退，修复前可以成功的发布从此无法完成。 | `a7777fb7..4dc1bcf5` |
+| R-285 | 次要 | 代码核对 | `scripts/dev/resolve_recovery_oidc.py:41` `discovery`、`:104` `main`、`docs/guides/release-images.md:33` | 恢复路由只核对发现文档的 `issuer` 和 `authorization_endpoint`，网络策略只放行该 IP 的 TCP 443；提供方的 `token_endpoint`、`jwks_uri` 若在其他主机或地址，渲染成功但恢复登录在换取令牌时失败。指南要求“用原发布槽导出资源清单”后交给解析器，而发布器 `bootstrap --format manifest` 输出 Helm 的多文档 YAML，解析器只接受带 `items` 的 JSON，直接 `JSONDecodeError`；按指南的 `> "$rendered_manifest"` 重定向，失败时还会留下一个空的待部署文件。 | `a7777fb7..4dc1bcf5` |
