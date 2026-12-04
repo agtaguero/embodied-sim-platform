@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 4dc1bcf52b36be8c1a9d52b6265a27bb33302dc6
+reviewed-through: ccb2b64fcd629121deab99ce92eeccac26e24249
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -117,3 +117,14 @@ reviewed-through: 4dc1bcf52b36be8c1a9d52b6265a27bb33302dc6
 | --- | --- | --- | --- | --- | --- |
 | R-203 | 次要 | 推断 | `local_platform/evaluation/comparison/reports.py:263` `_entries` / `:555` `_adopt` | `_open_unlocked` 把任何非 ENOENT 的 OSError（EMFILE、EIO、ENOMEM）都映射成 409；新的 `_entries(legacy=True)` 遇到 409 就 `_evict` 删除旧版报告目录，`_adopt` 遇到 409 也删除。没有配置 `domain_files` 时旧目录是唯一副本，一次暂时的 I/O 错误就让一份未过期的升级前报告在有效期内变成 410。 | `eb9c581e..fa61836e` |
 | R-204 | 次要 | 代码核对 | `local_platform/evaluation/comparison/reports.py:532` `_adopt` | `identity()` 对已过期或未知的报告返回 None，`_open` 随即进入 `_adopt`，以阻塞方式获取 `.legacy-<首位十六进制>.lock` 分桶锁；同一分桶里另一份旧报告正在下载和发布（最多 512 MiB）时，打开一个已过期的旧链接要等那次下载结束才返回 410，与“其他报告的读取不等待这类 I/O”的目标相反。 | `eb9c581e..fa61836e` |
+
+## 镜像发布与站点回退
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-286 | 重要 | 代码核对 | `scripts/dev/image_promotion.py:654` `operate`（`sweep`/`discard` 的 `due`）、`:454` | 带 `plannedRevision` 的候选只要账本现役修订号达到排期就算到期，不核对是否真的被采用或被替代；指南写的是“线上已确认修订达到目标后，回收已采用或已被替代的候选”。`rollback --from r43` 把账本推进到 r44（内容是 r42），`helm upgrade --atomic` 失败后 `withdraw` 也会把现役记为新的 Helm 修订号；随后的 `sweep` 即把排期 r44 的候选当作到期，退役候选库标签并删除暂存记录和 `qualified/*.json` 验收回执，即使暂存不足七天。`stage --for-plan` 又拒绝不大于现役的修订，只能为 r45 重新暂存并重做真实验收。站点现有 r44、r45 排期候选，一次回退或撤回即可触发。 | `4dc1bcf5..ccb2b64f` |
+| R-287 | 次要 | 代码核对 | `scripts/dev/image_promotion.py:721` `operate`（`discard`） | `discard --completed-build X` 只在本次调用中不为 X 加排期保留；宿主容器仍用本机候选标签时 `sync_host` 推迟删除，记录改写为 `{**record, "retireLocal": True}`，原 `plannedRevision` 被保留。此后每次 `sweep` 的 `abandoned` 为空，排期未到的 X 重新进入 `holds`，`retireLocal` 回执被跳过，本机镜像一直留到账本达到排期修订，而该修订需要的候选库副本已被放弃。 | `4dc1bcf5..ccb2b64f` |
+| R-288 | 次要 | 代码核对 | `scripts/dev/release_site.py:283` `live_readback` | R-281 的修复按快照放行预加载容器，但 `policies.get(key, ref)` 在快照文件缺失、站点没有 `stateDirectory` 或快照缺少该键时回落为 `ref`，`saved == ref` 成立，`imagePullPolicy: Never` 检查被跳过；只有快照记录了非 `Never` 字典时才仍然拒绝。`withdraw` 在不需要恢复辅助发布时不为新修订写 `workloads-<rev>.json`，此后 `sweep`、已确认的 `confirm` 读回都会接受改为 `Never`、在新节点上拉不到正式镜像的独立容器。应只在快照明确记录旧字符串格式或 `pullPolicy == "Never"` 时放行。 | `4dc1bcf5..ccb2b64f` |
+| R-289 | 次要 | 推断 | `scripts/dev/release_compose.py:127` `_prepared_env`、`:147` | R-284 的修复对 uid 的 `fchown` EPERM 一律忽略，再套用原权限位：`.env` 原为 `svc:svc 0600`、发布器是 `svc` 组的其他用户时，替换后文件属于发布器、组和其他人无权限，若 `host-service start`/`watch` 由原属主的 systemd 单元执行，`_files()` 读取 `.env` 抛 PermissionError，服务无法重启。gid 分支只在组与其他权限相同时容忍 EPERM，uid 分支缺少对应条件，两处回退都不记录日志。替换文件现在在 `compose up --wait`（默认最长 600 s）之前创建，发布器在这段时间被终止时会在 Compose 目录留下无标识的 `tmp*` 文件。 | `4dc1bcf5..ccb2b64f` |
+| R-290 | 次要 | 推断 | `scripts/dev/image_promotion.py:346` `transition` | `revision == requested and phase == "failed"` 被视为可以补偿；这对 `--atomic` 升级成立，但回退使用非原子的 `helm rollback --wait`，等待超时时 Helm 已把目标清单应用到主发布并把该修订标为 failed。`transition` 仍把辅助发布和独立容器恢复到当前版本，主发布运行目标版本而消费者回到当前版本；回退续跑和 `withdraw` 都要求状态为 `deployed` 而拒绝执行，只能人工再滚一次 Helm。 | `4dc1bcf5..ccb2b64f` |
+| R-291 | 次要 | 复现 | `scripts/dev/resolve_recovery_oidc.py:117` `load_manifest` | 任何 JSON 解析错误都转去 `import yaml`：按指南以 `python3 -I -S -B` 运行时没有 PyYAML，截断的 `oauth` JSON 报 `ModuleNotFoundError: No module named 'yaml'`，掩盖了输入损坏。YAML 分支用 PyYAML 的 YAML 1.1 解析，只改写了时间戳：`window: 10:30` 读成 630，`.nan` 读成 NaN，`json.dump` 写出非法 JSON 的 `NaN`，而 Kubernetes 把前者当作字符串。临时脚本已复现这三种结果。 | `4dc1bcf5..ccb2b64f` |
