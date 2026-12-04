@@ -136,7 +136,7 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 逐摘要读回候选库，PostgreSQL 和 SeaweedFS 已由 r43 预留并进入两份草案，`bench-libero`、`gen-maniskill`、`oauth2-proxy`、`oidc-recovery`、`policy-openpi`、`worker-mujoco` 供 r44 和 r45 共用，Web 新摘要用于 r45。现场回执为 `current-node-and-candidate-consumers.json`。
 
-r43 已通过 40 项验收中的 39 项。最后一项为 RoboDojo Pi0.5 seed2 完整模型。09:39 系统盘 SATA 链路复位后，原节点丢失领导租约。预检因租约到期关闭，任务对象已回收，没有结果或可提交的上传。09:51 在迁移 GPU 任务已经结束后，内核再次记录 `/dev/sdd` 读 I/O 错误。etcd WAL 位于该盘。10:03 到 13:15，原节点容器的累计重启数从 22 增至 36。13:15:29 还记录了慢刷盘，随后节点丢失领导租约并重启。硬件检修后从原冻结用例继续，通过后再发布，并在屏蔽旧库与候选库的空节点验证现役、真实上一版和模型任务。发布后的原 OIDC 接收 Pod 还需由所有者通过私有恢复客户端恢复并实际登录。
+r43 已通过 40 项验收中的 39 项。最后一项为 RoboDojo Pi0.5 seed2 完整模型。09:39 系统盘 SATA 链路复位后，原节点丢失领导租约。预检因租约到期关闭，任务对象已回收，没有结果或可提交的上传。09:51 在迁移 GPU 任务已经结束后，内核再次记录 `/dev/sdd` 读 I/O 错误。etcd WAL 位于该盘。10:03 到 13:46，原节点容器的累计重启数从 22 增至 39。13:39 仍有慢刷盘记录，13:44:27 再次丢失领导租约，13:44:37 重新启动。硬件检修后从原冻结用例继续，通过后再发布，并在屏蔽旧库与候选库的空节点验证现役、真实上一版和模型任务。发布后的原 OIDC 接收 Pod 还需由所有者通过私有恢复客户端恢复并实际登录。
 
 data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 manifest 和 689 份配置及镜像层，共 86,883,180,227 字节。独立恢复读回覆盖 31 个历史恢复点的 114 条引用和 21 条辅助引用。另从 data1 的 08:00 原生 K3s 快照，在仅有回环网络的内存环境恢复了 etcd 成员和引导证书。恢复后的 API 通过就绪检查，读回的原节点、身份命名空间、OIDC StatefulSet 的 UID 和正式 Web 镜像摘要均匹配。快照 SHA-256 为 `bbd5416395b24d209c9c03e675a7aa3ec72d587f16b39d65b05ff9d190003a2b`。
 
@@ -146,7 +146,15 @@ data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 ma
 
 隔离集群的发布器回归覆盖了主 Helm 回退失败后两套辅助服务恢复到各自原配置，以及下一次实际回退。原 OIDC 提供方返回了同源的令牌端点和可读取的签名密钥；JSON 和多文档 YAML 各渲染出相同的 7 个资源，均通过 Kubernetes 服务端模拟。现场回执为 `publisher-repairs-real-helm.json` 与 `publisher-repairs-real-oidc.json`。
 
-隔离节点屏蔽旧库和候选库的 12 个访问地址后，用已有的 Python 解释器运行 data1 封存的脚本。渲染容器只挂载脚本与原清单，实际读到原提供方的发现文档和公开签名密钥；输出仅变更接收器和网络策略中的地址。原始清单与含正式镜像摘要的 r44 草案各有 7 个资源通过 Kubernetes 服务端模拟。逐项结果见 `independent-data1-oidc-route.json` 和 `cold-original-receiver-preflight.json`；data1 的续迁工具增量及摘要见 `independent-inflight-oidc-route-supplement.json`。
+隔离节点屏蔽旧库和候选库的 12 个访问地址后，用已有的 Python 解释器运行 data1 封存的脚本。渲染容器只挂载脚本与原清单，实际读到原提供方的发现文档和公开签名密钥。输出仅变更接收器和网络策略中的地址。原始清单与含正式镜像摘要的 r44 草案各有 7 个资源通过 Kubernetes 服务端模拟。逐项结果见 `independent-data1-oidc-route.json` 和 `cold-original-receiver-preflight.json`。data1 的续迁工具增量及摘要见 `independent-inflight-oidc-route-supplement.json`。
+
+### 主机重启后的历史容器
+
+本次盘点的 73 个宿主容器中，24 个运行、49 个停止。按容器 ID 对照原登记，停止的包括 19 个正式服务接管前的副本、25 个历史存储容器、3 个 K3s 节点和 2 个实验站 Dex 身份服务。3 个节点中有 2 个用于较早的镜像仓库演练。逐容器归属见 `host-stopped-container-owners.json`。
+
+已用原镜像在仅回环联网的临时副本中核对 11 个 PostgreSQL 数据库的 1,637 张表和 185 个序列。另从 13 个 SeaweedFS 服务停机时的 filer 元数据读回全部 6,092 条对象版本记录，逐条比对键、版本号、最新标志、删除标记和大小。索引登记的数据共 96,717,339,469 字节。第 25 个容器与现役对象存储共用同一个卷，已核对路径、设备和 inode。原机上的两项根存储服务仍由发布流程管理。两槽业务与恢复验收通过后，退役程序会按原容器 ID 重新检查停机状态及挂载，源文件发生变化就重新执行原生读回。移除旧容器时保留持久卷。
+
+逐项回执见 `stopped-drill-native-readback.json`。原始机器发生故障时，可在 data1 的 `/mnt/data1/sim-platform-backups/formal-etcd-system-disk-20261202/native` 找到本次增量 `registry-release-delta-67f7457b87cca294919485e5efd223aa58dffea2777492f478d8ab983fc2b404.tar.gz`。包内 `manifest.json` 记录基包、上一增量和每个文件的 SHA-256，按基包到最新增量的顺序恢复站点工具与回执。
 
 ## 工作站 r39 CPU 数据迁移（2026-12-02）
 
