@@ -169,9 +169,17 @@ data1 的独立清单位于 `sim-platform-backups/sim-owner-invite-registry-cuto
 
 data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺序追加的 P99 在 1.926–3.215 毫秒之间，16 KiB 定点覆写的 P99 在 0.849–2.392 毫秒之间，两轮带有合计 32 MiB/s 的并发读写。12:03 在独立的 data2 目录生成了 76,628,000 字节的 K3s 快照，SHA-256 为 `75c3eeb9b62d56fc1d680d23a4040bce96e37f34f9c3f6027f332947d1385b7b`。从该盘单独恢复后，API 就绪，原节点、身份命名空间和 OIDC 接收器的 UID 匹配，Helm 中 r43 已部署、r42 已被替换。data2 恢复目录为 `sim-platform/site/k3s-state/registry-migration-recovery-20261205`。该目录和已登记的恢复凭据由 root 专用。
 
-12:35 至 12:37（北京时间），管理员在原机执行冷迁。停单后生成的 data2 快照 SHA-256 为 `c0a8bfe0f3c352427dd7b63b075c327683c57b2f9c77d1e0d40b81da0431df40`。同一 K3s 节点于 12:36:28 启动，业务数据库、身份目录和对象存储读回通过，12:37:21 恢复各站点原有的接单设置。现场回执为 `etcd-cold-window-1796445345-f4eff6a9.json`。
+12:35 至 12:37（北京时间），管理员在原机执行冷迁。停单后生成的 data2 快照 SHA-256 为 `c0a8bfe0f3c352427dd7b63b075c327683c57b2f9c77d1e0d40b81da0431df40`。同一 K3s 节点于 12:36:28 启动，业务数据库、身份目录和对象存储读回通过，12:37:21 恢复各站点原有的接单设置。现场回执为 `etcd-cold-window-1796445345-f4eff6a9.json`。同一份停单快照随后在仅回环联网、无交换空间的空内存卷中完成独立还原。新启动的 API 可读回原节点 UID、身份命名空间、OIDC 控制器、Web 镜像及 r43 现役和 r42 历史 Helm 记录。回执为 `etcd-data1-window-restore-1796445345-f4eff6a9.json`。
 
 宿主机的 systemd 持久挂载将 `/mnt/data1/sim-platform-etcd-workstation` 绑定至原 K3s 状态目录的 `control-plane-ssd`。从运行中的原 K3s 进程查到，其打开的 `member/snap/db` 和当前 `member/wal/*.wal` 均在 data1，文件系统 UUID 为 `1928cad7-e993-4487-b912-8b32d57d9c2e`。原节点 UID 为 `77a72256-4863-41a6-b8ec-91a6571ac2e9`，磁盘守卫、etcd leader 和 API 就绪检查通过。现场回执为 `data1-original-post-move-identity.json`。随后的四分钟采样中，API 23 次检查全部就绪。568 次 WAL 同步和 358 次后端提交的 P99 直方图桶上界均为 8 毫秒，未观察到控制器失租、节点重启或新的 SATA、块设备和文件系统错误。
+
+12:58:58，原节点记录了一次 1.497 秒的 WAL 同步。12:59:07 调度器和控制器管理器续租超时，随后控制器失租。Docker 记录该节点以状态 1 退出，13:01:14 再次启动。同期内核没有记录 SATA 复位、块 I/O、ext4 或 OOM 错误。重启后一次 12 秒采样测得系统盘读取 282.3 MiB/s，同机独立的 `mxf-benchmark-work.scope` 中一个策略进程同期读取 3,364.2 MiB。该采样在失租之后，不能据此确定失租根因。恢复后五分钟的 32 次 API 检查全部就绪，827 次 WAL 同步及 447 次后端提交的 P99 桶上界均为 16 毫秒。现场回执为 `data1-original-first-restart-diagnostics.json` 和 `resume-r42-node-data1-post-restart-1796446966587233451.json`。
+
+13:19:37 和 13:43:57 原节点再次失去控制器租约。第二次失租附近，四秒采样窗口内系统盘平均刷盘延迟最高 145.5 毫秒，data1 最高 1 毫秒。第三次失租前，两次本机 etcd 事务超时。仅提高原 K3s 进程组的 I/O 优先级仍出现失租，重启后已读回默认优先级。13:51 再次核实，原节点 UID 相同，打开的数据库和 WAL 均在 data1，冷迁以来内核未报告新的 SATA 复位或文件系统错误。逐次记录见 `data1-second-original-restart-and-storage.json`、`data1-original-post-move-identity-after-third-return.json` 和 `workstation-sata-diagnosis-data1-third-return.json`。
+
+辅助站点 `sim-local-k3s-1125` 的磁盘心跳曾停在 12 月 3 日，原有的 120 秒有效期届满后，模型验收的输入请求收到 HTTP 503。已为该站恢复用户定时器 `sim-platform-workbench-local-k3s-1125-disk.timer`。它每 30 秒核对 data2 的挂载 UUID、可写对象目录和可用空间，并使用原站的专用监测账号上报。两次连续心跳均使原库准入开放，原有 100 GiB 停单、200 GiB 告警水位继续生效。现场回执为 `r44-local1125-storage-heartbeat-restored.json`。
+
+复核 systemd 时发现，本机邀请签发方的回环监听套接字等待签发服务，而该服务启动时又经 `basic.target` 等待套接字。已将等待关系保留在转发服务，监听套接字可先于 `sockets.target` 建立。修改后通过 systemd 启动顺序检查，三个原服务实例保持运行，使用原 CA 验证发现端点得到 HTTP 200。回执为 `r44-invitation-issuer-socket-order.json`。
 
 本次维护入口 `operations/run-etcd-data1.sh` 按现场 r43、r42 和已预留 r44 校验版本。`check` 只读，`rollback` 会停单并将届时最新的 etcd 成员冷拷回原盘。切换工具索引位于 data2 的 `sim-platform/site/ops/registry-control-move-20261205/recovery-tools-index.json`，SHA-256 为 `a1da804b539accb7a76bd9798511c61306cb77833cef2f550f91f625eee15203`。
 
