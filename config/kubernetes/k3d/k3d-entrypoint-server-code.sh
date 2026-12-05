@@ -1,0 +1,77 @@
+#!/bin/sh
+# Keep the enrolled workstation's K3s executable off the system disk at runtime.
+set -eu
+
+binary=/bin/k3s
+pages=/run/sim-platform-k3s-code
+
+mounted() {
+    awk -v path="$1" '$5 == path { found = 1 } END { exit !found }' /proc/self/mountinfo
+}
+
+verify() {
+    for path in "$1" "$2"; do
+        awk -v path="$path" '
+            $5 == path {
+                if ($6 !~ /(^|,)ro(,|$)/ || $6 !~ /(^|,)nosuid(,|$)/ ||
+                    $6 !~ /(^|,)nodev(,|$)/ || $6 ~ /(^|,)noexec(,|$)/) exit 1
+                for (i = 7; i < NF; i++)
+                    if ($i == "-" && $(i+1) == "tmpfs" && $(i+2) == "sim-platform-k3s-code" &&
+                        $(i+3) ~ /(^|,)noswap(,|$)/) found = 1
+            }
+            END { if (!found) exit 1 }
+        ' /proc/self/mountinfo
+    done
+    [ "$(stat -Lc '%d:%i:%u:%a' "$1/k3s")" = "$(stat -Lc '%d:%i:%u:%a' "$2")" ]
+    [ "$(stat -Lc '%u:%a' "$2")" = '0:555' ]
+}
+
+prepare() {
+    source=$1 directory=$2 target=$3
+    if mounted "$directory" || mounted "$target"; then
+        verify "$directory" "$target"
+        return
+    fi
+    [ -f "$source" ]
+    [ ! -L "$source" ]
+    [ -x "$source" ]
+    [ "$(readlink -f "$directory")" = "$directory" ]
+    [ -z "$(ls -A "$directory")" ]
+    [ "$(stat -Lc '%u:%a' "$directory")" = '0:700' ]
+    bytes=$(stat -Lc '%s' "$source")
+    mount -t tmpfs -o "size=$((bytes+65536)),mode=0700,nosuid,nodev,exec,noswap" sim-platform-k3s-code "$directory"
+    cp "$source" "$directory/k3s"
+    chmod 0555 "$directory/k3s"
+    cmp "$source" "$directory/k3s"
+    mount -t tmpfs -o remount,ro,nosuid,nodev,exec sim-platform-k3s-code "$directory"
+    mount -o bind "$directory/k3s" "$target"
+    verify "$directory" "$target"
+}
+
+case "${1:-apply}" in
+    apply)
+        if [ ! -e "$pages" ]; then mkdir -m 0700 "$pages"; fi
+        prepare "$binary" "$pages" "$binary"
+        ;;
+    check) verify "$pages" "$binary" ;;
+    self-test)
+        temp=$(mktemp -d /run/sim-k3s-mapping-check.XXXXXX)
+        mkdir -m 0700 "$temp/pages" "$temp/bin"
+        touch "$temp/bin/k3s"
+        cleanup() {
+            if mounted "$temp/bin/k3s"; then umount "$temp/bin/k3s"; fi
+            if mounted "$temp/pages"; then umount "$temp/pages"; fi
+            rm -f "$temp/bin/k3s"
+            rmdir "$temp/pages" "$temp/bin" "$temp"
+        }
+        trap cleanup EXIT
+        before=$(stat -Lc '%d:%i' "$binary")
+        prepare "$binary" "$temp/pages" "$temp/bin/k3s"
+        prepare "$binary" "$temp/pages" "$temp/bin/k3s"
+        "$temp/bin/k3s" --version
+        sha256sum "$temp/bin/k3s"
+        awk -v a="$temp/pages" -v b="$temp/bin/k3s" '$5 == a || $5 == b' /proc/self/mountinfo
+        [ "$(stat -Lc '%d:%i' "$binary")" = "$before" ]
+        ;;
+    *) exit 2 ;;
+esac

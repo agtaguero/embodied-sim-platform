@@ -183,6 +183,10 @@ data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺�
 
 14:53 排空主站和 9 个启用的辅助站，取得 data2 新快照，随后受控重启同一容器。新 K3s 进程从启动钩子取得两个交换限额，打开的数据库和 WAL 均在 data1。原节点 UID、36 个控制器及原有的 38 个就绪副本、业务与身份数据库、10 个指定版本的对象均核对通过。14:55:51 各站恢复原有接单设置。回执为 `data1-control-swap-load-proof.json` 和 `data1-control-swap-startup-window.json`。[工作站启动设置](../validation/single-node-k3s-etcd-20261129.md#12-月-5-日工作站启动设置)
 
+15:25:26，配对模型准备输入时，原节点发生冷迁后的第五次失租。故障前的采样中两个控制组交换用量均为零，35 个线程栈样本正等待文件缺页，最多有 28 个 K3s 线程同时阻塞。该进程当时只映射了镜像内的 `/bin/k3s` 和 data1 上的 etcd 后端库。配对尝试已取消并回收，未取得资格回执。`sim-resource-catalog` 在此之前已完成真实推理并封存结果。现场回执为 `r44-step3-fifth-lease-and-file-faults.json`。
+
+同一节点在临时目录演练了原版 K3s 的只读、不可交换内存挂载，核对完整程序并执行了版本命令。首次现场启动时，API 早于服务控制组就绪，验收程序按预案恢复了前一启动配置。第二次排空并取得 data2 快照后，原容器于 15:40:12 启动。通过进程打开的程序 inode 核实其已在内存卷运行，etcd 后端库和 WAL 仍在 data1。36 个原控制器、38 个原就绪副本、业务与身份库及 10 个指定对象版本通过读回，15:41:20 恢复各站原接单设置。回执为 `data1-k3s-memory-code-startup-window.json`。快照 SHA-256 为 `c217930fa329364e3b7e2ddfea8fca2c7817d09170dacf6b95aae676ba40eea6`。
+
 辅助站点 `sim-local-k3s-1125` 的磁盘心跳曾停在 12 月 3 日，原有的 120 秒有效期届满后，模型验收的输入请求收到 HTTP 503。已为该站恢复用户定时器 `sim-platform-workbench-local-k3s-1125-disk.timer`。它每 30 秒核对 data2 的挂载 UUID、可写对象目录和可用空间，并使用原站的专用监测账号上报。两次连续心跳均使原库准入开放，原有 100 GiB 停单、200 GiB 告警水位继续生效。现场回执为 `r44-local1125-storage-heartbeat-restored.json`。
 
 `sim-local-k3s-1125` 和 `sim-resource-catalog` 的原库都登记了 data2。异盘恢复演练先依原记录核对数据库、角色和水位，再将隔离副本的监测目标登记为实际承载对象卷的 data1。正式 PostgreSQL 镜像在断网临时实例中执行了 26 项业务库迁移。以专用监测角色依次上报 data1 实测可用空间、缺失观测和恢复后的实测空间，数据库三次读回依次为开放、关闭、开放。临时实例已回收。回执为 `data1-auxiliary-disk-admission-native-test.json`。

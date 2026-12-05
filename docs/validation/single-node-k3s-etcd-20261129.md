@@ -104,3 +104,5 @@ data2 上被绑定遮盖的原运行时目录已保留，正式站继续使用�
 原节点的 etcd 成员目录现位于 data1，容器内打开的后端库和 WAL 均对应设备 `8:17`。业务存储在 data2，内层 containerd 在 data3。工作站继续使用原 Pod 与镜像运行时磁盘限额，并在启动时将 `/init`、`/k3s` 两个控制组的 `memory.swap.max` 设为 `0`。K3s 从前者进入后者，两个阶段分配的内存都受限制。Pod 的交换策略由 kubelet 管理。
 
 重建工作站节点时，将 data2 的 `site/conf/k3d-entrypoint-workload-io.sh` 只读挂载到 `/bin/k3d-entrypoint-workload-io.sh`。本次实测版本的 SHA-256 为 `228b530ce034934403adbad9e830e8d5a2548d46a827ca09623ff9c17141d800`。k3d 先执行 cgroup v2 委派，再运行此钩子。节点启动后执行 `/bin/k3d-entrypoint-workload-io.sh check`，可同时核对磁盘限额与两个服务组的交换限额。[项目启动脚本](../../config/kubernetes/k3d/k3d-entrypoint-workload-io.sh) · [原节点冷迁与真实负载验收](../guides/release-images.md#r44-预留与原节点-etcd-冷迁)
+
+同时将 data2 的 `site/conf/k3d-entrypoint-server-code.sh` 只读挂载到 `/bin/k3d-entrypoint-server-code.sh`。此脚本在启动 K3s 之前，将节点镜像自身的程序复制到按文件大小分配的 `noswap` 内存卷，逐字节比对后以只读方式绑定到 `/bin/k3s`。本机 v1.37.2+k3s1 使用 242,520,984 字节，程序 SHA-256 为 `83aaf1cd78a0dd78ed398dc7007c73a7e6eabb5184af90224a8cf8c34dbc9a81`。`self-test` 在临时目录验证同一挂载流程并执行版本命令，完成后卸载。`check` 校验正式挂载、权限、文件设备号和 inode。API 就绪后还需等待 K3s 进入 `/k3s` 控制组，再比对该进程的 `/proc/<pid>/exe` 和内存卷文件的设备号与 inode。[工作站 K3s 程序启动脚本](../../config/kubernetes/k3d/k3d-entrypoint-server-code.sh)
