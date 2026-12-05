@@ -159,6 +159,24 @@ data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 ma
 
 data1 的独立清单位于 `sim-platform-backups/sim-owner-invite-registry-cutover-20261202/resume-r42-1796440659/independent-recovery.json`，SHA-256 为 `bd4aa954544e3ecc33ca885dfd7a6872cb23565490e1478fec3ea48d09a2e7a0`。逐项读回记录和原准入设置在同一目录。
 
+### r44 已预留，原节点控制面待冷迁
+
+12 月 5 日，正式发布器为 r44 预留 26 个角色，包含所有者已批准的原 `oidc-recovery` 摘要 `sha256:062cde68b949f71b61bfc835568af58d1f0684263ef84870e5aa7821ba087a76`。预留覆盖主站 160 个字段、10 套辅助 Helm 的 64 个字段和 42 处独立绑定。原站继续使用 r43，回退槽为 r42。r44 的 17 个登记模型中，主站 10 项、三个辅助站点各 1 项需要重新验收，均留待原节点稳定后执行。
+
+本次通过 Registry 接口逐标签读回，正式库共 26 个角色仓库、45 个标签。r43 和 r42 合计使用 27 个，r44 单独预留 6 个，其余 12 个历史名称指向 6 个仍在使用的 manifest。候选库另有 7 个标签。正式库中 12 个旧名的 `current` 和 `index` 记录已封存于 data1，索引 SHA-256 为 `e6437f99c827dcc268c758687709eea05594487cb58f3930c6544e82998f96d3`。在隔离的同版本 Distribution 2.8.2 上，用这 6 个真实 manifest 及其配置演练了标签从 18 个收敛到 6 个，再还原为 18 个。每一步均按摘要读回 manifest 和配置。两槽冷验、所有者登录及消费者检查通过后，退役程序在暂停正式写端期间归档多余的标签目录，继续保留被使用的摘要。工作站回执为 `resume-r44-reserved-registries.json` 和 `shared-formal-aliases-detached-test.json`。[Distribution 标签与 manifest 的删除实现](https://github.com/distribution/distribution/blob/v2.8.2/registry/handlers/manifests.go#L452-L493)
+
+11:54 和 11:56（北京时间）控制器两次失租，原节点重启计数由 102 增至 104。失租前一次 etcd 请求耗时约 8 秒。12:21 读回时计数已达 110。从 r43 正式切换结束到此次读回，内核没有记录新的 SATA 复位、块 I/O 或 ext4 错误。业务和身份数据仍由原节点提供，正式和辅助站点保持各自原有的接单设置。data1 上已复制 108 个独立的演练卷文件，共 15,650,538,892 字节，后续传输可以从该进度继续。
+
+data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺序追加的 P99 在 1.926–3.215 毫秒之间，16 KiB 定点覆写的 P99 在 0.849–2.392 毫秒之间，两轮带有合计 32 MiB/s 的并发读写。12:03 在独立的 data2 目录生成了 76,628,000 字节的 K3s 快照，SHA-256 为 `75c3eeb9b62d56fc1d680d23a4040bce96e37f34f9c3f6027f332947d1385b7b`。从该盘单独恢复后，API 就绪，原节点、身份命名空间和 OIDC 接收器的 UID 匹配，Helm 中 r43 已部署、r42 已被替换。data2 恢复目录为 `sim-platform/site/k3s-state/registry-migration-recovery-20261205`。该目录和已登记的恢复凭据由 root 专用。
+
+有 sudo 权限的管理员以 `byd` 登录原机远程终端后执行下列命令。入口先确认宿主权限，再短暂停单并制作当时的 data2 快照，停原 K3s 节点、冷拷贝和核对 etcd 后端及 WAL、持久切换挂载并启动同一节点。原文件保留，业务、身份、指定对象版本和原准入设置均有读回。临时文件上的冷拷贝与回退以及 systemd 单元已验证。现场控制器受 `no_new_privs` 限制，运行入口停在 sudo 认证，尚未执行生产挂载切换。
+
+```bash
+bash /home/byd/Projects/sim-platform/.local-data/maintenance/registry-cutover-20261202/operations/run-etcd-data1.sh apply
+```
+
+同一入口的 `check` 只读，`rollback` 在已切换后停单，将届时最新的 etcd 成员冷拷回原盘，并保留先前副本。现场记录为 `resume-r44-host-migration-handoff.json`，切换工具增量位于 data2 的 `sim-platform/site/ops/registry-control-move-20261205/recovery-tools-index.json`，SHA-256 为 `a1da804b539accb7a76bd9798511c61306cb77833cef2f550f91f625eee15203`。
+
 ### 原节点 SATA 检修
 
 2026-12-04 在宿主按磁盘序列号、分区设备号和实际挂载定位了两块 GeIL R3 4TB SSD。下表使用盘身序列号末四位。Linux 盘符和逻辑端口为检修前的值，现场沿数据线确认主板丝印。
