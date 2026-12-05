@@ -41,7 +41,10 @@ budget() {
 }
 
 grep -qw io "$groups/cgroup.subtree_control"
-grep -qw memory "$groups/cgroup.subtree_control"
+grep -qw memory "$groups/cgroup.subtree_control" || {
+    printf 'K3s startup requires the delegated cgroup v2 memory controller\n' >&2
+    exit 1
+}
 state_device=$(device_for_mount /var/lib/rancher/k3s)
 scratch_device=$(device_for_mount /var/lib/kubelet)
 if [ "$mode" = apply ]; then
@@ -52,10 +55,17 @@ fi
 # stages so a system-disk swap-in cannot stall control-plane lease renewal.
 for service in init k3s; do
     swap_limit=$groups/$service/memory.swap.max
+    if [ ! -f "$swap_limit" ]; then
+        printf 'K3s startup requires cgroup v2 swap accounting at %s\n' "$swap_limit" >&2
+        exit 1
+    fi
     if [ "$mode" = apply ]; then
         printf '0\n' > "$swap_limit"
     fi
-    [ "$(cat "$swap_limit")" = 0 ]
+    if [ "$(cat "$swap_limit")" != 0 ]; then
+        printf 'Expected a zero swap limit at %s\n' "$swap_limit" >&2
+        exit 1
+    fi
 done
 
 # These are workstation deployment limits. A future node can supply its own hook.

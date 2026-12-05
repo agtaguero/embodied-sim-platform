@@ -5,6 +5,11 @@ set -eu
 binary=/bin/k3s
 pages=/run/sim-platform-k3s-code
 
+fail() {
+    printf 'K3s executable mount: %s\n' "$*" >&2
+    exit 1
+}
+
 mounted() {
     awk -v path="$1" '$5 == path { found = 1 } END { exit !found }' /proc/self/mountinfo
 }
@@ -20,7 +25,7 @@ verify() {
                         $(i+3) ~ /(^|,)noswap(,|$)/) found = 1
             }
             END { if (!found) exit 1 }
-        ' /proc/self/mountinfo
+        ' /proc/self/mountinfo || fail "expected a read-only executable noswap tmpfs at $path"
     done
     [ "$(stat -Lc '%d:%i:%u:%a' "$1/k3s")" = "$(stat -Lc '%d:%i:%u:%a' "$2")" ]
     [ "$(stat -Lc '%u:%a' "$2")" = '0:555' ]
@@ -39,11 +44,13 @@ prepare() {
     [ -z "$(ls -A "$directory")" ]
     [ "$(stat -Lc '%u:%a' "$directory")" = '0:700' ]
     bytes=$(stat -Lc '%s' "$source")
-    mount -t tmpfs -o "size=$((bytes+65536)),mode=0700,nosuid,nodev,exec,noswap" sim-platform-k3s-code "$directory"
+    mount -t tmpfs -o "size=$((bytes+65536)),mode=0700,nosuid,nodev,exec,noswap" sim-platform-k3s-code "$directory" ||
+        fail "cannot mount noswap tmpfs at $directory"
     cp "$source" "$directory/k3s"
     chmod 0555 "$directory/k3s"
     cmp "$source" "$directory/k3s"
-    mount -t tmpfs -o remount,ro,nosuid,nodev,exec sim-platform-k3s-code "$directory"
+    mount -t tmpfs -o remount,ro,nosuid,nodev,exec,noswap sim-platform-k3s-code "$directory" ||
+        fail "cannot remount noswap tmpfs read-only at $directory"
     mount -o bind "$directory/k3s" "$target"
     verify "$directory" "$target"
 }
@@ -56,15 +63,21 @@ case "${1:-apply}" in
     check) verify "$pages" "$binary" ;;
     self-test)
         temp=$(mktemp -d /run/sim-k3s-mapping-check.XXXXXX)
-        mkdir -m 0700 "$temp/pages" "$temp/bin"
-        touch "$temp/bin/k3s"
         cleanup() {
+            trap '' HUP INT TERM
             if mounted "$temp/bin/k3s"; then umount "$temp/bin/k3s"; fi
             if mounted "$temp/pages"; then umount "$temp/pages"; fi
             rm -f "$temp/bin/k3s"
-            rmdir "$temp/pages" "$temp/bin" "$temp"
+            for dir in "$temp/pages" "$temp/bin" "$temp"; do
+                if [ -d "$dir" ]; then rmdir "$dir"; fi
+            done
         }
         trap cleanup EXIT
+        trap 'exit 129' HUP
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        mkdir -m 0700 "$temp/pages" "$temp/bin"
+        touch "$temp/bin/k3s"
         before=$(stat -Lc '%d:%i' "$binary")
         prepare "$binary" "$temp/pages" "$temp/bin/k3s"
         prepare "$binary" "$temp/pages" "$temp/bin/k3s"

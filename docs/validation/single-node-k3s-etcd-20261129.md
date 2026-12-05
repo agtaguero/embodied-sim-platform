@@ -103,6 +103,21 @@ data2 上被绑定遮盖的原运行时目录已保留，正式站继续使用�
 
 原节点的 etcd 成员目录现位于 data1，容器内打开的后端库和 WAL 均对应设备 `8:17`。业务存储在 data2，内层 containerd 在 data3。工作站继续使用原 Pod 与镜像运行时磁盘限额，并在启动时将 `/init`、`/k3s` 两个控制组的 `memory.swap.max` 设为 `0`。K3s 从前者进入后者，两个阶段分配的内存都受限制。Pod 的交换策略由 kubelet 管理。
 
-重建工作站节点时，将 data2 的 `site/conf/k3d-entrypoint-workload-io.sh` 只读挂载到 `/bin/k3d-entrypoint-workload-io.sh`。本次实测版本的 SHA-256 为 `228b530ce034934403adbad9e830e8d5a2548d46a827ca09623ff9c17141d800`。k3d 先执行 cgroup v2 委派，再运行此钩子。节点启动后执行 `/bin/k3d-entrypoint-workload-io.sh check`，可同时核对磁盘限额与两个服务组的交换限额。[项目启动脚本](../../config/kubernetes/k3d/k3d-entrypoint-workload-io.sh) · [原节点冷迁与真实负载验收](../guides/release-images.md#r44-预留与原节点-etcd-冷迁)
+重建工作站节点时，宿主内核须支持可执行的 tmpfs、首次挂载及只读重挂载时的 `noswap`，并向节点委派 cgroup v2 的内存和 I/O 控制器。`/init`、`/k3s` 的 `memory.swap.max` 必须可写。先在同一内核和节点镜像上运行程序钩子的 `self-test`，再用 `check` 读回正式挂载和控制组设置。本机 K3s v1.37.2+k3s1 的可执行文件为 242,520,984 字节，应为这段内存卷预留空间。
 
-同时将 data2 的 `site/conf/k3d-entrypoint-server-code.sh` 只读挂载到 `/bin/k3d-entrypoint-server-code.sh`。此脚本在启动 K3s 之前，将节点镜像自身的程序复制到按文件大小分配的 `noswap` 内存卷，逐字节比对后以只读方式绑定到 `/bin/k3s`。本机 v1.37.2+k3s1 使用 242,520,984 字节，程序 SHA-256 为 `83aaf1cd78a0dd78ed398dc7007c73a7e6eabb5184af90224a8cf8c34dbc9a81`。`self-test` 在临时目录验证同一挂载流程并执行版本命令，完成后卸载。`check` 校验正式挂载、权限、文件设备号和 inode。API 就绪后还需等待 K3s 进入 `/k3s` 控制组，再比对该进程的 `/proc/<pid>/exe` 和内存卷文件的设备号与 inode。[工作站 K3s 程序启动脚本](../../config/kubernetes/k3d/k3d-entrypoint-server-code.sh)
+从项目复制下表中的两个可执行脚本到 data2 的 `site/conf/`，重建时按同名只读挂载到节点的 `/bin/`。现场原容器在自身 `/bin/` 安装，data2 另存重建来源。校验项目文件、data2 副本与容器内文件的 SHA-256，再检查 k3d 入口先完成 cgroup v2 委派。
+
+| 启动脚本 | SHA-256 | 验证 |
+| --- | --- | --- |
+| [k3d-entrypoint-workload-io.sh](../../config/kubernetes/k3d/k3d-entrypoint-workload-io.sh) | `82fb6d34b7c16f5d65acb40ec3df509aab0a3540f4db78a247d603386e38d3b7` | `check` 读回已有磁盘限额及两个服务组的交换限额。 |
+| [k3d-entrypoint-server-code.sh](../../config/kubernetes/k3d/k3d-entrypoint-server-code.sh) | `6c4b2e24ac82e5025456040c8990e46d2dc78375f4f65796dac0f8baf93843bb` | 首次启动逐字节比对镜像中的 K3s 程序，再以只读方式绑定到 `/bin/k3s`。`self-test` 在临时目录完成相同步骤并执行版本命令，`check` 核对正式挂载、权限及 inode。 |
+
+本机程序 SHA-256 为 `83aaf1cd78a0dd78ed398dc7007c73a7e6eabb5184af90224a8cf8c34dbc9a81`。API 就绪后等待服务进程进入 `/k3s`，比对其 `/proc/<pid>/exe` 与 `/run/sim-platform-k3s-code/k3s` 的设备号和 inode，并确认进程打开的 etcd 后端库与 WAL 位于 data1。[原节点冷迁与真实负载验收](../guides/release-images.md#r44-预留与原节点-etcd-冷迁)
+
+原节点的 Linux `7.0.0-44-generic` 已实测首次挂载与只读重挂载。BusyBox sh 在自检的两个临时挂载均已建立后分别收到 HUP、INT 和 TERM，退出码分别为 129、130、143。宿主 dash 在相同内核和节点挂载环境中收到 INT 后也以 130 退出。四次均核对临时卷已卸载、临时目录已移除，原 K3s 进程的程序设备号和 inode 一致。
+
+若需撤回这两项启动设置，在维护窗口按以下顺序操作。
+
+1. 记录原节点和容器身份、两级接单开关、磁盘限额、`/init`、`/k3s` 和 `/kubepods` 的交换限额。排空正式及辅助站点的任务、上传和预留，取得新的 data2 原生 etcd 快照后正常停止原容器。停止后本次启动建立的程序绑定和内存卷随挂载命名空间释放。
+2. 在 data2 重建来源和原容器启动入口同时撤下 server-code 钩子。原容器停止时可用 `docker cp` 将仅执行 `exit 0` 的可执行脚本置于该位置，启动后移除。若需同时撤销交换保护，使用 `git show a03ebf72:config/kubernetes/k3d/k3d-entrypoint-workload-io.sh` 取出仍保留原 I/O 限额的版本，核对 SHA-256 `0ba54bdd969d615d079a1836d78083a624fb62d234cc26a2b854b49cf5d353ea` 后安装。只读绑定部署应先在其节点配置中撤下或替换对应挂载。
+3. 用原身份启动节点，核对 API 就绪、etcd 选主、data1 上实际打开的两个文件和业务卷身份。确认 `/bin/k3s` 来自预期的节点镜像。如已撤销交换保护，核对新建的两个服务组与更改前记录一致，本机原值均为 `max`。若原 cgroup 仍在，由管理员将记录的原值逐组写回 `memory.swap.max` 并读回。核对 Pod 组与磁盘限额、数据库和对象版本、控制器和就绪副本，再恢复原接单开关。
