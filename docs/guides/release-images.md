@@ -137,6 +137,25 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 在隔离恢复环境用只读 Registry 打开 `NEW_STORE`，将恢复节点中原私库名称的 mirror 指向该端点。原模型身份、数据库和已保存计划保持可读。只有完成独立恢复读回、确认所有在线和离线消费者都有替代来源的旧仓库才可退役。同一定时器每周最多为各库实际清理一次无引用层。待发布清单、活跃连接或近一小时的上传会推迟清理。作业只暂停对应写端，完成后重新读回标签和摘要。[Distribution 垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
 
+### 准备独立节点的磁盘和基础镜像
+
+在同一工作站演练恢复时，把演练节点的 kubelet 暂存目录和 containerd 镜像目录放到独立于原站 etcd 的物理盘上。用 `findmnt -T` 和 `lsblk` 核对宿主机上的源目录及父磁盘。节点启动后，在容器内用 `stat -Lc '%d:%i'` 检查 `/var/lib/kubelet` 和 `/var/lib/rancher/k3s/agent/containerd` 是否指向分配给它们的目录。原站的 etcd 数据库和打开的 WAL 位于 data1。本次演练将上述两类批量写入移到了 data2。
+
+r45/r44 的 `node-inputs.json` 登记了 k3d 节点镜像、K3s 基础包、Gateway API 安装器、Helm、GPU 恢复工具和工作 Pod 使用的对象存储 Service。索引中的相对路径以 `release-bootstrap` 为根。在这台工作站上可执行以下只读检查。
+
+```bash
+set -euo pipefail
+cd /mnt/data1/sim-platform-backups/sim-registry-auxiliary-20261202/release-bootstrap
+index=r45-r44/node-inputs.json
+printf '%s  %s\n' becea823dde8c7a2c122b696775cd0360d88495761634ba20e7e672f8843defb "$index" | sha256sum --check --strict
+jq -er '[.ledger, .infrastructure, .chartInstaller, .chartInstallerImage, .releaseInputs[]][] | "\(.sha256)  \(.path)"' "$index" |
+  sha256sum --check --strict
+```
+
+首次启动时，将索引中 `infrastructure` 和 `chartInstallerImage` 对应的两个归档放入恢复节点的 K3s `agent/images/` 目录。前者提供 CoreDNS、pause、local-path provisioner 和 NVIDIA device plugin，后者提供原站使用的 `rancher/klipper-helm`。隔离节点已用该安装器完成 `kube-system/helm-install-gateway-api-crd`，逐一核对了与原站一致的 10 个 Gateway API CRD。将正式 Registry 域名登记到恢复网络的 DNS 或节点启动配置中，重启节点后复核域名、TLS 证书和按摘要拉取。
+
+若恢复过程中 Pod 被重新创建，通过控制器、PVC/PV UID、底层目录和实际镜像摘要确认数据仍属原卷。本次重启后重新核实了 2 个 PostgreSQL 卷和 3 个对象存储卷，核对了冻结时的 5,668 条对象版本记录，按版本号实际下载了其中 10 个对象，并从两份数据库重新核对了成员关系和迁移记录。
+
 ### 在空 k3d 节点恢复 GPU 运行时
 
 工作站的 GPU 恢复包与业务镜像分别保存在 data1。包中的 ELF 加载器、glibc、NVIDIA 工具、驱动库和 CDI 规格都有独立 SHA-256。先分配已登记的物理设备，并读取目标 Docker 容器的完整 ID 和 Kubernetes Node UID。运行下列命令恢复用户态文件。恢复原登记的 NVIDIA device plugin DaemonSet 后，用同一命令加上 `--plugin-image "$PLUGIN_DIGEST_REF"` 核对 kubelet 注册的设备 UUID、实测显存和独占设备数量，并补全模型调度所需的节点标签。[k3d GPU 恢复工具](../../scripts/dev/restore_k3d_gpu_runtime.py)
