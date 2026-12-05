@@ -107,6 +107,12 @@ data2 上被绑定遮盖的原运行时目录已保留，正式站继续使用�
 
 12 月 6 日 03:52 在同一原节点验证并安装了新的启动检查，逐一核对 data1 上的后端库和 5 段 WAL。原节点仍为 21:12 启动的同一进程，API 就绪，etcd 有 leader。data2 重建目录与节点内安装件 SHA-256 均为 `5b379a9a5beaf013aeb3a30dc76bdf2371df45189f662f2cea0d9dfb60489326`。对应回执为 `site-reviewed-recovery-tools-installed.json`。
 
+05:50:44 至 05:50:55，辅助站在隔离节点运行回退模型时，原站每两秒一次的 API 就绪探测出现 3 次失败。data1 的四秒采样窗口内平均刷盘耗时最高 247.47 毫秒。随后原 API 恢复，原节点启动时间和 etcd 成员均一致，内核未记录新的磁盘错误。05:53:46 将隔离节点工作 Pod 在 data1 上的读取上限从 64 MiB/s、1,000 IOPS 调到 32 MiB/s、500 IOPS。原站控制组和 data2 的限制逐项核对一致。现场回执为 `cold-r44-auxiliary-original-io-window.json` 和 `cold-r44-auxiliary-data1-read-budget.json`。
+
+06:03:48 起，原 API 连续 7 次就绪探测失败。此时第二个隔离辅助站正在读取同盘模型输入，实测读速最高 32.09 MiB/s。data1 连续三个四秒窗口没有读写或刷盘完成记录，随后一个窗口完成的 24 次刷盘平均耗时 714 毫秒。06:03:58 控制器失租，06:04:04 原节点容器重启。四块盘的 SATA 协商速率均为 6.0 Gbps，未新增 CRC 错误、坏扇区、SCSI 超时或内核块设备错误。现有记录能定位 data1 的停顿，不能判定硬件根因。
+
+06:04:30 原站重新选主。原节点 UID 保持一致，K3s 实际打开的 etcd 后端库和 WAL 均位于 data1。两个 PostgreSQL、九个辅助站的权限与接单开关、身份成员映射及主站 10 个既有对象版本均已读回核对。对应回执为 `r45-auxiliary-read-restart-incident.json` 和 `r45-original-auxiliary-restart-data-readback.json`。
+
 重建工作站节点时，宿主内核须支持可执行的 tmpfs、首次挂载及只读重挂载时的 `noswap`，并向节点委派 cgroup v2 的内存和 I/O 控制器。`/init`、`/k3s` 的 `memory.swap.max` 必须可写。先在同一内核和节点镜像上运行程序钩子的 `self-test`，再用 `check` 读回正式挂载和控制组设置。本机 K3s v1.37.2+k3s1 的可执行文件为 242,520,984 字节，应为这段内存卷预留空间。
 
 从项目复制下表中的两个可执行脚本到 data2 的 `site/conf/`，重建时按同名只读挂载到节点的 `/bin/`。现场原容器在自身 `/bin/` 安装，data2 另存重建来源。校验项目文件、data2 副本与容器内文件的 SHA-256，再检查 k3d 入口先完成 cgroup v2 委派。
