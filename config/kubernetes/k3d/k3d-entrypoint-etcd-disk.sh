@@ -8,16 +8,28 @@ db=$state/server/db
 config=$db/.sim-etcd-disk
 member=$disk/etcd/member
 
+fail() {
+    printf 'K3s etcd disk check: %s\n' "$*" >&2
+    exit 1
+}
+
 # Use the same mount, UUID, filesystem-root and writable checks as containerd.
-"$(dirname "$0")/k3d-entrypoint-runtime-disk.sh" "$config" "$disk" "$state"
-read -r expected_uuid _ < "$config"
-test "$(cat "$disk/.sim-workstation-etcd-disk")" = "$expected_uuid"
-test "$(readlink "$db/etcd")" = "../../control-plane-ssd/etcd"
-test -d "$disk/etcd"
-test ! -L "$disk/etcd"
-test -s "$member/snap/db"
-set -- "$member/wal/"*.wal
-test -s "$1"
-disk_device=$(stat -c %d "$disk")
-test "$(stat -c %d "$member/snap/db")" = "$disk_device"
-test "$(stat -c %d "$1")" = "$disk_device"
+script=$(readlink -f "$0") || fail "cannot resolve $0"
+[ -r "$config" ] || fail "missing disk configuration $config"
+"$(dirname "$script")/k3d-entrypoint-runtime-disk.sh" "$config" "$disk" "$state" ||
+    fail "mount, UUID or access differs from $config for $disk"
+read -r expected_uuid _ < "$config" || fail "cannot read $config"
+[ "$(cat "$disk/.sim-workstation-etcd-disk")" = "$expected_uuid" ] ||
+    fail "wrong or missing UUID marker on $disk"
+[ "$(readlink "$db/etcd")" = "../../control-plane-ssd/etcd" ] ||
+    fail "unexpected member link at $db/etcd"
+
+for directory in "$disk/etcd" "$member" "$member/snap" "$member/wal"; do
+    [ -d "$directory" ] && [ ! -L "$directory" ] || fail "expected a member directory at $directory"
+done
+disk_device=$(stat -Lc %d "$disk") || fail "cannot read device for $disk"
+for file in "$member/snap/db" "$member/wal/"*.wal; do
+    [ -f "$file" ] && [ ! -L "$file" ] && [ -s "$file" ] ||
+        fail "expected a nonempty regular member file at $file"
+    [ "$(stat -Lc %d "$file")" = "$disk_device" ] || fail "$file resides outside the enrolled disk"
+done

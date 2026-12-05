@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -54,6 +55,8 @@ def test_only_complete_member_on_the_verified_mount_starts(guarded_server, fault
         (disk / "etcd/member/wal/1.wal").unlink()
     result = subprocess.run([hook, state], capture_output=True)
     assert (result.returncode == 0) == (fault == "healthy"), result.stderr
+    if fault != "healthy":
+        assert b"K3s etcd disk check:" in result.stderr
 
 
 def test_unmounted_member_on_state_disk_cannot_start(guarded_server):
@@ -63,3 +66,45 @@ def test_unmounted_member_on_state_disk_cannot_start(guarded_server):
     shutil.copy2(source, hook.parent / mount_check)
     result = subprocess.run([hook, state], capture_output=True)
     assert result.returncode != 0
+
+
+@pytest.mark.parametrize("relative", ["snap/db", "wal/2.wal", "snap"])
+def test_member_rejects_redirected_files_and_directories(guarded_server, relative):
+    hook, state = guarded_server
+    path = state / "control-plane-ssd/etcd/member" / relative
+    original = state / "moved"
+    if path.exists():
+        path.rename(original)
+    else:
+        original.write_bytes(b"second segment")
+    path.symlink_to(original)
+    result = subprocess.run([hook, state], capture_output=True, text=True)
+    assert result.returncode != 0 and str(path) in result.stderr
+
+
+@pytest.mark.parametrize("relative", ["snap/db", "wal/2.wal"])
+def test_every_file_must_resolve_to_the_enrolled_device(guarded_server, relative, tmp_path):
+    hook, state = guarded_server
+    member = state / "control-plane-ssd/etcd/member"
+    (member / "wal/2.wal").write_bytes(b"second segment")
+    stat = tmp_path / "stat"
+    stat.write_text(
+        '#!/bin/sh\nset -eu\n'
+        'if [ "$1" = "-Lc" ] && [ "$3" = "$FOREIGN_FILE" ]; then echo 0; '
+        'else exec "$REAL_STAT" "$@"; fi\n'
+    )
+    stat.chmod(0o755)
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}",
+               REAL_STAT=shutil.which("stat"), FOREIGN_FILE=str(member / relative))
+    result = subprocess.run([hook, state], env=env, capture_output=True, text=True)
+    assert result.returncode != 0 and "resides outside" in result.stderr
+
+
+def test_etcd_only_install_has_one_startup_hook(guarded_server, tmp_path):
+    hook, state = guarded_server
+    entrypoints = tmp_path / "entrypoint"
+    entrypoints.mkdir()
+    enabled = entrypoints / hook.name
+    enabled.symlink_to(hook)
+    assert list(entrypoints.glob("k3d-entrypoint-*.sh")) == [enabled]
+    subprocess.run([enabled, state], check=True)

@@ -561,11 +561,11 @@ API 与主备编排器分别在集群内的 `/metrics` 提供 Prometheus 文本�
 
 工作站的 K3s 状态目录、业务 PostgreSQL、身份 PostgreSQL 和对象持久卷在 data2。etcd 的活动成员位于 `/mnt/data1/sim-platform-etcd-workstation`，宿主将该目录绑定到 K3s 状态目录下的 `control-plane-ssd`。内层 `agent/containerd` 和隔离输入分别绑定到第三块数据盘的专用目录，镜像下载、解包及容器可写层使用该盘。[原节点挂载和启动回执](../validation/single-node-k3s-etcd-20261129.md#12-月-5-日工作站启动设置)
 
-重建这个已迁移的成员时，在首次启动前将 etcd 启动检查和它调用的磁盘检查按原名安装到节点的 `/bin/`，赋予执行权限。恢复 data2 的 `server/db/.sim-etcd-disk`、`server/db/etcd` 相对链接，以及 `/mnt/data1/sim-platform-etcd-workstation/.sim-workstation-etcd-disk` 标记。配置中的三个字段依次为 etcd 盘 UUID、绑定目录在该文件系统内的路径、K3s 状态盘 UUID。本机为 `1928cad7-e993-4487-b912-8b32d57d9c2e /sim-platform-etcd-workstation 42b5bfdf-5926-4d84-a7a8-6472fa713df9`。[etcd 启动检查](../../config/kubernetes/k3d/k3d-entrypoint-etcd-disk.sh) · [磁盘检查](../../config/kubernetes/k3d/k3d-entrypoint-runtime-disk.sh)
+重建这个已迁移的成员时，在首次启动前将下列两个可执行脚本按原名放入节点的 `/usr/local/libexec/sim-k3d/`，再将 `/bin/k3d-entrypoint-etcd-disk.sh` 链接到其中的同名脚本。这样只为 etcd 分盘的节点也能复用磁盘检查。恢复 data2 的 `server/db/.sim-etcd-disk`、`server/db/etcd` 相对链接，以及 `/mnt/data1/sim-platform-etcd-workstation/.sim-workstation-etcd-disk` 标记。配置中的三个字段依次为 etcd 盘 UUID、绑定目录在该文件系统内的路径、K3s 状态盘 UUID。本机为 `1928cad7-e993-4487-b912-8b32d57d9c2e /sim-platform-etcd-workstation 42b5bfdf-5926-4d84-a7a8-6472fa713df9`。[etcd 启动检查](../../config/kubernetes/k3d/k3d-entrypoint-etcd-disk.sh) · [磁盘检查](../../config/kubernetes/k3d/k3d-entrypoint-runtime-disk.sh)
 
-入口在启动 K3s 前核对两个 UUID、挂载子目录、读写属性和盘上标记，再核对成员链接、后端库及 WAL。挂载缺失、选错盘或成员文件缺失都会使入口退出。启动成功后，再从 K3s 进程打开的文件描述符检查 `member/snap/db` 和活动 WAL 的设备号与 data1 一致。
+入口在启动 K3s 前核对两个 UUID、挂载子目录、读写属性和盘上标记，再核对成员入口链接、各级成员目录、后端库及每一段 WAL。后端库和 WAL 必须是位于已登记设备上的非空普通文件。挂载缺失、选错盘或成员文件缺失都会使入口退出。启动成功后，再从 K3s 进程打开的文件描述符检查 `member/snap/db` 和活动 WAL 的设备号与 data1 一致。
 
-在使用此布局的 k3d 服务节点上，将[启动检查脚本](../../config/kubernetes/k3d/k3d-entrypoint-runtime-disk.sh)安装为可执行的 `/bin/k3d-entrypoint-runtime-disk.sh`。节点内由 root 管理的 `/etc/sim-platform-runtime-disk` 只有一行，依次填写运行时盘 UUID、该盘上的挂载子目录（如 `/sim-platform-k3s-runtime/containerd`）和状态盘 UUID，以空格分隔。原节点的入口逐个运行 `/bin/k3d-entrypoint-*.sh`。挂载检查失败时入口退出，K3s 保持停止。重建节点时，在首次启动前安装或只读挂载同一脚本与配置，并核实宿主上的运行时和隔离输入两项绑定。
+为 containerd 另行分盘的节点还要将 `/bin/k3d-entrypoint-runtime-disk.sh` 链接到可执行的[运行时盘检查脚本](../../config/kubernetes/k3d/k3d-entrypoint-runtime-disk.sh)。节点内由 root 管理的 `/etc/sim-platform-runtime-disk` 只有一行，依次填写运行时盘 UUID、该盘上的挂载子目录（如 `/sim-platform-k3s-runtime/containerd`）和状态盘 UUID，以空格分隔。原节点的入口逐个运行 `/bin/k3d-entrypoint-*.sh`。挂载检查失败时入口退出，K3s 保持停止。重建节点时，在首次启动前安装或只读挂载同一脚本与配置，并核实宿主上的运行时和隔离输入两项绑定。
 
 迁移窗口内保留 data2 上的原运行时目录。开放接单前如需回退，停妥节点、撤下新绑定、核对原目录和挂载保护，再启动并读回业务数据。接单后如需回退，先排空并保全新运行时的写入，再核对回退点。见[工作站控制面维护回执](../validation/single-node-k3s-etcd-20261129.md)。
 
