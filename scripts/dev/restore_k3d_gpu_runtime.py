@@ -93,6 +93,33 @@ fi
 """
 
 
+def node_path_exists(output, path):
+    probe = 'if test -e "$1"; then printf present; else printf absent; fi'
+    result = output("sh", "-ec", probe, "inspect", path)
+    if result not in {"present", "absent"}:
+        raise RuntimeError("Could not inspect target path " + path)
+    return result == "present"
+
+
+def installed_file(output, path, row):
+    probe = """
+p=$1
+if [ ! -e "$p" ] && [ ! -L "$p" ]; then printf absent; exit 0; fi
+if [ -L "$p" ] || [ ! -f "$p" ] || [ "$(readlink -f "${p%/*}")" != "${p%/*}" ]; then
+    printf invalid
+    exit 0
+fi
+got=$(sha256sum "$p")
+printf '%s %s' "${got%% *}" "$(stat -c %a "$p")"
+"""
+    result = output("sh", "-ec", probe, "inspect", path)
+    if result == "absent":
+        return False
+    if result != f"{row['sha256']} {row['mode'].lstrip('0')}":
+        raise ValueError("GPU file type, content or mode differs from the bundle at " + path)
+    return True
+
+
 def measured_labels(node, devices, registered):
     """Derive GFD-compatible labels from a homogeneous, unpartitioned physical allocation."""
     cards = list(csv.reader(devices.splitlines(), skipinitialspace=True))
@@ -158,7 +185,9 @@ def ready_plugin_pod(output, kube, ds, name, image):
         raise ValueError("The ready device plugin Pod differs from its current controller revision")
     status_image = running["imageID"].removeprefix("docker-pullable://").removeprefix("containerd://")
     actual = json.loads(output("crictl", "inspecti", image))["status"]
-    if image not in actual["repoDigests"] or status_image not in {image, image.split("@")[1], actual["id"]}:
+    manifest = image.rsplit("@", 1)[1]
+    verified_manifest = any(ref.endswith("@" + manifest) for ref in actual["repoDigests"])
+    if not verified_manifest or not (status_image.endswith("@" + manifest) or status_image in {manifest, actual["id"]}):
         raise ValueError("The ready device plugin Pod uses a different image")
     return {"podUID": pod["metadata"]["uid"], "controllerRevision": revision, "imageID": running["imageID"]}
 
@@ -255,18 +284,6 @@ def restore(index, checksum, container, node_uid, *, rate_mib, plugin_image=None
     def output(*args):
         return subprocess.check_output([*remote, *args], text=True, timeout=120)
 
-    def exists(path):
-        probe = 'if [ -e "$1" ] || [ -L "$1" ]; then printf present; else printf absent; fi'
-        result = output("sh", "-ec", probe, "inspect", path)
-        if result not in {"present", "absent"}:
-            raise RuntimeError("Could not inspect target file " + path)
-        return result == "present"
-
-    def check_file(path, row):
-        if (output("sha256sum", path).split()[0] != row["sha256"] or
-                output("stat", "-Lc", "%a", path).strip() != row["mode"].lstrip("0")):
-            raise ValueError("GPU file content or mode differs from the bundle at " + path)
-
     nodes = json.loads(output("kubectl", "--kubeconfig", "/etc/rancher/k3s/k3s.yaml", "get", "nodes", "-o", "json"))["items"]
     if [(n["metadata"]["name"], n["metadata"]["uid"]) for n in nodes] != [(actual[2], node_uid)]:
         raise ValueError("Kubernetes target identity mismatch")
@@ -278,26 +295,22 @@ def restore(index, checksum, container, node_uid, *, rate_mib, plugin_image=None
     for device in data["devices"]:
         subprocess.run([*remote, "test", "-c", device], check=True, timeout=20)
     for source in set(data["mounts"]) - data["files"].keys():
-        if not exists(source):
+        if not node_path_exists(output, source):
             raise ValueError("The node GPU allocation is missing " + source)
-    missing = []
-    for path, row in data["files"].items():
-        if exists(path):
-            check_file(path, row)
-        else:
-            missing.append(path)
+    missing = [path for path, row in data["files"].items() if not installed_file(output, path, row)]
 
     def install(path):
         row = data["files"][path]
         blob = index.parent / "blobs" / row["sha256"]
         command = ["docker", "exec", "-i", container, "sh", "-ec", INSTALL, "restore", path, row["sha256"], row["mode"]]
         transfer(command, blob, path, rate_mib)
-        check_file(path, row)
+        if not installed_file(output, path, row):
+            raise RuntimeError("Installed GPU file disappeared at " + path)
 
     for path in missing:
         if path != CDI:
             install(path)
-    if missing or not exists("/etc/ld.so.cache"):
+    if missing or not node_path_exists(output, "/etc/ld.so.cache"):
         output("/sbin/ldconfig", "-X", *data["libDirs"])
     if set(output(*query).splitlines()) != enrolled:
         raise ValueError("The GPUs visible in the node differ from its enrollment")

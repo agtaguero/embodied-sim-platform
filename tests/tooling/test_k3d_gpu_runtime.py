@@ -68,6 +68,30 @@ def test_repeated_file_install_preserves_existing_content(tmp_path):
     assert target.stat().st_mode & 0o777 == 0o600
 
 
+def test_allocation_mounts_must_resolve_and_bundle_files_must_be_regular(tmp_path):
+    def output(*args):
+        return subprocess.check_output(args, text=True)
+
+    target = tmp_path / "driver"
+    link = tmp_path / "driver-link"
+    row = {"sha256": hashlib.sha256(b"driver").hexdigest(), "mode": "0644"}
+    assert not gpu.installed_file(output, str(target), row)
+    link.symlink_to(target)
+    assert not gpu.node_path_exists(output, str(link))
+    with pytest.raises(ValueError, match="GPU file type"):
+        gpu.installed_file(output, str(link), row)
+    target.write_bytes(b"driver")
+    target.chmod(0o644)
+    assert gpu.node_path_exists(output, str(link))
+    assert gpu.installed_file(output, str(target), row)
+    with pytest.raises(ValueError, match="GPU file type"):
+        gpu.installed_file(output, str(link), row)
+    folder_link = tmp_path / "alias"
+    folder_link.symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(ValueError, match="GPU file type"):
+        gpu.installed_file(output, str(folder_link / target.name), row)
+
+
 def test_node_capacity_requires_physical_uuid_memory_and_exclusive_pool_to_agree():
     labels = {"nvidia.com/gpu.product": "NVIDIA-Test", "execution.sim-platform.io/gpu-sharing": "exclusive"}
     pool = {"nvidia.com/gpu": "2"}
@@ -129,6 +153,8 @@ def test_plugin_readback_requires_current_revision_and_image_on_the_enrolled_nod
     pod = {"metadata": {"uid": "pod-uid", "ownerReferences": [owner], "labels": labels},
            "spec": {"runtimeClassName": "nvidia", "nodeName": node, "containers": [dict(container)]},
            "status": {"containerStatuses": [running]}}
+    repo_digests = ["docker.io/" + image]
+    config_id = "sha256:" + "2" * 64
 
     def output(*args):
         if "controllerrevisions.apps" in args:
@@ -136,9 +162,20 @@ def test_plugin_readback_requires_current_revision_and_image_on_the_enrolled_nod
         if "pods" in args:
             return json.dumps({"items": [pod]})
         assert args == ("crictl", "inspecti", image)
-        return json.dumps({"status": {"repoDigests": [image], "id": "sha256:" + "2" * 64}})
+        return json.dumps({"status": {"repoDigests": repo_digests, "id": config_id}})
 
     assert gpu.ready_plugin_pod(output, [], ds, node, image)["podUID"] == "pod-uid"
+    manifest = image.split("@")[1]
+    alias = "mirror.example/plugin@" + manifest
+    repo_digests.append(alias)
+    for reported in ("docker-pullable://" + alias, "docker.io/" + image, manifest, "containerd://" + config_id):
+        running["imageID"] = reported
+        assert gpu.ready_plugin_pod(output, [], ds, node, image)["imageID"] == reported
+    repo_digests[:] = ["docker.io/example/plugin@sha256:" + "4" * 64]
+    with pytest.raises(ValueError, match="different image"):
+        gpu.ready_plugin_pod(output, [], ds, node, image)
+    repo_digests[:] = [image]
+    running["imageID"] = image
     labels["controller-revision-hash"] = "previous"
     with pytest.raises(ValueError, match="controller revision"):
         gpu.ready_plugin_pod(output, [], ds, node, image)
