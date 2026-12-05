@@ -41,11 +41,22 @@ budget() {
 }
 
 grep -qw io "$groups/cgroup.subtree_control"
+grep -qw memory "$groups/cgroup.subtree_control"
 state_device=$(device_for_mount /var/lib/rancher/k3s)
 scratch_device=$(device_for_mount /var/lib/kubelet)
 if [ "$mode" = apply ]; then
-    mkdir -p "$groups/kubepods"
+    mkdir -p "$groups/kubepods" "$groups/k3s"
 fi
+
+# The server starts in init before it enters k3s. Protect allocations from both
+# stages so a system-disk swap-in cannot stall control-plane lease renewal.
+for service in init k3s; do
+    swap_limit=$groups/$service/memory.swap.max
+    if [ "$mode" = apply ]; then
+        printf '0\n' > "$swap_limit"
+    fi
+    [ "$(cat "$swap_limit")" = 0 ]
+done
 
 # These are workstation deployment limits. A future node can supply its own hook.
 # Limits cover all descendants, including init containers and future Pods.

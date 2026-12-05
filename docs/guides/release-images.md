@@ -179,6 +179,10 @@ data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺�
 
 14:11:01 控制器第四次失租。在此前一分钟，原 K3s 的内核栈采样记录到 397 次等待换入页面，同一秒最多 30 个线程。宿主交换文件位于系统盘 `/dev/sdd2`。对该盘公开二进制文件的一次 4 KiB 直接读取耗时 16.748 秒。该次失租前，data1 演练目录独立同步写的观测仍正常。14:12:07 原节点重新启动后，从实际打开的文件再次核对 etcd 后端和 WAL 均在 data1。逐项证据见 `data1-root-latency-original-stability.json` 和 `data1-original-post-move-identity-after-fourth-return.json`。
 
+14:15 在原节点的启动组和 K3s 服务组禁用交换。随后 38 分钟内，辅助站 `sim-local-k3s-1125` 成功完成了原登记模型的真实推理，验收结果封存且 Pod 已回收。同时系统盘的一次 4 KiB 直接读仍耗时 15.447 秒。236 次 API 就绪请求全部成功，其中 233 次同时取得完整的控制器、内核和 etcd 样本。未出现新的失租或线程换页等待。首个连续观测窗口记录了 6,666 次 WAL 同步和 4,744 次后端提交，两者的 P99 均在 32 毫秒桶内。
+
+14:53 排空主站和 9 个启用的辅助站，取得 data2 新快照，随后受控重启同一容器。新 K3s 进程从启动钩子取得两个交换限额，打开的数据库和 WAL 均在 data1。原节点 UID、36 个控制器及原有的 38 个就绪副本、业务与身份数据库、10 个指定版本的对象均核对通过。14:55:51 各站恢复原有接单设置。回执为 `data1-control-swap-load-proof.json` 和 `data1-control-swap-startup-window.json`。[工作站启动设置](../validation/single-node-k3s-etcd-20261129.md#12-月-5-日工作站启动设置)
+
 辅助站点 `sim-local-k3s-1125` 的磁盘心跳曾停在 12 月 3 日，原有的 120 秒有效期届满后，模型验收的输入请求收到 HTTP 503。已为该站恢复用户定时器 `sim-platform-workbench-local-k3s-1125-disk.timer`。它每 30 秒核对 data2 的挂载 UUID、可写对象目录和可用空间，并使用原站的专用监测账号上报。两次连续心跳均使原库准入开放，原有 100 GiB 停单、200 GiB 告警水位继续生效。现场回执为 `r44-local1125-storage-heartbeat-restored.json`。
 
 `sim-local-k3s-1125` 和 `sim-resource-catalog` 的原库都登记了 data2。异盘恢复演练先依原记录核对数据库、角色和水位，再将隔离副本的监测目标登记为实际承载对象卷的 data1。正式 PostgreSQL 镜像在断网临时实例中执行了 26 项业务库迁移。以专用监测角色依次上报 data1 实测可用空间、缺失观测和恢复后的实测空间，数据库三次读回依次为开放、关闭、开放。临时实例已回收。回执为 `data1-auxiliary-disk-admission-native-test.json`。
