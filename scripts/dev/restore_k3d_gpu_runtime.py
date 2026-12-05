@@ -5,8 +5,10 @@ import csv
 import hashlib
 import json
 import math
+import os
 from pathlib import Path, PurePosixPath
 import re
+import select
 import subprocess
 import time
 from uuid import UUID
@@ -86,6 +88,7 @@ if ! ln "$t" "$p"; then
     test -f "$p" && test ! -L "$p"
     got=$(sha256sum "$p")
     test "${got%% *}" = "$2"
+    test "$(stat -Lc %a "$p")" = "${3#0}"
 fi
 """
 
@@ -118,16 +121,60 @@ def measured_labels(node, devices, registered):
     return result
 
 
+def runtime_handler_ready(output):
+    config = json.loads(output("crictl", "info"))["config"]["containerd"]["runtimes"]
+    handler = config.get("nvidia", {})
+    return (handler.get("runtimeType") == "io.containerd.runc.v2" and
+            (handler.get("options") or {}).get("BinaryName") == "/usr/bin/nvidia-container-runtime")
+
+
+def ready_plugin_pod(output, kube, ds, name, image):
+    meta, status = ds["metadata"], ds["status"]
+    if (status.get("observedGeneration") != meta["generation"] or
+            any(status.get(field) != 1 for field in ("desiredNumberScheduled", "updatedNumberScheduled", "numberReady"))):
+        raise ValueError("The enrolled device plugin has not completed its rollout")
+    local = [*kube, "-n", "kube-system"]
+
+    def owned(item):
+        return (not item["metadata"].get("deletionTimestamp") and any(
+            ref.get("controller") and ref["uid"] == meta["uid"] for ref in item["metadata"].get("ownerReferences", [])
+        ))
+
+    revisions = json.loads(output(*local, "get", "controllerrevisions.apps", "-o", "json"))["items"]
+    latest = max(filter(owned, revisions), key=lambda item: item["revision"], default=None)
+    pods = json.loads(output(*local, "get", "pods", "--field-selector", "spec.nodeName=" + name, "-o", "json"))["items"]
+    active = [pod for pod in pods if owned(pod)]
+    if latest is None or len(active) != 1:
+        raise ValueError("Expected one active device plugin Pod owned by the enrolled DaemonSet")
+    pod, = active
+    revision = latest["metadata"]["labels"]["controller-revision-hash"]
+    container, = pod["spec"]["containers"]
+    running, = pod["status"]["containerStatuses"]
+    template, = ds["spec"]["template"]["spec"]["containers"]
+    if (pod["metadata"]["labels"].get("controller-revision-hash") != revision or
+            pod["spec"]["nodeName"] != name or pod["spec"].get("runtimeClassName") != "nvidia" or
+            any(container.get(key) != template.get(key) for key in ("name", "image", "command", "args", "env", "envFrom")) or
+            running["name"] != template["name"] or not running.get("ready") or "running" not in running["state"]):
+        raise ValueError("The ready device plugin Pod differs from its current controller revision")
+    status_image = running["imageID"].removeprefix("docker-pullable://").removeprefix("containerd://")
+    actual = json.loads(output("crictl", "inspecti", image))["status"]
+    if image not in actual["repoDigests"] or status_image not in {image, image.split("@")[1], actual["id"]}:
+        raise ValueError("The ready device plugin Pod uses a different image")
+    return {"podUID": pod["metadata"]["uid"], "controllerRevision": revision, "imageID": running["imageID"]}
+
+
 def enroll_inventory(output, name, uid, plugin_image, enrolled):
     if not re.fullmatch(r"[^\s@]+@sha256:[a-f0-9]{64}", plugin_image):
         raise ValueError("Supply the enrolled device plugin image digest")
     kube = ["kubectl", "--kubeconfig", "/etc/rancher/k3s/k3s.yaml"]
     ds = json.loads(output(*kube, "-n", "kube-system", "get", "ds", "nvidia-device-plugin-daemonset", "-o", "json"))
+    if json.loads(output(*kube, "get", "runtimeclass", "nvidia", "-o", "json"))["handler"] != "nvidia":
+        raise ValueError("RuntimeClass nvidia does not select the NVIDIA handler")
     pod = ds["spec"]["template"]["spec"]
     container, = pod["containers"]
     env = {row["name"]: row.get("value") for row in container.get("env", [])}
     # Config files, command overrides and sharing/MIG options require their own validation.
-    if (ds["status"].get("numberReady") != 1 or pod.get("runtimeClassName") != "nvidia"
+    if (pod.get("runtimeClassName") != "nvidia"
             or container["image"] != plugin_image or container.get("args") or container.get("command")
             or container.get("envFrom") or env.get("DEVICE_ID_STRATEGY") != "uuid"
             or env.get("DEVICE_LIST_STRATEGY") != "cdi-cri" or any(v is None for v in env.values())
@@ -136,6 +183,7 @@ def enroll_inventory(output, name, uid, plugin_image, enrolled):
             or {v["mountPath"] for v in container.get("volumeMounts", [])} != {
                 "/var/lib/kubelet/device-plugins", "/var/run/cdi"}):
         raise ValueError("Expected the enrolled whole-device CDI plugin configuration")
+    running = ready_plugin_pod(output, kube, ds, name, plugin_image)
     raw = json.loads(output("cat", "/var/lib/kubelet/device-plugins/kubelet_internal_checkpoint"))
     checkpoint = raw.get("Data", raw.get("data"))
     if isinstance(checkpoint, str):
@@ -159,7 +207,38 @@ def enroll_inventory(output, name, uid, plugin_image, enrolled):
     actual = json.loads(output(*kube, "get", "node", name, "-o", "json"))
     if actual["metadata"]["uid"] != uid or any(actual["metadata"]["labels"].get(k) != v for k, v in verified.items()):
         raise ValueError("GPU capacity labels failed readback")
-    return {"labels": verified, "added": list(missing), "plugin": plugin_image}
+    return {"labels": verified, "added": list(missing), "plugin": plugin_image, **running}
+
+
+def transfer(command, blob, path, rate_mib, *, idle_timeout=120):
+    with blob.open("rb") as source, subprocess.Popen(command, stdin=subprocess.PIPE, bufsize=0) as proc:
+        try:
+            fd = proc.stdin.fileno()
+            os.set_blocking(fd, False)
+            begin = time.monotonic()
+            copied = 0
+            for block in iter(lambda: source.read(512 * 1024), b""):
+                remaining = memoryview(block)
+                while remaining:
+                    if not select.select([], [fd], [], idle_timeout)[1]:
+                        raise TimeoutError("GPU file transfer stalled at " + path)
+                    written = os.write(fd, remaining)
+                    remaining = remaining[written:]
+                copied += len(block)
+                delay = copied / (rate_mib * 1024**2) - (time.monotonic() - begin)
+                if delay > 0:
+                    time.sleep(delay)
+            proc.stdin.close()
+            if proc.wait(timeout=idle_timeout):
+                raise RuntimeError("Node failed to install GPU file " + path)
+        except BrokenPipeError as exc:
+            raise RuntimeError("Node stopped accepting GPU file " + path) from exc
+        except subprocess.TimeoutExpired as exc:
+            raise TimeoutError("Node did not finish installing GPU file " + path) from exc
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
 
 
 def restore(index, checksum, container, node_uid, *, rate_mib, plugin_image=None):
@@ -177,10 +256,16 @@ def restore(index, checksum, container, node_uid, *, rate_mib, plugin_image=None
         return subprocess.check_output([*remote, *args], text=True, timeout=120)
 
     def exists(path):
-        code = subprocess.run([*remote, "test", "-e", path], timeout=20).returncode
-        if code not in (0, 1):
+        probe = 'if [ -e "$1" ] || [ -L "$1" ]; then printf present; else printf absent; fi'
+        result = output("sh", "-ec", probe, "inspect", path)
+        if result not in {"present", "absent"}:
             raise RuntimeError("Could not inspect target file " + path)
-        return code == 0
+        return result == "present"
+
+    def check_file(path, row):
+        if (output("sha256sum", path).split()[0] != row["sha256"] or
+                output("stat", "-Lc", "%a", path).strip() != row["mode"].lstrip("0")):
+            raise ValueError("GPU file content or mode differs from the bundle at " + path)
 
     nodes = json.loads(output("kubectl", "--kubeconfig", "/etc/rancher/k3s/k3s.yaml", "get", "nodes", "-o", "json"))["items"]
     if [(n["metadata"]["name"], n["metadata"]["uid"]) for n in nodes] != [(actual[2], node_uid)]:
@@ -198,8 +283,7 @@ def restore(index, checksum, container, node_uid, *, rate_mib, plugin_image=None
     missing = []
     for path, row in data["files"].items():
         if exists(path):
-            if output("sha256sum", path).split()[0] != row["sha256"]:
-                raise ValueError("Existing GPU file differs from the bundle at " + path)
+            check_file(path, row)
         else:
             missing.append(path)
 
@@ -207,20 +291,8 @@ def restore(index, checksum, container, node_uid, *, rate_mib, plugin_image=None
         row = data["files"][path]
         blob = index.parent / "blobs" / row["sha256"]
         command = ["docker", "exec", "-i", container, "sh", "-ec", INSTALL, "restore", path, row["sha256"], row["mode"]]
-        with blob.open("rb") as inp, subprocess.Popen(command, stdin=subprocess.PIPE) as proc:
-            with proc.stdin as stream:
-                begin = time.monotonic()
-                copied = 0
-                for part in iter(lambda: inp.read(512 * 1024), b""):
-                    stream.write(part)
-                    copied += len(part)
-                    delay = copied / (rate_mib * 1024**2) - (time.monotonic() - begin)
-                    if delay > 0:
-                        time.sleep(delay)
-            if proc.wait(timeout=120):
-                raise RuntimeError("Failed to install enrolled GPU file " + path)
-        if output("sha256sum", path).split()[0] != row["sha256"]:
-            raise ValueError("Installed GPU file checksum mismatch for " + path)
+        transfer(command, blob, path, rate_mib)
+        check_file(path, row)
 
     for path in missing:
         if path != CDI:
@@ -237,7 +309,10 @@ def restore(index, checksum, container, node_uid, *, rate_mib, plugin_image=None
         raise ValueError("The enrolled devices are missing from CDI discovery")
     receipt = {"bundle": checksum, "nodeUID": node_uid, "installed": missing, "files": len(data["files"]),
                "devices": len(enrolled), "runtime": output("nvidia-container-runtime", "--version").splitlines()[0]}
+    receipt["runtimeHandlerReady"] = runtime_handler_ready(output)
     if plugin_image:
+        if not receipt["runtimeHandlerReady"]:
+            raise ValueError("Restart the recovering k3d server so containerd discovers its NVIDIA runtime handler")
         receipt["inventory"] = enroll_inventory(output, actual[2], node_uid, plugin_image, enrolled)
     return receipt
 

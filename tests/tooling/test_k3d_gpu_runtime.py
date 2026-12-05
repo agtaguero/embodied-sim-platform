@@ -63,6 +63,9 @@ def test_repeated_file_install_preserves_existing_content(tmp_path):
     assert install(b"changed", b"changed") != 0
     assert target.stat().st_ino == inode and target.read_bytes() == b"driver"
     assert list(target.parent.iterdir()) == [target]
+    target.chmod(0o600)
+    assert install(b"driver", b"driver") != 0
+    assert target.stat().st_mode & 0o777 == 0o600
 
 
 def test_node_capacity_requires_physical_uuid_memory_and_exclusive_pool_to_agree():
@@ -82,3 +85,64 @@ def test_node_capacity_requires_physical_uuid_memory_and_exclusive_pool_to_agree
     labels["nvidia.com/gpu.memory"] = "16384"
     with pytest.raises(ValueError, match="conflict"):
         gpu.measured_labels(node, cards, ["GPU-A", "GPU-B"])
+
+def test_limited_copy_exits_on_a_broken_or_stalled_install(tmp_path):
+    from sys import executable
+
+    source = tmp_path / "driver"
+    source.write_bytes(b"gpu" * 40000)
+    output = tmp_path / "copy"
+    writer = [executable, "-c", "import sys; open(sys.argv[1], 'wb').write(sys.stdin.buffer.read())", str(output)]
+    gpu.transfer(writer, source, "/driver", 100)
+    assert output.read_bytes() == source.read_bytes()
+    with pytest.raises(RuntimeError, match="/driver"):
+        gpu.transfer([executable, "-c", "raise SystemExit(21)"], source, "/driver", 100)
+    with pytest.raises(TimeoutError, match="/driver"):
+        gpu.transfer([executable, "-c", "import time; time.sleep(10)"], source, "/driver", 100, idle_timeout=0.12)
+
+
+def test_runtime_handler_checks_the_active_cri_configuration():
+    runtimes = {}
+
+    def output(*args):
+        assert args == ("crictl", "info")
+        return json.dumps({"config": {"containerd": {"runtimes": runtimes}}})
+
+    assert not gpu.runtime_handler_ready(output)
+    runtimes["nvidia"] = {"runtimeType": "io.containerd.runc.v2", "options": {"BinaryName": "/usr/bin/nvidia-container-runtime"}}
+    assert gpu.runtime_handler_ready(output)
+    runtimes["nvidia"]["options"]["BinaryName"] = "/usr/bin/runc"
+    assert not gpu.runtime_handler_ready(output)
+
+
+def test_plugin_readback_requires_current_revision_and_image_on_the_enrolled_node():
+    image = "example/plugin@sha256:" + "1" * 64
+    node = "recovery"
+    container = {"name": "plugin", "image": image}
+    owner = {"uid": "controller", "controller": True}
+    ds = {"metadata": {"uid": "controller", "generation": 2},
+          "status": {"observedGeneration": 2, "desiredNumberScheduled": 1, "updatedNumberScheduled": 1, "numberReady": 1},
+          "spec": {"template": {"spec": {"containers": [container]}}}}
+    labels = {"controller-revision-hash": "new"}
+    revision = {"revision": 2, "metadata": {"ownerReferences": [owner], "labels": dict(labels)}}
+    running = {"name": "plugin", "ready": True, "state": {"running": {}}, "imageID": image}
+    pod = {"metadata": {"uid": "pod-uid", "ownerReferences": [owner], "labels": labels},
+           "spec": {"runtimeClassName": "nvidia", "nodeName": node, "containers": [dict(container)]},
+           "status": {"containerStatuses": [running]}}
+
+    def output(*args):
+        if "controllerrevisions.apps" in args:
+            return json.dumps({"items": [revision]})
+        if "pods" in args:
+            return json.dumps({"items": [pod]})
+        assert args == ("crictl", "inspecti", image)
+        return json.dumps({"status": {"repoDigests": [image], "id": "sha256:" + "2" * 64}})
+
+    assert gpu.ready_plugin_pod(output, [], ds, node, image)["podUID"] == "pod-uid"
+    labels["controller-revision-hash"] = "previous"
+    with pytest.raises(ValueError, match="controller revision"):
+        gpu.ready_plugin_pod(output, [], ds, node, image)
+    labels["controller-revision-hash"] = "new"
+    running["imageID"] = "example/other@sha256:" + "3" * 64
+    with pytest.raises(ValueError, match="different image"):
+        gpu.ready_plugin_pod(output, [], ds, node, image)
