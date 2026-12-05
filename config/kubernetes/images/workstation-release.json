@@ -97,8 +97,8 @@
       },
       "web": {
         "recipe": "config/kubernetes/images/Dockerfile.release#web",
-        "source": "workstation/eval-warm-web@sha256:b21523a9e3e2839bcadc6096d372c4e375eeb2f5a1cb750b29c6e7c4192c3abf",
-        "tag": "r35"
+        "source": "sim-platform-build/web@sha256:d124de6d89a306c85964d2959e9183cdbf8d29e76e6d700b9eb29ac7ce4bbbb8",
+        "tag": "r45"
       },
       "worker-data": {
         "source": "workstation/prepared-data@sha256:2c91119a5e99f3aa2fbf62b4e59bd9e6d4d0081881259a29929ab7a5061c1a1b",
@@ -119,14 +119,14 @@
         "tag": "r42"
       }
     },
-    "revision": "r44"
+    "revision": "r45"
   },
   "rollback": {
     "images": {
       "bench-libero": {
         "recipe": "config/kubernetes/images/Dockerfile.release#application",
-        "source": "sim-platform-build/bench-libero@sha256:6131c770c11c1e5f9b050011439374775cb23c4f7b3c4a48ada77cd8be3d9c6a",
-        "tag": "r42"
+        "source": "sim-platform-build/bench-libero@sha256:903e6e6cd41e1b478787b2dce9d2fb18856ccbabc9250a3ad9844254dcedca7b",
+        "tag": "r44"
       },
       "bench-maniskill": {
         "source": "workstation/gaps-ms-bench@sha256:effd173b9f7412b4b39a83dbfac93e1fabb803bd4a20a99a7da202d8502eaac3",
@@ -156,12 +156,22 @@
         "tag": "r41"
       },
       "gen-maniskill": {
-        "source": "workstation/prepared-expert@sha256:974ac80d0553cae9640e6196c4446040fea9dd7f61f3e50e614d786cbfebf7e7",
-        "tag": "r33"
+        "recipe": "config/kubernetes/images/Dockerfile.release#application",
+        "source": "sim-platform-build/gen-maniskill@sha256:471f68dccfa2ffed38e24d1dfb60188ce66ff1e6d42e5d068c54b7983109a1f4",
+        "tag": "r44"
       },
       "gen-robocasa-mimicgen": {
         "source": "workstation/prepared-mimic@sha256:0aa3186c41c2948a66d00cebec3c14b2a8ba1d642fe025d24086fbf78d60442a",
         "tag": "r33"
+      },
+      "oauth2-proxy": {
+        "source": "sim-platform-build/oauth2-proxy@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048",
+        "tag": "r44"
+      },
+      "oidc-recovery": {
+        "recipe": "config/kubernetes/images/Dockerfile.platform#control",
+        "source": "sim-platform-build/oidc-recovery@sha256:062cde68b949f71b61bfc835568af58d1f0684263ef84870e5aa7821ba087a76",
+        "tag": "r44"
       },
       "policy-groot": {
         "recipe": "config/kubernetes/images/Dockerfile.release#application",
@@ -178,8 +188,8 @@
       },
       "policy-openpi": {
         "recipe": "config/kubernetes/images/Dockerfile.release#application",
-        "source": "workstation/eval-warm-robotwin-policy@sha256:bf1a3691c9408d76f24fb73dea71fe969c838826bbc332426159c782a7266457",
-        "tag": "r42"
+        "source": "sim-platform-build/policy-openpi@sha256:a634d005e42d6a0cd6d9d1d679f865699e8b5ee88062b38212a58c2374d6785d",
+        "tag": "r44"
       },
       "policy-openpi-robocasa": {
         "recipe": "config/kubernetes/images/Dockerfile.release#application",
@@ -220,12 +230,17 @@
         "source": "workstation/export-registration-data@sha256:1233104423ddc5a2f00c30a4e64ce59b4aa71930554aa58875632bfe802ca424",
         "tag": "r33"
       },
+      "worker-mujoco": {
+        "recipe": "config/kubernetes/images/Dockerfile.native#native",
+        "source": "sim-platform-build/worker-mujoco@sha256:137f5467546cc10599e7d2e1c7f6fc549748bbf98e1b2db4c0131fecc44fb0f8",
+        "tag": "r44"
+      },
       "worker-resource": {
         "recipe": "config/kubernetes/images/Dockerfile.release#application",
         "source": "sim-platform-build/worker-resource@sha256:017a15550de9d410334a2f9e0156f9c060d59d89e84029f84ef4a7b4afd8534a",
         "tag": "r42"
       }
     },
-    "revision": "r43"
+    "revision": "r44"
   }
 }

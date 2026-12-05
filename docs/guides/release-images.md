@@ -139,6 +139,12 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 ## 工作站正式发布与回退
 
+2026-12-05 20:51（北京时间），原节点接受 r45，r44 成为唯一回退版。每版启用 26 个角色，两套清单共用 25 个摘要，只有 Web 不同。r45 使用 `web:r45`，r44 使用 `web:r35`，标签中的数字表示该内容首次发布的修订。两套清单共引用 26 个正式仓库、27 个标签。主站 160 处镜像字段、10 套辅助 Helm 的 64 处字段、42 处独立容器绑定以及 17 项模型资格均已核对。发布后读回了原站 10 个指定 S3 对象版本，并恢复了各站原有的接单设置。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
+
+r44 的主站 15 条和辅助站 3 条业务路由全部完成。逐项记录含原模型 ID、Pod UID、实际镜像和按版本读回的产物。r45 上线后，已在本机 Chrome 用原成员会话打开工作台，页面显示了刚完成的 RoboTwin 运行 `9cacd6c548ce484f`。工作站回执为 `formal-live-r44-routes-accepted.json`、`wave-r45-accepted.json` 和 `original-owner-r45-chrome-dashboard.json`。
+
+20:55 从 Registry 逐标签读回了 39 个正式标签、27 份不同摘要。多出的 12 个历史标签指向两槽仍需的摘要，候选库已有 0 个可拉取标签。旧库及历史别名的退役以隔离节点的两槽冷启动、实际回退和业务读回记录为准。清理前的回执为 `r45-registry-before-final-cleanup.json`。
+
 2026-12-05 16:36（北京时间），r44 在原节点生效，r43 进入唯一回退槽。r44 的 26 个角色覆盖主站 160 处镜像字段、10 套辅助 Helm 的 64 处字段和 42 处独立容器绑定，已登记的运行配置全部指向正式地址。原站 17 项模型资格和 10 个指定 S3 对象版本均已读回，接单开关恢复。原所有者通过 OIDC 回调，本机 Chrome 已打开成员工作台，原身份目录的 HTTP 200 审计事件 `39815` 对应本次接收器。发布回执为 `wave-r44-accepted.json`，成员回执为 `original-owner-released-login.json`。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
 
 16:48 逐标签核对时，正式库有 26 个角色仓库、43 个标签、29 份不同的 manifest 摘要。r44 和 r43 用到其中 29 个标签，另 14 个标签等待退役检查。候选库只剩 r45 的 Web 候选。旧库仍供保留的回退和历史恢复链路使用。现场清单为 `r44-formal-registries-and-docker.json`。
