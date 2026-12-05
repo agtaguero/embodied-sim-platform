@@ -137,6 +137,17 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 在隔离恢复环境用只读 Registry 打开 `NEW_STORE`，将恢复节点中原私库名称的 mirror 指向该端点。原模型身份、数据库和已保存计划保持可读。只有完成独立恢复读回、确认所有在线和离线消费者都有替代来源的旧仓库才可退役。同一定时器每周最多为各库实际清理一次无引用层。待发布清单、活跃连接或近一小时的上传会推迟清理。作业只暂停对应写端，完成后重新读回标签和摘要。[Distribution 垃圾回收](https://distribution.github.io/distribution/about/garbage-collection/)
 
+### 在空 k3d 节点恢复 GPU 运行时
+
+工作站的 GPU 恢复包与业务镜像分别保存在 data1。包中的 ELF 加载器、glibc、NVIDIA 工具、驱动库和 CDI 规格都有独立 SHA-256。先分配已登记的物理设备，并读取目标 Docker 容器的完整 ID 和 Kubernetes Node UID。运行下列命令恢复用户态文件。恢复原登记的 NVIDIA device plugin DaemonSet 后，用同一命令加上 `--plugin-image "$PLUGIN_DIGEST_REF"` 核对 kubelet 注册的设备 UUID、实测显存和独占设备数量，并补全模型调度所需的节点标签。[k3d GPU 恢复工具](../../scripts/dev/restore_k3d_gpu_runtime.py)
+
+```bash
+python3 scripts/dev/restore_k3d_gpu_runtime.py "$GPU_BUNDLE_INDEX" \
+  --sha256 "$GPU_BUNDLE_SHA256" --container-id "$K3D_CONTAINER_ID" --node-uid "$K8S_NODE_UID"
+```
+
+r45/r44 的索引位于恢复盘的 `release-bootstrap/infrastructure/workstation-gpu-runtime/index.json`，SHA-256 为 `f5518b5cfe50f7acbefc96df5c6f6c3964af51d8fb8e0ad98e2fead277ae8cab`。同目录的 `restore-inputs.json` 指向已校验的离线工具。在该次空节点演练中，29 个文件共 350,628,615 字节。设备插件登记的两张卡与实际 GPU UUID 一致，每张实测 24,564 MiB，两个发布槽的 GPU 配置均通过原调度器的容量校验。
+
 ## 工作站正式发布与回退
 
 2026-12-05 20:51（北京时间），原节点接受 r45，r44 成为唯一回退版。每版启用 26 个角色，两套清单共用 25 个摘要，只有 Web 不同。r45 使用 `web:r45`，r44 使用 `web:r35`，标签中的数字表示该内容首次发布的修订。两套清单共引用 26 个正式仓库、27 个标签。主站 160 处镜像字段、10 套辅助 Helm 的 64 处字段、42 处独立容器绑定以及 17 项模型资格均已核对。发布后读回了原站 10 个指定 S3 对象版本，并恢复了各站原有的接单设置。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
