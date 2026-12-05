@@ -180,7 +180,7 @@ def test_host_uses_manifest_for_release_and_preserves_running_and_unmanaged_tags
         if args[:2] == ("ps", "-aq"):
             return "container"
         if args[:2] == ("container", "inspect"):
-            return "config-a"
+            return "config-a\tlocal/sim-platform/web:r1"
         if args[:2] == ("image", "inspect"):
             return "config-b"
         changes.append(args)
@@ -207,7 +207,9 @@ def test_active_formal_pod_allows_retiring_only_its_completed_candidate_alias(mo
             return "\n".join(json.dumps(row) for row in rows)
         if args[:2] == ("ps", "-aq"):
             return "\n".join(running)
-        if args[:2] in {("container", "inspect"), ("image", "inspect")}:
+        if args[:2] == ("container", "inspect"):
+            return "config\t" + candidate
+        if args[:2] == ("image", "inspect"):
             return "config"
         assert args[:3] == ("image", "rm", "--no-prune")
         removed.append(args[-1])
@@ -222,6 +224,49 @@ def test_active_formal_pod_allows_retiring_only_its_completed_candidate_alias(mo
     assert not removed
     assert reconcile(set()) == set()
     assert removed == ["build-reader/" + candidate, candidate]
+
+
+@pytest.mark.parametrize(("selected", "formal_digest", "formal_id", "held", "removed"), [
+    (["local/sim-platform/web@" + B, "local/sim-platform/web:r2"], B, "config", False, True),
+    (["local/sim-platform/web:r2@" + B], B, "config", False, True),
+    (["local/sim-platform/web@" + B, "sim-platform-build/web:build-example"], B, "config", False, False),
+    (["local/another-name@" + B], B, "config", False, False),
+    (["local/sim-platform/web@" + B], A, "config", False, False),
+    (["local/sim-platform/web@" + B], B, "other-config", False, False),
+    (["local/sim-platform/web@" + B], B, "config", True, False),
+])
+def test_host_candidate_cleanup_requires_verified_formal_consumers(
+        monkeypatch, selected, formal_digest, formal_id, held, removed):
+    import json
+    from scripts.dev import release_host
+
+    state = release.advance(None, accepted("r2", web=B), "none", CAT)
+    candidate = "sim-platform-build/web:build-example"
+    canonical = "local/sim-platform/web:r2"
+    receipt = {"role": "web", "local_tag": candidate, "local_id": "config", "manifest_digest": B}
+    reg = RegistryFixture()
+    reg.tags_by_name["r2"] = formal_digest
+    removed_tags = []
+
+    def docker(*args):
+        if args[:2] == ("image", "ls"):
+            return "\n".join(json.dumps(dict(Repository=name.rsplit(":", 1)[0], Tag=name.rsplit(":", 1)[1],
+                                              Digest=B, ID="config")) for name in (candidate, canonical))
+        if args[:2] == ("ps", "-aq"):
+            return "\n".join(f"container-{i}" for i in range(len(selected)))
+        if args[:2] == ("container", "inspect"):
+            return "\n".join("config\t" + ref for ref in selected)
+        if args[:2] == ("image", "inspect"):
+            return formal_id if args[-1] == canonical else "config"
+        assert args[:3] == ("image", "rm", "--no-prune")
+        removed_tags.append(args[-1])
+        return ""
+
+    monkeypatch.setattr(release_host, "docker", docker)
+    deferred = release_host.sync_host(state, "local", [receipt], {B}, True, CAT, release.RELEASE_TAG, reg,
+                                      candidate_holds={B} if held else set())
+    assert removed_tags == ([candidate] if removed else [])
+    assert deferred == (set() if removed else {candidate})
 
 
 def test_distribution_release_rotation_with_shared_child_and_readback(tmp_path):

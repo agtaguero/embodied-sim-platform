@@ -8,6 +8,34 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True)
 
 
+def selected_host_images():
+    containers = docker("ps", "-aq").split()
+    selected = {}
+    if containers:
+        rows = docker("container", "inspect", "--format", "{{.Image}}\t{{.Config.Image}}", *containers)
+        for row in rows.splitlines():
+            ident, ref = row.split("\t", 1)
+            selected.setdefault(ident, set()).add(ref)
+    return selected
+
+
+def released_host_alias(receipt, ident, selected, current, local_ids, authority, registry):
+    if not registry or not receipt.get("role"):
+        return False
+    repo = "sim-platform/" + receipt["role"]
+    name = authority + "/" + repo
+    digest = receipt["manifest_digest"]
+    for canonical, expected in current.items():
+        repository, tag = canonical.rsplit(":", 1)
+        if (repository, expected, local_ids.get(canonical)) != (name, digest, ident):
+            continue
+        if selected <= {canonical, name + "@" + digest, canonical + "@" + digest}:
+            stored = registry.manifest(repo, tag, missing=True)
+            return bool(stored and stored[0] == digest and
+                        docker("image", "inspect", "--format", "{{.Id}}", canonical).strip() == ident)
+    return False
+
+
 def sync_host(state, authority, completed, holds, apply, catalog, release_tag, registry, *,
               candidate_holds=None, candidate_authorities=(), previous_authority=None):
     images = [json.loads(line) for line in docker("image", "ls", "-a", "--digests", "--no-trunc",
@@ -40,16 +68,16 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
             docker("image", "tag", ident, tag)
             if docker("image", "inspect", "--format", "{{.Id}}", tag).strip() != ident:
                 raise ValueError(f"Local tag verification failed: {tag}")
-    container_ids = docker("ps", "-aq").split()
-    used = set()
-    if container_ids:
-        used.update(docker("container", "inspect", "--format", "{{.Image}}", *container_ids).splitlines())
+    selected = selected_host_images()
     managed = {prefix + role for role in catalog}
-    protected = used | holds
+    protected = selected.keys() | holds
     retired = {tag for tag, row in local.items() if row["Repository"] in managed and release_tag.fullmatch(row["Tag"])
                and tag not in current}
     # A formal Pod and a candidate Pod may use the same content through different repositories.
-    candidate_protection = used | (holds if candidate_holds is None else candidate_holds)
+    candidate_protection = holds if candidate_holds is None else candidate_holds
+    local_ids = {tag: row["ID"] for tag, row in local.items()}
+    if apply:
+        local_ids.update(to_add)
     finished = set()
     deferred = set()
     for receipt in completed:
@@ -62,10 +90,13 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
                 row, digest = local[name], receipt["manifest_digest"]
                 if digest not in {row["ID"], row["Digest"]} and row["ID"] != receipt.get("local_id"):
                     raise ValueError(f"Completed build tag no longer matches its receipt: {name}")
-                if candidate_protection.isdisjoint({digest, row["ID"], row["Digest"]}):
-                    finished.add(name)
-                else:
+                if not candidate_protection.isdisjoint({digest, row["ID"], row["Digest"]}):
                     deferred.add(tag)
+                elif row["ID"] in selected and not released_host_alias(
+                        receipt, row["ID"], selected[row["ID"]], current, local_ids, authority, registry):
+                    deferred.add(tag)
+                else:
+                    finished.add(name)
     remove = finished | {tag for tag in retired if local[tag]["Digest"] not in holds and local[tag]["ID"] not in protected}
     for tag in sorted(remove):
         ident = local[tag]["ID"]
@@ -82,13 +113,11 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
             docker("image", "rm", "--no-prune", tag)
 
     if previous_authority and previous_authority != authority:
-        selected = set()
-        if container_ids:
-            selected.update(docker("container", "inspect", "--format", "{{.Config.Image}}", *container_ids).splitlines())
+        selected_refs = {ref for refs in selected.values() for ref in refs}
         for new, digest in current.items():
             old = previous_authority + "/" + new.removeprefix(authority + "/")
             row = local.get(old)
-            if not row or old in selected or row["ID"] in holds or digest in holds:
+            if not row or old in selected_refs or row["ID"] in holds or digest in holds:
                 continue
             if to_add.get(new, local.get(new, {}).get("ID")) != row["ID"]:
                 continue
