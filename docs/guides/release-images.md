@@ -27,6 +27,14 @@ python3 "$release" show "$state"
 
 使用本文的离线恢复命令将该摘要恢复到独立的回环 Registry。构建回执包含 `role`、`archive`（原仓库名和完整摘要）及 `manifest_digest`。执行 `stage --site "$site" --archive-registry "$archive_url" receipt.json`，发布器核对镜像配置的构建提交，并将原 manifest 和镜像层原样放入候选库。候选标签使用 `archive-<摘要前12位>`。接下来按同一套 `qualify`、`promote` 和回收流程发布。所有者通过现有私有恢复客户端完成授权并实际登录，作为恢复链路的业务验收。
 
+工作站切换原接收器镜像时，发布器先核对新 Pod 的身份、镜像摘要、无交换内存卷和已登记签发方的发现端点。收到接收器就绪通知后，所有者从工作站的前台终端启动恢复工具。
+
+```bash
+systemd-run --user --scope -p MemorySwapMax=0 /usr/bin/python3 -I -B /mnt/data2/sim-platform/projects/sim-owner-invite/ops/workbench-launch-20261126/identity/oidc-secret.py restore
+```
+
+所有者在该终端输入备份口令，随后用原账号完成 OIDC 登录回调并打开成员工作台。发布验收将该 Pod 的 UID、回调确认和本次登录后工作台访问的 HTTP 200 审计事件关联到同一发布槽。[工作站成员入口](https://sim.agtaguero.win/)
+
 恢复接收器前，从所选发布槽的身份服务归档取出原接收器的 7 个 Kubernetes 资源，从原项目的公开配置读取登记的 issuer。接收器独立于主 Helm 服务。工具接受 Kubernetes List JSON 或含接收器 StatefulSet 与配套 NetworkPolicy 的多文档 YAML。它逐个验证候选地址的 TLS 证书和 OIDC 发现文档，核对授权、令牌交换及签名密钥端点，再从同一地址读取公开签名密钥。验证通过后，它把该地址写入 Pod 的 `hostAliases` 和网络策略的 TCP 443 单地址规则，并原子替换输出文件。演练站点可以用 `--address` 验证通往原提供方的专用地址。
 
 ```bash
@@ -186,6 +194,10 @@ data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺�
 15:25:26，配对模型准备输入时，原节点发生冷迁后的第五次失租。故障前的采样中两个控制组交换用量均为零，35 个线程栈样本正等待文件缺页，最多有 28 个 K3s 线程同时阻塞。该进程当时只映射了镜像内的 `/bin/k3s` 和 data1 上的 etcd 后端库。配对尝试已取消并回收，未取得资格回执。`sim-resource-catalog` 在此之前已完成真实推理并封存结果。现场回执为 `r44-step3-fifth-lease-and-file-faults.json`。
 
 同一节点在临时目录演练了原版 K3s 的只读、不可交换内存挂载，核对完整程序并执行了版本命令。首次现场启动时，API 早于服务控制组就绪，验收程序按预案恢复了前一启动配置。第二次排空并取得 data2 快照后，原容器于 15:40:12 启动。通过进程打开的程序 inode 核实其已在内存卷运行，etcd 后端库和 WAL 仍在 data1。36 个原控制器、38 个原就绪副本、业务与身份库及 10 个指定对象版本通过读回，15:41:20 恢复各站原接单设置。回执为 `data1-k3s-memory-code-startup-window.json`。快照 SHA-256 为 `c217930fa329364e3b7e2ddfea8fca2c7817d09170dacf6b95aae676ba40eea6`。
+
+12 月 5 日 16:20，发布器从原站业务库验明 r44 的全部 17 项登记模型。主站 10 项和三个辅助站点各 1 项按新摘要重新完成推理、封存结果并回收任务，另 4 项沿用经复核的资格。最后一次启动后完成了配对执行及 RoboTwin 的普通、预热、重叠预热和 Pi0.5 四种执行方式。发布输入的 SHA-256 为 `04885c1a6c092cd2fa28c49d38cc583bc4a9b0c4716870dba030ecaa47c00234`，回执为 `r44-all-models-qualified.json`。
+
+15:40 启动后的前 40 分钟内，原节点无重启或失租，控制进程无换页等待。每次新建客户端的 275 次就绪检查通过 273 次，两次在 6 秒内未返回。8,068 次 WAL 同步和 6,022 次后端提交的 P99 桶上界分别为 32 毫秒和 64 毫秒。同期系统盘一次 4 KiB 直接读取仍耗时 15.25 秒。现场回执为 `data1-memory-code-load-proof.json`。
 
 辅助站点 `sim-local-k3s-1125` 的磁盘心跳曾停在 12 月 3 日，原有的 120 秒有效期届满后，模型验收的输入请求收到 HTTP 503。已为该站恢复用户定时器 `sim-platform-workbench-local-k3s-1125-disk.timer`。它每 30 秒核对 data2 的挂载 UUID、可写对象目录和可用空间，并使用原站的专用监测账号上报。两次连续心跳均使原库准入开放，原有 100 GiB 停单、200 GiB 告警水位继续生效。现场回执为 `r44-local1125-storage-heartbeat-restored.json`。
 
