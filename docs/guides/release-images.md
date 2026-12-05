@@ -83,7 +83,7 @@ python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 
 分步部署可用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。若 Helm 已原子回退并产生新修订号，发布器逐项比较原修订和新修订的 Helm 值，验证运行副本后同步修订号，并保留原回退组合。主动执行 `rollback` 成功后，切换前的现役组合进入唯一回退槽。
 
-站点的[发布器配置](../../config/kubernetes/images/workstation/publisher.json)记录端点、凭据文件路径、消费者集群和发布名称。集群节点使用读账号。宿主标签可用 `host` 核对。每日 04:15 起，[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定发布程序 `RELEASE_TOOL`、站点配置 `RELEASE_SITE`、Distribution 程序 `REGISTRY_BINARY` 和配置目录 `REGISTRY_CONFIG_DIR` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
+[发布器配置模板](../../config/kubernetes/images/workstation/publisher.json)记录正式端点、候选端点、凭据文件路径和消费者集群。本站运行时读取 data2 的 `site/conf/image-release.json`。已迁移的站点和新部署可省略 `previousDockerAuthority`。现有站点清理旧标签时，保留这个字段到宿主引用复核结束。集群节点使用读账号。宿主标签可用 `host` 核对。每日 04:15 起，[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定发布程序 `RELEASE_TOOL`、站点配置 `RELEASE_SITE`、Distribution 程序 `REGISTRY_BINARY` 和配置目录 `REGISTRY_CONFIG_DIR` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
 
 RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把官方安装目录中的 `runtime-assets.json` 和 `background_texture.zip.revision` 原样放入 `layer/`。此目标只复制两个文件，保留镜像内 Git 源码目录的所有者。使用原生解释器、正式只读素材挂载验收镜像时，给 `scripts/validation/verify_evaluation_scene_coverage.py` 同时传入布局、解包目录和 `--robotwin-simulator` 指定的仿真器源码目录。检查会逐项运行固定协议的原生身份预检。
 
@@ -195,13 +195,13 @@ python3 "$release" bootstrap "$ledger" --consumer primary --slot "$slot" --forma
 
 2026-12-05 20:51（北京时间），原节点接受 r45，r44 成为唯一回退版。每版启用 26 个角色，两套清单共用 25 个摘要，只有 Web 不同。r45 使用 `web:r45`，r44 使用 `web:r35`，标签中的数字表示该内容首次发布的修订。两套清单共引用 26 个正式仓库、27 个标签。主站 160 处镜像字段、10 套辅助 Helm 的 64 处字段、42 处独立容器绑定以及 17 项模型资格均已核对。发布后读回了原站 10 个指定 S3 对象版本，并恢复了各站原有的接单设置。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
 
-原站在 r45 和 r44 分别完成主站 15 条、辅助站 3 条业务路由。逐项记录含模型 ID、Pod UID、实际镜像和按对象版本读回的结果。原站重启后，所有者在本机恢复接收器，再用 Chrome 打开成员工作台，页面显示 RoboTwin 运行 `9cacd6c548ce484f`。身份库的 `workbench-overview` 审计事件 `40870` 返回 HTTP 200。回执为 `formal-live-r45-routes-accepted.json`、`formal-live-r44-routes-accepted.json` 和 `r45-original-owner-after-restart-chrome-dashboard.json`。
+原站在 r45 和 r44 各完成主站 15 条、辅助站 3 条业务路由。12 月 5 日 21:21，所有者恢复了当次启动的 OIDC 接收器。21:23 本机 Chrome 打开成员工作台，身份库记录 `workbench-overview` 事件 `40870`，HTTP 200。12 月 6 日 06:04 原节点再次重启，接收器的内存随之清空。07:37 的退役检查读到这个新实例仍在等待恢复，旧库保持只读。接收器及成员审计核对方法见[OIDC 灾备接收器](#oidc-灾备接收器)。
 
-隔离节点启动时没有正式业务镜像，12 个通往旧库和候选库的地址均被屏蔽。r45 的 26 个角色按摘要读回，主站完成 15 条业务路由，三个辅助站各完成一条原模型路由。10 套辅助部署都从实际 Web Pod 访问首页，逐份与构建时的 SHA-256 比对，并通过 Kubernetes API 代理核对页面引用的静态资源。
+隔离节点启动时仅有 4 个基础镜像，12 个通往旧库和候选库的地址均被屏蔽。r45 和 r44 各从正式库核对了全部 26 个角色的摘要，并在各自的发布配置下完成主站 15 条、三个辅助站各一条真实业务。两版在原站和隔离节点合计 72 个独立的任务、Pod 和执行记录，按版本读回 108 份结果文件，共 10,532,629 字节。10 套辅助部署在两版均从实际 Web Pod 读取首页及所引用的静态资源。隔离站的 OIDC 接收器使用演练专属凭据验证内存交接、HTTPS 和授权跳转。回执为 `whole-site-business-executions.json` 和 `whole-site-cold-current-and-rollback.json`。
 
-在隔离站写入 r44 和 r45 的真实 Helm 历史后，清除只供 r44 使用的 Web 缓存，再从本地修订 3 实际回退到修订 2。Helm 记录修订 4 为 `Rollback to 2`。新 Pod 的 `Pulling` 和 `Pulled` 事件记录了从正式库重新下载的完整 r44 Web 摘要。对应回执为 `cold-helm-rollback.json` 和 `cold-rollback-exclusive-web-pulled.json`。
+隔离站首次下载了 PostgreSQL、SeaweedFS、控制面和 Web 镜像。从节点移除 r44 专用 Web 缓存后，主站从本地 Helm 修订 3 回退到修订 2，新 Pod 重新从正式库下载了 r44 Web。两个辅助站也实际回退到修订 2，配对站点从修订 4 回退到修订 3。回退后核对全部 5,668 条原对象版本记录，并按版本号下载其中 10 个对象。对应回执为 `cold-native-image-pull-history.json` 和 `cold-object-versions-after-rollback.json`。
 
-旧端口原先列出 96 个仓库，其中 14 个为空、11 个只供备份恢复，其余 71 个仓库存放业务、实验和历史镜像。r45/r44 迁移前的逐项快照保存于工作站的 `.local-data/maintenance/registry-cutover-20261202/`。
+旧端口原先列出 96 个仓库，其中 14 个为空、11 个只供备份恢复，其余 71 个仓库存放业务、实验和历史镜像。两槽演练完成后、退役前，正式库有 26 个仓库、39 个标签和 27 个不同摘要。额外的 12 个历史标签与正式内容共用摘要，候选库的有效标签为零。工作站的 `.local-data/maintenance/registry-cutover-20261202/` 保存逐项快照。
 
 data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 manifest 和 689 份配置及镜像层，共 86,883,180,227 字节。独立恢复读回覆盖 31 个历史恢复点的 114 条引用和 21 条辅助引用。另从 data1 的 08:00 原生 K3s 快照，在仅有回环网络的内存环境恢复了 etcd 成员和引导证书。恢复后的 API 通过就绪检查，读回的原节点、身份命名空间、OIDC StatefulSet 的 UID 和正式 Web 镜像摘要均匹配。快照 SHA-256 为 `bbd5416395b24d209c9c03e675a7aa3ec72d587f16b39d65b05ff9d190003a2b`。
 
