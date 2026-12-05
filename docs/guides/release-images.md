@@ -148,6 +148,25 @@ python3 scripts/dev/restore_k3d_gpu_runtime.py "$GPU_BUNDLE_INDEX" \
 
 r45/r44 的索引位于恢复盘的 `release-bootstrap/infrastructure/workstation-gpu-runtime/index.json`，SHA-256 为 `f5518b5cfe50f7acbefc96df5c6f6c3964af51d8fb8e0ad98e2fead277ae8cab`。同目录的 `restore-inputs.json` 指向已校验的离线工具。在该次空节点演练中，29 个文件共 350,628,615 字节。设备插件登记的两张卡与实际 GPU UUID 一致，每张实测 24,564 MiB，两个发布槽的 GPU 配置均通过原调度器的容量校验。
 
+### 在空节点准备模型任务
+
+先启动数据库、对象存储、API 和 Web。工作站的工作 Pod 通过短名 `launch-preview-objects` 读取按版本签名的输入。主站与工作 Pod 位于不同的命名空间，恢复时还要从 `release-bootstrap/infrastructure/worker-object-service.json` 恢复原有的 `ExternalName` Service。从工作 Pod 核对短名和完整服务名都能访问本恢复站点的对象存储，再用真实任务读回数据。
+
+按执行配置准备 worker、输入初始化器和组合模拟器的镜像，然后开放对应任务。工作站首次从正式库拉取并解包 5.22 GB 的 LIBERO 镜像实际耗时 15 分 11 秒，该模型的启动预算为 10 分钟。在准入前完成镜像准备后，节点使用相同摘要和原业务预算完成了成员任务，读回了 4 张带版本号的结果图。
+
+要提前准备整个主站，可从已验收的发布槽读取所有固定引用。以下命令在目标 k3d 节点通过常规 CRI 拉取并逐个核对摘要。设置 `slot=current` 或 `slot=rollback` 选择组合。r45 和 r44 的主站各有 160 个镜像字段，分别引用 21 个不同的镜像。
+
+```bash
+set -euo pipefail
+python3 "$release" bootstrap "$ledger" --consumer primary --slot "$slot" --format bindings |
+  jq -er '.[]' | sort -u |
+  while IFS= read -r ref; do
+    docker exec "$K3D_CONTAINER_ID" crictl pull "$ref"
+    docker exec "$K3D_CONTAINER_ID" crictl inspecti "$ref" |
+      jq -e --arg ref "$ref" '.status.repoDigests | index($ref) != null' >/dev/null
+  done
+```
+
 ## 工作站正式发布与回退
 
 2026-12-05 20:51（北京时间），原节点接受 r45，r44 成为唯一回退版。每版启用 26 个角色，两套清单共用 25 个摘要，只有 Web 不同。r45 使用 `web:r45`，r44 使用 `web:r35`，标签中的数字表示该内容首次发布的修订。两套清单共引用 26 个正式仓库、27 个标签。主站 160 处镜像字段、10 套辅助 Helm 的 64 处字段、42 处独立容器绑定以及 17 项模型资格均已核对。发布后读回了原站 10 个指定 S3 对象版本，并恢复了各站原有的接单设置。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
