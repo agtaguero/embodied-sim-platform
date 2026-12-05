@@ -177,7 +177,11 @@ data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺�
 
 13:19:37 和 13:43:57 原节点再次失去控制器租约。第二次失租附近，四秒采样窗口内系统盘平均刷盘延迟最高 145.5 毫秒，data1 最高 1 毫秒。第三次失租前，两次本机 etcd 事务超时。仅提高原 K3s 进程组的 I/O 优先级仍出现失租，重启后已读回默认优先级。13:51 再次核实，原节点 UID 相同，打开的数据库和 WAL 均在 data1，冷迁以来内核未报告新的 SATA 复位或文件系统错误。逐次记录见 `data1-second-original-restart-and-storage.json`、`data1-original-post-move-identity-after-third-return.json` 和 `workstation-sata-diagnosis-data1-third-return.json`。
 
+14:11:01 控制器第四次失租。在此前一分钟，原 K3s 的内核栈采样记录到 397 次等待换入页面，同一秒最多 30 个线程。宿主交换文件位于系统盘 `/dev/sdd2`。对该盘公开二进制文件的一次 4 KiB 直接读取耗时 16.748 秒。该次失租前，data1 演练目录独立同步写的观测仍正常。14:12:07 原节点重新启动后，从实际打开的文件再次核对 etcd 后端和 WAL 均在 data1。逐项证据见 `data1-root-latency-original-stability.json` 和 `data1-original-post-move-identity-after-fourth-return.json`。
+
 辅助站点 `sim-local-k3s-1125` 的磁盘心跳曾停在 12 月 3 日，原有的 120 秒有效期届满后，模型验收的输入请求收到 HTTP 503。已为该站恢复用户定时器 `sim-platform-workbench-local-k3s-1125-disk.timer`。它每 30 秒核对 data2 的挂载 UUID、可写对象目录和可用空间，并使用原站的专用监测账号上报。两次连续心跳均使原库准入开放，原有 100 GiB 停单、200 GiB 告警水位继续生效。现场回执为 `r44-local1125-storage-heartbeat-restored.json`。
+
+`sim-local-k3s-1125` 和 `sim-resource-catalog` 的原库都登记了 data2。异盘恢复演练先依原记录核对数据库、角色和水位，再将隔离副本的监测目标登记为实际承载对象卷的 data1。正式 PostgreSQL 镜像在断网临时实例中执行了 26 项业务库迁移。以专用监测角色依次上报 data1 实测可用空间、缺失观测和恢复后的实测空间，数据库三次读回依次为开放、关闭、开放。临时实例已回收。回执为 `data1-auxiliary-disk-admission-native-test.json`。
 
 复核 systemd 时发现，本机邀请签发方的回环监听套接字等待签发服务，而该服务启动时又经 `basic.target` 等待套接字。已将等待关系保留在转发服务，监听套接字可先于 `sockets.target` 建立。修改后通过 systemd 启动顺序检查，三个原服务实例保持运行，使用原 CA 验证发现端点得到 HTTP 200。回执为 `r44-invitation-issuer-socket-order.json`。
 
