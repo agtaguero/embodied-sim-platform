@@ -103,7 +103,7 @@ data2 上被绑定遮盖的原运行时目录已保留，正式站继续使用�
 
 原节点的 etcd 成员目录现位于 data1，容器内打开的后端库和 WAL 均对应设备 `8:17`。业务存储在 data2，内层 containerd 和隔离输入在 `/dev/sda1` 的两个绑定目录。工作站继续使用原 Pod 与镜像运行时磁盘限额，并在启动时将 `/init`、`/k3s` 两个控制组的 `memory.swap.max` 设为 `0`。K3s 从前者进入后者，两个阶段分配的内存都受限制。Pod 的交换策略由 kubelet 管理。
 
-21:12 原节点容器自动重启。etcd 启动检查在此后再次通过，K3s 打开的库与 WAL 仍属于 data1。项目脚本、data2 的 `site/conf/k3d-entrypoint-etcd-disk.sh` 与原容器内安装件的 SHA-256 均为 `cde2a412dba2cd7a63cb7aa054ea267c389f86891fbb600901ff23c58aeb9392`。它调用的运行时磁盘检查与项目版本也一致。现场回执为 `r45-source-etcd-mount-guard-verified.json`。[重建所需的两个启动检查与配置](../guides/kubernetes-execution.md#工作站持久盘和接单水位)
+21:12 原节点容器自动重启。etcd 启动检查在此后再次通过，K3s 打开的库与 WAL 仍属于 data1。当次记录中的项目脚本、data2 的 `site/conf/k3d-entrypoint-etcd-disk.sh` 与原容器内安装件的 SHA-256 均为 `cde2a412dba2cd7a63cb7aa054ea267c389f86891fbb600901ff23c58aeb9392`。它调用的运行时磁盘检查与项目版本也一致。现场回执为 `r45-source-etcd-mount-guard-verified.json`。[重建所需的两个启动检查与配置](../guides/kubernetes-execution.md#工作站持久盘和接单水位)
 
 12 月 6 日 03:52 在同一原节点验证并安装了新的启动检查，逐一核对 data1 上的后端库和 5 段 WAL。原节点仍为 21:12 启动的同一进程，API 就绪，etcd 有 leader。data2 重建目录与节点内安装件 SHA-256 均为 `5b379a9a5beaf013aeb3a30dc76bdf2371df45189f662f2cea0d9dfb60489326`。对应回执为 `site-reviewed-recovery-tools-installed.json`。
 

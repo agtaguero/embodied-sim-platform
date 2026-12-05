@@ -108,3 +108,12 @@ def test_etcd_only_install_has_one_startup_hook(guarded_server, tmp_path):
     enabled.symlink_to(hook)
     assert list(entrypoints.glob("k3d-entrypoint-*.sh")) == [enabled]
     subprocess.run([enabled, state], check=True)
+
+
+def test_invalid_companion_is_reported_at_its_installed_path(guarded_server):
+    hook, state = guarded_server
+    guard = hook.with_name("k3d-entrypoint-runtime-disk.sh")
+    guard.chmod(0o644)
+    result = subprocess.run([hook, state], capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "missing executable disk check " + str(guard) in result.stderr

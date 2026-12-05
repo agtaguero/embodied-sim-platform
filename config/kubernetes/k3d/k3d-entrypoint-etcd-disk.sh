@@ -16,7 +16,13 @@ fail() {
 # Use the same mount, UUID, filesystem-root and writable checks as containerd.
 script=$(readlink -f "$0") || fail "cannot resolve $0"
 [ -r "$config" ] || fail "missing disk configuration $config"
-"$(dirname "$script")/k3d-entrypoint-runtime-disk.sh" "$config" "$disk" "$state" ||
+guard=$(dirname "$script")/k3d-entrypoint-runtime-disk.sh
+# A read-only bind at /bin has no link back to the etcd-only libexec installation.
+if [ ! -e "$guard" ] && [ ! -L "$guard" ]; then
+    guard=/usr/local/libexec/sim-k3d/k3d-entrypoint-runtime-disk.sh
+fi
+[ -f "$guard" ] && [ -x "$guard" ] || fail "missing executable disk check $guard"
+"$guard" "$config" "$disk" "$state" ||
     fail "mount, UUID or access differs from $config for $disk"
 read -r expected_uuid _ < "$config" || fail "cannot read $config"
 [ "$(cat "$disk/.sim-workstation-etcd-disk")" = "$expected_uuid" ] ||
