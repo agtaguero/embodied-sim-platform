@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: ccb2b64fcd629121deab99ce92eeccac26e24249
+reviewed-through: 10a3de8f0eb32ceaf64070d2916b00d7a01063bf
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -63,6 +63,8 @@ reviewed-through: ccb2b64fcd629121deab99ce92eeccac26e24249
 | R-275 | 次要 | 代码核对 | `apps/web/src/features/evaluation/warmup-session.ts:316`、`local_platform/cluster_execution/ledger/evaluation_warmup.py:111` | 提交被拒（409“预热尚未就绪、已超时或 GPU 已回收”）后，前端行仍标记为已点击，显示“已提交，等待原生首动作”并隐藏取消按钮；服务端在尝试非活动或租约过期时仍按期限报告 `ready`，前端每次轮询都重发提交，直到空闲期限，GPU 持续占用。非空闲原因的取消进行中（`desired_state` 已为 CANCEL、状态仍 RUNNING）时状态报为 `running`，界面显示“正在准备原生环境”。 | `90dda875..143b1bc5` |
 | R-276 | 次要 | 代码核对 | `local_platform/models/control.py:90` `_model_view`、`local_platform/models/cluster_qualification.py:776` `_released_binding`、`local_platform/cluster_execution/configuration.py:351` | `_model_view` 只捕获 AttemptFenced，而 `_released_binding` 对不在本账本中的 `attempt_id`（站点配置写错或账本恢复）由 `store.get` 抛 KeyError，`require_model_vram`、`_read` 还可能抛 ValueError；一条坏的发布资格选择就让模型列表、`option_models`、预热能力查询和 `enqueue(prepare)` 全部返回 500。每次列表、查找、预热准备和资格心跳都对每个被选模型重新做账本核对和对象存储读取，没有缓存。配置允许 `artifact_backend=pvc` 时设置 `release_model_qualifications`，运行时却总是判为 BLOCKED。 | `90dda875..143b1bc5` |
 | R-277 | 次要 | 代码核对 | `local_platform/cluster_execution/executor.py:359` | 预热 Pod 的 pi05-robotwin 推理容器不再运行控制器下发、经 `transport_sha256` 核对的 `robotwin_peer.py`，而是运行推理镜像自带的 `-m local_platform.cluster_pod.prewarm_policy`，绕过传输摘要准入，也假定固定的推理镜像包含该模块；预热 profile 校验不检查这一点，较早的 OpenPI 镜像在预热时以 ModuleNotFoundError 失败，而同一 profile 的非预热运行正常。 | `90dda875..143b1bc5` |
+| R-292 | 次要 | 推断 | `config/kubernetes/k3d/k3d-entrypoint-server-code.sh:46` `prepare`、`:67` `self-test`、`config/kubernetes/k3d/k3d-entrypoint-workload-io.sh:56` | 新钩子依赖未登记的内核能力：程序内存卷需要 tmpfs `noswap`（Linux 6.4 起），随后以不带 `noswap` 的选项重挂载为只读，部分 6.4 以后、未合入上游 tmpfs 重挂载修复的内核会拒绝这次重挂载；workload-io 写 `/init`、`/k3s` 的 `memory.swap.max`，要求启用交换记账。重建说明没有列出这些要求，换到不满足的宿主时钩子在 `set -eu` 下退出、K3s 不启动，且与 R-247 一样各项检查都不输出原因。`self-test` 只登记 `trap cleanup EXIT`，dash 被 SIGINT 终止时不执行 EXIT trap（本机 dash 复现），在运行中的节点上中断自检会留下约 242 MB 不可交换的临时卷和绑定挂载。 | `ccb2b64f..10a3de8f` |
+| R-293 | 次要 | 代码核对 | `docs/validation/single-node-k3s-etcd-20261129.md:108`、`docs/guides/kubernetes-execution.md:562`、`docs/design/scheduling-deployment-audit.md:62`、`docs/guides/release-images.md:216` | 重建说明给出 workload-io 钩子的 SHA-256，却没有 server-code 钩子的摘要（本范围末端为 `939ef03d…`），无法确认 data2 上挂载的副本就是评审过的脚本；原“撤下新钩子并恢复两组原值”的回退说明被删除，新增的交换限额和内存程序卷没有回退步骤，而首次现场启动正是“按预案恢复了前一启动配置”。新记录写明 etcd 成员目录已在 data1，但部署指南和调度审计仍写 etcd 数据库和 WAL 在 data2，恢复时会核对错误的磁盘；`release-images.md` 待办第 4 项仍要求取得第 40 份验收后发布 r43，与同页“现役为 r43、回退为 r42”矛盾。 | `ccb2b64f..10a3de8f` |
 
 ## 生成目录、运行列表与采集
 
