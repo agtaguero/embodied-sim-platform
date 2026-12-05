@@ -159,9 +159,9 @@ data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 ma
 
 data1 的独立清单位于 `sim-platform-backups/sim-owner-invite-registry-cutover-20261202/resume-r42-1796440659/independent-recovery.json`，SHA-256 为 `bd4aa954544e3ecc33ca885dfd7a6872cb23565490e1478fec3ea48d09a2e7a0`。逐项读回记录和原准入设置在同一目录。
 
-### r44 已预留，原节点控制面待冷迁
+### r44 预留与原节点 etcd 冷迁
 
-12 月 5 日，正式发布器为 r44 预留 26 个角色，包含所有者已批准的原 `oidc-recovery` 摘要 `sha256:062cde68b949f71b61bfc835568af58d1f0684263ef84870e5aa7821ba087a76`。预留覆盖主站 160 个字段、10 套辅助 Helm 的 64 个字段和 42 处独立绑定。原站继续使用 r43，回退槽为 r42。r44 的 17 个登记模型中，主站 10 项、三个辅助站点各 1 项需要重新验收，均留待原节点稳定后执行。
+12 月 5 日，正式发布器为 r44 预留 26 个角色，包含所有者已批准的原 `oidc-recovery` 摘要 `sha256:062cde68b949f71b61bfc835568af58d1f0684263ef84870e5aa7821ba087a76`。预留覆盖主站 160 个字段、10 套辅助 Helm 的 64 个字段和 42 处独立绑定。预留时原站使用 r43，回退槽为 r42。r44 的 17 个登记模型中，主站 10 项、三个辅助站点各 1 项需要按新摘要重新验收。
 
 本次通过 Registry 接口逐标签读回，正式库共 26 个角色仓库、45 个标签。r43 和 r42 合计使用 27 个，r44 单独预留 6 个，其余 12 个历史名称指向 6 个仍在使用的 manifest。候选库另有 7 个标签。正式库中 12 个旧名的 `current` 和 `index` 记录已封存于 data1，索引 SHA-256 为 `e6437f99c827dcc268c758687709eea05594487cb58f3930c6544e82998f96d3`。在隔离的同版本 Distribution 2.8.2 上，用这 6 个真实 manifest 及其配置演练了标签从 18 个收敛到 6 个，再还原为 18 个。每一步均按摘要读回 manifest 和配置。两槽冷验、所有者登录及消费者检查通过后，退役程序在暂停正式写端期间归档多余的标签目录，继续保留被使用的摘要。工作站回执为 `resume-r44-reserved-registries.json` 和 `shared-formal-aliases-detached-test.json`。[Distribution 标签与 manifest 的删除实现](https://github.com/distribution/distribution/blob/v2.8.2/registry/handlers/manifests.go#L452-L493)
 
@@ -169,13 +169,11 @@ data1 的独立清单位于 `sim-platform-backups/sim-owner-invite-registry-cuto
 
 data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺序追加的 P99 在 1.926–3.215 毫秒之间，16 KiB 定点覆写的 P99 在 0.849–2.392 毫秒之间，两轮带有合计 32 MiB/s 的并发读写。12:03 在独立的 data2 目录生成了 76,628,000 字节的 K3s 快照，SHA-256 为 `75c3eeb9b62d56fc1d680d23a4040bce96e37f34f9c3f6027f332947d1385b7b`。从该盘单独恢复后，API 就绪，原节点、身份命名空间和 OIDC 接收器的 UID 匹配，Helm 中 r43 已部署、r42 已被替换。data2 恢复目录为 `sim-platform/site/k3s-state/registry-migration-recovery-20261205`。该目录和已登记的恢复凭据由 root 专用。
 
-有 sudo 权限的管理员以 `byd` 登录原机远程终端后执行下列命令。入口先确认宿主权限，再短暂停单并制作当时的 data2 快照，停原 K3s 节点、冷拷贝和核对 etcd 后端及 WAL、持久切换挂载并启动同一节点。原文件保留，业务、身份、指定对象版本和原准入设置均有读回。临时文件上的冷拷贝与回退以及 systemd 单元已验证。现场控制器受 `no_new_privs` 限制，运行入口停在 sudo 认证，尚未执行生产挂载切换。
+12:35 至 12:37（北京时间），管理员在原机执行冷迁。停单后生成的 data2 快照 SHA-256 为 `c0a8bfe0f3c352427dd7b63b075c327683c57b2f9c77d1e0d40b81da0431df40`。同一 K3s 节点于 12:36:28 启动，业务数据库、身份目录和对象存储读回通过，12:37:21 恢复各站点原有的接单设置。现场回执为 `etcd-cold-window-1796445345-f4eff6a9.json`。
 
-```bash
-bash /home/byd/Projects/sim-platform/.local-data/maintenance/registry-cutover-20261202/operations/run-etcd-data1.sh apply
-```
+宿主机的 systemd 持久挂载将 `/mnt/data1/sim-platform-etcd-workstation` 绑定至原 K3s 状态目录的 `control-plane-ssd`。从运行中的原 K3s 进程查到，其打开的 `member/snap/db` 和当前 `member/wal/*.wal` 均在 data1，文件系统 UUID 为 `1928cad7-e993-4487-b912-8b32d57d9c2e`。原节点 UID 为 `77a72256-4863-41a6-b8ec-91a6571ac2e9`，磁盘守卫、etcd leader 和 API 就绪检查通过。现场回执为 `data1-original-post-move-identity.json`。随后的四分钟采样中，API 23 次检查全部就绪。568 次 WAL 同步和 358 次后端提交的 P99 直方图桶上界均为 8 毫秒，未观察到控制器失租、节点重启或新的 SATA、块设备和文件系统错误。
 
-同一入口的 `check` 只读，`rollback` 在已切换后停单，将届时最新的 etcd 成员冷拷回原盘，并保留先前副本。现场记录为 `resume-r44-host-migration-handoff.json`，切换工具增量位于 data2 的 `sim-platform/site/ops/registry-control-move-20261205/recovery-tools-index.json`，SHA-256 为 `a1da804b539accb7a76bd9798511c61306cb77833cef2f550f91f625eee15203`。
+本次维护入口 `operations/run-etcd-data1.sh` 按现场 r43、r42 和已预留 r44 校验版本。`check` 只读，`rollback` 会停单并将届时最新的 etcd 成员冷拷回原盘。切换工具索引位于 data2 的 `sim-platform/site/ops/registry-control-move-20261205/recovery-tools-index.json`，SHA-256 为 `a1da804b539accb7a76bd9798511c61306cb77833cef2f550f91f625eee15203`。
 
 ### 原节点 SATA 检修
 
