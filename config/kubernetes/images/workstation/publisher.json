@@ -54,6 +54,5 @@
   ],
   "skopeo": "/mnt/data2/sim-platform/site/bin/skopeo",
   "upstreamPolicy": "/mnt/data2/sim-platform/site/conf/upstream-policy.json",
-  "previousDockerAuthority": "127.0.0.1:15444",
   "registryConfigDirectory": "/mnt/data2/sim-platform/site/conf"
 }

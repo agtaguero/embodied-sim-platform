@@ -105,6 +105,8 @@ data2 上被绑定遮盖的原运行时目录已保留，正式站继续使用�
 
 21:12 原节点容器自动重启。etcd 启动检查在此后再次通过，K3s 打开的库与 WAL 仍属于 data1。项目脚本、data2 的 `site/conf/k3d-entrypoint-etcd-disk.sh` 与原容器内安装件的 SHA-256 均为 `cde2a412dba2cd7a63cb7aa054ea267c389f86891fbb600901ff23c58aeb9392`。它调用的运行时磁盘检查与项目版本也一致。现场回执为 `r45-source-etcd-mount-guard-verified.json`。[重建所需的两个启动检查与配置](../guides/kubernetes-execution.md#工作站持久盘和接单水位)
 
+12 月 6 日 03:52 在同一原节点验证并安装了新的启动检查，逐一核对 data1 上的后端库和 5 段 WAL。原节点仍为 21:12 启动的同一进程，API 就绪，etcd 有 leader。data2 重建目录与节点内安装件 SHA-256 均为 `5b379a9a5beaf013aeb3a30dc76bdf2371df45189f662f2cea0d9dfb60489326`。对应回执为 `site-reviewed-recovery-tools-installed.json`。
+
 重建工作站节点时，宿主内核须支持可执行的 tmpfs、首次挂载及只读重挂载时的 `noswap`，并向节点委派 cgroup v2 的内存和 I/O 控制器。`/init`、`/k3s` 的 `memory.swap.max` 必须可写。先在同一内核和节点镜像上运行程序钩子的 `self-test`，再用 `check` 读回正式挂载和控制组设置。本机 K3s v1.37.2+k3s1 的可执行文件为 242,520,984 字节，应为这段内存卷预留空间。
 
 从项目复制下表中的两个可执行脚本到 data2 的 `site/conf/`，重建时按同名只读挂载到节点的 `/bin/`。现场原容器在自身 `/bin/` 安装，data2 另存重建来源。校验项目文件、data2 副本与容器内文件的 SHA-256，再检查 k3d 入口先完成 cgroup v2 委派。

@@ -1,6 +1,6 @@
 # 镜像构建、发布与回退
 
-[职责目录](../../config/kubernetes/images/catalog.json)登记 28 个角色。24 个角色从项目构建，OIDC 灾备接收器登记原项目 Dockerfile 并复用归档摘要，PostgreSQL、SeaweedFS 和 OAuth2 Proxy 对应厂商版本与固定 manifest 摘要。正式库按角色建仓，角色实际发布时才出现。每个新角色使用一个通过验收的摘要。已上线的历史变体可以在原消费者继续运行。合并普通、预热或组合运行时，需要逐个验证对应的执行方式。
+工作站的 r45 现役和 r44 回退各启用 **26 个角色**。其中 23 个可追溯到项目 Dockerfile，包括复用原归档内容的 `oidc-recovery`。PostgreSQL、SeaweedFS 和 OAuth2 Proxy 使用固定的厂商版本和 manifest 摘要。每个角色在一个发布槽内只用一个摘要，普通、预热和组合执行方式分别通过原生验收。目录还登记了 `policy-external-host` 和 `replay-robocasa`，本站暂未启用。逐角色的构建来源和两槽实际摘要分别见[职责目录](../../config/kubernetes/images/catalog.json)和[工作站发布清单](../../config/kubernetes/images/workstation-release.json)。
 
 ## 工作站地址
 
@@ -11,7 +11,7 @@
 | 过渡期的原有消费者 | `registry.sim-platform.internal:15445/workstation/…` | 原本机端口 `15444` 只读 |
 | 历史恢复点 | data1 备份盘的 `sim-platform-backups/oci-archive` | 离线索引、镜像字节及独立恢复工具位于同一备份盘 |
 
-正式库和候选库有独立的 Distribution 存储目录、凭据和 TLS 读端。正式标签形如 `sim-platform/web:r35`，修订号记录该内容首次验收的版本。部署固定完整的 `repository@sha256:…`。节点按需要拉取缺失内容，然后由本机 containerd 启动容器。工作站 Docker 的镜像列表和节点缓存分别管理。宿主 Docker 与 BuildKit 从只读回环地址 `127.0.0.1:15450/sim-platform/<角色>@sha256:…` 拉取正式基础镜像。回退清单保存上一套完整组合，两套共用的内容只保留一份。
+正式库位于 `/mnt/data2/sim-platform/registry-formal`，候选库位于 `/mnt/data2/sim-platform/registry-candidate`，各有独立凭据和 TLS 读端。正式标签形如 `sim-platform/web:r35`，修订号记录该内容首次验收的版本。部署固定完整的 `repository@sha256:…`。Kubernetes 调度 Pod 到节点后，kubelet 按拉取策略检查镜像，containerd 下载缺失的内容并在该节点启动容器。工作站的 `docker images` 显示宿主 Docker 缓存。宿主 Docker 与 BuildKit 从只读回环地址 `127.0.0.1:15450/sim-platform/<角色>@sha256:…` 拉取正式镜像。回退清单保存上一套完整组合，两套共用的内容只保留一份。
 
 ```bash
 state=config/kubernetes/images/workstation-release.json
@@ -141,18 +141,20 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 在同一工作站演练恢复时，把演练节点的 kubelet 暂存目录和 containerd 镜像目录放到独立于原站 etcd 的物理盘上。用 `findmnt -T` 和 `lsblk` 核对宿主机上的源目录及父磁盘。节点启动后，在容器内用 `stat -Lc '%d:%i'` 检查 `/var/lib/kubelet` 和 `/var/lib/rancher/k3s/agent/containerd` 是否指向分配给它们的目录。原站的 etcd 数据库和打开的 WAL 位于 data1。本次演练将上述两类批量写入移到了 data2。
 
-r45/r44 的 `node-inputs.json` 登记了 k3d 节点镜像、K3s 基础包、Gateway API 安装器、Helm、GPU 恢复工具和工作 Pod 使用的对象存储 Service。索引中的相对路径以 `release-bootstrap` 为根。在这台工作站上可执行以下只读检查。
+r45/r44 的恢复索引登记了 k3d 节点镜像、K3s 基础包、Gateway API 安装器、Helm、GPU 恢复工具、etcd 与运行时盘启动检查，以及工作 Pod 使用的对象存储 Service。索引中的相对路径以 `release-bootstrap` 为根。在这台工作站上可执行以下只读检查。
 
 ```bash
 set -euo pipefail
 cd /mnt/data1/sim-platform-backups/sim-registry-auxiliary-20261202/release-bootstrap
-index=r45-r44/node-inputs.json
-printf '%s  %s\n' becea823dde8c7a2c122b696775cd0360d88495761634ba20e7e672f8843defb "$index" | sha256sum --check --strict
+index=r45-r44/node-inputs-490600352d4156769a597e2b1a3163fed871a486ae464b5dc42eddb9885ab48a.json
+printf '%s  %s\n' 490600352d4156769a597e2b1a3163fed871a486ae464b5dc42eddb9885ab48a "$index" | sha256sum --check --strict
 jq -er '[.ledger, .infrastructure, .chartInstaller, .chartInstallerImage, .releaseInputs[]][] | "\(.sha256)  \(.path)"' "$index" |
   sha256sum --check --strict
 ```
 
 首次启动时，将索引中 `infrastructure` 和 `chartInstallerImage` 对应的两个归档放入恢复节点的 K3s `agent/images/` 目录。前者提供 CoreDNS、pause、local-path provisioner 和 NVIDIA device plugin，后者提供原站使用的 `rancher/klipper-helm`。隔离节点已用该安装器完成 `kube-system/helm-install-gateway-api-crd`，逐一核对了与原站一致的 10 个 Gateway API CRD。将正式 Registry 域名登记到恢复网络的 DNS 或节点启动配置中，重启节点后复核域名、TLS 证书和按摘要拉取。
+
+创建恢复节点时，按索引中 `releaseInputs.readOnlyInputs` 的 6 组 `source` 和 `target` 添加 Docker 绑定 `--mount type=bind,src=<source>,dst=<target>,readonly`。本机这六个目录都位于 `/dev/sda1`。其中 `prepared-generation-1130` 供 `sim-step3-paired` 的 API 和 orchestrator 使用。按 `pairedClaim` 恢复 PV 和 PVC，将节点亲和性设为恢复节点，卷绑定引用恢复站点新建的 PVC UID。该输入的 6 份封存记录覆盖 251,572 个文件，校验依赖原文件的 inode 和 ctime。送入任务前，在两个 Pod 内分别核对只读挂载标志、设备和 inode，并验证全部封存记录。
 
 若恢复过程中 Pod 被重新创建，通过控制器、PVC/PV UID、底层目录和实际镜像摘要确认数据仍属原卷。本次重启后重新核实了 2 个 PostgreSQL 卷和 3 个对象存储卷，核对了冻结时的 5,668 条对象版本记录，按版本号实际下载了其中 10 个对象，并从两份数据库重新核对了成员关系和迁移记录。
 
@@ -165,7 +167,7 @@ python3 scripts/dev/restore_k3d_gpu_runtime.py "$GPU_BUNDLE_INDEX" \
   --sha256 "$GPU_BUNDLE_SHA256" --container-id "$K3D_CONTAINER_ID" --node-uid "$K8S_NODE_UID"
 ```
 
-r45/r44 的索引位于恢复盘的 `release-bootstrap/infrastructure/workstation-gpu-runtime/index.json`，SHA-256 为 `f5518b5cfe50f7acbefc96df5c6f6c3964af51d8fb8e0ad98e2fead277ae8cab`。同目录的 `restore-inputs.json` 指向已校验的离线工具。在该次空节点演练中，29 个文件共 350,628,615 字节。设备插件登记的两张卡与实际 GPU UUID 一致，每张实测 24,564 MiB，两个发布槽的 GPU 配置均通过原调度器的容量校验。
+r45/r44 的索引位于恢复盘的 `release-bootstrap/infrastructure/workstation-gpu-runtime/index.json`，SHA-256 为 `f5518b5cfe50f7acbefc96df5c6f6c3964af51d8fb8e0ad98e2fead277ae8cab`。在上述节点恢复索引中读取 `releaseInputs.gpu.path`，该文件登记了离线工具的路径和摘要。在该次空节点演练中，29 个文件共 350,628,615 字节。设备插件登记的两张卡与实际 GPU UUID 一致，每张实测 24,564 MiB，两个发布槽的 GPU 配置均通过原调度器的容量校验。
 
 ### 在空节点准备模型任务
 
@@ -190,13 +192,13 @@ python3 "$release" bootstrap "$ledger" --consumer primary --slot "$slot" --forma
 
 2026-12-05 20:51（北京时间），原节点接受 r45，r44 成为唯一回退版。每版启用 26 个角色，两套清单共用 25 个摘要，只有 Web 不同。r45 使用 `web:r45`，r44 使用 `web:r35`，标签中的数字表示该内容首次发布的修订。两套清单共引用 26 个正式仓库、27 个标签。主站 160 处镜像字段、10 套辅助 Helm 的 64 处字段、42 处独立容器绑定以及 17 项模型资格均已核对。发布后读回了原站 10 个指定 S3 对象版本，并恢复了各站原有的接单设置。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
 
-r44 的主站 15 条和辅助站 3 条业务路由全部完成。逐项记录含原模型 ID、Pod UID、实际镜像和按版本读回的产物。r45 上线后，已在本机 Chrome 用原成员会话打开工作台，页面显示了刚完成的 RoboTwin 运行 `9cacd6c548ce484f`。工作站回执为 `formal-live-r44-routes-accepted.json`、`wave-r45-accepted.json` 和 `original-owner-r45-chrome-dashboard.json`。
+原站在 r45 和 r44 分别完成主站 15 条、辅助站 3 条业务路由。逐项记录含模型 ID、Pod UID、实际镜像和按对象版本读回的结果。原站重启后，所有者在本机恢复接收器，再用 Chrome 打开成员工作台，页面显示 RoboTwin 运行 `9cacd6c548ce484f`。身份库的 `workbench-overview` 审计事件 `40870` 返回 HTTP 200。回执为 `formal-live-r45-routes-accepted.json`、`formal-live-r44-routes-accepted.json` 和 `r45-original-owner-after-restart-chrome-dashboard.json`。
 
-20:55 从 Registry 逐标签读回了 39 个正式标签、27 份不同摘要。多出的 12 个历史标签指向两槽仍需的摘要，候选库已有 0 个可拉取标签。旧库及历史别名的退役以隔离节点的两槽冷启动、实际回退和业务读回记录为准。清理前的回执为 `r45-registry-before-final-cleanup.json`。
+12 月 5 日 20:55 清理前逐标签读回了 39 个正式标签、27 份不同摘要。多出的 12 个历史标签指向两槽仍需的摘要，候选库已有 0 个可拉取标签。旧库及历史别名的退役以隔离节点的两槽冷启动、实际回退和业务读回记录为准。清理前的回执为 `r45-registry-before-final-cleanup.json`。
 
 2026-12-05 16:36（北京时间），r44 在原节点生效，r43 进入唯一回退槽。r44 的 26 个角色覆盖主站 160 处镜像字段、10 套辅助 Helm 的 64 处字段和 42 处独立容器绑定，已登记的运行配置全部指向正式地址。原站 17 项模型资格和 10 个指定 S3 对象版本均已读回，接单开关恢复。原所有者通过 OIDC 回调，本机 Chrome 已打开成员工作台，原身份目录的 HTTP 200 审计事件 `39815` 对应本次接收器。发布回执为 `wave-r44-accepted.json`，成员回执为 `original-owner-released-login.json`。[两套发布清单](../../config/kubernetes/images/workstation-release.json)
 
-16:48 逐标签核对时，正式库有 26 个角色仓库、43 个标签、29 份不同的 manifest 摘要。r44 和 r43 用到其中 29 个标签，另 14 个标签等待退役检查。候选库只剩 r45 的 Web 候选。旧库仍供保留的回退和历史恢复链路使用。现场清单为 `r44-formal-registries-and-docker.json`。
+16:48 逐标签核对时，正式库有 26 个角色仓库、43 个标签、29 份不同的 manifest 摘要。r44 和 r43 用到其中 29 个标签，另 14 个标签等待退役检查。候选库只剩 r45 的 Web 候选。当时的旧库仍为回退和历史恢复提供镜像。现场清单为 `r44-formal-registries-and-docker.json`。
 
 2026-12-05 11:50（北京时间）发布器确认现役为 r43，唯一回退版为 r42。r43 启用 23 个镜像角色，主站全部 160 处镜像字段使用正式地址和 21 个不同摘要。同期切换并读回了 7 处独立容器绑定、14 个已登记模型及 10 个指定 S3 对象版本。r42 的 160 处字段中还有 74 处依赖旧地址。两槽清单合计引用 23 个正式仓库的 27 个版本标签。当时旧库仍为 r42 及其他尚在迁移的消费者服务。
 
@@ -210,7 +212,7 @@ data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 ma
 
 工作站的逐项回执位于 `.local-data/maintenance/registry-cutover-20261202/`。发布槽与故障记录见 `post-incident-accepted-slots-and-storage.json`，历史镜像和控制面恢复分别见 `all-legacy-registry-content-on-data1.json`、`independent-native-control-restore-20261204.json`。检修前已将 39 项成功验收的回执、冻结输入和续迁脚本封存在 data1 的 root 专用恢复目录，归档位置与完整摘要见 `independent-inflight-release-checkpoint.json`。
 
-三个辅助站点共 5 个对象存储目录已预复制到 data1，合计 1,137 个文件、229,470,615,345 字节。源、目标逐文件元数据匹配，索引完整读回，较大的数据卷分别抽取头、中、尾各 64 KiB 校验。范围和逐文件清单见 `verified-auxiliary-volume-precopy.json`。业务切换时仍需补齐停写后的卷增量和同一时点的数据库，并从隔离站点验证模型与对象存储读回。
+三个辅助站点共 5 个对象存储目录已预复制到 data1，合计 1,137 个文件、229,470,615,345 字节。源、目标逐文件元数据匹配，索引完整读回，较大的数据卷分别抽取头、中、尾各 64 KiB 校验。范围和逐文件清单见 `verified-auxiliary-volume-precopy.json`。切换时取得三个辅助站点的数据库快照，补齐 96 个卷文件共 6,962,090,664 字节。三个站点的接单开关分别在 12.696 秒、13.105 秒和 10.694 秒后恢复原设置。各站对象版本数见 `cold-original-authority-deltas.json`。
 
 隔离集群的发布器回归覆盖了主 Helm 回退失败后两套辅助服务恢复到各自原配置，以及下一次实际回退。原 OIDC 提供方返回了同源的令牌端点和可读取的签名密钥；JSON 和多文档 YAML 各渲染出相同的 7 个资源，均通过 Kubernetes 服务端模拟。现场回执为 `publisher-repairs-real-helm.json` 与 `publisher-repairs-real-oidc.json`。
 
@@ -230,7 +232,7 @@ data1 的独立清单位于 `sim-platform-backups/sim-owner-invite-registry-cuto
 
 12 月 5 日，正式发布器为 r44 预留 26 个角色，包含所有者已批准的原 `oidc-recovery` 摘要 `sha256:062cde68b949f71b61bfc835568af58d1f0684263ef84870e5aa7821ba087a76`。预留覆盖主站 160 个字段、10 套辅助 Helm 的 64 个字段和 42 处独立绑定。预留时原站使用 r43，回退槽为 r42。r44 的 17 个登记模型中，主站 10 项、三个辅助站点各 1 项需要按新摘要重新验收。
 
-本次通过 Registry 接口逐标签读回，正式库共 26 个角色仓库、45 个标签。r43 和 r42 合计使用 27 个，r44 单独预留 6 个，其余 12 个历史名称指向 6 个仍在使用的 manifest。候选库另有 7 个标签。正式库中 12 个旧名的 `current` 和 `index` 记录已封存于 data1，索引 SHA-256 为 `e6437f99c827dcc268c758687709eea05594487cb58f3930c6544e82998f96d3`。在隔离的同版本 Distribution 2.8.2 上，用这 6 个真实 manifest 及其配置演练了标签从 18 个收敛到 6 个，再还原为 18 个。每一步均按摘要读回 manifest 和配置。两槽冷验、所有者登录及消费者检查通过后，退役程序在暂停正式写端期间归档多余的标签目录，继续保留被使用的摘要。工作站回执为 `resume-r44-reserved-registries.json` 和 `shared-formal-aliases-detached-test.json`。[Distribution 标签与 manifest 的删除实现](https://github.com/distribution/distribution/blob/v2.8.2/registry/handlers/manifests.go#L452-L493)
+r44 预留期间通过 Registry 接口逐标签读回，正式库当时有 26 个角色仓库、45 个标签。r43 和 r42 合计使用 27 个，r44 单独预留 6 个，其余 12 个历史名称指向 6 个仍在使用的 manifest。候选库另有 7 个标签。正式库中 12 个旧名的 `current` 和 `index` 记录已封存于 data1，索引 SHA-256 为 `e6437f99c827dcc268c758687709eea05594487cb58f3930c6544e82998f96d3`。在隔离的同版本 Distribution 2.8.2 上，用这 6 个真实 manifest 及其配置演练了标签从 18 个收敛到 6 个，再还原为 18 个。每一步均按摘要读回 manifest 和配置。两槽冷验、所有者登录及消费者检查通过后，退役程序在暂停正式写端期间归档多余的标签目录，继续保留被使用的摘要。工作站回执为 `resume-r44-reserved-registries.json` 和 `shared-formal-aliases-detached-test.json`。[Distribution 标签与 manifest 的删除实现](https://github.com/distribution/distribution/blob/v2.8.2/registry/handlers/manifests.go#L452-L493)
 
 11:54 和 11:56（北京时间）控制器两次失租，原节点重启计数由 102 增至 104。失租前一次 etcd 请求耗时约 8 秒。12:21 读回时计数已达 110。从 r43 正式切换结束到此次读回，内核没有记录新的 SATA 复位、块 I/O 或 ext4 错误。业务和身份数据仍由原节点提供，正式和辅助站点保持各自原有的接单设置。data1 上已复制 108 个独立的演练卷文件，共 15,650,538,892 字节，后续传输可以从该进度继续。
 
@@ -298,7 +300,7 @@ data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺�
 
 ## 工作站 r39 CPU 数据迁移（2026-12-02）
 
-r39 和唯一回退版 r38 覆盖 21 个角色。现役有 38 个摘要。数据和 LeRobot 导出各收敛为一个正式镜像，移除已退役的训练配置。两种镜像在隔离集群任务中导出同一条已发布的 100 帧 PushT 轨迹，并逐字段读回 HDF5 的 14 组数组。数据镜像执行了数据集检查，LeRobot 0.4.4 的官方读取器逐帧核对了导出。切换后已读回 5 个就绪副本及 14 个已登记模型的原资格。当前 161 个镜像配置位置中有 106 个仍使用旧地址。逐项回执见工作站 `.local-data/maintenance/registry-cutover-20261202/`。
+r39 和唯一回退版 r38 覆盖 21 个角色。现役有 38 个摘要。数据和 LeRobot 导出各收敛为一个正式镜像，移除已退役的训练配置。两种镜像在隔离集群任务中导出同一条已发布的 100 帧 PushT 轨迹，并逐字段读回 HDF5 的 14 组数组。数据镜像执行了数据集检查，LeRobot 0.4.4 的官方读取器逐帧核对了导出。切换后已读回 5 个就绪副本及 14 个已登记模型的原资格。r39 的 161 个镜像配置位置中有 106 个仍使用旧地址。逐项回执见工作站 `.local-data/maintenance/registry-cutover-20261202/`。
 
 ## 工作站 r38 和唯一回退版 r37（2026-12-02）
 
