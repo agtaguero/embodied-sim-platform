@@ -82,11 +82,18 @@ def mount_generation_api(app, service):
                                    idempotency_key: str | None = Header(default=None)):
         if service.validation_requests is not None:
             request = service.validation_requests.submit(job_id, idempotency_key)
+            headers = {"Location": "/api/generations/" + job_id}
             if "respond-async" in {p.strip().lower() for p in (prefer or "").split(",")}:
-                return JSONResponse(request, status_code=202 if request["status"] in {"QUEUED", "ACTIVE"} else 200,
-                                    headers={"Location": "/api/generations/" + job_id, "Preference-Applied": "respond-async"})
-            return service.validation_requests.wait_for_result(request)
+                headers["Preference-Applied"] = "respond-async"
+            return JSONResponse(request, status_code=202 if request["status"] in {"QUEUED", "ACTIVE"} else 200,
+                                headers=headers)
         return service.finalize_native_validation(job_id)
+
+    @app.post("/api/generations/{job_id}/validation/{identifier}/cancel")
+    def cancel_registration(job_id: str, identifier: str):
+        if service.validation_requests is None:
+            raise HTTPException(404, "导出登记不存在")
+        return service.validation_requests.cancel(job_id, identifier)
 
     @app.post("/api/generations/{job_id}/retry", status_code=202)
     def retry_generation(job_id: str, idempotency_key: str | None = Header(default=None)):

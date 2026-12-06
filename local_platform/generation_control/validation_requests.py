@@ -1,11 +1,12 @@
 """Durable official export and native acceptance on the controller's business queue."""
+import logging
 from queue import Queue
 from threading import Event
 from uuid import uuid4
 
 from fastapi import HTTPException
 
-from local_platform.execution_errors import AttemptFenced
+from local_platform.execution_errors import AttemptFenced, VersionReadUnavailable
 from local_platform.native.content import digest
 from local_platform.persistence.business_queue import admission_errors, notify_submission
 from local_platform.persistence.controller_lease import ControllerTermLost
@@ -54,6 +55,16 @@ class NativeExportRegistrations:
             notify_submission(self.wake, row["id"], self.capacity)
         return dict(row)
 
+    def cancel(self, job_id, identifier):
+        with self.store.unit_of_work():
+            db = self.store.db
+            db.execute("SELECT cancel_native_export(%s,%s)", (identifier, job_id))
+            row = db.execute(f"SELECT {self.columns} FROM native_export_registrations WHERE id=%s AND job_id=%s",
+                             (identifier, job_id)).fetchone()
+            if row is None:
+                raise HTTPException(404, "导出登记不存在")
+            return dict(row)
+
     def execute(self, identifier):
         with self.store.unit_of_work():
             row = self.store.db.execute("""UPDATE native_export_registrations SET phase='ACTIVE'
@@ -67,6 +78,10 @@ class NativeExportRegistrations:
         except Exception as error:
             status = error.status_code if isinstance(error, HTTPException) else 500
             reason = str(error.detail)[:1000] if isinstance(error, HTTPException) else "官方导出登记失败"
+            if isinstance(error, VersionReadUnavailable):
+                status, reason = 503, "暂时无法读取已封存的对象版本，请重试"
+            if not isinstance(error, HTTPException):
+                logging.getLogger(__name__).exception("Native export %s failed", identifier)
             with self.store.unit_of_work():
                 self.store.db.execute("""UPDATE native_export_registrations SET phase='FAILED',error=%s,
                     error_status=%s,finished_at=clock_timestamp() WHERE id=%s AND phase='ACTIVE'""",
@@ -79,15 +94,3 @@ class NativeExportRegistrations:
             WHERE id=%s AND job_id=%s AND phase='ACTIVE' RETURNING id""", (identifier, job_id)).fetchone()
         if row is None:
             raise AttemptFenced("官方导出登记的控制器已失去执行权")
-
-    def wait_for_result(self, registration):
-        while not self.service.stop.is_set():
-            if registration["status"] == "SUCCEEDED":
-                return self.service.registered_validation(registration["job_id"])
-            if registration["status"] in {"FAILED", "EXPIRED"}:
-                raise HTTPException(registration["error_status"] or 409, registration["error"])
-            self.service.stop.wait(.25)
-            with self.store.unit_of_work(read_only=True):
-                registration = self.store.db.execute(f"""SELECT {self.columns} FROM native_export_registrations
-                    WHERE id=%s""", (registration["id"],)).fetchone()
-        raise HTTPException(503, "官方导出登记服务正在停止")

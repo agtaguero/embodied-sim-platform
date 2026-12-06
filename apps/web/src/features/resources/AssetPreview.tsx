@@ -758,6 +758,17 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
       })
     return () => controller.abort()
   }, [base, native])
+  const cancelInspection = async () => {
+    if (!pendingId) return
+    try {
+      const result = await api<Inspection>(`${base}/requests/${encodeURIComponent(pendingId)}/cancel`, {
+        method: 'POST',
+      })
+      setReports((items) => items.map((item) => (item.id === result.id ? result : item)))
+    } catch (error) {
+      setHistoryError(message(error))
+    }
+  }
   useEffect(() => {
     if (!pendingId) return
     const controller = new AbortController()
@@ -875,6 +886,11 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
             )}{' '}
             {native ? '加载资产并检查 10 步物理' : '加载 GLB 交互预览'}
           </button>
+          {pendingId && (
+            <button className="text-button" onClick={() => void cancelInspection()}>
+              取消原生检查
+            </button>
+          )}
           {operation && (
             <p className="native-pending" role="status">
               {operation}…
@@ -911,6 +927,7 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
           )}
           {selected && (
             <>
+              {selected.status === 'cancelled' && <p role="status">本次原生检查已取消。</p>}
               {selected.archived && <p role="status">这次检查已归档。可查看原编号和检查结果，几何预览保留最近十次。</p>}
               {['queued', 'running'].includes(selected.status) && (
                 <p role="status">

@@ -39,7 +39,7 @@ class InspectionJobs:
         # The idempotency key remains bound after the full diagnostic leaves
         # the ten-entry history. Do not return a URL for retired geometry.
         fields = ('id', 'report_id', 'resource', 'format', 'inspection_type', 'created_at', 'finished_at', 'status',
-                  'error', 'task_execution')
+                  'error', 'task_execution', 'settings')
         value = {key: receipt[key] for key in fields if key in receipt}
         for stage, keys in (('engine_load', ('status',)), ('physics', ('status', 'requested_steps', 'completed_steps', 'finite'))):
             value[stage] = {k: receipt[stage][k] for k in keys if k in receipt.get(stage, {})}
@@ -95,6 +95,12 @@ class InspectionJobs:
                 or row[1].get("inspection_type", "asset") != self.service.inspection_type):
             raise HTTPException(404, "检查请求不存在")
         return with_dispatch_receipt(self._view(row), self.service.capacity, self.lane)
+
+    def cancel(self, resource_id, version_id, identifier):
+        with self.repo.transaction():
+            self.repo.db.execute("SELECT sim_platform.cancel_inspection_request(?,?,?,?)",
+                                 (identifier, resource_id, version_id, self.service.inspection_type))
+        return self.get(resource_id, version_id, identifier)
 
     def recent(self, version_id):
         with self.repo.lock:

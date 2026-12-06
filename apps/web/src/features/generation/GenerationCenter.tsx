@@ -127,7 +127,8 @@ type NativeValidation = {
   export_id?: string
 }
 type ValidationRegistration = {
-  status: 'QUEUED' | 'ACTIVE' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED'
+  id: string
+  status: 'QUEUED' | 'ACTIVE' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED' | 'CANCELLED'
   error?: string
 }
 const registering = (receipt?: ValidationRegistration) => receipt?.status === 'QUEUED' || receipt?.status === 'ACTIVE'
@@ -299,12 +300,13 @@ export default function GenerationCenter({
       if (sequence === operations.current.sequence) setBusy(false)
     }
   }
-  const finalizeValidation = async (job: Job) => {
+  const finalizeValidation = async (job: Job, cancelId?: string) => {
     if (busy) return
     const sequence = operations.current.sequence
     setBusy(true)
     try {
-      await api(`/generations/${encodeURIComponent(job.id)}/validation`, {
+      const path = `/generations/${encodeURIComponent(job.id)}/validation`
+      await api(cancelId ? `${path}/${encodeURIComponent(cancelId)}/cancel` : path, {
         method: 'POST',
         headers: { Prefer: 'respond-async', 'Idempotency-Key': crypto.randomUUID() },
       })
@@ -430,6 +432,13 @@ export default function GenerationCenter({
                               ? '官方导出已排队'
                               : '正在导出并核对轨迹'}
                             ，完成后会在这里显示登记结果。
+                            <button
+                              className="text-button"
+                              disabled={busy}
+                              onClick={() => void finalizeValidation(selected, selected.validation_registration?.id)}
+                            >
+                              取消官方导出
+                            </button>
                           </p>
                         ) : (
                           ['succeeded', 'partial'].includes(selected.status) &&

@@ -202,14 +202,6 @@ class NativeValidationMixin:
             raise HTTPException(409, '只有显式提交的原生验收作业可登记当前能力证据')
         return job, plan
 
-    def registered_validation(self, job_id):
-        _, plan = self.validation_job(job_id)
-        self._verify_plan(plan)
-        record = service_evidence(self, plan['recipe']['id'], plan['recipe']['identity_sha256'], job_id=job_id)
-        if not record:
-            raise HTTPException(409, '已有验收证据无法读回，请提交新的原生验收作业')
-        return record
-
     def finalize_native_validation(self, job_id, *, registration_id=None):
         # A dataset export lease prevents deletion throughout audit and publication;
         # expensive CPU work does not hold the supervisor's lock.

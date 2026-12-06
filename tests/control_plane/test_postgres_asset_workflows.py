@@ -363,3 +363,16 @@ def test_scene_admission_binds_seed_and_version_without_colliding_with_asset_key
     other = client.post(route(asset), json={"steps": 10}, headers=headers)
     assert other.status_code == 202 and other.json()["id"] != receipt["id"]
     assert client.get(url + "/requests/" + other.json()["id"]).status_code == 404
+    asset_location = other.headers["Location"]
+    assert client.post(asset_location.replace(route(asset), url) + "/cancel").status_code == 404
+    assert client.get(asset_location).json()["status"] == "queued"
+    for location in (initial.headers["Location"], asset_location):
+        for _ in range(2):
+            cancelled = client.post(location + "/cancel")
+            assert cancelled.status_code == 200, cancelled.text
+            assert cancelled.json()["status"] == "cancelled"
+        assert client.get(location).json()["status"] == "cancelled"
+    for service, identifier in ((assets, other.json()["id"]), (scenes, receipt["id"])):
+        assert service.jobs.repo.db.execute(
+            "SELECT count(*) FROM resource_external_references WHERE owner_kind=? AND owner_id=?",
+            ("inspection_request", identifier)).fetchone()[0] == 0

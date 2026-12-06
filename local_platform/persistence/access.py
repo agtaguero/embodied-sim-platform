@@ -20,6 +20,7 @@ def grant_api_role(credential, role):
         "SELECT,INSERT(id,request_key,request_sha,request,target_sha) ON resource_plan_checks",
         "SELECT,INSERT(id,request_key,request_sha,request,target_sha) ON generation_plan_checks",
         "SELECT,INSERT(id,job_id) ON native_export_registrations",
+        "EXECUTE ON FUNCTION cancel_inspection_request(text,text,text,text),cancel_native_export(text,text)",
         "SELECT,INSERT(identity_sha,receipt) ON resource_preflight_cache",
         "SELECT,INSERT(id,version_id,request_sha,profile_sha,document) ON asset_inspection_requests",
         "INSERT,UPDATE(document),DELETE ON sim_resources.asset_inspections",

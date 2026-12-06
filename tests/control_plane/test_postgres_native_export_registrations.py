@@ -63,3 +63,8 @@ def test_member_replays_registration_across_api_restarts(public_environment, pos
             owner = queue.own_lane("native-export")
             assert queue.claim("native-export", owner)["source_id"] == retry.json()["id"]
             assert queue.claim("native-export", owner) is None
+        cancelled = member.post(path + "/" + retry.json()["id"] + "/cancel")
+        assert cancelled.status_code == 200 and cancelled.json()["status"] == "CANCELLED"
+        assert member.get(location).json()["validation_registration"]["status"] == "CANCELLED"
+        fresh = member.post(path, headers={"Idempotency-Key": "after-cancellation"})
+        assert fresh.status_code == 202 and fresh.json()["id"] != retry.json()["id"]

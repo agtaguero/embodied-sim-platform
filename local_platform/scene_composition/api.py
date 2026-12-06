@@ -36,5 +36,11 @@ def mount_scene_composition_api(app, service):
             raise HTTPException(404, '检查请求不存在')
         return service.jobs.get(resource_id, version_id, identifier)
 
+    @router.post('/{resource_id}/versions/{version_id}/requests/{identifier}/cancel')
+    def cancel(resource_id: str, version_id: str, identifier: str):
+        if service.jobs is None:
+            raise HTTPException(404, '检查请求不存在')
+        return service.jobs.cancel(resource_id, version_id, identifier)
+
     app.include_router(router)
     return router

@@ -781,6 +781,17 @@ export default function SceneEditor({
       })
     return () => abort.abort()
   }, [resource])
+  const cancelInspection = async () => {
+    if (!pendingId) return
+    try {
+      const result = await api<Report>(`${endpoint(resource)}/requests/${encodeURIComponent(pendingId)}/cancel`, {
+        method: 'POST',
+      })
+      setReports((items) => items.map((item) => (item.id === result.id ? result : item)))
+    } catch (error) {
+      setError(message(error))
+    }
+  }
   useEffect(() => {
     if (!pendingId) return
     const abort = new AbortController()
@@ -791,10 +802,14 @@ export default function SceneEditor({
           signal: abort.signal,
         })
         if (abort.signal.aborted) return
+        setError((previous) => (previous.startsWith('组合检查进度读取失败') ? '' : previous))
         setReports((items) => items.map((item) => (item.id === pendingId ? result : item)))
         if (['queued', 'running'].includes(result.status)) timer = setTimeout(poll, 750)
       } catch (cause) {
-        if (!abort.signal.aborted) setError(`组合检查进度读取失败：${message(cause)}`)
+        if (!abort.signal.aborted) {
+          setError('组合检查进度读取失败：' + message(cause))
+          timer = setTimeout(poll, 2500)
+        }
       }
     }
     void poll()
@@ -930,7 +945,7 @@ export default function SceneEditor({
         }
         showNotice(
           ['queued', 'running'].includes(result.status)
-            ? '原生物理检查已提交，可在此版本查看进度。'
+            ? (saved ? '已保存 v' + saved.revision + '。' : '') + '原生物理检查已提交，可在此版本查看进度。'
             : `${saved ? `已保存 v${saved.revision}；` : ''}组合检查返回：引擎${stage(result.engine_load.status)}，物理${stage(result.physics.status)}。任务未检查。`,
           result.status === 'failed',
         )
@@ -1619,12 +1634,17 @@ export default function SceneEditor({
           <button
             className="button primary"
             aria-label="原生预览当前场景版本"
-            disabled={locked || dirty || historyLoading}
+            disabled={locked || dirty || historyLoading || Boolean(pendingId)}
             onClick={() => void saveOrPreview(false, true)}
           >
             <FlaskConical size={16} />
             原生预览当前版本
           </button>
+          {pendingId && (
+            <button className="text-button" onClick={() => void cancelInspection()}>
+              取消原生检查
+            </button>
+          )}
         </div>
         <small>
           采样会覆盖随机化字段的模板基值；同一场景版本也可能有不同 seed 的检查记录。原生预览不运行任务控制器。
@@ -1671,6 +1691,10 @@ export default function SceneEditor({
                     ? '见原生采样报告'
                     : '超过浏览器安全整数范围，数值显示可能舍入')}
             </p>
+            {report.status === 'cancelled' && <p role="status">本次原生检查已取消。</p>}
+            {['queued', 'running'].includes(report.status) && (
+              <p role="status">{report.status === 'queued' ? '原生检查正在排队' : '原生检查正在运行'}</p>
+            )}
             <div className="asset-inspection-stages">
               <div>
                 <span>引擎加载</span>
