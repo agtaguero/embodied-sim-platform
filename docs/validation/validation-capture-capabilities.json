@@ -54,6 +54,27 @@
             "path": ".local-data/maintenance/registry-cutover-20261202/portable-maniskill-4f52b495-cloud-layer-PushCube-v1-independent-audit.json",
             "sha256": "5de2c5d033490a9905172fac76e9094a71b0df406c9a1228d627b218a1d6a1e3"
           }
+        },
+        "645fe254ba7be5b515ae310804aa24a2dd7168d52a6cbb50d01cadf9e54f8645": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "645fe254ba7be5b515ae310804aa24a2dd7168d52a6cbb50d01cadf9e54f8645",
+          "capture_code_sha256": "a22519b6b237af6950e757ff21026db64c18fb238f227156e1e18505c28cdb3d",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Ten seeded HTTP captures in the pinned GPU image using the reviewed source. Independent native readback of commands, scene diversity, serialized trajectories and success predicates.",
+          "formal_batch": {
+            "path": ".local-data/validation/platform-review-20261206/maniskill/PushCube-v1/formal_batch.json",
+            "sha256": "3ddccf42b9ca0bf1ddf3008f978eeeb290773b45109bfba935cfd119b4211f18"
+          },
+          "independent_audit": {
+            "path": ".local-data/validation/platform-review-20261206/maniskill/PushCube-v1/independent_audit.json",
+            "sha256": "b8cb48d225c505c0134c31f51bbfbc717ebbe12b147f50fa234b76ea38109005"
+          }
         }
       }
     },
@@ -109,6 +130,27 @@
           "independent_audit": {
             "path": ".local-data/maintenance/registry-cutover-20261202/portable-maniskill-4f52b495-cloud-layer-PickCube-v1-independent-audit.json",
             "sha256": "0b2811666f369b2b0413f57b18ed5a83ffc97111b47f9355a7f7b37e1930ace3"
+          }
+        },
+        "37435d69492f698a668d30d583e85a44c27e226ee0ce167388ad8420cf69988a": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "37435d69492f698a668d30d583e85a44c27e226ee0ce167388ad8420cf69988a",
+          "capture_code_sha256": "a22519b6b237af6950e757ff21026db64c18fb238f227156e1e18505c28cdb3d",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Ten seeded HTTP captures in the pinned GPU image using the reviewed source. Independent native readback of commands, scene diversity, serialized trajectories and success predicates.",
+          "formal_batch": {
+            "path": ".local-data/validation/platform-review-20261206/maniskill/PickCube-v1/formal_batch.json",
+            "sha256": "00677f46fac9ff72e0b5706c225655cdf28f8fcb4a8ef85d46510ca72ff0ee93"
+          },
+          "independent_audit": {
+            "path": ".local-data/validation/platform-review-20261206/maniskill/PickCube-v1/independent_audit.json",
+            "sha256": "265e6e312e919f7a750a51d92493c60813ea884672b5da1bad08a200ca5082e0"
           }
         }
       }
@@ -184,6 +226,27 @@
           "independent_audit": {
             "path": ".local-data/maintenance/registry-cutover-20261202/portable-cloud-independent-audit.json",
             "sha256": "883558c7370c3ea91c8bf0c56a17deb69e0bfb2e5845b0e066942bb78359e391"
+          }
+        },
+        "80f247e8dea00ba01148cd43a43bd558ad5245c1f738674511bf24c8024339b7": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "80f247e8dea00ba01148cd43a43bd558ad5245c1f738674511bf24c8024339b7",
+          "capture_code_sha256": "7246fc2887136f4b3271e4d0523601c23ef3178e4aa3ae49abc5b544c086794e",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Ten seeded HTTP captures in the pinned GPU image using the reviewed source. Independent native readback of commands, scene diversity, serialized trajectories and success predicates.",
+          "formal_batch": {
+            "path": ".local-data/validation/platform-review-20261206/portable/formal_batch.json",
+            "sha256": "932bcecb51b9b81f253a23164632d546a995ff0fc57eb52d7c18490a761410a4"
+          },
+          "independent_audit": {
+            "path": ".local-data/validation/platform-review-20261206/portable/independent_audit.json",
+            "sha256": "4749c943397685d54deb76a7f9659a17fae69177cd6b3656a725ac755eabd3a9"
           }
         }
       }
