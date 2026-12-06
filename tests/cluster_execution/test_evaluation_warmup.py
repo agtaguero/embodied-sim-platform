@@ -92,12 +92,37 @@ def test_only_ready_current_lease_can_submit_and_duplicate_click_is_idempotent(n
     assert history["clock_error_ms"] == 3.2
 
 
+def test_ready_session_waits_for_lease_renewal_without_extending_idle_timeout(native_attempt):
+    source, (first, other), report = native_attempt
+    report({"ready": True})
+    ready = ledger.member_status(first.store, source, 90)
+    attempt = first.store.get(ready["attempt_id"])
+    with first.store.unit_of_work() as work:
+        previous = work.tasks.db.execute(
+            "UPDATE worker_leases SET expires_at=clock_timestamp()+interval '1 second' WHERE attempt_id=%s "
+            "RETURNING expires_at,token_hash", (attempt["attempt_id"],)).fetchone()
+    # The worker renews before expiry. Another reader still sees the old
+    # committed lease during the interval before the renewal commits.
+    with first.store.unit_of_work() as work:
+        work.leases.renew(attempt, previous["token_hash"], seconds=30)
+        work.tasks.db.execute("SELECT pg_sleep(greatest(0,extract(epoch FROM %s::timestamptz-clock_timestamp())))",
+                              (previous["expires_at"],)).fetchone()
+        waiting = ledger.member_status(other.store, source, 90)
+        assert waiting["stage"] == "waiting_for_lease" and waiting["expires_at"] == ready["expires_at"]
+        with pytest.raises(HTTPException) as blocked:
+            ledger.member_status(other.store, source, 90, submit=True)
+        assert blocked.value.status_code == 409
+    assert ledger.member_status(other.store, source, 90)["stage"] == "ready"
+    assert ledger.member_status(other.store, source, 90, submit=True)["stage"] == "submitted"
+
+
 def test_idle_expiry_without_any_browser_poll_revokes_prepared_attempt(native_attempt):
     source, (first, other), report = native_attempt
     report({"ready": True})
     with first.store.unit_of_work():
         first.store.db.execute("""UPDATE submissions SET created_at=clock_timestamp()-interval '91 seconds'
                               WHERE actor_id='native-warmup' AND operation=%s""", (ledger.READY,))
+    assert ledger.member_status(other.store, source, 90)["stage"] == "expired"
     assert report({"ready": True}) == {"cancel_requested": True}
     with pytest.raises(HTTPException):
         ledger.member_status(other.store, source, 90, submit=True)

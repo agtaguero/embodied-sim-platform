@@ -102,6 +102,29 @@ def test_native_api_queues_one_whole_sequence_with_selected_model_and_case_video
     manager.delete(run_id)
 
 
+def test_preparing_completed_stream_returns_original_result_and_attempt(fixture, monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    manager, service, _, _, client = fixture
+    fake_execution(fixture, monkeypatch)
+    value = create(fixture)
+    stream = value["streams"][0]["stream_id"]
+    service.enqueue(value["id"], stream, {})
+    run_id = manager.queue.get_nowait()
+    manager.execute(run_id)
+    cluster = SimpleNamespace(native_warmup_lock=lambda _: nullcontext(),
+                              executor=SimpleNamespace(store=SimpleNamespace(unreclaimed_run_ids=lambda _: set())),
+                              native_warmup_capability=lambda *_: {"supported": True, "idle_seconds": 90})
+    # The fixture froze its local model before attaching this test scheduler.
+    monkeypatch.setattr(service.service, "_verify", lambda value: None)
+    monkeypatch.setattr(manager, "cluster_execution", cluster, raising=False)
+    response = client.post(f"/api/libero-executions/{value['id']}/streams/{stream}/execute?warmup=prepare", json={})
+    assert response.status_code == 200, response.text
+    assert response.json()["results_complete"] and response.json()["streams"][0]["run_id"] == run_id
+    assert service.attempts(value["id"], stream)["total"] == 1 and manager.queue.empty()
+
+
 def test_cancelled_attempt_retries_entire_sequence_with_fresh_run(fixture, monkeypatch):
     manager, service, _, _, _ = fixture
     fake_execution(fixture, monkeypatch, cancel=True)
@@ -112,7 +135,15 @@ def test_cancelled_attempt_retries_entire_sequence_with_fresh_run(fixture, monke
     assert service.get(created['id'])['streams'][0]['can_resume']
     fake_execution(fixture, monkeypatch)
     service.enqueue(created['id'], stream['stream_id'], {}, resume=True)
-    second = manager.queue.get_nowait(); manager.execute(second)
+    second = manager.queue.get_nowait()
+    client = fixture[-1]
+    url = f"/api/libero-executions/{created['id']}/streams/{stream['stream_id']}/cancel"
+    assert client.post(url, params={"run_id": "unknown"}).status_code == 404
+    with service.lifecycle.preflight(service.kind, created["id"]) as next_preflight:
+        assert client.post(url, params={"run_id": first}).status_code == 200
+        assert not next_preflight.is_set()
+    assert manager.store.get(second)["status"] == "queued"
+    manager.execute(second)
     assert second != first and service.get(created['id'])['results_complete']
     assert service.attempts(created['id'], stream['stream_id'])['total'] == 2
 

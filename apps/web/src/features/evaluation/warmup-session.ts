@@ -14,7 +14,13 @@ export type Selection = {
   idle: number
 }
 type Check = { id: string; status: string; error?: string }
-type Stream = { stream_id: string; configuration_id: string; can_execute: boolean; run_id?: string }
+type Stream = {
+  stream_id: string
+  configuration_id: string
+  can_execute: boolean
+  run_id?: string
+  results_complete?: boolean
+}
 type Execution = { id: string; streams: Stream[] }
 type Receipt = {
   stage: string
@@ -253,7 +259,7 @@ export class WarmupSession {
                 update({ cancelling: false, ...this.received(row, status, now(), now(), false) })
                 continue
               }
-              await post(streamPath(row) + '/cancel')
+              await post(streamPath(row) + '/cancel?run_id=' + encodeURIComponent(row.run))
             }
             update({ phase: 'done', stage: 'cancelled', cancelling: false, error: '' })
             continue
@@ -286,7 +292,11 @@ export class WarmupSession {
               update({ phase: 'done', stage: 'cancelled', cancelling: false })
               continue
             }
-            const streams = execution.streams.filter((s) => s.can_execute || s.run_id)
+            if (execution.streams.length && execution.streams.every((s) => s.results_complete)) {
+              update({ execution: execution.id, phase: 'done', stage: 'succeeded', error: '' })
+              continue
+            }
+            const streams = execution.streams.filter((s) => !s.results_complete && (s.can_execute || s.run_id))
             if (!streams.length) {
               update({ phase: 'done', stage: 'failed', error: '所选模型没有可执行的配置' })
               continue
@@ -302,6 +312,10 @@ export class WarmupSession {
           } else if (row.phase === 'prepare') {
             const execution = await post<Execution>(streamPath(row) + '/execute?warmup=prepare')
             const stream = execution.streams.find((s) => s.stream_id === row.stream)
+            if (stream?.results_complete) {
+              update({ phase: 'done', stage: 'succeeded', cancelling: false, error: '' })
+              continue
+            }
             if (!stream?.run_id) {
               update({ phase: 'done', stage: 'failed', error: '未找到此配置的预热尝试' })
               continue

@@ -93,7 +93,9 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
         return service.enqueue(execution_id, stream_id, spec.model_dump(exclude_unset=True), resume=True)
 
     @router.post("/{execution_id}/streams/{stream_id}/cancel")
-    def cancel(execution_id: str, stream_id: str):
+    def cancel(execution_id: str, stream_id: str, run_id: str | None = None):
+        if run_id is not None:
+            return service.cancel(execution_id, stream_id, run_id=run_id)
         return service.cancel(execution_id, stream_id)
 
     @router.get("/{execution_id}/streams/{stream_id}/attempts")

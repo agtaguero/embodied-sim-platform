@@ -17,6 +17,7 @@ const labels: Record<string, string> = {
   loading_checkpoint: '正在加载权重',
   compiling_policy: '正在编译策略',
   preparing_scene: '正在准备场景和首帧',
+  waiting_for_lease: '正在确认执行器租约',
   ready: '评测已就绪',
   submitted: '已提交，等待原生首动作',
   first_action: '仿真器已完成首个策略动作',

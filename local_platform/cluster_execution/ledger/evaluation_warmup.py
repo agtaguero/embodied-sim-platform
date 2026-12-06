@@ -122,8 +122,10 @@ def member_status(store, run_id, seconds, *, submit=False, browser_timing=None):
             stage = "expired" if task["stop_reason"] == "WARMUP_IDLE_EXPIRED" else task["status"].lower()
         elif SUBMIT in events:
             stage = "submitted"
+        elif deadline and now >= deadline:
+            stage = "expired"
         elif deadline:
-            stage = "ready" if leased and now < deadline else "expired"
+            stage = "ready" if leased else "waiting_for_lease"
         else:
             progress = attempt.get("progress") or {}
             stage = (progress.get("warmup") or {}).get("stage") or progress.get("phase") or task["status"].lower()

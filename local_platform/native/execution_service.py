@@ -419,7 +419,7 @@ class NativeExecutionService:
                 if not (resume or prepare):
                     raise HTTPException(409, "已有尝试，需显式重试该配置")
                 self.assert_stopped(latest["run_id"])
-                if not prepare and latest["status"] == "succeeded" and not latest["run_deleted"]:
+                if latest["status"] == "succeeded" and not latest["run_deleted"]:
                     current = self.get(identifier)
                     if self._stream(current, stream_id)["results_complete"]:
                         return current
@@ -468,7 +468,12 @@ class NativeExecutionService:
             self.manager.queue.put(run["id"])
         return self.get(value["id"])
 
-    def cancel(self, identifier, stream_id=None):
+    def cancel(self, identifier, stream_id=None, *, run_id=None):
+        if run_id is not None:
+            _, attempt = self._attempt_record(identifier, stream_id, run_id)
+            if not attempt["run_deleted"] and attempt["status"] not in TERMINAL:
+                self.manager.cancel(run_id)
+            return self.get(identifier)
         value = self._load(identifier)
         streams = [self._stream(value, stream_id)] if stream_id is not None else value["streams"]
         for stream in streams:

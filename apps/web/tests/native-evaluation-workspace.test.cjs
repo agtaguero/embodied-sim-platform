@@ -624,6 +624,31 @@ test('reload at preview, freeze and prepare replays the same commands and only a
   assert.equal(h.page.requests.some(r=>r.url.endsWith('/cancel')),false)
 })
 
+test('a completed preparation returns the existing result without polling or cancelling the run', async () => {
+  const base='/libero-executions', path=base+'/e/streams/s', storage=memoryStorage()
+  const h=warmPage(storage)
+  const key=h.store.begin(warmSelection)
+  await h.page.flush()
+  find(h.page,base+'/preview')[0].resolve({id:'check',status:'SUCCEEDED'})
+  await h.page.flush()
+  find(h.page,base+'?check_id=check')[0].resolve({id:'e',streams:[
+    {stream_id:'previous',run_id:'already-done',results_complete:true}, {stream_id:'s',can_execute:true}]})
+  await h.page.flush()
+  const prepare=find(h.page,path+'/execute?warmup=prepare')[0]
+  h.store.cancel(key)
+  prepare.resolve({id:'e',streams:[{stream_id:'s',run_id:'completed-run',results_complete:true}]})
+  await h.page.flush()
+  assert.equal(h.store.snapshot()[0].stage,'succeeded')
+  assert.equal(h.store.snapshot()[0].phase,'done')
+  assert.equal(h.store.snapshot()[0].cancelling,false)
+  assert.equal(h.page.requests.some(r=>r.url.includes('warmup=true') || r.url.includes('/cancel')),false)
+  h.leave()
+  const restored=warmPage(storage)
+  await restored.page.flush()
+  assert.equal(restored.page.requests.length,0)
+  restored.leave()
+})
+
 test('explicit cancel while preview response is in flight releases just that owner',async()=>{
   const h=warmPage(memoryStorage()), base='/libero-executions'
   const key=h.store.begin(warmSelection)
@@ -658,7 +683,7 @@ test('refresh with cancel pending during prepare reattaches before releasing the
   await h.page.flush()
   find(h.page,path+'/attempts/same-run?warmup=true')[0].resolve({stage:'running'})
   await h.page.flush()
-  find(h.page,path+'/cancel')[0].resolve({})
+  find(h.page,path+'/cancel?run_id=same-run')[0].resolve({})
   await h.page.flush()
   assert.equal(h.store.snapshot()[0].stage,'cancelled')
   assert.equal(h.store.begin(warmSelection),key)

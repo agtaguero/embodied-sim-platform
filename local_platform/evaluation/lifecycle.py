@@ -368,7 +368,7 @@ class ExecutionFacade(ExecutionRecordsFacade):
                     result = self._queue_failed(value, args[0], retry_attempts, prepared)
                 else:
                     result = getattr(self.service, method)(identifier, *args, **kwargs)
-                if method == "cancel":
+                if method == "cancel" and kwargs.get("run_id") is None:
                     self.lifecycle.cancel_preflights(self.kind, identifier)
                 return self.lifecycle.decorate(self.kind, result)
 
@@ -413,8 +413,9 @@ class ExecutionFacade(ExecutionRecordsFacade):
     def enqueue_pending(self, identifier, budget, *, _preflight=None):
         return self._mutate("enqueue_pending", identifier, budget, _preflight=_preflight)
 
-    def cancel(self, identifier, *args):
-        return self._mutate("cancel", identifier, *args)
+    def cancel(self, identifier, *args, run_id=None):
+        options = {"run_id": run_id} if run_id is not None else {}
+        return self._mutate("cancel", identifier, *args, **options)
 
 
 class _ComposedFacade(_Facade):
