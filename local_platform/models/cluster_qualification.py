@@ -525,7 +525,11 @@ class ClusterModelQualifications:
                 if receipt is not None:
                     model = control._owned(receipt[1])
                     if model.get("status") == "READY":
-                        model = self.project_registered(model)
+                        try:
+                            model = self.project_registered(model)
+                        except AttemptFenced as exc:
+                            raise HTTPException(409, "原资格证明与当前登记不一致",
+                                                headers={"Idempotency-Status": "terminal"}) from exc
                     if receipt[0] != request_sha:
                         if (model.get("algorithm") == algorithm and model.get("name") == name
                                 and (model.get("cluster_profile_sha256") != profile.sha256
@@ -555,7 +559,11 @@ class ClusterModelQualifications:
                         and model.get("algorithm") == algorithm and model.get("status") == "READY"
                         and model.get("cluster_profile_sha256") == profile.sha256
                         and model.get("cluster_image_digest") == profile.image and not model.get("retained_model_artifact")):
-                    self._verify_registered(model, profile)
+                    try:
+                        self._verify_registered(model, profile)
+                    except AttemptFenced:
+                        # A fresh request may requalify a model whose proof no longer matches.
+                        continue
                     return remember(model)
                 if (archive and model.get("retained_model_artifact") == archive
                         and model.get("algorithm") == algorithm

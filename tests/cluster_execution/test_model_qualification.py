@@ -716,7 +716,7 @@ def test_cloud_registry_submission_never_probes_controller_runtime(tmp_path, mon
     assert model["cluster_image_digest"] == profile.image
 
 
-def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path):
+def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from contextlib import ExitStack, closing
     from fastapi import FastAPI
@@ -769,8 +769,23 @@ def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path
         ready = dict(new, status="READY", model_ready=True, cluster_qualification_sha256=proof["qualification_sha256"])
         models._save("models", ready)
         assert b.post(route, headers=new_key, json=request).json() == ready
+        from local_platform.execution_errors import AttemptFenced
+        def stale_release(*args):
+            raise AttemptFenced("Sealed release proof was superseded")
+        with monkeypatch.context() as patch:
+            patch.setattr(facade, "project_registered", stale_release)
+            response = a.post(route, headers=new_key, json=request)
+            assert response.status_code == 409 and response.headers["Idempotency-Status"] == "terminal"
         models._save("models", dict(ready, cluster_qualification_sha256="0" * 64))
         assert a.post(route, headers=new_key, json=request).status_code == 409
+        replacement_key = {"Idempotency-Key": "replace-stale-proof"}
+        replacement = b.post(route, headers=replacement_key, json=request)
+        assert replacement.status_code == 202
+        pending = replacement.json()
+        assert pending["status"] == "VALIDATING" and pending["id"] != ready["id"]
+        assert a.post(route, headers=replacement_key, json=request).json() == pending
+        assert b.post(route, json=request).json() == pending
+        assert a.post(route, headers=new_key, json=request).headers["Idempotency-Status"] == "terminal"
         models._save("models", dict(ready, qualification_round=2))
         assert b.post(route, headers=new_key, json=request).status_code == 409
         profile.image = "image@sha256:" + "c" * 64
@@ -779,8 +794,8 @@ def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path
         revoked = b.post(route, headers=key, json=request)
         assert revoked.status_code == 409 and "Idempotency-Status" not in revoked.headers
         assert a.post(route, headers={"Idempotency-Key": "new-unconfigured"}, json=request).status_code == 422
-        assert models.db.execute("SELECT COUNT(*) FROM qualification_requests").fetchone()[0] == 2
-        assert models.db.execute("SELECT COUNT(*) FROM models").fetchone()[0] == 2
+        assert models.db.execute("SELECT COUNT(*) FROM qualification_requests").fetchone()[0] == 3
+        assert models.db.execute("SELECT COUNT(*) FROM models").fetchone()[0] == 3
 
 
 @pytest.mark.parametrize("conflict", ["pending", "duplicate", "unverifiable"])
