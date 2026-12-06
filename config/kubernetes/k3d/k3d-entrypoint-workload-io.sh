@@ -37,16 +37,16 @@ budget() {
             matched = 1
         }
         END { if (!matched) exit 1 }
-    ' "$limit"
+    ' "$limit" || { echo "Unexpected I/O limits in $limit for $device_id" >&2; exit 1; }
 }
 
-grep -qw io "$groups/cgroup.subtree_control"
+grep -qw io "$groups/cgroup.subtree_control" || { echo "Missing delegated cgroup v2 I/O controller" >&2; exit 1; }
 grep -qw memory "$groups/cgroup.subtree_control" || {
     printf 'K3s startup requires the delegated cgroup v2 memory controller\n' >&2
     exit 1
 }
-state_device=$(device_for_mount /var/lib/rancher/k3s)
-scratch_device=$(device_for_mount /var/lib/kubelet)
+state_device=$(device_for_mount /var/lib/rancher/k3s) || { echo "Cannot resolve K3s state device" >&2; exit 1; }
+scratch_device=$(device_for_mount /var/lib/kubelet) || { echo "Cannot resolve kubelet scratch device" >&2; exit 1; }
 if [ "$mode" = apply ]; then
     mkdir -p "$groups/kubepods" "$groups/k3s"
 fi
@@ -54,6 +54,7 @@ fi
 # The server starts in init before it enters k3s. Protect allocations from both
 # stages so a system-disk swap-in cannot stall control-plane lease renewal.
 for service in init k3s; do
+    [ -d "$groups/$service" ] || { echo "Missing service cgroup $groups/$service" >&2; exit 1; }
     swap_limit=$groups/$service/memory.swap.max
     if [ ! -f "$swap_limit" ]; then
         printf 'K3s startup requires cgroup v2 swap accounting at %s\n' "$swap_limit" >&2

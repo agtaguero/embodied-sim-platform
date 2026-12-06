@@ -1,0 +1,13 @@
+[Unit]
+Description=Bind dedicated K3s storage at @TARGET@
+RequiresMountsFor=@SOURCE@ @STATE_ROOT@
+Before=docker.service
+
+[Mount]
+What=@SOURCE@
+Where=@TARGET@
+Type=none
+Options=bind,nosuid,nodev
+
+[Install]
+WantedBy=local-fs.target

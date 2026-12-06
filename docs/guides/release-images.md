@@ -318,3 +318,15 @@ data1 独立临时目录的四轮测试共执行 1,280 次同步写。8 KiB 顺�
 12 月 6 日最终盘点时，宿主 `docker images` 有 48 行、47 个不同镜像 ID。25 行缓存现役角色，`oidc-recovery` 已由 K3s 节点的 containerd 拉取。其余 23 行分别是 10 个已登记的本机构建输入、4 个离线依赖和 9 个上游或基础设施引用。宿主 `docker ps -a` 有 26 个容器，23 个运行，3 个已停止。停止的是两个暂停站点的 Dex 服务和一个另行登记的恢复节点。最终明细见 `workstation-inventory-complete.json`，33 份退役回执的 SHA-256 汇总在 `whole-site-registry-retirement-complete.json`。
 
 工作站发布配置已移除旧宿主仓库地址。用该配置实际执行了一次发布器 `sweep`，两套发布清单的 SHA-256 与执行前一致。正式库仍为 26 个仓库、27 个标签，候选库为零。每日保留任务已启用，实际执行及定时器读回见 `final-scheduled-retention-after-withdrawal.json`。
+
+
+### 重建宿主的两个 K3s 存储绑定
+
+分别从[绑定挂载模板](../../config/kubernetes/k3d/host-storage.mount.in)生成一个单元。
+将 `@STATE_ROOT@` 替换为实际 data2 上的 `site/k3s-state` 绝对路径。运行时单元的
+`@SOURCE@` 为 data3 上的 `sim-platform-k3s-runtime/containerd`，`@TARGET@` 为状态目录的
+`agent/containerd`。输入单元的源为 data3 上的 `sim-platform-isolated-inputs`，目标为状态目录的
+`isolated-inputs`。先核对两块盘的 UUID、目录和现存挂载，再用 `systemd-escape --path --suffix=mount "$target"`
+生成各自的文件名。安装在 `/etc/systemd/system/`，在维护窗口用 `systemctl daemon-reload` 和
+`systemctl enable --now "$unit"` 启用。用 `findmnt -T "$target" -o SOURCE,FSROOT,OPTIONS,UUID`
+逐项核对两个绑定，从节点执行运行时磁盘检查。恢复用的 data2 重建来源也需同步相同版本的启动检查。

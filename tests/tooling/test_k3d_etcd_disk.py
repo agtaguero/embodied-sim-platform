@@ -117,3 +117,17 @@ def test_invalid_companion_is_reported_at_its_installed_path(guarded_server):
     result = subprocess.run([hook, state], capture_output=True, text=True)
     assert result.returncode != 0
     assert "missing executable disk check " + str(guard) in result.stderr
+
+
+def test_single_file_hook_finds_guard_in_libexec(guarded_server, tmp_path):
+    hook, state = guarded_server
+    libexec = tmp_path / "usr/local/libexec/sim-k3d"
+    libexec.mkdir(parents=True)
+    guard = hook.with_name("k3d-entrypoint-runtime-disk.sh")
+    guard.rename(libexec / guard.name)
+    # Relocate the node's absolute libexec path into this test filesystem.
+    hook.write_text(hook.read_text().replace("/usr/local/libexec/sim-k3d/", str(libexec) + "/"))
+    subprocess.run([hook, state], check=True)
+    (state / "mount-failed").touch()
+    result = subprocess.run([hook, state], capture_output=True, text=True)
+    assert result.returncode and "mount, UUID or access differs" in result.stderr

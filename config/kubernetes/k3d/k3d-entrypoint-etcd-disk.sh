@@ -24,7 +24,7 @@ fi
 [ -f "$guard" ] && [ -x "$guard" ] || fail "missing executable disk check $guard"
 "$guard" "$config" "$disk" "$state" ||
     fail "mount, UUID or access differs from $config for $disk"
-read -r expected_uuid _ < "$config" || fail "cannot read $config"
+read -r expected_uuid _ < "$config" || [ -n "$expected_uuid" ] || fail "cannot read $config"
 [ "$(cat "$disk/.sim-workstation-etcd-disk")" = "$expected_uuid" ] ||
     fail "wrong or missing UUID marker on $disk"
 [ "$(readlink "$db/etcd")" = "../../control-plane-ssd/etcd" ] ||
