@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import io
 import json
+import os
 from pathlib import Path
 import signal
 import sys
@@ -241,23 +242,42 @@ def test_real_catalog_entry_loads_its_checkout_without_pythonpath(tmp_path, monk
 
 
 def test_real_child_holding_gil_does_not_stall_parent_cached_reads(tmp_path,monkeypatch):
-    ready=tmp_path/'ready';ctx=context()
-    directory=tmp_path/'cache'
-    from datetime import datetime,timezone
-    display.DisplayStore(directory).write(display.digest(ctx),display.projection(value('old')),datetime.now(timezone.utc).isoformat())
-    loader=display.CatalogProcessLoader(timeout_seconds=5)
-    # PyDLL keeps *this child's* interpreter GIL while libc sleep runs. If
-    # accidentally executed in the parent thread, concurrent reads block ~2s.
-    command(monkeypatch,loader,f"import ctypes\nopen({str(ready)!r},'w').write('ready')\nctypes.PyDLL(None).sleep(2)\n"+SUCCESS)
-    cache=display.DurableCatalogDisplay(loader,lambda:ctx,directory)
-    cache.read(refresh=True);wait_file(ready)
-    with ThreadPoolExecutor(4) as pool:
-        started=time.monotonic()
-        reads=[pool.submit(cache.read,refresh=True) for _ in range(12)]
-        assert all(f.result(timeout=.5)['items'][0]['id']=='old' for f in reads)
-        assert time.monotonic()-started<.5
-    assert settled(cache)['items'][0]['id']=='child'
-    cache.close()
+    from datetime import datetime, timezone
+
+    ctx = context()
+    directory = tmp_path / "cache"
+    display.DisplayStore(directory).write(display.digest(ctx), display.projection(value("old")),
+                                          datetime.now(timezone.utc).isoformat())
+    ready, release = tmp_path / "ready", tmp_path / "release"
+    os.mkfifo(release)
+    scan_timeout = 15
+    loader = display.CatalogProcessLoader(timeout_seconds=scan_timeout)
+    # PyDLL holds the child's GIL during read(2). Release it only once the
+    # parent has served every cached read, independent of scheduler latency.
+    command(monkeypatch, loader, f"""
+import ctypes
+fd = os.open({str(release)!r}, os.O_RDONLY)
+with open({str(ready)!r}, 'w') as marker:
+    marker.write('ready')
+assert ctypes.PyDLL(None).read(fd, ctypes.create_string_buffer(1), 1) == 1
+os.close(fd)
+""" + SUCCESS)
+    cache = display.DurableCatalogDisplay(loader, lambda: ctx, directory)
+    with open(release, "r+b", buffering=0) as gate:
+        try:
+            cache.read(refresh=True)
+            wait_file(ready)
+            with ThreadPoolExecutor(4) as pool:
+                started = time.monotonic()
+                reads = [pool.submit(cache.read, refresh=True) for _ in range(12)]
+                try:
+                    assert all(f.result(timeout=.5)["items"][0]["id"] == "old" for f in reads)
+                    assert time.monotonic() - started < .5
+                finally:
+                    gate.write(b"1")
+            assert settled(cache, timeout=scan_timeout)["items"][0]["id"] == "child"
+        finally:
+            cache.close()
 
 
 def test_close_or_invalidate_cannot_publish_child_result(tmp_path,monkeypatch):
