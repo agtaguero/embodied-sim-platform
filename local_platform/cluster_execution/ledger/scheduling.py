@@ -22,27 +22,29 @@ class SchedulingRepository:
             JOIN execution_pools p ON p.id=t.pool_id
             WHERE t.status='QUEUED' AND t.desired_state='RUN' AND t.queue_deadline_at>clock_timestamp()
             AND storage_admission_open()
-            AND p.active_capacity>(SELECT count(*) FROM task_attempts a JOIN tasks b ON b.id=a.task_id
-                                  WHERE NOT a.reclaimed AND b.pool_id=p.id)
+            AND p.active_capacity>=execution_pool_slots(t.spec) +
+                (SELECT coalesce(sum(execution_pool_slots(b.spec)),0)
+                 FROM task_attempts a JOIN tasks b ON b.id=a.task_id WHERE NOT a.reclaimed AND b.pool_id=p.id)
             ORDER BY q.service_index,
                 t.priority+least(32,floor(extract(epoch FROM clock_timestamp()-coalesce(t.enqueued_at,t.created_at))/60)) DESC,
                 coalesce(t.enqueued_at,t.created_at), t.id LIMIT 1 FOR UPDATE OF r SKIP LOCKED""").fetchone()
 
     def reserve_active(self, task):
         pool = self.db.execute(
-            "SELECT active_capacity,storage_admission_open() AS storage_ok FROM execution_pools WHERE id=%s FOR UPDATE",
-            (task["pool_id"],),
+            "SELECT active_capacity,storage_admission_open() AS storage_ok,execution_pool_slots(%s) AS demand "
+            "FROM execution_pools WHERE id=%s FOR UPDATE", (task["spec"], task["pool_id"]),
         ).fetchone()
         if pool is None:
             raise AttemptConflict("Execution pool is not configured")
         if not pool["storage_ok"]:
             raise AdmissionPaused("STORAGE_ADMISSION_PAUSED")
         active = self.db.execute(
-            """SELECT count(*) FROM task_attempts a JOIN tasks t ON t.id=a.task_id
+            """SELECT coalesce(sum(execution_pool_slots(t.spec)),0)
+            FROM task_attempts a JOIN tasks t ON t.id=a.task_id
             WHERE NOT a.reclaimed AND t.pool_id=%s""",
             (task["pool_id"],),
         ).fetchone()[0]
-        if active >= pool["active_capacity"]:
+        if active + pool["demand"] > pool["active_capacity"]:
             raise ActivePoolFull("ACTIVE_POOL_FULL")
 
     def charged(self, task):

@@ -94,7 +94,16 @@ def test_generation_and_staging_share_capacity_before_creating_files(active, con
         assert detail["state"] == "QUEUED"
         assert db.execute("SELECT count(*) FROM input_reservations").fetchone()[0] == 0
         db.execute("UPDATE business_work SET queue_deadline_at=clock_timestamp() WHERE id=%s", (detail["id"],))
+        document = db.execute("SELECT contents FROM domain_documents WHERE namespace='jobs' AND name=%s",
+                              (job_id + ".json",)).fetchone()
+        import json
+        raw = json.dumps({**json.loads(bytes(document[0])), "diagnostic": "native\0tail"}).encode()
+        db.execute("UPDATE domain_documents SET contents=%s, sha256=encode(sha256(%s),'hex') "
+                   "WHERE namespace='jobs' AND name=%s", (raw, raw, job_id + ".json"))
         ledger.maintain()
+        retained = db.execute("SELECT contents FROM domain_documents WHERE namespace='jobs' AND name=%s",
+                              (job_id + ".json",)).fetchone()
+        assert json.loads(bytes(retained[0]))["diagnostic"] == "native\0tail"
         assert client.get("/api/generations/" + job_id).json()["stopped_reason"] == "QUEUE_DEADLINE"
         assert db.execute("SELECT queued FROM queue_limits").fetchall() == [(0,), (0,)]
 
@@ -419,7 +428,7 @@ def test_qualification_validation_and_composition_use_original_rows_and_counter_
     queue = BusinessQueue(controllers[0].store)
     with connect(active) as db:
         for kind in ("vla", "robotwin", "robocasa"):
-            body = {"id": kind, "status": "VALIDATING", "validation_stage": "queued", "cluster_model_kind": kind}
+            body = {"id": kind, "diagnostic": "native\0tail", "status": "VALIDATING", "validation_stage": "queued", "cluster_model_kind": kind}
             db.execute("INSERT INTO sim_models.models(id,payload) VALUES(%s,%s)", (kind, json.dumps(body)))
         db.execute("""INSERT INTO sim_models.models(id,payload) VALUES('historical','{"status":"READY"}')""")
         db.execute("""INSERT INTO sim_external_validations.jobs(id,request_sha256,payload)
@@ -436,7 +445,7 @@ def test_qualification_validation_and_composition_use_original_rows_and_counter_
         db.execute("UPDATE business_work SET queue_deadline_at=clock_timestamp()")
         queue.maintain(reconcile_counts=True)
         assert db.execute("SELECT count(*) FROM business_work WHERE state='EXPIRED'").fetchone()[0] == 5
-        assert all(json.loads(payload)["model_ready"] is False for (payload,) in
+        assert all(json.loads(payload)["diagnostic"] == "native\0tail" and not json.loads(payload)["model_ready"] for (payload,) in
                    db.execute("SELECT payload FROM sim_models.models WHERE id<>'historical'"))
         assert json.loads(db.execute("SELECT payload FROM sim_external_validations.jobs").fetchone()[0])["status"] == "FAILED"
         assert json.loads(db.execute("SELECT record FROM sim_assets.composition_operations").fetchone()[0])["error"] == "QUEUE_DEADLINE"

@@ -1,6 +1,7 @@
 """Size PostgreSQL dispatch lanes from a dedicated K8s pool and operator reserves."""
 
 import argparse
+import math
 import json
 from pathlib import Path
 import subprocess
@@ -91,9 +92,16 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
             devices = int(allocated.get("nvidia.com/gpu", 0))
             if not 0 <= devices <= physical:
                 raise ValueError("Allocatable GPUs exceed the validated exclusive device inventory")
-            gpu_cost = max(p.resources.cpu_slots for p in gpu_profiles)
-            gpu_ram = max(p.resources.memory_mib for p in gpu_profiles)
-            gpu_disk = max(p.resources.ephemeral_storage_mib for p in gpu_profiles)
+            def units(profile):
+                topology = (profile.policy or {}).get("topology")
+                if not isinstance(topology, dict):
+                    return 1
+                from local_platform.cluster_execution.profile_v2 import peer_role
+                peer = topology[peer_role(topology) + "_resources"]["gpu_memory_mib"]
+                return max(1, int(peer > 0) + int(profile.resources.gpu_memory_mib > peer))
+            gpu_cost = max(math.ceil(p.resources.cpu_slots / units(p)) for p in gpu_profiles)
+            gpu_ram = max(math.ceil(p.resources.memory_mib / units(p)) for p in gpu_profiles)
+            gpu_disk = max(math.ceil(p.resources.ephemeral_storage_mib / units(p)) for p in gpu_profiles)
             gpu_slots = max(
                 0,
                 min(

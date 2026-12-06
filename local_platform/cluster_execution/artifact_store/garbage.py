@@ -1,5 +1,7 @@
 """Reconcile transfer leftovers by exact version after all issued tickets expire."""
 
+import logging
+
 from local_platform.cluster_execution.models import AttemptConflict
 from .repository import MAX_TICKET_SECONDS, artifact_ref
 
@@ -60,23 +62,32 @@ def retire_diagnostic(store, project, attempt_id, *, expected_manifest=None):
                 "manifest_sha256":row["manifest_digest"],"bytes":row["declared_bytes"],"files":files}
 
 
-def expire_failure_diagnostics(store, *, limit=16):
+def expire_failure_diagnostics(store, *, limit=16, stopping=lambda: False):
     """Retire reclaimed failures seven days after completion and finish their exact-version GC."""
     with store._transaction(read=True):
         due = store.db.execute(
             "SELECT u.project_id,u.attempt_id,u.id,u.state,c.manifest_digest " + _VERIFIED_FAILURE + """
             AND ((u.state='SEALED' AND r.finished_at <= clock_timestamp() - interval '7 days')
               OR (u.state='DISCARDED' AND u.gc_checked_at IS NULL AND u.expires_at<=clock_timestamp()))
-            ORDER BY u.state,r.finished_at,u.id LIMIT %s""", (limit,)).fetchall()
+            ORDER BY u.diagnostic_scan_at NULLS FIRST,r.finished_at,u.id LIMIT %s""", (limit,)).fetchall()
+    completed = 0
     for row in due:
-        if row["state"] == "SEALED":
-            retire_diagnostic(store, row["project_id"], row["attempt_id"], expected_manifest=row["manifest_digest"])
-        else:
-            collect_garbage(store, upload_id=row["id"])
-    return len(due)
+        if stopping():
+            break
+        with store._transaction():
+            store.db.execute("UPDATE artifact_uploads SET diagnostic_scan_at=clock_timestamp() WHERE id=%s", (row["id"],))
+        try:
+            if row["state"] == "SEALED":
+                retire_diagnostic(store, row["project_id"], row["attempt_id"], expected_manifest=row["manifest_digest"])
+            else:
+                collect_garbage(store, upload_id=row["id"], stopping=stopping)
+            completed += 1
+        except Exception:
+            logging.getLogger(__name__).exception("Could not retire failed diagnostic %s", row["id"])
+    return completed
 
 
-def collect_garbage(store, *, limit=16, upload_id=None):
+def collect_garbage(store, *, limit=16, upload_id=None, stopping=lambda: False):
     if type(limit) is not int or not 1 <= limit <= 256:
         raise ValueError("Invalid artifact collection limit")
     with store._transaction(read=True):
@@ -116,9 +127,13 @@ def collect_garbage(store, *, limit=16, upload_id=None):
                 store.db.execute("UPDATE artifact_uploads SET state='DISCARDED' WHERE id=%s", (upload,))
             files = store.db.execute("SELECT * FROM artifact_upload_files WHERE upload_id=%s", (upload,)).fetchall()
         for f in files:
+            if stopping():
+                return {"uploads_checked": 0, "versions_removed": removed}
             key = f["object_key"]
             keep = f["version_id"] if retained else None
             for multipart in store.objects.multipart(key):
+                if stopping():
+                    return {"uploads_checked": 0, "versions_removed": removed}
                 try:
                     store.objects.client.abort_multipart_upload(
                         Bucket=store.objects.bucket, Key=key, UploadId=multipart
@@ -126,6 +141,8 @@ def collect_garbage(store, *, limit=16, upload_id=None):
                 except store.objects.client.exceptions.NoSuchUpload:
                     pass
             for version in store.objects.versions(key):
+                if stopping():
+                    return {"uploads_checked": 0, "versions_removed": removed}
                 if version == keep:
                     continue
                 with store._transaction():
