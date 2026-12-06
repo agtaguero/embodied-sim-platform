@@ -11,10 +11,16 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 5f182c3059f53b33348718a88148193efaa833a4
+reviewed-through: 94e650909cafba63d133ed9d9e3326cdb733e628
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
 2026-12-06 联合评审已关闭本页全部 86 项。本地复查、回归结果和上线前的迁移步骤见[本轮验收记录](../validation/platform-review-fixes-20261206.md)。
 
 同日追加评审关闭 R-300 至 R-305。远端基点复现、本机回归和五个原生预检的结果见[追加评审验收记录](../validation/platform-review-fixes-20261206.md#追加评审-r-300-至-r-305)。
+
+## 资源检查、场景编辑与 Benchmark 目录
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-306 | 次要 | 复现 | `scripts/setup/benchmark_preview_mesh.py:57` `_localize_collada_images` | R-305 修复后，缺失的同级或 `../textures` 贴图只丢弃对应贴图；但绝对路径（`/abs/a.png`、Windows 导出器常写的 `file:///C:/...`）和越出资产根的引用（`../materials/a.png`、`../../shared/a.png`）在检查文件是否存在之前就抛 ValueError，即使文件不存在也让整次烘焙中止。`a93a9d7d` 之前这类引用会被跳过，网格照常转换。越界或绝对引用应按缺失贴图处理：不读取该文件，只移除对应贴图并保留网格。 | `b954c110..94e65090` |
