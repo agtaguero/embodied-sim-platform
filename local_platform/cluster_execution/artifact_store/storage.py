@@ -174,6 +174,12 @@ class S3Versions:
 
     def read_member(self, key, version, object_size, offset, size, sha256):
         """Read a digest-bound member of an immutable, uncompressed object."""
+        raw = self.read_range(key, version, object_size, offset, size)
+        if hashlib.sha256(raw).hexdigest() != sha256:
+            raise ValueError("Stored member checksum or length differs")
+        return raw
+
+    def read_range(self, key, version, object_size, offset, size):
         if not 0 <= offset <= offset + size <= object_size:
             raise ValueError("Member is outside the sealed object")
         with self._version_errors():
@@ -188,7 +194,7 @@ class S3Versions:
             else:
                 self.confirm_version(key, version, object_size)
                 raw = b""
-        if len(raw) != size or hashlib.sha256(raw).hexdigest() != sha256:
+        if len(raw) != size:
             raise ValueError("Stored member checksum or length differs")
         return raw
 

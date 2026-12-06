@@ -98,6 +98,10 @@ def test_exact_version_read_distinguishes_missing_and_temporary_errors(objects, 
             read()
         assert truncated.closed
     assert read() == len(data)
+    storage.client.put_object(Bucket=storage.bucket, Key="sample", Body=b"new version")
+    assert storage.read_range("sample", version, len(data), 1, 2) == data[1:3]
+    with pytest.raises(ValueError, match="outside"):
+        storage.read_range("sample", version, len(data), len(data), 1)
     marker = storage.client.delete_object(Bucket=storage.bucket, Key="sample")
     assert marker["DeleteMarker"] is True
     with pytest.raises(ValueError, match="version is missing"):

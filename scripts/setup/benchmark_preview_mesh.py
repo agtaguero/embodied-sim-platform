@@ -8,7 +8,6 @@ import argparse
 import hashlib
 import json
 import math
-import re
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
@@ -35,16 +34,13 @@ def check_archive(path):
             names.add(file.filename)
 
 
-def collada_input(source, scratch):
+def collada_input(source, scratch, asset_root=None):
     """Repair unbound texture slots without changing the original vertices or normals."""
     raw = source.read_bytes()
     if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
         raise ValueError("Unexpected entity in visual mesh")
-    # Most COLLADA inputs need no repair. Avoid parsing a second copy in that case.
-    if not any(b"texcoord=" not in tag for tag in re.findall(rb"<texture\s[^<>]*>", raw)):
-        return source, 0
     root = ET.fromstring(raw)
-    namespace = root.tag.split("}")[0] + "}"
+    namespace = root.tag.partition("}")[0] + "}" if root.tag.startswith("{") else ""
     bindings = {
         e.get("semantic")
         for e in root.iter(namespace + "bind_vertex_input")
@@ -63,20 +59,32 @@ def collada_input(source, scratch):
                 else:
                     raise ValueError("Ambiguous COLLADA UV binding")
                 fixed += 1
-    ET.register_namespace("", namespace[1:-1])
+    if namespace:
+        ET.register_namespace("", namespace[1:-1])
+    root_dir = (asset_root or source.parent).resolve(strict=True)
+    if not source.resolve(strict=True).is_relative_to(root_dir):
+        raise ValueError("COLLADA mesh is outside its asset root")
     normalized = scratch / source.name
-    ET.ElementTree(root).write(normalized, encoding="utf-8", xml_declaration=True)
-    for image in root.iter(namespace + "image"):
-        ref = image.findtext(namespace + "init_from", "")
-        if not ref or len(PurePosixPath(ref).parts) != 1 or ":" in ref or "\\" in ref:
+    # Resolve each local dependency relative to the original DAE. Keep the
+    # normalized XML and its private links inside scratch even for ../textures.
+    for number, image in enumerate(root.iter(namespace + "image")):
+        init = image.find(namespace + "init_from")
+        if init is None or not init.text:
             continue
-        original = source.parent / ref
-        if original.is_file() and not (scratch / ref).exists():
-            (scratch / ref).symlink_to(original)
+        ref = PurePosixPath(init.text)
+        if ref.is_absolute() or ":" in init.text or "\\" in init.text:
+            raise ValueError("Expected a local relative COLLADA texture")
+        original = (source.parent / ref).resolve(strict=True)
+        if not original.is_relative_to(root_dir) or not original.is_file():
+            raise ValueError("Expected a regular COLLADA image")
+        name = "texture-" + str(number) + original.suffix
+        (scratch / name).symlink_to(original)
+        init.text = name
+    ET.ElementTree(root).write(normalized, encoding="utf-8", xml_declaration=True)
     return normalized, fixed
 
 
-def convert(source, destination, target_faces, texture_edge):
+def convert(source, destination, target_faces, texture_edge, asset_root=None):
     import bpy
     from mathutils import Vector
 
@@ -101,10 +109,13 @@ def convert(source, destination, target_faces, texture_edge):
         bpy.ops.wm.obj_import(filepath=str(source))
     elif suffix == ".dae":
         with tempfile.TemporaryDirectory() as tmp:
-            normalized, fixed_uv_slots = collada_input(source, Path(tmp))
+            normalized, fixed_uv_slots = collada_input(source, Path(tmp), asset_root)
             bpy.ops.wm.collada_import(filepath=str(normalized))
             for img in bpy.data.images:
-                if img.source == "FILE" and img.has_data and not img.packed_file:
+                if img.source == "FILE" and not img.packed_file:
+                    img.reload()
+                    if not all(img.size):
+                        raise ValueError("Blender could not load the referenced COLLADA texture")
                     img.pack()
     elif suffix == ".stl":
         # STL has no declared axes. The glTF export converts from Blender Z-up to Y-up.
@@ -134,11 +145,18 @@ def convert(source, destination, target_faces, texture_edge):
         bpy.data.objects.remove(obj, do_unlink=True)
     total = sum(row[3] for row in baked)
     visible = []
+    if len(baked) > target_faces:
+        raise ValueError("Triangle budget cannot preserve every visible mesh")
+    available = min(total, target_faces) - len(baked)
+    remaining = total - len(baked)
     for name, mesh, matrix, triangles in baked:
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         obj.matrix_world = matrix
-        keep = min(triangles, max(96, round(triangles * target_faces / total)))
+        extra = round((triangles - 1) * available / remaining) if remaining else 0
+        keep = 1 + extra
+        available -= extra
+        remaining -= triangles - 1
         if keep < triangles:
             modifier = obj.modifiers.new("Static display mesh", "DECIMATE")
             modifier.ratio = keep / triangles
@@ -186,7 +204,7 @@ def convert(source, destination, target_faces, texture_edge):
     if (
         not 0 < vertices <= 2_000_000
         or not 0 < len(prims) <= 8192
-        or faces <= 0
+        or not 0 < faces <= target_faces
         or sum(a["count"] for a in access) > 4_000_000
     ):
         raise ValueError("Exported mesh exceeds the web viewer geometry budget")
@@ -210,12 +228,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--asset-root", type=Path, help="Root containing the mesh and its relative texture paths")
     parser.add_argument("--triangles", type=int, default=90_000)
     parser.add_argument("--texture-edge", type=int, default=1024)
     args = parser.parse_args()
     if not 96 <= args.triangles <= 500_000 or not 64 <= args.texture_edge <= 2048:
         parser.error("Unsupported offline rendering budget")
-    stats = convert(args.source.absolute(), args.destination.absolute(), args.triangles, args.texture_edge)
+    stats = convert(args.source.absolute(), args.destination.absolute(), args.triangles, args.texture_edge, args.asset_root)
     args.destination.with_suffix(".json").write_text(json.dumps(stats, sort_keys=True) + "\n")
 
 

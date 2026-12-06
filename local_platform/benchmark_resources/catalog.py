@@ -117,9 +117,15 @@ def inventory(root, *, scenes=None):
                             continue
                         raw = stream.read(SCENE_YAML_BYTES + 1)
                     if len(raw) > SCENE_YAML_BYTES:
-                        raise ValueError('厨房场景配置超过 256 KiB')
+                        scenes[relative] = {'preview_unavailable': '厨房场景配置超过 256 KiB'}
+                        continue
+                    try:
+                        definition = raw.decode('utf-8')
+                    except UnicodeDecodeError:
+                        scenes[relative] = {'preview_unavailable': '厨房场景配置不是 UTF-8'}
+                        continue
                     scenes[relative] = {'kind': 'layout' if match[1] == 'layouts' else 'style', 'split': match[2],
-                                        'sha256': hashlib.sha256(raw).hexdigest(), 'yaml': raw.decode('utf-8')}
+                                        'sha256': hashlib.sha256(raw).hexdigest(), 'yaml': definition}
                 continue
             if suffix == '.xml':
                 fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
@@ -278,7 +284,8 @@ def build_catalog(benchmark, config, project=ROOT):
             entry = Path(path)
             name = entry.parent.as_posix() if entry.stem.lower() in {'model', 'object', 'textured', 'mobility'} else path
             assets.append({'id': identifier(benchmark, root.key, path), 'kind': 'asset', 'benchmark': benchmark,
-                           **({'scene_definition': scenes[path]} if scenes and path in scenes else {}),
+                           **((scenes[path] if 'preview_unavailable' in scenes[path] else {'scene_definition': scenes[path]})
+                              if scenes and path in scenes else {}),
                            'name': name, 'path': path, 'root': root.key, 'collection_id': collection_id,
                            'asset_type': ('robot' if 'robots' in entry.parts else root.asset_type),
                            'format': entry.suffix[1:].lower(), 'read_only': True})

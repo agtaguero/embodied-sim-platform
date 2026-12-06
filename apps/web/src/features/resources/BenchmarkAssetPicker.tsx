@@ -4,7 +4,11 @@ import { workspaceHref } from '../../shared/workspace-navigation'
 import BenchmarkReferencePanel from './BenchmarkReferencePanel'
 import type { BenchmarkReference } from './BenchmarkReferencePanel'
 
-type Catalog = { items: { id: string; name: string; format: string }[]; total_pages: number; total: number }
+type Catalog = {
+  items: { id: string; name: string; format: string; preview_unavailable?: string; reference_unavailable?: string }[]
+  total_pages: number
+  total: number
+}
 export default function BenchmarkAssetPicker({
   disabled,
   onReferenced,
@@ -95,8 +99,15 @@ export default function BenchmarkAssetPicker({
             >
               <option value="">选择模型（共 {catalog.total} 项）</option>
               {catalog.items.map((item) => (
-                <option key={item.id} value={item.id}>
+                <option
+                  key={item.id}
+                  value={item.id}
+                  disabled={Boolean(item.preview_unavailable || item.reference_unavailable || item.format === 'yaml')}
+                >
                   {item.name} · {item.format}
+                  {item.preview_unavailable || item.reference_unavailable || item.format === 'yaml'
+                    ? '（仅供浏览）'
+                    : ''}
                 </option>
               ))}
             </select>

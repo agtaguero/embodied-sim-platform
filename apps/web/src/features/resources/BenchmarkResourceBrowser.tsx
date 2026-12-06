@@ -34,7 +34,7 @@ type Entry = {
   read_only: true
 }
 type Collection = { id: string; name: string; status: string; reason: string; asset_count: number }
-type Summary = { items: { id: string; name: string; engine: string; task_count: number }[] }
+type Summary = { items: { id: string; name: string; engine: string; task_count: number | null }[] }
 type Catalog = {
   items: Entry[]
   total: number
@@ -522,7 +522,8 @@ export default function BenchmarkResourceBrowser({ refreshToken = 0 }: { refresh
           >
             <span>{item.name}</span>
             <small>
-              {item.task_count} 任务 · {item.engine}
+              {item.task_count != null && item.task_count + ' 任务 · '}
+              {item.engine}
             </small>
           </button>
         ))}

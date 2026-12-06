@@ -100,7 +100,7 @@ def test_revision_preserves_existing_bytes_and_excludes_oversize(tmp_path, inlin
     member = {"path": "preview.glb", "size_bytes": len(pack), "sha256": digest(pack)}
     package = {
         "bundle": {
-            "entrypoint": "preview.glb",
+            "entrypoint": "preview.glb", "format": "glb",
             "files": [member],
             "total_bytes": len(pack),
             "limitations": ["static"],
@@ -119,3 +119,35 @@ def test_revision_preserves_existing_bytes_and_excludes_oversize(tmp_path, inlin
     assert set(new[old_key]) == {"new", "old"} and (dest / "geometry.pack").read_bytes().startswith(pack)
     assert new["blob_offsets"] == index["blob_offsets"] and new["assets"][1]["reference_unavailable"]
     assert "128 MiB" in new["assets"][2]["preview_unavailable"]
+
+
+def test_collada_resolves_nested_texture_within_the_asset_root(tmp_path):
+    asset = tmp_path / "asset"
+    mesh = asset / "meshes" / "model.dae"
+    mesh.parent.mkdir(parents=True)
+    texture = asset / "tex" / "a.png"
+    texture.parent.mkdir()
+    texture.write_bytes(b"texture")
+    mesh.write_text('<COLLADA><image><init_from>../tex/a.png</init_from></image>'
+                    '<diffuse><texture/></diffuse></COLLADA>')
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    normalized, repairs = collada_input(mesh, scratch, asset)
+    assert repairs == 1
+    assert (scratch / ET.parse(normalized).findtext(".//init_from")).read_bytes() == b"texture"
+    with pytest.raises(ValueError, match="regular COLLADA image"):
+        collada_input(mesh, scratch, mesh.parent)
+
+
+def test_mujoco_frame_applies_nested_defaults_and_removes_inherited_collision():
+    model = b"""<mujoco><default><mesh scale="2 2 2"/><material rgba="0 1 0 1"/>
+      <default class="collision"><geom group="0"/></default></default><asset>
+      <mesh name="shape" file="shape.obj"/><material name="green"/></asset>
+      <worldbody><frame pos="1 0 0"><geom mesh="shape" material="green"/>
+      <body childclass="collision"><geom type="box"/></body></frame></worldbody></mujoco>"""
+    raw, count = mujoco_copy(model, lambda path, directory, kind: path)
+    output = ET.fromstring(raw)
+    assert count == 1 and output.find(".//frame").get("pos") == "1 0 0"
+    assert len(output.findall(".//worldbody//geom")) == 1
+    assert output.find("./asset/mesh").get("scale") == "2 2 2"
+    assert output.find("./asset/material").get("rgba") == "0 1 0 1"

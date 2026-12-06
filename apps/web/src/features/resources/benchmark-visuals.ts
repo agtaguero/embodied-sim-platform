@@ -261,7 +261,7 @@ export async function loadBenchmarkVisual(
         parent.add(own)
         const className = settings.childclass || inherited
         for (const element of Array.from(bodyElement.children)) {
-          if (element.tagName === 'body') await body(element, own, className)
+          if (element.tagName === 'body' || element.tagName === 'frame') await body(element, own, className)
           if (element.tagName !== 'geom') continue
           const ownAttrs = attrs(element),
             g = { ...defaults.get(''), ...defaults.get(ownAttrs.class || className), ...ownAttrs }
@@ -378,7 +378,7 @@ export async function loadBenchmarkVisual(
       return result
     }
     const object =
-      bundle.format === 'xml'
+      bundle.format === 'xml' || bundle.format === 'mjcf'
         ? await mujoco(bundle.entrypoint)
         : bundle.format === 'urdf'
           ? await urdf(bundle.entrypoint)
@@ -417,7 +417,12 @@ export async function loadBenchmarkVisual(
     })
     if (!meshes) throw new Error('此文件没有可显示的实际网格')
     signal.throwIfAborted()
-    return { object, vertices, meshes, up: ['xml', 'urdf', 'obj', 'stl', 'msh'].includes(bundle.format) ? 'z' : 'y' }
+    return {
+      object,
+      vertices,
+      meshes,
+      up: ['xml', 'mjcf', 'urdf', 'obj', 'stl', 'msh'].includes(bundle.format) ? 'z' : 'y',
+    }
   } catch (error) {
     owned.forEach(disposeObject)
     urls.forEach((url) => URL.revokeObjectURL(url))

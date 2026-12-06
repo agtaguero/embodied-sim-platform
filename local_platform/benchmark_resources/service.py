@@ -52,9 +52,11 @@ class BenchmarkResources:
         for benchmark, (name, engine) in BENCHMARKS.items():
             if self.published is not None:
                 if benchmark in self.published.refs:
-                    catalog = self.catalog(benchmark)
-                    items.append({'id': benchmark, 'name': name, 'engine': engine, 'task_count': len(catalog['tasks']),
-                                  'manifest_sha256': catalog['manifest_sha256'], 'catalog_ref': catalog['catalog_ref']})
+                    catalog = self.cache.get(benchmark)
+                    items.append({'id': benchmark, 'name': name, 'engine': engine,
+                                  'task_count': len(catalog['tasks']) if catalog else None,
+                                  'manifest_sha256': catalog['manifest_sha256'] if catalog else None,
+                                  'catalog_ref': self.published.refs[benchmark]})
                 continue
             raw = (self.project / 'config/runtime-specs' / benchmark / 'tasks.json').read_bytes()
             manifest = json.loads(raw)

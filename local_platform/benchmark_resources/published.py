@@ -1,5 +1,4 @@
 """Project-local, immutable benchmark catalogues and their exact object versions."""
-from functools import lru_cache
 import json
 from pathlib import Path
 import re
@@ -20,22 +19,20 @@ PREPARED_INDEX_BYTES = 160 * 1024**2
 
 class PublishedCatalogs:
     def __init__(self, store, settings):
-        from ..cluster_execution.artifact_store.repository import parse_ref
-
         self.store = store
-        # Two large verified members across all catalogues, at most 64 MiB per API replica.
-        self._read_transfer = lru_cache(maxsize=2)(store.objects.read_member)
         self.refs = json.loads(Path(settings).read_bytes())
         if not isinstance(self.refs, dict) or not self.refs or not self.refs.keys() <= BENCHMARKS.keys():
             raise ValueError("Expected benchmark names and fixed project-local catalogue references")
-        for ref in self.refs.values():
-            parse_ref(ref, "default")
 
     def load(self, benchmark):
         ref = self.refs.get(benchmark)
         if ref is None:
             raise HTTPException(404, "此项目尚未发布该基准的资产目录")
-        manifest = self.store.resolve("default", ref)
+        from ..cluster_execution.models import AttemptConflict
+        try:
+            manifest = self.store.resolve("default", ref)
+        except (ValueError, KeyError, AttemptConflict) as exc:
+            raise HTTPException(503, "此基准发布的目录引用不可用") from exc
         sealed = SealedFiles(self.store.objects, manifest["files"])
         index = json.loads(sealed.read("catalog.json", INDEX_BYTES))
         if index.get("schema") not in {SCHEMA, FULL_SCHEMA} or index.get("benchmark") != benchmark:
@@ -94,6 +91,11 @@ class PublishedCatalogs:
         start = index * TRANSFER_PART_BYTES
         if index < 0 or start >= max(1, member.size_bytes):
             raise HTTPException(416, "模型文件分段超出范围")
-        reader = self._read_transfer if member.size_bytes > TRANSFER_PART_BYTES else None
-        raw = geometry.read(member, reader)
-        return raw[start:start + TRANSFER_PART_BYTES], f"{member.sha256}-part{index}"
+        if member.size_bytes <= TRANSFER_PART_BYTES:
+            raw = geometry.read(member)
+        else:
+            # The client verifies the complete encoded member and its decoded file.
+            row = geometry.row
+            raw = geometry.objects.read_range(row["object_key"], row["version_id"], row["size_bytes"],
+                                              member.offset + start, min(TRANSFER_PART_BYTES, member.size_bytes - start))
+        return raw, f"{member.sha256}-part{index}"

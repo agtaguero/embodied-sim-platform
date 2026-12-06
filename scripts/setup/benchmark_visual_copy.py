@@ -17,11 +17,11 @@ def _keep(parent, tags):
             parent.remove(node)
 
 
-def _geom_defaults(document):
+def _defaults(document, kind):
     classes = {}
 
     def collect(node, inherited):
-        geom = node.find("geom")
+        geom = node.find(kind)
         defaults = dict(inherited)
         if geom is not None:
             defaults.update(geom.attrib)
@@ -35,16 +35,17 @@ def _geom_defaults(document):
 
 
 def _visible_geoms(doc, world):
-    defaults = _geom_defaults(doc)
+    defaults = _defaults(doc, "geom")
     rows = []
 
     def visit(body, incoming):
         inherited = body.get("childclass", incoming)
         for node in body:
-            if node.tag == "body":
+            if node.tag in {"body", "frame"}:
                 visit(node, inherited)
             if node.tag == "geom":
                 attrs = {**defaults.get("", {}), **defaults.get(node.get("class", inherited), {}), **node.attrib}
+                attrs["class"] = node.get("class", inherited)
                 rows.append((body, node, attrs))
 
     visit(world, "")
@@ -99,6 +100,13 @@ def mujoco_copy(raw, stage):
     asset = doc.find("asset")
     if asset is None:
         asset = ET.SubElement(doc, "asset")
+    for kind in ("mesh", "material", "texture"):
+        defaults = _defaults(doc, kind)
+        for element in asset.findall(kind):
+            attrs = {**defaults.get(element.get("class", ""), {}), **element.attrib}
+            attrs.pop("class", None)
+            element.attrib.clear()
+            element.attrib.update(attrs)
     compiler = doc.find("compiler")
     dirs = compiler.attrib if compiler is not None else {}
     meshdir, texturedir = dirs.pop("meshdir", ""), dirs.pop("texturedir", "")
@@ -132,8 +140,9 @@ def mujoco_copy(raw, stage):
         else:
             asset.remove(node)
     _keep(doc, {"worldbody", "asset", "compiler"})
-    for body in [world, *world.iter("body")]:
-        _keep(body, {"geom", "body"})
+    for body in [world, *world.iter("body"), *world.iter("frame")]:
+        body.attrib.pop("childclass", None)
+        _keep(body, {"geom", "body", "frame"})
     return ET.tostring(doc, encoding="utf-8"), len(geoms)
 
 

@@ -57,7 +57,18 @@ python -m local_platform.benchmark_resources.publish_catalog "$BATCH_DIR" \
 指向该项目的对象存储连接文件。发布器校验每个内容文件、封存清单并读回固定版本索引。
 重复发布同一批次会取得同一回执。更新已有目录时传入 `--previous-ref` 和上一版完整的
 `artifact://…@修订号`。将返回的 `ref` 按基准名填入 Helm 的 `benchmarkCatalogs`，与
-API、编排器一起滚动更新。各副本只读该映射中登记的项目目录。已保存的场景继续引用原资产版本。
+API、编排器一起滚动更新。每次发布都会完整替换该基准的可见目录。用
+`package_catalog` 更新时，请传入所有要保留的资产；只传一个 ID 会让其余资产从新目录消失。
+给已有 v2 几何包补充预览时，用以下命令生成包含旧条目和新预览的独立修订，再用
+`publish_catalog` 和原目录的 `--previous-ref` 封存。原件大小清单是以资产 ID 为键、以字节数为值的 JSON 对象。
+
+```sh
+python -m scripts.setup.benchmark_preview_revision --base "$OLD_PACKAGE" --additions "$PREVIEWS" \
+  --index-sha256 "$OLD_INDEX_SHA" --pack-sha256 "$OLD_PACK_SHA" \
+  --original-sizes "$SIZES_JSON" --destination "$NEW_PACKAGE"
+```
+
+各副本只读该映射中登记的项目目录。已保存的场景继续引用原资产版本。
 
 ## 从 Benchmark 资产组合新任务
 

@@ -353,3 +353,15 @@ def test_invalid_usdz_is_a_reported_preview_error(browser):
     response = client.get(f"/api/benchmark-resources/libero/assets/{asset['id']}/bundle")
     assert response.status_code == 422
     assert '实际文件暂不能预览' in response.json()['detail']
+
+
+@pytest.mark.parametrize("record", [[], {"buffers": {}}, {"accessors": [{"count": "many"}]},
+                                     {"images": [{"uri": 42}]}])
+def test_malformed_glb_is_rejected_at_the_individual_model(tmp_path, record):
+    import struct
+
+    data = json.dumps(record).encode()
+    model = b"glTF" + struct.pack("<III", 2, len(data) + 20, len(data)) + b"JSON" + data
+    (tmp_path / "bad.glb").write_bytes(model)
+    with pytest.raises(ValueError, match="GLB"):
+        visual_bundle(tmp_path, {"path": "bad.glb", "format": "glb"}, "/visual")

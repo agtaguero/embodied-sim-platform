@@ -12,8 +12,28 @@ from ..cluster_execution.artifact_store.sealed_files import SealedFiles
 from ..cluster_execution.artifacts import file_identity, ordinary
 from .catalog import BENCHMARKS, KITCHEN_SCENE, SCENE_YAML_BYTES
 from .files import MAX_FILE
-from .geometry_pack import PACK, write_pack
+from .geometry_pack import PACK, PACKAGE_METADATA_BYTES, GeometryPack, write_pack
 from .published import FULL_SCHEMA, INDEX_BYTES, PREPARED_INDEX_BYTES, SCHEMA
+
+
+class _LocalPack:
+    def __init__(self, path):
+        self.path = path
+        self.size = path.stat().st_size
+        self.objects = self
+
+    def row(self, name):
+        return {"object_key": name, "version_id": "local", "size_bytes": self.size}
+
+    def read_member(self, key, version, capacity, offset, size, checksum):
+        if not 0 <= offset <= offset + size <= self.size or size > max(MAX_FILE, PACKAGE_METADATA_BYTES):
+            raise ValueError("Invalid prepared pack member bounds")
+        with self.path.open("rb") as stream:
+            stream.seek(offset)
+            raw = stream.read(size)
+        if len(raw) != size or hashlib.sha256(raw).hexdigest() != checksum:
+            raise ValueError("Invalid prepared pack member digest")
+        return raw
 
 
 def publish_catalog(store, directory, *, previous_ref=None):
@@ -26,6 +46,16 @@ def publish_catalog(store, directory, *, previous_ref=None):
     schema = index.get("schema")
     if schema not in {SCHEMA, FULL_SCHEMA} or benchmark not in BENCHMARKS or (schema == SCHEMA and len(raw) > INDEX_BYTES):
         raise ValueError("Invalid benchmark catalogue")
+    packed = schema == FULL_SCHEMA and "blob_offsets" in index
+    if packed:
+        if len(raw) > INDEX_BYTES:
+            raise ValueError("Packed catalogue index exceeds the read budget")
+        pack = ordinary(directory, PACK)
+        geometry = GeometryPack(_LocalPack(pack), index["blob_offsets"], index.get("package_index", {}))
+        packages = ({key: geometry.package(key) for key in index["package_index"]}
+                    if "package_index" in index else index["packages"])
+    else:
+        packages = index["packages"]
     assets = {row["id"] for row in index["assets"]}
     unavailable = {row["id"] for row in index["assets"] if isinstance(row.get("preview_unavailable"), str)
                    and row["preview_unavailable"].strip()}
@@ -39,10 +69,10 @@ def publish_catalog(store, directory, *, previous_ref=None):
                 raise ValueError("Invalid kitchen scene definition")
             definitions.add(row["id"])
     if (not assets or len(assets) != len(index["assets"]) or ((unavailable or definitions) and schema == SCHEMA)
-            or unavailable & definitions or set(index["packages"]) != assets - unavailable - definitions):
+            or unavailable & definitions or set(packages) != assets - unavailable - definitions):
         raise ValueError("Every asset needs a package or an explicit preview limitation")
-    bundles = [package["bundle"] for package in index["packages"].values()]
-    bundles.extend(package["display_materials"]["bundle"] for package in index["packages"].values()
+    bundles = [package["bundle"] for package in packages.values()]
+    bundles.extend(package["display_materials"]["bundle"] for package in packages.values()
                    if "display_materials" in package)
     if index["panda"] is not None:
         bundles.append(index["panda"])
@@ -55,7 +85,12 @@ def publish_catalog(store, directory, *, previous_ref=None):
                 raise ValueError("Inconsistent catalogue blob declaration")
     with TemporaryDirectory(dir=Path(directory).parent) as scratch:
         inputs = {}
-        if schema == FULL_SCHEMA:
+        if packed:
+            for checksum, size in sizes.items():
+                geometry.blob(checksum, size, read=True)
+            inputs[PACK] = pack
+            pack_size = pack.stat().st_size
+        elif schema == FULL_SCHEMA:
             pack = Path(scratch) / PACK
             offsets, packages, pack_size = write_pack(pack, directory, sizes, index.pop("packages"))
             index.update(blob_offsets=offsets, package_index=packages)
@@ -97,7 +132,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--credential-file", type=Path, required=True, help="project database connection file")
-    parser.add_argument("--previous-ref", help="append to this exact previous catalogue revision")
+    parser.add_argument("--previous-ref", help="publish a complete replacement of this exact revision; include every asset to retain")
     args = parser.parse_args()
     with TemporaryDirectory() as scratch, closing(PostgresAttemptStore(
         scratch, database=PostgresAttemptDatabase(args.credential_file, None)

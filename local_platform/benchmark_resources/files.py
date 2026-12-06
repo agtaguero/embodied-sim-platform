@@ -173,12 +173,20 @@ def visual_bundle(root, asset, base_url, *, obj_materials=None, contents=None, r
             if struct.unpack_from('<I', raw, 8)[0] != len(raw) or raw[16:20] != b'JSON' or 20 + length > len(raw):
                 raise ValueError('GLB 声明长度或 JSON chunk 无效')
             document = json.loads(raw[20:20 + length])
+            if not isinstance(document, dict) or any(
+                not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows)
+                for rows in (document.get(field, []) for field in ('buffers', 'images', 'nodes', 'animations', 'accessors'))
+            ):
+                raise ValueError('GLB JSON 模型记录无效')
             for item in document.get('buffers', []) + document.get('images', []):
+                if 'uri' in item and not isinstance(item['uri'], str):
+                    raise ValueError('GLB 视觉依赖 URI 无效')
                 if item.get('uri'):
                     refs.append(dependency(entry, item['uri']))
             if document.get('animations') or len(document.get('nodes', [])) > 8192:
                 raise ValueError('当前只读预览不加载动画或超过 8192 个节点的 GLB')
-            if sum(item.get('count', 0) for item in document.get('accessors', [])) > 4000000:
+            counts = [item.get('count') for item in document.get('accessors', [])]
+            if any(type(n) is not int or n < 0 for n in counts) or sum(counts) > 4000000:
                 raise ValueError('GLB accessor 超过预览预算')
         elif suffix == '.usdz':
             with zipfile.ZipFile(io.BytesIO(raw)) as archive:
@@ -208,6 +216,9 @@ def visual_bundle(root, asset, base_url, *, obj_materials=None, contents=None, r
 
 
 def file_error(exc):
+    from local_platform.execution_errors import VersionReadUnavailable
+    if isinstance(exc, VersionReadUnavailable):
+        return HTTPException(503, '模型文件暂不可读', headers={'Retry-After': '2'})
     if isinstance(exc, HTTPException):
         return exc
     return HTTPException(422, '实际文件暂不能预览：' + str(exc)[:350])

@@ -1,8 +1,10 @@
 """Append verified static previews to a sealed v2 Benchmark geometry pack."""
 
+import argparse
 import hashlib
 import json
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 import re
 import shutil
 
@@ -13,7 +15,18 @@ from local_platform.benchmark_resources.published import FULL_SCHEMA, INDEX_BYTE
 
 
 def append_previews(base, index_sha, pack_sha, additions, destination, *, original_sizes):
-    """Keep every old offset and package intact and grant no new native references."""
+    """Commit a complete revision only after the base and all additions validate."""
+    if destination.exists() and any(destination.iterdir()):
+        raise ValueError("Preview revision requires a new or empty output directory")
+    with TemporaryDirectory(dir=destination.parent) as temporary:
+        work = Path(temporary) / "revision"
+        work.mkdir()
+        count = _build(base, index_sha, pack_sha, additions, work, original_sizes)
+        work.replace(destination)
+        return count
+
+
+def _build(base, index_sha, pack_sha, additions, destination, original_sizes):
     index_bytes = (base / "catalog.json").read_bytes()
     if hashlib.sha256(index_bytes).hexdigest() != index_sha:
         raise ValueError("Base catalog digest differs")
@@ -45,8 +58,10 @@ def append_previews(base, index_sha, pack_sha, additions, destination, *, origin
         files = bundle["files"]
         paths = {str(checked_path(f["path"])) for f in files}
         total = sum(f["size_bytes"] for f in files)
+        formats = {".xml": {"xml", "mjcf"}, ".urdf": {"urdf"}, ".glb": {"glb"}}
+        allowed = formats.get(PurePosixPath(bundle["entrypoint"]).suffix.lower(), set())
         if (
-            bundle["entrypoint"] not in paths
+            bundle.get("format") not in allowed or bundle["entrypoint"] not in paths
             or len(paths) != len(files)
             or not 0 < len(files) <= MAX_FILES
             or not 0 < total == bundle["total_bytes"] <= MAX_BUNDLE
@@ -67,6 +82,8 @@ def append_previews(base, index_sha, pack_sha, additions, destination, *, origin
         packages[identifier] = package
         assets[identifier].pop("preview_unavailable")
         assets[identifier]["reference_unavailable"] = "此条目提供静态预览副本，自建场景引用仍需核验原生模型依赖。"
+    if set(original_sizes) - reasons.keys() != packages.keys():
+        raise ValueError("A model within the visual budget has no prepared package")
     for identifier, why in reasons.items():
         if not why.strip():
             raise ValueError("Empty model limitation")
@@ -105,3 +122,14 @@ def append_previews(base, index_sha, pack_sha, additions, destination, *, origin
     (destination / "catalog.json").write_bytes(raw)
     delta.unlink()
     return len(packages)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("base", "additions", "destination", "original-sizes"):
+        parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--index-sha256", required=True)
+    parser.add_argument("--pack-sha256", required=True)
+    args = parser.parse_args()
+    print(append_previews(args.base, args.index_sha256, args.pack_sha256, args.additions, args.destination,
+                          original_sizes=json.loads(args.original_sizes.read_bytes())))

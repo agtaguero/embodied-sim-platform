@@ -58,7 +58,7 @@ def package_catalog(benchmark, config, project, destination, *, selected=(), pan
 
         packages = {}
         for item in catalog["assets"]:
-            if "scene_definition" in item:
+            if "scene_definition" in item or item.get("preview_unavailable"):
                 continue
             root = roots[item["root"]]
             materials = (roots["robots"].path.parent if not selected and benchmark in {"libero", "robocasa"}

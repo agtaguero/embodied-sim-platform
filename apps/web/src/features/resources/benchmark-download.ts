@@ -97,7 +97,7 @@ export async function downloadBenchmarkFiles(files: VisualFile[], signal: AbortS
               redirect: 'error',
               headers: acceptGzip ? { Accept: 'application/gzip, application/octet-stream' } : undefined,
             })
-            if ([502, 503, 504].includes(response.status)) {
+            if ([502, 503, 504, 520, 521, 522, 523, 524].includes(response.status)) {
               await response.body?.cancel()
               throw new Interrupted('HTTP ' + response.status)
             }
