@@ -410,16 +410,16 @@ class NativeExecutionService:
         election = self.manager.cluster_execution.native_warmup_lock(stream_id) if prepare else nullcontext()
         with self.lock, self.manager.proc_lock, election:
             latest = self._latest(stream_id)
-            if prepare and latest and not latest["run_deleted"]:
+            if prepare and latest and latest["status"] not in TERMINAL and not latest["run_deleted"]:
                 if self.store.get(latest["run_id"], private=True).get("_evaluation_warmup") == warmup:
                     return self.get(identifier)
             if self._active(latest):
                 raise HTTPException(409, "前一尝试尚在运行或清理")
             if latest:
-                if not resume:
+                if not (resume or prepare):
                     raise HTTPException(409, "已有尝试，需显式重试该配置")
                 self.assert_stopped(latest["run_id"])
-                if latest["status"] == "succeeded" and not latest["run_deleted"]:
+                if not prepare and latest["status"] == "succeeded" and not latest["run_deleted"]:
                     current = self.get(identifier)
                     if self._stream(current, stream_id)["results_complete"]:
                         return current

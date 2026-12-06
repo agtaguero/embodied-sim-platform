@@ -140,7 +140,10 @@ def test_refresh_freeze_and_cancel_use_one_check_per_immutable_input(native_apis
     assert a.post(ROOT, json=request, headers={"Idempotency-Key": "freeze"}).json()["id"] == execution["id"]
     renamed = dict(request, name="independent second run")
     ready = a.post(ROOT + "/preview", json=renamed, headers={"Prefer": "respond-async"})
-    assert ready.status_code == 200 and ready.json() == verified.json()["preview"]
+    assert ready.status_code == 200 and ready.headers["Location"] == location
+    assert ready.json()["id"] == first["id"] and ready.json()["status"] == "SUCCEEDED"
+    assert ready.json()["request"]["name"] == renamed["name"]
+    assert ready.json()["preview"] == verified.json()["preview"]
     browser_headers = {"Prefer": "respond-async", "Idempotency-Key": "renamed-in-browser"}
     for client in (a, b):
         reply = client.post(ROOT + "/preview", json=renamed, headers=browser_headers)

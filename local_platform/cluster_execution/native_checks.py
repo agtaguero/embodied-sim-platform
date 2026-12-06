@@ -1,6 +1,7 @@
 """Persistent native preflight receipts backed by the project's normal task queue."""
 from contextlib import nullcontext
 import hashlib
+import logging
 import json
 from uuid import uuid4
 
@@ -137,12 +138,14 @@ class NativeChecks:
         except ReplicaCacheStateError:
             raise
         except HTTPException as exc:
-            if replay or exc.status_code != 409:
+            if replay or exc.status_code not in (404, 409, 503):
                 raise
+            logging.getLogger(__name__).info("Display-name lookup rejected for %s: HTTP %d", task["id"], exc.status_code)
             return None
-        except (AttemptFenced, FileNotFoundError, KeyError, ValueError):
+        except (AttemptFenced, OSError, KeyError, ValueError) as error:
             if replay:
                 raise AttemptFenced("已关联的原生校验结果无法核验")
+            logging.getLogger(__name__).info("Display-name lookup unavailable for %s (%s)", task["id"], type(error).__name__)
             return None
         if key is not None:
             try:
@@ -150,7 +153,7 @@ class NativeChecks:
                     work.tasks.attach_completed(identity, fingerprint, task["id"], task["current_attempt_id"])
             except AttemptConflict as exc:
                 raise HTTPException(409, str(exc), headers={"Idempotency-Status": "terminal"}) from exc
-        return completion
+        return task, completion
 
     def _completed_execution(self, service, profile, request, fields):
         with self.store.unit_of_work(read_only=True):
@@ -161,9 +164,11 @@ class NativeChecks:
                     JOIN tasks t ON t.id=a.task_id AND t.current_attempt_id=a.attempt_id
                     WHERE d.plan_id=%s AND e.document::jsonb#>>'{{cluster,profile_sha256}}'=%s
                       AND ((e.document::jsonb#>'{{cluster,preflight_request}}') - 'name')=%s::jsonb
+                      AND e.document::jsonb#>>'{{cluster,preflight_request,name}}' IS DISTINCT FROM %s
+                      AND EXISTS (SELECT 1 FROM submissions s WHERE s.task_id=t.id AND s.operation=%s)
                       AND t.project_id='default' AND t.scope=%s AND t.status='SUCCEEDED' AND t.desired_state='RUN'
                     ORDER BY e.created_at DESC,e.id DESC LIMIT 1""",
-                (request["plan_id"], profile.sha256, json.dumps(fields), SCOPE),
+                (request["plan_id"], profile.sha256, json.dumps(fields), request.get("name"), "native-check:" + service.namespace, SCOPE),
             ).fetchone()
         return task
 

@@ -41,13 +41,13 @@ class NativeActionGate:
         if not request:
             raise RuntimeError("The worker has not armed the evaluation")
         write(self.directory, "ready", {"ready_ns": time.time_ns()})
-        deadline = time.monotonic() + request["idle_seconds"] + 3
-        while time.monotonic() < deadline:
+        # The ledger starts the idle deadline on receipt of READY and owns cancellation.
+        # The supervising invocation still enforces its independent wall deadline.
+        while True:
             if read(self.directory, "submit") == request["identity"]:
                 self.activated = True
                 return
             time.sleep(0.05)
-        raise TimeoutError("Evaluation preparation expired before member submission")
 
     def after_step(self, action):
         if self.recorded or not self.activated:

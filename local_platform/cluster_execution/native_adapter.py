@@ -33,6 +33,10 @@ def execution_profile(cluster, service, request):
         if isinstance((default.policy or {}).get("topology"), dict):
             raise ValueError("No paired ManiSkill profile matches this plan's checkpoint selection")
         return default
+    if service.source == "robodojo_native" and model_id and request.get("plan_id"):
+        from local_platform.robodojo.contracts import DEFAULT_PROTOCOL
+        if service.plans.get(request["plan_id"], full=True)["plan"]["protocol"]["id"] != DEFAULT_PROTOCOL:
+            routed = False
     if routed and model_id:
         route = f"{service.source}.{request['model_id']}"
         if service.source == "robodojo_native":
@@ -41,15 +45,21 @@ def execution_profile(cluster, service, request):
                 route = component_route
         if route in cluster.executor.configuration.routes:
             profile = cluster.profile_for("service.native", route=route)
-            if service.source == "robodojo_native":
+            if service.source in {"robodojo_native", "simpler_native"}:
                 topology = (profile.policy or {}).get("topology")
-                if not isinstance(topology, dict) or topology.get("checkpoint_id") != request["model_id"]:
-                    raise ValueError("RoboDojo model route differs from its fixed training checkpoint")
+                adapter = "octo-simpler" if service.source == "simpler_native" else "pi05-robodojo"
+                if not isinstance(topology, dict) or topology.get("adapter") != adapter or topology.get("checkpoint_id") != model_id:
+                    raise ValueError("Native model route differs from the selected checkpoint")
             return profile
     model_id = request.get("model_id") if service.source in QUALIFIED_SOURCES else None
     if service.source in QUALIFIED_SOURCES and not model_id:
         raise ValueError("Native evaluation requires its registered qualified model")
-    return cluster.profile_for_model(model_id, service.manager.models, "service.native", service.source)
+    profile = cluster.profile_for_model(model_id, service.manager.models, "service.native", service.source)
+    topology = (getattr(profile, "policy", None) or {}).get("topology")
+    if isinstance(topology, dict) and service.source in {"robodojo_native", "simpler_native"} and request:
+        if not routed or not request.get("model_id") or topology.get("checkpoint_id") != request["model_id"]:
+            raise ValueError("No matching paired profile is available for the selected protocol and checkpoint")
+    return profile
 
 
 def check_scene_inputs(source, profile, streams, request):
@@ -125,7 +135,8 @@ def prepare_native(cluster, service, record, contract, request, *, deferred=Fals
         if check_id is None:
             previous = checks.completed_with_another_name(service, profile, invocation, inputs, immutable, request, document, key)
             if previous is not None:
-                return previous
+                task, completion = previous
+                return checks.receipt(task, request) if deferred else completion
         task, completion = checks.select(service, profile, invocation, inputs, immutable, request, key=key, required=check_id)
         if deferred:
             if task["status"] == "SUCCEEDED" and completion is None:

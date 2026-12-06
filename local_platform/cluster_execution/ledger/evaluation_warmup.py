@@ -104,10 +104,10 @@ def member_status(store, run_id, seconds, *, submit=False, browser_timing=None):
         active = task["desired_state"] == "RUN" and task["status"] == "RUNNING" and attempt["state"] == "running"
         deadline = _deadline(events, seconds) if READY in events else None
         now = datetime.fromisoformat(db.execute("SELECT clock_timestamp()").fetchone()[0])
-        if submit and SUBMIT not in events:
-            leased = db.execute("""SELECT 1 FROM worker_leases WHERE attempt_id=%s AND pod_uid=%s
+        leased = active and db.execute("""SELECT 1 FROM worker_leases WHERE attempt_id=%s AND pod_uid=%s
                 AND state='ACTIVE' AND expires_at>clock_timestamp()""", (attempt_id, attempt["pod_uid"])).fetchone()
-            if not active or not leased or deadline is None or now >= deadline:
+        if submit and SUBMIT not in events:
+            if not leased or deadline is None or now >= deadline:
                 raise HTTPException(409, "预热尚未就绪、已超时或 GPU 已回收")
             document = _identity(attempt)
             if browser_timing is not None:
@@ -116,12 +116,14 @@ def member_status(store, run_id, seconds, *, submit=False, browser_timing=None):
             events = _events(db, task)
         if FIRST in events:
             stage = "first_action"
-        elif not active and (task["desired_state"] != "RUN" or task["status"] not in {"QUEUED","STARTING","RUNNING"}):
+        elif task["desired_state"] != "RUN":
+            stage = "expired" if task["stop_reason"] == "WARMUP_IDLE_EXPIRED" else "cancelled"
+        elif not active and task["status"] not in {"QUEUED","STARTING","RUNNING"}:
             stage = "expired" if task["stop_reason"] == "WARMUP_IDLE_EXPIRED" else task["status"].lower()
         elif SUBMIT in events:
             stage = "submitted"
         elif deadline:
-            stage = "ready" if now < deadline else "expired"
+            stage = "ready" if leased and now < deadline else "expired"
         else:
             progress = attempt.get("progress") or {}
             stage = (progress.get("warmup") or {}).get("stage") or progress.get("phase") or task["status"].lower()

@@ -214,7 +214,12 @@ export class WarmupSession {
       if (this.active && this.get(row.key)?.phase === 'observe') this.patch(row.key, { submitted: true })
     } catch (error) {
       // Reconcile a lost response against this attempt. Never create an alternative attempt.
-      if (this.active && this.get(row.key)?.phase === 'observe') this.patch(row.key, { error: message(error) })
+      if (this.active && this.get(row.key)?.phase === 'observe') {
+        this.patch(row.key, {
+          error: message(error),
+          ...(!retryable(error) && { clicked: undefined, submitted: false }),
+        })
+      }
     } finally {
       this.sending.delete(row.key)
     }
