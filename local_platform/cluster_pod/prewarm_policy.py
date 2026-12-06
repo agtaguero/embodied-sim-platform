@@ -6,13 +6,17 @@ import os
 import signal
 from pathlib import Path
 
-from local_platform.native.evaluation_warmup import DIRECTORY, write
+def warmup_stage(value):
+    directory = Path("/run/sim-pair/evaluation-warmup")
+    temporary = directory / "stage.tmp"
+    temporary.write_text(json.dumps(value))
+    temporary.replace(directory / "stage")
 
 
 def compiled_backend(implementation, binding, adapter):
     import numpy as np
 
-    write(DIRECTORY, "stage", "loading_checkpoint")
+    warmup_stage("loading_checkpoint")
     backend = implementation.Pi05Backend(binding)
     before = backend.export_state()
     compiler = copy.copy(backend.policy)
@@ -29,11 +33,11 @@ def compiled_backend(implementation, binding, adapter):
             inputs = {"images": {key: pixels.transpose(2, 0, 1).copy() for key in CAMERAS.values()},
                       "state": np.zeros(14, np.float32), "prompt": "warm up"}
             width = 14
-        write(DIRECTORY, "stage", "compiling_policy")
+        warmup_stage("compiling_policy")
         discarded = np.asarray(compiler.infer(inputs)["actions"])
     if discarded.shape != (50, width) or not np.isfinite(discarded).all() or before != backend.export_state():
         raise RuntimeError("Policy warmup did not preserve the initial scored state")
-    write(DIRECTORY, "stage", "preparing_scene")
+    warmup_stage("preparing_scene")
     return backend
 
 
@@ -66,11 +70,12 @@ def start_peer(adapter):
     signal.signal(signal.SIGTERM, terminate)
     try:
         serve(CONTROL, channel_identity(envelope, os.environ["SIM_PLATFORM_POD_UID"]),
-              {"attest": peer.attest, "start": peer.start}, ready=lambda: None,
+              {"attest": peer.attest, "start": peer.start, "stop": peer.stop}, ready=lambda: None,
               timeout_seconds=envelope["deadline_seconds"],
               accept_timeout_seconds=envelope["profile_snapshot"]["budgets"]["startup_seconds"])
     finally:
         peer.stop()
+        CONTROL.with_suffix(".reclaimed").write_text(channel_identity(envelope, os.environ["SIM_PLATFORM_POD_UID"]))
 
 
 def main():

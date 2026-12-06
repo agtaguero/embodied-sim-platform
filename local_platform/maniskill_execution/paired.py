@@ -1,6 +1,7 @@
 """Control the attempt's CPU PPO companion and its single inference stream."""
 import json
 import subprocess
+import tempfile
 import time
 
 from local_platform.cluster_execution.worker import bootstrap
@@ -34,8 +35,12 @@ class Policy(Simulator):
         return child_environment(None, allowed_environment(), cpu_slots=slots)
 
     def inspect(self, checkpoint_id):
-        result = subprocess.run(self.command("inspect", checkpoint_id), env=self.environment(),
-                                stdout=subprocess.PIPE, check=True, timeout=self.envelope["profile_snapshot"]["budgets"]["startup_seconds"])
+        with tempfile.TemporaryFile() as errors:
+            result = subprocess.run(self.command("inspect", checkpoint_id), env=self.environment(), stderr=errors,
+                                    stdout=subprocess.PIPE, timeout=self.envelope["deadline_seconds"])
+            if result.returncode:
+                errors.seek(max(0, errors.tell() - 2048))
+                raise RuntimeError("ManiSkill checkpoint inspection failed: " + errors.read().decode(errors="replace"))
         self.inspected = json.loads(result.stdout)
         return self.inspected
 
@@ -43,14 +48,23 @@ class Policy(Simulator):
         if self.envelope["handler"] != "service.native" or self.child or (self.inspected or {}).get("checkpoint_id") != checkpoint_id:
             raise ValueError("Start one inspected ManiSkill policy per native run")
         wall = self.envelope["deadline_seconds"]
+        self.log = tempfile.TemporaryFile()
         self.child = subprocess.Popen([*self.command("serve", checkpoint_id), self.channel, str(wall)],
-                                      env=self.environment(), start_new_session=True)
+                                      env=self.environment(), stderr=self.log, start_new_session=True)
         deadline = time.monotonic() + self.envelope["profile_snapshot"]["budgets"]["startup_seconds"]
         while self.child.poll() is None and time.monotonic() < deadline:
             if SOCKET.is_socket():
                 return self.channel
             time.sleep(.05)
-        raise RuntimeError("ManiSkill policy failed to open its attempt-private socket")
+        self.log.seek(max(0, self.log.tell() - 2048))
+        raise RuntimeError("ManiSkill policy failed to open its socket: " + self.log.read(2048).decode(errors="replace"))
+
+    def stop(self):
+        try:
+            return super().stop()
+        finally:
+            if getattr(self, "log", None):
+                self.log.close()
 
 
 if __name__ == "__main__":

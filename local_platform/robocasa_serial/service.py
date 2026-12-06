@@ -20,7 +20,7 @@ def implementation_sources():
     names += ['local_platform/' + name for name in ('robocasa_execution/reference.py',
               'robocasa_execution/native_input.py', 'robocasa_assets.py', 'native/execution_service.py', 'native/policy_invocation.py',
               'native/processes.py', 'native/input_identity.py', 'native/input_stamp.py', 'runtime_paths.py')]
-    names.append("local_platform/robocasa_execution/policy.py")
+    names.extend(("local_platform/robocasa_execution/policy.py", "local_platform/native/paired_stdio.py"))
     return execution_sources([*names, 'config/runtime-specs/robocasa/assets.json'])
 
 

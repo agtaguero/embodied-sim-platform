@@ -1,6 +1,6 @@
 """Qualify the unchanged OpenPI adapter on an observation from its allocated RoboTwin companion."""
-import hashlib
 import json
+import time
 from pathlib import Path
 
 from local_platform.benchmarks.context import training_provenance
@@ -10,6 +10,7 @@ from . import policy
 
 
 def qualify(invocation, context, settings):
+    deadline = min(context.deadline, time.monotonic() + settings.get("validation_timeout", 1800))
     model_id = invocation["model_id"]
     folder = context.output / "qualification" / "models" / model_id
     folder.mkdir(parents=True)
@@ -21,18 +22,14 @@ def qualify(invocation, context, settings):
             "--source", settings["native_source"], "--output", str(paths["observation"]), "--report", str(paths["native"]),
             "--parent-pid", "supervisor"]
     context.report({"phase": "native_observation", "model_id": model_id})
-    capture(context, args, folder, policy.QUALIFICATION_PARENT_ENV)
+    capture(context, args, folder, policy.QUALIFICATION_PARENT_ENV, deadline)
     observation = registry.bounded_json(paths["observation"], maximum=16 * 1024**2)
     native = registry.bounded_json(paths["native"], maximum=4 * 1024**2)
-    if (native["real_native_observation"] is not True or native["expert_valid"] is not True
-            or native["cleanup_complete"] is not True or native["task_id"] != "stack_blocks_two"
-            or native["difficulty"] != "easy" or native["seed"] not in range(100000, 100003)
-            or native["identity"]["source_path"] != settings["native_source"]
-            or native["observation_sha256"] != observation["observation_sha256"]
-            or native["observation_file_sha256"] != hashlib.sha256(paths["observation"].read_bytes()).hexdigest()):
-        raise ValueError("RoboTwin qualification requires a matching expert-admitted bilateral observation")
+    from local_platform.cluster_execution.pod import child_environment
+    registry.verify_observation(native, observation, paths["observation"], settings,
+                                registry._runtime_identity(settings["native_python"]), child_environment(context.environment))
     context.report({"phase": "checkpoint_forward", "model_id": model_id})
-    report = context.simulator.rpc.call("qualify", observation)
+    report = context.simulator.rpc.call("qualify", observation, deadline - time.monotonic())
     registry._verify_forward(report, binding, observation)
     registry.atomic_json(paths["forward"], report)
     proof = {"schema": "paired-robotwin-qualification.v1", "model_id": model_id,

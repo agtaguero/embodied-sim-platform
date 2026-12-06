@@ -375,3 +375,21 @@ def test_maniskill_cpu_policy_mounts_only_checkpoints_and_sees_no_gpu(rig, adapt
     assert [m["subPath"] for m in policy["volumeMounts"] if m["name"] == "execution-inputs" and m["readOnly"]] == ["model/checkpoints"]
     with pytest.raises(ValueError, match="registered ManiSkill"):
         ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unregistered"}})
+
+def test_robotwin_transport_replays_only_the_frozen_scripts():
+    from hashlib import sha256
+    from local_platform.cluster_execution.models import AttemptFenced
+    from local_platform.cluster_execution.paired_peer_source import peer_sources, transport_sha256
+
+    expected = transport_sha256()
+    scripts = peer_sources(expected)
+    assert set(scripts) == {"robotwin_peer.py", "prewarm_policy.py"}
+    assert peer_sources(expected, dict(scripts)) == scripts
+    with pytest.raises(AttemptFenced):
+        peer_sources(expected, {**scripts, "prewarm_policy.py": "changed"})
+
+    original = {"robotwin_peer.py": "# older immutable transport"}
+    previous = sha256(original["robotwin_peer.py"].encode()).hexdigest()
+    assert peer_sources(previous, original) == original
+    with pytest.raises(AttemptFenced):
+        peer_sources(previous, scripts)

@@ -233,6 +233,10 @@ GPU profile 使用整个 `nvidia.com/gpu: 1`，并声明 `gpu_class`：
 已验收导出包按登记的 SHA-256、data2 原对象版本和大小确认。各发布版本使用各自的验收回执，
 切回已验版本时可从该版本的已完成作业和原导出恢复资格。
 
+发布失败、被取消或租约过期后，编排器从账本终态续建下一次准备任务。同一回执再次读取可以查到终态和错误原因。
+发布器写入者和消费者须使用相同 UID 或共享 PVC 的 fsGroup；新版本目录和封存元数据允许该组读取。
+修复时按冻结对象版本重建和核对逻辑封存，再更新本机目录的物理校验值。
+
 PVC 由部署方配置。单机可用 data3 上的本地卷，业务对象与产物仍写 data2。API 和编排器只读挂载
 该卷。控制服务与作业位于不同命名空间时，Helm 的 `generationPublicationReadClaim` 应指向
 同一底层目录的只读声明。固定输入在专用卷暂存，完成后原子改名。同时准备同一输入的发布器共用
@@ -241,7 +245,7 @@ PVC 由部署方配置。单机可用 data3 上的本地卷，业务对象与产
 `localization.json` 分别记录固定输入和作业小文件的实际下载量。
 
 准入发现目录内容损坏后，其他 API 副本的目录也会显示失败。恢复原封存目录后再完整核对元数据。
-缓存遗失或损坏时，可以用新发布版本号重新准备同一组 data2 引用。旧计划需重新创建。下线一个版本后，
+缓存遗失或损坏时，从相同的 data2 固定引用重新准备。使用相同缓存键的现行配方仍可核对逻辑封存。历史 v1 封存可读时，修复还保留其摘要供已有计划核对。配方本身换版本后，应为新版本重新创建计划。下线一个版本后，
 可在具有专用卷写权限的维护容器内运行以下命令，使用当前项目的执行配置与账本。
 工具检查现行发布和未结束的作业，再尝试独占目录锁。持有共享锁的原生作业会阻止回收。
 
@@ -250,11 +254,40 @@ python -m local_platform.migration.artifacts --credential-file "$SIM_PLATFORM_DA
   retire-generation-input "$RETIRED_INPUT_KEY"
 ```
 
+### 评测输入与暂存
+
+按 profile 在 `input_staging_images` 登记有摘要的暂存镜像，镜像的 PATH 须提供带对象存储驱动的
+`python`。`model_input_claims` 将已封存的固定模型对象绑定到只读 PVC；卷名 `published-model`
+由执行器使用。`evaluation_input_replicas` 将 profile 对应的 source/model 封存值和源 PVC 绑定到初始化及执行容器。
+在可写挂载的发布环境按实际引用的每个区域运行下面的命令，登记输出的 seal。跨盘恢复后从固定对象重做核验。
+
+```sh
+python -m local_platform.migration.evaluation_inputs \
+  --config "$CLUSTER_CONFIG" --credential-file "$SIM_PLATFORM_DATABASE_CREDENTIAL_FILE" \
+  --profile "$PROFILE" --area model --claim-root "$MODEL_PVC"
+```
+
+源输入使用 `--area source` 并指向源 PVC。已登记只读副本时，临时存储预算覆盖作业小文件及输出。
+使用 `input_storage_classes` 时选择回收策略为 `Delete` 的存储类。执行器为暂存卷预留文件系统空间，
+等 Pod、PVC 及关联 PV 回收后才释放该尝试的容量。采用外部 `clusterConfigMap` 时先安装包含
+`cluster.json` 的配置，并把共享发布 PVC 的本命名空间名称填入 `generationPublicationReadClaim`。
+
+生成评测的 RoboCasa 源包时，使用 `python -m local_platform.generation.robocasa_source_package --runtime-root "$RUNTIME" --layout robocasa-native/pretrain-v4 --output "$OUT"`；
+MimicGen 生成任务继续按已登记的任务名使用 `--task`。
+
 ## 目标镜像的模型资格
 
 VLA、RoboTwin、RoboCasa 的注册和完整资格流水线在同一 Pod 中执行；包括安装身份检查、
 原生输入捕获、真实 checkpoint forward、结束身份复核和子进程回收。原资格代码使用 Pod
 内存中的模型仓储，不打开控制面 SQLite。控制面只保存经过封存读回的新证明。
+
+双容器 RoboTwin 的 `topology.transport_sha256` 同时绑定控制通道脚本和预热脚本。
+在本次控制器源码目录执行以下命令，将输出值登记到新 profile，再验证所选模型。
+已有任务从不可变 ConfigMap 按其冻结摘要恢复。
+
+```bash
+.venv/bin/python -c 'from local_platform.cluster_execution.paired_peer_source import transport_sha256; print(transport_sha256())'
+```
 
 为包含 `service.model_qualification` 的 GPU profile 配置可信 `qualification`，例如：
 
@@ -492,7 +525,7 @@ profile 的 `resources` 是两侧之和。仿真容器使用声明的 CPU 预算
 
 π0.5 使用分镜像构建文件的 `openpi` 和 `libero` 目标。`BASE_IMAGE` 指向基础 Python 镜像，`LOCKED_NATIVE_IMAGE` 指向已锁定依赖的 LIBERO＋π0.5 原生镜像，两项均用实测摘要。[分镜像构建文件](../../config/kubernetes/images/Dockerfile.libero-pair)
 
-OFT 和 GR00T 各使用自己的推理环境和固定权重，使用相同的 LIBERO 仿真镜像，评测任务限于 LIBERO-10。每个 profile 同时固定 `model_artifact` 和使用 `libero-native/libero-vla-default.v1` 布局的 `source_artifact`，登记 `service.model_qualification`、`service.native_preflight` 和 `service.native`。将 `qualification.vla.algorithms` 限定为当前适配器，并将相应的 `model_validation.<算法>` 指向该 profile。镜像、适配器、对象版本或资源预算变化后，重新运行模型真实前向和原生预检。
+OFT 和 GR00T 各使用自己的推理环境和固定权重。伴随 LIBERO 仿真镜像必须支持所选适配器、对应 RPC 和冻结协议。登记前在该镜像内验证目标适配器；给既有 π0.5 profile 更换伴随摘要后也要重新做资格验证。评测任务限于 LIBERO-10。每个 profile 同时固定 `model_artifact` 和使用 `libero-native/libero-vla-default.v1` 布局的 `source_artifact`，登记 `service.model_qualification`、`service.native_preflight` 和 `service.native`。将 `qualification.vla.algorithms` 限定为当前适配器，并将相应的 `model_validation.<算法>` 指向该 profile。镜像、适配器、对象版本或资源预算变化后，重新运行模型真实前向和原生预检。
 
 在 OFT 推理镜像中将 `HUGGINGFACE_HUB_CACHE` 指向 Pod 的可写临时卷，例如 `/tmp/hub`。模型验证和执行子进程继承该路径，固定权重从只读模型卷加载。
 

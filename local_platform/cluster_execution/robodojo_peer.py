@@ -7,7 +7,7 @@ import signal
 import subprocess
 import time
 
-from .paired_peer import CONTROL, Peer, channel_identity
+from .paired_peer import CONTROL, Peer, channel_identity, stop_process_group
 from local_platform.native.policy_rpc import serve
 from local_platform.robodojo.contracts import read_json
 from local_platform.robodojo.native import policy_invocation
@@ -46,7 +46,11 @@ class Policy(Peer):
                                     seed=int(request["model_id"][-1]), policy_seed=request["policy_seed"], policy_port=port)
         self.environment.update(SIM_PLATFORM_RUNTIME_HOME="/tmp/robodojo-home", XDG_CACHE_HOME="/tmp/cache",
                                 CUDA_CACHE_PATH="/tmp/cuda", TRITON_CACHE_DIR="/tmp/triton")
-        self.child = subprocess.Popen(command, env=self.environment)
+        output = Path(os.environ["SIM_PLATFORM_OUTPUT_ROOT"]).joinpath(
+            *(self.envelope[k] for k in ("scope", "run_id", "attempt_id")), os.environ["SIM_PLATFORM_POD_UID"], "native")
+        with (output / "policy.log").open("ab") as log:
+            self.child = subprocess.Popen(command, env=self.environment, stdout=log, stderr=subprocess.STDOUT,
+                                          start_new_session=True)
         deadline = time.monotonic() + self.envelope["profile_snapshot"]["budgets"]["startup_seconds"]
         while self.alive() and time.monotonic() < deadline:
             if listening(self.child.pid, port):
@@ -58,13 +62,7 @@ class Policy(Peer):
         return self.child is not None and self.child.poll() is None
 
     def stop(self):
-        if self.alive():
-            self.child.terminate()
-            try:
-                self.child.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.child.kill()
-                self.child.wait()
+        stop_process_group(self.child)
 
 
 def main():
@@ -77,12 +75,13 @@ def main():
 
     signal.signal(signal.SIGTERM, terminate)
     try:
-        methods = {name: getattr(policy, name) for name in ("attest", "inspect", "start", "alive")}
+        methods = {name: getattr(policy, name) for name in ("attest", "inspect", "start", "alive", "stop")}
         serve(CONTROL, channel_identity(envelope, os.environ["SIM_PLATFORM_POD_UID"]), methods, ready=lambda: None,
               timeout_seconds=envelope["deadline_seconds"],
               accept_timeout_seconds=envelope["profile_snapshot"]["budgets"]["startup_seconds"])
     finally:
         policy.stop()
+        CONTROL.with_suffix(".reclaimed").write_text(channel_identity(envelope, os.environ["SIM_PLATFORM_POD_UID"]))
 
 
 if __name__ == "__main__":

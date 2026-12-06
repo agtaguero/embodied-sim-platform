@@ -17,6 +17,7 @@ metadata: {name: {{ .Release.Name }}-execution, namespace: {{ include "sim.workl
 rules:
   - {apiGroups: [batch], resources: [jobs], verbs: [get, list, watch, create, patch, delete]}
   - {apiGroups: [""], resources: [pods], verbs: [get, list, watch, patch, delete]}
+  - {apiGroups: [""], resources: [persistentvolumeclaims], verbs: [list]}
   - {apiGroups: [""], resources: [secrets, configmaps], verbs: [get, create, patch, delete]}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -29,6 +30,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata: {name: {{ .Release.Namespace }}-{{ .Release.Name }}-placement}
 rules:
+  - {apiGroups: [storage.k8s.io], resources: [storageclasses], verbs: [get]}
+  - {apiGroups: [""], resources: [persistentvolumes], verbs: [list]}
   - {apiGroups: [""], resources: [nodes], verbs: [list, get]}
   - {apiGroups: [scheduling.k8s.io], resources: [priorityclasses], verbs: [get]}
   - {apiGroups: [node.k8s.io], resources: [runtimeclasses], verbs: [get]}

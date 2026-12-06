@@ -316,7 +316,11 @@ class AttemptStore:
                          if containers else phase == "Failed"))
         expected_names = {c["name"] for c in pod.get("spec", {}).get("containers", [])}
         if len(expected_names) > 1 and expected_names != {c.get("name") for c in containers}:
-            terminal = False
+            # A bound Pod rejected by kubelet admission never started a process.
+            reason = status.get("reason", "")
+            terminal = (phase == "Failed" and bool(pod["spec"].get("nodeName"))
+                        and not containers and not status.get("initContainerStatuses")
+                        and (reason == "UnexpectedAdmissionError" or reason.startswith("OutOf")))
             # An unschedulable Pod deleted before binding never reached a kubelet.
             if (phase == "Failed" and metadata.get("deletionTimestamp") and not pod["spec"].get("nodeName")
                     and not status.get("startTime") and not containers and not status.get("initContainerStatuses")):
@@ -362,10 +366,6 @@ class AttemptStore:
             state = row["state"]
             if state == "cancelling":
                 state = "cancelled"
-            elif state == "succeeded" and failed_reason:
-                from .profile_v2 import paired_topology
-                if paired_topology(json.loads(row["envelope"])):
-                    state = "failed"
             elif state not in {"succeeded", "failed", "cancelled", "interrupted"}:
                 state = "failed"
                 failed_reason = failed_reason or row["last_error"] or "Worker exited without publishing a fenced result"

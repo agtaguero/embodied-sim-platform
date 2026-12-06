@@ -137,3 +137,22 @@ def test_server_startup_failure_reports_original_bind_error(rpc_endpoint):
         with pytest.raises(OSError, match="Address already in use"):
             start_server(pool, rpc_endpoint, {})
     assert rpc_endpoint.read_text() == "existing endpoint"
+
+
+def test_cancellation_interrupts_a_silent_companion(rpc_endpoint):
+    cancelled, entered = threading.Event(), threading.Event()
+    with socket.socket(socket.AF_UNIX) as listener, ThreadPoolExecutor(max_workers=1) as pool:
+        listener.bind(str(rpc_endpoint))
+        listener.listen(1)
+        client = rpc.Client(rpc_endpoint, "fixed", timeout_seconds=15, cancelled=cancelled.is_set)
+        with listener.accept()[0] as peer:
+            def wait_for_policy():
+                entered.set()
+                client.call("qualify")
+            future = pool.submit(wait_for_policy)
+            assert entered.wait(2)
+            assert rpc.receive(peer)["method"] == "qualify"
+            cancelled.set()
+            with pytest.raises(InterruptedError, match="cancelled"):
+                future.result(timeout=2)
+            assert client.connection.fileno() < 0

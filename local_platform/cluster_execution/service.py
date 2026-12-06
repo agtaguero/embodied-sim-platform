@@ -87,7 +87,7 @@ class ClusterService:
         from .artifact_store.garbage import expire_failure_diagnostics
         while not self.stop.is_set() and not self.detaching:
             try:
-                expire_failure_diagnostics(self.executor.artifacts)
+                expire_failure_diagnostics(self.executor.artifacts, stopping=self.stop.is_set)
             except Exception:
                 logging.getLogger(__name__).exception("Failed diagnostic retirement will resume on the next pass")
             self.stop.wait(60)
@@ -199,9 +199,9 @@ class ClusterService:
             if self.thread.is_alive():
                 raise RuntimeError('Cluster reconciliation is still active')
         if self.diagnostic_thread is not None:
-            self.diagnostic_thread.join(timeout=30)
-            if self.diagnostic_thread.is_alive():
-                raise RuntimeError("Failed diagnostic retirement is still active")
+            # The collector checks stop between objects. Finish its current bounded
+            # request before closing the SQL and object clients it borrows.
+            self.diagnostic_thread.join()
         # Running Pods retain their attempt records. Restart resumes reconciliation;
         # controller shutdown does not convert remote work into a local interruption.
         self.executor.close()
@@ -272,6 +272,10 @@ class ClusterService:
         from .models import ClusterExecutionError
         from .native_adapter import catalog_profile, read_native_models
         try:
+            if service.source == "simpler_native":
+                routes = self.executor.configuration.routes
+                if service.source not in routes and any(route.startswith(service.source + ".") for route in routes):
+                    return service.paired_models(self)
             execution = self.native_profile(service, {})
             topology = (getattr(execution, "policy", None) or {}).get("topology")
             if service.source == "simpler_native" and isinstance(topology, dict) and topology["adapter"] == "octo-simpler":

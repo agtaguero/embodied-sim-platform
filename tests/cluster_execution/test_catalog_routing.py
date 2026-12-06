@@ -587,7 +587,7 @@ def test_robodojo_binds_the_requested_component_to_the_selected_checkpoint():
 
     source, model = "robodojo_native", "robodojo-pi05-seed2"
     mini = "assets-stack-bowls-seed0"
-    profiles = {key: SimpleNamespace(policy={"topology": {"checkpoint_id": model}},
+    profiles = {key: SimpleNamespace(policy={"topology": {"checkpoint_id": model, "adapter": "pi05-robodojo"}},
                 source_artifact={"layout": "robodojo-native/" + key}) for key in (mini, "assets")}
     routes = {f"{source}.{model}": mini, f"{source}.{model}.assets": "assets"}
     cluster = ClusterService(SimpleNamespace(configuration=SimpleNamespace(routes=routes)))

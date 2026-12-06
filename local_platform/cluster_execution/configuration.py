@@ -1,7 +1,7 @@
 """Administrator-owned cluster profiles; requests cannot lower resource budgets."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import InitVar, asdict, dataclass, field
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -119,14 +119,16 @@ class ClusterProfile:
     model_artifact: dict | None = None
     policy: dict | None = None
     source_artifact: dict | None = None
+    frozen_snapshot: InitVar[bool] = False
 
-    def __post_init__(self):
+    def __post_init__(self, frozen_snapshot):
         identifier(self.id, "profile")
         if self.policy is not None:
             from . import profile_v2
             profile_v2.fields(self.policy, {"budgets","topology","placement"}, {"budgets","topology","placement"})
             profile_v2.validate(self.policy["topology"], self.policy["budgets"], self.policy["placement"],
-                                {"run_as_user":self.run_as_user,"run_as_group":self.run_as_group,"fs_group":self.fs_group})
+                                {"run_as_user":self.run_as_user,"run_as_group":self.run_as_group,"fs_group":self.fs_group},
+                                frozen=frozen_snapshot)
             if self.wall_seconds != self.policy["budgets"]["wall_seconds"]:
                 raise ValueError("Inconsistent frozen wall budget")
         if not _pinned_image(self.image):
@@ -246,7 +248,7 @@ class ClusterProfile:
             raise ValueError("Profile VRAM requirement exceeds its GPU allocation class")
 
     @classmethod
-    def from_dict(cls, value):
+    def from_dict(cls, value, *, frozen_snapshot=False):
         from . import profile_v2
 
         row = dict(value)
@@ -260,7 +262,7 @@ class ClusterProfile:
             profile_v2.fields(row, required, required | {"command","service_account","gpu_class","qualification",
                                                           "external_host","model_artifact","source_artifact"})
             topology, budgets, placement, identity = (row.pop(k) for k in ("topology","budgets","placement","identity"))
-            profile_v2.validate(topology, budgets, placement, identity)
+            profile_v2.validate(topology, budgets, placement, identity, frozen=True)
             row.update(identity, wall_seconds=budgets["wall_seconds"],
                        policy={"topology":topology, "budgets":budgets, "placement":placement})
             if row.get("gpu_class") is not None:
@@ -282,7 +284,7 @@ class ClusterProfile:
             row["command"] = tuple(row["command"])
         if row.get("gpu_class") is not None:
             row["gpu_class"] = GPUClass(**row["gpu_class"])
-        return cls(**row)
+        return cls(**row, frozen_snapshot=frozen_snapshot)
 
     def snapshot(self):
         fields = asdict(self)
@@ -354,6 +356,8 @@ class ClusterConfiguration:
         dns_label(self.namespace, "Kubernetes namespace")
         if not isinstance(self.release_model_qualifications, dict):
             raise ValueError("Release model qualifications must map registered model IDs to sealed attempts")
+        if self.release_model_qualifications and self.artifact_backend != "s3":
+            raise ValueError("Released model qualifications require versioned object storage")
         for model_id, selection in self.release_model_qualifications.items():
             if (not isinstance(model_id, str) or not re.fullmatch(r"[a-f0-9]{16}", model_id)
                     or not isinstance(selection, dict) or set(selection) != {"profile_id", "attempt_id", "qualification_sha256"}

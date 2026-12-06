@@ -89,7 +89,7 @@ def validate_envelope(value):
                 "callback_url", "deadline_seconds", "request_sha256"}
     if isinstance(value, dict) and "profile_snapshot" in value:
         from .configuration import ClusterProfile
-        profile = ClusterProfile.from_dict(value["profile_snapshot"])
+        profile = ClusterProfile.from_dict(value["profile_snapshot"], frozen_snapshot=True)
         if (not profile.policy or profile.sha256 != value.get("profile_sha256") or profile.id != value.get("profile_id")
                 or profile.image != value.get("image_digest") or value.get("handler") not in profile.handlers
                 or profile.resources.to_dict() != value.get("requirements") or profile.wall_seconds != value.get("deadline_seconds")):

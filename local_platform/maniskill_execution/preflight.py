@@ -23,7 +23,7 @@ def implementation_sources(*, visual=False):
               "config/runtime-specs/maniskill/native-evaluation.json"]
     names.append("local_platform/maniskill_execution/visual_worker.py" if visual else CATALOG)
     if visual:
-        names.extend(["local_platform/maniskill_execution/paired_visual_policy.py",
+        names.extend(["local_platform/maniskill_execution/paired.py", "local_platform/maniskill_execution/paired_visual_policy.py",
                       "local_platform/maniskill_execution/visual.py"])
     return execution_sources(names)
 

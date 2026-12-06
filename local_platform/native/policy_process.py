@@ -138,7 +138,7 @@ class JsonPolicyTransport(ABC):
     def _read_response(self, deadline):
         while b"\n" not in self._buffer:
             remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([self.process.stdout], [], [], remaining)[0]:
+            if not select.select([self.process.stdout], [], [], max(0, remaining))[0]:
                 raise PolicyTimeout("Policy response timed out; no request will be replayed")
             data = os.read(self.process.stdout.fileno(), 65536)
             if not data:

@@ -34,17 +34,22 @@ class SimulatorClient:
 
     socket_directory = IPC
 
-    def __init__(self, envelope, pod_uid):
+    def __init__(self, envelope, pod_uid, *, stop):
+        self.channel = channel_identity(envelope, pod_uid)
+        self.termination = envelope["profile_snapshot"]["budgets"]["termination_seconds"]
+        self.stopped = False
         startup = envelope["profile_snapshot"]["budgets"]["startup_seconds"]
         deadline = time.monotonic() + startup
         while True:
             try:
-                self.rpc = Client(CONTROL, channel_identity(envelope, pod_uid), timeout_seconds=startup)
+                if stop.is_set():
+                    raise InterruptedError("Native companion connection cancelled")
+                self.rpc = Client(CONTROL, self.channel, timeout_seconds=envelope["deadline_seconds"], cancelled=stop.is_set)
                 break
             except (FileNotFoundError, ConnectionRefusedError):
                 if time.monotonic() >= deadline:
-                    raise TimeoutError("LIBERO companion did not become ready") from None
-                time.sleep(.1)
+                    raise TimeoutError("Native companion did not become ready") from None
+                stop.wait(.1)
         self.returncode = None
 
     def start(self, spec, socket_path):
@@ -57,7 +62,31 @@ class SimulatorClient:
         return self.returncode
 
     def stop(self):
-        self.returncode = self.rpc.call("stop")
+        if not self.stopped:
+            self.rpc.cancelled = None
+            self.rpc.connection.settimeout(self.termination)
+            self.returncode = self.rpc.call("stop")
+            self.stopped = True
+
+    def finish(self):
+        deadline = time.monotonic() + self.termination
+        try:
+            if self.rpc.connection.fileno() >= 0:
+                self.stop()
+        except (EOFError, OSError, RuntimeError, ValueError):
+            pass  # The peer can still attest reclamation after the stream fails.
+        finally:
+            self.rpc.close()
+        while not self.stopped:
+            try:
+                self.stopped = CONTROL.with_suffix(".reclaimed").read_text() == self.channel
+            except FileNotFoundError:
+                pass
+            if self.stopped:
+                return
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Companion reclamation is unconfirmed")
+            time.sleep(.05)
 
 
 class Simulator:
@@ -119,13 +148,9 @@ class Simulator:
     def stop(self):
         if self.child is None:
             return None
-        if self.child.poll() is None:
-            os.killpg(self.child.pid, signal.SIGTERM)
-            try:
-                self.child.wait(timeout=4)
-            except subprocess.TimeoutExpired:
-                os.killpg(self.child.pid, signal.SIGKILL)
-        return self.child.wait(timeout=4)
+        from local_platform.cluster_execution.paired_peer import stop_process_group
+        stop_process_group(self.child)
+        return self.child.returncode
 
 
 def main(simulator_type=Simulator):
@@ -147,6 +172,7 @@ def main(simulator_type=Simulator):
               accept_timeout_seconds=envelope["profile_snapshot"]["budgets"]["startup_seconds"])
     finally:
         sim.stop()
+        CONTROL.with_suffix(".reclaimed").write_text(channel_identity(envelope, uid))
 
 
 if __name__ == "__main__":

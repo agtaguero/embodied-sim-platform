@@ -124,6 +124,15 @@ class KubernetesClient:
     def patch_job(self, name, *, uid, resource_version, changes):
         return self._patch("jobs", name, uid, resource_version, changes)
 
+    def storage_class(self, name):
+        return self._request("GET", "/apis/storage.k8s.io/v1/storageclasses/" + quote(name, safe=""), missing=True)
+
+    def input_claims(self, selector):
+        return self._list(self._collection("persistentvolumeclaims"), selector)
+
+    def persistent_volumes(self):
+        return self._list("/api/v1/persistentvolumes", None)
+
     def get_pod(self, name):
         return self._request("GET", self._object("pods", name), missing=True)
 

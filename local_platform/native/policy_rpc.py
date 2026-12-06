@@ -9,7 +9,9 @@ from __future__ import annotations
 import base64
 import json
 from pathlib import Path
+import select
 import socket
+import time
 import struct
 
 import numpy as np
@@ -65,9 +67,13 @@ def decode(value):
     return value
 
 
-def _receive_exact(connection, count):
+def _receive_exact(connection, count, check=None):
     result = bytearray()
     while len(result) < count:
+        if check:
+            check()
+            if not select.select([connection], [], [], .2)[0]:
+                continue
         block = connection.recv(min(count - len(result), 1024 * 1024))
         if not block:
             raise EOFError("Native policy connection closed during a message")
@@ -75,11 +81,11 @@ def _receive_exact(connection, count):
     return result
 
 
-def receive(connection):
-    count, = struct.unpack("!I", _receive_exact(connection, 4))
+def receive(connection, check=None):
+    count, = struct.unpack("!I", _receive_exact(connection, 4, check))
     if not 1 <= count <= MAX_PACKET_BYTES:
         raise ValueError("Native policy packet exceeds the allowed size")
-    return decode(json.loads(_receive_exact(connection, count),
+    return decode(json.loads(_receive_exact(connection, count, check),
         parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"Invalid JSON constant {value}"))))
 
 
@@ -91,7 +97,8 @@ def send(connection, value):
 
 
 class Client:
-    def __init__(self, path, identity, *, timeout_seconds=300):
+    def __init__(self, path, identity, *, timeout_seconds=300, cancelled=None):
+        self.cancelled = cancelled
         self.identity, self.sequence = identity, 0
         self.connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.connection.settimeout(timeout_seconds)
@@ -106,7 +113,14 @@ class Client:
         try:
             send(self.connection, {"protocol": PROTOCOL, "identity": self.identity,
                 "sequence": self.sequence, "method": method, "args": args, "kwargs": kwargs})
-            response = receive(self.connection)
+            def check():
+                if self.cancelled():
+                    raise InterruptedError("Native companion request cancelled")
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Native companion response exceeded the execution deadline")
+
+            deadline = time.monotonic() + self.connection.gettimeout() if self.cancelled else None
+            response = receive(self.connection, check) if self.cancelled else receive(self.connection)
             if (not isinstance(response, dict) or response.get("protocol") != PROTOCOL
                     or response.get("identity") != self.identity or response.get("sequence") != self.sequence):
                 raise ValueError("Native policy response identity or sequence differs")

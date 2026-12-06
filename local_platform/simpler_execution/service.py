@@ -36,9 +36,16 @@ class SimplerExecutionService(NativeExecutionService):
         for model_id in CHECKPOINTS:
             route = f"{self.source}.{model_id}"
             if route not in cluster.executor.configuration.routes:
-                continue
-            profile = cluster.profile_for("service.native", route=route)
-            topology = (profile.policy or {}).get("topology")
+                route = self.source
+                if route not in cluster.executor.configuration.routes:
+                    continue
+                profile = cluster.profile_for("service.native", route=route)
+                topology = (profile.policy or {}).get("topology")
+                if not isinstance(topology, dict) or topology.get("checkpoint_id") != model_id:
+                    continue
+            else:
+                profile = cluster.profile_for("service.native", route=route)
+                topology = (profile.policy or {}).get("topology")
             if not isinstance(topology, dict) or topology.get("adapter") != "octo-simpler" or topology["checkpoint_id"] != model_id:
                 raise ValueError("Configured Simpler route differs from its checkpoint")
             items.append({"id": model_id, "name": model_id, "robots": list(matching.ROBOTS),
@@ -54,6 +61,8 @@ class SimplerExecutionService(NativeExecutionService):
     def freeze(self, plan, streams, inputs):
         if plan["protocol"]["id"] == matching.PROTOCOL:
             return freeze_matching(self.project, streams, inputs.get("model_id"), getattr(self, "simulator", None))
+        if getattr(self, "simulator", None):
+            raise HTTPException(422, "Bridge reference plans require a compatible single-worker profile")
         if inputs.get("model_id"):
             raise HTTPException(422, "Bridge reference plans use frozen checkpoint bindings")
         return freeze(self.project, configurations=sorted({row["configuration_id"] for row in streams}))

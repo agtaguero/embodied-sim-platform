@@ -83,7 +83,7 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
                     check()
                     if policy.returncode != 0 or engine.returncode != 0:
                         raise NativeProcessError(f"Native processes failed (policy={policy.returncode}, evaluator={engine.returncode})")
-                except (InterruptedError, TimeoutError, NativeProcessError) as exc:
+                except (OSError, EOFError, RuntimeError) as exc:
                     failure = exc
         finally:
             try:
@@ -91,7 +91,10 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
             finally:
                 try:
                     if engine is not None and simulator:
-                        simulator.stop()
+                        try:
+                            simulator.stop()
+                        except (OSError, EOFError, RuntimeError, ValueError) as error:
+                            failure = failure or error
                 finally:
                     owner.close()  # A failed reap keeps the capacity lease held.
         result = {"status": "cancelled" if isinstance(failure, InterruptedError) else "failed",

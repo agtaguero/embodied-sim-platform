@@ -280,10 +280,11 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     control = control or ControlClient(envelope, token, pod_uid)
     # Admission is before native imports, input scanning or execution.
     simulator = None
+    stop = stop or threading.Event()
     if topology:
         if simulator_factory is None:
             raise ValueError("The paired profile requires a simulator client")
-        simulator = simulator_factory(envelope, pod_uid)
+        simulator = simulator_factory(envelope, pod_uid, stop=stop)
     try:
         if simulator:
             from .profile_v2 import peer_role
@@ -293,7 +294,6 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         if simulator:
             simulator.rpc.close()
         raise
-    stop = stop or threading.Event()
     from local_platform.execution_capacity.gpu import child_environment
     gpu = allocated["gpu_devices"][0]["uuid"] if allocated["gpu_devices"] else None
     environment = child_environment(gpu, cpu_slots=primary["cpu_slots"])
@@ -308,10 +308,6 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     context = Context(envelope, pod_uid, output, runtime_root, environment, token, control, stop,
                       time.monotonic() + envelope["deadline_seconds"])
     context.simulator = simulator
-    if "warmup" in payload["invocation"]:
-        from local_platform.native.evaluation_warmup import WorkerWarmup
-        context.warmup = WorkerWarmup(envelope, pod_uid)
-        environment["SIM_PLATFORM_EVALUATION_WARMUP"] = "1"
     done = threading.Event()
     heartbeat = threading.Thread(target=_heartbeat, args=(context, done, heartbeat_seconds),
                                  daemon=True, name="cluster-attempt-heartbeat")
@@ -320,6 +316,10 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     value = None
     original_environment = dict(os.environ)
     try:
+        if "warmup" in payload["invocation"]:
+            from local_platform.native.evaluation_warmup import WorkerWarmup
+            context.warmup = WorkerWarmup(envelope, pod_uid)
+            environment["SIM_PLATFORM_EVALUATION_WARMUP"] = "1"
         context.check()
         subdirectory = payload.get("input_subdirectory", ".")
         relative(subdirectory, root=True)
@@ -353,6 +353,9 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
                     raise ValueError("The worker received a different prepared input mount")
             context.generation_stage = {**stage, "pin_check_seconds": round(time.monotonic() - checked_at, 6)}
             localization["generation_stage"] = context.generation_stage
+        if replica_seals := os.environ.get("SIM_PLATFORM_EVALUATION_INPUT_SEALS"):
+            from .artifact_store.evaluation_inputs import verify_replicas
+            verify_replicas(Path(input_root), payload, json.loads(replica_seals), context.deadline)
         if payload.get("source_inputs"):
             from .artifact_store.source_layout import layout
             native_source = payload["source_inputs"]
@@ -392,9 +395,11 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         # Never publish until all descendants, including independent model
         # sessions, are gone. A reclamation exception escapes without a result.
         try:
-            if simulator:
-                simulator.rpc.close()
-            reaper()
+            try:
+                if simulator:
+                    simulator.finish()
+            finally:
+                reaper()
             if value is not None:
                 result = _sealed_completion(output, value, envelope, pod_uid, allocated)
                 if payload.get("schema") == OBJECT_SCHEMA:

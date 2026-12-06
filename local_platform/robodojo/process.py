@@ -122,7 +122,7 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
                         stream.seek(max(0, logs["native"].stat().st_size - 2048))
                         detail = stream.read(2048).decode("utf-8", "replace").strip()
                     raise NativeProcessError(f"Native evaluator exited (code={engine.returncode}): {detail}")
-            except (InterruptedError, TimeoutError, NativeProcessError) as exc:
+            except (OSError, EOFError, RuntimeError) as exc:
                 failure = exc
     finally:
         try:
@@ -144,6 +144,12 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
     evidence = output / "first-action.json"
     if peer is not None and result["status"] == "completed":
         from .contracts import read_json
-        result["first_action"] = read_json(evidence)
+        try:
+            result["first_action"] = read_json(evidence)
+        except (OSError, ValueError) as error:
+            detail = "Missing or invalid first-action evidence: " + str(error)
+            errors["count"] += 1
+            errors["examples"] = [detail, *errors["examples"]][:16]
+            result.update(status="execution_failed", stop_reason=detail)
     phase("finished")
     return result

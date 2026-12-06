@@ -8,13 +8,13 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 
 from local_platform.cluster_execution.worker import bootstrap
 from local_platform.execution_capacity.gpu import child_environment
 from local_platform.cluster_execution.models import identifier
 from local_platform.native.environment import allowed_environment
 from local_platform.native.policy_rpc import serve
-
 
 
 # Wire-compatible with the control client already shipped in the shared policy image.
@@ -35,6 +35,7 @@ class Peer:
         self.listener = None
         self.thread = None
         self.closed = threading.Event()
+        self.child_lock = threading.Lock()
         self.binding = Path(os.environ["SIM_PLATFORM_INPUT_ROOT"]) / "model" / self.settings["binding_path"].removeprefix("$model/")
         self.python = Path(os.environ["SIM_PLATFORM_RUNTIME_ROOT"]) / self.settings["model_python"]
 
@@ -49,17 +50,30 @@ class Peer:
     def argv(self, operation):
         if self.environment is None or not os.statvfs(self.binding).f_flag & os.ST_RDONLY:
             raise ValueError("Policy must attest its allocation and read-only model first")
+        if operation == "worker" and self.envelope["payload"]["invocation"].get("warmup"):
+            return [str(self.python), "-u", str(Path(__file__).with_name("prewarm_policy.py")), "compile",
+                    "pi05-robotwin", "--binding", str(self.binding)]
         return [str(self.python), "-u", "-m", "local_platform.robotwin_execution.policy",
                 operation, "--binding", str(self.binding)]
 
-    def qualify(self, observation):
+    def qualify(self, observation, remaining=None):
         if self.envelope["handler"] != "service.model_qualification":
             raise ValueError("Only a qualification attempt may request a checkpoint probe")
         with tempfile.TemporaryDirectory() as temp:
             source, result = Path(temp) / "observation.json", Path(temp) / "forward.json"
             source.write_text(json.dumps(observation, allow_nan=False))
-            subprocess.run([*self.argv("forward"), "--observation", str(source), "--report", str(result)],
-                           check=True, env=self.environment, timeout=self.envelope["deadline_seconds"])
+            limit = self.envelope["deadline_seconds"]
+            if remaining is not None:
+                if not isinstance(remaining, (float, int)) or not 0 < remaining <= limit:
+                    raise ValueError("Qualification budget has expired or exceeds the attempt")
+                limit = remaining
+            self.child = subprocess.Popen([*self.argv("forward"), "--observation", str(source), "--report", str(result)],
+                                          env=self.environment, start_new_session=True)
+            try:
+                if self.child.wait(timeout=limit):
+                    raise RuntimeError("Policy qualification failed")
+            finally:
+                stop_process_group(self.child)
             return json.loads(result.read_bytes())
 
     def start(self):
@@ -79,11 +93,16 @@ class Peer:
                     connection, _ = self.listener.accept()
                 except socket.timeout:
                     continue
-                with connection:
+                except OSError:
                     if self.closed.is_set():
                         return
-                    self.child = subprocess.Popen(argv, stdin=connection, stdout=connection,
-                                                  env=self.environment, start_new_session=True)
+                    raise
+                with connection:
+                    with self.child_lock:
+                        if self.closed.is_set():
+                            return
+                        self.child = subprocess.Popen(argv, stdin=connection, stdout=connection,
+                                                      env=self.environment, start_new_session=True)
                     self.child.wait()
                 return
         self.thread = threading.Thread(target=run, daemon=True)
@@ -92,21 +111,35 @@ class Peer:
 
     def stop(self):
         self.closed.set()
-        if self.thread is not None:
-            self.thread.join(.6)
-        if self.child and self.child.poll() is None:
-            self.child.terminate()
-            try:
-                self.child.wait(timeout=4)
-            except subprocess.TimeoutExpired:
-                self.child.kill()
-                self.child.wait(timeout=4)
+        with self.child_lock:
+            child = self.child
+        stop_process_group(child)
         if self.listener:
             self.listener.close()
         if self.thread is not None:
             self.thread.join(1)
             if self.thread.is_alive():
                 raise RuntimeError("Policy stream did not close")
+
+
+def stop_process_group(child):
+    if child is None:
+        return
+    from local_platform.cluster_execution.session import reap
+    reap(child)
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            os.waitpid(-child.pid, os.WNOHANG)
+        except ChildProcessError:
+            pass
+        try:
+            os.killpg(child.pid, 0)
+        except ProcessLookupError:
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Policy process group did not exit before reclamation")
+        time.sleep(.05)
 
 
 def main():
@@ -118,11 +151,12 @@ def main():
     signal.signal(signal.SIGTERM, terminate)
     try:
         serve(CONTROL, channel_identity(envelope, os.environ["SIM_PLATFORM_POD_UID"]),
-              {"attest": peer.attest, "qualify": peer.qualify, "start": peer.start},
+              {"attest": peer.attest, "qualify": peer.qualify, "start": peer.start, "stop": peer.stop},
               ready=lambda: None, timeout_seconds=envelope["deadline_seconds"],
               accept_timeout_seconds=envelope["profile_snapshot"]["budgets"]["startup_seconds"])
     finally:
         peer.stop()
+        CONTROL.with_suffix(".reclaimed").write_text(channel_identity(envelope, os.environ["SIM_PLATFORM_POD_UID"]))
 
 
 if __name__ == "__main__":

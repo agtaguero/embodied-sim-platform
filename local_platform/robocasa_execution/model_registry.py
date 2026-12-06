@@ -176,14 +176,18 @@ def _input_paths(binding, config, runtimes):
     return sorted(paths)
 
 
-def _binding(binding, config):
+def verify_binding_identity(binding, config, interpreter_sha):
     if (not isinstance(binding, dict) or binding.get("schema") != "robocasa-pi05-binding.v1"
             or binding.get("profile") != PROFILE or binding.get("source_revision") != policy.SOURCE_REVISION
             or binding.get("checkpoint_revision") != policy.CHECKPOINT_REVISION
             or binding.get("config") != policy.MODEL_CONFIG or binding.get("use_quantile_norm") is not False
             or binding.get("python") != config["model_python"]
-            or binding.get("python_executable_sha256") != _sha(_python(config["model_python"]).resolve())):
+            or binding.get("python_executable_sha256") != interpreter_sha):
         raise ValueError("An exact frozen RoboCasa pi0.5 source/checkpoint/config/Python binding is required")
+
+
+def _binding(binding, config):
+    verify_binding_identity(binding, config, _sha(_python(config["model_python"]).resolve()))
     for key in ("source_root", "model_root"):
         _path(binding.get(key), directory=True)
     _path(binding.get("tokenizer_path"))

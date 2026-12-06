@@ -19,7 +19,8 @@ from local_platform.execution_capacity.resources import Resources
 
 class FakeKubernetes:
     def __init__(self):
-        self.objects = {kind: {} for kind in ("jobs", "pods", "secrets", "configmaps", "nodes")}
+        self.objects = {kind: {} for kind in ("jobs", "pods", "secrets", "configmaps", "nodes",
+                                                            "storageclasses", "persistentvolumeclaims", "persistentvolumes")}
         self.calls = []
         self.counter = 0
         self.transport = httpx.MockTransport(self.handle)
@@ -399,6 +400,15 @@ def test_reclamation_of_unscheduled_paired_pod(rig, node, deleting, terminal):
         pod["metadata"]["deletionTimestamp"] = "2026-11-29T00:18:13Z"
     pod["status"] = {"phase": "Failed", "conditions": [
         {"type": "PodScheduled", "status": "False", "reason": "Unschedulable"}]}
+    assert rig.store.observe_pod(attempt["attempt_id"], pod) is terminal
+
+
+@pytest.mark.parametrize("reason,terminal", [("OutOfcpu", True), ("UnexpectedAdmissionError", True), ("NodeLost", False)])
+def test_bound_paired_pod_rejected_before_container_creation(rig, reason, terminal):
+    attempt = submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]], phase="Failed")
+    pod["spec"].update(nodeName="assigned", containers=[{"name": "worker"}, {"name": "policy"}])
+    pod["status"] = {"phase": "Failed", "reason": reason}
     assert rig.store.observe_pod(attempt["attempt_id"], pod) is terminal
 
 
@@ -915,13 +925,27 @@ def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
     assert pod["spec"]["containers"][0]["image"] == profile.image
     assert {v["name"]: v.get("value") for v in pod["spec"]["initContainers"][0]["env"]}[rate_name] == "24"
     assert all(rate_name not in {v["name"] for v in c["env"]} for c in pod["spec"]["containers"])
-    claim = pod["spec"]["volumes"][0]["ephemeral"]["volumeClaimTemplate"]["spec"]
+    template = pod["spec"]["volumes"][0]["ephemeral"]["volumeClaimTemplate"]
+    assert template["metadata"]["labels"] == rig.executor._labels(attempt)
+    rig.kube.save("storageclasses", {"metadata": {"name": "scratch.example"}, "reclaimPolicy": "Delete"})
+    assert rig.executor.client.storage_class("scratch.example")["reclaimPolicy"] == "Delete"
+    label = template["metadata"]["labels"]
+    rig.kube.save("persistentvolumeclaims", {"metadata": {"name": "worker-execution-inputs", "labels": label}})
+    records = [{"name": "worker"}]
+    assert not rig.executor._input_storage_reclaimed(attempt, frozen, [], records)
+    rig.kube.objects["persistentvolumeclaims"].clear()
+    pv = {"metadata": {"name": "volume"}, "spec": {"claimRef": {"namespace": cfg.namespace, "name": "worker-execution-inputs"}}}
+    rig.kube.save("persistentvolumes", pv)
+    assert not rig.executor._input_storage_reclaimed(attempt, frozen, [], records)
+    rig.kube.objects["persistentvolumes"].clear()
+    assert rig.executor._input_storage_reclaimed(attempt, frozen, [], records)
+    claim = template["spec"]
     assert claim == {"storageClassName": "scratch.example", "accessModes": ["ReadWriteOnce"],
-                     "resources": {"requests": {"storage": "1024Mi"}}}
+                     "resources": {"requests": {"storage": "1127Mi"}}}
     assert pod["spec"]["volumes"][1] == original["volumes"][1]
     assert next(m for m in pod["spec"]["containers"][0]["volumeMounts"] if m["name"] == "execution-inputs")["readOnly"]
     rig.executor.configuration = cfg
-    claim["resources"]["requests"]["storage"] = "1Gi"
+    claim["resources"]["requests"]["storage"] = str(1127 * 1024**2)
     rig.executor._validate_pod_spec(attempt, pod)
     pod["spec"]["initContainers"][0]["image"] = profile.image
     with pytest.raises(AttemptFenced):
@@ -930,7 +954,7 @@ def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
     claim["resources"]["requests"]["storage"] = "2Gi"
     with pytest.raises(AttemptFenced):
         rig.executor._validate_pod_spec(attempt, pod)
-    claim["resources"]["requests"]["storage"] = "1Gi"
+    claim["resources"]["requests"]["storage"] = str(1127 * 1024**2)
     claim["storageClassName"] = "wrong"
     with pytest.raises(AttemptFenced):
         rig.executor._validate_pod_spec(attempt, pod)

@@ -126,6 +126,8 @@ def inspect_matching_simulator(project, root):
     code["simpler_env"] = tree_identity(source / "simpler_env")
     code["sapien"] = tree_identity(root / ".runtimes/envs/simpler/lib/python3.10/site-packages/sapien")
     return {"runtime": simulator, "sources": sources, "assets": assets, "code": code,
+            "package_pins_sha256": digest(required_packages(project, "simpler")),
+            "source_spec_sha256": file_identity(project / "config/runtime-specs/simpler/source.json")["sha256"],
             "tools": native_tools(root, "simpler")}
 
 
@@ -146,6 +148,11 @@ def freeze_matching(project, streams, model_id, simulator=None):
         if (root / relative).read_bytes() != (project / relative).read_bytes():
             raise ValueError("Installation source specification differs: " + runtime_id)
     sim = simulator.rpc.call("inspect") if simulator else inspect_matching_simulator(project, root)
+    if simulator and (sim.get("source_spec_sha256") != file_identity(project / "config/runtime-specs/simpler/source.json")["sha256"]
+                      or sim.get("package_pins_sha256") != digest(required_packages(project, "simpler"))
+                      or sim["sources"].get("protocol_sha256") != protocol["sha256"]
+                      or sim["sources"].get("all_listed_files_match") is not True):
+        raise ValueError("Simulator source and Visual Matching protocol differ from the primary image")
     if policy["kind"] == "octo":
         octo_spec = json.loads((project / "config/runtime-specs/policy-octo/source.json").read_text())
         octo_source = root / octo_spec["source_directory"]

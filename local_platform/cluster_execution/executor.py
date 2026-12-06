@@ -89,7 +89,7 @@ class ClusterExecutor(AttemptProtocol):
         snapshot = attempt["envelope"].get("profile_snapshot")
         if snapshot:
             from .configuration import ClusterProfile
-            profile = ClusterProfile.from_dict(snapshot)
+            profile = ClusterProfile.from_dict(snapshot, frozen_snapshot=True)
         else:
             profile = self._profile(attempt["envelope"]["profile_id"])
         if profile.sha256 != attempt["envelope"]["profile_sha256"]:
@@ -143,9 +143,10 @@ class ClusterExecutor(AttemptProtocol):
             mounts.append({"name":"execution-outputs","mountPath":config.output_root})
             storage_class = None if prepared or replica else config.input_storage_classes.get(profile.id)
             if storage_class:
-                input_volume = {"ephemeral": {"volumeClaimTemplate": {"spec": {
+                size = requirements.ephemeral_storage_mib
+                input_volume = {"ephemeral": {"volumeClaimTemplate": {"metadata": {"labels": self._labels(attempt)}, "spec": {
                     "accessModes": ["ReadWriteOnce"], "storageClassName": storage_class,
-                    "resources": {"requests": {"storage": bound["sizeLimit"]}},
+                    "resources": {"requests": {"storage": f"{size + max(16, (size + 9) // 10)}Mi"}},
                 }}}}
             else:
                 input_volume = {"emptyDir": dict(bound)}
@@ -222,6 +223,11 @@ class ClusterExecutor(AttemptProtocol):
             {"name": "SIM_PLATFORM_RUNTIME_ROOT", "value": config.runtime_root},
             {"name": "PYTHONDONTWRITEBYTECODE", "value": "1"},
             {"name": "PYTHONUNBUFFERED", "value": "1"}]
+        if prepared:
+            environment.extend({"name": name, "value": "/tmp/" + folder} for name, folder in (
+                ("SIM_PLATFORM_GENERATION_CACHE", "generation-cache"), ("NUMBA_CACHE_DIR", "numba"),
+                ("TORCH_EXTENSIONS_DIR", "torch-extensions"), ("TORCHINDUCTOR_CACHE_DIR", "torch-inductor"),
+                ("MPLCONFIGDIR", "matplotlib"), ("XDG_CACHE_HOME", "cache")))
         if internal_callbacks(envelope["callback_url"]):
             environment.append({"name": "SIM_PLATFORM_BOOTSTRAP_WAIT_SECONDS", "value": str(startup)})
         if config.callback_ca_config_map:
@@ -307,18 +313,19 @@ class ClusterExecutor(AttemptProtocol):
             if role == "policy":
                 if topology["adapter"] == "pi05-robotwin":
                     environment.append({"name": "SIM_PLATFORM_ROBOTWIN_CACHE", "value": "/tmp/robotwin-cache"})
-                    command = [profile.command[0], "/var/run/sim-platform/robotwin_peer.py"]
+                    command = ["python", "/var/run/sim-platform/robotwin_peer.py"]
                 elif topology["adapter"] in {"maniskill-ppo", "maniskill-rgb-sac"}:
-                    command = [profile.command[0], "-m", "local_platform.maniskill_execution.paired"]
+                    command = ["python", "-m", "local_platform.maniskill_execution.paired"]
                 elif topology["adapter"] == "pi05-robodojo":
+                    peer_mounts.extend(item for item in mounts if item["name"] == "execution-outputs")
                     from local_platform.robodojo.contracts import ASSET_REVISION
-                    command = [profile.command[0], "-m", "local_platform.cluster_execution.robodojo_peer"]
+                    command = ["python", "-m", "local_platform.cluster_execution.robodojo_peer"]
                     for subpath, destination in (("model", topology["checkpoint_id"] + "/" + ASSET_REVISION),
                                                  ("model/tokenizer", "robodojo-pi05-tokenizer")):
                         peer_mounts.append({"name": "execution-inputs", "subPath": subpath, "readOnly": True,
                                             "mountPath": config.runtime_root + "/.models/" + destination})
                 else:
-                    command = [profile.command[0], "-m", "local_platform.robocasa_execution.paired"]
+                    command = ["python", "-m", "local_platform.robocasa_execution.paired"]
                 area = ("model/checkpoints" if topology["adapter"] in {"maniskill-ppo", "maniskill-rgb-sac"}
                         else "model")
                 peer_mounts.append({"name": "execution-inputs", "mountPath": config.input_root + "/" + area,
@@ -333,14 +340,14 @@ class ClusterExecutor(AttemptProtocol):
             elif topology["adapter"] == "octo-simpler":
                 mounts.append({"name": "execution-inputs", "mountPath": config.runtime_root + "/.models/octo",
                                "subPath": "model", "readOnly": True})
-                command = [profile.command[0], "-m", "local_platform.simpler_execution.paired"]
+                command = ["python", "-m", "local_platform.simpler_execution.paired"]
                 peer_env.extend([{"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT",
                                   "value": str(Resources.from_dict(companion).gpu_count)},
                                  {"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility,graphics,display"}])
                 peer_mounts.extend(item for item in mounts if item["name"] == "execution-outputs"
                                    or item.get("subPath", "").startswith("source/"))
             else:
-                command = [profile.command[0], "-m", "local_platform.libero_execution.paired"]
+                command = ["python", "-m", "local_platform.libero_execution.paired"]
                 peer_env.extend([{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
                                  {"name": "CUDA_VISIBLE_DEVICES", "value": ""}])
                 peer_mounts.extend(item for item in mounts if item["name"] == "execution-outputs"
@@ -354,9 +361,9 @@ class ClusterExecutor(AttemptProtocol):
         if "warmup" in envelope["payload"].get("invocation", {}):
             for container in pod_spec["containers"]:
                 container["env"].append({"name": "SIM_PLATFORM_EVALUATION_WARMUP", "value": "1"})
-            if topology["adapter"] in {"pi05-robotwin", "pi05-robocasa"}:
+            if topology["adapter"] == "pi05-robocasa":
                 pod_spec["containers"][-1]["command"] = [
-                    profile.command[0], "-m", "local_platform.cluster_pod.prewarm_policy", "peer", topology["adapter"]]
+                    "python", "-m", "local_platform.cluster_pod.prewarm_policy", "peer", topology["adapter"]]
         model_claim = config.model_input_claims.get(profile.id)
         model = envelope["payload"].get("model_inputs")
         if objects and model_claim and model and not prepared:
@@ -374,8 +381,9 @@ class ClusterExecutor(AttemptProtocol):
             if "source" in seals:
                 source = envelope["payload"]["source_inputs"]
                 _mount_published_input(pod_spec, replica["claim"], "source", source["sha256"] + "/source", config.input_root)
-            pod_spec["initContainers"][0]["env"].append({
-                "name": "SIM_PLATFORM_EVALUATION_INPUT_SEALS", "value": json.dumps(seals, sort_keys=True)})
+            checked = {"name": "SIM_PLATFORM_EVALUATION_INPUT_SEALS", "value": json.dumps(seals, sort_keys=True)}
+            pod_spec["initContainers"][0]["env"].append(checked)
+            environment.append(checked)
         if profile.policy:
             from .profile_v2 import effective_placement
             pod_spec.update(effective_placement(profile))
@@ -411,13 +419,14 @@ class ClusterExecutor(AttemptProtocol):
         request = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": self._metadata(attempt, config_name),
                    "immutable": True, "data": {"envelope.json": canonical_json(attempt["envelope"]).decode()}}
         topology = paired_topology(attempt["envelope"])
-        if topology and topology["adapter"] == "pi05-robotwin":
-            # The transport is controller-owned. The pinned peer image supplies the model adapter and interpreter.
-            from local_platform.cluster_execution.paired_peer_source import peer_source
-            request["data"]["robotwin_peer.py"] = peer_source(topology["transport_sha256"])
         for manifest, create, get in ((secret, self.client.create_secret, self.client.get_secret),
                                       (request, self.client.create_config_map, self.client.get_config_map)):
             existing = get(manifest["metadata"]["name"])
+            if manifest is request and topology and topology["adapter"] == "pi05-robotwin":
+                from .paired_peer_source import peer_sources
+                stored = None if existing is None else {k: v for k, v in existing.get("data", {}).items()
+                                                         if k != "envelope.json"}
+                request["data"].update(peer_sources(topology["transport_sha256"], stored))
             if existing is None:
                 try:
                     existing = create(manifest)
@@ -477,7 +486,13 @@ class ClusterExecutor(AttemptProtocol):
             if attempt["cleanup_complete"] or attempt["state"] not in {"prepared", "submitting", "submitted"}:
                 return attempt
             try:
-                self.store.freeze_manifest(attempt["attempt_id"], self._manifest(attempt))
+                manifest = self._manifest(attempt)
+                self.store.freeze_manifest(attempt["attempt_id"], manifest)
+                for volume in manifest["spec"]["template"]["spec"].get("volumes", []):
+                    if "ephemeral" in volume:
+                        name = volume["ephemeral"]["volumeClaimTemplate"]["spec"]["storageClassName"]
+                        if (self.client.storage_class(name) or {}).get("reclaimPolicy") != "Delete":
+                            raise ClusterUnavailable("Ephemeral execution inputs require a Delete storage class")
                 self._validate_placement(self._attempt_profile(attempt))
                 attempt = self.store.submission_started(attempt["attempt_id"])
                 self._ensure_inputs(attempt)
@@ -658,6 +673,26 @@ class ClusterExecutor(AttemptProtocol):
         reasons.extend(item.get("state", {}).get("waiting", {}).get("reason") for item in status.get("containerStatuses", []))
         return "; ".join(str(value) for value in reasons if value) or status.get("reason") or status.get("phase", "Unknown")
 
+    def _input_storage_reclaimed(self, attempt, job, pods, recorded):
+        spec = job["spec"]["template"]["spec"]
+        if not any("ephemeral" in volume for volume in spec.get("volumes", [])):
+            return True
+        # Delete only already terminated, UID-bound Pods. Keep our Job finalizer and
+        # capacity reservation until Kubernetes and its provisioner have collected storage.
+        for pod in pods:
+            meta = pod["metadata"]
+            if not meta.get("deletionTimestamp"):
+                self._delete_object(attempt, "Pod", meta["name"], meta["uid"], self.client.delete_pod,
+                                    grace_seconds=spec["terminationGracePeriodSeconds"])
+        if pods or self.client.input_claims(self._selector(attempt)):
+            return False
+        names = {row["name"] + "-execution-inputs" for row in recorded}
+        for volume in self.client.persistent_volumes():
+            ref = volume.get("spec", {}).get("claimRef", {})
+            if ref.get("namespace") == self.configuration.namespace and ref.get("name") in names:
+                return False
+        return True
+
     def _cleanup_objects(self, attempt, job, *, defer_gc_transport_errors):
         try:
             if job is not None:
@@ -773,6 +808,9 @@ class ClusterExecutor(AttemptProtocol):
                                   and "foregroundDeletion" not in job["metadata"].get("finalizers", []))
             no_live = not pending and all(row["terminal"] for row in recorded)
             if no_live and (terminal_conditions or deleted_dependents):
+                if not self._input_storage_reclaimed(attempt, job, pods, recorded):
+                    self.store.note(attempt_id, pending_reason="Waiting for ephemeral input volume reclamation")
+                    return self.store.get(attempt_id)
                 attempt = self.store.mark_reclaimed(attempt_id, failed_reason="; ".join(termination_errors)[:4096] or None)
                 self._cleanup_objects(attempt, job, defer_gc_transport_errors=defer_gc_transport_errors)
                 return self.store.get(attempt_id)

@@ -83,7 +83,8 @@ def freeze(project, streams, model_id, *, policy=None):
              "implementation": {name: file_identity(project / name) for name in implementation_sources(visual=True)}}
     if policy is not None:
         if (policy.get("checkpoint_id") != model_id or policy.get("checkpoint_sha256") != model["sha256"]
-                or policy.get("device") != "cpu"):
+                or policy.get("device") != "cpu" or policy.get("torch") != spec["packages"]["torch"]
+                or policy.get("policy_action_dimension") != 4):
             raise ValueError("Visual policy companion differs from the frozen checkpoint")
         value["policy"] = policy
     return {**value, "sha256": digest(value)}

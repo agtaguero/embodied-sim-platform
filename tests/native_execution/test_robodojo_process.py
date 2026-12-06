@@ -94,7 +94,8 @@ def test_operational_errors_are_not_task_failures(invocation, mode, reason):
     code = {"exit": "raise SystemExit(3)", "hang": "import time; time.sleep(60)",
             "log": "import time; print('x'*4096,flush=True); time.sleep(60)"}[mode]
     invocation[1][:] = [sys.executable, "-u", "-c", code]
-    result = run(invocation, startup_seconds=1, log_bytes=1024)
+    # The hang case exercises the deadline. Other cases wait for the real child diagnostic.
+    result = run(invocation, startup_seconds=1 if mode == "hang" else 5, log_bytes=1024)
     assert result["status"] == "execution_failed" and result["task_failures"] == 0
     assert reason in result["stop_reason"] and result["cleanup_complete"]
     assert len(assert_reaped(invocation[0])["processes"]) == 1
@@ -173,3 +174,12 @@ def test_readiness_requires_socket_ownership():
             assert listening(os.getpid(), port)
             assert not listening(unrelated.pid, port)
             assert not listening(2**31 - 1, port)
+
+
+def test_completed_peer_run_without_first_action_keeps_metrics_and_diagnosis(invocation):
+    from types import SimpleNamespace
+    peer = SimpleNamespace(rpc=SimpleNamespace(call=lambda *args: True))
+    result = run(invocation, peer=peer, remote={"model_id": "fixed"})
+    assert result["status"] == "execution_failed" and result["successes"] == 1
+    assert result["execution_errors"]["count"] == 1 and "first-action" in result["stop_reason"]
+    assert result["cleanup_complete"] and result["cases"][0]["success"]

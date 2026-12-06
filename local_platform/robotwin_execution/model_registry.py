@@ -97,6 +97,27 @@ def _input_paths(binding, config, runtimes):
     return paths
 
 
+def verify_observation(native, observation, observation_path, config, runtime, environment):
+    policy.decode_observation(observation)
+    if (native.get("schema") != "robotwin-native-qualification-input.v1"
+            or native.get("observation_sha256") != observation["observation_sha256"]
+            or native.get("observation_file_sha256") != _sha(observation_path)
+            or native.get("real_native_observation") is not True or native.get("seed") not in range(100000, 100003)
+            or native.get("expert_valid") is not True or native.get("task_id") != "stack_blocks_two"
+            or native.get("difficulty") != "easy" or native.get("cleanup_complete") is not True
+            or native.get("identity", {}).get("profile") != PROFILE
+            or native["identity"].get("python_version") != runtime["python_version"]
+            or native["identity"].get("python_executable_sha256") != runtime["executable_sha256"]
+            or native["identity"].get("source_path") != str(Path(config["native_source"]).resolve())
+            or native["identity"].get("task_id") != "stack_blocks_two"
+            or native["identity"].get("difficulty") != "easy"
+            or native["identity"].get("protocol_id") != "robotwin-easy-hard.v2"
+            or native["identity"].get("renderer_environment") != renderer_environment(environment)
+            or {k.lower().replace("_", "-"): v for k, v in
+                native["identity"].get("installed_versions", {}).items()} != runtime["versions"]):
+        raise ValueError("Controlled native observation provenance mismatch")
+
+
 def _verify_forward(report, binding, observation):
     identity = policy.binding_identity(binding)
     metadata, forward = report.get("metadata", {}), report.get("forward", {})
@@ -336,24 +357,7 @@ class RoboTwinModelRegistry(NativeModelRegistry):
                     lease, deadline, cancelled, log, environment)
                 native = bounded_json(folder / "robotwin-native.json", maximum=4 * 1024**2)
                 observation = bounded_json(folder / "robotwin-observation.json", maximum=policy.MAX_PACKET)
-                policy.decode_observation(observation)
-                if (native.get("schema") != "robotwin-native-qualification-input.v1"
-                        or native.get("observation_sha256") != observation["observation_sha256"]
-                        or native.get("observation_file_sha256") != _sha(folder / "robotwin-observation.json")
-                        or native.get("real_native_observation") is not True or native.get("seed") not in range(100000, 100003)
-                        or native.get("expert_valid") is not True or native.get("task_id") != "stack_blocks_two"
-                        or native.get("difficulty") != "easy" or native.get("cleanup_complete") is not True
-                        or native.get("identity", {}).get("profile") != PROFILE
-                        or native["identity"].get("python_version") != runtimes["native"]["python_version"]
-                        or native["identity"].get("python_executable_sha256") != runtimes["native"]["executable_sha256"]
-                        or native["identity"].get("source_path") != str(Path(config["native_source"]).resolve())
-                        or native["identity"].get("task_id") != "stack_blocks_two"
-                        or native["identity"].get("difficulty") != "easy"
-                        or native["identity"].get("protocol_id") != "robotwin-easy-hard.v2"
-                        or native["identity"].get("renderer_environment") != renderer_environment(environment)
-                        or {k.lower().replace("_", "-"): v for k, v in
-                            native["identity"].get("installed_versions", {}).items()} != runtimes["native"]["versions"]):
-                    raise ValueError("Controlled native observation provenance mismatch")
+                verify_observation(native, observation, folder / "robotwin-observation.json", config, runtimes["native"], environment)
                 self._update(identifier, lease, validation_stage="checkpoint_forward")
                 self._run(identifier, [config["model_python"], "-u", "-m", "local_platform.robotwin_execution.policy",
                     "forward", "--binding", str(folder / "robotwin-binding.json"),

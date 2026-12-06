@@ -153,7 +153,7 @@ def validate_placement(placement):
             affinity_term(kind, entry[key])
 
 
-def validate(topology, budgets, placement, identity):
+def validate(topology, budgets, placement, identity, *, frozen=False):
     if topology != "single-worker":
         from local_platform.execution_capacity.resources import Resources
 
@@ -162,13 +162,13 @@ def validate(topology, budgets, placement, identity):
         if topology["adapter"] == "octo-simpler":
             from .artifact_store.simpler_inputs import checkpoint_ids
             keys.add("checkpoint_id")
-            if topology.get("checkpoint_id") not in checkpoint_ids():
+            if not isinstance(topology.get("checkpoint_id"), str) or not frozen and topology["checkpoint_id"] not in checkpoint_ids():
                 raise ValueError("Select a registered Octo checkpoint for the paired profile")
         if topology["adapter"] == "maniskill-ppo":
             from local_platform.evaluation_protocols import get_protocol
             keys.add("checkpoint_id")
-            registered = get_protocol("maniskill-ppo-checkpoints.v1")["configurations"]
-            if topology.get("checkpoint_id") not in {row["checkpoint_id"] for row in registered}:
+            if not isinstance(topology.get("checkpoint_id"), str) or not frozen and topology["checkpoint_id"] not in {
+                    row["checkpoint_id"] for row in get_protocol("maniskill-ppo-checkpoints.v1")["configurations"]}:
                 raise ValueError("Select a registered ManiSkill PPO checkpoint")
         if topology["adapter"] == "maniskill-rgb-sac":
             keys.add("checkpoint_id")
@@ -182,7 +182,8 @@ def validate(topology, budgets, placement, identity):
         if topology["adapter"] == "pi05-robotwin":
             from local_platform.cluster_execution.paired_peer_source import transport_sha256
             keys.add("transport_sha256")
-            if topology.get("transport_sha256") != transport_sha256():
+            if (not isinstance(topology.get("transport_sha256"), str) or not re.fullmatch("[0-9a-f]{64}", topology["transport_sha256"])
+                    or not frozen and topology["transport_sha256"] != transport_sha256()):
                 raise ValueError("RoboTwin profile requires the installed transport digest")
         fields(topology, keys, keys)
         image = topology[role + "_image"]
