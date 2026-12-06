@@ -139,6 +139,45 @@ def test_collada_resolves_nested_texture_within_the_asset_root(tmp_path):
         collada_input(mesh, scratch, mesh.parent)
 
 
+def test_collada_default_sibling_textures_decode_uri_and_drop_only_missing_maps(tmp_path):
+    mesh = tmp_path / "meshes" / "robot.dae"
+    mesh.parent.mkdir()
+    textures = tmp_path / "textures"
+    textures.mkdir()
+    (textures / "side panel.png").write_bytes(b"image")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    mesh.write_text("""<COLLADA><library_images>
+      <image id="side"><init_from>../textures/side%20panel.png</init_from></image>
+      <image id="missing"><init_from>../textures/missing.png</init_from></image></library_images>
+      <effect><profile_COMMON>
+      <newparam sid="surface"><surface><init_from>missing</init_from></surface></newparam>
+      <newparam sid="sampler"><sampler2D><source>surface</source></sampler2D></newparam>
+      <technique><phong><diffuse><texture texture="sampler" texcoord="UV"/></diffuse>
+      <ambient><texture texture="side" texcoord="UV"/></ambient></phong></technique>
+      </profile_COMMON></effect></COLLADA>""")
+    normalized, _ = collada_input(mesh, scratch)
+    doc = ET.parse(normalized)
+    assert (scratch / doc.findtext(".//image/init_from")).read_bytes() == b"image"
+    assert [img.get("id") for img in doc.iter("image")] == ["side"]
+    assert doc.find(".//newparam") is None and doc.find(".//diffuse/color") is not None
+    assert doc.find(".//ambient/texture").get("texture") == "side"
+    assert "missing.png" in mesh.read_text()
+
+
+@pytest.mark.parametrize("reference", ["../textures/%2e%2e/private.png", "%2Fetc/absent", "file%3A///absent",
+                                       "../textures/link/missing.png"])
+def test_collada_rejects_out_of_scope_even_if_optional_image_is_missing(tmp_path, reference):
+    mesh = tmp_path / "meshes" / "model.dae"
+    mesh.parent.mkdir()
+    textures = tmp_path / "textures"
+    textures.mkdir()
+    (textures / "link").symlink_to(tmp_path.parent, target_is_directory=True)
+    mesh.write_text(f"<COLLADA><image><init_from>{reference}</init_from></image></COLLADA>")
+    with pytest.raises(ValueError, match="COLLADA"):
+        collada_input(mesh, tmp_path)
+
+
 def test_mujoco_frame_applies_nested_defaults_and_removes_inherited_collision():
     model = b"""<mujoco><default><mesh scale="2 2 2"/><material rgba="0 1 0 1"/>
       <default class="collision"><geom group="0"/></default></default><asset>

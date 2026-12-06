@@ -11,7 +11,9 @@ import math
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
+import stat
 import struct
+from urllib.parse import unquote
 import zipfile
 
 
@@ -34,6 +36,67 @@ def check_archive(path):
             names.add(file.filename)
 
 
+def _localize_collada_images(root, namespace, source, scratch, asset_root):
+    mesh_dir = source.parent.resolve(strict=True)
+    boundary = asset_root.resolve(strict=True) if asset_root is not None else mesh_dir
+    if not source.resolve(strict=True).is_relative_to(boundary):
+        raise ValueError("COLLADA mesh is outside its asset root")
+    missing = set()
+    number = 0
+    for parent in root.iter():
+        for image in parent.findall(namespace + "image"):
+            init = image.find(namespace + "init_from")
+            if init is None:
+                continue
+            ref = init.find(namespace + "ref")
+            target = ref if ref is not None else init
+            if not target.text or not target.text.strip():
+                continue
+            uri = unquote(target.text.strip(), errors="strict")
+            relative = PurePosixPath(uri)
+            if relative.is_absolute() or ":" in uri or chr(92) in uri:
+                raise ValueError("Expected a local relative COLLADA texture")
+            permitted = boundary
+            parts = relative.parts
+            if asset_root is None and len(parts) >= 3 and parts[0] == ".." and parts[1].lower() in {"tex", "textures"}:
+                permitted = mesh_dir.parent / parts[1]
+            original = (mesh_dir / relative).resolve()
+            if not original.is_relative_to(permitted):
+                raise ValueError("Expected a regular COLLADA image inside the asset root")
+            try:
+                mode = original.stat().st_mode
+            except FileNotFoundError:
+                if image.get("id"):
+                    missing.add(image.get("id"))
+                parent.remove(image)
+                continue
+            if not stat.S_ISREG(mode):
+                raise ValueError("Expected a regular COLLADA image")
+            name = f"texture-{number}{original.suffix}"
+            (scratch / name).symlink_to(original)
+            target.text = name
+            number += 1
+    return missing
+
+
+def _drop_missing_maps(root, namespace, missing):
+    for profile in root.iter(namespace + "profile_COMMON"):
+        # Surface and sampler SIDs are local to this effect profile.
+        unavailable = set(missing)
+        for reference in ("surface/init_from", "sampler2D/source"):
+            tag = "/".join(namespace + part for part in reference.split("/"))
+            for param in profile.findall(namespace + "newparam"):
+                if (param.findtext(tag) or "").strip() in unavailable:
+                    unavailable.add(param.get("sid"))
+                    profile.remove(param)
+        for parent in profile.iter():
+            for texture in parent.findall(namespace + "texture"):
+                if texture.get("texture") in unavailable:
+                    parent.remove(texture)
+                    if not len(parent):
+                        ET.SubElement(parent, namespace + "color").text = "0.8 0.8 0.8 1"
+
+
 def collada_input(source, scratch, asset_root=None):
     """Repair unbound texture slots without changing the original vertices or normals."""
     raw = source.read_bytes()
@@ -41,6 +104,9 @@ def collada_input(source, scratch, asset_root=None):
         raise ValueError("Unexpected entity in visual mesh")
     root = ET.fromstring(raw)
     namespace = root.tag.partition("}")[0] + "}" if root.tag.startswith("{") else ""
+    missing = _localize_collada_images(root, namespace, source, scratch, asset_root)
+    if missing:
+        _drop_missing_maps(root, namespace, missing)
     bindings = {
         e.get("semantic")
         for e in root.iter(namespace + "bind_vertex_input")
@@ -61,25 +127,7 @@ def collada_input(source, scratch, asset_root=None):
                 fixed += 1
     if namespace:
         ET.register_namespace("", namespace[1:-1])
-    root_dir = (asset_root or source.parent).resolve(strict=True)
-    if not source.resolve(strict=True).is_relative_to(root_dir):
-        raise ValueError("COLLADA mesh is outside its asset root")
     normalized = scratch / source.name
-    # Resolve each local dependency relative to the original DAE. Keep the
-    # normalized XML and its private links inside scratch even for ../textures.
-    for number, image in enumerate(root.iter(namespace + "image")):
-        init = image.find(namespace + "init_from")
-        if init is None or not init.text:
-            continue
-        ref = PurePosixPath(init.text)
-        if ref.is_absolute() or ":" in init.text or "\\" in init.text:
-            raise ValueError("Expected a local relative COLLADA texture")
-        original = (source.parent / ref).resolve(strict=True)
-        if not original.is_relative_to(root_dir) or not original.is_file():
-            raise ValueError("Expected a regular COLLADA image")
-        name = "texture-" + str(number) + original.suffix
-        (scratch / name).symlink_to(original)
-        init.text = name
     ET.ElementTree(root).write(normalized, encoding="utf-8", xml_declaration=True)
     return normalized, fixed
 
