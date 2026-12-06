@@ -200,3 +200,43 @@ def test_legacy_download_allows_other_reports_to_be_read(postgres_credentials, t
         finally:
             release.set()
         assert recovering.result() == old
+
+
+def test_unreadable_entry_survives_unrelated_publication_and_cold_restore(postgres_credentials, tmp_path,
+                                                                         monkeypatch, caplog):
+    import errno
+    import os
+    import pytest
+    from fastapi import HTTPException
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    source = SyntheticCore()
+    with closing(Sessions(owner)) as sessions:
+        for backend in ("local", "shared"):
+            shared = SharedReportCache(sessions) if backend == "shared" else None
+            store = ComparisonReportStore(source, tmp_path / backend, {"max_reports": 2}, shared=shared)
+            first = store.create(["left", "right"])
+            assert store.get(first["id"]) == first
+            directory = store.directory / first["id"]
+            info = directory.stat()
+            original = os.open
+            def deny_metadata(name, flags, *args, dir_fd=None, **kwargs):
+                if name == "metadata.json" and dir_fd is not None and os.path.samestat(info, os.fstat(dir_fd)):
+                    raise PermissionError(errno.EACCES, "Unreadable metadata")
+                return original(name, flags, *args, dir_fd=dir_fd, **kwargs)
+            with monkeypatch.context() as patch:
+                patch.setattr(os, "open", deny_metadata)
+                with pytest.raises(HTTPException) as unavailable:
+                    store.get(first["id"])
+                assert unavailable.value.status_code == 503
+                source.values["left"][0]["changed"] = backend
+                second = store.create(["left", "right"])
+                assert store.get(second["id"]) == second
+                assert first["id"] in caplog.text and directory.is_dir()
+                if shared is None:
+                    source.values["left"][0]["changed"] = "another"
+                    third = store.create(["left", "right"])
+                    assert store.get(third["id"]) == third
+                    assert not (store.directory / second["id"]).exists()
+            assert store.get(first["id"]) == first

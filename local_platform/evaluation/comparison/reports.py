@@ -18,6 +18,7 @@ import fcntl
 from local_platform.file_lock import keyed_file_lock
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -27,6 +28,7 @@ import stat
 import tempfile
 from threading import Lock
 import time
+from typing import NamedTuple
 
 from fastapi import HTTPException
 
@@ -167,6 +169,13 @@ class _NodeReader:
         return visit(["r", identity], 0, set())
 
 
+class _CacheEntry(NamedTuple):
+    created: float
+    path: Path
+    size: int
+    evictable: bool = True
+
+
 class ComparisonReportStore:
     def __init__(self, core, directory, limits=None, *, shared=None):
         self.core, self.directory = core, Path(directory).absolute()
@@ -227,20 +236,23 @@ class ComparisonReportStore:
             os.close(fd)
 
     @staticmethod
-    def _owned_directory(path, *, allow_empty=False):
+    def _owned_size(path, *, allow_empty=False):
         try:
             if not stat.S_ISDIR(path.lstat().st_mode):
-                return False
-            children = list(path.iterdir())
-            return (bool(children) or allow_empty) and all(
-                child.name in {"index.sqlite3", "report.json", "metadata.json"}
-                and stat.S_ISREG(child.lstat().st_mode) for child in children)
+                return None
+            sizes = []
+            for child in path.iterdir():
+                info = child.lstat()
+                if child.name not in {"index.sqlite3", "report.json", "metadata.json"} or not stat.S_ISREG(info.st_mode):
+                    return None
+                sizes.append(info.st_size)
+            return sum(sizes) if sizes or allow_empty else None
         except OSError:
-            return False
+            return None
 
     def _remove(self, path):
         # A matching directory name is not enough to claim unrelated contents.
-        if not self._owned_directory(path, allow_empty=path.name.startswith((".staging-", ".fetch-"))):
+        if self._owned_size(path, allow_empty=path.name.startswith((".staging-", ".fetch-"))) is None:
             return False
         shutil.rmtree(path)
         if path.parent == self.directory:
@@ -257,11 +269,15 @@ class ComparisonReportStore:
             if not legacy and (self.shared is not None and re.fullmatch(r"\.fetch-[a-z0-9_]{8}", path.name)
                     or clean_staging and re.fullmatch(r"\.staging-[a-z0-9_]{8}", path.name)):
                 self._remove(path)
-            elif _ID.fullmatch(path.name) and self._owned_directory(path):
+            elif _ID.fullmatch(path.name) and (size := self._owned_size(path)) is not None:
                 try:
                     with self._open_unlocked(path.name, path=path, metadata_only=self.shared is not None) as (meta, _, __):
-                        entries.append((meta["created_timestamp"], path, meta["storage_bytes"]))
+                        entries.append(_CacheEntry(meta["created_timestamp"], path, meta["storage_bytes"]))
                 except HTTPException as exc:
+                    if exc.status_code == 503:
+                        logging.getLogger(__name__).warning("Comparison cache entry temporarily unreadable: %s", path.name)
+                        entries.append(_CacheEntry(0, path, size, evictable=False))
+                        continue
                     if exc.status_code not in (409, 410):
                         raise
                     self._evict(path)
@@ -283,13 +299,13 @@ class ComparisonReportStore:
 
     def _make_room(self, entries, size, additional_reports=1):
         count = len(entries) + additional_reports
-        total = sum(entry[2] for entry in entries) + size
-        for _, path, cost in entries:
+        total = sum(entry.size for entry in entries) + size
+        for entry in entries:
             if count <= self.limits.max_reports and total <= self.limits.max_cache_bytes:
                 return
-            if self._evict(path):
+            if entry.evictable and self._evict(entry.path):
                 count -= 1
-                total -= cost
+                total -= entry.size
         if count > self.limits.max_reports or total > self.limits.max_cache_bytes:
             raise HTTPException(503, "正在恢复历史报告，缓存空间暂不可用", headers={"Retry-After": "2"})
 
@@ -574,7 +590,7 @@ class ComparisonReportStore:
                 pass
             if destination.exists() and not self._remove(destination):
                 raise HTTPException(409, "报告缓存目录无效")
-            self._make_room([entry for entry in entries if entry[1] != destination], size)
+            self._make_room([entry for entry in entries if entry.path != destination], size)
             os.rename(staging, destination)
             return checksum
         except OSError as exc:
