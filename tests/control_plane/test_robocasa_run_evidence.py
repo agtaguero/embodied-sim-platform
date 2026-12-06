@@ -290,3 +290,23 @@ def test_settled_partial_rollout_listing_retries_after_a_read_failure(trial, mon
     assert [row["task_id"] for row in robocasa_episodes(root, run)] == ["A", "B"]
     assert [row["task_id"] for row in robocasa_episodes(root, run)] == ["A", "B"]
     assert len(checks) == 4
+
+
+def test_settled_truncated_clip_is_rechecked_only_when_it_changes(trial, monkeypatch):
+    from local_platform.runs import robocasa_evidence
+
+    root, run, outputs = trial
+    run["status"] = "cancelled"
+    clip = outputs("A") / "rollout_0_success.mp4"
+    clip.write_bytes(VIDEO[:-4])
+    monkeypatch.setattr(robocasa_evidence, "_SETTLED_NS", 0)
+    checked = []
+    original = robocasa_evidence._finalized_mp4
+    def verify(fd):
+        checked.append(1)
+        return original(fd)
+    monkeypatch.setattr(robocasa_evidence, "_finalized_mp4", verify)
+    assert robocasa_episodes(root, run) == robocasa_episodes(root, run) == []
+    assert len(checked) == 1
+    clip.write_bytes(VIDEO)
+    assert len(robocasa_episodes(root, run)) == 1

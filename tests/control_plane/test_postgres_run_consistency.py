@@ -125,3 +125,24 @@ def test_keyed_session_is_idle_outside_transactions_reused_and_fenced(stores):
     assert lost.value.status_code == 503
     with sessions.keyed("stable", 918) as check:
         check()
+
+
+def test_idle_session_reconnects_and_unrelated_body_error_preserves_lock_session(stores):
+    from psycopg import OperationalError
+
+    store, _, credential = stores
+    sessions = store.db.sessions
+    with sessions.borrow() as db:
+        old = db.info.backend_pid
+    with connect(credential) as observer:
+        assert observer.execute("SELECT pg_terminate_backend(%s, 2000)", (old,)).fetchone()[0]
+    with sessions.keyed("stable", 918) as check:
+        check()
+    with sessions.borrow() as db:
+        replacement = db.info.backend_pid
+        assert replacement != old
+    with pytest.raises(OperationalError, match="other connection"):
+        with sessions.keyed("stable", 918):
+            raise OperationalError("other connection")
+    with sessions.borrow() as db:
+        assert db.info.backend_pid == replacement

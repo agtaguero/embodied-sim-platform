@@ -166,7 +166,7 @@ def _rollouts(directory, run, *, task_filter=None, episode_filter=None, read_err
                                         yield {"task_id": name, "episode_index": index, "sequence_index": start + index,
                                                "success": success, "video": True}, clip
                                     elif read_errors is not None:
-                                        read_errors.append(errno.EAGAIN)
+                                        read_errors.append('unfinished')
                             except OSError as exc:
                                 if read_errors is not None:
                                     read_errors.append(exc.errno)
@@ -217,7 +217,7 @@ class _IncompleteScan(Exception):
     """Return available progress without storing a transient read as final."""
 
 
-def _scan(directory, run):
+def _scan(directory, run, *, settled=False):
     errors = []
     rows = []
     try:
@@ -227,6 +227,8 @@ def _scan(directory, run):
     except (ValueError, KeyError, TypeError, AttributeError):
         # Missing request and partial worker output are expected during start/cancel.
         return []
+    if settled:
+        errors = [code for code in errors if code != 'unfinished']
     if any(code not in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP) for code in errors):
         raise _IncompleteScan(rows)
     return rows
@@ -244,7 +246,7 @@ def robocasa_episodes(directory, run):
             return []
         if key is None:
             return _scan(attempt, run)
-        return [dict(row) for row in _EPISODES.get(key, lambda: _scan(directory, run))]
+        return [dict(row) for row in _EPISODES.get(key, lambda: _scan(directory, run, settled=True))]
     except _IncompleteScan as exc:
         return exc.args[0]
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from hashlib import sha256
 import os
@@ -49,13 +49,16 @@ class Sessions:
             if self._closed:
                 raise RuntimeError("Database sessions are closed")
             db = self._idle.pop() if self._idle else None
+        from psycopg import OperationalError
+        if db is not None and not db.closed:
+            try:
+                db.execute("SELECT 1")
+            except OperationalError:
+                db.close()
         if db is None or db.closed:
             db = connect(self.credential, controller_term=self.term, managed=False)
         try:
             yield db
-        except BaseException:
-            db.close()
-            raise
         finally:
             with self._lock:
                 if self._closed or db.closed or len(self._idle) >= 4:
@@ -68,23 +71,34 @@ class Sessions:
         from psycopg import OperationalError
         from fastapi import HTTPException
 
-        try:
-            with self.borrow() as db:
+        @contextmanager
+        def lock_operation():
+            try:
+                yield
+            except OperationalError as exc:
+                raise HTTPException(503, "提交锁连接中断，请使用原幂等键重试",
+                                    headers={"Retry-After": "2"}) from exc
+
+        with ExitStack() as stack:
+            with lock_operation():
+                db = stack.enter_context(self.borrow())
                 db.execute("SELECT pg_advisory_lock(hashtextextended(%s,%s))", (key, namespace))
 
-                def check():
+            def check():
+                with lock_operation():
                     db.execute("SELECT 1")
 
-                try:
-                    yield check
-                finally:
-                    if not db.closed:
-                        try:
-                            db.execute("SELECT pg_advisory_unlock(hashtextextended(%s,%s))", (key, namespace))
-                        except OperationalError:
-                            db.close()
-        except OperationalError as exc:
-            raise HTTPException(503, "提交锁连接中断，请使用原幂等键重试", headers={"Retry-After": "2"}) from exc
+            try:
+                yield check
+            finally:
+                if not db.closed:
+                    try:
+                        db.execute("SELECT pg_advisory_unlock(hashtextextended(%s,%s))", (key, namespace))
+                    except OperationalError:
+                        db.close()
+                    except BaseException:
+                        db.close()
+                        raise
 
     def close(self):
         with self._lock:

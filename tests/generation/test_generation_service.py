@@ -783,6 +783,12 @@ def test_cluster_sync_import_retries_fresh_work_for_the_same_logical_dataset(set
     assert service.import_archive(archive, "retry")["id"] == service._import_dataset_id(calls[0][2])
     assert calls[0][2] == calls[1][2] and calls[0][1] != calls[1][1]
     assert [c[3] for c in calls] == [b"initial", b"corrected"]
+    from concurrent.futures import ThreadPoolExecutor
+    def different_key():
+        with service.records.import_key("ab" + "2" * 62):
+            return True
+    with ThreadPoolExecutor() as pool, service.records.import_key("ab" + "1" * 62):
+        assert pool.submit(different_key).result(timeout=2)
     for number in range(512):
         with service.records.import_key(format(number, "064x")):
             pass

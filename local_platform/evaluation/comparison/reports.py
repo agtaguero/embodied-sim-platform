@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import errno
 import fcntl
+
+from local_platform.file_lock import keyed_file_lock
 import hashlib
 import json
 import os
@@ -259,7 +261,9 @@ class ComparisonReportStore:
                 try:
                     with self._open_unlocked(path.name, path=path, metadata_only=self.shared is not None) as (meta, _, __):
                         entries.append((meta["created_timestamp"], path, meta["storage_bytes"]))
-                except HTTPException:
+                except HTTPException as exc:
+                    if exc.status_code not in (409, 410):
+                        raise
                     self._evict(path)
         return sorted(entries)
 
@@ -267,7 +271,7 @@ class ComparisonReportStore:
         # A legacy reader may still be fetching its indexed objects. Readers of
         # other reports must neither remove that directory nor wait for its I/O.
         if self.shared is not None and path.parent == self.legacy_directory:
-            with self._publication_lock(exclusive=True, name=".legacy-" + path.name[4] + ".lock", blocking=False) as locked:
+            with keyed_file_lock(self.directory / (".legacy-" + path.name + ".lock"), blocking=False) as locked:
                 if not locked:
                     return False
                 removed = self._remove(path)
@@ -529,7 +533,7 @@ class ComparisonReportStore:
     def _adopt(self, report_id):
         # Retained legacy bytes are fetched outside the replica publication lock.
         from local_platform.cluster_execution.artifact_store.domain_files import DomainFileTooLarge
-        with self._publication_lock(exclusive=True, name=".legacy-" + report_id[4] + ".lock"):
+        with keyed_file_lock(self.directory / (".legacy-" + report_id + ".lock")):
             expected = self.shared.identity(report_id)
             if expected:
                 return expected
@@ -649,7 +653,11 @@ class ComparisonReportStore:
             raise HTTPException(410, "报告不存在或已被清理，请重新生成") from exc
         except HTTPException:
             raise
-        except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError, sqlite3.DatabaseError) as exc:
+        except OSError as exc:
+            if exc.errno in (errno.ENOTDIR, errno.ELOOP):
+                raise HTTPException(409, "报告缓存路径无效") from exc
+            raise HTTPException(503, "报告缓存暂不可读", headers={"Retry-After": "2"}) from exc
+        except (ValueError, TypeError, KeyError, IndexError, RecursionError, sqlite3.DatabaseError) as exc:
             raise HTTPException(409, "报告缓存完整性校验失败：" + str(exc)) from exc
         finally:
             for file in files:

@@ -162,6 +162,8 @@ def test_expired_legacy_hydration_reads_only_metadata(postgres_credentials, tmp_
 
 
 def test_legacy_download_allows_other_reports_to_be_read(postgres_credentials, tmp_path):
+    from fastapi import HTTPException
+    import pytest
     import shutil
     from threading import Event
     from types import SimpleNamespace
@@ -173,6 +175,8 @@ def test_legacy_download_allows_other_reports_to_be_read(postgres_credentials, t
     old = local.create(["left", "right"])
     started, release = Event(), Event()
     def hydrate(path, *, max_bytes):
+        if path.parent.name != old['id']:
+            return []
         path.parent.mkdir(exist_ok=True)
         if path.name == "index.sqlite3":
             started.set()
@@ -188,6 +192,10 @@ def test_legacy_download_allows_other_reports_to_be_read(postgres_credentials, t
         try:
             assert started.wait(2)
             assert pool.submit(store.get, ready["id"]).result(timeout=2) == ready
+            missing = old["id"][:5] + ("0" if old["id"][5] != "0" else "1") + old["id"][6:]
+            with pytest.raises(HTTPException) as absent:
+                pool.submit(store.get, missing).result(timeout=2)
+            assert absent.value.status_code == 410
             assert not store._evict(store.legacy_directory / old["id"])
         finally:
             release.set()

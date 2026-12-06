@@ -1,7 +1,7 @@
 """Generation's plans, keys, jobs, retention records and family relationships."""
 
 from contextlib import contextmanager, nullcontext
-import fcntl
+from local_platform.file_lock import keyed_file_lock
 import json
 from pathlib import Path
 
@@ -41,9 +41,7 @@ class GenerationRecords:
             with self.database.sessions.keyed(key_hash, 918) as check:
                 yield check
         else:
-            # A fixed set of stripes avoids unlink/recreate races between waiters.
-            with (self.root / "keys" / (".import-" + key_hash[:2] + ".lock")).open("ab") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
+            with keyed_file_lock(self.root / "keys" / (".import-" + key_hash + ".lock")):
                 yield None
 
     def exists(self, path):
