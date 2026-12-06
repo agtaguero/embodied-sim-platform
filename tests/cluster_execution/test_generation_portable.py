@@ -63,16 +63,30 @@ def test_remote_generation_publication_uses_private_output_and_no_controller_sto
     assert not list(tmp_path.rglob("*.sqlite3"))
 
 
-def test_cloud_retry_copies_checked_bytes_without_decoding_arrays(tmp_path, monkeypatch):
+@pytest.fixture
+def retry_service(tmp_path):
+    from local_platform.data_assets.dataset import atomic_json
+    from local_platform.native.content import digest
+
+    profile = SimpleNamespace(image="runtime@sha256:" + "a" * 64, sha256="b" * 64)
+    cluster = SimpleNamespace(profile_for=lambda *args, **kwargs: profile)
+    service = GenerationService(SimpleNamespace(directory=tmp_path, cluster_execution=cluster), lambda: {})
+    binding = {"route": "generation.recipe", "image_digest": profile.image, "profile_sha256": profile.sha256}
+    recipe = {"id": "recipe", "available": True, "cluster": binding}
+    service.releases = SimpleNamespace(resolve=lambda _: recipe)
+    plan = {"id": "plan", "status": "READY", "schema_version": "generation-plan.cluster.v1",
+            "cluster": binding, "recipe": recipe, "request": {"target_episodes": 2}}
+    plan["sha256"] = digest(plan)
+    atomic_json(service._resource("plans", "plan"), plan)
+    return service
+
+
+def test_cloud_retry_copies_checked_bytes_without_decoding_arrays(retry_service, monkeypatch):
     import hashlib
     from local_platform.data_assets.dataset import atomic_json
     from local_platform.native.content import digest
     import local_platform.generation_control.service as module
-    service = GenerationService(SimpleNamespace(directory=tmp_path), lambda: {})
-    plan = {"id": "plan", "cluster": {"image_digest": "image"}, "request": {"target_episodes": 2},
-            "recipe": {"id": "recipe"}}
-    atomic_json(service._resource('plans', 'plan'), plan)
-    monkeypatch.setattr(service, '_verify_plan', lambda _: None)
+    service = retry_service
     parent = {'id': 'parent', 'plan_id': 'plan', 'recipe_id': 'recipe', 'status': 'partial',
               'created_at': 'now', 'lineage_id': 'parent'}
     atomic_json(service._resource('jobs', 'parent'), parent)
@@ -93,13 +107,11 @@ def test_cloud_retry_copies_checked_bytes_without_decoding_arrays(tmp_path, monk
     assert (service._job_dir(result['id']) / metadata['array_file']).read_bytes() == raw
 
 
-def test_cloud_retry_rejects_changed_candidate_bytes(tmp_path, monkeypatch):
+def test_cloud_retry_rejects_changed_candidate_bytes(retry_service, monkeypatch):
     import local_platform.generation_control.service as module
     from local_platform.data_assets.dataset import atomic_json
     from local_platform.native.content import digest
-    service = GenerationService(SimpleNamespace(directory=tmp_path), lambda: {})
-    atomic_json(service._resource('plans', 'plan'), {'id': 'plan', 'cluster': {}, 'request': {'target_episodes': 2}, 'recipe': {'id': 'recipe'}})
-    monkeypatch.setattr(service, '_verify_plan', lambda _: None)
+    service = retry_service
     atomic_json(service._resource('jobs', 'parent'), {'id': 'parent', 'plan_id': 'plan', 'status': 'partial',
                 'created_at': 'now', 'lineage_id': 'parent'})
     directory = service._job_dir('parent'); (directory / 'episodes').mkdir(parents=True)

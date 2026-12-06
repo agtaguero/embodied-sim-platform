@@ -31,7 +31,7 @@ def test_cloud_native_validation_uses_sealed_metadata_and_fences_publication(val
         return inspection
     monkeypatch.setattr(service, 'dataset_assets', SimpleNamespace(validation_inspection=inspect, _sealed_inspection=sealed))
     monkeypatch.setattr(service.manager, 'cluster_execution', object(), raising=False)
-    monkeypatch.setattr(service, '_verify_plan', lambda value: None)
+    monkeypatch.setattr(service, '_verify_plan_identity', lambda value: None)
     monkeypatch.setattr(native_validation, 'iter_episodes', lambda *a, **k: pytest.fail('Cloud validation used local iteration'))
     monkeypatch.setattr('numpy.load', lambda *a, **k: pytest.fail('Cloud validation decoded local NPZ'))
     verification = dict(verified=True, lerobot_version='0.4.4', episodes=1, frames=2, camera_keys=['rgb'],
