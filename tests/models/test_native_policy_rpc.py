@@ -156,3 +156,20 @@ def test_cancellation_interrupts_a_silent_companion(rpc_endpoint):
             with pytest.raises(InterruptedError, match="cancelled"):
                 future.result(timeout=2)
             assert client.connection.fileno() < 0
+
+
+def test_cancellation_interrupts_a_backpressured_request(rpc_endpoint):
+    cancelled = threading.Event()
+    with socket.socket(socket.AF_UNIX) as listener, ThreadPoolExecutor(max_workers=1) as pool:
+        listener.bind(str(rpc_endpoint))
+        listener.listen(1)
+        client = rpc.Client(rpc_endpoint, "fixed", timeout_seconds=10, cancelled=cancelled.is_set)
+        client.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
+        with listener.accept()[0] as peer:
+            future = pool.submit(client.call, "qualify", "x" * (4 * 1024**2))
+            peer.settimeout(3)
+            assert len(peer.recv(4)) == 4
+            cancelled.set()
+            with pytest.raises(InterruptedError, match="cancelled"):
+                future.result(timeout=2)
+            assert client.connection.fileno() < 0

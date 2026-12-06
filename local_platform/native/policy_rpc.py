@@ -74,7 +74,12 @@ def _receive_exact(connection, count, check=None):
             check()
             if not select.select([connection], [], [], .2)[0]:
                 continue
-        block = connection.recv(min(count - len(result), 1024 * 1024))
+        try:
+            block = connection.recv(min(count - len(result), 1024 * 1024))
+        except BlockingIOError:
+            if check is None:
+                raise
+            continue
         if not block:
             raise EOFError("Native policy connection closed during a message")
         result.extend(block)
@@ -89,11 +94,26 @@ def receive(connection, check=None):
         parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"Invalid JSON constant {value}"))))
 
 
-def send(connection, value):
+def send(connection, value, check=None):
     payload = json.dumps(encode(value), separators=(",", ":"), allow_nan=False).encode()
     if not 1 <= len(payload) <= MAX_PACKET_BYTES:
         raise ValueError("Native policy packet exceeds the allowed size")
-    connection.sendall(struct.pack("!I", len(payload)) + payload)
+    frame = struct.pack("!I", len(payload)) + payload
+    if check is None:
+        connection.sendall(frame)
+        return
+    pending = memoryview(frame)
+    while pending:
+        check()
+        if not select.select([], [connection], [], .2)[1]:
+            continue
+        try:
+            count = connection.send(pending)
+        except BlockingIOError:
+            continue
+        if not count:
+            raise EOFError("Native policy connection closed during a message")
+        pending = pending[count:]
 
 
 class Client:
@@ -111,16 +131,23 @@ class Client:
     def call(self, method, *args, **kwargs):
         self.sequence += 1
         try:
-            send(self.connection, {"protocol": PROTOCOL, "identity": self.identity,
-                "sequence": self.sequence, "method": method, "args": args, "kwargs": kwargs})
+            timeout = self.connection.gettimeout()
+            deadline = time.monotonic() + timeout if timeout is not None else None
             def check():
                 if self.cancelled():
                     raise InterruptedError("Native companion request cancelled")
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("Native companion response exceeded the execution deadline")
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise TimeoutError("Native companion request exceeded the execution deadline")
 
-            deadline = time.monotonic() + self.connection.gettimeout() if self.cancelled else None
-            response = receive(self.connection, check) if self.cancelled else receive(self.connection)
+            poll = check if self.cancelled is not None else None
+            if poll:
+                poll()
+                self.connection.setblocking(False)
+            send(self.connection, {"protocol": PROTOCOL, "identity": self.identity,
+                "sequence": self.sequence, "method": method, "args": args, "kwargs": kwargs}, poll)
+            response = receive(self.connection, poll)
+            if poll:
+                self.connection.settimeout(timeout)
             if (not isinstance(response, dict) or response.get("protocol") != PROTOCOL
                     or response.get("identity") != self.identity or response.get("sequence") != self.sequence):
                 raise ValueError("Native policy response identity or sequence differs")

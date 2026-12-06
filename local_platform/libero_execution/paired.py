@@ -44,9 +44,10 @@ class SimulatorClient:
             try:
                 if stop.is_set():
                     raise InterruptedError("Native companion connection cancelled")
-                self.rpc = Client(CONTROL, self.channel, timeout_seconds=envelope["deadline_seconds"], cancelled=stop.is_set)
+                self.rpc = Client(CONTROL, self.channel, timeout_seconds=min(.2, startup), cancelled=stop.is_set)
+                self.rpc.connection.settimeout(envelope["deadline_seconds"])
                 break
-            except (FileNotFoundError, ConnectionRefusedError):
+            except (FileNotFoundError, ConnectionRefusedError, BlockingIOError, TimeoutError):
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Native companion did not become ready") from None
                 stop.wait(.1)
