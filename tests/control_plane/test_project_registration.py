@@ -160,5 +160,7 @@ def test_gateway_application_decisions_and_project_access(registered_site, tmp_p
             assert (await api.get("/api/auth/registration", headers=member)).json()["state"] == "revoked"
             assert "申请已被拒绝" in (await api.get(other["origin"] + "/access", headers=applicant)).text
             assert (await api.get("/api/auth/session", headers=manager)).json()["site_owner"] is True
+            for base, owner in ((project, admin), (other["origin"], dict(manager, origin=other["origin"]))):
+                assert (await api.post(base + action + "/approve", headers=owner)).json()["state"] == "approved"
 
     asyncio.run(flow())

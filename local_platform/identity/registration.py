@@ -63,6 +63,8 @@ def registration_page(project, state, member_mode, owner, entries):
             base = f"/api/auth/registrations/{account}/"
             if result == "pending":
                 content.extend((form(base + "approve", "批准为普通成员"), form(base + "reject", "拒绝申请")))
+            elif result in {"rejected", "revoked"}:
+                content.append(form(base + "approve", "重新批准为普通成员"))
             elif result == "approved":
                 content.append(form(base + "revoke", "撤销项目权限"))
             content.append("</section>")
