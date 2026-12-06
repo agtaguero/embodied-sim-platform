@@ -961,7 +961,7 @@ def test_primary_client_interrupt_checks_committed_revision(monkeypatch, phase, 
     monkeypatch.setattr(flow, "command_json", primary)
     with pytest.raises(KeyboardInterrupt):
         flow.transition(["helm"], "primary", 12, 13, lambda: steps.append("deploy"),
-                        [("aux", lambda: steps.append("restore"))], ["helm", "upgrade"])
+                        [("aux", lambda: steps.append("restore"))], ["helm", "upgrade", "--atomic"])
     assert steps == (["deploy", "restore"] if compensate else ["deploy"])
 
 
@@ -1008,3 +1008,32 @@ def test_only_previously_enrolled_preloaded_container_can_pass_readback(monkeypa
     pod["status"]["containerStatuses"][0]["imageID"] = "formal/wrong@" + digest(b"other")
     with pytest.raises(ValueError, match="proposed digest"):
         release_site.deployed_workload(*args, container="receiver", allow_preloaded=True)
+
+
+def test_restaging_a_retired_candidate_starts_a_fresh_hold(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    sha = digest(b"restaged build")
+    receipt = {"role": "worker", "manifest_digest": sha}
+    source = tmp_path / "receipt.json"
+    inv.write(source, receipt)
+    candidate = tmp_path / "worker" / (sha[7:] + ".json")
+    candidate.parent.mkdir()
+    inv.write(candidate, {"retireLocal": True, "staged": 1, "plannedRevision": "r8", "receipt": receipt})
+    monkeypatch.setattr(flow, "stage", lambda *args, **kwargs: sha)
+    flow.stage_record({"candidateDirectory": str(tmp_path)}, SimpleNamespace(receipt=source), {})
+    renewed = inv.read(candidate)
+    assert renewed["receipt"] == receipt and renewed["staged"] > 1
+    assert "retireLocal" not in renewed and "plannedRevision" not in renewed
+
+
+def test_interrupted_non_atomic_rollback_preserves_consumers(monkeypatch):
+    steps = []
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(flow.subprocess, "run", interrupted)
+    monkeypatch.setattr(flow, "command_json", lambda cmd: {"version": 13, "info": {"status": "failed"}})
+    with pytest.raises(KeyboardInterrupt):
+        flow.transition(["helm"], "primary", 12, 13, lambda: steps.append("deploy"),
+                        [("aux", lambda: steps.append("restore"))], ["helm", "rollback", "--wait"])
+    assert steps == ["deploy"]

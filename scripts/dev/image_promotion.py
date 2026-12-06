@@ -105,6 +105,8 @@ def stage_record(site, args, catalog):
     path = Path(site["candidateDirectory"]) / receipt["role"] / (receipt["manifest_digest"][7:] + ".json")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     existing = inventory.read(path) if path.exists() else None
+    if existing and existing.get("retireLocal"):
+        existing = None  # This verified stage begins a new retention period after discard.
     if existing is None or (planned is not None and existing.get("plannedRevision") != planned):
         record = existing or {"staged": time.time(), "receipt": receipt}
         if planned is not None:
@@ -343,7 +345,8 @@ def transition(helm, release, previous, requested, deploy_auxiliaries, recover_a
         if started:
             status = command_json([*helm, "status", release, "-o", "json"])
             revision, phase = status["version"], status["info"]["status"]
-            recover = (revision == previous and phase == "deployed") or (revision == requested and phase == "failed")
+            recover = (revision == previous and phase == "deployed") or (
+                "--atomic" in command and revision == requested and phase == "failed")
             if revision > requested and phase == "deployed":
                 # Helm --atomic can restore the previous release under a new revision.
                 values = [*helm, "get", "values", release, "--all", "-o", "json", "--revision"]
@@ -451,7 +454,8 @@ def operate(args, catalog, site):
             target = state["rollback"]
             helm = [*site["helm"], "-n", site["namespace"]]
             current = command_json([*helm, "status", site["release"], "-o", "json"])
-            rev = "r" + str(int(args.expected[1:]) + 1)
+            rev = (pending["current"]["revision"] if pending and rollback_target == target["revision"]
+                   else "r" + str(int(args.expected[1:]) + 1))
             restored = {"current": {**target, "revision": rev}, "rollback": state["current"]}
             inventory.validate(restored, catalog)
             if pending and (qualification_only or pending != restored or rollback_target not in (None, target["revision"])):
@@ -468,7 +472,16 @@ def operate(args, catalog, site):
             actual = "r" + str(current["version"])
             if actual not in {args.expected, rev}:
                 raise ValueError("Live Helm release changed before rollback")
-            if current["info"]["status"] != "deployed":
+            failed_retry = (actual == rev and current["info"]["status"] == "failed"
+                            and rollback_target == target["revision"])
+            if failed_retry:
+                applied = command_json([*helm, "get", "values", site["release"], "--revision", actual[1:], "--all", "-o", "json"])
+                if applied != target_values:
+                    raise ValueError("Failed rollback values differ from the journaled target")
+                rev = "r" + str(current["version"] + 1)
+                restored = {"current": {**target, "revision": rev}, "rollback": state["current"]}
+                inventory.validate(restored, catalog)
+            elif current["info"]["status"] != "deployed":
                 raise ValueError("The primary Helm release must finish recovery before rollback can resume")
             current_values = command_json([*helm, "get", "values", site["release"], "--revision", args.expected[1:],
                                            "--all", "-o", "json"]) if site.get("releaseWorkloads") or site.get("releaseHelm") else {}
@@ -576,6 +589,8 @@ def operate(args, catalog, site):
                         raise ValueError("The deployed auxiliary Helm set differs from the prepared release")
                     release_helm.snapshot(site, directory, args.revision, auxiliaries, auxiliaries)
                 inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
+                # Only a confirmed release plan can supersede scheduled builds.
+                inventory.write(directory / "last-promoted.json", args.revision)
                 inventory.write(state_file, pending)
                 inventory.write(legacy_path, observed["legacyBindings"])
                 inventory.write(directory / ("bindings-" + args.revision + ".json"), observed["legacyBindings"])
@@ -624,6 +639,11 @@ def operate(args, catalog, site):
                     if rev != accepted and prior_helm:
                         expected = {key: row["values"] for key, row in prior_helm.items()}
                         release_helm.snapshot(site, directory, rev, expected, expected)
+                if rev != accepted:
+                    saved = directory / ("workloads-" + accepted + ".json")
+                    following = directory / ("workloads-" + rev + ".json")
+                    if saved.is_file() and not following.exists():
+                        inventory.write(following, inventory.read(saved))
                 previous["current"]["revision"] = rev
                 observed = live_readback(site, previous, formal, legacy)
                 if rev != accepted:
@@ -645,15 +665,18 @@ def operate(args, catalog, site):
             receipts = [inventory.read(p) for p in args.completed_build]
             abandoned = {(r["role"], r["manifest_digest"]) for r in receipts} if args.command == "discard" else set()
             current = revision_number(state["current"]["revision"]) if state else 0
+            promotion = directory / "last-promoted.json"
+            promoted = min(current, revision_number(inventory.read(promotion))) if promotion.exists() else 0
             due = set()
             for record in staged:
-                if "plannedRevision" not in record:
+                if "plannedRevision" not in record or record.get("retireLocal"):
                     continue
                 rec = record["receipt"]
                 build = (rec["role"], rec["manifest_digest"])
-                if revision_number(record["plannedRevision"]) <= current:
+                planned = revision_number(record["plannedRevision"])
+                if planned <= promoted:
                     due.add(build)
-                elif build not in abandoned:
+                elif planned > current and build not in abandoned:
                     holds.add(("sim-platform-build/" + rec["role"], rec["manifest_digest"]))
             if not site.get("consumers"):
                 raise ValueError("Register all consumer clusters before retiring images")
@@ -718,6 +741,7 @@ def operate(args, catalog, site):
                 if rec.get("local_tag") in deferred:
                     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                     record = inventory.read(path) if path.exists() else {"receipt": rec, "staged": time.time()}
+                    record.pop("plannedRevision", None)
                     inventory.write(path, {**record, "retireLocal": True})
                     continue
                 path.unlink(missing_ok=True)

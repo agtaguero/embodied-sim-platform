@@ -2,10 +2,12 @@
 
 from contextlib import contextmanager, nullcontext
 import errno
+import logging
 import fcntl
 from hashlib import sha256
 import json
 import os
+import pwd
 from pathlib import Path
 import re
 import stat
@@ -126,7 +128,7 @@ def service_lock(target):
 @contextmanager
 def _prepared_env(env, image):
     metadata = env.stat()
-    with tempfile.NamedTemporaryFile(mode="w", dir=env.parent, delete=False) as out:
+    with tempfile.NamedTemporaryFile(mode="w", dir=env.parent, prefix=".release-compose-env-", delete=False) as out:
         replacement = Path(out.name)
         try:
             out.write(_VARIABLE + "=" + image + "\n")
@@ -140,13 +142,20 @@ def _prepared_env(env, image):
                     group_access, other_access = (mode >> 3) & 7, mode & 7
                     if error.errno != errno.EPERM or group_access != other_access:
                         raise
+                    logging.getLogger(__name__).warning("Preserving equivalent group access for %s", env)
             if created.st_uid != metadata.st_uid:
                 try:
                     os.fchown(out.fileno(), metadata.st_uid, -1)
                 except PermissionError as error:
-                    # Directory write access allows replacing a file owned by another user.
+                    # The original owner must retain at least the same read access.
                     if error.errno != errno.EPERM:
                         raise
+                    owner = pwd.getpwuid(metadata.st_uid)
+                    groups = os.getgrouplist(owner.pw_name, owner.pw_gid)
+                    readable = mode & (0o040 if os.fstat(out.fileno()).st_gid in groups else 0o004)
+                    if mode & 0o400 and not readable:
+                        raise
+                    logging.getLogger(__name__).warning("Could not preserve ownership of %s", env)
             os.fchmod(out.fileno(), mode)
             os.fsync(out.fileno())
             yield replacement

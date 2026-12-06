@@ -280,7 +280,7 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
             observed[key] = [release_compose.current(site, target, expected=ref, ids=ids)[1]]
             continue
         client = [*site["consumers"][target["cluster"]], "-n", target["namespace"]]
-        saved = policies.get(key, ref)
+        saved = policies.get(key)
         preloaded = not require_bindings and (saved == ref or isinstance(saved, dict) and
                                                saved.get("image") == ref and saved.get("pullPolicy") == "Never")
         observed[key] = deployed_workload(client, target["kind"], target["name"], ref, ids,

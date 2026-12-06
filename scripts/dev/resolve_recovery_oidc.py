@@ -120,11 +120,19 @@ def load_manifest(path):
     try:
         resources = [json.loads(raw)]
     except json.JSONDecodeError:
+        if path.suffix.lower() == ".json" or raw.lstrip().startswith(("{", "[")):
+            raise
         import yaml
         # Kubernetes decodes unquoted date/timestamp scalars as JSON strings.
         class ManifestLoader(yaml.SafeLoader):
             pass
+        def number(loader, node):
+            if ":" in node.value:
+                return node.value
+            return (loader.construct_yaml_int(node) if node.tag.endswith(":int") else loader.construct_yaml_float(node))
         ManifestLoader.add_constructor("tag:yaml.org,2002:timestamp", ManifestLoader.construct_scalar)
+        for tag in ("int", "float"):
+            ManifestLoader.add_constructor("tag:yaml.org,2002:" + tag, number)
         resources = [doc for doc in yaml.load_all(raw, Loader=ManifestLoader) if doc is not None]
     metadata = {"apiVersion": "v1", "kind": "List"}
     for resource in resources:
@@ -143,7 +151,9 @@ def load_manifest(path):
     if not all(isinstance(obj, dict) and isinstance(obj.get("kind"), str) and isinstance(obj.get("metadata"), dict)
                for obj in objects):
         raise ValueError("Expected Kubernetes objects with kind and metadata")
-    return {**metadata, "items": objects}
+    document = {**metadata, "items": objects}
+    json.dumps(document, allow_nan=False)
+    return document
 
 
 def main():
