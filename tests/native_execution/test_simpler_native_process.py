@@ -72,6 +72,58 @@ def test_completed_processes_are_reaped_before_collecting(spec, monkeypatch):
     assert stopped(spec)["context"] == {"run_id": "fixture"}
 
 
+def test_paired_result_is_collected_after_confirmed_reclamation(spec, monkeypatch):
+    import socket
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from local_platform.libero_execution import paired
+    from local_platform.native.policy_rpc import receive, send
+
+    fixture_commands(monkeypatch)
+    envelope = {"request_sha256": "a" * 64, "deadline_seconds": 4,
+                "profile_snapshot": {"budgets": {"startup_seconds": 2, "termination_seconds": .4}}}
+    with tempfile.TemporaryDirectory() as ipc, socket.socket(socket.AF_UNIX) as listener, ThreadPoolExecutor(1) as pool:
+        path = Path(ipc) / "control.sock"
+        marker = path.with_suffix(".reclaimed")
+        monkeypatch.setattr(paired, "CONTROL", path)
+        listener.bind(str(path))
+        listener.listen(1)
+        client = paired.SimulatorClient(envelope, "test-pod", stop=Event())
+        client.socket_directory = ipc
+
+        def companion():
+            with listener.accept()[0] as peer:
+                peer.settimeout(5)
+                while True:
+                    request = receive(peer)
+                    method = request["method"]
+                    if method == "stop":
+                        assert peer.recv(1) == b""  # The cleanup acknowledgement was lost.
+                        marker.write_text(client.channel)
+                        return
+                    if method == "start":
+                        with socket.socket(socket.AF_UNIX) as policy:
+                            policy.connect(request["args"][2])
+                    else:
+                        assert method == "poll"
+                    reply = {key: request[key] for key in ("protocol", "identity", "sequence")}
+                    send(peer, {**reply, "ok": True, "result": 0})
+
+        def collect(value, *, exit_code):
+            assert marker.read_text() == client.channel and exit_code == 0
+            return {"status": "completed"}
+
+        future = pool.submit(companion)
+        monkeypatch.setattr(module, "collect", collect)
+        result = module.execute({**spec, "ffmpeg": {}}, simulator=client)
+        future.result(timeout=5)
+        assert result["status"] == "completed" and result["cleanup_complete"]
+        client.finish()
+    assert len(stopped(spec)["processes"]) == 1
+
+
 @pytest.mark.parametrize("mode", ["early_exit", "startup_timeout", "wrong_identity", "timeout", "log", "policy_failure", "engine_failure"])
 def test_operational_failures_do_not_create_task_failures(spec, monkeypatch, mode):
     fixture_commands(monkeypatch, mode)

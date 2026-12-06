@@ -22,6 +22,41 @@ def envelope():
             "callback_url": "https://controller.test", "deadline_seconds": 5, "request_sha256": "b" * 64}
 
 
+@pytest.mark.parametrize("matching_marker", [True, False])
+def test_delayed_companion_reclamation_after_stop_rpc_timeout(tmp_path, monkeypatch, matching_marker):
+    import socket
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from local_platform.libero_execution import paired
+    from local_platform.native.policy_rpc import receive
+
+    path = tmp_path / "control.sock"
+    monkeypatch.setattr(paired, "CONTROL", path)
+    spec = {**envelope(), "profile_snapshot": {"budgets": {"startup_seconds": 2, "termination_seconds": .4}}}
+    with socket.socket(socket.AF_UNIX) as listener, ThreadPoolExecutor(1) as pool:
+        listener.bind(str(path))
+        listener.listen(1)
+        client = paired.SimulatorClient(spec, "test-pod", stop=Event())
+
+        def reclaim():
+            with listener.accept()[0] as peer:
+                peer.settimeout(2)
+                assert receive(peer)["method"] == "stop"
+                assert peer.recv(1) == b""  # The RPC has exhausted its own timeout.
+            time.sleep(.04)
+            path.with_suffix(".reclaimed").write_text(client.channel if matching_marker else "older-attempt")
+
+        future = pool.submit(reclaim)
+        if matching_marker:
+            client.finish()
+            assert client.stopped
+        else:
+            with pytest.raises(RuntimeError, match="reclamation is unconfirmed"):
+                client.finish()
+        future.result(timeout=3)
+
+
 class Controller:
     def __init__(self, *, reject_start=False, cancel=False):
         self.calls, self.reject_start, self.cancel = [], reject_start, cancel

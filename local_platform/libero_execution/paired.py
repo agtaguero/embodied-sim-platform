@@ -62,22 +62,20 @@ class SimulatorClient:
             self.returncode = self.rpc.call("poll")
         return self.returncode
 
-    def stop(self):
-        if not self.stopped:
-            self.rpc.cancelled = None
-            self.rpc.connection.settimeout(self.termination)
-            self.returncode = self.rpc.call("stop")
-            self.stopped = True
-
     def finish(self):
-        deadline = time.monotonic() + self.termination
+        if self.stopped:
+            return
         try:
             if self.rpc.connection.fileno() >= 0:
-                self.stop()
+                self.rpc.cancelled = None
+                self.rpc.connection.settimeout(self.termination)
+                self.returncode = self.rpc.call("stop")
+                self.stopped = True
         except (EOFError, OSError, RuntimeError, ValueError):
             pass  # The peer can still attest reclamation after the stream fails.
         finally:
             self.rpc.close()
+        deadline = time.monotonic() + self.termination
         while not self.stopped:
             try:
                 self.stopped = CONTROL.with_suffix(".reclaimed").read_text() == self.channel

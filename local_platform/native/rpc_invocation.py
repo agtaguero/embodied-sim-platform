@@ -92,7 +92,7 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
                 try:
                     if engine is not None and simulator:
                         try:
-                            simulator.stop()
+                            simulator.finish()
                         except (OSError, EOFError, RuntimeError, ValueError) as error:
                             failure = failure or error
                 finally:
