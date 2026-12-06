@@ -144,15 +144,36 @@ python3 scripts/dev/archive_release_images.py restore --archive "$BACKUP_POOL" -
 
 在同一工作站演练恢复时，把演练节点的 kubelet 暂存、containerd 镜像目录，以及供任务批量读取的对象存储工作卷放到独立于原站 etcd 的物理盘上。data1 存放原站 etcd 和离线恢复材料，本机可在 data2 建立演练的独立可写副本。用 `findmnt -T` 和 `lsblk` 核对宿主源目录及父磁盘，再在容器内用 `stat -Lc '%d:%i'` 核对 kubelet、containerd 和对象服务实际挂载的目录。迁移对象服务前后，从业务 API 读回同一桶的完整版本清单，比较键、版本号、大小、ETag 和当前版本标记。现场出现过同盘读取已限制到 32 MiB/s、原 etcd 仍失租的情况。[原节点的磁盘观测记录](../validation/single-node-k3s-etcd-20261129.md)
 
-r45/r44 的恢复索引登记了 k3d 节点镜像、K3s 基础包、Gateway API 安装器、Helm、GPU 恢复工具、etcd 与运行时盘启动检查，以及工作 Pod 使用的对象存储 Service。索引中的相对路径以 `release-bootstrap` 为根。在这台工作站上可执行以下只读检查。
+r45/r44 的恢复索引登记了 k3d 节点镜像、K3s 基础包、Gateway API 安装器、Helm、GPU 恢复工具、etcd 与运行时盘启动检查，以及工作 Pod 使用的对象存储 Service。两槽业务演练使用索引 `490600352d41…`。随后更新了 GPU 恢复工具和 etcd 启动检查，其余 11 项一致。新索引的 13 个文件已逐一读回。以下命令在工作站校验恢复材料，将顺序读取 data1 的速率限制在 4 MiB/s。
 
 ```bash
 set -euo pipefail
 cd /mnt/data1/sim-platform-backups/sim-registry-auxiliary-20261202/release-bootstrap
-index=r45-r44/node-inputs-490600352d4156769a597e2b1a3163fed871a486ae464b5dc42eddb9885ab48a.json
-printf '%s  %s\n' 490600352d4156769a597e2b1a3163fed871a486ae464b5dc42eddb9885ab48a "$index" | sha256sum --check --strict
-jq -er '[.ledger, .infrastructure, .chartInstaller, .chartInstallerImage, .releaseInputs[]][] | "\(.sha256)  \(.path)"' "$index" |
-  sha256sum --check --strict
+digest=f24c31e4529a2c6cdcb3e4bebad526c8f68ac0f953798ce0d25449e28f34ae6e
+index="r45-r44/node-inputs-$digest.json"
+printf '%s  %s\n' "$digest" "$index" | sha256sum --check --strict
+python3 - "$index" <<'PY'
+import hashlib, json, sys, time
+from pathlib import Path
+
+index = json.loads(Path(sys.argv[1]).read_bytes())
+entries = [index[k] for k in ("ledger", "infrastructure", "chartInstaller", "chartInstallerImage")]
+for entry in [*entries, *index["releaseInputs"].values()]:
+    path = Path(entry["path"]).resolve(strict=True)
+    if not path.is_relative_to(Path.cwd()) or path.stat().st_size != entry["bytes"]:
+        raise SystemExit(f"{path} 的文件路径或大小不符")
+    digest = hashlib.sha256()
+    size = 0
+    start = time.monotonic()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024**2), b""):
+            digest.update(block)
+            size += len(block)
+            time.sleep(max(0, size / (4 * 1024**2) - (time.monotonic() - start)))
+    if digest.hexdigest() != entry["sha256"]:
+        raise SystemExit(f"{path} 的文件摘要不符")
+    print("OK", entry["path"])
+PY
 ```
 
 首次启动时，将索引中 `infrastructure` 和 `chartInstallerImage` 对应的两个归档放入恢复节点的 K3s `agent/images/` 目录。前者提供 CoreDNS、pause、local-path provisioner 和 NVIDIA device plugin，后者提供原站使用的 `rancher/klipper-helm`。隔离节点已用该安装器完成 `kube-system/helm-install-gateway-api-crd`，逐一核对了与原站一致的 10 个 Gateway API CRD。将正式 Registry 域名登记到恢复网络的 DNS 或节点启动配置中，重启节点后复核域名、TLS 证书和按摘要拉取。
@@ -203,7 +224,9 @@ python3 "$release" bootstrap "$ledger" --consumer primary --slot "$slot" --forma
 
 隔离站首次下载了 PostgreSQL、SeaweedFS、控制面和 Web 镜像。从节点移除 r44 专用 Web 缓存后，主站从本地 Helm 修订 3 回退到修订 2，新 Pod 重新从正式库下载了 r44 Web。两个辅助站也实际回退到修订 2，配对站点从修订 4 回退到修订 3。回退后核对全部 5,668 条原对象版本记录，并按版本号下载其中 10 个对象。对应回执为 `cold-native-image-pull-history.json` 和 `cold-object-versions-after-rollback.json`。
 
-旧端口原先列出 96 个仓库，其中 14 个为空、11 个只供备份恢复，其余 71 个仓库存放业务、实验和历史镜像。两槽演练完成后、退役前，正式库有 26 个仓库、39 个标签和 27 个不同摘要。额外的 12 个历史标签与正式内容共用摘要，候选库的有效标签为零。工作站的 `.local-data/maintenance/registry-cutover-20261202/` 保存逐项快照。
+旧端口原先列出 96 个仓库，其中 14 个为空、11 个只供备份恢复，其余 71 个仓库存放业务、实验和历史镜像。两槽演练结束时，正式库有 26 个仓库、39 个标签和 27 个不同摘要。07:58 移除了指向相同内容的 12 个旧标签和 7 个宿主别名。集群与宿主的两个正式读端随后均列出 26 个仓库、27 个标签。每个读端按标签和摘要共读取 54 次 manifest，12 个旧标签均返回 404。
+
+候选库回收了 445 个已无引用的文件，剩余标签和内容均为零。正式库回收了 97 个无引用文件，保留的 59 个清单和 848 处配置或层引用全部可读。两个库合计释放 30.38 GiB。宿主另清理了 19 个已有正式替代的旧容器、25 个已停止的演练容器和 15 个旧镜像引用，保留了原数据卷。08:13 盘点时，`docker images` 有 48 行、47 个不同 ID，其中 25 个是已缓存的正式角色。宿主未缓存的 `oidc-recovery` 已在 K3s 节点按摘要拉取。`docker ps -a` 有 24 个运行中、5 个已退出的容器。旧库仍在只读端口 `15444/15445` 服务。08:11 本机 Chrome 访问原工作台返回 503，当次接收器仍在等待所有者恢复。现场回执位于工作站 `.local-data/maintenance/registry-cutover-20261202/` 下的 `workstation-host-inventory-after-retiring-builds.json` 和 `r45-original-browser-before-second-handoff.json`。
 
 data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 manifest 和 689 份配置及镜像层，共 86,883,180,227 字节。独立恢复读回覆盖 31 个历史恢复点的 114 条引用和 21 条辅助引用。另从 data1 的 08:00 原生 K3s 快照，在仅有回环网络的内存环境恢复了 etcd 成员和引导证书。恢复后的 API 通过就绪检查，读回的原节点、身份命名空间、OIDC StatefulSet 的 UID 和正式 Web 镜像摘要均匹配。快照 SHA-256 为 `bbd5416395b24d209c9c03e675a7aa3ec72d587f16b39d65b05ff9d190003a2b`。
 

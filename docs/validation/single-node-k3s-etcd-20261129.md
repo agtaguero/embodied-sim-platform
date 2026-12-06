@@ -117,6 +117,8 @@ data2 上被绑定遮盖的原运行时目录已保留，正式站继续使用�
 
 07:37 退役前复核时，原站本次连续观测的 API 就绪请求 2,611 次全部通过，WAL 同步和后端提交的 P99 桶上界均为 4 毫秒。四块盘的 SATA 链路均为 6.0 Gbps，CRC、坏扇区、SCSI 超时和 ext4 错误计数均无新增。本次观测覆盖原站成员任务和隔离站回退负载。现场回执为 `r45-original-after-0604-load-acceptance.json`、`cold-step3-physical-object-source-readback.json`、`final-detached-paired-load-original-health.json` 和 `pre-retirement-workstation-storage-links.json`。
 
+08:12 已将新版 etcd 启动检查同步到 data2 重建来源，并在原节点安装和执行。两个安装件的 SHA-256 均为 `df8f19dc448dcb2751d06dd69e4e1a8206dc14097699f0b249ed1e3e1afa3515`。原节点运行期间完成替换，安装前后的启动时间和 Node UID 一致，实际打开的后端库与 WAL 均在 data1。隔离容器另验证了只把入口绑定到 `/bin`、把配套检查安装到 `/usr/local/libexec/sim-k3d` 的布局。data1 的新恢复索引见[独立节点磁盘与基础镜像](../guides/release-images.md#准备独立节点的磁盘和基础镜像)。从该索引运行 GPU 工具后，在登记的双卡演练节点核对了 29 个普通文件、20 个额外挂载、当前插件 Pod 及其镜像摘要。回执为 `site-workstation-recovery-review-installed.json` 和 `reviewed-two-slot-node-recovery-inputs.json`。
+
 重建工作站节点时，宿主内核须支持可执行的 tmpfs、首次挂载及只读重挂载时的 `noswap`，并向节点委派 cgroup v2 的内存和 I/O 控制器。`/init`、`/k3s` 的 `memory.swap.max` 必须可写。先在同一内核和节点镜像上运行程序钩子的 `self-test`，再用 `check` 读回正式挂载和控制组设置。本机 K3s v1.37.2+k3s1 的可执行文件为 242,520,984 字节，应为这段内存卷预留空间。
 
 从项目复制下表中的两个可执行脚本到 data2 的 `site/conf/`，重建时按同名只读挂载到节点的 `/bin/`。现场原容器在自身 `/bin/` 安装，data2 另存重建来源。校验项目文件、data2 副本与容器内文件的 SHA-256，再检查 k3d 入口先完成 cgroup v2 委派。
