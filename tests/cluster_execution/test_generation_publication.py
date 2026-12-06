@@ -60,10 +60,8 @@ def test_concurrent_publication_atomicity_and_reader_lifetime(tmp_path):
     # An authenticated new publication repairs from the original object.
     seal, stages = prepare(tmp_path, release, payload, fetch)
     assert stages["fixed_download_bytes"] == 13 and len(calls) == 2
-    with pytest.raises(ValueError, match="differs"):
-        with pin(entry, authenticated, verify=True):
-            pass
-    with pin(entry, {**release, "seal_sha256": digest(seal)}, verify=True):
+    assert digest(seal) == authenticated["seal_sha256"]
+    with pin(entry, authenticated, verify=True):
         assert weight.read_bytes() == b"fixed weights"
     reclaim(tmp_path, release["key"])
     assert not entry.exists()
@@ -227,3 +225,32 @@ def test_dispatch_reads_only_the_published_attestation_and_rejects_substitution(
     current = None
     with pytest.raises(ValueError, match="项目"):
         require_publication(executor, profile, prepared)
+
+
+def test_legacy_publication_remains_usable_after_repair_and_failed_transfer(tmp_path):
+    from local_platform.cluster_execution.artifact_store.generation_cache import tree_stamp
+    key = "a" * 64
+    entry = tmp_path / key
+    source = entry / "source"
+    source.mkdir(parents=True)
+    (source / "input").write_bytes(b"fixed")
+    stamp, count = tree_stamp(entry)
+    legacy = {"schema": "generation-input-seal.v1", "key": key, "tree_sha256": stamp,
+              "files": count, "source": None, "model": None}
+    (entry / "seal.json").write_bytes(canonical(legacy))
+    frozen = {"key": key, "seal_sha256": digest(legacy)}
+    (source / "input").write_bytes(b"corrupt")
+    def interrupted(path):
+        raise OSError("temporary storage failure")
+    with pytest.raises(OSError):
+        prepare(tmp_path, {"key": key}, {}, interrupted)
+    assert (entry / "seal.json").read_bytes() == canonical(legacy)
+    def restore(path):
+        (path / "source").mkdir()
+        (path / "source/input").write_bytes(b"fixed")
+        (path / "source/input").chmod(0o600)
+        return {}
+    current, _ = prepare(tmp_path, {"key": key}, {}, restore)
+    assert current["schema"] == "generation-input-seal.v2"
+    with pin(entry, frozen, verify=True) as receipt:
+        assert digest(receipt) == frozen["seal_sha256"] and (source / "input").stat().st_mode & 0o040

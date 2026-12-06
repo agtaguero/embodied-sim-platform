@@ -790,11 +790,11 @@ class DurableCatalogDisplay:
         self._restoring = None
         self._closed = self._running = self._cached = False
 
-    def _reset(self, key):
+    def _reset(self, key, error=None):
         self._epoch += 1
         self._revision = uuid.uuid4().hex
         self._observed_hint = self._hint_until = None
-        self._key = key
+        previous_key, self._key = self._key, key
         self._value = self._checked_at = self._last_attempt = None
         self._pending = None
         self._missing_proofs = 0
@@ -802,7 +802,9 @@ class DurableCatalogDisplay:
         self._error = self._storage_error = None
         if self._explicit_refresh and self._explicit_refresh['completed_at'] is None:
             self._finish_explicit_refresh('failed')
-            self._explicit_refresh['error'] = '目录配置已变化，请重新刷新'
+            self._explicit_refresh['error'] = error or '目录配置已变化，请重新刷新'
+        elif previous_key is not None and previous_key != key:
+            self._explicit_refresh = None
         self._explicit_refresh_error = None
         self._cached = False
         self._restoring = None
@@ -868,7 +870,7 @@ class DurableCatalogDisplay:
                 if observed_epoch != self._epoch:
                     continue
                 if error:
-                    self._reset(None)
+                    self._reset(None, error)
                     self._error = error
                 elif self._key != key:
                     self._reset(key)

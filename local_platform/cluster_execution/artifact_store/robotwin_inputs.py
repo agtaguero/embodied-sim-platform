@@ -43,6 +43,22 @@ def stream(root, name):
             yield f
 
 
+def relocated_configs(files, read, runtime_root):
+    """Derive deployment-local YAML only after authenticating the archived canonical bytes."""
+    from pathlib import PurePosixPath
+    canonical = "/app/" + SOURCE
+    target = str(PurePosixPath(runtime_root) / SOURCE)
+    adjusted = {}
+    if target != canonical:
+        for side in ("left", "right"):
+            name = "embodiment/curobo_" + side + ".yml"
+            raw = read(name, 1024**2)
+            if sha256(raw).hexdigest() != files[name][1] or canonical.encode() not in raw:
+                raise ValueError("RoboTwin YAML differs from the registered relocation source")
+            adjusted[name] = raw.replace(canonical.encode(), target.encode())
+    return adjusted
+
+
 def index_bytes(root, layout):
     inventory = {}
     for area, rel in INVENTORIES[layout][0].items():

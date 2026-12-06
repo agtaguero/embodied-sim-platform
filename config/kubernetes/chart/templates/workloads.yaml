@@ -1,9 +1,19 @@
 {{- include "sim.checkReleaseBindings" . -}}
+{{- $config := .Values.clusterConfiguration -}}
+{{- if not $config }}
+{{- $existing := lookup "v1" "ConfigMap" .Release.Namespace .Values.clusterConfigMap }}
+{{- if $existing }}
+{{- $config = mustFromJson (required "Existing cluster ConfigMap requires cluster.json" (index $existing.data "cluster.json")) }}
+{{- end }}
+{{- end }}
 {{- range $role := list "api" "orchestrator" "web" }}
 {{- $web := eq $role "web" }}
 {{- $api := eq $role "api" }}
 {{- $v := $.Values }}
-{{- $publication := $v.clusterConfiguration.generation_publication | default dict }}
+{{- $publication := $config.generation_publication | default dict }}
+{{- if and $publication (ne (include "sim.workloadNamespace" $) $.Release.Namespace) (not $v.generationPublicationReadClaim) }}
+{{- fail "generationPublicationReadClaim must name the control namespace's read-only PVC" }}
+{{- end }}
 {{- $readClaim := $v.generationPublicationReadClaim | default $publication.claim }}
 {{- $cache := 0 }}
 {{- $state := 0 }}

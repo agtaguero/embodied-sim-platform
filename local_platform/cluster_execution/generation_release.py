@@ -38,8 +38,11 @@ def binding(config, profile, recipe):
     fixed = config.immutable_input_identity(profile)
     if fixed is None:
         raise ValueError("配方发布需要不可变输入")
-    key = document_digest(["prepared-generation-inputs.v1", config.namespace, publication["claim"],
-                           profile.image, profile.source_artifact, profile.model_artifact])
+    inputs = ["prepared-generation-inputs.v1", config.namespace, publication["claim"],
+              profile.image, profile.source_artifact, profile.model_artifact]
+    if (profile.source_artifact or {}).get("layout", "").startswith("robotwin-native/") and config.runtime_root != "/app":
+        inputs.append(config.runtime_root)
+    key = document_digest(inputs)
     target = document_digest(["generation-release.v1", recipe, version, route, fixed, key])
     return {"recipe_id": recipe["id"], "version": version, "target": target, "key": key}
 

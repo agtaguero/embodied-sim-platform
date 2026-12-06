@@ -37,7 +37,8 @@ def test_paced_input_preserves_the_frozen_object_and_startup_deadline(tmp_path, 
     monkeypatch.setenv("SIM_PLATFORM_STAGE_MIB_PER_SECOND", "64")
     target = tmp_path / "input"
     worker_io.receive_file(row, target, deadline=1)
-    assert target.read_bytes() == data and sum(elapsed) == 2 / 64
+    # Pace between blocks. A completed transfer need not sleep after the last byte.
+    assert target.read_bytes() == data and sum(elapsed) == 1 / 64
     with pytest.raises(ValueError, match="startup budget"):
         worker_io.receive_file(row, target, deadline=sum(elapsed) + 0.01)
     monkeypatch.setenv("SIM_PLATFORM_STAGE_MIB_PER_SECOND", "0")

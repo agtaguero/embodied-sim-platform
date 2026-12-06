@@ -49,7 +49,7 @@ def receive_file(row, target, deadline, meter=None):
             raise ValueError("Input download returned a different immutable version or length")
         count = 0
         with target.open("wb") as stream:
-            last_block = time.monotonic()
+            started = time.monotonic()
             while block := response.read(MIB):
                 count += len(block)
                 if meter is not None:
@@ -58,15 +58,14 @@ def receive_file(row, target, deadline, meter=None):
                     raise ValueError("Input exceeded its frozen byte or startup budget")
                 checksum.update(block)
                 stream.write(block)
-                if bytes_per_second:
+                if bytes_per_second and count < row['size_bytes']:
                     # Pace this initializer on hosts where the input store shares a disk with K3s.
-                    next_block = last_block + len(block) / bytes_per_second
+                    next_block = started + count / bytes_per_second
                     if next_block >= deadline:
                         raise ValueError("Input cannot finish within its startup budget")
                     delay = next_block - time.monotonic()
                     if delay > 0:
                         time.sleep(delay)
-                    last_block = time.monotonic()
     if count != row["size_bytes"] or checksum.hexdigest() != row["sha256"]:
         raise ValueError("Downloaded input differs from its frozen digest")
 
@@ -82,6 +81,8 @@ def stage(envelope, control, root):
     prepared = payload.get("prepared_generation")
     evaluation_seals = os.environ.get("SIM_PLATFORM_EVALUATION_INPUT_SEALS")
     bundle_meter = {"download_bytes": 0} if prepared or evaluation_seals else None
+    volume = os.statvfs(root)
+    limit = min(limit, volume.f_bavail * volume.f_frsize)
     used = _stage_area(control, root, "bundle", payload["artifact_ref"], payload["artifact_manifest_sha256"],
                        payload, limit, deadline, meter=bundle_meter)
     if prepared:
@@ -89,8 +90,15 @@ def stage(envelope, control, root):
         from ..generation_release import CACHE_MOUNT
         cache = Path(CACHE_MOUNT)
         if envelope["handler"] == "generation.freeze":
-            seal, metrics = prepare(cache, prepared, payload, lambda path:
-                                    _fixed_inputs(control, path, payload, limit - used, deadline, measure=True))
+            def fill(path):
+                space = os.statvfs(path)
+                capacity = space.f_bavail * space.f_frsize
+                required = sum((payload.get(area + "_inputs") or {}).get("size_bytes", 0)
+                               for area in ("source", "model")) + (payload.get("source_inputs") or {}).get("expanded_bytes", 0)
+                if required >= capacity:
+                    raise ValueError("Insufficient space on the generation input volume")
+                return _fixed_inputs(control, path, payload, capacity, deadline, measure=True)
+            seal, metrics = prepare(cache, prepared, payload, fill)
         else:
             if not os.statvfs(cache).f_flag & os.ST_RDONLY:
                 raise ValueError("Generation input cache must be mounted read-only")

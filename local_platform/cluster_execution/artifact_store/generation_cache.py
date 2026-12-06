@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import tempfile
 
 from local_platform.native.input_stamp import input_tree_stamp
 
@@ -18,17 +17,20 @@ def tree_stamp(entry):
     return input_tree_stamp((area, entry / area) for area in ("source", "model"))
 
 
-def read_seal(entry, binding):
-    path = ordinary(entry, "seal.json")
+def _document(entry, name):
+    path = ordinary(entry, name)
     if not path.is_file() or path.stat().st_size > 4096:
         raise ValueError("Prepared input seal is absent or invalid")
-    value = json.loads(path.read_bytes())
-    if (not isinstance(value, dict) or value.get("schema") != "generation-input-seal.v1"
-            or value.get("key") != binding["key"] or not isinstance(value.get("tree_sha256"), str)
-            or not SHA.fullmatch(value["tree_sha256"]) or type(value.get("files")) is not int or value["files"] < 0
-            or "seal_sha256" in binding and digest(value) != binding["seal_sha256"]):
-        raise ValueError("Prepared input seal differs from the published version")
-    return value
+    return json.loads(path.read_bytes())
+
+
+def _legacy(entry, current):
+    legacy = _document(entry, "legacy-seal.json")
+    if (not isinstance(legacy, dict) or legacy.get("schema") != "generation-input-seal.v1"
+            or not SHA.fullmatch(str(legacy.get("tree_sha256")))
+            or any(legacy.get(k) != current[k] for k in ("key", "files", "source", "model"))):
+        raise ValueError("Historical seal differs from the verified fixed inputs")
+    return legacy
 
 
 @contextmanager
@@ -38,9 +40,24 @@ def pin(entry, binding, *, verify):
         fcntl.flock(fd, fcntl.LOCK_SH)
         if not os.path.samestat(os.fstat(fd), entry.stat(follow_symlinks=False)):
             raise ValueError("Prepared inputs were collected before the reader acquired them")
-        seal = read_seal(entry, binding)
-        if verify and tree_stamp(entry) != (seal["tree_sha256"], seal["files"]):
-            raise ValueError("已准备输入的目录或文件已改变，须重新发布")
+        seal = _document(entry, "seal.json")
+        if (not isinstance(seal, dict) or seal.get("schema") not in {"generation-input-seal.v1", "generation-input-seal.v2"}
+                or seal.get("key") != binding["key"] or type(seal.get("files")) is not int or seal["files"] < 0):
+            raise ValueError("Prepared input seal differs from the published version")
+        if verify:
+            if seal["schema"] == "generation-input-seal.v1":
+                stamp = seal.get("tree_sha256")
+            else:
+                stamp = ordinary(entry, "tree.sha256").read_text("ascii")
+            if tree_stamp(entry) != (stamp, seal["files"]):
+                raise ValueError("已准备输入的目录或文件已改变，须重新发布")
+        expected = binding.get("seal_sha256")
+        if expected and digest(seal) != expected:
+            if seal["schema"] != "generation-input-seal.v2":
+                raise ValueError("Prepared input seal differs from the published version")
+            seal = _legacy(entry, seal)
+            if digest(seal) != expected:
+                raise ValueError("Prepared input seal differs from the published version")
         yield seal
     finally:
         os.close(fd)
@@ -55,7 +72,6 @@ def reclaim(root, key):
         fd = os.open(entry, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            read_seal(entry, {"key": key})
             shutil.rmtree(entry)
         finally:
             os.close(fd)
@@ -77,7 +93,16 @@ def prepare(root, binding, payload, fill):
     key = binding["key"]
     contents = {area: (payload.get(area + "_inputs") or {}).get("content_sha256") for area in ("source", "model")}
     with writer_lock(root, key):
-        entry = root / key
+        entry = ordinary(root, key, exists=False)
+        retired = ordinary(root, key + ".retiring", exists=False)
+        if retired.exists():
+            if entry.exists():
+                shutil.rmtree(retired)
+            else:
+                retired.rename(entry)
+        for abandoned in root.glob(key + ".retired-*"):
+            shutil.rmtree(ordinary(root, abandoned.name))
+        legacy = None
         if entry.exists():
             try:
                 with pin(entry, binding, verify=True) as seal:
@@ -85,30 +110,61 @@ def prepare(root, binding, payload, fill):
                         raise ValueError("Prepared content differs from the registered source or weights")
                     return seal, {"fixed_download_bytes": 0, "download_seconds": 0, "unpack_seconds": 0}
             except (ValueError, FileNotFoundError):
-                # A new publication may repair a damaged replica from the authoritative objects.
-                # Hold the old inode locked until it is unreachable by new readers.
-                fd = os.open(entry, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+                # Keep the old version available until its replacement has passed verification.
                 try:
-                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    with tempfile.TemporaryDirectory(dir=root, prefix=key + ".retired-") as retired:
-                        entry.rename(Path(retired) / "invalid")
-                finally:
-                    os.close(fd)
+                    old = _document(entry, "seal.json")
+                    if isinstance(old, dict) and old.get("schema") == "generation-input-seal.v1":
+                        legacy = old
+                    elif (entry / "legacy-seal.json").is_file():
+                        legacy = _document(entry, "legacy-seal.json")
+                except (ValueError, FileNotFoundError):
+                    pass
         # A killed initializer can leave only its own unpublished staging directory.
         staging = root / (key + ".partial")
         if staging.exists():
             shutil.rmtree(ordinary(root, staging.name))
-        staging.mkdir(mode=0o700)
+        staging.mkdir(mode=0o750)
         try:
             metrics = fill(staging)
+            for directory, _, files in os.walk(staging):
+                folder = Path(directory)
+                folder.chmod(folder.stat().st_mode | 0o050)
+                for name in files:
+                    file = ordinary(folder, name)
+                    mode = file.stat().st_mode
+                    shared = 0o040 | ((mode & 0o100) >> 3)
+                    if mode & shared != shared:
+                        file.chmod(mode | shared)
             stamp, count = tree_stamp(staging)
-            seal = {"schema": "generation-input-seal.v1", "key": key, "tree_sha256": stamp, "files": count,
-                    **contents}
+            record = staging / "tree.sha256"
+            record.write_text(stamp, encoding="ascii")
+            record.chmod(0o640)
+            # The immutable object inventories survive replica reconstruction. Inodes do not.
+            seal = {"schema": "generation-input-seal.v2", "key": key, "files": count, **contents}
             with (staging / "seal.json").open("xb") as stream:
+                os.fchmod(stream.fileno(), 0o640)
                 stream.write(canonical(seal))
                 stream.flush()
                 os.fsync(stream.fileno())
-            staging.rename(entry)
+            if isinstance(legacy, dict) and all(legacy.get(k) == seal[k] for k in ("key", "files", "source", "model")):
+                saved = staging / "legacy-seal.json"
+                saved.write_bytes(canonical(legacy))
+                saved.chmod(0o640)
+            if entry.exists():
+                fd = os.open(entry, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    entry.rename(retired)
+                    try:
+                        staging.rename(entry)
+                    except OSError:
+                        retired.rename(entry)
+                        raise
+                    shutil.rmtree(retired)
+                finally:
+                    os.close(fd)
+            else:
+                staging.rename(entry)
             fd = os.open(root, os.O_DIRECTORY | os.O_CLOEXEC)
             try:
                 os.fsync(fd)

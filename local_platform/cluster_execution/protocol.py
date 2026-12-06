@@ -62,7 +62,7 @@ class AttemptProtocol:
                     raise ValueError("The request cannot replace the administrator's prepared input binding")
                 payload = {k: v for k, v in payload.items() if k != "prepared_generation"}
             payload = validate_bundle(self.artifacts, payload, profile.resources.ephemeral_storage_mib,
-                                      profile.model_artifact, profile.source_artifact)
+                                      profile.model_artifact, profile.source_artifact, fixed_on_volume=bool(prepared or self.configuration.evaluation_input_replicas.get(profile.id)))
             if prepared:
                 if handler == "cli.generation":
                     require_publication(self, profile, prepared)

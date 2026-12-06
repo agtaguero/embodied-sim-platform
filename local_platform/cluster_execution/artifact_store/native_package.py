@@ -134,7 +134,7 @@ def prepare(runtime_root, task_layout, destination, binding):
             "archive": file_identity(destination)}
 
 
-def unpack(path, destination, binding, deadline_check, registered):
+def unpack(path, destination, binding, deadline_check, registered, *, runtime_root=None):
     """Verify the pinned native index before making a complete source tree visible."""
     mounts = mount_paths(*registered)
     destination = Path(destination)
@@ -166,14 +166,18 @@ def unpack(path, destination, binding, deadline_check, registered):
         if files.keys() != by_name.keys():
             raise ValueError("Native source archive differs from its complete registered file set")
         executable = simpler_inputs.EXECUTABLE_ASSETS if registered[0].get("benchmark_id") == "simpler" else ()
-        derived = (robodojo_inputs.derived(files, read, os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", ROOT))
+        derived = (robodojo_inputs.derived(files, read, runtime_root or os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", ROOT))
                    if registered[0].get("benchmark_id") == "robodojo" else {})
+        overrides = (robotwin_inputs.relocated_configs(files, read, runtime_root or os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", "/app"))
+                     if registered[0].get("benchmark_id") == "robotwin" else {})
         if destination.exists():
             if any(not (destination / name).stat().st_mode & stat.S_IXUSR for name in executable):
                 raise ValueError("Staged native asset mode differs from its registered checkout")
             from local_platform.cluster_execution.artifact_store.materialize import verify_tree
             expected = [{"path": name, "size_bytes": by_name[name].file_size, "sha256": checksum}
-                        for name, (_, checksum) in files.items()]
+                        for name, (_, checksum) in files.items() if name not in overrides]
+            expected.extend({"path": name, "size_bytes": len(raw), "sha256": sha256(raw).hexdigest()}
+                            for name, raw in overrides.items())
             expected.extend({"path": name, "size_bytes": len(raw), "sha256": sha256(raw).hexdigest()}
                             for name, raw in derived.items())
             verify_tree(destination, expected)
@@ -190,6 +194,8 @@ def unpack(path, destination, binding, deadline_check, registered):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(member) as reader, target.open("xb") as writer:
                     _copy_verified(reader, writer, checksum, member.file_size, name)
+                if name in overrides:
+                    target.write_bytes(overrides[name])
                 if name in executable:
                     target.chmod(target.stat().st_mode | stat.S_IXUSR)
             for name, content in derived.items():

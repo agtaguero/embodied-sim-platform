@@ -84,3 +84,28 @@ def test_qualification_reads_only_registered_complete_model_inventory(tmp_path, 
     os.utime(shard, ns=(before.st_atime_ns, before.st_mtime_ns))
     with pytest.raises(ValueError, match="verified model replica"):
         evaluation_inputs.qualified_model_paths(*args)
+
+
+def test_replica_publisher_reads_the_pinned_version_before_issuing_a_seal(tmp_path):
+    from hashlib import sha256
+    from local_platform.migration.evaluation_inputs import publish_replica
+
+    data = b"verified weights"
+    sha = sha256(data).hexdigest()
+    row = dict(path="nested/shard", sha256=sha, size_bytes=len(data), object_key="weight", version_id="first")
+    profile = SimpleNamespace(model_artifact={"ref": "asset@1", "sha256": "b" * 64})
+    config = SimpleNamespace(profiles={"policy": profile}, runtime_root="/app")
+    class Store:
+        def resolve(self, project, ref, *, candidate=None):
+            assert (project, ref) == ("default", "asset@1")
+            return {"sha256": "b" * 64, "files": [row]}
+        def exact(self, key, version, size, checksum, *, output):
+            assert (key, version, size, checksum) == ("weight", "first", len(data), sha)
+            output.write(data)
+    store = Store()
+    store.objects = store
+    first = publish_replica(store, config, "policy", "model", tmp_path)
+    assert publish_replica(store, config, "policy", "model", tmp_path) == first
+    (tmp_path / ("b" * 64) / "nested/shard").write_bytes(b"corrupted")
+    with pytest.raises(ValueError, match="differs from its frozen file inventory"):
+        publish_replica(store, config, "policy", "model", tmp_path)

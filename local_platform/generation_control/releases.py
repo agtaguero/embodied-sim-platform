@@ -4,9 +4,11 @@ from datetime import datetime, timezone
 import logging
 from pathlib import Path
 from threading import Event, Thread
+from time import monotonic
 
 from fastapi import HTTPException
 
+from local_platform.execution_errors import AttemptFenced
 from local_platform.cluster_execution.artifacts import digest as artifact_digest
 from local_platform.cluster_execution.artifact_store.generation_cache import pin
 from local_platform.cluster_execution.generation_release import CACHE_MOUNT, binding
@@ -32,8 +34,11 @@ class GenerationReleases:
         self.service = service
         self.runner = RemoteWorkerRunner(cluster)
         self.config = self.runner.configuration
+        if not Path(CACHE_MOUNT).is_dir():
+            raise ValueError("Mount the generation input PVC on the control service at " + CACHE_MOUNT)
         self.store = self.runner.executor.store
         self.results = ReadCache(max_entries=128)
+        self.catalog_cache = ReadCache(max_entries=2)
         self.stop = Event()
         self.thread = None
 
@@ -53,7 +58,7 @@ class GenerationReleases:
     def task(self, selected):
         with self.store.unit_of_work(read_only=True):
             return self.store.db.execute(
-                """SELECT id,status,current_attempt_id,stop_reason,updated_at FROM tasks
+                """SELECT id,revision,status,current_attempt_id,stop_reason,updated_at FROM tasks
                 WHERE project_id='default' AND scope=%s AND source_id=%s""",
                 (SCOPE, selected["target"]),
             ).fetchone()
@@ -61,7 +66,12 @@ class GenerationReleases:
     def publish(self, profile, selected):
         target = selected["target"]
         with target_lock(self.store, target):
-            if self.task(selected) is not None:
+            previous = self.task(selected)
+            if previous is not None:
+                if previous["status"] in {"FAILED", "EXPIRED", "CANCELLED"}:
+                    self.store.request_retry(previous["id"], expected_revision=previous["revision"],
+                                             project="default", actor="generation-publisher",
+                                             key=f'{target}:{previous["revision"]}')
                 return
             invocation = {"recipe_id": selected["recipe_id"], "generation_release": selected}
             with BusinessQueue(self.store).reserve("task:" + SCOPE, target,
@@ -176,6 +186,9 @@ class GenerationReleases:
             records.write(marker, {**invalid, "failed": False})
 
     def catalog(self):
+        return deepcopy(self.catalog_cache.get(int(monotonic() // 60), self._catalog))
+
+    def _catalog(self):
         from .cluster_catalog import _catalog
         rows = []
         for declared, _ in recipe_definitions():
@@ -193,6 +206,11 @@ class GenerationReleases:
                 except HTTPException as error:
                     reason = str(error.detail)
                     state = "preparing" if isinstance(error, PreparingRelease) else "failed"
+                except (OSError, ValueError, KeyError, AttemptFenced) as error:
+                    logging.getLogger(__name__).warning("Generation evidence unavailable for %s (%s)",
+                                                        recipe_id, type(error).__name__)
+                    reason = "此配方的准备证据暂不可读"
+                    state = "evidence_unavailable"
             rows.append({**declared, "available": False, "dependencies_ready": False, "reason": reason,
                          "dependency_reason": reason, "validation_status": "unavailable", "prepared_version": version,
                          "preparation_state": state})

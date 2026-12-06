@@ -36,6 +36,9 @@ def create_api():
     token = load_token(directory)
     domains = config.artifact_backend == "s3" and selected_backend() == "postgresql"
 
+    if config.generation_publication and not domains:
+        raise ValueError("Published generation requires PostgreSQL business domains and S3")
+
     @asynccontextmanager
     async def lifespan(app):
         with ExitStack() as stack:

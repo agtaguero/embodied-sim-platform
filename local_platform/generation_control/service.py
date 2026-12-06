@@ -581,8 +581,6 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def _prepare_plan_verification(self, plan):
         """Read local runtime identity now, then check mutable inputs under the job lock."""
-        if "cluster" in plan or getattr(self.manager, "cluster_execution", None) is not None:
-            return partial(self._verify_plan, plan)
         self._verify_plan_identity(plan)
         return partial(self._verify_plan_inputs, plan)
 
@@ -1045,7 +1043,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             if self.stop.is_set() or self.job(job_id)["status"] != "queued":
                 return
             plan = self.plan(self.job(job_id)["plan_id"])
-            self._verify_plan(plan)
+        verify_inputs = self._prepare_plan_verification(plan)
+        with self.lock:
+            if self.stop.is_set() or self.job(job_id)["status"] != "queued":
+                return
+            verify_inputs()
             directory = self._job_dir(job_id)
             directory.mkdir(parents=True, exist_ok=True)
             if self.domain_files is not None:

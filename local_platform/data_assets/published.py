@@ -119,8 +119,16 @@ class PublishedDatasetAssets:
             raise ValueError("Published dataset is bound to a different manifest")
         receipt = json.loads(row["current_state"]).get("remote_inspection") if row else None
         profile = self._cluster().profile_for('dataset.inspect', route='dataset_inspection')
-        if receipt and (receipt['profile_sha256'], receipt['implementation_sha256']) == (profile.sha256, code_identity()):
-            return self._sealed_inspection(dataset_id, manifest_sha256, receipt), receipt
+        if receipt and (receipt.get('profile_sha256'), receipt.get('implementation_sha256')) == (profile.sha256, code_identity()):
+            from local_platform.execution_errors import AttemptFenced, VersionReadUnavailable
+            try:
+                return self._sealed_inspection(dataset_id, manifest_sha256, receipt), receipt
+            except VersionReadUnavailable:
+                raise
+            except (FileNotFoundError, ValueError, KeyError, AttemptFenced) as error:
+                import logging
+                logging.getLogger(__name__).info("Replacing unusable inspection for %s (%s)",
+                                                 dataset_id, type(error).__name__)
         return self._remote_inspect(dataset_id, manifest_sha256, run_id=registration_id)
 
     def _remote_inspect(self, dataset_id, manifest_sha256, *, run_id=None):

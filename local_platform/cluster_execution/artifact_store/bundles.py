@@ -49,7 +49,7 @@ def freeze_inputs(store, inputs, invocation, *, storage_mib):
     }
 
 
-def validate_bundle(store, payload, storage_mib, model_artifact=None, source_artifact=None):
+def validate_bundle(store, payload, storage_mib, model_artifact=None, source_artifact=None, *, fixed_on_volume=False):
     if (
         not isinstance(payload, dict)
         or set(payload) - {"model_inputs", "source_inputs"}
@@ -97,7 +97,7 @@ def validate_bundle(store, payload, storage_mib, model_artifact=None, source_art
             raise ValueError("Model asset differs from the administrator's immutable revision")
         content = [{k: f[k] for k in ("path", "sha256", "size_bytes")} for f in model["files"]]
         model_bytes = sum(f["size_bytes"] for f in content)
-        if size + model_bytes >= storage_mib * MIB:
+        if not fixed_on_volume and size + model_bytes >= storage_mib * MIB:
             raise ValueError("Frozen model and task inputs exceed the Pod storage budget")
         bound = {**model_artifact, "content_sha256": digest(content), "size_bytes": model_bytes}
     if "model_inputs" in payload and (bound is None or payload["model_inputs"] != bound):
@@ -112,7 +112,8 @@ def validate_bundle(store, payload, storage_mib, model_artifact=None, source_art
     if source["sha256"] != source_artifact["sha256"] or [f["path"] for f in source["files"]] != [ARCHIVE]:
         raise ValueError("Native source differs from its registered archive revision")
     entry = source["files"][0]
-    if size + (bound["size_bytes"] if bound else 0) + entry["size_bytes"] + source_artifact["expanded_bytes"] >= storage_mib * MIB:
+    required = size + (bound["size_bytes"] if bound else 0) + entry["size_bytes"] + source_artifact["expanded_bytes"]
+    if not fixed_on_volume and required >= storage_mib * MIB:
         raise ValueError("Native archive, expanded sources and other inputs exceed Pod storage")
     inventory = [{k: entry[k] for k in ("path", "sha256", "size_bytes")}]
     fixed = {**source_artifact, "size_bytes": entry["size_bytes"], "content_sha256": digest(inventory)}

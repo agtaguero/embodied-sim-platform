@@ -155,6 +155,10 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     capture = ComposedCaptureService(manager, generation, composed_tasks=composed_tasks,
         catalog=lambda: capture_admission_catalog(generation.catalog(), manager.config()),
         recipe_catalog=lambda identifier: selected_catalog(identifier, manager.config(), data_root=manager.directory))
+    if cluster_execution is not None and getattr(cluster_execution.executor.configuration, "generation_publication", None):
+        from local_platform.persistence.domain import selected_backend
+        if external_controller is None or selected_backend() != "postgresql":
+            raise ValueError("Generation publication requires the split PostgreSQL API and orchestrator")
     if external_controller is not None and cluster_execution.executor.configuration.artifact_backend == "s3":
         from local_platform.persistence.domain import selected_backend
         if selected_backend() == "postgresql":
@@ -244,7 +248,7 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
             cluster_execution.inspection_services = (asset_inspection, scene_composition)
     services = (manager, resource_evaluation, dataset_assets, resources, data_assets,
         ((cluster_execution,) if cluster_execution is not None and external_controller is None else ())
-        + (asset_inspection, scene_composition, composed_tasks, resource_execution,
+        + (scene_composition, asset_inspection, composed_tasks, resource_execution,
          robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
          official_acquisitions, capture, generation_batches)
         + ((generation.import_requests, generation.plan_checks, generation.validation_requests)

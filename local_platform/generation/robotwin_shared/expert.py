@@ -167,7 +167,7 @@ def _generate(spec, output_dir, emit, *, semantic_factory=None):
     if reason:
         raise RuntimeError(reason)
     runtime_root = Path(execution.get("runtime_root", Path(__file__).resolve().parents[3]))
-    cache = Path(execution.get("cache_root", runtime_root / ".cache"))
+    cache = Path(os.environ.get("SIM_PLATFORM_GENERATION_CACHE") or execution.get("cache_root", runtime_root / ".cache"))
     previous_cwd = Path.cwd()
     previous_path = os.environ.get("PATH")
     os.chdir(source)
