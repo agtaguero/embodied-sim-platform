@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 8f1cea202fe6aa5b5264b0b4aaee2e3d0ed2d971
+reviewed-through: ed1f18bbca39ab4a66f5328661e85610cb604d1f
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -64,6 +64,7 @@ reviewed-through: 8f1cea202fe6aa5b5264b0b4aaee2e3d0ed2d971
 | R-276 | 次要 | 代码核对 | `local_platform/models/control.py:90` `_model_view`、`local_platform/models/cluster_qualification.py:776` `_released_binding`、`local_platform/cluster_execution/configuration.py:351` | `_model_view` 只捕获 AttemptFenced，而 `_released_binding` 对不在本账本中的 `attempt_id`（站点配置写错或账本恢复）由 `store.get` 抛 KeyError，`require_model_vram`、`_read` 还可能抛 ValueError；一条坏的发布资格选择就让模型列表、`option_models`、预热能力查询和 `enqueue(prepare)` 全部返回 500。每次列表、查找、预热准备和资格心跳都对每个被选模型重新做账本核对和对象存储读取，没有缓存。配置允许 `artifact_backend=pvc` 时设置 `release_model_qualifications`，运行时却总是判为 BLOCKED。 | `90dda875..143b1bc5` |
 | R-277 | 次要 | 代码核对 | `local_platform/cluster_execution/executor.py:359` | 预热 Pod 的 pi05-robotwin 推理容器不再运行控制器下发、经 `transport_sha256` 核对的 `robotwin_peer.py`，而是运行推理镜像自带的 `-m local_platform.cluster_pod.prewarm_policy`，绕过传输摘要准入，也假定固定的推理镜像包含该模块；预热 profile 校验不检查这一点，较早的 OpenPI 镜像在预热时以 ModuleNotFoundError 失败，而同一 profile 的非预热运行正常。 | `90dda875..143b1bc5` |
 | R-292 | 次要 | 代码核对 | `config/kubernetes/k3d/k3d-entrypoint-server-code.sh:34` `prepare`、`:30` `verify`、`:65` `self-test`、`config/kubernetes/k3d/k3d-entrypoint-workload-io.sh:43`、`:59` | `15d6f872` 关闭了本条大部分：重建说明已列出内核与控制器要求，只读重挂载保留 `noswap`，挂载、重挂载和交换限额失败时输出原因，自检对 HUP/INT/TERM 清理并已在原节点实测。仍未覆盖的是：`prepare` 的前置检查（源文件、符号链接、可执行位、空目录、`0:700`）、`cp`/`cmp` 和 `verify` 的 stat 比对失败时仍只退出不说明，workload-io 的 `grep -qw io`、`device_for_mount` 和 `budget` 检查同样如此，维护窗口里仍要逐项排查；`check` 模式不创建 `/k3s`，该组尚不存在时报“需要 cgroup v2 交换记账”，把缺组误报为内核能力缺失。自检在登记 trap 之前执行 `mktemp`，QUIT、PIPE 等其他终止信号仍不清理。 | `ccb2b64f..10a3de8f`、`10a3de8f..f9e43ec8` |
+| R-299 | 次要 | 代码核对 | `config/kubernetes/k3d/k3d-entrypoint-etcd-disk.sh:19`、`docs/validation/single-node-k3s-etcd-20261129.md:108`、`tests/tooling/test_k3d_etcd_disk.py:113` | `85fcaf2c` 关闭了本条大部分：验收记录注明 `cde2a412…` 是当次版本并登记了 12 月 6 日安装的新版，入口在 `/bin` 单文件只读绑定时改从 `/usr/local/libexec/sim-k3d/` 加载磁盘检查。仍有：记录中原节点安装件和 data2 重建来源均为 `5b379a9a…`（`18a2a0d2` 版），不含这一回退，而项目脚本已是 `df8f19dc…`，没有重装或刷新 data2 副本的待办；按指南的单文件只读绑定方式用 data2 副本重建时，入口只在自身所在的 `/bin` 找磁盘检查，节点无法启动。新增的 libexec 回退没有测试（只测了同目录磁盘检查不可执行），删掉回退分支测试仍全部通过，与 AGENTS.md“必要回退须有真实支持场景、可观察的失败结果和相关验证”不符。 | `15d4d6a0..8f1cea20`、`8f1cea20..ed1f18bb` |
 
 ## 生成目录、运行列表与采集
 
