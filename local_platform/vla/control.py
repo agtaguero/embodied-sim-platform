@@ -13,7 +13,7 @@ from fastapi import HTTPException
 
 from local_platform.native.leases import execution_pass_fds as _execution_pass_fds, reap_execution as _reap_execution
 from local_platform.native.serde import atomic_json, bounded_json, digest, now
-from .artifacts import IncompleteInstallationError, validate_installation, verify_source, file_sha256
+from .artifacts import validate_installation, verify_source, file_sha256
 from .catalog import observation_fixture, MODELS, PUBLIC_PRETRAINED, ROOT, paths, owns_model
 from .source_identity import implementation_sources
 from local_platform.integration.native_profile import IO_PROFILE, protocol
@@ -52,39 +52,8 @@ class PretrainedControl:
         return model
 
     def catalog(self):
-        registered = self.models.list()
-        items = []
-        for key, definition in MODELS.items():
-            folder = paths(key)["checkpoint_dir"]
-            row = {k: definition[k] for k in ("name", "repository", "access_note")}
-            row.update(key=key, status="NOT_INSTALLED", installed_bytes=0, model_id=None, error=None)
-            # Exclude duplicate hidden download caches; these bytes are not usable artifacts.
-            if folder.is_dir():
-                for path in folder.rglob("*"):
-                    try:
-                        if path.is_file() and not path.is_symlink() and not any(x.startswith(".") for x in path.relative_to(folder).parts):
-                            row["installed_bytes"] += path.stat().st_size
-                    except FileNotFoundError:
-                        pass  # Atomic download promotion can race with a read-only status poll.
-            if (folder / "installation.json").is_file():
-                try:
-                    installation, _ = validate_installation(folder, key)
-                    row.update(status="INSTALLED", installed_bytes=sum(f["size_bytes"] for f in installation["files"]))
-                except IncompleteInstallationError as exc:
-                    row.update(status="NOT_INSTALLED", error=str(exc))
-                except (OSError, ValueError, KeyError, TypeError) as exc:
-                    row.update(status="REJECTED", error=str(exc))
-            model = next((m for m in registered if m.get("algorithm") == key and owns_model(m)), None)
-            if model and row["status"] != "REJECTED" and row["status"] != "NOT_INSTALLED":
-                row.update(status=model["status"], model_id=model["id"], error=model.get("error"))
-            elif model:
-                row["model_id"] = model["id"]
-                if model["status"] == "VALIDATING":
-                    row.update(status="VALIDATING", error=model.get("error"))
-                elif model["status"] == "READY":
-                    row.update(status="REJECTED", error=row["error"] or "已验证模型文件缺失，请恢复完整安装后重新验证")
-            items.append(row)
-        return items
+        from .installation_catalog import catalog
+        return catalog(self)
 
     def submit(self, key, *, _identifier=None, idempotency_key=None):
         cluster = getattr(self.compute_lock, 'cluster_execution', None)

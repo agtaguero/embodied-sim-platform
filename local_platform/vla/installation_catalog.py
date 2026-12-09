@@ -1,5 +1,6 @@
 """Read-only installation display; kept outside frozen validation identities."""
 from . import control as lifecycle
+from .artifacts import IncompleteInstallationError
 
 
 def catalog(pretrained):
@@ -31,18 +32,19 @@ def catalog(pretrained):
                 installation_identity = lifecycle.digest(installation)
                 row.update(status="INSTALLED", installation_status="INSTALLED",
                            installed_bytes=sum(f["size_bytes"] for f in installation["files"]))
-            except lifecycle.IncompleteInstallationError as exc:
+            except IncompleteInstallationError as exc:
                 row.update(status="NOT_INSTALLED", error=str(exc), installation_error=str(exc))
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 row.update(status="REJECTED", installation_status="INVALID",
                            error=str(exc), installation_error=str(exc))
         model = next((m for m in registered if m.get("algorithm") == key and lifecycle.owns_model(m)), None)
         if model:
-            row.update(model_id=model["id"], validation_stage=model.get("validation_stage"),
+            row.update(model_id=model["id"], qualified_status=model.get("qualified_status", model["status"]),
+                       validation_stage=model.get("validation_stage"),
                        validation_created_at=model.get("created_at"))
             if installation_identity is not None:
-                # This cheap projection only compares already validated manifest
-                # identities. It never probes runtimes or rehashes model weights.
+                # The model view checks current admission; the installation can
+                # still match the historical weights when its runtime has changed.
                 matches = (model.get("installation_sha256") == installation_identity
                            and model.get("weights_sha256") == weights)
                 row["validated_installation_matches"] = matches
@@ -55,7 +57,7 @@ def catalog(pretrained):
             elif model["status"] == "VALIDATING":
                 row.update(status="VALIDATING", error=row["installation_error"]
                            or "当前安装不完整；正在进行的验证不代表当前安装可用")
-            elif model["status"] == "READY":
+            elif row["qualified_status"] == "READY":
                 row.update(status="REJECTED", error=row["error"] or "已验证模型文件缺失，请恢复完整安装后重新验证")
         items.append(row)
     return items

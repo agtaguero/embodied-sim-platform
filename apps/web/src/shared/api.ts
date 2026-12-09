@@ -248,7 +248,7 @@ export interface PretrainedModel {
   name: string
   repository: string
   access_note: string
-  status: 'NOT_INSTALLED' | 'INSTALLED' | 'STAGED' | 'VALIDATING' | 'READY' | 'REJECTED'
+  status: 'NOT_INSTALLED' | 'INSTALLED' | 'STAGED' | 'VALIDATING' | 'READY' | 'REJECTED' | 'BLOCKED'
   installed_bytes: number
   total_bytes?: number
   model_id?: string | null
@@ -260,6 +260,7 @@ export interface PretrainedModel {
   validation_stage?: string | null
   validation_created_at?: string | null
   validated_installation_matches?: boolean | null
+  qualified_status?: string
 }
 async function pendingCommand(path: string, body: BodyInit | null | undefined, proposed: string, revision?: string) {
   // Keep only the opaque key and a request digest in this tab, including across a reload.

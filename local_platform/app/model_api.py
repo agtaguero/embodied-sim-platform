@@ -48,8 +48,7 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
 
     @app.get("/api/models/pretrained")
     def pretrained_models():
-        from local_platform.vla.installation_catalog import catalog
-        return {"items": catalog(manager.models.pretrained)}
+        return {"items": manager.models.pretrained.catalog()}
 
 
     @app.post("/api/models/pretrained/{key}/validate", status_code=202)
@@ -68,7 +67,7 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
 
     @app.get("/api/models/{model_id}")
     def model(model_id: str):
-        return manager.models.model(model_id)
+        return manager.models.current_checkpoint_view(manager.models.model(model_id))
 
 
     @app.get("/api/models/{model_id}/artifacts/{name}")

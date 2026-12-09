@@ -134,6 +134,43 @@ def test_shared_protocol_rejects_cases_outside_native_reference_states():
         protocol("unregistered-task")
 
 
+def test_api_preserves_historical_forward_when_local_runtime_changes(installation, tmp_path, monkeypatch):
+    from local_platform.vla import catalog
+    directory, record = installation
+    key, identifier = "pi05-libero", "a" * 16
+    paths = lambda algo: {"checkpoint_dir": directory if algo == key else tmp_path / algo}
+    monkeypatch.setattr(module, "paths", paths)
+    monkeypatch.setattr(catalog, "paths", paths)
+    runtime = {"python": "/local/env/bin/python", "code_sha256": "c" * 64, "versions": {"numpy": "1"}}
+    monkeypatch.setattr(module, "runtime_identity", lambda _: runtime.copy())
+    app = create_app(tmp_path / "service")
+    models = app.state.manager.models
+    manifest = {"id": identifier, "algorithm": key, "model_kind": "vision_language_action",
+                "name": "fixture", "runtime": runtime.copy(), "installation_sha256": digest(record),
+                "weights_sha256": digest(record["files"])}
+    folder = models.directory / "models" / identifier
+    folder.mkdir(parents=True)
+    atomic_json(folder / "manifest.json", manifest)
+    atomic_json(folder / "validation.json", {"valid": True})
+    history = dict(manifest, status="READY", validation_stage="complete", manifest_sha256=digest(manifest))
+    models._save("models", history)
+    with authenticated_client(app) as client:
+        for status in ("READY", "BLOCKED"):
+            if status == "BLOCKED":
+                runtime["python"] = "/new/env/bin/python"
+            item = next(row for row in client.get("/api/models/pretrained").json()["items"] if row["key"] == key)
+            listed, = client.get("/api/models").json()["items"]
+            detail = client.get("/api/models/" + identifier).json()
+            assert item["status"] == listed["status"] == detail["status"] == status
+            assert item["model_id"] == identifier and item["validation_stage"] == "complete"
+            assert item["validated_installation_matches"] and item["qualified_status"] == "READY"
+        with pytest.raises(HTTPException) as failure:
+            models.pretrained_binding(identifier)
+        assert failure.value.status_code == 409 and failure.value.detail == detail["error"] == item["error"]
+        assert client.get(f"/api/models/{identifier}/artifacts/validation.json").json() == {"valid": True}
+        assert models._get("models", identifier) == history
+
+
 def catalog_fixture(installation, monkeypatch, status="READY", stage="complete"):
     directory, record = installation
     model = {"id": "current-validation", "algorithm": "pi05-libero", "status": status,

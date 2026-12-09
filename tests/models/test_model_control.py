@@ -51,6 +51,7 @@ def test_native_checkpoint_admission_does_not_construct_a_legacy_rollout(registe
     binding = models.pretrained_binding(model['id'], verify_weights=True)
     assert binding['model_id'] == model['id'] and 'protocol' not in binding
     assert calls == [True]
+    assert models.list()[0]["status"] == models.current_checkpoint_view(models.model(model['id']))["status"] == "READY"
 
 
 def test_supported_checkpoint_retains_exact_identity_in_policy_config(registered):
@@ -69,9 +70,10 @@ def test_supported_checkpoint_retains_exact_identity_in_policy_config(registered
     assert config["max_contexts"] == 1
 
 
-@pytest.mark.parametrize("change", ["manifest", "code", "package", "installation", "weights"])
+@pytest.mark.parametrize("change", ["manifest", "code", "package", "python", "missing", "installation", "weights"])
 def test_changed_identity_cannot_create_evaluation_binding(registered, monkeypatch, change):
     models, model, manifest, installation, runtime = registered
+    historical = models._get("models", model["id"])
     if change == "manifest":
         manifest["name"] = "changed"
         atomic_json(models.directory / "models" / model["id"] / "manifest.json", manifest)
@@ -79,6 +81,12 @@ def test_changed_identity_cannot_create_evaluation_binding(registered, monkeypat
         runtime["code_sha256"] = "changed"
     elif change == "package":
         runtime["versions"]["numpy"] = "changed"
+    elif change == "python":
+        runtime["python"] = "/moved/env/bin/python"
+    elif change == "missing":
+        def missing(_):
+            raise FileNotFoundError("policy interpreter missing")
+        monkeypatch.setattr(vla, "runtime_identity", missing)
     elif change == "installation":
         installation["files"].append({"sha256": "changed"})
     else:
@@ -86,6 +94,11 @@ def test_changed_identity_cannot_create_evaluation_binding(registered, monkeypat
     with pytest.raises(HTTPException) as caught:
         models.evaluation_binding(model["id"])
     assert caught.value.status_code == 409
+    displayed = models.current_checkpoint_view(models.model(model["id"]))
+    assert models.list() == [displayed]
+    assert displayed["status"] == "BLOCKED" and displayed["qualified_status"] == "READY"
+    assert displayed["error"] == caught.value.detail
+    assert models._get("models", model["id"]) == historical
 
 
 @pytest.mark.parametrize("change", ["runtime", "status", "manifest"])

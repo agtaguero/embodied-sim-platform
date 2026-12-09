@@ -20,6 +20,7 @@ export function validationLabel(item: PretrainedModel) {
         : '验证进行中'
   if (item.installation_status !== 'INSTALLED' && item.installation_status !== 'STAGED') return '等待安装完成'
   if (item.validated_installation_matches === false) return '安装已变化，需重新验证'
+  if (item.status === 'BLOCKED' && item.qualified_status === 'READY') return '历史前向检查已通过，本机资格待复验'
   if (item.status === 'READY' && item.validated_installation_matches === true) return '前向检查通过'
   if (item.validation_stage === 'cancelled') return '验证已取消'
   if (item.status === 'REJECTED') return '验证未通过'

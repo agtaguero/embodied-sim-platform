@@ -164,6 +164,7 @@ test('only the verified current single-arm version is selectable and native prof
  let selected='';const h=harness('PretrainedInstallPanel.tsx',{algorithm:'pi05-libero',item:installed,models,loading:false,unavailable:false,busy:'',onValidate(){},onCancel(){},onSelect(id){selected=id},onRefresh(){}});
  assert.match(text(h.tree),/其他任务适配版本/);button(h,'选择已验证版本').props.onClick();assert.equal(selected,'single');
  h.update({item:{...installed,validated_installation_matches:false}});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/安装已变化，需重新验证/);
+ h.update({item:{...installed,status:'BLOCKED',qualified_status:'READY'}});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/历史前向检查已通过，本机资格待复验/);
  h.update({item:installed,models:models.slice(1)});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/目录尚未同步/);h.unmount();
 })
 test('queue, forward check and cancellation have distinct visible stages', () => {

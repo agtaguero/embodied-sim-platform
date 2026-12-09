@@ -16,6 +16,34 @@ from local_platform.persistence.domain import connect_domain, local_statement
 from local_platform.native.serde import canonical, digest, bounded_json
 
 
+def _checkpoint_binding(directory, model, *, verify_weights=False, runtimes=None):
+    from local_platform.vla import control as lifecycle
+    from local_platform.vla.artifacts import validate_installation
+    from local_platform.vla.catalog import paths
+
+    identifier, key = model["id"], model["algorithm"]
+    try:
+        manifest = bounded_json(directory / "models" / identifier / "manifest.json", 65536)
+        if not isinstance(manifest, dict) or digest(manifest) != model.get("manifest_sha256"):
+            raise ValueError("已注册模型 manifest 被更改，请重新注册")
+        # A list can contain several historical registrations for the same policy.
+        # Share the interpreter metadata probe only within this read.
+        if runtimes is None:
+            runtimes = {}
+        if key not in runtimes:
+            runtimes[key] = lifecycle.runtime_identity(key)
+        runtime = runtimes[key]
+        if runtime != manifest.get("runtime"):
+            raise ValueError("模型验证后代码或运行环境已改变，请重新验证")
+        installed, weights = validate_installation(paths(key)["checkpoint_dir"], key, verify_bytes=verify_weights)
+        if weights != manifest["weights_sha256"] or digest(installed) != manifest["installation_sha256"]:
+            raise ValueError("模型安装清单与注册身份不一致，请重新验证")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"model_id": identifier, "model_manifest_sha256": model["manifest_sha256"],
+            "weights_sha256": weights, "runtime": runtime}
+
+
 class ModelControl:
     def __init__(self, directory: Path, terminate, compute_lock):
         self.directory, self.terminate = directory, terminate
@@ -58,11 +86,11 @@ class ModelControl:
         assert table == "models"
         with self.lock:
             rows = self.db.execute(f"SELECT payload FROM {table} ORDER BY rowid DESC LIMIT 200").fetchall()
-        items = []
+        items, runtimes = [], {}
         for row in rows:
             model = json.loads(row[0])
             try:
-                items.append(self._model_view(model))
+                items.append(self.current_checkpoint_view(self._model_view(model), runtimes=runtimes))
             except VersionReadUnavailable:
                 items.append(dict(model, status="BLOCKED", model_ready=False, qualified_status=model["status"],
                                   error="暂时无法读取已登记的资格证明，请稍后重试"))
@@ -86,6 +114,15 @@ class ModelControl:
                 return dict(model, status="BLOCKED", model_ready=False, qualified_status=model["status"], error=str(exc))
         return model
 
+    def current_checkpoint_view(self, model, *, runtimes=None):
+        from local_platform.vla.catalog import owns_model
+        if getattr(self.compute_lock, "cluster_execution", None) is None and model["status"] == "READY" and owns_model(model):
+            try:
+                _checkpoint_binding(self.directory, model, runtimes=runtimes)
+            except HTTPException as exc:
+                return dict(model, status="BLOCKED", qualified_status="READY", model_ready=False, error=exc.detail)
+        return model
+
     def model(self, identifier):
         return self._model_view(self._get("models", identifier))
 
@@ -100,28 +137,7 @@ class ModelControl:
             raise HTTPException(409, "仅支持已注册的三个 VLA 算法")
         if model["status"] != "READY":
             raise HTTPException(409, "仅 READY 模型可创建评测")
-        folder = self.directory / "models" / identifier
-        manifest = bounded_json(folder / "manifest.json", 65536)
-        if digest(manifest) != model["manifest_sha256"]:
-            raise HTTPException(409, "已注册模型 manifest 被更改，请重新注册")
-        from local_platform.vla.control import runtime_identity
-        try:
-            runtime = runtime_identity(model["algorithm"])
-        except (ValueError, OSError, subprocess.SubprocessError) as exc:
-            raise HTTPException(409, str(exc)) from exc
-        if runtime != manifest.get("runtime"):
-            raise HTTPException(409, "模型验证后代码或运行环境已改变，请重新验证")
-        from local_platform.vla.artifacts import validate_installation
-        from local_platform.vla.catalog import paths
-        try:
-            installed, weights = validate_installation(paths(model["algorithm"])["checkpoint_dir"], model["algorithm"],
-                                                       verify_bytes=verify_weights)
-            if weights != manifest["weights_sha256"] or digest(installed) != manifest["installation_sha256"]:
-                raise ValueError("模型安装清单与注册身份不一致")
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise HTTPException(409, "模型文件缺失或已改变，请重新验证：" + str(exc)) from exc
-        return {"model_id": identifier, "model_manifest_sha256": model["manifest_sha256"],
-                "weights_sha256": model["weights_sha256"], "runtime": runtime}
+        return _checkpoint_binding(self.directory, model, verify_weights=verify_weights)
 
     def evaluation_binding(self, identifier, task_id=None, init_state_index=0, episodes=1):
         binding = self.pretrained_binding(identifier)
