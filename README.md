@@ -43,6 +43,7 @@ npm --prefix apps/web run build
 npm --prefix apps/web test
 ```
 
-测试使用隔离数据目录，原生/GPU 验收按所需环境另行执行，详见[本地开发](docs/guides/local-development.md)。
+默认本地安装包含收集完整测试套件所需的 Python 客户端。测试使用隔离数据目录，需要专用数据库的用例按环境跳过。
+原生/GPU 验收按所需环境执行，详见[本地开发](docs/guides/local-development.md)。
 修改前阅读 [AGENTS.md](AGENTS.md)、[Git 约定](docs/version-control.md)和[工程目录](docs/project-layout.md)。
 完整文档入口为 [docs/README.md](docs/README.md)；历史过程从 Git 查询。

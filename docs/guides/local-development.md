@@ -77,7 +77,9 @@ TestClient/gRPC 需要本机 socket 权限，受限沙箱挂起应在有相应�
 
 ## PostgreSQL 跨节点执行账本
 
-默认开发实例沿用 SQLite。要在独立测试库验证跨节点执行事务，先安装普通用户可用的 PostgreSQL 服务端工具，以及控制解释器的锁定依赖。
+默认开发实例使用 SQLite。本地安装入口同时安装锁定的 psycopg 客户端，pytest 可以直接收集完整套件。
+需要真实数据库的用例在未配置专用测试库时跳过。已有开发环境可用下面第一条命令补齐客户端。
+要验证数据库事务，还需安装普通用户可用的 PostgreSQL 服务端工具，再运行第二条命令。
 
 ```bash
 .runtimes/tools/bin/uv pip install --python .venv/bin/python --require-hashes -r config/requirements/postgres.lock.txt
