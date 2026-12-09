@@ -319,8 +319,14 @@ def test_display_hint_hits_use_stat_but_strict_calls_still_hash(tmp_path, monkey
         opened.clear()
         assert read() == read() == first
         assert opened == []
-        overwrite_same_time(target, b'new')
+        # Display invalidation requires a visible file revision. Two writes on
+        # this filesystem can share both ctime and mtime.
+        before = target.stat()
+        target.write_bytes(b'new')
+        os.utime(target, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
         assert read() != first
     opened.clear()
-    read()  # separate cache namespace; fresh before/after byte verification
+    assert read() == {'sha': hashlib.sha256(b'new').hexdigest()}
     assert len(loads) == 3 and len(opened) >= 3
+    overwrite_same_time(target, b'end')
+    assert read() == {'sha': hashlib.sha256(b'end').hexdigest()}
