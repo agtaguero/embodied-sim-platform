@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: ece97af1f5002066590f46266450272e5be65aac
+reviewed-through: 7dbfc86a282b973ad946ec00e667a66d0609d145
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -37,3 +37,13 @@ reviewed-through: ece97af1f5002066590f46266450272e5be65aac
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
 | R-309 | 次要 | 代码核对 | `local_platform/models/control.py:93` `list`、`:117` `current_checkpoint_view` | 本机模式下 `ModelControl.list()` 对每个 READY 的 VLA 模型调用 `_checkpoint_binding`，按算法各启动一次 `runtime_identity` 子进程（`python -I` 遍历全部已安装发行版，超时 20 秒），并重新计算实现源码摘要；缓存只在单次调用内有效。模型中心每 2.5 秒同时请求 `/api/models` 和 `/api/models/pretrained`，两者都经过 `list()`，页面打开期间持续启动解释器探测。RoboTwin/RoboCasa 本机提交资格和 `PretrainedControl.close()` 也会在持锁时调用 `list()`，探测变慢会直接拖长持锁时间。`installation_catalog` 原注释说明这里不探测运行时，本轮删除了该约束。 | `94e65090..ece97af1` |
+
+## 原生评测实时进度与运行历史
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-310 | 次要 | 复现 | `local_platform/robotwin_execution/reference.py:67` `PolicyClient.call`、`:56` `report_admitted`；`local_platform/native/live_progress.py:31` `EpisodeProgress.completed` | RoboTwin 在 `prepare_case` 分支开头调用 `report_admitted()`，位置在记录 `callback_errors` 的 try 之外。`completed` 只拦截录像身份读取和日志写入的 OSError/ValueError，`video.is_file()` 的其他错误、`json.dumps` 遇到非 bool 成功值、`print` 失败都会抛出。按代码注释，上游忽略 prepare/trial 回调异常，于是本回合的 `policy.prepare_case` 被跳过，`callback_errors` 仍为空，结果照常通过校验；`self.reported` 也不再前进，之后的回合都不再上报。返回前最后一次 `report_admitted()`（`:213`）抛错会丢弃已完成的原生结果；LIBERO、Simpler 在回合循环中直接调用 `completed`，同类异常会让整次评测失败。用桩策略调用 `prepare_case` 已复现：抛出 TypeError，`prepare_case` 未执行，`callback_errors` 为空。实时上报应在原生回调之后单独兜底，不能改变评测控制流。 | `ece97af1..7dbfc86a` |
+| R-311 | 次要 | 复现 | `local_platform/runs/live_episodes.py:147` `live_progress`、`:84` `_maniskill` | 实时进度把归属不符、日志损坏、读到半写文件等任何错误都折算成 `{"completed_episodes": 0}`，丢弃已读到的有效回合，既不记录日志也不返回错误字段。按上游 RecordEpisode 实现推断，ManiSkill 每回合结束后原地重写 `test_videos/trajectory.json`；轮询碰上截断或写到一半时，列表与详情的进度跳回 0、回合列表消失，下一次轮询再恢复。临时目录中把 3 回合的 `trajectory.json` 截成空文件或前 40 字节，`live_progress` 都返回 0。读失败时应保留上次有效值或已读前缀，并让归属不符、日志损坏等真实故障可见。 | `ece97af1..7dbfc86a` |
+| R-312 | 次要 | 代码核对 | `apps/web/src/shared/display.ts:25` `executionPhase`；`apps/web/src/features/runs/RunDetail.tsx:30` `RetainedEpisodes`、`:185` 执行阶段 | 取消运行只写 `status=cancelled`，此后 `Store.update` 拒绝改动终态运行，`phase` 停在取消时的值；`recover()` 标记失败的运行同理。`executionPhase` 只要 `phase` 非空且不是 queued 就优先显示 phase，评测中取消的 LIBERO 运行详情会一直显示“执行阶段：原生评测”。同时 `present_native_run` 现在为所有原生基准的取消和失败尝试读回已保存回合，`RetainedEpisodes` 却固定写“完整原生评测结果尚未发布”，而这类尝试永远不会发布。终态运行应显示终态或尝试台账中的阶段，并说明只保留了已保存的回合。 | `ece97af1..7dbfc86a` |
+| R-313 | 次要 | 代码核对 | `apps/web/src/App.tsx:210` 运行详情轮询 | 本轮把“运行已终态且本次没有新日志就停止轮询”从 RoboCasa 扩展到所有运行。取消原生运行时，状态先变为 cancelled，工作线程随后才经 `_phase` 直接写入“正在回收执行资源”和“原生执行已结束”。回收策略进程超过一个轮询间隔（2 秒）时，中间一次空结果就让详情停止刷新，之后的平台事件要手动刷新才可见。原生运行应在阶段到达 finished 前继续轮询，或在终态后再轮询几次。 | `ece97af1..7dbfc86a` |
+| R-314 | 次要 | 代码核对 | `local_platform/runs/presentation.py:129` `present_native_run`；`local_platform/runs/live_episodes.py:171` `live_video` | 运行历史每 5 秒轮询一次，列表中每个没有正式案例的非 RoboCasa 原生运行都会调用 `live_progress`，包括全部历史取消和失败尝试：每次都打开 `processes.json`，读取整份回合日志或解析最多 4 MiB 的 ManiSkill、RoboDojo 结果文件，没有缓存。RoboCasa 的同类读取已用 `ReadCache` 按文件状态缓存。`live_video` 对带摘要的录像在每个请求上全量计算 SHA-256，浏览器拖动进度条产生的每个 Range 请求都会重读整段录像。已结束尝试的读取结果可按文件状态缓存，录像摘要可按 inode、大小和修改时间只校验一次。 | `ece97af1..7dbfc86a` |
