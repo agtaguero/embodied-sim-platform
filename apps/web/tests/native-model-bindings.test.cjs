@@ -18,6 +18,7 @@ test('native catalog shows task/robot/control/hash and never turns a pending bin
   const h=start();assert.match(text(h.tree),/正在读取固定检查点/)
   find(h,url('maniskill'))[0].resolve(options([binding]));await h.flush()
   for(const value of ['task-one','panda','pd_joint_delta_pos','a'.repeat(64),'待原生验收']) assert.ok(text(h.tree).includes(value))
+  assert.doesNotMatch(text(h.tree), /组策略/)
   assert.match(text(h.tree),/登记不代表安装完成/)
   const links=nodes(h.tree).filter(node=>node?.type==='a').map(node=>node.props.href)
   assert.ok(links.includes('#/evaluation/maniskill'));assert.ok(links.includes('#/evaluation/protocols?page=new&protocol=maniskill-visual-default.v1'))
@@ -41,10 +42,61 @@ test('refresh recovers a failed read and leaving the panel aborts the replacemen
   assert.equal(pending.init.signal.aborted,true);h.unmount()
 })
 
-test('shared Octo weights retain both task bindings instead of deduplicating meaningful combinations', async () => {
-  const h=start({benchmarkId:'simpler'})
-  h.requests[0].resolve(options([{...binding,id:'octo-small',configuration_id:'a'},
-    {...binding,id:'octo-small',configuration_id:'b',task_id:'task-two'}]));await h.flush()
-  assert.match(text(h.tree),/1\s+个固定检查点，\s*2\s+项登记/)
-  assert.match(text(h.tree),/task-one/);assert.match(text(h.tree),/task-two/);h.unmount()
+test('Octo appears once with separate weights, installed policies and all Bridge task bindings', async () => {
+  const h = start({benchmarkId: 'simpler'})
+  const ids = ['octo-small', 'octo-base']
+  const tasks = ['one', 'two', 'three', 'four']
+  const rows = ids.flatMap(id => [
+    {
+      id, name: id, robots: ['Google Robot', 'WidowX'],
+      status: 'INSTALLED', execution_profile: 'simpler-visual-matching.v1',
+    },
+    ...tasks.map(task => ({...binding, id, task_id: task, configuration_id: id + '/' + task})),
+  ])
+  h.requests[0].resolve(options(rows))
+  await h.flush()
+
+  const headings = nodes(h.tree).filter(node => node?.type === 'h3')
+  assert.deepEqual(Array.from(headings, text), ['Octo 1.0'])
+  assert.match(text(h.tree), /1\s+组策略，\s*2\s+个固定检查点，\s*10\s+项登记/)
+  const weights = nodes(h.tree).filter(node => node?.type === 'details')
+  assert.equal(weights.length, 2)
+  for (const [index, weight] of weights.entries()) {
+    assert.ok(text(weight).includes(ids[index]))
+    assert.match(text(weight), /已安装/)
+    const pending = nodes(weight).filter(node => node?.props?.['data-status'] === 'NATIVE_VALIDATION_PENDING')
+    assert.equal(pending.length, 4)
+    for (const task of tasks) assert.ok(text(weight).includes(ids[index] + '/' + task))
+  }
+  h.unmount()
+})
+
+test('PPO groups by native profile and keeps each task weight and custom visual model distinct', async () => {
+  const h = start()
+  const ppo = {...binding, execution_profile: 'maniskill-ppo-state.v1', task_id: 'PickCube-v1'}
+  const rgb = {
+    id: 'rgb-sac', name: 'PickCube RGB SAC', tasks: ['PickCube-v1'],
+    status: 'INSTALLED', execution_profile: 'maniskill-visual.v1',
+  }
+  h.requests[0].resolve(options([
+    rgb,
+    {...ppo, id: 'ppo-joint'},
+    {...ppo, id: 'ppo-ee', control_mode: 'pd_ee_delta_pos', checkpoint_sha256: 'b'.repeat(64)},
+    {...rgb, id: 'another-model'},
+  ]))
+  await h.flush()
+
+  const articles = nodes(h.tree).filter(node => node?.type === 'article')
+  assert.equal(articles.length, 3)
+  const family = articles.find(article => nodes(article).some(node => node?.type === 'h3' && text(node) === 'PPO'))
+  assert.match(text(family), /1\s+个任务的\s+2\s+份权重/)
+  const weights = nodes(family).filter(node => node?.props?.className === 'native-model-weight')
+  assert.equal(weights.length, 2)
+  assert.match(text(weights[0]), /ppo-joint/)
+  assert.ok(text(weights[0]).includes('a'.repeat(64)))
+  assert.match(text(weights[1]), /pd_ee_delta_pos/)
+  assert.ok(text(weights[1]).includes('b'.repeat(64)))
+  assert.match(text(articles[0]), /rgb-sac/)
+  assert.match(text(articles[2]), /another-model/)
+  h.unmount()
 })

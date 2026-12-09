@@ -57,10 +57,28 @@
   font-size: var(--font-size-2);
   line-height: 1.5;
 }
+.native-model-grid summary {
+  padding: 8px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.native-model-family > .native-model-weight {
+  margin-inline-start: 12px;
+}
+.native-model-weight + .native-model-weight,
+.native-model-configuration + .native-model-configuration {
+  border-top: 1px solid var(--border);
+}
+.native-model-configuration {
+  padding-bottom: 8px;
+}
 .native-model-status {
   color: var(--warning-text);
   padding-top: 8px;
   font-size: var(--font-size-1);
+}
+.native-model-status[data-status='INSTALLED'] {
+  color: var(--success-text);
 }
 .native-model-bindings dl {
   margin: 16px 0 0;

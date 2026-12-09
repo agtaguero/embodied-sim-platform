@@ -42,8 +42,13 @@ RoboTwin 和 RoboCasa 的串行执行在详情、子运行和新生成的对比�
 
 ## 模型与本体
 
-通用模型登记支持 π0.5、GR00T N1.7、OpenVLA-OFT；ManiSkill PPO、Simpler Octo 和
-RoboDojo 专用 π0.5 由各基准入口绑定。不能仅凭同名模型把权重用于其他机器人。
+通用模型登记支持 π0.5、GR00T N1.7、OpenVLA-OFT。各基准的专用权重可在“评测模型 → 基准固定模型”按策略查看，展开权重即可核对其任务、机器人、控制方式和执行配置。
+
+ManiSkill 收录官方 PPO 状态基线的 26 份权重，覆盖 11 个任务。同一任务使用不同控制器时有独立权重。七任务视觉方案另行选择已登记的 RGB 策略，本机接入的社区 PickCube RGB SAC 仅覆盖 PickCube。[ManiSkill 权重与来源](../benchmarks/maniskill.md#默认视觉评测)
+
+SimplerEnv 接入 Octo 团队发布的 Octo 1.0 Small 和 Base。每个版本在 Visual Matching 中可供选择，在固定的 Bridge 参考方案中绑定四个 WidowX 任务。目录将同一版本的不同登记归在该权重下，分别显示安装与原生验收状态。其他登记的策略按自己的模型 ID 展示。[SimplerEnv 策略与方案](../benchmarks/simpler.md)
+
+RoboDojo 专用 π0.5 由其基准入口绑定。跨机器人使用同名策略时，应核对所选权重适配的机器人。
 相机、状态、动作单位、控制频率和 chunk 消费遵循[原生策略 I/O](generic-policy-io.md)。
 
 独立推理服务登记固定声明、版本和部署，服务端承担检查点转换。

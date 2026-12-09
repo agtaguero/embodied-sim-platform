@@ -8,13 +8,15 @@ const benchmarks = [
     id: 'maniskill',
     protocol: 'maniskill-visual-default.v1',
     name: 'ManiSkill',
-    description: '默认七任务方案按模型支持范围评测原生 RGB。固定 PPO 参考方案使用 state 输入。',
+    description:
+      'PPO 使用 ManiSkill 官方状态权重。七任务视觉方案支持单独登记的 RGB 策略，例如社区发布的 PickCube RGB SAC。',
   },
   {
     id: 'simpler',
     protocol: 'simpler-visual-matching.v1',
     name: 'SimplerEnv',
-    description: '默认 Visual Matching 可选择已安装模型，按 Google Robot 和 WidowX 分别评测。',
+    description:
+      'Small 和 Base 权重由 Octo 团队发布。Visual Matching 支持 Google Robot 和 WidowX，Bridge 参考方案将每份 Octo 权重用于四个 WidowX 任务。',
   },
   {
     id: 'robodojo',
@@ -39,6 +41,101 @@ type Binding = {
   execution_profile: string
 }
 type Options = { models: { items: Binding[] }; protocol_ids: string[] }
+const statusLabels: Record<string, string> = { INSTALLED: '已安装', NATIVE_VALIDATION_PENDING: '待原生验收' }
+
+function groupPolicies(benchmark: string, bindings: Binding[]) {
+  const groups = new Map<string, { name: string; weights: Map<string, Binding[]> }>()
+  for (const binding of bindings) {
+    let key = `model:${binding.id}`
+    let name = binding.name || binding.id
+    if (benchmark === 'maniskill' && binding.execution_profile === 'maniskill-ppo-state.v1') {
+      key = 'ppo'
+      name = 'PPO'
+    } else if (benchmark === 'simpler' && ['octo-small', 'octo-base'].includes(binding.id)) {
+      key = 'octo'
+      name = 'Octo 1.0'
+    }
+    let group = groups.get(key)
+    if (!group) {
+      group = { name, weights: new Map() }
+      groups.set(key, group)
+    }
+    const rows = group.weights.get(binding.id)
+    if (rows) rows.push(binding)
+    else group.weights.set(binding.id, [binding])
+  }
+  return groups
+}
+
+function bindingDetails(item: Binding) {
+  const robots = (item.robots || item.robot_ids)?.join('、') || item.robot_id
+  const tasks = item.tasks?.join('、') || item.task_id
+  return (
+    <div key={item.configuration_id || item.execution_profile} className="native-model-configuration">
+      <p className="native-model-status" data-status={item.status}>
+        {statusLabels[item.status] || item.status}
+      </p>
+      <dl>
+        {tasks && (
+          <>
+            <dt>任务</dt>
+            <dd>{tasks}</dd>
+          </>
+        )}
+        {robots && (
+          <>
+            <dt>机器人</dt>
+            <dd>{robots}</dd>
+          </>
+        )}
+        {item.control_mode && (
+          <>
+            <dt>控制模式</dt>
+            <dd>{item.control_mode}</dd>
+          </>
+        )}
+        <dt>执行配置</dt>
+        <dd>{item.execution_profile}</dd>
+        {item.configuration_id && (
+          <>
+            <dt>配置 ID</dt>
+            <dd>
+              <code>{item.configuration_id}</code>
+            </dd>
+          </>
+        )}
+        {item.checkpoint_sha256 && (
+          <>
+            <dt>Checkpoint SHA256</dt>
+            <dd>
+              <code>{item.checkpoint_sha256}</code>
+            </dd>
+          </>
+        )}
+      </dl>
+    </div>
+  )
+}
+
+function weightDetails(rows: Binding[]) {
+  const first = rows[0]
+  const label =
+    first.execution_profile === 'maniskill-ppo-state.v1'
+      ? [first.task_id, first.control_mode].filter(Boolean).join(' / ') || first.id
+      : first.name || first.id
+  return (
+    <details key={first.id} className="native-model-weight">
+      <summary>
+        {label}
+        {rows.length > 1 && `（${rows.length} 项登记）`}
+      </summary>
+      <p>
+        权重 ID <code>{first.id}</code>
+      </p>
+      {rows.map(bindingDetails)}
+    </details>
+  )
+}
 
 export default function NativeModelBindings({
   active,
@@ -56,11 +153,12 @@ export default function NativeModelBindings({
   // does not download models or perform the expensive execution preflight.
   const resource = useRegistryResource<Options>(`/${benchmark.id}-executions/options?limit=1`, refreshToken, 0, active)
   const bindings = resource.data?.models.items || []
+  const policies = groupPolicies(benchmark.id, bindings)
   return (
     <section className="native-model-bindings" aria-label="基准固定模型">
       <header>
         <h2>基准固定模型</h2>
-        <p>按基准查看已登记的模型及其适用任务、机器人和控制配置。</p>
+        <p>按策略查看权重及其适用任务、机器人和控制配置。</p>
       </header>
       <nav className="native-model-benchmarks" aria-label="固定模型基准">
         {benchmarks.map((item) => (
@@ -86,48 +184,39 @@ export default function NativeModelBindings({
       )}
       {resource.data && (
         <p>
+          {policies.size < bindings.length && `${policies.size} 组策略，`}
           {new Set(bindings.map((item) => item.id)).size} 个固定检查点，{bindings.length} 项登记
         </p>
       )}
       <div className="native-model-grid">
-        {bindings.map((item) => (
-          <article key={item.configuration_id || item.id}>
-            <h3>{item.name || item.id}</h3>
-            <p className="native-model-status">
-              {item.status === 'NATIVE_VALIDATION_PENDING' ? '待原生验收' : `服务状态：${item.status}`}
-            </p>
-            <dl>
-              {(item.tasks || item.task_id) && (
+        {Array.from(policies, ([key, group]) => {
+          const weights = Array.from(group.weights.values())
+          const [firstWeight] = weights
+          return (
+            <article key={key}>
+              <h3>{group.name}</h3>
+              {key === 'ppo' ? (
+                <details className="native-model-family">
+                  <summary>
+                    查看 {new Set(weights.map(([row]) => row.task_id)).size} 个任务的 {weights.length} 份权重
+                  </summary>
+                  {weights.map(weightDetails)}
+                </details>
+              ) : key === 'octo' ? (
+                weights.map(weightDetails)
+              ) : (
                 <>
-                  <dt>任务</dt>
-                  <dd>{item.tasks?.join('、') || item.task_id}</dd>
+                  {group.name !== firstWeight[0].id && (
+                    <p>
+                      权重 ID <code>{firstWeight[0].id}</code>
+                    </p>
+                  )}
+                  {firstWeight.map(bindingDetails)}
                 </>
               )}
-              {(item.robots || item.robot_ids || item.robot_id) && (
-                <>
-                  <dt>机器人</dt>
-                  <dd>{(item.robots || item.robot_ids)?.join('、') || item.robot_id}</dd>
-                </>
-              )}
-              {item.control_mode && (
-                <>
-                  <dt>控制模式</dt>
-                  <dd>{item.control_mode}</dd>
-                </>
-              )}
-              <dt>执行配置</dt>
-              <dd>{item.execution_profile}</dd>
-              {item.checkpoint_sha256 && (
-                <>
-                  <dt>Checkpoint SHA256</dt>
-                  <dd>
-                    <code>{item.checkpoint_sha256}</code>
-                  </dd>
-                </>
-              )}
-            </dl>
-          </article>
-        ))}
+            </article>
+          )
+        })}
       </div>
       {resource.data && !bindings.length && <p>此基准尚无登记的固定模型组合。</p>}
       <footer>
