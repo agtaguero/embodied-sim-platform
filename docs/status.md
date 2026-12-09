@@ -6,6 +6,7 @@
 
 上轮无法读取的 19 个 ManiSkill 版本均已通过两种格式的导出读回。原生文件校验与 HTTP
 验收的失败条件也已在本机复核，见[三个 P1 的验收记录](validation/local-migration-p1-20261209.md)。
+运行时覆盖项保存、LIBERO Pi0.5 本机资格、默认测试依赖和隔离审计的实例选择见[四个 P2 的验收记录](validation/local-migration-p2-20261209.md)。
 
 ## 2026-11-26 工作站上线候选
 
