@@ -11,6 +11,8 @@
 | `POST /api/maniskill-executions`，正文 `{"plan_id":"<plan>"}` | 201，返回 execution 的 `id`、`requested_cases` 和 `streams[].stream_id`。可按 execution ID 再 GET | 创建键在该原生执行服务中有效。同键同参返回原 execution，同键改 `name` 返回 409 |
 | `POST /api/robotwin-serial-executions`，正文 `{"plan_id":"<plan>","model_id":"<model>"}` | 201，返回该方案冻结的串行配置流，保留任务、难度、seed 和回合预算 | 键由 RoboTwin 自己的执行表管理。同键异参返回 409。预检另行核对模型准入 |
 | 两个入口下的 `POST /<execution>/streams/<stream>/execute`，正文 `{}` | 200，返回当前 execution，选中流的 `run_id` 即本次领域尝试。GET 该流的 `attempts/<run>` 同时返回三者身份 | 前一尝试仍运行或清理时，重复请求返回 409，即使携带相同创建键。非法预算返回 422。显式 resume 的单位由各原生协议决定 |
+| `GET /api/runs/<run>` | 200，本机原生运行在执行中返回 `completed_episodes`、已有的 `native_episodes` 和可用的 `current_episode`。列表同步显示已完成数 | 原生执行结束并发布正式报告后，案例来自 `result.cases` |
+| 回合记录提供的 `video_url` 或 `video_urls` | 已完成录像支持 HTTP Range。正式案例发布后，原播放地址可跳转到该案例录像 | 运行归属、回合、相机或文件校验不匹配时无法播放 |
 | `GET /api/runs/<run>/logs?cursor=<cursor>` | 200，`lines` 和下一次查询用的 `cursor`。无增量时返回空数组和原 cursor | 游标属于平台事件。原生或策略日志用流下的 `attempts/<run>/logs?channel=native|policy`，200 返回 `text`、`available` 和尾部字节数，上限 64 KiB |
 
 软件夹具在两种协议中都冻结 1 个流、2 个回合。ManiSkill 的两个指标分别是 `success_once`、`success_at_end`。RoboTwin 以完整配置调用为恢复单位，已取消尝试保留，显式重试使用新 Run。自定义两回合夹具的 `success` 来自两条案例。完整默认协议的成绩另按其覆盖条件计算。没有完整结果时，执行异常与任务失败分开记录。[跨接口回归](../../tests/native_execution/test_execution_http_contracts.py) · [RoboTwin 计分与恢复](../../tests/native_execution/test_robotwin_serial_service.py)
