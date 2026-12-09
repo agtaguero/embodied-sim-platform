@@ -147,3 +147,18 @@ def test_trial_evidence_failure_cannot_be_silently_accepted():
     with pytest.raises(AttributeError):
         client.call(func_name="trial_end", obs={"seed": 100000, "success": True})
     assert client.callback_errors[0].startswith("trial_end: AttributeError:")
+
+
+
+def test_live_episode_waits_for_upstream_admission():
+    env = SimpleNamespace(test_num=0)
+    emitted = []
+    client = reference.PolicyClient(object(), env, on_episode=emitted.append)
+    client.trials.append({"episode_index": 0, "seed": 10, "success": False})
+    client.report_admitted()
+    assert emitted == []
+    client.trials.append({"episode_index": 0, "seed": 11, "success": True})
+    env.test_num = 1
+    client.report_admitted()
+    client.report_admitted()
+    assert emitted == [{"episode_index": 0, "seed": 11, "success": True}]

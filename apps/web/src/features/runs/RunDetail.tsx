@@ -18,12 +18,13 @@ import type { Benchmark, LogLine, Run } from '../../shared/api'
 import { formatTime, isModelEvaluation, completedCount, isActive, Status } from './run-presentation'
 import { EpisodeOverview, Results } from './Results'
 import { Trajectory } from './Trajectory'
-import { shown } from '../../shared/display'
+import { executionPhase, shown } from '../../shared/display'
 
 function RetainedEpisodes({ episodes }: { episodes: NonNullable<Run['native_episodes']> }) {
   const [selected, setSelected] = useState(0)
   const index = Math.min(selected, episodes.length - 1)
   const row = episodes[index]
+  const videos = row.video_urls ? Object.entries(row.video_urls) : row.video_url ? [['原生录像', row.video_url]] : []
   return (
     <section className="native-eval-case" aria-label="已保存的原生回合">
       <p>已保存 {episodes.length} 个回合。完整原生评测结果尚未发布。</p>
@@ -37,19 +38,21 @@ function RetainedEpisodes({ episodes }: { episodes: NonNullable<Run['native_epis
           ))}
         </select>
       </label>
-      {row.video_url ? (
+      {videos.length ? (
         <div className="native-eval-videos">
-          <figure>
-            <video
-              controls
-              preload="metadata"
-              src={row.video_url}
-              aria-label={`回合 ${row.episode_index + 1} 原生录像`}
-            />
-            <figcaption>
-              {row.task_id}，回合 {row.episode_index + 1}，原生录像
-            </figcaption>
-          </figure>
+          {videos.map(([camera, url]) => (
+            <figure key={url}>
+              <video
+                controls
+                preload="metadata"
+                src={url}
+                aria-label={`回合 ${row.episode_index + 1} 原生录像 · ${camera}`}
+              />
+              <figcaption>
+                {row.task_id}，回合 {row.episode_index + 1}，{camera}
+              </figcaption>
+            </figure>
+          ))}
         </div>
       ) : (
         <p>该回合暂无可播放录像。</p>
@@ -177,6 +180,12 @@ export function RunDetail({
         </div>
       </div>
       <dl className="run-meta">
+        {nativePath && (
+          <div>
+            <dt>执行阶段</dt>
+            <dd>{executionPhase(run)}</dd>
+          </div>
+        )}
         <div>
           <dt>后端</dt>
           <dd>{run.backend_id}</dd>
@@ -230,6 +239,12 @@ export function RunDetail({
           {completed} / {run.episodes}
         </span>
       </div>
+      {isActive(run) && run.current_episode && (
+        <p className="run-live-step">
+          {run.current_episode.task_id} · 回合 {run.current_episode.episode_index + 1} · 控制步{' '}
+          {run.current_episode.step} / {run.max_steps}
+        </p>
+      )}
       {run.error && (
         <div className="run-error" role="alert">
           <XCircle size={16} />

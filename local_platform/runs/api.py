@@ -8,6 +8,7 @@ from fastapi import Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from local_platform.runs.media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
 from local_platform.persistence.business_queue import with_dispatch_receipt
+from .live_episodes import live_video
 from .models import RunCreate
 from .presentation import native_attempt_path, present_native_run, present_run
 from .robocasa_evidence import robocasa_video_response
@@ -44,6 +45,22 @@ def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None
                 if isinstance(trace, str) and trace not in {".", ".."} and "/" not in trace and chr(92) not in trace:
                     domain_files.hydrate(directory / "runs" / record["id"] / trace)
         return with_dispatch_receipt(present_run(record, directory / "runs"), capacity, "run")
+
+
+    @app.get("/api/runs/{run_id}/live-videos/{sequence}/{camera}")
+    def live_episode_video(run_id: str, sequence: int, camera: str):
+        record = store().get(run_id)
+        attempt = native_attempt_path(record)
+        if not attempt or not 0 <= sequence < record["episodes"]:
+            raise HTTPException(404, "没有对应的原生回合")
+        cases = (record.get("result") or {}).get("cases") or []
+        if cases and sequence < len(cases):
+            case_id = quote(cases[sequence]["case_id"], safe="")
+            return RedirectResponse(f"/api{attempt}/cases/{case_id}/videos/{quote(camera, safe='')}")
+        try:
+            return live_video(directory / "runs", record, sequence, camera)
+        except ValueError as error:
+            raise HTTPException(404, str(error)) from error
 
 
     @app.get("/api/runs/{run_id}/logs")

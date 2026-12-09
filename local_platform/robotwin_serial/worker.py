@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 
+from local_platform.native.live_progress import EpisodeProgress
 from local_platform.native.processes import OwnedProcesses
 from local_platform.native.evaluation_warmup import NativeActionGate
 from local_platform.native.input_identity import file_identity
@@ -46,9 +47,15 @@ def run(request, output, lease_fds):
                     forward_evidence.update(input=summary(observation), shape=list(actions.shape),
                                             first_action=actions[0].tolist(), forward=report)
                     (output / "first-forward.json").write_text(json.dumps(forward_evidence, allow_nan=False))
+            progress = EpisodeProgress(output, (request.get("ownership") or {}).get("run_id"))
+            def report_episode(row):
+                index = row["episode_index"]
+                progress.completed(config["task"], index, row["success"],
+                                   video=output / f"episode{index}.mp4", camera="head_camera")
+
             result = evaluate(request["source"], config["task"], config["difficulty"], policy, output,
                               episodes=config["episodes"], eval_seed=config["eval_seed"],
-                              expected_identity=request["native_identity"],
+                              expected_identity=request["native_identity"], on_episode=report_episode,
                               **({"on_forward": record_forward} if request.get("paired_policy") else {}))
             result.update(schema="robotwin-serial-native-result.v1", invocation=config,
                           model_identity=request["model_identity"], request_sha256=request["request_sha256"],

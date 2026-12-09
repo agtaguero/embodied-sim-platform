@@ -41,7 +41,8 @@ def native_modules(tmp_path, monkeypatch):
         return args
 
     parser = SimpleNamespace(__file__=str(source / "simpler_env/evaluation/argparse.py"), get_args=parse)
-    evaluator = SimpleNamespace(__file__=str(source / "simpler_env/evaluation/maniskill2_evaluator.py"))
+    evaluator = SimpleNamespace(__file__=str(source / "simpler_env/evaluation/maniskill2_evaluator.py"),
+                                run_maniskill2_eval_single_episode=lambda *, obj_episode_id: obj_episode_id == 0)
     monkeypatch.setattr(worker.importlib, "import_module", lambda name: parser if name.endswith("argparse") else evaluator)
     connection = SimpleNamespace(close=lambda: observed.append("closed"))
     monkeypatch.setattr(worker, "Client", lambda *args: connection)
@@ -56,13 +57,15 @@ def test_worker_uses_native_parser_evaluator_and_results(tmp_path, native_module
     def evaluate(policy, parsed):
         assert policy.client is connection and parsed is args
         assert parsed.ckpt_path == "octo-small"
-        return [True, False]
+        return [evaluator.run_maniskill2_eval_single_episode(obj_episode_id=i) for i in range(2)]
 
     evaluator.maniskill2_evaluator = evaluate
     config = {"task": native.TABLE_TASKS[0], "checkpoint_id": "octo-small", "init_rng": 2, "episodes": 2}
     result = worker.run(config, "socket", "fixed", tmp_path)
     assert result["successes"] == [True, False] and result["native_average_success"] == .5
     assert result["execution_errors"] == 0
+    receipts = [json.loads(line) for line in (tmp_path / "live-episodes.jsonl").read_text().splitlines()]
+    assert [(row["episode_index"], row["success"]) for row in receipts] == [(0, True), (1, False)]
     assert json.loads((tmp_path / "native-result.json").read_text()) == result
     assert observed[-1] == "closed"
     assert list(observed[0]) == result["native_argv"]

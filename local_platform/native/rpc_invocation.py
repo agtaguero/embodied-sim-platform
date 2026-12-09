@@ -46,6 +46,8 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
                 try:
                     phase("loading_policy")
                     check()
+                    policy_log.write(b"Starting checkpoint policy process.\n")
+                    policy_log.flush()
                     policy = owner.start(spec["policy_argv"], cwd=output, env=environment,
                                          stdout=policy_log, pass_fds=lease_fds)
                     ready_path = output / "policy-ready.json"
@@ -64,6 +66,8 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
                         if time.monotonic() >= ready_deadline:
                             raise TimeoutError("Native policy startup budget exhausted")
                         time.sleep(.1)
+                    policy_log.write(b"Checkpoint policy ready for native observations.\n")
+                    policy_log.flush()
                     phase("evaluating")
                     check()
                     if simulator:

@@ -47,6 +47,14 @@ export function RunTable({
               <td className="mono">
                 {completedCount(run)}
                 <span className="muted"> / {run.episodes}</span>
+                {(isActive(run) || run.native_attempt_path) && (
+                  <progress
+                    className="run-list-progress"
+                    aria-label={`运行 ${run.id} 回合进度`}
+                    max={run.episodes}
+                    value={completedCount(run)}
+                  />
+                )}
               </td>
               <td className="table-time">{formatTime(run.created_at)}</td>
               <td>

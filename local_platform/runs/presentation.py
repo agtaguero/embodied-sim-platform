@@ -11,6 +11,7 @@ import stat
 from urllib.parse import quote
 
 from local_platform.evaluation.limits import MAX_ACTION_TRACE_BYTES
+from local_platform.runs.live_episodes import live_progress
 from local_platform.runs.manager import NATIVE_SOURCES
 from local_platform.runs.media_api import artifact_path
 from local_platform.runs.robocasa_evidence import robocasa_episodes
@@ -124,6 +125,8 @@ def present_native_run(run, runs_directory, *, detail=False):
         retained = robocasa_episodes(runs_directory / run["id"], run)
         count = len(retained)
     view = {**run, "completed_episodes": count, "native_attempt_path": attempt}
+    if not published and run["source_kind"] != "robocasa_serial_native" and run["status"] != "queued":
+        view.update(live_progress(runs_directory, run, detail=detail))
     if detail and retained:
         view["native_episodes"] = [{
             "episode_index": row["episode_index"], "task_id": row["task_id"], "success": row["success"],

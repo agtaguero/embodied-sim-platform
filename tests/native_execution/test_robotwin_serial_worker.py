@@ -35,7 +35,11 @@ def test_worker_passes_frozen_inputs_and_closes_policy_before_publication(tmp_pa
 
     def evaluate(source, task, difficulty, policy, output, **kwargs):
         assert (source, task, difficulty) == ('/fixture/source','stack_blocks_two','easy')
+        on_episode = kwargs.pop("on_episode")
         assert kwargs == {'episodes':2,'eval_seed':1,'expected_identity':identity}
+        on_episode({"episode_index": 0, "success": False})
+        row = json.loads((output / "live-episodes.jsonl").read_text())
+        assert (row["run_id"], row["task_id"], row["success"]) == ("fixture", task, False)
         assert json.loads((output/'phase.json').read_text()) == {'phase':'evaluating'}
         events.append('native')
         return {'fixture':True}

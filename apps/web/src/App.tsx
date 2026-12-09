@@ -207,7 +207,7 @@ export default function App() {
       } else setLogError(results[1].reason instanceof Error ? results[1].reason.message : '日志暂时不可用')
       const run = results[0].status === 'fulfilled' ? results[0].value : null
       const logsDrained = results[1].status === 'fulfilled' && !results[1].value.lines?.length
-      if (run?.source_kind === 'robocasa_serial_native' && !isActive(run) && logsDrained) return
+      if (run && !isActive(run) && logsDrained) return
       timer = window.setTimeout(() => void poll(), 2000)
     }
     void poll()

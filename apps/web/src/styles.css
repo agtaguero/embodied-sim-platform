@@ -826,6 +826,19 @@ h1 {
   font-size: var(--font-size-1);
   font-variant-numeric: tabular-nums;
 }
+.run-list-progress {
+  display: block;
+  width: 100%;
+  min-width: 3.5rem;
+  height: 0.4rem;
+  margin-top: 0.3rem;
+  accent-color: var(--accent);
+}
+.run-live-step {
+  margin: 0 16px 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+}
 .progress-track {
   flex: 1;
   height: 6px;

@@ -22,7 +22,7 @@ def execute(spec, *, wall_seconds=3600, log_bytes=8 * 1024**2, cancelled=lambda:
     log = output / "native.log"
     owner = OwnedProcesses(output / "processes.json", context=ownership)
     environment = {**allowed_environment(), "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
-                   "PYTHONDONTWRITEBYTECODE": "1"}
+                   "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1"}
     if runtime_environment:
         environment.update(runtime_environment)
     deadline, process, stop_reason, status = time.monotonic() + wall_seconds, None, None, "failed"

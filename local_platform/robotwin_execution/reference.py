@@ -38,11 +38,13 @@ class PolicyClient:
 
     _robotwin_protocol = "ws"
 
-    def __init__(self, policy, environment=None, asset_guard=None, on_forward=None):
+    def __init__(self, policy, environment=None, asset_guard=None, on_forward=None, on_episode=None):
         from local_platform.native.evaluation_warmup import NativeActionGate
         self.gate = NativeActionGate.from_environment()
         self.pending_action = None
         self.on_forward = on_forward
+        self.on_episode = on_episode
+        self.reported = 0
         self.asset_guard = asset_guard
         self.policy = policy
         self.environment = environment
@@ -51,8 +53,18 @@ class PolicyClient:
         self.callback_errors = []
         self.forward_count = 0
 
+    def report_admitted(self):
+        # trial_end precedes the upstream zero-action exclusion. Only its counter
+        # advancing at the next prepare (or return) commits the preceding trial.
+        if self.on_episode and self.trials and self.reported < self.environment.test_num:
+            trial = self.trials[-1]
+            if trial["episode_index"] == self.reported == self.environment.test_num - 1:
+                self.on_episode(trial)
+                self.reported += 1
+
     def call(self, *, func_name, obs=None):
         if func_name == "prepare_case":
+            self.report_admitted()
             try:
                 if self.asset_guard is not None:
                     self.asset_guard.check()
@@ -143,7 +155,7 @@ def load_evaluator(source):
 
 
 def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, eval_seed=0,
-             expected_identity=None, on_forward=None):
+             expected_identity=None, on_forward=None, on_episode=None):
     """Delegate configuration, admission, rollout and statistics to upstream.
 
     A reduced episodes value is the native test_num option, including its
@@ -178,7 +190,7 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
         camera = evaluator.get_camera_config(args["camera"]["head_camera_type"])
         video_size = f"{camera['w']}x{camera['h']}"
         env = evaluator.class_decorator(task_id)
-        client = PolicyClient(policy, env, assets, on_forward)
+        client = PolicyClient(policy, env, assets, on_forward, on_episode)
         if client.gate:
             native_take_action = env.take_action
             def observe_action(action, *args, **kwargs):
@@ -198,6 +210,7 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
                 usr_args=options, test_num=episodes, video_size=video_size,
                 instruction_type=instruction_type,
             )
+            client.report_admitted()
             result = {"next_seed": next_seed, "successes": successes,
                       "completed_episodes": env.test_num, "requested_episodes": episodes,
                       "trials": client.trials, "policy_forwards": client.forward_count,

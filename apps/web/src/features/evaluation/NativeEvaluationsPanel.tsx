@@ -7,7 +7,7 @@ import { workspaceHref } from '../../shared/workspace-navigation'
 import { comparisonSourceForView } from './protocol-comparison-state'
 import { protocolInfo } from './protocol-plan-status'
 import './NativeEvaluationsPanel.css'
-import { shown } from '../../shared/display'
+import { shown, nativeStatusNames as names, executionPhase } from '../../shared/display'
 
 type Benchmark = 'libero' | 'robodojo' | 'maniskill' | 'simpler' | 'robotwin' | 'robocasa'
 const benchmarks = {
@@ -63,30 +63,6 @@ const benchmarks = {
 const encode = encodeURIComponent
 const pageSize = 25
 const errorText = (error: unknown) => (error instanceof Error ? error.message : '请求失败，请重试')
-const names: Record<string, string> = {
-  ready: '尚未开始',
-  unsupported: '模型不支持',
-  pending: '尚未开始',
-  queued: '排队中',
-  running: '执行中',
-  succeeded: '完成',
-  initializing_native: '初始化原生环境',
-  failed: '执行失败',
-  cancelled: '已取消',
-  cleaning_up: '正在清理',
-  loading_policy: '加载策略',
-  evaluating: '原生评测',
-  finished: '已结束',
-  not_started: '尚未开始',
-  completed: '完成',
-  incomplete: '未完成',
-  execution_failed: '执行异常',
-}
-function executionPhase({ status, phase }: { status: string; phase: string }) {
-  // A remote attempt can advance the run before it publishes a native phase.
-  const current = phase === 'queued' && status !== 'queued' ? status : phase
-  return names[current] || current
-}
 const validationStages: Record<string, string> = {
   queued: '等待计算资源',
   installation_identity: '核验权重、源码与环境',
@@ -1587,6 +1563,12 @@ export default function NativeEvaluationsPanel({
                       <p role="status">
                         {names[row.status] || row.status}
                         {executionPhase(row) !== (names[row.status] || row.status) && ` / ${executionPhase(row)}`}
+                        {row.run_id && ['queued', 'running'].includes(row.status) && (
+                          <>
+                            {' '}
+                            · <a href={workspaceHref('runs', 'history', { run: row.run_id })}>查看实时进度</a>
+                          </>
+                        )}
                       </p>
                       <p>
                         已记录 {row.evaluated_cases}例
@@ -1660,20 +1642,19 @@ export default function NativeEvaluationsPanel({
                           {' · '}对时误差上限 {(attempt.data.warmup_timing.clock_error_ms / 1000).toFixed(2)} 秒
                         </p>
                       )}
-                      {benchmark === 'robocasa' && (
-                        <nav className="native-eval-actions" aria-label="运行证据">
-                          {[
-                            ['preview', '实时预览'],
-                            ['logs', '运行日志'],
-                            ['results', '回合明细'],
-                            ['trajectory', '观测轨迹'],
-                          ].map(([tab, title]) => (
-                            <a key={tab} href={workspaceHref('runs', 'history', { run: runId, tab })}>
-                              {title}
-                            </a>
-                          ))}
-                        </nav>
-                      )}
+                      <nav className="native-eval-actions" aria-label="运行证据">
+                        {[
+                          ...(benchmark === 'robocasa' ? [['preview', '实时预览']] : []),
+                          ['logs', '运行日志'],
+                          ['results', benchmark === 'robocasa' ? '回合明细' : '回合与录像'],
+                          ...(benchmark === 'robocasa' ? [['trajectory', '观测轨迹']] : []),
+                          ['events', '平台事件'],
+                        ].map(([tab, title]) => (
+                          <a key={tab} href={workspaceHref('runs', 'history', { run: runId, tab })}>
+                            {title}
+                          </a>
+                        ))}
+                      </nav>
                       <NativeAttemptLogs
                         key={attemptPath}
                         path={attemptPath}

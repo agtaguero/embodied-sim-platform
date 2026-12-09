@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import sys
 
+from local_platform.native.live_progress import EpisodeProgress
 from local_platform.native.policy_rpc import Client, NativePolicy
 from local_platform.native.runtime_tools import native_tools
 from local_platform.vla.octo import verify_source
@@ -14,7 +15,7 @@ from . import matching
 from .native import SOURCE_REVISION, invocation
 
 
-def evaluate_grid(evaluator, policy, args, output, limit):
+def evaluate_episodes(evaluator, policy, args, output, config):
     """Observe completed native episodes without restarting the policy RNG."""
     import numpy as np
 
@@ -23,26 +24,39 @@ def evaluate_grid(evaluator, policy, args, output, limit):
 
     original = evaluator.run_maniskill2_eval_single_episode
     outcomes = []
+    preset = config.get("preset")
+    camera = preset["env_kwargs"]["rgb_overlay_cameras"][0] if preset else "3rd_view_camera"
+    progress = EpisodeProgress(output)
 
     def record(**kwargs):
         index = len(outcomes)
-        if index == limit:
+        if index == config["episodes"]:
+            if not preset:
+                raise ValueError("Native evaluator exceeded its frozen episode range")
             raise PrefixComplete
-        kwargs["logging_dir"] = str(output / "native-results" / f"episode-{index:04d}")
+        directory = output / "native-results"
+        if preset:
+            directory = directory / f"episode-{index:04d}"
+            kwargs["logging_dir"] = str(directory)
         success = original(**kwargs)
         if not isinstance(success, (bool, np.bool_)):
             raise ValueError("Expected native boolean success")
-        row = {"episode_index": index, "success": bool(success),
-               "robot_init_xy": [float(kwargs[k]) for k in ("robot_init_x", "robot_init_y")],
-               "robot_init_quat": [float(v) for v in kwargs["robot_init_quat"]]}
-        if "obj_episode_id" in kwargs:
-            row["native_episode_id"] = int(kwargs["obj_episode_id"])
-        else:
-            row["object_xy"] = [float(kwargs[k]) for k in ("obj_init_x", "obj_init_y")]
-        path = output / f"episode-{index:04d}.json"
-        temp = path.with_suffix(".tmp")
-        temp.write_text(json.dumps(row, allow_nan=False))
-        temp.replace(path)
+        if preset:
+            row = {"episode_index": index, "success": bool(success),
+                   "robot_init_xy": [float(kwargs[k]) for k in ("robot_init_x", "robot_init_y")],
+                   "robot_init_quat": [float(v) for v in kwargs["robot_init_quat"]]}
+            if "obj_episode_id" in kwargs:
+                row["native_episode_id"] = int(kwargs["obj_episode_id"])
+            else:
+                row["object_xy"] = [float(kwargs[k]) for k in ("obj_init_x", "obj_init_y")]
+            path = output / f"episode-{index:04d}.json"
+            temp = path.with_suffix(".tmp")
+            temp.write_text(json.dumps(row, allow_nan=False))
+            temp.replace(path)
+        prefix = "success_obj_" if success else "failure_obj_"
+        pattern = f"{prefix}*.mp4" if preset else f"{prefix}episode_{index}[_.]*mp4"
+        videos = list(directory.rglob(pattern))
+        progress.completed(config["task"], index, bool(success), camera=camera, video=videos[0] if len(videos) == 1 else None)
         outcomes.append(bool(success))
         return success
 
@@ -94,8 +108,7 @@ def run(config, socket_path, policy_identity, output):
     client = Client(socket_path, policy_identity)
     try:
         policy = NativePolicy(client)
-        successes = (evaluate_grid(evaluator, policy, args, output, config["episodes"]) if "preset" in config
-                     else evaluator.maniskill2_evaluator(policy, args))
+        successes = evaluate_episodes(evaluator, policy, args, output, config)
     finally:
         client.close()
     if len(successes) != config["episodes"]:

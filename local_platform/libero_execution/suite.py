@@ -7,6 +7,7 @@ import random
 import numpy as np
 
 from local_platform.native.episode_media import EpisodeMedia
+from local_platform.native.live_progress import EpisodeProgress
 from local_platform.vla.libero_suite import observation_input
 
 WARMUP_ACTION = [0., 0., 0., 0., 0., 0., -1.]
@@ -49,6 +50,8 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None, s
     results = []
     from local_platform.native.evaluation_warmup import NativeActionGate
     gate = NativeActionGate.from_environment()
+    Path(output).mkdir(parents=True, exist_ok=True)
+    progress = EpisodeProgress(output, config["run_id"])
     renderer = None
     for task_index, task in enumerate(tasks):
         entry = task['entry']
@@ -62,6 +65,8 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None, s
             if task_index == 0:
                 rng.call(env.seed, config['environment_seed'])
             for index in range(config['episodes_per_task']):
+                progress.step(entry['id'], index, 0)
+                print(f"{entry['id']} · 开始回合 {index + 1}/{config['episodes_per_task']}", flush=True)
                 state = np.asarray(task['states'][index], dtype='<f8')
                 if state.ndim != 1 or not np.isfinite(state).all():
                     raise ValueError('Invalid official LIBERO initial state')
@@ -96,6 +101,7 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None, s
                             gate.after_step(action)
                         success = bool(rng.call(env.check_success))
                         recorder.capture(obs['agentview_image'][::-1].copy(), step=step, simulation_time=step / 20.)
+                        progress.step(entry['id'], index, step)
                         if success:
                             break
                     complete = True
@@ -107,6 +113,8 @@ def evaluate_suite(config, tasks, policy, output, *, environment_factory=None, s
                     'warmup_steps': WARMUP_STEPS, 'success': success, 'steps': step,
                     'first_success_step': step if success else None,
                     'termination': 'success' if success else 'horizon', 'media': media})
+                video = recorder.directory / 'episode-0001.mp4' if media and media.get('manifest') else None
+                progress.completed(entry['id'], index, success, video=video, camera='agentview')
         finally:
             rng.call(env.close)
         results.append({'task_id': entry['id'], 'native_task_id': entry['native_index'], 'suite': entry['suite'],

@@ -62,7 +62,7 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
     failure = None
     owner = OwnedProcesses(output / "processes.json", context=ownership)
     environment = {**allowed_environment(), "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
-                   "PYTHONDONTWRITEBYTECODE": "1", **(runtime_environment or {})}
+                   "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1", **(runtime_environment or {})}
 
     def check():
         if cancelled():

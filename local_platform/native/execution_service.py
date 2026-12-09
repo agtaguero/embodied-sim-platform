@@ -21,6 +21,8 @@ from local_platform.native.processes import _read_registry, process_identity, re
 ROOT = Path(__file__).resolve().parents[2]
 TERMINAL = {"succeeded", "failed", "cancelled"}
 DISCLOSURE = {"official_score_available": False, "reference_pipeline_conformance": "NOT_VERIFIED"}
+PHASE_EVENTS = {"loading_policy": "加载评测策略", "initializing_native": "初始化原生环境",
+                "evaluating": "开始原生评测", "cleaning_up": "正在回收执行资源", "finished": "原生执行已结束"}
 LOG_TAIL_BYTES = 64 * 1024
 LOCAL_ACTIVITY = ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup")
 
@@ -523,7 +525,8 @@ class NativeExecutionService:
         with self.manager.proc_lock:
             if self.store.get(run_id)["status"] != "queued" or self.manager.stop.is_set():
                 return
-            self.store.update(run_id, status="running", started_at=now(), phase=self.starting_phase)
+            self.store.update(run_id, status="running", started_at=now())
+            self._phase(run_id, self.starting_phase)
         cancelled = lambda: self.manager.stop.is_set() or self.store.get(run_id)["status"] == "cancelled"
         remote = None
         if getattr(self.manager, "cluster_execution", None) is not None:
@@ -557,7 +560,9 @@ class NativeExecutionService:
                 if self.store.get(run_id)["status"] == "cancelled":
                     return
                 status = "succeeded" if result["status"] == "completed" else "failed"
-                self.store.update(run_id, status=status, finished_at=now(), result=result,
+                self.store.log(run_id, f"{self.label} 已发布 {count}/{stream['requested_cases']} 个回合，状态 {status}。",
+                               "info" if status == "succeeded" else "error")
+                self.store.update(run_id, status=status, phase="finished", finished_at=now(), result=result,
                                   error=None if status == "succeeded" else result["stop_reason"] or result["status"])
             if remote is not None:
                 remote.handle.cleanup_inputs()
@@ -569,7 +574,11 @@ class NativeExecutionService:
         # Cancelled runs are terminal in Store; cleanup evidence still advances
         # in the attempt ledger without rewriting that cancellation barrier.
         with self.store.lock, self.store.db:
-            self.store.db.execute(f"UPDATE {self.namespace}_attempt_state SET phase=? WHERE run_id=?", (phase, run_id))
+            updated = self.store.db.execute(f"UPDATE {self.namespace}_attempt_state SET phase=? WHERE run_id=? AND phase<>?",
+                                            (phase, run_id, phase))
+            if updated.rowcount:
+                self.store.db.execute("INSERT INTO logs(run_id,time,level,message) VALUES(?,?,?,?)",
+                                      (run_id, now(), "info", PHASE_EVENTS.get(phase, phase)))
         self.store.update(run_id, phase=phase)
 
     def attempts(self, identifier, stream_id, *, offset=0, limit=25):

@@ -167,3 +167,14 @@ test('RoboCasa trajectory selects a protocol episode, rejects stale samples and 
   h.unmount()
   assert.equal(h.requests.at(-1).init.signal.aborted, true)
 })
+
+test('a running LIBERO attempt updates its bar and current control step before the result exists', async () => {
+  const initial = {...run('attempt','libero_native','running'), benchmark_id:'libero', purpose:'model_evaluation', max_steps:220,
+    native_attempt_path:'/libero-executions/e/streams/s/attempts/attempt',phase:'loading_policy'}
+  const h=harness('RunDetail.tsx',{run:initial,logs:[],logError:'',benchmarks:[]},undefined,'RunDetail')
+  assert.equal(control(h,'已完成回合').props['aria-valuenow'],0)
+  h.update({run:{...initial,phase:'evaluating',completed_episodes:1,current_episode:{task_id:'sample',episode_index:1,step:32}}})
+  assert.equal(control(h,'已完成回合').props['aria-valuenow'],1)
+  assert.match(text(h.tree).replace(/\s+/g,' '),/控制步 32 \/ 220/)
+  assert.ok(button(h,'平台事件'));assert.ok(button(h,'运行日志'));h.unmount()
+})

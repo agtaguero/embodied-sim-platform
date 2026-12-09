@@ -133,7 +133,15 @@ export interface Run {
   checkpoint_id?: string
   source_kind?: string
   native_attempt_path?: string
-  native_episodes?: { episode_index: number; task_id: string; success: boolean; video_url?: string | null }[]
+  phase?: string
+  current_episode?: { task_id: string; episode_index: number; step: number }
+  native_episodes?: {
+    episode_index: number
+    task_id: string
+    success: boolean
+    video_url?: string | null
+    video_urls?: Record<string, string>
+  }[]
   created_at: string
   started_at?: string
   finished_at?: string
