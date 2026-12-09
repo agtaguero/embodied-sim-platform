@@ -217,8 +217,10 @@ def test_validly_rehashed_raw_provenance_tamper_rejected(run):
         invoke(run)
 
 
-def test_input_replacement_after_read_rejected(tmp_path):
+def test_input_replacement_after_read_rejected(tmp_path, monkeypatch):
     p = tmp_path / 'file.json'; p.write_text('{}')
+    original_stamp = AUDIT.stamp(p)
+    monkeypatch.setattr(AUDIT, 'stamp', lambda _: original_stamp)
     inputs = AUDIT.Inputs(); inputs.json(p)
     p.unlink(); p.write_text('{}')
     with pytest.raises(ValueError, match='changed'):

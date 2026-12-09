@@ -8,6 +8,7 @@ checks, not independent simulator replay or unrecorded physical causality.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import hashlib
 import importlib.util
 import json
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np
 from local_platform.data_assets.dataset import read_episode, read_manifest, source_fingerprint
 from local_platform.native.content import digest
+from local_platform.native.file_changes import FileChanges
 from local_platform.generation.native import candidate_seed
 
 STORAGE = {'sha256', 'schema_version', 'array_file', 'array_sha256', 'size_bytes',
@@ -59,10 +61,15 @@ class Inputs:
     """Full file hashes plus inode/time stability, including repeated readers."""
     def __init__(self):
         self.files = {}
+        self.changes = FileChanges()
+
+    def close(self):
+        self.changes.close()
 
     def file(self, path, expected=None):
         path = Path(path).absolute()
         require(path == path.resolve(strict=True) and path.is_file(), 'Nonregular/symlink input')
+        self.changes.watch(path)
         before = stamp(path)
         actual = sha(path)
         require(before == stamp(path), 'Input changed during read: ' + str(path))
@@ -75,14 +82,16 @@ class Inputs:
         return actual
 
     def json(self, path, expected=None):
-        self.file(path, expected)
+        checksum = self.file(path, expected)
         def unique(pairs):
             result = {}
             for key, value in pairs:
                 require(key not in result, 'Duplicate JSON key: ' + key)
                 result[key] = value
             return result
-        result = json.loads(Path(path).read_bytes(), object_pairs_hook=unique,
+        raw = Path(path).read_bytes()
+        require(hashlib.sha256(raw).hexdigest() == checksum, 'JSON changed during read')
+        result = json.loads(raw, object_pairs_hook=unique,
                             parse_constant=lambda value: (_ for _ in ()).throw(ValueError('Nonfinite JSON')))
         require(stamp(path) == self.files[str(Path(path).absolute())]['stamp'], 'JSON changed during read')
         return result
@@ -97,7 +106,8 @@ class Inputs:
 
     def finish(self):
         for path, row in self.files.items():
-            require(stamp(path) == row['stamp'], 'Audit input changed: ' + path)
+            require(stamp(path) == row['stamp'] and sha(path) == row['sha256'], 'Audit input changed: ' + path)
+        require(not self.changes.changed(), 'Audit input changed during verification')
         return {path: {k: v for k, v in row.items() if k != 'stamp'} for path, row in self.files.items()}
 
 
@@ -396,7 +406,11 @@ def audit_task(task, reviewed, frozen, current, inputs):
 
 
 def audit(plan_path, plan_sha256, catalog_path, catalog_sha256, recipe_ids=None):
-    inputs = Inputs()
+    with closing(Inputs()) as inputs:
+        return _audit(inputs, plan_path, plan_sha256, catalog_path, catalog_sha256, recipe_ids)
+
+
+def _audit(inputs, plan_path, plan_sha256, catalog_path, catalog_sha256, recipe_ids):
     for name in ('audit_runtime_layout_generation', 'runtime_layout_adjust_terminal',
                  'verify_robotwin_retained', 'validate_generation_capability', 'audit_robotwin_semantic_roles'):
         inputs.file(Path(__file__).with_name(name + '.py'))

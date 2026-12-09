@@ -1,4 +1,4 @@
-from local_platform.native.artifacts import safe_target, verify_file, _file_digests as _file_digests
+from local_platform.native.artifacts import safe_target, verify_file
 """Pinned remote artifact verification, shared by setup and execution preflight."""
 import fcntl
 import hashlib
@@ -25,8 +25,7 @@ def verify_installation(root, component):
 
     The shared setup lock rejects in-progress downloads without waiting. The
     result records only installation integrity, not native/model qualification.
-    Unchanged byte digests may be reused within the live process; every call
-    checks paths, file identity, pinned inventory and installation report again.
+    Every call reads the current files and checks the pinned inventory and report.
     Call once per preflight and share its file inventory across task layouts.
     """
     root = Path(root)

@@ -92,7 +92,7 @@ def test_asset_changed_during_hashing_is_rejected(installation, monkeypatch):
         artifacts.verify_file(target, report["files"][0])
 
 
-def test_unchanged_installation_reuses_byte_reads_without_changing_seal(installation, monkeypatch):
+def test_unchanged_installation_rereads_current_bytes_without_changing_seal(installation, monkeypatch):
     root, _ = installation
     target = root / "Assets/a"
     original = Path.open
@@ -106,18 +106,20 @@ def test_unchanged_installation_reuses_byte_reads_without_changing_seal(installa
     monkeypatch.setattr(Path, "open", opened)
     first = artifacts.verify_installation(root, "assets")
     assert artifacts.verify_installation(root, "assets") == first
-    assert len(reads) == 1
+    assert len(reads) == 2
 
 
-def test_cached_file_rechecks_ctime_when_size_and_mtime_are_preserved(installation):
+def test_file_rechecked_even_when_fingerprint_matches(installation, monkeypatch):
+    from local_platform.native import artifacts as shared_artifacts
     root, report = installation
     target = root / "Assets/a"
+    pinned_stamp = shared_artifacts._fingerprint(target.stat())
+    monkeypatch.setattr(shared_artifacts, "_fingerprint", lambda _: pinned_stamp)
     artifacts.verify_file(target, report["files"][0])
     before = target.stat()
     target.write_bytes(b"x" * before.st_size)
     os.utime(target, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert target.stat().st_mtime_ns == before.st_mtime_ns
-    assert target.stat().st_ctime_ns != before.st_ctime_ns
     with pytest.raises(ValueError, match="digest mismatch"):
         artifacts.verify_file(target, report["files"][0])
 
@@ -130,18 +132,20 @@ def test_cached_file_rechecks_current_expected_digest(installation):
         artifacts.verify_file(target, {**item, "lfs_sha256": "0" * 64})
 
 
-def test_file_changed_during_cache_lookup_is_rejected(installation, monkeypatch):
+def test_file_changed_during_verification_is_rejected_with_identical_stamps(installation, monkeypatch):
+    from local_platform.native import artifacts as shared_artifacts
     root, report = installation
     target, item = root / "Assets/a", report["files"][0]
     artifacts.verify_file(target, item)
-    original = artifacts._file_digests
+    pinned_stamp = shared_artifacts._fingerprint(target.stat())
+    monkeypatch.setattr(shared_artifacts, "_fingerprint", lambda _: pinned_stamp)
+    original = shared_artifacts._file_digests
 
     def changed_after_lookup(*args):
         result = original(*args)
         target.write_bytes(b"x" * target.stat().st_size)
         return result
 
-    from local_platform.native import artifacts as shared_artifacts
     monkeypatch.setattr(shared_artifacts, "_file_digests", changed_after_lookup)
     with pytest.raises(ValueError, match="changed while verifying"):
         artifacts.verify_file(target, item)

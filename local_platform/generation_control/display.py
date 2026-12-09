@@ -41,7 +41,7 @@ MAX_BYTES = 4 * 1024**2
 # The persisted envelope also holds one small evidence digest per recipe.
 MAX_STORE_BYTES = MAX_BYTES + 1024**2
 MAX_BINDING_BYTES = 128 * 1024**2
-_BINDING_HASHES = ReadCache(max_entries=1024, max_loaders=None)
+_GATE_BINDINGS = ReadCache(max_entries=8, max_loaders=None)
 SCAN_PROTOCOL = 'generation-display-scan.v1'
 STRICT_SCAN_PROTOCOL = 'generation-strict-scan.v1'
 MAX_STRICT_SCAN_BYTES = 16 * 1024**2
@@ -118,8 +118,6 @@ def strict_catalog(value):
 
 
 def _binding_bytes(path, stamp):
-    # Display polls share a digest only while the same file and timestamps
-    # remain in place. Selected-recipe verification uses its own strict reader.
     with path.open('rb') as stream:
         raw = stream.read(stamp[2] + 1)
     if len(raw) != stamp[2] or path.is_symlink() or file_stamp(path) != stamp:
@@ -127,13 +125,8 @@ def _binding_bytes(path, stamp):
     return raw
 
 
-def _binding_hash(path, stamp):
-    return hashlib.sha256(_binding_bytes(path, stamp)).hexdigest()
-
-
-def _gate_bindings(path, stamp):
+def _gate_bindings(raw, checksum):
     from local_platform.generation.native_validation import index_name
-    raw = _binding_bytes(path, stamp)
     try:
         gate = json.loads(raw)
     except ValueError:
@@ -142,7 +135,7 @@ def _gate_bindings(path, stamp):
             and isinstance(gate.get('recipes'), dict)):
         header = {k: v for k, v in gate.items() if k != 'recipes'}
         return digest(header), {index_name(key): digest(value) for key, value in gate['recipes'].items()}
-    return hashlib.sha256(raw).hexdigest(), {}
+    return checksum, {}
 
 
 def display_context(config, data_root, *, root=ROOT):
@@ -175,10 +168,12 @@ def display_context(config, data_root, *, root=ROOT):
         if size > MAX_BINDING_BYTES:
             raise ValueError('Catalog display binding exceeds its byte budget')
         name = path.relative_to(root).as_posix()
+        raw = _binding_bytes(path, stamp)
+        checksum = hashlib.sha256(raw).hexdigest()
         if path == gate:
-            hashes[name], gate_recipes = _BINDING_HASHES.get((path, stamp), lambda: _gate_bindings(path, stamp))
+            hashes[name], gate_recipes = _GATE_BINDINGS.get(checksum, lambda: _gate_bindings(raw, checksum))
         else:
-            hashes[name] = _BINDING_HASHES.get((path, stamp), lambda: _binding_hash(path, stamp))
+            hashes[name] = checksum
     from local_platform.generation.native_validation import evidence_context
     return {'schema': SCHEMA, 'config': deepcopy(config),
             'runtime_root': str(catalog.runtime_root().resolve()),

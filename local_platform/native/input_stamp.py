@@ -4,10 +4,12 @@ import json
 import os
 import stat
 
+from .content import file_digest
+
 SOURCE_RECEIPT = "verified-evaluation-source.json"
 
 
-def input_tree_stamp(areas):
+def input_tree_stamp(areas, *, include_content=False):
     checksum = hashlib.sha256()
     count = 0
 
@@ -25,6 +27,8 @@ def input_tree_stamp(areas):
                     visit(child.path)
                     checksum.update(b"/\0")
                 else:
+                    if include_content:
+                        checksum.update(bytes.fromhex(file_digest(child.path)))
                     count += 1
 
     for area, path in areas:
@@ -40,9 +44,9 @@ def replica_seal(directory, area, binding, runtime_root):
     """Call at publication after verifying bytes, and on the read-only mount before each use."""
     if not directory.is_dir() or directory.is_symlink():
         raise ValueError("A published evaluation directory is missing or not ordinary")
-    stamp, count = input_tree_stamp(((area, directory),))
+    stamp, count = input_tree_stamp(((area, directory),), include_content=True)
     if not count:
         raise ValueError("A published evaluation directory is empty")
-    identity = ["evaluation-input-replica.v1", area, binding, runtime_root, stamp, count]
+    identity = ["evaluation-input-replica.v2", area, binding, runtime_root, stamp, count]
     raw = json.dumps(identity, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     return hashlib.sha256(raw).hexdigest()

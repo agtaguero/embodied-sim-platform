@@ -277,19 +277,21 @@ def test_display_context_checks_small_code_gate_config_and_root_without_native(t
         path=tmp_path/name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text('{}')
     monkeypatch.setattr(catalog, 'runtime_root', lambda: tmp_path/'runtime')
     monkeypatch.setattr(catalog, 'probe', lambda *a, **kw: pytest.fail('Display key probed native packages'))
-    hashed = []
-    original_hash = display._binding_bytes
+    parsed = []
+    original_gate = display._gate_bindings
 
-    def tracked_hash(path, stamp):
-        hashed.append(path)
-        return original_hash(path, stamp)
+    def tracked_gate(raw, checksum):
+        parsed.append(checksum)
+        return original_gate(raw, checksum)
 
-    monkeypatch.setattr(display, '_binding_bytes', tracked_hash)
+    monkeypatch.setattr(display, '_GATE_BINDINGS', display.ReadCache())
+    monkeypatch.setattr(display, '_gate_bindings', tracked_gate)
+    stamps = {tmp_path / name: display.file_stamp(tmp_path / name) for name in paths}
+    monkeypatch.setattr(display, 'file_stamp', stamps.__getitem__)
     before = display.display_context({}, tmp_path/'data', root=tmp_path)
-    assert len(hashed) == len(paths)
-    hashed.clear()
+    assert len(parsed) == 1
     assert display.display_context({}, tmp_path/'data', root=tmp_path) == before
-    assert not hashed
+    assert len(parsed) == 1
     for name in paths:
         path=tmp_path/name; original=path.stat(); path.write_text('[]'); os.utime(path, ns=(original.st_atime_ns,original.st_mtime_ns))
         assert display.display_context({}, tmp_path/'data', root=tmp_path) != before
