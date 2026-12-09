@@ -34,6 +34,14 @@ PASSW、CREDENTIAL、PRIVATE、API_KEY、ACCESS_KEY、AUTH、COOKIE 的变量即
 外部推理 host 的会话 worker 同样只得到白名单环境；适配器另需的变量（如模型仓库凭据）在 host 配置的
 `pass_env` 中逐个声明，host 启动时缺失即报错，访问密钥本身不会传递。Kubernetes Pod 的环境由部署注入。
 
+## 迁移本机安装与模型绑定
+
+运行时设置和 RoboTwin、RoboCasa 的 Pi0.5 安装绑定以含有 `.sim-platform-root` 的工程目录为基准。例如，策略解释器写为 `.runtimes/envs/policy-pi05/bin/python`。工作台设置页接受工程相对路径，也接受明确指定的外部绝对路径。ManiSkill 的 `.models/maniskill-visual.json` 以登记文件的父目录为基准，权重可写为 `maniskill-rgb-sac/pickcube-visual.pt`。路径解析与启动服务时的工作目录无关。
+
+复制安装后，用 `.venv/bin/python scripts/validation/audit_runtime_isolation.py --root "$PWD"` 检查当前实例的设置、原生绑定、模型登记和解释器。旧绝对路径仍指向原位置。原安装已迁移时，使用新目录下的解释器和已核对的权重重新生成原生绑定。RoboTwin 的 `scripts/setup/setup_robotwin_pi05_binding.py` 同时输出设置片段，RoboCasa 使用策略解释器运行 `-m local_platform.robocasa_execution.policy freeze-binding`。安装引用可以随工程移动。已执行的模型资格、作业及产物保留执行时的身份，迁移或更换解释器后须重新验证。历史生成验收基线按原摘要封存。读回随工程迁移的旧报告时，存储审计 `scripts/dev/audit_data_retention.py` 可用 `--previous-project` 明确指定旧工程根目录，并在当前位置复核报告摘要。
+
+在「评测 → 模型」选择 π0.5 和对应基准。LIBERO、RoboTwin 和 RoboCasa 可以直接提交原生观测前向。RoboDojo 可选择训练 seed 0、1 或 2，以同一布局种子准备单回合原生验证。
+
 ## 软件检查
 
 ```bash

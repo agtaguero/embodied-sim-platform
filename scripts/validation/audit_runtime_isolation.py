@@ -18,6 +18,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from local_platform.instance_paths import instance_directory
+from local_platform.installation_paths import NATIVE_BINDING_PATHS, NATIVE_SETTINGS_PATHS, installation_path
 
 SYSTEM_ROOTS = (Path('/usr'), Path('/lib'), Path('/lib64'), Path('/bin'), Path('/sbin'))
 SCOPES = ('.venv', '.runtimes', '.models', '.cache', 'apps/web/node_modules')
@@ -106,10 +107,50 @@ def audit(root, *, probe=True, data_dir=None):
             elif isinstance(value, list):
                 for index, item in enumerate(value):
                     visit(item, location + '/' + str(index))
-            elif isinstance(value, str) and value.startswith('/'):
-                if not permitted(Path(value).resolve(), root):
-                    violations.append(dict(kind='external_setting', path=location, target=value))
-        visit(json.loads(settings.read_text()))
+            elif isinstance(value, str) and value and (value.startswith('/') or
+                    location.rsplit('/', 1)[-1] in (*NATIVE_SETTINGS_PATHS, 'python', 'source_path')):
+                check_path(value, location, root)
+
+        def check_path(value, location, owner):
+            try:
+                path = Path(installation_path(value, owner))
+                if permitted(path.resolve(), root):
+                    return path
+            except (ValueError, OSError, RuntimeError):
+                pass
+            violations.append(dict(kind='external_setting', path=location, target=value))
+            return None
+
+        config = json.loads(settings.read_text())
+        visit(config)
+        for name in ('robotwin_execution', 'robocasa_execution'):
+            value = config.get(name, {}).get('binding_path')
+            if not value:
+                continue
+            try:
+                binding = Path(installation_path(value, root))
+                if not permitted(binding.resolve(), root):
+                    continue
+                if not binding.is_file():
+                    violations.append(dict(kind='missing_binding', path=f'/{name}/binding_path', target=value))
+                    continue
+                document = json.loads(binding.read_text())
+                if not isinstance(document, dict):
+                    raise ValueError('Expected a native binding JSON object')
+                for key in NATIVE_BINDING_PATHS:
+                    if key in document:
+                        check_path(document[key], f'/{name}/binding/{key}', root)
+            except (OSError, ValueError, RuntimeError) as exc:
+                violations.append(dict(kind='invalid_binding', path=f'/{name}/binding_path', target=str(exc)))
+    visual = root / '.models/maniskill-visual.json'
+    if visual.is_file():
+        try:
+            for key, record in json.loads(visual.read_text()).items():
+                path = Path(installation_path(record['path'], visual.parent)).resolve()
+                if not permitted(path, root):
+                    violations.append(dict(kind='external_model', path=f'maniskill-visual/{key}', target=str(path)))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            violations.append(dict(kind='invalid_binding', path='.models/maniskill-visual.json', target=str(exc)))
     if probe:
         environment = dict(os.environ, PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1')
         environment.pop('PYTHONPATH', None)
@@ -137,7 +178,7 @@ def audit(root, *, probe=True, data_dir=None):
                 counts=dict(counts), python_probes=probes, violations=violations,
                 upstream_training_examples=exceptions, passed=not violations,
                 uninstalled_package_overlay_links=package_links,
-                scope='active filesystem links, Python import paths, and current settings; not historical records or all native dynamic loads')
+                scope='active filesystem links, Python import paths, and current settings; current native bindings and visual checkpoint registrations')
 
 
 def main():

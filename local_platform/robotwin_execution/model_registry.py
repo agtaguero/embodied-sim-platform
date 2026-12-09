@@ -17,6 +17,7 @@ import numpy as np
 import hashlib
 import json
 from pathlib import Path
+from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields, installation_path
 import time
 import uuid
 
@@ -158,12 +159,14 @@ class RoboTwinModelRegistry(NativeModelRegistry):
         config = dict(self.manager.config().get("robotwin_execution", {}))
         config.update(self.overrides)
         if not config.get("native_source"):
-            config["native_source"] = self.manager.config().get("runtimes", {}).get("robotwin", {}).get("source")
+            runtime = self.manager.config().get("runtimes", {}).get("robotwin", {})
+            config["native_source"] = runtime.get("source_path") or runtime.get("source")
         result = {}
         for key in PATH_FIELDS:
             value = config.get(key)
-            if not isinstance(value, (str, Path)) or not Path(value).is_absolute():
-                raise ValueError(f"RoboTwin {key} requires an explicit absolute server path")
+            if not value:
+                raise ValueError(f"RoboTwin {key} requires a server path")
+            value = installation_path(value, ROOT)
             # Keep interpreter symlinks: their venv path determines sys.prefix.
             result[key] = str(Path(value).parent.resolve() / Path(value).name)
         timeout = config.get("validation_timeout", 1800)
@@ -235,6 +238,7 @@ class RoboTwinModelRegistry(NativeModelRegistry):
                     if not (expected.is_dir() if key == "native_source" else expected.is_file()):
                         raise ValueError(f"RoboTwin installation input is missing: {key}={expected}")
                 binding = bounded_json(config["binding_path"], maximum=4 * 1024**2)
+                binding = installation_fields(binding, NATIVE_BINDING_PATHS, ROOT)
                 if binding.get("schema") != "robotwin-pi05-binding.v1":
                     raise ValueError("An official frozen RoboTwin Pi05 binding is required")
                 frozen_binding = folder / "robotwin-binding.json"

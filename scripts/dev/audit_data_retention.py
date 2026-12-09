@@ -54,7 +54,7 @@ def measure(root):
     return dict(counts)
 
 
-def audit(project, platform):
+def audit(project, platform, *, previous_project=None):
     project, platform = Path(project).resolve(), Path(platform).resolve()
     local = project / '.local-data'
     units = {}
@@ -66,15 +66,25 @@ def audit(project, platform):
         if path.is_dir() and not path.is_symlink():
             units[path] = 'retired_archive'
     references = collections.defaultdict(list)
-    path_pattern = re.compile(r'(?<![\w/.-])(?:' + re.escape(str(project))
-                              + r'/)?\.local-data/[^\s"\'<>;,}\]]+')
+    roots = [project]
+    if previous_project is not None:
+        previous_project = Path(previous_project)
+        if not previous_project.is_absolute() or '..' in previous_project.parts:
+            raise ValueError('Previous project must be an explicit absolute path')
+        roots.append(previous_project)
+    prefixes = '|'.join(re.escape(str(root)) for root in roots)
+    path_pattern = re.compile(r'(?<![\w/.-])(?:(?:' + prefixes
+                              + r')/)?\.local-data/[^\s"\'<>;,}\]]+')
+
+    def local_path(path):
+        if previous_project is not None and path.is_relative_to(previous_project / '.local-data'):
+            path = path.relative_to(previous_project)
+        return project / path
 
     def reference(value, kind, origin):
         for text in strings(value):
             for match in path_pattern.finditer(text):
-                path = Path(match.group(0).rstrip(').'))
-                if not path.is_absolute():
-                    path = project / path
+                path = local_path(Path(match.group(0).rstrip(').')))
                 for unit in units:
                     if path == unit or path.is_relative_to(unit):
                         references[unit].append({'kind': kind, 'origin': origin, 'path': str(path.relative_to(project))})
@@ -87,9 +97,7 @@ def audit(project, platform):
         reference(entry, kind, recipe)
         report, expected = entry.get('report'), entry.get('report_sha256')
         if report and expected:
-            path = Path(report)
-            if not path.is_absolute():
-                path = project / path
+            path = local_path(Path(report))
             actual = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
             report_checks.append({'recipe': recipe, 'path': report, 'expected_sha256': expected,
                                   'status': 'matched' if actual == expected else 'missing' if actual is None else 'changed'})
@@ -139,10 +147,11 @@ def audit(project, platform):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--project', type=Path, required=True)
+    parser.add_argument('--previous-project', type=Path, help='Original project root of retained evidence after a move')
     parser.add_argument('--platform', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    result = audit(args.project, args.platform)
+    result = audit(args.project, args.platform, previous_project=args.previous_project)
     with args.output.open('x') as handle:
         json.dump(result, handle, indent=2, ensure_ascii=False)
         handle.write('\n')

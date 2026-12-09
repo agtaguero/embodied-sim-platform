@@ -18,6 +18,7 @@ import stat
 import numpy as np
 import os
 from pathlib import Path
+from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields, installation_path
 import time
 import uuid
 
@@ -294,12 +295,14 @@ class RoboCasaModelRegistry(NativeModelRegistry):
         config = dict(self.manager.config().get("robocasa_execution", {}))
         config.update(self.overrides)
         if not config.get("native_source"):
-            config["native_source"] = self.manager.config().get("runtimes", {}).get("robocasa", {}).get("source")
+            runtime = self.manager.config().get("runtimes", {}).get("robocasa", {})
+            config["native_source"] = runtime.get("source_path") or runtime.get("source")
         result = {}
         for key in PATH_FIELDS:
             value = config.get(key)
-            if not isinstance(value, (str, Path)) or not Path(value).is_absolute():
-                raise ValueError(f"RoboCasa {key} requires an explicit absolute server path")
+            if not value:
+                raise ValueError(f"RoboCasa {key} requires a server path")
+            value = installation_path(value, ROOT)
             path = Path(value)
             if path.parent.resolve() != path.parent or str(path) != str(value):
                 raise ValueError(f"RoboCasa {key} parent must be canonical")
@@ -360,6 +363,7 @@ class RoboCasaModelRegistry(NativeModelRegistry):
                 for key in ("native_python", "model_python"):
                     _python(config[key])
                 binding = bounded_json(config["binding_path"])
+                binding = installation_fields(binding, NATIVE_BINDING_PATHS, ROOT)
                 _binding(binding, config)
                 frozen = folder / "robocasa-binding.json"
                 atomic_json(frozen, binding)

@@ -442,3 +442,19 @@ def test_qualification_module_import_and_capture_cli_require_parent_lifetime():
                           "--source", "/tmp", "--output", "/tmp/unwritten.json", "--report", "/tmp/unwritten-report.json"],
                          capture_output=True, text=True, timeout=15)
     assert run.returncode == 2 and "--parent-pid" in run.stderr
+
+def test_portable_inputs_are_frozen_against_the_current_project(service, tmp_path, monkeypatch):
+    from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields, runtime_settings_paths
+    monkeypatch.setattr(registry, "ROOT", tmp_path)
+    binding = service.test.binding
+    portable = installation_fields(binding, NATIVE_BINDING_PATHS, tmp_path, portable=True)
+    source = tmp_path / "portable-binding.json"
+    registry.atomic_json(source, portable)
+    config = {**service.test.config, "binding_path": str(source)}
+    settings = runtime_settings_paths({"robocasa_execution": config}, tmp_path, portable=True)
+    service.manager.config = lambda: settings
+    monkeypatch.chdir(tmp_path.parent)
+    row = service.submit()
+    assert row["status"] == "VALIDATING"
+    assert registry.bounded_json(Path(row["binding_path"])) == binding
+    assert registry.bounded_json(source)["model_root"] == "weights"

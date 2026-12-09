@@ -222,3 +222,19 @@ def test_external_runtime_root_does_not_allow_linked_model_escape(private_inputs
     with pytest.raises(ValueError, match="regular project file"):
         prepare_workspace(private_inputs)
     assert not Path(private_inputs["cwd"]).exists()
+
+def test_local_visual_registry_path_follows_checkpoint_directory(tmp_path, monkeypatch):
+    from local_platform.maniskill_execution import visual
+
+    monkeypatch.delenv("SIM_PLATFORM_RUNTIME_ROOT", raising=False)
+    monkeypatch.setattr(visual, "frozen_model_root", lambda: None)
+    project = tmp_path / "old"
+    folder = project / ".models"
+    folder.mkdir(parents=True)
+    checkpoint = folder / "actor.pt"
+    checkpoint.write_bytes(b"fixture")
+    (folder / "maniskill-visual.json").write_text('{"rgb": {"path": "actor.pt"}}')
+    monkeypatch.chdir(tmp_path)
+    moved = tmp_path / "new"
+    project.rename(moved)
+    assert visual.installed(moved)["rgb"]["path"] == str(moved / ".models/actor.pt")

@@ -19,6 +19,7 @@ import json
 import math
 import os
 from pathlib import Path
+from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields
 import subprocess
 import sys
 
@@ -199,6 +200,7 @@ def _validate_state(value, identity):
 
 def validate_pi05_binding(binding):
     """Validate exact files before importing a model; no norm/config guessing."""
+    binding = installation_fields(binding, NATIVE_BINDING_PATHS)
     if binding.get("schema") != "robotwin-pi05-binding.v1":
         raise ValueError("An explicit frozen RoboTwin Pi05 binding is required")
     executable = Path(sys.executable)
@@ -281,6 +283,7 @@ class Pi05Backend:
         if (binding.get("runtime_packages") != versions
                 or binding.get("python_version") != ".".join(map(str, sys.version_info[:3]))):
             raise ValueError("Actual model Python/dependency versions differ from frozen binding")
+        binding = installation_fields(binding, NATIVE_BINDING_PATHS)
         verified = validate_pi05_binding(binding)
         self.identity_sha256 = binding_identity(binding)
         self.forward_count, self.case_metadata = 0, {}
@@ -475,6 +478,7 @@ def main():
         else:
             parser.error("only the model worker accepts a startup gate")
     binding = json.loads(args.binding.read_text())
+    binding = installation_fields(binding, NATIVE_BINDING_PATHS)
     if args.mode == "worker":
         serve(lambda: Pi05Backend(binding))
     elif args.mode == "validate-binding":

@@ -11,6 +11,7 @@ import json
 import math
 import os
 from pathlib import Path
+from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields, installation_path, runtime_settings_paths
 import subprocess
 import sys
 
@@ -275,7 +276,9 @@ def create_binding(*, binding_path, settings_fragment_path, native_python, nativ
                 "native_source": str(native_source)}}
     created = []
     try:
-        for path, value in zip(paths, (binding, fragment), strict=True):
+        portable_binding = installation_fields(binding, NATIVE_BINDING_PATHS, ROOT, portable=True)
+        portable_settings = runtime_settings_paths(fragment, ROOT, portable=True)
+        for path, value in zip(paths, (portable_binding, portable_settings), strict=True):
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
             info = os.fstat(fd)
             created.append((path, info.st_dev, info.st_ino))
@@ -310,6 +313,9 @@ def main(argv=None):
             if value is None:
                 parser.error("--" + key.replace("_", "-") + " is required for binding creation")
     try:
+        for key, value in args.items():
+            if isinstance(value, Path):
+                args[key] = Path(installation_path(value, ROOT))
         if listing:
             result = {"status": "inventory_candidates", "asset_ids": list_asset_ids(args["model_root"]),
                       "model_ready": False, "weights_verified": False}

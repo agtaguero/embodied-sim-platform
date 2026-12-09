@@ -49,3 +49,19 @@ def test_project_relative_gate_reports_resolve_against_the_project(tmp_path):
     result = audit(tmp_path, local / 'platform')
     assert result['gate_report_check_counts'] == {'matched': 1}
     assert {x['path']: x for x in result['units']}['.local-data/validation/current']['status'] == 'protected_current_reference'
+
+def test_explicit_previous_root_reads_relocated_evidence_without_changing_the_gate(tmp_path):
+    first, moved = tmp_path / 'old', tmp_path / 'new'
+    report = first / '.local-data/validation/batch/report.json'
+    report.parent.mkdir(parents=True)
+    report.write_bytes(b'original proof')
+    gate = first / 'config/generation/capability-gate.json'
+    gate.parent.mkdir(parents=True)
+    gate.write_text(json.dumps({'recipes': {'fixed': {'status': 'passed', 'report': str(report),
+        'report_sha256': hashlib.sha256(report.read_bytes()).hexdigest()}}}))
+    raw = gate.read_bytes()
+    first.rename(moved)
+    result = audit(moved, moved / '.local-data/platform', previous_project=first)
+    assert result['gate_report_check_counts'] == {'matched': 1}
+    assert result['units'][0]['status'] == 'protected_current_reference'
+    assert (moved / gate.relative_to(first)).read_bytes() == raw

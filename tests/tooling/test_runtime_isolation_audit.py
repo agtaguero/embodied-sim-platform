@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 
@@ -87,3 +88,21 @@ def test_conda_overlay_link_requires_valid_installed_counterpart(tmp_path):
     result = audit_module.audit(root, probe=False)
     assert result['passed']
     assert len(result['uninstalled_package_overlay_links']) == 1
+
+def test_audit_checks_relative_native_and_visual_model_locations(tmp_path, monkeypatch):
+    root = project(tmp_path)
+    data = tmp_path / "instance"
+    data.mkdir()
+    (root / ".models").mkdir()
+    (root / ".models/model.bin").touch()
+    native = root / ".models/binding.json"
+    native.write_text(json.dumps({"model_root": ".models", "tokenizer_path": ".models/model.bin"}))
+    (data / "settings.json").write_text(json.dumps({"robotwin_execution": {"binding_path": ".models/binding.json"}}))
+    registry = root / ".models/maniskill-visual.json"
+    registry.write_text(json.dumps({"rgb": {"path": "model.bin"}}))
+    monkeypatch.chdir(data)
+    assert audit_module.audit(root, data_dir=data, probe=False)["passed"]
+    registry.write_text(json.dumps({"rgb": {"path": "../outside"}}))
+    native.write_text(json.dumps({"model_root": "../outside"}))
+    result = audit_module.audit(root, data_dir=data, probe=False)
+    assert {v["path"] for v in result["violations"]} == {"/robotwin_execution/binding/model_root", ".models/maniskill-visual.json"}

@@ -321,7 +321,7 @@ def main() -> int:
     installation = {
         "algorithm": "groot17-libero10", "repository": spec["checkpoint_repo"],
         "revision": spec["checkpoint_revision"], "source_revision": spec["source_revision"],
-        "source_path": str(project / ".runtimes/sources/groot17-source"),
+        "source_path": ".runtimes/sources/groot17-source",
         "files": records + [entry for entry in existing.get("files", []) if entry["path"].startswith("dependencies/")],
         "dependencies": existing.get("dependencies", []),
     }

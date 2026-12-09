@@ -6,6 +6,7 @@ from pathlib import Path
 from local_platform.native.model_mount import frozen_model_root
 from ..evaluation_protocols import digest, get_protocol, inspect_sources
 from ..native.input_identity import driver_identity, file_identity, tree_identity
+from ..installation_paths import installation_path
 from ..runtime_paths import runtime_python
 from .contract import VISUAL_PROTOCOL
 from .native import BOOTSTRAP, asset_root, runtime_root
@@ -29,6 +30,9 @@ def installed(project):
                     or not path.is_file()):
                 raise ValueError("A frozen visual checkpoint must be a regular file in its revision")
             model["path"] = str(path)
+    else:
+        for model in models.values():
+            model["path"] = installation_path(model["path"], checkpoints)
     return models
 
 

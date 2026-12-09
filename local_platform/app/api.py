@@ -8,6 +8,8 @@ from pathlib import Path
 from fastapi import HTTPException, Request, Response
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS
 from local_platform.version import VERSION
+from local_platform.installation_paths import installation_path, runtime_settings_paths
+from local_platform.runs.constants import ROOT
 from local_platform.runs.codec import encode
 from .models import SettingsUpdate
 
@@ -47,7 +49,7 @@ def mount_platform_api(app, manager, generation):
 
     @app.get("/api/settings")
     def settings():
-        return manager.config()
+        return runtime_settings_paths(manager.config(), ROOT, portable=True)
 
 
     @app.put("/api/settings")
@@ -61,12 +63,18 @@ def mount_platform_api(app, manager, generation):
             if name not in allowed:
                 raise HTTPException(422, f"未知运行时：{name}")
             if setting.python:
-                executable = Path(setting.python).expanduser()
+                try:
+                    executable = Path(installation_path(Path(setting.python).expanduser(), ROOT))
+                except ValueError as exc:
+                    raise HTTPException(422, str(exc)) from exc
                 if not executable.is_absolute() or not executable.is_file() or not executable.name.startswith("python") or not os.access(executable, os.X_OK):
-                    raise HTTPException(422, f"{name} 需要存在且可执行的 Python 绝对路径")
+                    raise HTTPException(422, f"{name} 需要存在且可执行的 Python 路径")
                 setting.python = str(executable.absolute())
             if setting.source_path:
-                source = Path(setting.source_path).expanduser()
+                try:
+                    source = Path(installation_path(Path(setting.source_path).expanduser(), ROOT))
+                except ValueError as exc:
+                    raise HTTPException(422, str(exc)) from exc
                 if not source.is_dir():
                     raise HTTPException(422, f"{name} 源码目录不存在")
                 setting.source_path = str(source.absolute())
@@ -91,7 +99,7 @@ def mount_platform_api(app, manager, generation):
                 # Older PUT clients replace benchmark settings and may omit generation runtimes.
                 runtimes = {name: value for name, value in previous.items() if name in generation_runtimes}
                 runtimes.update(settings.model_dump()["runtimes"])
-            updated = {**existing, "runtimes": runtimes}
+            updated = runtime_settings_paths({**existing, "runtimes": runtimes}, ROOT, portable=True)
             temp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
             try:
                 temp.write_text(encode(updated), encoding="utf-8")
@@ -108,4 +116,4 @@ def mount_platform_api(app, manager, generation):
             manager.inspection_checked_at = None
             manager.inspection_error = None
             manager.inspection_epoch += 1
-        return manager.config()
+        return runtime_settings_paths(manager.config(), ROOT, portable=True)

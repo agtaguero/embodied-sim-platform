@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from fastapi import HTTPException
 from local_platform import runtimes
+from local_platform.installation_paths import runtime_settings_paths
 from local_platform.worker_resources import DispatchPool, reap_process
 from local_platform.benchmarks.catalog import RETIRED_BENCHMARKS, manifest_digest
 from local_platform.runs.media_api import read_manifest
@@ -79,7 +80,7 @@ class Manager:
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
-        return json.loads(path.read_text()) if path.exists() else {"runtimes": {}}
+        return runtime_settings_paths(json.loads(path.read_text()), ROOT) if path.exists() else {"runtimes": {}}
 
     def inspect(self, refresh=False) -> tuple[list, dict]:
         # Strict admission keeps its existing 30-second freshness policy. The

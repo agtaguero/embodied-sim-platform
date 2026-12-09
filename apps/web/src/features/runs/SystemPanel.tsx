@@ -176,6 +176,7 @@ export function SystemPanel({
           </h2>
           {dirty && <span className="unsaved-label">有未保存更改</span>}
         </div>
+        <p className="runtime-reason">工程内的路径相对于工程根目录保存，外部安装可填写绝对路径。</p>
         {error ? (
           <div className="runtime-error">
             <p>{error}</p>

@@ -14,6 +14,7 @@ import importlib.metadata
 import json
 import os
 from pathlib import Path
+from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields, installation_path
 import sys
 
 import numpy as np
@@ -141,6 +142,7 @@ def create_binding(model_root, source_root, tokenizer_path):
 
 def validate_pi05_binding(binding):
     """Hash all registered local bytes before importing JAX or restoring weights."""
+    binding = installation_fields(binding, NATIVE_BINDING_PATHS)
     if binding.get("schema") != "robocasa-pi05-binding.v1" or binding.get("profile") != io.PROFILE:
         raise ValueError("Explicit RoboCasa pi0.5 binding required")
     if _json(binding.get("config")) != _json(MODEL_CONFIG) or binding.get("use_quantile_norm") is not False:
@@ -330,6 +332,7 @@ def _load_policy(verified):
 
 class Pi05Backend:
     def __init__(self, binding):
+        binding = installation_fields(binding, NATIVE_BINDING_PATHS)
         verified = validate_pi05_binding(binding)
         self.identity_sha256 = binding_identity(binding)
         self.policy, self.jax, self.device, self.image_tools = _load_policy(verified)
@@ -481,14 +484,15 @@ def main():
     if args.mode == "freeze-binding":
         if any(x is None for x in (args.model_root, args.source_root, args.tokenizer, args.report)):
             parser.error("freeze-binding requires model-root, source-root, tokenizer and a new report")
-        binding = create_binding(args.model_root, args.source_root, args.tokenizer)
+        binding = create_binding(*(installation_path(value) for value in (args.model_root, args.source_root, args.tokenizer)))
         validate_pi05_binding(binding)
         with args.report.open("x") as stream:
-            json.dump(binding, stream, indent=2)
+            json.dump(installation_fields(binding, NATIVE_BINDING_PATHS, portable=True), stream, indent=2)
         return
     if args.binding is None:
         parser.error("A frozen --binding is required")
     binding = _read_json(args.binding)
+    binding = installation_fields(binding, NATIVE_BINDING_PATHS)
     if args.mode == "worker":
         serve(lambda: Pi05Backend(binding))
     elif args.mode == "validate-binding":

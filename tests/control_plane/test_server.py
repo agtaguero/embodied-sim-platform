@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from local_platform import runtimes
+from local_platform.installation_paths import installation_path
 from local_platform.runs.manager import Manager
 from local_platform.runs.repository import Store
 from local_platform.app.factory import create_app
@@ -168,7 +169,7 @@ def test_runtime_patch_only_updates_explicit_fields(client, tmp_path):
     saved = client.patch("/api/settings", json=change)
     assert saved.status_code == 200
     expected = json.loads(json.dumps(previous))
-    expected["runtimes"]["libero"]["python"] = sys.executable
+    expected["runtimes"]["libero"]["python"] = installation_path(sys.executable, portable=True)
     assert saved.json() == expected
     assert client.patch("/api/settings", json={"runtimes": {"libero": {"source_path": "/absent/source"}}}).status_code == 422
     assert client.get("/api/settings").json() == expected
@@ -177,13 +178,40 @@ def test_runtime_patch_only_updates_explicit_fields(client, tmp_path):
     assert cleared.json()["runtimes"] == {"maniskill": previous["runtimes"]["maniskill"]}
 
 
+def test_saved_paths_follow_the_project_after_a_move(client, tmp_path, monkeypatch):
+    from local_platform.app import api as platform_api
+    from local_platform.runs import manager as runs_manager
+
+    first = tmp_path / "first checkout"
+    second = tmp_path / "moved checkout"
+    (first / "env/bin").mkdir(parents=True)
+    (first / "env/bin/python").symlink_to(sys.executable)
+    (first / "sources").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(platform_api, "ROOT", first)
+    monkeypatch.setattr(runs_manager, "ROOT", first)
+    relative = {"python": "env/bin/python", "source_path": "sources"}
+    result = client.patch("/api/settings", json={"runtimes": {"libero": {
+        "python": str(first / "env/bin/python"), "source_path": "sources"}}})
+    assert result.status_code == 200
+    assert result.json()["runtimes"]["libero"] == relative
+    manager = client.app.state.manager
+    assert json.loads((manager.directory / "settings.json").read_text())["runtimes"]["libero"] == relative
+    first.rename(second)
+    monkeypatch.setattr(platform_api, "ROOT", second)
+    monkeypatch.setattr(runs_manager, "ROOT", second)
+    assert manager.config()["runtimes"]["libero"] == {k: str(second / v) for k, v in relative.items()}
+    assert client.get("/api/settings").json()["runtimes"]["libero"] == relative
+    assert client.patch("/api/settings", json={"runtimes":{"libero":{"source_path":"../outside"}}}).status_code == 422
+
+
 def test_concurrent_runtime_patches_merge_distinct_fields(client, tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     fields = [{"python": sys.executable}, {"source_path": str(tmp_path)}]
     with ThreadPoolExecutor(2) as pool:
         replies = pool.map(lambda field: client.patch("/api/settings", json={"runtimes": {"libero": field}}), fields)
         assert all(response.status_code == 200 for response in replies)
-    assert client.get("/api/settings").json()["runtimes"]["libero"] == {**fields[0], **fields[1]}
+    assert client.get("/api/settings").json()["runtimes"]["libero"] == {"python": installation_path(sys.executable, portable=True), **fields[1]}
 
 
 def test_settings_preserve_server_owned_sections_without_accepting_client_extras(client):
