@@ -154,7 +154,7 @@ test('a blocked qualification with installed weights submits one fresh forward f
   const stale = {...installed, status:'BLOCKED', qualified_status:'READY'}
   const panel = child(h,'PretrainedInstallPanel')
   const ui = harness('PretrainedInstallPanel.tsx', {...panel.props, item:stale})
-  const validate = button(ui, '重新验证当前安装')
+  const validate = button(ui, '验证当前权重')
   assert.equal(validate.props.disabled, false)
   validate.props.onClick()
   const [request] = find(h, '/models/pretrained/pi05-libero/validate')
@@ -173,21 +173,23 @@ test('cancellation uses the displayed active validation identity and resets its 
 test('installation guide is explicit per algorithm and never invents a download percentage', () => {
  for(const [algorithm,script] of [['pi05-libero','setup_pi05.sh'],['groot17-libero10','setup_groot17.sh --all'],['oft-libero10','setup_oft.sh']]) {
   const h=harness('PretrainedInstallPanel.tsx',{algorithm,item:{...installed,key:algorithm,status:'NOT_INSTALLED',installation_status:'NOT_INSTALLED',model_id:null},models:[],loading:false,unavailable:false,busy:'',onValidate(){},onCancel(){},onSelect(){},onRefresh(){}});
-  assert.ok(text(h.tree).includes(script));assert.match(text(h.tree),/scripts\/dev\/create_vla_fixture.py/);if(algorithm==='groot17-libero10')assert.match(text(h.tree),/setup_groot17.sh --cosmos/);assert.equal(button(h,'验证当前安装').props.disabled,true);assert.equal(nodes(h.tree).some(n=>n?.props?.role==='progressbar'),false);h.unmount();
+  assert.ok(text(h.tree).includes(script));assert.match(text(h.tree),/scripts\/dev\/create_vla_fixture.py/);if(algorithm==='groot17-libero10')assert.match(text(h.tree),/setup_groot17.sh --cosmos/);assert.equal(button(h,'验证当前权重').props.disabled,true);assert.equal(nodes(h.tree).some(n=>n?.props?.role==='progressbar'),false);h.unmount();
  }
 })
 test('only the verified current single-arm version is selectable and native profiles remain separate', () => {
  let selected='';const h=harness('PretrainedInstallPanel.tsx',{algorithm:'pi05-libero',item:installed,models,loading:false,unavailable:false,busy:'',onValidate(){},onCancel(){},onSelect(id){selected=id},onRefresh(){}});
+ assert.equal(h.tree.type.name,'CheckpointPanel');assert.equal(h.tree.props.benchmark,'LIBERO');assert.ok(child(h,'CheckpointCard'));
+ assert.match(nodes(h.tree).find(n=>n?.type==='a' && text(n).trim()==='使用此权重评测').props.href,/libero\?model=single/);
  assert.match(text(h.tree),/其他任务适配版本/);button(h,'选择已验证版本').props.onClick();assert.equal(selected,'single');
- h.update({item:{...installed,validated_installation_matches:false}});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/安装已变化，需重新验证/);
+ h.update({item:{...installed,validated_installation_matches:false}});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.equal(nodes(h.tree).some(n=>n?.type==='a' && text(n).trim()==='使用此权重评测'),false);assert.match(text(h.tree),/安装已变化，需重新验证/);
  h.update({item:{...installed,status:'BLOCKED',qualified_status:'READY'}});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/历史前向检查已通过，本机资格待复验/);
  h.update({item:installed,models:models.slice(1)});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/目录尚未同步/);h.unmount();
 })
 test('queue, forward check and cancellation have distinct visible stages', () => {
  const h=harness('PretrainedInstallPanel.tsx',{algorithm:'pi05-libero',item:{...installed,status:'VALIDATING',validation_stage:'queued'},models,loading:false,unavailable:false,busy:'',onValidate(){},onCancel(){},onSelect(){},onRefresh(){}});
- assert.match(text(h.tree),/排队等待计算资源/);assert.ok(button(h,'停止本次验证'));
+ assert.match(text(h.tree),/排队等待计算资源/);assert.ok(button(h,'取消前向验证'));
  h.update({item:{...installed,status:'VALIDATING',validation_stage:'checkpoint_forward'}});assert.match(text(h.tree),/正在进行真实前向检查/);
- h.update({item:{...installed,status:'REJECTED',validation_stage:'cancelled'}});assert.match(text(h.tree),/验证已取消/);assert.equal(!!button(h,'停止本次验证'),false);h.unmount();
+ h.update({item:{...installed,status:'REJECTED',validation_stage:'cancelled'}});assert.match(text(h.tree),/验证已取消/);assert.equal(!!button(h,'取消前向验证'),false);h.unmount();
 })
 
 test('Pi0.5 exposes all four benchmark targets from the model landing page', async () => {

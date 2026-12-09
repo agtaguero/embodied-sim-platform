@@ -8,17 +8,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.model-install-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.model-install-heading h2 {
-  font-size: var(--font-size-3);
-  margin: 0 0 8px;
-}
 .model-install-panel h3 {
   font-size: var(--font-size-2);
   margin: 0;
@@ -27,31 +16,8 @@
   line-height: 1.65;
   margin: 10px 0;
 }
-.model-install-note,
-.model-install-heading p {
+.model-install-note {
   color: var(--text-muted);
-}
-.model-install-scope {
-  padding: 6px 12px;
-  border-radius: var(--radius-2);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.model-install-steps {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-top: 20px;
-}
-.model-install-steps > article {
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-2);
-  padding: 20px;
-  min-width: 0;
-}
-.model-install-steps .model-install-heading strong {
-  font-size: var(--font-size-2);
-  color: var(--text-secondary);
 }
 .model-install-panel details {
   margin: 16px 0;
@@ -127,11 +93,6 @@
   display: flex;
   gap: 6px;
   align-items: center;
-}
-@media (max-width: 1050px) {
-  .model-install-steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 @media (max-width: 650px) {
   .model-install-panel {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../../shared/api'
 import { usePolledResource } from '../../shared/usePolledResource'
 import { navigateWorkspace, workspaceHref } from '../../shared/workspace-navigation'
+import { CheckpointCard, CheckpointPanel } from './CheckpointPanel'
 import { useRegistryAction } from './external-models'
 
 type Target = 'robotwin' | 'robocasa' | 'robodojo'
@@ -78,13 +79,17 @@ export default function NativeCheckpointPanel({
     })
   }
   return (
-    <section className="model-install-panel" aria-label={names[benchmark] + ' 检查点'}>
-      <h2>{names[benchmark]} · π0.5 权重</h2>
-      <p className="model-install-note">
-        {dojo
+    <CheckpointPanel
+      benchmark={names[benchmark]}
+      algorithm="π0.5"
+      note={
+        dojo
           ? '三个训练种子各对应一组 ARX X5 权重。单回合验证使用叠碗任务和布局种子 0，创建方案后可在评测页启动。'
-          : '使用所选基准的原生观测执行前向，通过后可在评测中选择当前版本。'}
-      </p>
+          : '使用所选基准的原生观测执行前向，通过后可在评测中选择当前版本。'
+      }
+      refreshing={!!busy || options.refreshing}
+      onRefresh={() => void options.refresh()}
+    >
       {options.loading && <p role="status">正在读取权重…</p>}
       {(error || options.error) && (
         <p className="model-install-error" role="alert">
@@ -94,7 +99,7 @@ export default function NativeCheckpointPanel({
       {notice && <p role="status">{notice}</p>}
       {options.data?.models.items.length === 0 && <p>当前服务尚未登记此基准的权重。</p>}
       {options.data?.models.items.map((row) => (
-        <article className="model-install-result" key={row.id || benchmark}>
+        <CheckpointCard key={row.id || benchmark}>
           <div>
             <h3>{row.name}</h3>
             <code>{row.id || row.execution_profile}</code>
@@ -148,16 +153,8 @@ export default function NativeCheckpointPanel({
               </a>
             )}
           </div>
-        </article>
+        </CheckpointCard>
       ))}
-      <button
-        type="button"
-        className="text-button"
-        disabled={!!busy || options.refreshing}
-        onClick={() => void options.refresh()}
-      >
-        刷新权重状态
-      </button>
-    </section>
+    </CheckpointPanel>
   )
 }

@@ -131,6 +131,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === './source-datasets') return load('source-datasets.ts')
         if (dependency === './api') return {...load('api.ts'), api}
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')
+        if (dependency === './CheckpointPanel') return load('CheckpointPanel.tsx')
         if (dependency === './display') return load('display.ts')
         if (dependency === './data-workspace-state') return load('data-workspace-state.tsx')
         if (dependency === './usePolledResource') return load('usePolledResource.ts')
