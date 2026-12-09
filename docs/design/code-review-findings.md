@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 7dbfc86a282b973ad946ec00e667a66d0609d145
+reviewed-through: 0748f7998c903131192e2edad810b5889ab1580f
 
 2026-11-28 联合评审已关闭远端台账全部 27 项，并修复本地复现的 SQLite 嵌套事务问题。本轮与上一轮七项修复的证据见[平台代码评审与修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -37,6 +37,8 @@ reviewed-through: 7dbfc86a282b973ad946ec00e667a66d0609d145
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
 | R-309 | 次要 | 代码核对 | `local_platform/models/control.py:93` `list`、`:117` `current_checkpoint_view` | 本机模式下 `ModelControl.list()` 对每个 READY 的 VLA 模型调用 `_checkpoint_binding`，按算法各启动一次 `runtime_identity` 子进程（`python -I` 遍历全部已安装发行版，超时 20 秒），并重新计算实现源码摘要；缓存只在单次调用内有效。模型中心每 2.5 秒同时请求 `/api/models` 和 `/api/models/pretrained`，两者都经过 `list()`，页面打开期间持续启动解释器探测。RoboTwin/RoboCasa 本机提交资格和 `PretrainedControl.close()` 也会在持锁时调用 `list()`，探测变慢会直接拖长持锁时间。`installation_catalog` 原注释说明这里不探测运行时，本轮删除了该约束。 | `94e65090..ece97af1` |
+| R-315 | 次要 | 代码核对 | `apps/web/src/features/models/NativeModelBindings.tsx:44` `statusLabels`、`:75` `bindingDetails`、`:199` | 基准固定模型把服务返回的 `INSTALLED` 显示为绿色“已安装”，紧挨着“登记不代表安装完成”的说明，但后端并未核对权重文件：本机模式 `maniskill_execution/visual.installed()` 只读 `.models/maniskill-visual.json` 并换算路径，Simpler 的额外声明只读 `simpler-policies.json`、Octo 只看目录是否存在，集群模式 `paired_models` 仅凭路由配置就标记 INSTALLED。权重文件缺失或被移走时卡片仍显示绿色“已安装”，到预检才失败。另外 PPO 的 26 份权重折叠在两层 `<details>` 内、Octo 在一层内，卡片上看不到“待原生验收”，改动前每张卡片都直接显示该状态。 | `7dbfc86a..0748f799` |
+| R-316 | 次要 | 代码核对 | `apps/web/src/features/models/NativeModelBindings.tsx:155`、`:221`；`local_platform/evaluation/lifecycle.py:273` `model_options` | 集群模式读取镜像策略目录返回 503 时，`model_options` 返回 200 和 `{"items": [], "error": ...}`。基准固定模型只读 `models.items`，`Options` 类型没有 `error` 字段，于是显示“0 个固定检查点，0 项登记”和“此基准尚无登记的固定模型组合”，既不提示错误也不提示重试；`NativeEvaluationsPanel` 已显示该错误。问题在本轮改动前已存在，本轮重写该组件时未处理。 | `7dbfc86a..0748f799` |
 
 ## 原生评测实时进度与运行历史
 
