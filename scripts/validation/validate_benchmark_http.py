@@ -29,15 +29,19 @@ def main():
                          method=method, timeout=60) as response:
             return json.load(response)
 
-    report = {'scope': 'HTTP native execution, frozen provenance and actual JPEG previews; not policy evaluation',
-              'service': request('/health'), 'runs': [], 'unavailable': [], 'completed': False}
+    requested = set(args.benchmark or ())
     catalog = request('/benchmarks?refresh=true')['items']
+    report = {'scope': 'HTTP native execution, frozen provenance and actual JPEG previews; not policy evaluation',
+              'service': request('/health'), 'requested_benchmarks': sorted(requested),
+              'missing_benchmarks': sorted(requested - {b['id'] for b in catalog}),
+              'runs': [], 'unavailable': [], 'completed': False, 'passed': False}
     for benchmark in catalog:
-        if args.benchmark and benchmark['id'] not in args.benchmark:
+        if requested and benchmark['id'] not in requested:
             continue
         ready = [task for task in benchmark['tasks'] if task['available']]
         if not ready:
-            report['unavailable'].append({'id': benchmark['id'], 'reason': benchmark['backends'][0]['reason']})
+            reasons = [backend['reason'] for backend in benchmark['backends'] if backend.get('reason')]
+            report['unavailable'].append({'id': benchmark['id'], 'reason': ' / '.join(reasons) or 'No available task'})
             continue
         preferred = {'robocasa': 'DrinkwareConsolidation', 'maniskill': 'PickCube-v1',
                      'robotwin': 'stack_blocks_two', 'libero': 'libero_spatial'}
@@ -73,9 +77,15 @@ def main():
             entry['error'] = 'HTTP acceptance timeout; run cancelled'
         (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
         print(benchmark['id'], run['id'], run['status'], flush=True)
-    report['completed'] = True
+    runs = report['runs']
+    finished = {run['request']['benchmark_id'] for run in runs if run['status'] in {'succeeded', 'failed', 'cancelled'}}
+    report['completed'] = bool(runs) and requested <= finished and all(
+        run['request']['benchmark_id'] in finished for run in runs)
+    report['passed'] = report['completed'] and all(run['status'] == 'succeeded' for run in runs)
+    if not runs:
+        report['error'] = 'No native benchmark ran'
     (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
-    return int(any(run['status'] != 'succeeded' for run in report['runs']))
+    return int(not report['passed'])
 
 
 if __name__ == '__main__':
