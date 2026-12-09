@@ -153,16 +153,11 @@ def archive_id(path):
 
 
 def attested_fingerprint(path, expected):
-    """Reuse the reviewed SHA only while every observed file identity field matches.
-
-    Normal users cannot restore ctime after rewriting bytes, even when they put
-    size and mtime back. We never refresh an expected fingerprint automatically.
-    Host writer checks and no-follow mutation checks remain mandatory.
-    """
-    current = path.lstat()
-    if not stat.S_ISREG(current.st_mode) or any(getattr(current, k) != expected[k] for k in FIELDS):
+    """Check current bytes and file identity against the reviewed inventory."""
+    current = fingerprint(path)
+    if current != expected:
         raise ValueError(f"File changed after full SHA verification: {path}")
-    return dict(expected)
+    return current
 
 
 def inventory(root, *, attested=None):

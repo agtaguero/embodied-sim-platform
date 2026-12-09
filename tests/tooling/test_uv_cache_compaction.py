@@ -229,19 +229,34 @@ def test_known_cache_reference_cannot_be_overridden_by_exemption(cache, monkeypa
         tool.execute(plan, plan_digest(plan), root / "execution.jsonl", exemptions={"entries": [{"identity": {"pid": 2934}}]})
 
 
-def test_preserving_size_and_mtime_cannot_hide_rewritten_contents(cache):
+@pytest.mark.parametrize("phase", ["execute", "cleanup"])
+def test_preserving_size_and_mtime_cannot_hide_rewritten_contents(cache, phase, monkeypatch):
     root, source, retained = cache
+    # On the workstation, consecutive writes can have the same ctime tick.
+    # Omit its distinguishing information here even on finer-grained filesystems.
+    monkeypatch.setattr(tool, "FIELDS", tuple(k for k in tool.FIELDS if k != "st_ctime_ns"))
     plan = tool.make_plan(root)
+    execution = root / "execution.jsonl"
+    if phase == "cleanup":
+        tool.execute(plan, plan_digest(plan), execution)
     path = retained / "module/file.py"
     before = path.stat()
     original = path.read_bytes()
     path.write_bytes(b"x" * len(original))
     os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert path.stat().st_size == before.st_size and path.stat().st_mtime_ns == before.st_mtime_ns
-    assert path.stat().st_ctime_ns != before.st_ctime_ns
+    entries = plan["pairs"][0]["retained_inventory"]
+    expected = next(e["fingerprint"] for e in entries if e["path"] == "module/file.py")
+    assert all(expected[k] == getattr(path.stat(), k) for k in tool.FIELDS)
     with pytest.raises(ValueError, match="changed after full SHA"):
-        tool.execute(plan, plan_digest(plan), root / "execution.jsonl")
-    assert not source.is_symlink()
+        if phase == "execute":
+            tool.execute(plan, plan_digest(plan), execution)
+        else:
+            tool.cleanup(plan, plan_digest(plan), execution, root / "cleanup.jsonl")
+    if phase == "execute":
+        assert not source.is_symlink()
+    else:
+        assert list(source.parent.glob("*.codex-backup-*"))
 
 
 def test_replaced_inode_is_rejected_even_with_identical_bytes_and_mtime(cache):
