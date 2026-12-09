@@ -5,7 +5,7 @@ import os
 import threading
 import uuid
 from pathlib import Path
-from fastapi import HTTPException, Response
+from fastapi import HTTPException, Request, Response
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS
 from local_platform.version import VERSION
 from local_platform.runs.codec import encode
@@ -51,7 +51,8 @@ def mount_platform_api(app, manager, generation):
 
 
     @app.put("/api/settings")
-    def update_settings(settings: SettingsUpdate):
+    @app.patch("/api/settings")
+    def update_settings(settings: SettingsUpdate, request: Request):
         if getattr(manager.compute_lock, "public_admission", False) is True:
             raise HTTPException(409, "集群运行环境由部署方的镜像与 profile 配置")
         generation_runtimes = {"generation-maniskill", "generation-mujoco", "generation-isaacsim"}
@@ -72,13 +73,25 @@ def mount_platform_api(app, manager, generation):
         path = manager.directory / "settings.json"
         with settings_lock:
             existing = manager.config()
-            # Only runtimes are client-writable; retain other server-owned settings.
-            updated = {**existing, **settings.model_dump()}
-            # Older clients only edit benchmark runtimes; preserve generation paths
-            # they cannot display. Sending an explicit empty setting restores defaults.
-            for name, setting in existing.get("runtimes", {}).items():
-                if name in generation_runtimes and name not in updated["runtimes"]:
-                    updated["runtimes"][name] = setting
+            previous = existing.get("runtimes", {})
+            if request.method == "PATCH":
+                runtimes = previous.copy()
+                for name, setting in settings.runtimes.items():
+                    fields = runtimes.get(name, {}).copy()
+                    for key, value in setting.model_dump(exclude_unset=True).items():
+                        if value:
+                            fields[key] = value
+                        else:
+                            fields.pop(key, None)
+                    if fields:
+                        runtimes[name] = fields
+                    else:
+                        runtimes.pop(name, None)
+            else:
+                # Older PUT clients replace benchmark settings and may omit generation runtimes.
+                runtimes = {name: value for name, value in previous.items() if name in generation_runtimes}
+                runtimes.update(settings.model_dump()["runtimes"])
+            updated = {**existing, "runtimes": runtimes}
             temp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
             try:
                 temp.write_text(encode(updated), encoding="utf-8")

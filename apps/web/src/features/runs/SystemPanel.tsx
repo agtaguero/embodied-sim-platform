@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Box,
   Check,
@@ -39,32 +39,20 @@ export function SystemPanel({
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [dirty, setDirty] = useState(false)
-  const detectedRef = useRef<Record<string, { python: string; source_path: string }>>({})
-  detectedRef.current = Object.fromEntries(
-    [
-      ...new Set([
-        ...benchmarks.flatMap((b) =>
-          b.backends.map((backend) => backend.runtime_id).filter((id): id is string => !!id),
-        ),
-        ...Object.keys(generationRuntimeNames),
-      ]),
-    ].map((id) => {
-      const detected = system.runtimes?.find((runtime) => runtime.id === id)
-      return [id, { python: detected?.python || '', source_path: detected?.source_path || '' }]
-    }),
-  )
+  const [changes, setChanges] = useState<Settings['runtimes']>({})
+  const dirty = Object.keys(changes).length > 0
+  const runtimeIds = [
+    ...new Set([
+      ...benchmarks.flatMap((b) => b.backends.map((backend) => backend.runtime_id).filter((id): id is string => !!id)),
+      ...Object.keys(generationRuntimeNames),
+    ]),
+  ]
   const load = useCallback(async () => {
     try {
       const configured = await api<Settings>('/settings')
-      setSettings({
-        runtimes: {
-          ...detectedRef.current,
-          ...Object.fromEntries(Object.entries(configured.runtimes).filter(([id]) => id in detectedRef.current)),
-        },
-      })
+      setSettings(configured)
       setError('')
-      setDirty(false)
+      setChanges({})
     } catch (e) {
       setError(e instanceof Error ? e.message : '配置读取失败')
     }
@@ -72,23 +60,25 @@ export function SystemPanel({
   useEffect(() => {
     void load()
   }, [load])
-  const update = (id: string, key: string, value: string) => {
-    setSettings((current) =>
-      current
-        ? { ...current, runtimes: { ...current.runtimes, [id]: { ...current.runtimes[id], [key]: value } } }
-        : current,
-    )
-    setDirty(true)
+  const update = (id: string, key: 'python' | 'source_path', value: string) => {
+    setChanges((current) => {
+      const fields = { ...current[id], [key]: value }
+      if (value === (settings?.runtimes[id]?.[key] || '')) delete fields[key]
+      const next = { ...current, [id]: fields }
+      if (!Object.keys(fields).length) delete next[id]
+      return next
+    })
   }
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!settings || saving) return
+    if (!settings || saving || !dirty) return
     setSaving(true)
     try {
-      await api('/settings', { method: 'PUT', body: JSON.stringify(settings) })
+      const saved = await api<Settings>('/settings', { method: 'PATCH', body: JSON.stringify({ runtimes: changes }) })
+      setSettings(saved)
+      setChanges({})
       await api('/system?refresh=true')
       await refresh()
-      await load()
       showNotice('运行时配置已保存，环境能力已重新检测')
     } catch (e) {
       showNotice(e instanceof Error ? e.message : '保存配置失败', true)
@@ -96,7 +86,6 @@ export function SystemPanel({
       setSaving(false)
     }
   }
-  const entries = Object.entries(settings?.runtimes || {})
   return (
     <div className="system-grid">
       <section className="section-panel hardware-panel">
@@ -203,13 +192,15 @@ export function SystemPanel({
         ) : (
           <form onSubmit={(e) => void save(e)}>
             <div className="runtime-configs">
-              {entries.map(([id, config]) => {
+              {runtimeIds.map((id) => {
+                const config = { ...settings.runtimes[id], ...changes[id] }
+                const detected = system.runtimes?.find((runtime) => runtime.id === id)
                 const matching = benchmarks
                   .flatMap((b) => b.backends.map((backend) => ({ benchmark: b, backend })))
                   .filter((x) => x.backend.runtime_id === id || x.benchmark.id === id)
                 const available = matching.some((x) => x.backend.available)
                 return (
-                  <fieldset className="runtime-config" key={id}>
+                  <fieldset className="runtime-config" key={id} disabled={saving}>
                     <legend>
                       <span className="runtime-name">
                         <Box size={16} />
@@ -232,9 +223,7 @@ export function SystemPanel({
                         className="path-input"
                         value={String(config.python || '')}
                         onChange={(e) => update(id, 'python', e.target.value)}
-                        placeholder={
-                          id in generationRuntimeNames ? '留空使用默认生成环境' : '/path/to/environment/bin/python'
-                        }
+                        placeholder={detected?.python || '留空使用默认解释器'}
                         autoComplete="off"
                         spellCheck={false}
                       />
@@ -246,7 +235,7 @@ export function SystemPanel({
                           className="path-input"
                           value={String(config.source_path || '')}
                           onChange={(e) => update(id, 'source_path', e.target.value)}
-                          placeholder="/path/to/benchmark（如需要）"
+                          placeholder={detected?.source_path || '留空使用默认源码位置'}
                           autoComplete="off"
                           spellCheck={false}
                         />
@@ -264,9 +253,9 @@ export function SystemPanel({
                   </fieldset>
                 )
               })}
-              {!entries.length && <Empty icon={Settings2} title="暂无运行时配置" text="请检查后端配置" />}
+              {!runtimeIds.length && <Empty icon={Settings2} title="暂无运行时配置" text="请检查后端配置" />}
             </div>
-            {entries.length > 0 && (
+            {runtimeIds.length > 0 && (
               <div className="settings-actions">
                 <span>
                   {dirty ? (

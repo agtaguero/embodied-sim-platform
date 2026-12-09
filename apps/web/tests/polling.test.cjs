@@ -196,6 +196,34 @@ const ready = (items = []) => ({items, coverage: [], catalog_status: {state: 're
 const loading = () => ({...ready(), catalog_status: {state: 'loading', checked_at: null, error: null, refreshing: true}})
 const generation = () => harness('GenerationCenter.tsx', {view: 'generations', refreshToken: 0, showNotice() {}})
 
+test('runtime form keeps detected paths as hints and patches only edited overrides', async () => {
+  const ids = ['libero', 'maniskill']
+  const h = harness('SystemPanel.tsx', {
+    benchmarks: ids.map(id => ({id, name:id, backends:[{runtime_id:id}]})),
+    system: {runtimes:ids.map(id => ({id, python:'/' + id + '/python', source_path:'/' + id + '/source'}))},
+    async refresh() {}, showNotice() {},
+  }, undefined, 'SystemPanel')
+  find(h, '/settings')[0].resolve({runtimes:{}})
+  await h.flush()
+  const input = placeholder => nodes(h.tree).find(n => n?.type === 'input' && n.props.placeholder === placeholder)
+  assert.equal(input('/maniskill/source').props.value, '')
+  const python = () => input('/libero/python')
+  python().props.onChange({target:{value:'/local/python3'}})
+  const form = nodes(h.tree).find(n => n?.type === 'form')
+  form.props.onSubmit({preventDefault(){}})
+  const patch = find(h, '/settings')[1]
+  assert.equal(patch.init.method, 'PATCH')
+  assert.deepEqual(JSON.parse(patch.init.body), {runtimes:{libero:{python:'/local/python3'}}})
+  patch.resolve({runtimes:{libero:{python:'/local/python3'}}})
+  await h.flush()
+  find(h, '/system?refresh=true')[0].resolve({})
+  await h.flush()
+  python().props.onChange({target:{value:''}})
+  nodes(h.tree).find(n => n?.type === 'form').props.onSubmit({preventDefault(){}})
+  assert.deepEqual(JSON.parse(find(h, '/settings')[2].init.body), {runtimes:{libero:{python:''}}})
+  h.unmount()
+})
+
 test('recipe page reads only its catalog before a source recipe is selected', async () => {
   const h = generation()
   assert.deepEqual(h.requests.map(r => r.url), [catalogUrl])

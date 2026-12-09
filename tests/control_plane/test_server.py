@@ -159,6 +159,33 @@ def test_concurrent_settings_saves_keep_a_valid_file(client):
     assert not list(directory.glob("settings*.tmp"))
 
 
+def test_runtime_patch_only_updates_explicit_fields(client, tmp_path):
+    path = client.app.state.manager.directory / "settings.json"
+    previous = {"runtimes": {"maniskill": {"source_path": "/old/missing/source"},
+                             "libero": {"source_path": str(tmp_path)}}, "resource_policy": {"cpu": 3}}
+    path.write_text(json.dumps(previous))
+    change = {"runtimes": {"libero": {"python": sys.executable}}}
+    saved = client.patch("/api/settings", json=change)
+    assert saved.status_code == 200
+    expected = json.loads(json.dumps(previous))
+    expected["runtimes"]["libero"]["python"] = sys.executable
+    assert saved.json() == expected
+    assert client.patch("/api/settings", json={"runtimes": {"libero": {"source_path": "/absent/source"}}}).status_code == 422
+    assert client.get("/api/settings").json() == expected
+    assert client.patch("/api/settings", json={"runtimes": {"libero": {"python": ""}}}).json() == previous
+    cleared = client.patch("/api/settings", json={"runtimes": {"libero": {"source_path": ""}}})
+    assert cleared.json()["runtimes"] == {"maniskill": previous["runtimes"]["maniskill"]}
+
+
+def test_concurrent_runtime_patches_merge_distinct_fields(client, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    fields = [{"python": sys.executable}, {"source_path": str(tmp_path)}]
+    with ThreadPoolExecutor(2) as pool:
+        replies = pool.map(lambda field: client.patch("/api/settings", json={"runtimes": {"libero": field}}), fields)
+        assert all(response.status_code == 200 for response in replies)
+    assert client.get("/api/settings").json()["runtimes"]["libero"] == {**fields[0], **fields[1]}
+
+
 def test_settings_preserve_server_owned_sections_without_accepting_client_extras(client):
     manager = client.app.state.manager
     path = manager.directory / "settings.json"
