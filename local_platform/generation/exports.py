@@ -310,9 +310,13 @@ def write_hdf5(directory, destination, request):
                 for key in request["observation_keys"]:
                     episode.create_dataset("obs/" + key.removeprefix("obs__"), data=arrays[key][:-1], compression="gzip")
                     episode.create_dataset("next_obs/" + key.removeprefix("obs__"), data=arrays[key][1:], compression="gzip")
-                episode.create_dataset("dones", data=np.logical_or(arrays["terminated"], arrays["truncated"]))
+                dones = np.zeros(metadata["T"], dtype=bool)
+                dones[-1] = arrays["terminated"][-1] or arrays["truncated"][-1]
+                episode.create_dataset("dones", data=dones)
                 for key in ("rewards", "terminated", "truncated", "sim_time_ns"):
                     episode.create_dataset(key, data=arrays[key])
+                if "success" in arrays:
+                    episode.create_dataset("success", data=arrays["success"])
                 # Keep privileged state and original controls separate from policy input.
                 for key, value in arrays.items():
                     if key.startswith(("command__", "state__")):

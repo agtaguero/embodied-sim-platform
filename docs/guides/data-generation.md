@@ -52,6 +52,9 @@ JSON 记录 profile、provenance、quality、源家族、划分及数组摘要�
 | `sim_time_ns` | T+1 | 从 0 开始的 int64 仿真时间；RoboTwin 官方动作边界允许同一时刻两次采样，其他配方严格递增 |
 
 profile 明确关节顺序、单位、参考系、四元数顺序、相机及频率，不能按数组长度猜测控制语义。
+早期 ManiSkill 完整求解轨迹另存 T 个布尔 `success`。该 profile 的 `terminated` 和 `truncated`
+记录每一步的原生信号，求解器可能继续执行。原样 HDF5 和 LeRobot 的 `native.*` 保留这些值。
+`iter_transitions` 的终止与截断、robomimic 的 `dones` 仅在末转换反映回合结束。
 RoboTwin 官方阶段二以当前采样帧为状态、下一采样帧为动作；机械臂关节字段来自驱动目标。历史密集驱动轨迹按其冻结 profile 读取。
 每个新 RoboTwin 回合的 NPZ 用一维 uint8 数组 `episode__robotwin_joint_path` 保存原生双臂路径文件；
 该字段按回合存储，随原始数据和 LeRobot 溯源副本导出。

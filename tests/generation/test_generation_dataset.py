@@ -20,8 +20,8 @@ def episode():
     return arrays, metadata
 
 
-def dataset(tmp_path):
-    arrays, metadata = episode()
+def dataset(tmp_path, source=None):
+    arrays, metadata = episode() if source is None else source
     relative = write_episode(tmp_path / "raw", "candidate-000000", arrays, metadata)
     manifest = publish_dataset(tmp_path / "raw", tmp_path / "datasets",
         {"id": "dataset-test", "generation_id": "gen-test", "created_at": "2026", "status": "READY", "task_id": "unit-task", "target_episodes": 1}, [relative])
@@ -38,6 +38,48 @@ def test_training_roundtrip_preserves_commands_observations_and_terminal(tmp_pat
     np.testing.assert_array_equal(transitions[0]["next_observation"]["obs__qpos"], [0, 0])
     with pytest.raises(ValueError, match="obs__"):
         list(iter_transitions(directory, observation_keys=["state__object"]))
+    assert "success" not in transitions[0]
+
+
+def test_maniskill_transition_success_survives_read_and_training_exports(tmp_path):
+    import h5py
+    from local_platform.generation.exports import write_hdf5
+    from local_platform.generation.lerobot_export import feature_mapping, frame_values
+
+    arrays, metadata = episode()
+    metadata["profile"].update(benchmark_id="maniskill", robot_id="panda", control_mode="joint_position",
+                               end_condition="complete official solver trajectory with final native success")
+    arrays["success"] = np.array([True, False])
+    arrays["terminated"] = np.array([True, False])
+    arrays["truncated"] = np.array([True, True])
+    directory = dataset(tmp_path, (arrays, metadata))
+    assert [(row["success"], row["terminated"], row["truncated"]) for row in iter_transitions(directory)] == [
+        (True, False, False), (False, False, True)]
+    for request in ({"format": "native_hdf5"},
+                    {"format": "robomimic_hdf5", "observation_keys": ["obs__qpos"],
+                     "action_key": "command__joint_position", "action_low": [-1, -1], "action_high": [1, 1]}):
+        path = write_hdf5(directory, tmp_path / (request["format"] + ".h5"), request)
+        with h5py.File(path) as exported:
+            flags = exported["data/demo_0/success"]
+            assert flags.dtype == np.dtype(bool)
+            np.testing.assert_array_equal(flags[:], arrays["success"])
+            np.testing.assert_array_equal(exported["data/demo_0/terminated"][:], arrays["terminated"])
+            if request["format"] == "robomimic_hdf5":
+                np.testing.assert_array_equal(exported["data/demo_0/dones"][:], [False, True])
+    features, mapping = feature_mapping(arrays)
+    assert mapping["native.success"] == {"key": "success", "offset": 0, "source_dtype": "bool"}
+    assert [frame_values(arrays, i, features, mapping)["native.success"].item() for i in range(2)] == [1, 0]
+
+
+@pytest.mark.parametrize("flags", [np.array([1, 0], np.uint8), np.ones((2, 1), bool), np.ones(3, bool)])
+def test_maniskill_success_requires_boolean_transitions(flags):
+    arrays, metadata = episode()
+    arrays["success"] = flags
+    with pytest.raises(ValueError, match="Unknown episode array"):
+        validate_arrays(arrays, profile=metadata["profile"])
+    metadata["profile"].update(benchmark_id="maniskill", end_condition="complete official solver trajectory with final native success")
+    with pytest.raises(ValueError, match="success"):
+        validate_arrays(arrays, profile=metadata["profile"])
 
 
 @pytest.mark.parametrize("field,value,reason", [

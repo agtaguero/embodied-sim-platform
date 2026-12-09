@@ -112,9 +112,14 @@ def validate_arrays(arrays, max_bytes=MAX_BYTES, *, profile=None):
     steps, total = len(rewards), 0
     result = {}
     official_capture = isinstance(profile, dict) and profile.get("timing_mode") == "robotwin_official_capture"
+    # The original solver captured Gym flags throughout the complete trajectory.
+    solver_signals = (isinstance(profile, dict) and profile.get("benchmark_id") == "maniskill"
+                      and profile.get("end_condition") == "complete official solver trajectory with final native success"
+                      and "success" in arrays)
+    allowed = required | {"success"} if solver_signals else required
     for key, raw in arrays.items():
         plan = official_capture and key == ROBOTWIN_PLAN
-        if not isinstance(key, str) or not _NAME.fullmatch(key) or (not plan and key not in required and not key.startswith(("obs__", "state__", "command__"))):
+        if not isinstance(key, str) or not _NAME.fullmatch(key) or (not plan and key not in allowed and not key.startswith(("obs__", "state__", "command__"))):
             raise ValueError("Unknown episode array name")
         value = np.asarray(raw)
         if value.dtype.hasobject or value.dtype.kind not in "buif" or not 1 <= value.ndim <= 6 or any(n <= 0 for n in value.shape):
@@ -126,13 +131,15 @@ def validate_arrays(arrays, max_bytes=MAX_BYTES, *, profile=None):
             raise ValueError("RoboTwin joint path must contain the original file bytes")
         if not plan and len(value) != expected:
             raise ValueError("Episode violates T+1/T alignment: " + key)
+        if key == "success" and (value.shape != (steps,) or value.dtype != np.dtype(bool)):
+            raise ValueError("ManiSkill success must be one boolean per transition")
         total += value.nbytes
         if total > max_bytes:
             raise ValueError("Episode uncompressed byte budget exceeded")
         result[key] = np.ascontiguousarray(value)
     for key in ("terminated", "truncated"):
         value = result[key]
-        if value.shape != (steps,) or value.dtype != np.dtype(bool) or value[:-1].any():
+        if value.shape != (steps,) or value.dtype != np.dtype(bool) or (not solver_signals and value[:-1].any()):
             raise ValueError("Terminal flags must be boolean and only mark the final transition")
     times = result["sim_time_ns"]
     # Official RoboTwin can capture the two sides of a primitive boundary at the same instant.
@@ -250,12 +257,14 @@ def iter_transitions(directory, *, observation_keys=None):
             raise ValueError("Training observations require an explicit obs__ field")
         commands = [k for k in arrays if k.startswith("command__")]
         for step in range(metadata["T"]):
+            final = step == metadata["T"] - 1
             yield {"episode_id": metadata["candidate_id"], "step": step,
                    "observation": {k: arrays[k][step] for k in keys},
                    "next_observation": {k: arrays[k][step + 1] for k in keys},
                    "command": {k: arrays[k][step] for k in commands},
-                   "reward": float(arrays["rewards"][step]), "terminated": bool(arrays["terminated"][step]),
-                   "truncated": bool(arrays["truncated"][step]), "metadata": metadata}
+                   "reward": float(arrays["rewards"][step]), "terminated": final and bool(arrays["terminated"][step]),
+                   "truncated": final and bool(arrays["truncated"][step]), "metadata": metadata,
+                   **({"success": bool(arrays["success"][step])} if "success" in arrays else {})}
 
 
 def source_fingerprint(metadata, arrays):
