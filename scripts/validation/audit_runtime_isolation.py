@@ -14,6 +14,10 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from local_platform.instance_paths import instance_directory
 
 SYSTEM_ROOTS = (Path('/usr'), Path('/lib'), Path('/lib64'), Path('/bin'), Path('/sbin'))
 SCOPES = ('.venv', '.runtimes', '.models', '.cache', 'apps/web/node_modules')
@@ -37,7 +41,7 @@ def permitted(path, root):
     return inside(path, root) or any(inside(path, system) for system in SYSTEM_ROOTS)
 
 
-def audit(root, *, probe=True):
+def audit(root, *, probe=True, data_dir=None):
     root = Path(root).resolve(strict=True)
     if not (root / '.sim-platform-root').is_file():
         raise ValueError('Missing project root marker')
@@ -92,8 +96,9 @@ def audit(root, *, probe=True):
             for child in parent.iterdir():
                 if (child / 'bin/python').is_file():
                     interpreters.add(child / 'bin/python')
-    settings = root / '.local-data/settings.json'
-    if settings.exists():
+    settings = instance_directory(root, data_dir) / 'settings.json'
+    settings_present = settings.exists()
+    if settings_present:
         def visit(value, location=''):
             if isinstance(value, dict):
                 for key, item in value.items():
@@ -128,6 +133,7 @@ def audit(root, *, probe=True):
                 violations.append(dict(kind='python_probe_failed', path=str(executable), error=str(exc)))
             probes.append(entry)
     return dict(schema_version='runtime-isolation-audit.v1', root=str(root),
+                settings_path=str(settings), settings_present=settings_present,
                 counts=dict(counts), python_probes=probes, violations=violations,
                 upstream_training_examples=exceptions, passed=not violations,
                 uninstalled_package_overlay_links=package_links,
@@ -137,14 +143,16 @@ def audit(root, *, probe=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument('--data-dir', type=Path, help='Instance directory (defaults to SIM_PLATFORM_DATA or .local-data/platform)')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--no-probe', action='store_true')
     args = parser.parse_args()
-    result = audit(args.root, probe=not args.no_probe)
+    result = audit(args.root, probe=not args.no_probe, data_dir=args.data_dir)
     raw = json.dumps(result, indent=2, ensure_ascii=False) + '\n'
     if args.output:
         args.output.write_text(raw)
-    print(json.dumps({key: result[key] for key in ('passed', 'counts', 'violations', 'upstream_training_examples')}, indent=2))
+    print(json.dumps({key: result[key] for key in ('passed', 'settings_path', 'settings_present', 'counts',
+                                                   'violations', 'upstream_training_examples')}, indent=2))
     return int(not result['passed'])
 
 

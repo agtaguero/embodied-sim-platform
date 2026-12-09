@@ -35,15 +35,31 @@ def test_local_links_and_system_python_are_allowed(tmp_path):
     assert audit_module.audit(root, probe=False)['passed']
 
 
-def test_current_settings_are_checked_but_historical_report_is_not(tmp_path):
+def test_current_settings_are_checked_but_historical_report_is_not(tmp_path, monkeypatch):
+    monkeypatch.delenv('SIM_PLATFORM_DATA', raising=False)
     root = project(tmp_path)
-    data = root / '.local-data'
-    data.mkdir()
-    (data / 'old-report.json').write_text('{"python":"/home/old/python"}')
-    assert audit_module.audit(root, probe=False)['passed']
+    data = root / '.local-data/platform'
+    data.mkdir(parents=True)
+    (data.parent / 'settings.json').write_text('{"python":"/home/old/python"}')
+    empty = audit_module.audit(root, probe=False)
+    assert empty['passed'] and not empty['settings_present']
     (data / 'settings.json').write_text('{"runtimes":{"x":{"python":"/home/old/python"}}}')
     result = audit_module.audit(root, probe=False)
-    assert result['violations'][0]['kind'] == 'external_setting'
+    assert result['settings_present'] and result['settings_path'] == str(data / 'settings.json')
+    assert not result['passed']
+    assert result['violations'] == [dict(kind='external_setting', path='/runtimes/x/python', target='/home/old/python')]
+
+
+def test_audit_selects_environment_instance_and_explicit_override(tmp_path, monkeypatch):
+    root = project(tmp_path)
+    instance = tmp_path / 'instance'
+    instance.mkdir()
+    (instance / 'settings.json').write_text('{"runtimes":{"libero":{"python":"/outside/python"}}}')
+    monkeypatch.setenv('SIM_PLATFORM_DATA', str(instance))
+    selected = audit_module.audit(root, probe=False)
+    assert not selected['passed'] and selected['settings_path'] == str(instance / 'settings.json')
+    override = audit_module.audit(root, probe=False, data_dir=root)
+    assert override['passed'] and override['settings_path'] == str(root / 'settings.json')
 
 
 def test_editable_finder_outside_project_is_rejected(tmp_path):

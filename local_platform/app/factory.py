@@ -5,6 +5,7 @@ from contextlib import ExitStack, contextmanager
 import os
 from pathlib import Path
 from fastapi import FastAPI
+from local_platform.instance_paths import instance_directory
 from local_platform.persistence.freeze import claim_application_root
 from local_platform.persistence.postgres import application_connections
 from local_platform.version import VERSION
@@ -20,7 +21,7 @@ from .model_api import mount_model_api
 
 
 def create_app(data_dir: Path | None = None) -> FastAPI:
-    directory = Path(os.path.abspath(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data" / "platform")))))
+    directory = instance_directory(ROOT, data_dir)
     with ExitStack() as resources:
         resources.enter_context(claim_application_root(directory))
         with application_connections(resources):
