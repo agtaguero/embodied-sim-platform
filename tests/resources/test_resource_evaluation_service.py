@@ -9,13 +9,23 @@ import sys
 from fastapi import HTTPException
 import pytest
 
-from local_platform.native.serde import digest
+from local_platform.native.serde import atomic_json, digest
 from local_platform.resource_evaluation.api import mount_resource_evaluation_api
 from local_platform.resource_evaluation.bindings import implementation_identity
 from local_platform.resource_evaluation.service import ResourceEvaluationService
 from local_platform.resources.service import reference
 from local_platform.runs.manager import Manager
 from tests.resources.test_composed_tasks_api import application, make_scene, make_task, sample
+
+
+def register_fixture_checkpoint(models, record):
+    manifest = {k: v for k, v in record.items() if k != "status"}
+    manifest.update(runtime={"python": sys.executable}, weights_sha256="b"*64,
+                    installation_sha256=digest({"files": []}))
+    folder = models.directory / "models" / record["id"]
+    folder.mkdir(parents=True)
+    atomic_json(folder / "manifest.json", manifest)
+    return models._save("models", {**manifest, "status": "READY", "manifest_sha256": digest(manifest)})
 
 
 @pytest.fixture
@@ -39,10 +49,11 @@ def setup(tmp_path, monkeypatch):
             "resource_inputs_root": str(service.bindings.leases.directory), "composed_runtime_identity": identity["source_runtime_identity"],
             "evaluation_runtime_identity": identity, "code_sha256": implementation_identity()}
         monkeypatch.setattr(service.bindings, "runtime", lambda **_: deepcopy(execution))
-        model = {"id": "registered", "name": "Fabricated lifecycle fixture", "algorithm": "pi05-libero",
-            "model_kind": "vision_language_action", "status": "READY", "manifest_sha256": "a"*64, "weights_sha256": "b"*64}
-        manager.models._save("models", model)
-        fixed = {"model_id": model["id"], "model_manifest_sha256": "a"*64, "weights_sha256": "b"*64,
+        monkeypatch.setattr("local_platform.vla.control.runtime_identity", lambda _: {"python": sys.executable})
+        monkeypatch.setattr("local_platform.vla.artifacts.validate_installation", lambda *_, **__: ({"files": []}, "b"*64))
+        model = register_fixture_checkpoint(manager.models, {"id": "registered", "name": "Fabricated lifecycle fixture",
+            "algorithm": "pi05-libero", "model_kind": "vision_language_action"})
+        fixed = {"model_id": model["id"], "model_manifest_sha256": model["manifest_sha256"], "weights_sha256": "b"*64,
             "runtime": {"python": sys.executable}, "protocol": {}, "protocol_sha256": "c"*64}
         monkeypatch.setattr(manager.models, "evaluation_binding", lambda *_: deepcopy(fixed))
         request = {"model_id": "registered", "instances": [reference(saved["instance"])], "max_steps": 10,

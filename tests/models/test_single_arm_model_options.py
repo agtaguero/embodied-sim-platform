@@ -1,7 +1,7 @@
 """Persisted discovery fixtures test routing, never model qualification."""
 
 import pytest
-
+from tests.resources.test_resource_evaluation_service import register_fixture_checkpoint
 
 
 BILATERAL_PROFILE = "robotwin-aloha-agilex-joint.v1"
@@ -28,7 +28,10 @@ def model_records(request):
 
 def save_models(manager, records):
     for record in records:
-        manager.models._save("models", record)
+        if record["id"] in {"single-arm", "legacy-single-arm"}:
+            register_fixture_checkpoint(manager.models, record)
+        else:
+            manager.models._save("models", record)
 
 
 def assert_model_options(items, records, *, external_supported):
@@ -50,6 +53,8 @@ def assert_model_options(items, records, *, external_supported):
 def test_resource_options_exclude_bilateral_profile(resource_evaluation_service_setup, model_records):
     _, manager, client, _, _, _, _ = resource_evaluation_service_setup
     save_models(manager, model_records)
+    manager.models._save("models", {**model_records[0], "id": "missing-qualification"})
     response = client.get("/api/resource-evaluation/options")
     assert response.status_code == 200, response.text
     assert_model_options(response.json()["models"], model_records, external_supported=False)
+    assert "missing-qualification" not in {row["id"] for row in response.json()["models"]}
