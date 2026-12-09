@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { PretrainedModel } from '../../shared/api'
 import { api } from '../../shared/api'
 
 export const MODEL_ALGORITHMS = [
@@ -9,6 +10,10 @@ export const MODEL_ALGORITHMS = [
 export type ModelAlgorithm = (typeof MODEL_ALGORITHMS)[number]['id']
 export const isSupportedAlgorithm = (value: string | undefined): value is ModelAlgorithm =>
   MODEL_ALGORITHMS.some((item) => item.id === value)
+export const canValidateInstallation = (item: PretrainedModel) =>
+  ['INSTALLED', 'STAGED'].includes(item.installation_status ?? '') &&
+  ['INSTALLED', 'STAGED', 'REJECTED', 'BLOCKED', 'READY'].includes(item.status)
+
 export const ROBOTWIN_EXECUTION_PROFILE = 'robotwin-aloha-agilex-joint.v1'
 export const ROBOCASA_EXECUTION_PROFILE = 'robocasa-pandaomron-pi05.v1'
 export type ModelExecutionProfile = { algorithm?: string; execution_profile?: string; io_profile_id?: string }
@@ -106,7 +111,7 @@ export const checkActive = (value: ModelCheck) => ['QUEUED', 'RUNNING'].includes
 export const requestError = (error: unknown) => (error instanceof Error ? error.message : '请求失败，请重试')
 
 /** Bound requests in time and preserve explicit aborts when a version is left. */
-export async function registryRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function registryRequest<T>(path: string, init: NonNullable<Parameters<typeof api>[1]> = {}): Promise<T> {
   const controller = new AbortController()
   const abort = () => controller.abort()
   if (init.signal?.aborted) controller.abort()

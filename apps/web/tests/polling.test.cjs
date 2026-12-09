@@ -17,7 +17,7 @@ const SHALLOW = new Set([
   'AccessGate', 'BenchmarkContext', 'CaptureCenter', 'DataAssetCenter', 'DataImportPanel',
   'DatasetDetail', 'DatasetOperations', 'ExecutionCapacityPanel', 'ExternalModelRegistry', 'GenerationBatchWorkbench',
   'GenerationCapabilitiesPanel', 'GenerationCenter', 'GenerationTasksPanel', 'ModelCenter',
-  'ModelVersionCatalog', 'NativeEvaluationsPanel', 'NativeModelBindings',
+  'ModelVersionCatalog', 'NativeCheckpointPanel', 'NativeEvaluationsPanel', 'NativeModelBindings',
   'NativeValidationWorkbench', 'OfficialAcquisitionPanel', 'Pagination', 'PretrainedInstallPanel',
   'ProtocolComparisonPanel', 'ProtocolPlanEditor', 'ProtocolPlansPanel', 'PublishedDatasetLinker',
   'ResourceCenter', 'RolloutStatus', 'RoboCasaObservations', 'RunMedia', 'RuntimeInspectionNotice',

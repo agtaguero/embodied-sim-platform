@@ -42,6 +42,11 @@ export default function ModelVersionCatalog({
         <div className="model-version-list-heading">
           <h2>固定版本</h2>
           <span>{models.length} 个版本</span>
+          {!!models.length && (
+            <button className="text-button" onClick={onInstall}>
+              查看权重与前向验证
+            </button>
+          )}
         </div>
         {!!models.length && (
           <label className="model-version-mobile-picker">

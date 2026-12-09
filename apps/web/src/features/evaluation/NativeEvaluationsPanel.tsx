@@ -725,7 +725,9 @@ export default function NativeEvaluationsPanel({
   const [revision, setRevision] = useState(0),
     [planId, setPlanId] = useState<string>(navigation.get('plan') || savedSelection?.plan_id || '')
   const [name, setName] = useState<string>(savedSelection?.name || `${config.label} 原生评测`),
-    [asset, setAsset] = useState('assets')
+    [asset, setAsset] = useState(
+      navigation.get('asset') === 'assets-stack-bowls-seed0' ? 'assets-stack-bowls-seed0' : 'assets',
+    )
   const [modelId, setModelId] = useState<string>(navigation.get('model') || savedSelection?.model_id || '')
   const autoModel = useRef('')
   const selectedAt = useRef(
@@ -747,6 +749,7 @@ export default function NativeEvaluationsPanel({
     const values = new URLSearchParams(navigationKey)
     if (values.has('plan')) setPlanId(values.get('plan')!)
     if (values.has('model')) setModelId(values.get('model')!)
+    if (values.get('asset') === 'assets-stack-bowls-seed0') setAsset('assets-stack-bowls-seed0')
     return () => {
       pending.current?.abort()
       pending.current = null

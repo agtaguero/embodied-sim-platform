@@ -4,8 +4,10 @@ import { api } from '../../shared/api'
 import ExternalModelRegistry from './ExternalModelRegistry'
 import ModelVersionCatalog from './ModelVersionCatalog'
 import NativeModelBindings from './NativeModelBindings'
+import NativeCheckpointPanel from './NativeCheckpointPanel'
 import PretrainedInstallPanel from './PretrainedInstallPanel'
 import {
+  canValidateInstallation,
   currentReadyModels,
   isSupportedAlgorithm,
   isSingleArmModel,
@@ -66,8 +68,14 @@ export default function ModelCenter({
   )
   const [pretrained, setPretrained] = useState<PretrainedModel[]>([])
   const [validationBusy, setValidationBusy] = useState('')
+  const requestedTarget = navigation('models').get('benchmark')
+  const nativeTarget =
+    algorithmId === 'pi05-libero' &&
+    (requestedTarget === 'robotwin' || requestedTarget === 'robocasa' || requestedTarget === 'robodojo')
+      ? requestedTarget
+      : null
   const validationRequest = useRef<AbortController | null>(null)
-  const validationContext = `${view}:${algorithmId}:${modelTab}`
+  const validationContext = `${view}:${algorithmId}:${modelTab}:${nativeTarget}`
   const currentValidationContext = useRef(validationContext)
   currentValidationContext.current = validationContext
   useEffect(() => {
@@ -139,7 +147,11 @@ export default function ModelCenter({
   }
   const selectTab = (tab: ModelTab) => {
     setModelTab(tab)
-    chooseLocation({ algorithm: algorithmId, tab })
+    chooseLocation({
+      algorithm: algorithmId,
+      tab,
+      benchmark: tab === 'install' ? nativeTarget || undefined : undefined,
+    })
   }
   const selectAlgorithm = (id: ModelAlgorithm) => {
     externalSelection.current?.abort()
@@ -189,7 +201,11 @@ export default function ModelCenter({
     validationRequest.current = controller
     setValidationBusy(key)
     try {
-      const registered = await registryRequest<Model>(path, { method: 'POST', signal: controller.signal })
+      const registered = await registryRequest<Model>(path, {
+        method: 'POST',
+        signal: controller.signal,
+        persistSubmission: true,
+      })
       if (controller.signal.aborted || currentValidationContext.current !== context) return
       if (registered.algorithm !== algorithmId || !isSingleArmModel(registered))
         throw new Error('返回的验证记录不属于当前公开检查点，请刷新核对。')
@@ -221,12 +237,7 @@ export default function ModelCenter({
     }
   }
   const validatePretrained = async (item: PretrainedModel) => {
-    if (
-      item.key !== algorithmId ||
-      !['INSTALLED', 'STAGED'].includes(item.installation_status ?? '') ||
-      !['INSTALLED', 'STAGED', 'REJECTED', 'READY'].includes(item.status)
-    )
-      return
+    if (item.key !== algorithmId || !canValidateInstallation(item)) return
     await modelAction(item.key, `/models/pretrained/${encodeURIComponent(item.key)}/validate`)
   }
   const cancelValidation = async (id: string) => {
@@ -285,6 +296,29 @@ export default function ModelCenter({
             onBenchmark={(benchmark) => chooseLocation({ tab: 'native', benchmark, model: undefined })}
           />
         )}
+        {algorithmId === 'pi05-libero' && (modelTab === 'install' || modelTab === 'versions') && (
+          <nav className="evaluation-local-tabs" aria-label="π0.5 检查点">
+            {(
+              [
+                ['libero', 'LIBERO'],
+                ['robotwin', 'RoboTwin'],
+                ['robocasa', 'RoboCasa'],
+                ['robodojo', 'RoboDojo'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={modelTab === 'install' && id === (nativeTarget || 'libero')}
+                onClick={() =>
+                  chooseLocation({ algorithm: algorithmId, tab: 'install', benchmark: id, model: undefined })
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
         <div hidden={modelTab !== 'versions'}>
           <ModelVersionCatalog
             models={algorithmModels}
@@ -300,18 +334,25 @@ export default function ModelCenter({
           />
         </div>
         <div hidden={modelTab !== 'install'}>
-          <PretrainedInstallPanel
-            algorithm={algorithmId}
-            item={pretrained.find((item) => item.key === algorithmId)}
-            models={algorithmModels}
-            loading={loading}
-            unavailable={!!error}
-            busy={validationBusy}
-            onValidate={validatePretrained}
-            onCancel={cancelValidation}
-            onSelect={selectModel}
-            onRefresh={refresh}
-          />
+          {nativeTarget ? (
+            modelPageActive &&
+            modelTab === 'install' && (
+              <NativeCheckpointPanel key={nativeTarget} benchmark={nativeTarget} refreshToken={refreshToken} />
+            )
+          ) : (
+            <PretrainedInstallPanel
+              algorithm={algorithmId}
+              item={pretrained.find((item) => item.key === algorithmId)}
+              models={algorithmModels}
+              loading={loading}
+              unavailable={!!error}
+              busy={validationBusy}
+              onValidate={validatePretrained}
+              onCancel={cancelValidation}
+              onSelect={selectModel}
+              onRefresh={refresh}
+            />
+          )}
         </div>
         {MODEL_ALGORITHMS.filter((item) => externalVisited.current.has(item.id)).map((item) => (
           <div key={item.id} hidden={modelTab !== 'external' || item.id !== algorithmId}>

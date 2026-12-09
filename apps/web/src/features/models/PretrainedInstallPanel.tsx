@@ -1,6 +1,6 @@
 import { ArrowRight, LoaderCircle, RefreshCw, ShieldCheck, Square } from 'lucide-react'
 import type { Model, PretrainedModel } from '../../shared/api'
-import { MODEL_ALGORITHMS, isSingleArmModel } from './external-models'
+import { MODEL_ALGORITHMS, canValidateInstallation, isSingleArmModel } from './external-models'
 import type { ModelAlgorithm } from './external-models'
 import { modelVersionScope } from './model-version-scope'
 import './pretrained-install.css'
@@ -84,9 +84,7 @@ export default function PretrainedInstallPanel({
         </div>
         <span className="model-install-scope">LIBERO 单臂</span>
       </div>
-      <p className="model-install-note">
-        本页管理公开 LIBERO 检查点。算法下的 RoboTwin、RoboCasa 版本使用各自的任务接口与验证记录。
-      </p>
+      <p className="model-install-note">使用 LIBERO 原生观测验证当前检查点。</p>
       {!item ? (
         <p role="status">{loading ? '正在读取安装与验证状态…' : '尚未取得当前算法的安装信息，请刷新目录后重试。'}</p>
       ) : (
@@ -196,7 +194,7 @@ export default function PretrainedInstallPanel({
                 <div className="model-install-actions">
                   <button
                     className="button primary"
-                    disabled={(!installed && !staged) || !!busy || unavailable}
+                    disabled={!canValidateInstallation(item) || !!busy || unavailable}
                     onClick={() => void onValidate(item)}
                   >
                     {busy === item.key ? <LoaderCircle size={16} className="spin" /> : <ShieldCheck size={16} />}{' '}
