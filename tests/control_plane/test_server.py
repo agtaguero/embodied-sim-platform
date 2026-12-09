@@ -214,28 +214,37 @@ def test_concurrent_runtime_patches_merge_distinct_fields(client, tmp_path):
     assert client.get("/api/settings").json()["runtimes"]["libero"] == {"python": installation_path(sys.executable, portable=True), **fields[1]}
 
 
-def test_settings_preserve_server_owned_sections_without_accepting_client_extras(client):
+def test_settings_preserve_server_owned_sections_without_accepting_client_extras(client, tmp_path, monkeypatch):
+    from local_platform.app import api as platform_api
+    from local_platform.runs import manager as runs_manager
+
+    project = tmp_path / "checkout"
+    python = project / "env/bin/python"
+    python.parent.mkdir(parents=True)
+    python.symlink_to(sys.executable)
+    monkeypatch.setattr(platform_api, "ROOT", project)
+    monkeypatch.setattr(runs_manager, "ROOT", project)
     manager = client.app.state.manager
     path = manager.directory / "settings.json"
     existing = {
         "runtimes": {
-            "robocasa": {"python": sys.executable, "source_path": ""},
-            "generation-mujoco": {"python": sys.executable, "source_path": ""},
+            "robocasa": {"python": str(python), "source_path": ""},
+            "generation-mujoco": {"python": str(python), "source_path": ""},
         },
         "robotwin_execution": {"binding_path": "/server-owned/robotwin.json", "validation_timeout": 120},
         "robocasa_execution": {"binding_path": "/server-owned/robocasa.json", "validation_timeout": 180},
         "deployment_metadata": {"owner": "local-service", "labels": ["retained", 2]},
     }
     path.write_text(json.dumps(existing), encoding="utf-8")
-    request = {"runtimes": {"maniskill": {"python": sys.executable}}}
+    request = {"runtimes": {"maniskill": {"python": str(python)}}}
     response = client.put("/api/settings", json=request)
     assert response.status_code == 200
     saved = response.json()
     for name in ("robotwin_execution", "robocasa_execution", "deployment_metadata"):
         assert saved[name] == existing[name]
     assert saved["runtimes"] == {
-        "maniskill": {"python": sys.executable, "source_path": ""},
-        "generation-mujoco": existing["runtimes"]["generation-mujoco"],
+        "maniskill": {"python": "env/bin/python", "source_path": ""},
+        "generation-mujoco": {"python": "env/bin/python", "source_path": ""},
     }
     assert json.loads(path.read_text()) == client.get("/api/settings").json() == saved
     before_rejected_requests = path.read_bytes()
@@ -243,7 +252,7 @@ def test_settings_preserve_server_owned_sections_without_accepting_client_extras
         injected = {**request, name: {"binding_path": "/client-injected/binding.json"}}
         assert client.put("/api/settings", json=injected).status_code == 422
     assert client.put("/api/settings", json={"runtimes": {
-        "robocasa": {"python": sys.executable, "binding_path": "/client-injected/binding.json"}
+        "robocasa": {"python": str(python), "binding_path": "/client-injected/binding.json"}
     }}).status_code == 422
     assert path.read_bytes() == before_rejected_requests
 
