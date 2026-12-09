@@ -32,7 +32,7 @@ def recipes(tmp_path, monkeypatch):
     gate = tmp_path / 'config/generation/capability-gate.json'
     gate.parent.mkdir(parents=True)
     gate.write_text(json.dumps({'schema_version': 'generation-capability-evidence.v1', 'recipes': {}}))
-    for name in ('benchmarks/catalog.py', 'generation_control/display.py', 'read_cache.py'):
+    for name in ('benchmarks/catalog.py', 'generation_control/display.py', 'read_cache.py', 'native/file_changes.py'):
         file = tmp_path / 'local_platform' / name
         file.parent.mkdir(parents=True, exist_ok=True)
         file.touch()
@@ -295,6 +295,8 @@ def test_scan_hashes_shared_bytes_once_and_detects_changes_before_publication(tm
     from local_platform.generation import source_replay
     path = tmp_path / 'shared'
     path.write_bytes(b'old')
+    fixed_stamp = display.file_stamp(path)
+    monkeypatch.setattr(display, 'file_stamp', lambda _: fixed_stamp)
     calls = []
     original = source_integrity.file_hash
 

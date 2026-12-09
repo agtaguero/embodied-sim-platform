@@ -35,8 +35,11 @@ def test_unchanged_tree_reuses_bytes_only_inside_task_session(assets):
 
 
 @pytest.mark.parametrize("change", ["same_size_restored_mtime", "replacement", "added_file", "rename"])
-def test_changed_assets_invalidate_cached_tree(assets, change):
+def test_changed_assets_invalidate_cached_tree(assets, change, monkeypatch):
     directory, path, calls = assets
+    if change == "same_size_restored_mtime":
+        fingerprint = libero._asset_fingerprint(path)
+        monkeypatch.setattr(libero, "_asset_fingerprint", lambda _: fingerprint)
     with libero.asset_hash_session():
         original = libero._tree_hash(directory)
         before = path.stat()
@@ -58,6 +61,8 @@ def test_changed_assets_invalidate_cached_tree(assets, change):
 
 def test_change_during_hash_is_rejected_without_caching(assets, monkeypatch):
     directory, path, _ = assets
+    fingerprint = libero._asset_fingerprint(path)
+    monkeypatch.setattr(libero, "_asset_fingerprint", lambda _: fingerprint)
     original = libero._sha256
 
     def changing(file):

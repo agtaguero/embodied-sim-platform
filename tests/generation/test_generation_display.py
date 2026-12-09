@@ -271,7 +271,8 @@ def test_display_context_covers_all_registered_repository_inputs(tmp_path):
 def test_display_context_checks_small_code_gate_config_and_root_without_native(tmp_path, monkeypatch):
     from local_platform.generation import catalog
     paths = ['local_platform/benchmarks/catalog.py', 'local_platform/generation_control/display.py',
-             'local_platform/read_cache.py', 'local_platform/generation/unit.py', 'config/generation/capability-gate.json',
+             'local_platform/read_cache.py', 'local_platform/native/file_changes.py',
+             'local_platform/generation/unit.py', 'config/generation/capability-gate.json',
              'config/generation/registry.json']
     for name in paths:
         path=tmp_path/name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text('{}')

@@ -18,6 +18,7 @@ import random
 import subprocess
 import sys
 from local_platform.native.environment import allowed_environment
+from local_platform.native.file_changes import FileChanges
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_REVISION = "8f1084e3132a39270c3a13ebe37270a43ece2a01"
@@ -29,26 +30,49 @@ SUITE_COUNTS = {"libero_10": 10, "libero_spatial": 10, "libero_object": 10,
 _asset_hashes = ContextVar("libero_asset_hashes", default=None)
 
 
+class _AssetHashes:
+    def __init__(self):
+        self.files = {}
+        self.changes = FileChanges()
+
+    def current_files(self):
+        if self.changes.changed():
+            self.files.clear()
+            self.changes.close()
+            self.changes = FileChanges()
+        return self.files
+
+
 @contextmanager
 def asset_hash_session():
     """Reuse unchanged asset bytes only within one native task invocation."""
-    token = _asset_hashes.set({})
+    session = _AssetHashes()
+    token = _asset_hashes.set(session)
     try:
         yield
     finally:
         _asset_hashes.reset(token)
+        session.changes.close()
+
+
+def _asset_fingerprint(path):
+    info = path.stat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
 def _asset_hash(path):
-    cache = _asset_hashes.get()
-    if cache is None:
+    session = _asset_hashes.get()
+    if session is None:
         return _sha256(path)
-    before = path.stat()
-    fingerprint = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+    cache = session.current_files()
+    fingerprint = _asset_fingerprint(path)
     entry = cache.get(path)
-    value = entry[1] if entry is not None and entry[0] == fingerprint else _sha256(path)
-    after = path.stat()
-    if fingerprint != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+    if entry is not None and entry[0] == fingerprint:
+        value = entry[1]
+    else:
+        session.changes.watch(path.resolve(strict=True))
+        value = _sha256(path)
+    if session.changes.changed() or fingerprint != _asset_fingerprint(path):
         raise RuntimeError(f"LIBERO asset changed while verifying: {path}")
     cache[path] = (fingerprint, value)
     return value

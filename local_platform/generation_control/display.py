@@ -28,6 +28,7 @@ if __name__ == '__main__' and not __package__:
     __package__ = 'local_platform.generation_control'
 
 from local_platform.native.environment import allowed_environment
+from local_platform.native.file_changes import FileChanges
 from local_platform.execution_errors import AttemptFenced
 from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.catalog import get_catalog as _native_catalog_loader
@@ -147,7 +148,7 @@ def display_context(config, data_root, *, root=ROOT):
     from local_platform.generation import catalog, provider_registry as providers
     root = Path(root)
     paths = {root / 'local_platform/benchmarks/catalog.py', root / 'local_platform/generation_control/display.py',
-             root / 'local_platform/read_cache.py',
+             root / 'local_platform/read_cache.py', root / 'local_platform/native/file_changes.py',
              root / 'config/generation/capability-gate.json'}
     paths.update((root / 'local_platform/generation').rglob('*.py'))
     paths.update((root / 'config/generation').rglob('*.json'))
@@ -416,12 +417,13 @@ class CatalogProcessLoader:
 def _advisory_mimicgen_assets():
     """Share verified assets only inside one advisory catalog child.
 
-    Each root/manifest gets one byte check per explicit refresh. Final
-    tree/link/file-stamp checks detect changes before publishing the snapshot.
+    Each root/manifest gets one byte check per explicit refresh. A final tree
+    snapshot and filesystem events detect changes before publication.
     Strict catalog children and selected execution never enter this scope.
     """
     from local_platform import robocasa_assets as assets
     original, entries = assets.identity, {}
+    changes = FileChanges()
 
     def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):
         if (fresh is not True or not isinstance(expected_manifest_sha256, str)
@@ -431,7 +433,12 @@ def _advisory_mimicgen_assets():
         root = Path(runtime_root).resolve(strict=True)
         key = (root, expected_manifest_sha256)
         if key not in entries:
-            before = (assets._snapshot(root), file_stamp(root / assets.MANIFEST))
+            snapshot = assets._snapshot(root)
+            before = (snapshot, file_stamp(root / assets.MANIFEST))
+            changes.watch(root / assets.MANIFEST)
+            # The local inventory has many files per directory, including linked trees.
+            for parent in {Path(row['resolved_path']).parent for row in snapshot[0]['files']}:
+                changes.watch(parent)
             value = original(root, expected_manifest_sha256=expected_manifest_sha256,
                              fresh=True, workers=workers)
             entries[key] = (before, deepcopy(value), workers)
@@ -440,14 +447,12 @@ def _advisory_mimicgen_assets():
     assets.identity = identity
     try:
         yield
-        # Display-only reuse: check shared assets once per refresh, then
-        # detect mutations using the complete tree/link metadata snapshot.
-        # Strict admission never enters this scope and hashes fresh bytes.
         for (root, _), (before, _, _) in entries.items():
-            if (assets._snapshot(root), file_stamp(root / assets.MANIFEST)) != before:
+            if (assets._snapshot(root), file_stamp(root / assets.MANIFEST)) != before or changes.changed():
                 raise ValueError('Advisory MimicGen asset tree changed during scanning')
     finally:
         assets.identity = original
+        changes.close()
 
 
 @contextmanager
@@ -458,6 +463,7 @@ def _advisory_file_hashes():
     original, replay_original = source_integrity.file_hash, source_replay.file_hash
     checksums = ReadCache(max_entries=65536, max_loaders=None)
     observed = {}
+    changes = FileChanges()
     active = True
 
     def checksum(path):
@@ -472,6 +478,7 @@ def _advisory_file_hashes():
             raise ValueError(f'Official file changed during catalog scan: {path}')
 
         def read():
+            changes.watch(path.resolve(strict=True))
             value = original(path)
             if file_stamp(path) != before:
                 raise ValueError(f'Official file changed during catalog scan: {path}')
@@ -482,13 +489,14 @@ def _advisory_file_hashes():
     source_integrity.file_hash = source_replay.file_hash = checksum
     try:
         yield
-        if any(file_stamp(path) != stamp for path, stamp in observed.items()):
+        if any(file_stamp(path) != stamp for path, stamp in observed.items()) or changes.changed():
             raise ValueError('Official file changed before catalog publication')
     finally:
         active = False
         source_integrity.file_hash, source_replay.file_hash = original, replay_original
         observed.clear()
         checksums = None
+        changes.close()
 
 
 def _changed_recipes(context, catalog, previous):

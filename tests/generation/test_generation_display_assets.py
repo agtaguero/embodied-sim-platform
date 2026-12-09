@@ -112,7 +112,10 @@ def test_catalog_exception_restores_reader_without_finishing_failed_scan(pinned)
 
 @pytest.mark.parametrize('change', ['same_stamp_content', 'leaf', 'link', 'manifest'])
 def test_changed_assets_abort_worker_without_publishing(pinned, monkeypatch, change):
-    # Preserve real ctime detection even when mtime and size are restored.
+    if change == 'same_stamp_content':
+        # Some filesystems leave ctime unchanged for writes in the same tick.
+        stamp = assets._stamp
+        monkeypatch.setattr(assets, '_stamp', lambda value: stamp(value)[:-1] + (0,))
     ctx = context()
 
     def catalog(*args, **kwargs):
