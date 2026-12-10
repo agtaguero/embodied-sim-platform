@@ -9,6 +9,8 @@
 
 本机工作台的 π0.5 权重、前向验证和评测记录见[本机评测与可迁移绑定](workbench-pi05-portable-bindings-20261209.md)。
 
+RoboDojo 准备耗时、单回合录像读回和 LIBERO 版本选择见[本机评测准备验收](evaluation-preparation-20261210.md)。
+
 2026-12-06 的[平台联合代码评审验收](platform-review-fixes-20261206.md)记录了 86 项修复、数据库升级和原生执行验证。
 
 2026-11-28 的[训练入口移除及七项审查修复](platform-review-fixes-20261128.md)记录了工作站和 PostgreSQL 双副本的验收结果。
