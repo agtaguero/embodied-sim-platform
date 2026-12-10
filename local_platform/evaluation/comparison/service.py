@@ -685,7 +685,9 @@ class EvaluationComparisonService:
                         if row is None:
                             continue
                         if source in SOURCES:
-                            execution, condition, axis_values = current_execution(row, db, source, case_sink, self._active_runs(), self._remote_runs())
+                            execution, condition, axis_values = current_execution(row, db, source, case_sink,
+                                self._active_runs(), self._remote_runs(), directory=getattr(self.store, "directory", None),
+                                files=getattr(self.manager, "domain_files", None))
                         else:
                             execution, condition, axis_values = self._execution(row, db, case_sink)
                         break
@@ -703,6 +705,12 @@ class EvaluationComparisonService:
                     values = {identifier: item[axis] for identifier, item in zip(execution_ids, axes)}
                     if any(value != values[execution_ids[0]] for value in values.values()):
                         differences.append({"field": "cases." + axis, "values": values})
+            if any(item["field"] == "native_inputs_sha256" for item in differences):
+                components = [item["runtime_identity"].get("components", {}) for item in executions]
+                for key in sorted(set().union(*components)):
+                    values = {i: item.get(key) for i, item in zip(execution_ids, components)}
+                    if len(set(values.values())) > 1:
+                        differences.append({"field": "native." + key, "values": values})
             conditions_complete = all(item["conditions_complete"] for item in executions)
             same = not differences and conditions_complete
             scores = same and all(item["results_complete"] and item["progress"]["success_rate"] is not None for item in executions)
@@ -714,7 +722,10 @@ class EvaluationComparisonService:
             if not conditions_complete:
                 reasons.append("存在未解析或缺失的条件证据，不能认定为同条件")
             if not all(item["results_complete"] for item in executions):
-                reasons.append("原始分母尚未全部完成，保留部分结果、阻塞、取消和执行异常")
+                if any(item["progress"]["completed_cases"] < item["progress"]["denominator"] for item in executions):
+                    reasons.append("原始分母尚未全部完成，保留部分结果、阻塞、取消和执行异常")
+                else:
+                    reasons.append("请求的回合均已返回结果，仍有执行缺少有效的关联运行或完成清理的凭据")
             report = {"schema_version": SCHEMA, "execution_ids": list(execution_ids), "same_conditions": same,
                 "conditions_complete": conditions_complete, "score_comparison_available": scores,
                 "condition_issues": {item["id"]: item["condition_issues"] for item in executions},

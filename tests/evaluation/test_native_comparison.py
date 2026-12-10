@@ -1,5 +1,6 @@
 """Fabricated current-native ledgers; no models, assets or physics qualification."""
 from copy import deepcopy
+import hashlib
 import importlib
 import json
 from types import SimpleNamespace
@@ -239,6 +240,77 @@ def test_robocasa_manifest_only_or_missing_asset_proof_cannot_enable_scores(fixt
     report = f.core.compare([left['id'], right['id']])
     assert not report['conditions_complete'] and not report['score_comparison_available']
     assert '资产字节校验' in ' '.join(report['executions'][0]['condition_issues'])
+
+
+@pytest.mark.parametrize('fixture', ['libero'], indirect=True)
+def test_libero_model_implementations_are_subjects_but_shared_changes_block_deltas(fixture):
+    f = fixture
+    shared = 'local_platform/libero_execution/worker.py'
+    for model, module, runtime in [('groot17-libero10', 'groot17', 'policy-groot17'), ('pi05-libero', 'pi05', 'policy-pi05')]:
+        files = {shared: 'a' * 64, f'local_platform/vla/{module}.py': 'b' * 64,
+                 f'config/runtime-specs/{runtime}/source.json': 'c' * 64}
+        f.frozen.update(model={'vla_key': model}, implementation=files, admission={'weights_sha256': digest(model)})
+        item = f.create()
+        f.attempt(item)
+        if module == 'groot17':
+            left = item
+    report = f.core.compare([left['id'], item['id']])
+    assert report['score_comparison_available']
+    a, b = report['executions']
+    assert 'GR00T' in a['model_name'] and 'π0.5' in b['model_name'] and a['checkpoint_versions'] != b['checkpoint_versions']
+    assert a['model_identity']['policy_implementation'] != b['model_identity']['policy_implementation']
+    f.frozen['implementation'][shared] = 'e' * 64
+    changed = f.create()
+    f.attempt(changed)
+    report = f.core.compare([left['id'], changed['id']])
+    assert not report['score_comparison_available'] and 'native.implementation' in {d['field'] for d in report['differences']}
+
+
+@pytest.mark.parametrize('fixture', ['robocasa_serial'], indirect=True)
+def test_robocasa_completed_native_receipt_must_match_frozen_seed_manifest_and_bytes(fixture):
+    f = fixture
+    assets = f.frozen['native']['0']['assets']
+    assets['manifest_sha256'] = 'b' * 64
+    f.frozen['binding']['identity_sha256'] = 'c' * 64
+    old = f.create()
+    f.attempt(old)
+    del assets['assets_verified']
+    f.frozen['asset_scope'] = 'pinned_manifest'
+    new = f.create()
+    run_id, sealed = f.attempt(new)
+    ids = [old['id'], new['id']]
+    assert not f.core.compare(ids)['score_comparison_available']
+    stream = f.raw._load(new['id'])['streams'][0]
+    invocation = {key: stream[key] for key in ('eval_seed', 'tasks', 'split')}
+    raw = {'schema': 'robocasa-native-sequence-result.v1', 'invocation': invocation,
+           'model_identity': 'c' * 64, 'runtime_identities': {'assets': {**assets, 'assets_verified': True}}}
+    file = f.manager.directory / 'runs' / run_id / 'native' / 'native-result.json'
+    file.parent.mkdir(parents=True, exist_ok=True)
+    def publish():
+        data = json.dumps(raw).encode()
+        file.write_bytes(data)
+        sealed['artifacts'] = {'native_result': {'path': str(file), 'sha256': hashlib.sha256(data).hexdigest(), 'size_bytes': len(data)}}
+        sealed.pop('sha256')
+        sealed['sha256'] = digest(sealed)
+        with f.manager.store.db:
+            f.manager.store.db.execute('UPDATE robocasa_serial_attempt_state SET result=?,sha256=? WHERE run_id=?',
+                                       (json.dumps(sealed), sealed['sha256'], run_id))
+    publish()
+    report = f.core.compare(ids)
+    assert report['score_comparison_available'] and report['executions'][1]['runtime_identity']['asset_proofs']['0']['source'] == 'native_result'
+    data = file.read_bytes()
+    file.write_bytes(data.replace(b'true', b'null'))
+    assert not f.core.compare(ids)['score_comparison_available']
+    for field, wrong in [('assets_verified', False), ('content_digest', 'f' * 64), ('manifest_sha256', 'f' * 64)]:
+        actual = raw['runtime_identities']['assets']
+        original = actual[field]
+        actual[field] = wrong
+        publish()
+        assert not f.core.compare(ids)['score_comparison_available']
+        actual[field] = original
+    invocation['eval_seed'] = 2
+    publish()
+    assert not f.core.compare(ids)['score_comparison_available']
 
 
 @pytest.mark.parametrize('fixture', ['robodojo'], indirect=True)

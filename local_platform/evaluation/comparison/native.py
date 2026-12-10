@@ -10,6 +10,7 @@ import json
 
 from local_platform.evaluation_protocols import digest
 from local_platform.native.serial_identity import serial_identity
+from .native_identity import libero_implementation, model_display, robocasa_asset_proof
 from local_platform.native.execution_service import NativeExecutionService, remote_active_streams, stream_busy
 from local_platform.evaluation.comparison.service import CONDITION_AXES, DENOMINATORS, STATUSES, _AxisValues, _CaseConditions, _CaseSinkError, _check_digest, _hash, _pick, _require
 
@@ -165,7 +166,8 @@ def _summary(value, records, source, active_runs, remote_streams=frozenset()):
         metrics['scores'] = scores
         summary_progress['success_rate'] = scores['success_rate']['mean'] if scores else None
     return {'id': value['id'], 'created_at': value['created_at'], 'plan_id': value['plan_id'],
-            'name': value['name'], 'plan_name': value.get('plan_name', value['plan_id']), 'model_id': ', '.join(model_ids), 'model_name': ', '.join(model_ids),
+            'name': value['name'], 'plan_name': value.get('plan_name', value['plan_id']), 'model_id': ', '.join(model_ids),
+            **model_display(namespace, value['preflight'], model_ids, plan['configurations'], identity.get('checkpoint_id')),
             'model_ids': model_ids, **identity, 'source_kind': source, 'status': status, 'protocol': plan['protocol'],
             'classification': plan['classification'], 'capture': True, 'reference_seed': None,
             'denominators': _pick(plan, DENOMINATORS), 'results_complete': complete, 'counts': counts,
@@ -200,7 +202,7 @@ def _media(raw, value, stream, latest, source):
             for camera, ref in videos.items() if ref}
 
 
-def execution(row, db, source, case_sink=None, active_runs=(), remote_runs=()):
+def execution(row, db, source, case_sink=None, active_runs=(), remote_runs=(), *, directory=None, files=None):
     namespace, _ = SOURCES[source]
     value = frozen(row, source)
     plan, preflight = value['plan'], value['preflight']
@@ -216,12 +218,6 @@ def execution(row, db, source, case_sink=None, active_runs=(), remote_runs=()):
     missing_models = [key for key in model_fields if key not in preflight]
     if missing_models:
         issues.append('冻结模型身份缺项：' + ', '.join(missing_models))
-    if namespace == 'robocasa_serial':
-        assets = [record.get('assets', {}) if isinstance(record, dict) else {}
-                  for record in preflight.get('native', {}).values()]
-        if not assets or any(item.get('assets_verified') is not True
-                             or not _hash(item.get('content_digest')) for item in assets):
-            issues.append('缺少当前RoboCasa原生资产字节校验证据')
     model_inputs = _pick(preflight, model_fields)
     checkpoint_ids = [_pick(config, ('checkpoint_id', 'checkpoint_sha256'))
                       for config in plan['configurations'] if 'checkpoint_id' in config]
@@ -248,13 +244,30 @@ def execution(row, db, source, case_sink=None, active_runs=(), remote_runs=()):
         checkpoint_ids = [_pick(preflight.get('binding', {}).get('binding', {}),
                                 ('checkpoint_manifest_sha256', 'checkpoint_revision', 'source_revision', 'norm_stats_sha256'))]
     native = _pick(preflight, NATIVE_FIELDS[namespace])
+    asset_proofs = {}
+    if namespace == 'robocasa_serial':
+        for record in records.values():
+            seed = str(record['stream']['eval_seed'])
+            proof = robocasa_asset_proof(preflight, record, directory, files)
+            if proof is None:
+                issues.append(f'RoboCasa 种子 {seed} 缺少与本次调用及冻结清单匹配的原生资产字节校验证据')
+            else:
+                asset_proofs[seed] = proof
+                # Verification phase is provenance. The physical asset identity still binds every manifest field.
+                native['native'][seed]['assets'].pop('assets_verified', None)
+        if set(preflight.get('native', {})) != {str(r['stream']['eval_seed']) for r in records.values()}:
+            issues.append('RoboCasa 原生资产身份与冻结种子范围不一致')
     if matching:
         native['runtimes'] = {'simpler': preflight['runtimes']['simpler']}
         model_inputs = {**model_inputs, 'runtime': preflight['runtimes']['policy']}
     if namespace == 'libero':
+        native['implementation'], policy_files = libero_implementation(preflight)
+        model_inputs.update(implementation=policy_files,
+                            environments={k: v for k, v in preflight.get('environments', {}).items() if k != 'libero'})
         native['environment'] = preflight.get('environments', {}).get('libero')
         if not native['environment']:
             issues.append('缺少独立LIBERO环境身份')
+    inputs_complete = not issues
     conditions = {'protocol': plan['protocol'], 'native_inputs_sha256': digest(native),
                   'metric': 'success_once' if namespace == 'maniskill' else 'success',
                   'metric_scope': 'selected_frozen_cases_not_an_official_combined_score',
@@ -312,6 +325,8 @@ def execution(row, db, source, case_sink=None, active_runs=(), remote_runs=()):
         suite = case['groups']['robot'] if matching else case['groups'].get('suite', 'ungrouped')
         for kind, group_id in (('suites', suite), ('tasks', case['task_id'])):
             group = groups[kind].setdefault(group_id, {'counts': dict.fromkeys(public['counts'], 0), 'successes': 0, 'complete': True})
+            if matching and kind == 'tasks':
+                group['robot'] = suite
             group['counts'][status] += 1
             group['successes'] += int(success is True)
             group['complete'] &= bool(record['result'] and record['result']['status'] == 'completed'
@@ -328,14 +343,18 @@ def execution(row, db, source, case_sink=None, active_runs=(), remote_runs=()):
     public.update(binding_sha256=row['sha256'], comparison_scope='native_frozen_invocations',
                   conditions_sha256=identity, conditions_complete=not issues, condition_issues=issues,
                   model_identity={'model_ids': public['model_ids'], 'inputs_sha256': digest(model_inputs),
-                                  'checkpoints': checkpoint_ids, 'preflight_sha256': preflight['sha256']},
-                  runtime_identity={'sha256': conditions['native_inputs_sha256']},
+                                  'checkpoints': checkpoint_ids, 'preflight_sha256': preflight['sha256'],
+                                  **({'policy_implementation': policy_files} if namespace == 'libero' else {})},
+                  runtime_identity={'sha256': conditions['native_inputs_sha256'],
+                                    'inputs_complete': inputs_complete,
+                                    'components': {key: digest(val) for key, val in native.items()},
+                                    **({'asset_proofs': asset_proofs} if namespace == 'robocasa_serial' else {})},
                   implementation_sha256=digest(preflight.get('implementation', {})),
                   primary_metric=conditions['metric'], official_benchmark_score=False, official_score_available=False,
                   reference_pipeline_conformance='NOT_VERIFIED',
                   **({'cases': cases} if case_sink is None else {'case_count': len(plan['cases'])}))
     public['group_summaries'] = {kind: [
-        {'id': group_id, 'counts': g['counts'], 'task_failures': g['counts']['succeeded'] - g['successes'],
+        {'id': group_id, **_pick(g, ('robot',)), 'counts': g['counts'], 'task_failures': g['counts']['succeeded'] - g['successes'],
          'progress': progress(g['counts'], g['successes'], sum(g['counts'].values()), g['complete'])}
         for group_id, g in entries.items()] for kind, entries in groups.items()}
     return public, conditions, {axis: accumulator.finish() for axis, accumulator in axes.items()}
