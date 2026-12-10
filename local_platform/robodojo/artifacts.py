@@ -1,11 +1,18 @@
-from local_platform.native.artifacts import safe_target, verify_file
 """Pinned remote artifact verification, shared by setup and execution preflight."""
+from concurrent.futures import ThreadPoolExecutor, wait
 import fcntl
 import hashlib
 import json
+import os
 from pathlib import Path
 
+from local_platform.native.artifacts import safe_target, verify_file
 from .contracts import SPEC, read_json, sealed
+
+# Share the I/O budget across simultaneous previews, freezes and queue requests.
+_READERS = min(8, len(os.sched_getaffinity(0)))
+_POOL = ThreadPoolExecutor(max_workers=_READERS, thread_name_prefix="robodojo-integrity")
+
 
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
@@ -18,6 +25,31 @@ def validate_inventory(files, component):
             or sha != component["inventory_sha256"]):
         raise ValueError("Remote inventory differs from the reviewed pinned inventory")
     return sha
+
+
+def _verified_files(root, files):
+    # Keep small-file metadata reads together. Spread the large assets and Orbax
+    # shards across readers, retaining the pinned report's order in the result.
+    small, large = [], []
+    for index, item in enumerate(files):
+        (large if item["size_bytes"] >= 1024**2 else small).append((index, item))
+    large.sort(key=lambda pair: pair[1]["size_bytes"], reverse=True)
+    verified = [None] * len(files)
+
+    def read(group):
+        for index, item in group:
+            verified[index] = verify_file(safe_target(root, item["path"]), item)
+
+    if not large or _READERS == 1:
+        read(small)
+        read(large)
+    else:
+        groups = [large[i::_READERS] for i in range(min(_READERS, len(large)))]
+        jobs = [_POOL.submit(read, group) for group in [small, *groups] if group]
+        wait(jobs)  # Keep the shared installation lock until every reader exits.
+        for job in jobs:
+            job.result()
+    return verified
 
 
 def verify_installation(root, component):
@@ -44,7 +76,7 @@ def verify_installation(root, component):
                     "inventory_sha256": inventory_sha, "total_bytes": spec["components"][component]["total_bytes"]}
         if any(installation.get(key) != value for key, value in expected.items()):
             raise ValueError("Installation report differs from fixed artifact identity")
-        verified = [verify_file(safe_target(root, item["path"]), item) for item in files]
+        verified = _verified_files(root, files)
         if installation.get("files") != verified:
             raise ValueError("Installation report differs from verified current files")
     return sealed({**expected, "root": str(root), "files": verified,

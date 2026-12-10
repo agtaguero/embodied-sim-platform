@@ -342,6 +342,28 @@ const pendingDetail={id:'e',name:'Full native plan',plan_id:'p',classification:'
   {stream_id:'new',configuration_id:'new-task',eval_seed:1,requested_cases:2,max_steps:50,status:'pending',phase:'pending',can_execute:true,can_cancel:false,evaluated_cases:0},
   {stream_id:'old',configuration_id:'failed-task',eval_seed:2,requested_cases:2,max_steps:50,status:'failed',phase:'finished',can_execute:false,can_resume:true,can_cancel:false,evaluated_cases:0},
 ]}
+test('local preview, creation and dispatch reuse their responses and keep polling active runs',async()=>{
+  const base='/robodojo-executions',h=start('robodojo',{plan:'p',model:'robodojo-pi05-seed0'})
+  const catalog=base+'/options?offset=0&limit=25',list=base+'?offset=0&limit=25',detail=base+'/e'
+  find(h,catalog)[0].resolve({plans:{items:[{id:'p',name:'Subset',protocol_id:'robodojo-simulation42.v2'}],total:1},
+    models:{items:[{id:'robodojo-pi05-seed0',name:'Pi05'}]}})
+  await h.flush()
+  button(h,'核验安装与方案').props.onClick();await h.flush()
+  find(h,base+'/preview')[0].resolve(preview);await h.flush()
+  button(h,'冻结并创建任务').props.onClick();await h.flush()
+  find(h,base)[0].resolve(pendingDetail);await h.flush()
+  h.update({navigation:new URLSearchParams({execution:h.moves.at(-1).execution})});await h.flush()
+  assert.equal(find(h,catalog).length,1);assert.equal(find(h,list).length,1)
+  assert.equal(find(h,detail).length,0)
+  button(h,'执行全部未开始配置').props.onClick();await h.flush()
+  const queued={...pendingDetail,streams:[{...pendingDetail.streams[0],can_execute:false,can_cancel:true,status:'queued',run_id:'r'}]}
+  find(h,detail+'/execute-pending')[0].resolve(queued);await h.flush()
+  assert.equal(button(h,'停止全部').props.disabled,false)
+  assert.equal(find(h,detail).length,0)
+  await h.advance(2500);assert.equal(find(h,detail).length,1)
+  h.update({refreshToken:1});await h.flush();assert.equal(find(h,detail).length,2)
+  h.unmount()
+})
 test('batch queue uses one bounded request and stop aborts a slow dispatch response',async()=>{
   const h=start('maniskill',{execution:'e'})
   assert.equal(find(h,optionsPath).length+find(h,listPath).length,0)

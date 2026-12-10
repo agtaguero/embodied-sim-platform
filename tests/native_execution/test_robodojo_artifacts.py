@@ -109,6 +109,22 @@ def test_unchanged_installation_rereads_current_bytes_without_changing_seal(inst
     assert len(reads) == 2
 
 
+def test_mixed_inventory_keeps_pinned_order_and_rechecks_every_shard(tmp_path):
+    files, expected = [], []
+    for name, content in [('first', b'a' * 1024**2), ('tiny', b'b'), ('largest', b'c' * (2 * 1024**2))]:
+        (tmp_path / name).write_bytes(content)
+        sha = hashlib.sha256(content).hexdigest()
+        identity = ({'lfs_sha256': sha} if name == 'first' else
+                    {'git_blob_sha1': hashlib.sha1(f'blob {len(content)}\0'.encode() + content).hexdigest()})
+        item = {'path': name, 'size_bytes': len(content), **identity}
+        files.append(item)
+        expected.append({**item, 'sha256': sha})
+    assert artifacts._verified_files(tmp_path, files) == expected
+    (tmp_path / 'first').write_bytes(b'd' * 1024**2)
+    with pytest.raises(ValueError, match='digest mismatch: first'):
+        artifacts._verified_files(tmp_path, files)
+
+
 def test_file_rechecked_even_when_fingerprint_matches(installation, monkeypatch):
     from local_platform.native import artifacts as shared_artifacts
     root, report = installation

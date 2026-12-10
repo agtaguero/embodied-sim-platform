@@ -629,6 +629,7 @@ function useResource<T>(
   active: boolean,
   revision: string,
   polling: boolean | ((data: T) => boolean) = false,
+  response?: { current: { path: string; data: T } | null },
 ) {
   const [state, setState] = useState<{ path: string; data: T | null; loading: boolean; error: string }>({
     path,
@@ -640,25 +641,31 @@ function useResource<T>(
     if (!active || !path) return
     const controller = new AbortController()
     let timer = 0
-    setState((old) => ({ path, data: old.path === path ? old.data : null, loading: true, error: '' }))
+    const display = (data: T) => {
+      setState({ path, data, loading: false, error: '' })
+      if (typeof polling === 'function' ? polling(data) : polling) timer = window.setTimeout(() => void load(), 2500)
+    }
     const load = async () => {
       try {
         const data = await api<T>(path, { signal: controller.signal })
-        if (!controller.signal.aborted) {
-          setState({ path, data, loading: false, error: '' })
-          if (typeof polling === 'function' ? polling(data) : polling)
-            timer = window.setTimeout(() => void load(), 2500)
-        }
+        if (!controller.signal.aborted) display(data)
       } catch (error) {
         if (!controller.signal.aborted) setState((old) => ({ ...old, loading: false, error: errorText(error) }))
       }
     }
-    void load()
+    const submitted = response?.current
+    if (response) response.current = null
+    if (submitted?.path === path) {
+      display(submitted.data)
+    } else {
+      setState((old) => ({ path, data: old.path === path ? old.data : null, loading: true, error: '' }))
+      void load()
+    }
     return () => {
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [path, active, revision, polling])
+  }, [path, active, revision, polling, response])
   return state.path === path ? state : { path, data: null, loading: true, error: '' }
 }
 
@@ -782,7 +789,17 @@ export default function NativeEvaluationsPanel({
     stamp,
     hasActiveExecutions,
   )
-  const detail = useResource<Execution>(id ? `${base}/${encode(id)}` : '', active && !!id, stamp, hasActiveStreams)
+  const executionResponse = useRef<{ path: string; data: Execution } | null>(null)
+  const detail = useResource<Execution>(
+    id ? `${base}/${encode(id)}` : '',
+    active && !!id,
+    stamp,
+    hasActiveStreams,
+    executionResponse,
+  )
+  function rememberExecution(data: Execution) {
+    executionResponse.current = { path: `${base}/${encode(data.id)}`, data }
+  }
   const protocolWall = sequence ? 2592000 : 86400
   const maximumWall = Math.min(protocolWall, detail.data?.max_wall_seconds ?? protocolWall)
   const wall = wallEdit?.execution === id ? wallEdit.value : String(Math.min(sequence ? 86400 : 3600, maximumWall))
@@ -887,8 +904,11 @@ export default function NativeEvaluationsPanel({
     path: string,
     payload: unknown,
     done: (data: T) => void,
-    idempotency?: string,
-    deferred = false,
+    {
+      idempotency,
+      deferred = false,
+      refresh = true,
+    }: { idempotency?: string; deferred?: boolean; refresh?: boolean } = {},
   ) {
     if (pending.current) return
     const controller = new AbortController(),
@@ -909,7 +929,7 @@ export default function NativeEvaluationsPanel({
       })
       if (!controller.signal.aborted && origin === currentScope.current) {
         done(data)
-        setRevision((v) => v + 1)
+        if (refresh) setRevision((v) => v + 1)
       }
     } catch (error) {
       if (!controller.signal.aborted && origin === currentScope.current) setError(errorText(error))
@@ -933,20 +953,21 @@ export default function NativeEvaluationsPanel({
           onNavigate({ check: data.id, plan: planId, model: modelId || undefined })
         } else setPreview({ key: body, result: data })
       },
-      undefined,
-      true,
+      { deferred: true, refresh: false },
     )
   }
   const create = () => {
     if (!validPreview) return
     if (key.current.body !== body) key.current = { body, value: crypto.randomUUID() }
-    void action<{ id: string }>(
+    void action<Execution>(
       '正在冻结任务…',
       checkMatches && observed.data?.preview ? base + '?check_id=' + encode(checkId) : base,
       JSON.parse(body),
-      (data) =>
-        onNavigate({ execution: data.id, plan: undefined, check: undefined, stream: undefined, attempt: undefined }),
-      key.current.value,
+      (data) => {
+        rememberExecution(data)
+        onNavigate({ execution: data.id, plan: undefined, check: undefined, stream: undefined, attempt: undefined })
+      },
+      { idempotency: key.current.value, refresh: false },
     )
   }
   const execute = (
@@ -966,7 +987,7 @@ export default function NativeEvaluationsPanel({
       method === 'cancel' ? '正在请求停止…' : '正在核验并入队…',
       `${base}/${encode(id)}${row ? `/streams/${encode(row.stream_id)}` : ''}/${method}`,
       method === 'cancel' ? {} : { wall_seconds: Number(wall) },
-      () => {},
+      rememberExecution,
     )
   }
   const issues = [
@@ -1288,7 +1309,7 @@ export default function NativeEvaluationsPanel({
                           '/v2/tasks/' + encode(row.id) + '/cancel',
                           { expected_revision: row.revision },
                           () => {},
-                          'cancel-native-' + row.id + '-' + row.revision,
+                          { idempotency: 'cancel-native-' + row.id + '-' + row.revision },
                         )
                       }}
                     >
