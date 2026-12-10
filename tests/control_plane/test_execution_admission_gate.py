@@ -31,9 +31,11 @@ def test_default_is_unchanged(monkeypatch):
 @pytest.mark.parametrize('payload', [None, 'invalid', '[]', '{}',
     '{"monotonic":NaN,"allowed":true}',
     json.dumps({'monotonic': 0, 'allowed': True}),
-    json.dumps({'monotonic': time.monotonic() + 10000, 'allowed': True}),
-    json.dumps({'monotonic': time.monotonic(), 'allowed': 'true'})])
-def test_missing_malformed_stale_future_gate_blocks(gate_path, payload):
+    json.dumps({'monotonic': 101, 'allowed': True}),
+    json.dumps({'monotonic': 100, 'allowed': 'true'})],
+    ids=['missing', 'invalid-json', 'array', 'empty', 'nonfinite', 'stale', 'future', 'invalid-decision'])
+def test_missing_malformed_stale_future_gate_blocks(gate_path, payload, monkeypatch):
+    monkeypatch.setattr(time, 'monotonic', lambda: 100.0)
     if payload is not None:
         gate_path.write_text(payload)
     assert AdmissionGate().snapshot()['allowed'] is False
