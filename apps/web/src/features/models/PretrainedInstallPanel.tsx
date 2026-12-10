@@ -57,15 +57,14 @@ export default function PretrainedInstallPanel({
   const cluster = item?.input_source === 'cluster_artifact'
   const validating = item?.status === 'VALIDATING'
   const ready = item?.status === 'READY' && item.validated_installation_matches === true
-  const selected =
-    ready &&
-    models.find(
-      (model) =>
-        model.id === item.model_id &&
-        model.status === 'READY' &&
-        model.model_kind === 'vision_language_action' &&
-        isSingleArmModel(model),
-    )
+  const readyId = item?.ready_model_id || (ready ? item.model_id : null)
+  const qualifiedId = models.find(
+    (model) =>
+      model.id === readyId &&
+      model.status === 'READY' &&
+      model.model_kind === 'vision_language_action' &&
+      isSingleArmModel(model),
+  )?.id
   const adaptations = models.filter(
     (model) => model.model_kind === 'vision_language_action' && !isSingleArmModel(model),
   )
@@ -80,7 +79,7 @@ export default function PretrainedInstallPanel({
     <CheckpointPanel
       benchmark="LIBERO"
       algorithm={name}
-      note="使用 LIBERO 原生观测执行前向，通过后可在评测中选择当前版本。"
+      note="首次安装或权重、运行环境变化时，在后台执行一次真实前向验证。通过后可直接评测。"
       refreshing={!!busy || loading}
       onRefresh={onRefresh}
     >
@@ -107,7 +106,7 @@ export default function PretrainedInstallPanel({
                 {item.error}
               </p>
             )}
-            {ready && !selected && <p>固定版本目录尚未同步，请刷新权重状态。</p>}
+            {readyId && !qualifiedId && <p>固定版本目录尚未同步，请刷新权重状态。</p>}
             <details key={algorithm + item.installation_status} open={!installed && !staged}>
               <summary>{cluster ? '固定输入与验证记录' : '安装与验证说明'}</summary>
               <p>
@@ -148,13 +147,23 @@ export default function PretrainedInstallPanel({
               <button
                 type="button"
                 className="text-button"
-                disabled={!selected || unavailable || !!busy}
+                disabled={!qualifiedId || unavailable || !!busy}
                 onClick={() => {
-                  if (selected) onSelect(selected.id)
+                  if (qualifiedId) onSelect(qualifiedId)
                 }}
               >
                 选择已验证版本
               </button>
+              {ready && (
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={!!busy || unavailable}
+                  onClick={() => void onValidate(item)}
+                >
+                  重新运行前向验证
+                </button>
+              )}
             </details>
           </div>
           <div className="model-install-actions">
@@ -170,17 +179,19 @@ export default function PretrainedInstallPanel({
                 取消前向验证
               </button>
             ) : (
-              <button
-                type="button"
-                className="button secondary"
-                disabled={!canValidateInstallation(item) || !!busy || unavailable}
-                onClick={() => void onValidate(item)}
-              >
-                验证当前权重
-              </button>
+              !ready && (
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={!canValidateInstallation(item) || !!busy || unavailable}
+                  onClick={() => void onValidate(item)}
+                >
+                  验证当前权重
+                </button>
+              )
             )}
-            {selected && !unavailable && (
-              <a className="button primary" href={workspaceHref('evaluation', 'libero', { model: selected.id })}>
+            {qualifiedId && !unavailable && (
+              <a className="button primary" href={workspaceHref('evaluation', 'libero', { model: qualifiedId })}>
                 使用此权重评测
               </a>
             )}

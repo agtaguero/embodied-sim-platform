@@ -267,6 +267,7 @@ export interface PretrainedModel {
   installation_error?: string | null
   validation_stage?: string | null
   validation_created_at?: string | null
+  ready_model_id?: string
   validated_installation_matches?: boolean | null
   qualified_status?: string
 }

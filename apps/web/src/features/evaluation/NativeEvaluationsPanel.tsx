@@ -1218,20 +1218,17 @@ export default function NativeEvaluationsPanel({
                             取消模型验证
                           </button>
                         ) : (
-                          <button
-                            className="button secondary"
-                            disabled={!!busy}
-                            onClick={() =>
-                              void action<{ id: string }>(
-                                '正在提交前向验证…',
-                                `/native-models/${benchmark}/validate`,
-                                {},
-                                (data) => setModelId(data.id),
-                              )
-                            }
-                          >
-                            验证当前模型
-                          </button>
+                          row.status !== 'READY' && (
+                            <a
+                              href={workspaceHref('evaluation', 'models', {
+                                tab: 'install',
+                                benchmark,
+                                algorithm: 'pi05-libero',
+                              })}
+                            >
+                              前往模型页验证当前版本
+                            </a>
+                          )
                         )}
                       </div>
                     ))}
@@ -1250,7 +1247,7 @@ export default function NativeEvaluationsPanel({
                           algorithm: selectedModel?.algorithm,
                         })}
                       >
-                        前往模型页验证当前版本
+                        {selectedModel?.status === 'READY' ? '查看权重与验证记录' : '前往模型页验证当前版本'}
                       </a>
                     </p>
                   </div>

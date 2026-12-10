@@ -146,7 +146,7 @@ test('a staged cluster revision can start validation without displaying a comple
 test('incomplete installation, stale catalog and non-current cancellation cannot submit mutations', async () => {
  const h=await installationCenter();let panel=child(h,'PretrainedInstallPanel');
  await panel.props.onValidate({...installed,installation_status:'INVALID'});await panel.props.onCancel('other-model');assert.equal(h.requests.some(r=>r.init.method==='POST'),false);
- await h.advance(2500);find(h,'/models').at(-1).reject(new Error('offline'));find(h,'/models/pretrained').at(-1).resolve({items:[installed]});await h.flush();panel=child(h,'PretrainedInstallPanel');assert.equal(panel.props.unavailable,true);
+ panel.props.onRefresh();await h.flush();find(h,'/models').at(-1).reject(new Error('offline'));find(h,'/models/pretrained').at(-1).resolve({items:[installed]});await h.flush();panel=child(h,'PretrainedInstallPanel');assert.equal(panel.props.unavailable,true);
  await panel.props.onValidate(installed);assert.equal(h.requests.some(r=>r.init.method==='POST'),false);h.unmount();
 })
 test('a blocked qualification with installed weights submits one fresh forward from the enabled button', async () => {
@@ -166,7 +166,7 @@ test('a blocked qualification with installed weights submits one fresh forward f
 })
 
 test('cancellation uses the displayed active validation identity and resets its busy state', async () => {
- const h=await installationCenter();await h.advance(2500);find(h,'/models').at(-1).resolve({items:models});find(h,'/models/pretrained').at(-1).resolve({items:[{...installed,status:'VALIDATING',model_id:'pending',validation_stage:'queued'}]});await h.flush();
+ const h=await installationCenter();child(h,'PretrainedInstallPanel').props.onRefresh();await h.flush();find(h,'/models').at(-1).resolve({items:models});find(h,'/models/pretrained').at(-1).resolve({items:[{...installed,status:'VALIDATING',model_id:'pending',validation_stage:'queued'}]});await h.flush();
  const action=child(h,'PretrainedInstallPanel').props.onCancel('pending');const request=find(h,'/models/pending/cancel-validation')[0];assert.equal(request.init.method,'POST');request.resolve({...models[0],id:'pending',status:'REJECTED',validation_stage:'cancelled'});await action;await h.flush();assert.equal(child(h,'PretrainedInstallPanel').props.busy,'');assert.equal(child(h,'PretrainedInstallPanel').props.item.validation_stage,'cancelled');h.unmount();
 })
 
@@ -181,6 +181,7 @@ test('only the verified current single-arm version is selectable and native prof
  assert.equal(h.tree.type.name,'CheckpointPanel');assert.equal(h.tree.props.benchmark,'LIBERO');assert.ok(child(h,'CheckpointCard'));
  assert.match(nodes(h.tree).find(n=>n?.type==='a' && text(n).trim()==='使用此权重评测').props.href,/libero\?model=single/);
  assert.match(text(h.tree),/其他任务适配版本/);button(h,'选择已验证版本').props.onClick();assert.equal(selected,'single');
+ h.update({item:{...installed,status:'VALIDATING',model_id:'pending',ready_model_id:'single'}});assert.ok(button(h,'取消前向验证'));assert.match(nodes(h.tree).find(n=>n?.type==='a' && text(n).trim()==='使用此权重评测').props.href,/libero\?model=single/);
  h.update({item:{...installed,validated_installation_matches:false}});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.equal(nodes(h.tree).some(n=>n?.type==='a' && text(n).trim()==='使用此权重评测'),false);assert.match(text(h.tree),/安装已变化，需重新验证/);
  h.update({item:{...installed,status:'BLOCKED',qualified_status:'READY'}});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/历史前向检查已通过，本机资格待复验/);
  h.update({item:installed,models:models.slice(1)});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/目录尚未同步/);h.unmount();
@@ -206,17 +207,19 @@ test('Pi0.5 exposes all four benchmark targets from the model landing page', asy
 
 test('native checkpoint validation uses the selected serial registry and refreshes its status', async () => {
   const h = harness('NativeCheckpointPanel.tsx', {benchmark:'robotwin', refreshToken:0})
-  const path = '/robotwin-serial-executions/options?limit=1'
+  const path = '/robotwin-serial-executions/model-options'
   const row = {...models[1],status:'BLOCKED'}
-  find(h,path)[0].resolve({models:{items:[row]}});await h.flush()
+  find(h,path)[0].resolve({items:[row]});await h.flush()
   button(h,'验证当前权重').props.onClick()
   const request=find(h,'/native-models/robotwin/validate')[0]
   assert.equal(request.init.method,'POST');assert.equal(request.init.body,'{}')
   request.resolve({...row,id:'fresh',status:'VALIDATING'});await h.flush()
-  find(h,path).at(-1).resolve({models:{items:[{...row,id:'fresh',status:'VALIDATING'}]}});await h.flush()
+  find(h,path).at(-1).resolve({items:[{...row,id:'fresh',status:'VALIDATING'}]});await h.flush()
   assert.ok(button(h,'取消前向验证'))
-  await h.advance(2500);find(h,path).at(-1).resolve({models:{items:[{...row,id:'fresh',status:'READY'}]}});await h.flush()
+  await h.advance(2500);find(h,path).at(-1).resolve({items:[{...row,id:'fresh',status:'READY'}]});await h.flush()
   assert.ok(text(h.tree).includes('前向验证通过'))
+  assert.equal(button(h,'验证当前权重'),undefined)
+  assert.ok(button(h,'重新运行前向验证'))
   assert.match(nodes(h.tree).find(x=>x?.type==='a').props.href,/robotwin\?model=fresh/)
   assert.equal(h.requests.filter(r=>r.init.method==='POST').length,1)
   h.unmount()
@@ -225,7 +228,7 @@ test('native checkpoint validation uses the selected serial registry and refresh
 test('RoboDojo prepares one native case with the chosen training checkpoint and evaluation seed zero', async () => {
   const h = harness('NativeCheckpointPanel.tsx', {benchmark:'robodojo', refreshToken:0})
   const rows = [0,1,2].map(seed=>({id:'robodojo-pi05-seed'+seed,name:'seed '+seed,status:'NATIVE_VALIDATION_PENDING'}))
-  find(h,'/robodojo-executions/options?limit=1')[0].resolve({models:{items:rows}});await h.flush()
+  find(h,'/robodojo-executions/model-options')[0].resolve({items:rows});await h.flush()
   const buttons=nodes(h.tree).filter(n=>n?.type==='button' && text(n)==='准备单回合验证')
   assert.equal(buttons.length,3);buttons[2].props.onClick()
   const proto='robodojo-simulation42.v2'
@@ -236,4 +239,18 @@ test('RoboDojo prepares one native case with the chosen training checkpoint and 
   const route = new URLSearchParams(h.hash.split('?')[1])
   assert.equal(route.get('model'),rows[2].id);assert.equal(route.get('plan'),'saved-plan');assert.equal(route.get('asset'),'assets-stack-bowls-seed0')
   h.unmount()
+})
+
+test('a qualified installation opens evaluation directly and an idle card does not poll or start a forward', async () => {
+  const h = await installationCenter()
+  const panel = harness('PretrainedInstallPanel.tsx', child(h, 'PretrainedInstallPanel').props)
+  assert.equal(button(panel, '验证当前权重'), undefined)
+  assert.ok(button(panel, '重新运行前向验证'))
+  const link = nodes(panel.tree).find(n => n?.type === 'a' && text(n).includes('使用此权重评测'))
+  assert.match(link.props.href, /evaluation\/libero\?model=single/)
+  const count = h.requests.length
+  await h.advance(7500)
+  assert.equal(h.requests.length, count)
+  assert.equal(h.requests.some(request => request.init.method === 'POST'), false)
+  panel.unmount(); h.unmount()
 })

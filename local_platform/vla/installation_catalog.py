@@ -18,14 +18,6 @@ def catalog(pretrained):
             continue
         folder = lifecycle.paths(key)["checkpoint_dir"]
         installation_identity = weights = None
-        # Exclude duplicate hidden download caches; these bytes are not usable artifacts.
-        if folder.is_dir():
-            for path in folder.rglob("*"):
-                try:
-                    if path.is_file() and not path.is_symlink() and not any(x.startswith(".") for x in path.relative_to(folder).parts):
-                        row["installed_bytes"] += path.stat().st_size
-                except FileNotFoundError:
-                    pass  # Atomic download promotion can race with a read-only status poll.
         if (folder / "installation.json").is_file():
             try:
                 installation, weights = lifecycle.validate_installation(folder, key)
@@ -37,7 +29,21 @@ def catalog(pretrained):
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 row.update(status="REJECTED", installation_status="INVALID",
                            error=str(exc), installation_error=str(exc))
-        model = next((m for m in registered if m.get("algorithm") == key and lifecycle.owns_model(m)), None)
+        elif folder.is_dir():
+            # For partial downloads, count only visible artifacts.
+            for path in folder.rglob("*"):
+                try:
+                    if path.is_file() and not path.is_symlink() and not any(x.startswith(".") for x in path.relative_to(folder).parts):
+                        row["installed_bytes"] += path.stat().st_size
+                except FileNotFoundError:
+                    pass  # Atomic download promotion can race with a read-only status poll.
+        candidates = [m for m in registered if m.get("algorithm") == key and lifecycle.owns_model(m)]
+        current = next((m for m in candidates if installation_identity and m.get("status") == "READY"
+                        and m.get("installation_sha256") == installation_identity and m.get("weights_sha256") == weights), None)
+        if current:
+            row["ready_model_id"] = current["id"]
+        pending = next((m for m in candidates if m.get("status") == "VALIDATING"), None)
+        model = pending or current or next(iter(candidates), None)
         if model:
             row.update(model_id=model["id"], qualified_status=model.get("qualified_status", model["status"]),
                        validation_stage=model.get("validation_stage"),

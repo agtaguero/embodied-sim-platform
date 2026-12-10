@@ -58,7 +58,6 @@ export default function ModelCenter({
   }
   const modelPageActive = view === 'models'
   const [modelTab, setModelTab] = useState<ModelTab>(() => readModelTab(route.params))
-  const modelCatalogActive = modelPageActive && modelTab !== 'native'
   const externalVisited = useRef(new Set<ModelAlgorithm>())
   const [models, setModels] = useState<Model[]>([])
   const [algorithmId, setAlgorithmId] = useState<ModelAlgorithm>(
@@ -74,6 +73,7 @@ export default function ModelCenter({
     (requestedTarget === 'robotwin' || requestedTarget === 'robocasa' || requestedTarget === 'robodojo')
       ? requestedTarget
       : null
+  const modelCatalogActive = modelPageActive && modelTab !== 'native' && !(modelTab === 'install' && nativeTarget)
   const validationRequest = useRef<AbortController | null>(null)
   const validationContext = `${view}:${algorithmId}:${modelTab}:${nativeTarget}`
   const currentValidationContext = useRef(validationContext)
@@ -124,7 +124,11 @@ export default function ModelCenter({
       else errors.push(`公开模型：${message(responses[1].reason)}`)
       setError(errors.join('；'))
       setLoading(false)
-      timer = window.setTimeout(() => void poll(), 2500)
+      const validating = responses.some(
+        (response) =>
+          response.status === 'fulfilled' && response.value.items.some((model) => model.status === 'VALIDATING'),
+      )
+      if (validating) timer = window.setTimeout(() => void poll(), 2500)
     }
     void poll()
     return () => {
@@ -225,7 +229,9 @@ export default function ModelCenter({
       )
       refresh()
       showNotice(
-        cancelled ? '已请求停止当前验证，历史固定版本保持不变' : '已提交前向验证，请在此查看进度；通过后再选择固定版本',
+        cancelled
+          ? '已请求停止当前验证，历史固定版本保持不变'
+          : '前向验证已在后台提交，可以离开此页。通过后即可使用该版本评测。',
       )
     } catch (error) {
       if (!controller.signal.aborted && currentValidationContext.current === context) showNotice(message(error), true)

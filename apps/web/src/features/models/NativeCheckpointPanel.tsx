@@ -15,9 +15,9 @@ type Checkpoint = {
   execution_profile: string
   weights_sha256?: string
 }
-type Options = { models: { items: Checkpoint[] } }
+type Options = { items: Checkpoint[] }
 const names = { robotwin: 'RoboTwin', robocasa: 'RoboCasa', robodojo: 'RoboDojo' }
-const pollValidating = (value: Options) => value.models.items.some((row) => row.status === 'VALIDATING')
+const pollValidating = (value: Options) => value.items.some((row) => row.status === 'VALIDATING')
 const stages: Record<string, string> = {
   queued: '等待计算资源',
   installation_identity: '核验权重与环境',
@@ -34,7 +34,7 @@ export default function NativeCheckpointPanel({
 }) {
   const dojo = benchmark === 'robodojo'
   const base = dojo ? '/robodojo-executions' : `/${benchmark}-serial-executions`
-  const options = usePolledResource<Options>(`${base}/options?limit=1`, {
+  const options = usePolledResource<Options>(`${base}/model-options`, {
     refreshToken,
     intervalMs: 2500,
     pollWhile: pollValidating,
@@ -85,7 +85,7 @@ export default function NativeCheckpointPanel({
       note={
         dojo
           ? '三个训练种子各对应一组 ARX X5 权重。单回合验证使用叠碗任务和布局种子 0，创建方案后可在评测页启动。'
-          : '使用所选基准的原生观测执行前向，通过后可在评测中选择当前版本。'
+          : '首次安装或权重、运行环境变化时，在后台执行一次真实前向验证。通过后可直接评测。'
       }
       refreshing={!!busy || options.refreshing}
       onRefresh={() => void options.refresh()}
@@ -97,8 +97,8 @@ export default function NativeCheckpointPanel({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {options.data?.models.items.length === 0 && <p>当前服务尚未登记此基准的权重。</p>}
-      {options.data?.models.items.map((row) => (
+      {options.data?.items.length === 0 && <p>当前服务尚未登记此基准的权重。</p>}
+      {options.data?.items.map((row) => (
         <CheckpointCard key={row.id || benchmark}>
           <div>
             <h3>{row.name}</h3>
@@ -115,10 +115,15 @@ export default function NativeCheckpointPanel({
                       : '待前向验证'}
             </p>
             {row.error && <p className="model-install-error">{row.error}</p>}
-            {row.weights_sha256 && (
+            {(row.weights_sha256 || (!dojo && row.status === 'READY')) && (
               <details>
-                <summary>权重摘要</summary>
-                <code>{row.weights_sha256}</code>
+                <summary>权重与验证详情</summary>
+                {row.weights_sha256 && <code>{row.weights_sha256}</code>}
+                {!dojo && row.status === 'READY' && (
+                  <button className="text-button" disabled={!!busy || !!options.error} onClick={() => validate(row)}>
+                    重新运行前向验证
+                  </button>
+                )}
               </details>
             )}
           </div>
@@ -133,19 +138,22 @@ export default function NativeCheckpointPanel({
                 准备单回合验证
               </button>
             ) : (
-              <button
-                type="button"
-                className="button secondary"
-                disabled={
-                  !!busy ||
-                  !!options.error ||
-                  row.status === 'NOT_INSTALLED' ||
-                  (row.status === 'VALIDATING' && !row.id)
-                }
-                onClick={() => validate(row)}
-              >
-                {row.status === 'VALIDATING' ? '取消前向验证' : '验证当前权重'}
-              </button>
+              !dojo &&
+              row.status !== 'READY' && (
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={
+                    !!busy ||
+                    !!options.error ||
+                    row.status === 'NOT_INSTALLED' ||
+                    (row.status === 'VALIDATING' && !row.id)
+                  }
+                  onClick={() => validate(row)}
+                >
+                  {row.status === 'VALIDATING' ? '取消前向验证' : '验证当前权重'}
+                </button>
+              )
             )}
             {row.id && (dojo || row.status === 'READY') && (
               <a className="button primary" href={workspaceHref('evaluation', benchmark, { model: row.id })}>

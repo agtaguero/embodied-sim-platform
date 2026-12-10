@@ -508,7 +508,7 @@ test('LIBERO binds current checkpoint and shows suite compatibility without usin
   assert.match(text(h.tree),/每任务50回合.*2,000例/)
   assert.match(text(h.tree),/libero_10/)
   assert.equal(button(h,'验证当前模型'),undefined)
-  const link=nodes(h.tree).find(n=>n?.type==='a'&&text(n).includes('验证当前版本'))
+  const link=nodes(h.tree).find(n=>n?.type==='a'&&text(n).includes('查看权重与验证记录'))
   assert.match(link.props.href,/algorithm=openvla-oft/)
   button(h,'核验安装与方案').props.onClick();await h.flush()
   const request=find(h,'/libero-executions/preview')[0]

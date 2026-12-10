@@ -186,6 +186,16 @@ def catalog_fixture(installation, monkeypatch, status="READY", stage="complete")
     return registry, model
 
 
+def test_verified_installation_remains_selectable_during_another_forward(installation, monkeypatch):
+    registry, ready = catalog_fixture(installation, monkeypatch, "READY", "complete")
+    active = {**ready, "id": "second", "status": "VALIDATING", "validation_stage": "queued"}
+    monkeypatch.setattr(registry.models, "list", lambda: [active, ready])
+    item = installation_catalog(registry)[0]
+    assert item["model_id"] == "second" and item["ready_model_id"] == ready["id"]
+    active["status"] = "REJECTED"
+    assert installation_catalog(registry)[0]["model_id"] == ready["id"]
+
+
 @pytest.mark.parametrize("status,stage", [
     ("READY", "complete"), ("VALIDATING", "queued"), ("VALIDATING", "checkpoint_forward"),
     ("REJECTED", "failed"), ("REJECTED", "cancelled"),
