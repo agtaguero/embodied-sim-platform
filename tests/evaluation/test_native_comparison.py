@@ -12,6 +12,8 @@ import pytest
 from local_platform.evaluation.comparison.service import EvaluationComparisonService
 from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
 from local_platform.evaluation.comparison.reports import ComparisonReportStore
+from local_platform.cluster_execution.artifact_store.domain_files import DomainFileTooLarge
+from local_platform.execution_errors import ReplicaCacheStateError, VersionReadUnavailable
 from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.evaluation.comparison.native import SOURCES, SCHEMAS, NATIVE_FIELDS, MODEL_FIELDS, INITIAL_EVIDENCE
@@ -32,14 +34,19 @@ def seal(value):
     return {**value, 'sha256': digest(value)}
 
 
+@pytest.fixture
+def comparison_seeds():
+    return [0]
+
+
 @pytest.fixture(params=list(SERVICES))
-def fixture(request, tmp_path, monkeypatch):
+def fixture(request, tmp_path, monkeypatch, comparison_seeds):
     namespace = request.param
     module_name, class_name, protocol_id = SERVICES[namespace]
     manager = Manager(tmp_path / 'data')
     plans = ProtocolPlanService(manager.directory)
     protocol = get_protocol(protocol_id)
-    overrides = {'episodes': 2, 'eval_seeds': [0]}
+    overrides = {'episodes': 2, 'eval_seeds': comparison_seeds}
     plan = plans.create({'name': 'Synthetic comparison source', 'selection': {'protocol_id': protocol_id,
         'expected_sha256': protocol['sha256'], 'configuration_ids': [protocol['configurations'][0]['id']], 'overrides': overrides}})
     module = importlib.import_module('local_platform.' + module_name + '.service')
@@ -48,7 +55,8 @@ def fixture(request, tmp_path, monkeypatch):
     raw = cls(manager, plans, *extra, project=tmp_path)
     frozen = {key: {'fixture': True} for key in NATIVE_FIELDS[namespace]}
     if namespace == 'robocasa_serial':
-        frozen['native'] = {'0': {'assets': {'assets_verified': True, 'content_digest': 'a' * 64}}}
+        frozen['native'] = {str(seed): {'assets': {'assets_verified': True, 'content_digest': 'a' * 64}}
+                            for seed in comparison_seeds}
     frozen.update({key: {'fixture': True} for key in MODEL_FIELDS[namespace]})
     if namespace == 'robodojo':
         frozen['checkpoints'] = {'0': {'model_id': 'robodojo-pi05-seed0', 'sha256': 'b' * 64,
@@ -71,8 +79,8 @@ def fixture(request, tmp_path, monkeypatch):
     def create():
         return service.create({**payload, 'name': 'Synthetic invocation label'})
 
-    def attempt(execution, *, successes=(True, False), status='succeeded', missing_initial=False, resume=False):
-        stream = execution['streams'][0]
+    def attempt(execution, *, successes=(True, False), status='succeeded', missing_initial=False, resume=False, stream_index=0):
+        stream = execution['streams'][stream_index]
         service.enqueue(execution['id'], stream['stream_id'], {}, resume=resume)
         run_id = manager.queue.get_nowait()
         value = raw._load(execution['id'])
@@ -266,36 +274,53 @@ def test_libero_model_implementations_are_subjects_but_shared_changes_block_delt
     assert not report['score_comparison_available'] and 'native.implementation' in {d['field'] for d in report['differences']}
 
 
-@pytest.mark.parametrize('fixture', ['robocasa_serial'], indirect=True)
-def test_robocasa_completed_native_receipt_must_match_frozen_seed_manifest_and_bytes(fixture):
+def publish_native_receipt(f, file, sealed, raw):
+    data = json.dumps(raw).encode()
+    file.write_bytes(data)
+    sealed['artifacts'] = {'native_result': {'path': str(file), 'sha256': hashlib.sha256(data).hexdigest(),
+                                             'size_bytes': len(data)}}
+    sealed.pop('sha256')
+    sealed['sha256'] = digest(sealed)
+    with f.manager.store.db:
+        f.manager.store.db.execute('UPDATE robocasa_serial_attempt_state SET result=?,sha256=? WHERE run_id=?',
+                                   (json.dumps(sealed), sealed['sha256'], sealed['run_id']))
+
+
+@pytest.fixture
+def robocasa_receipts(fixture):
     f = fixture
-    assets = f.frozen['native']['0']['assets']
-    assets['manifest_sha256'] = 'b' * 64
+    for seed in f.frozen['native'].values():
+        seed['assets']['manifest_sha256'] = 'b' * 64
     f.frozen['binding']['identity_sha256'] = 'c' * 64
     old = f.create()
-    f.attempt(old)
-    del assets['assets_verified']
+    for index, seed in enumerate(f.frozen['native'].values()):
+        f.attempt(old, stream_index=index)
+        del seed['assets']['assets_verified']
     f.frozen['asset_scope'] = 'pinned_manifest'
     new = f.create()
-    run_id, sealed = f.attempt(new)
     ids = [old['id'], new['id']]
+    receipts = {}
+    for index, stream in enumerate(f.raw._load(new['id'])['streams']):
+        run_id, sealed = f.attempt(new, stream_index=index)
+        seed = str(stream['eval_seed'])
+        invocation = {key: stream[key] for key in ('eval_seed', 'tasks', 'split')}
+        assets = f.frozen['native'][seed]['assets']
+        raw = {'schema': 'robocasa-native-sequence-result.v1', 'invocation': invocation,
+               'model_identity': 'c' * 64, 'runtime_identities': {'assets': {**assets, 'assets_verified': True}}}
+        file = f.manager.directory / 'runs' / run_id / 'native' / 'native-result.json'
+        file.parent.mkdir(parents=True, exist_ok=True)
+        receipts[seed] = file, sealed, raw
     assert not f.core.compare(ids)['score_comparison_available']
-    stream = f.raw._load(new['id'])['streams'][0]
-    invocation = {key: stream[key] for key in ('eval_seed', 'tasks', 'split')}
-    raw = {'schema': 'robocasa-native-sequence-result.v1', 'invocation': invocation,
-           'model_identity': 'c' * 64, 'runtime_identities': {'assets': {**assets, 'assets_verified': True}}}
-    file = f.manager.directory / 'runs' / run_id / 'native' / 'native-result.json'
-    file.parent.mkdir(parents=True, exist_ok=True)
-    def publish():
-        data = json.dumps(raw).encode()
-        file.write_bytes(data)
-        sealed['artifacts'] = {'native_result': {'path': str(file), 'sha256': hashlib.sha256(data).hexdigest(), 'size_bytes': len(data)}}
-        sealed.pop('sha256')
-        sealed['sha256'] = digest(sealed)
-        with f.manager.store.db:
-            f.manager.store.db.execute('UPDATE robocasa_serial_attempt_state SET result=?,sha256=? WHERE run_id=?',
-                                       (json.dumps(sealed), sealed['sha256'], run_id))
-    publish()
+    for receipt in receipts.values():
+        publish_native_receipt(f, *receipt)
+    return ids, receipts
+
+
+@pytest.mark.parametrize('fixture', ['robocasa_serial'], indirect=True)
+def test_robocasa_completed_native_receipt_must_match_frozen_seed_manifest_and_bytes(fixture, robocasa_receipts):
+    f = fixture
+    ids, receipts = robocasa_receipts
+    file, sealed, raw = receipts['0']
     report = f.core.compare(ids)
     assert report['score_comparison_available'] and report['executions'][1]['runtime_identity']['asset_proofs']['0']['source'] == 'native_result'
     data = file.read_bytes()
@@ -305,12 +330,40 @@ def test_robocasa_completed_native_receipt_must_match_frozen_seed_manifest_and_b
         actual = raw['runtime_identities']['assets']
         original = actual[field]
         actual[field] = wrong
-        publish()
+        publish_native_receipt(f, file, sealed, raw)
         assert not f.core.compare(ids)['score_comparison_available']
         actual[field] = original
-    invocation['eval_seed'] = 2
-    publish()
+    raw['invocation']['eval_seed'] = 2
+    publish_native_receipt(f, file, sealed, raw)
     assert not f.core.compare(ids)['score_comparison_available']
+
+
+@pytest.mark.parametrize('fixture', ['robocasa_serial'], indirect=True)
+@pytest.mark.parametrize('comparison_seeds', [[0, 1]])
+def test_robocasa_retained_receipt_errors_preserve_other_seeds_or_allow_retry(fixture, robocasa_receipts, monkeypatch):
+    f = fixture
+    ids, receipts = robocasa_receipts
+    report = f.core.compare(ids)
+    proofs = report['executions'][1]['runtime_identity']['asset_proofs']
+    assert report['score_comparison_available'] and set(proofs) == {'0', '1'}
+
+    def hydrate(path, *, max_bytes):
+        if path == receipts['1'][0] and failure is not None:
+            raise failure
+        return [path]
+
+    monkeypatch.setattr(f.manager, 'domain_files', SimpleNamespace(hydrate=hydrate), raising=False)
+    for failure in (DomainFileTooLarge(), ReplicaCacheStateError()):
+        partial = f.core.compare(ids)
+        assert not partial['score_comparison_available']
+        assert partial['executions'][1]['runtime_identity']['asset_proofs'] == {'0': proofs['0']}
+        assert any('种子 1' in issue for issue in partial['executions'][1]['condition_issues'])
+    failure = VersionReadUnavailable()
+    response = f.client.post('/api/protocol-comparisons', json={'execution_ids': ids})
+    assert response.status_code == 503 and int(response.headers['Retry-After']) > 0
+    failure = None
+    retried = f.client.post('/api/protocol-comparisons', json={'execution_ids': ids})
+    assert retried.status_code == 200 and retried.json()['score_comparison_available']
 
 
 @pytest.mark.parametrize('fixture', ['robodojo'], indirect=True)

@@ -3,6 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from fastapi import HTTPException
+
 from local_platform.evaluation.comparison.service import _hash
 from local_platform.vla.catalog import MODELS
 
@@ -74,21 +76,24 @@ def robocasa_asset_proof(preflight, record, directory, files):
     if not recorded.is_absolute() or ".." in recorded.parts or recorded.parts[-4:] != member.parts:
         return None
     path = Path(directory) / member
-    if files is not None and not files.hydrate(path, max_bytes=size):
-        return None
     try:
+        if files is not None and not files.hydrate(path, max_bytes=size):
+            return None
         if not path.is_file() or path.resolve() != path or path.stat().st_size != size:
             return None
         with path.open("rb") as handle:
             raw = handle.read(size + 1)
-    except FileNotFoundError:
+        if len(raw) != size or hashlib.sha256(raw).hexdigest() != ref["sha256"]:
+            return None
+        document = json.loads(raw)
+    except (FileNotFoundError, ValueError, RecursionError):
+        # A missing or unverified receipt affects only this invocation.
         return None
-    if len(raw) != size or hashlib.sha256(raw).hexdigest() != ref["sha256"]:
-        return None
-    document = json.loads(raw)
+    except OSError as exc:
+        raise HTTPException(503, "暂时无法读取 RoboCasa 原生结果", headers={"Retry-After": "2"}) from exc
     invocation = {key: stream[key] for key in ("tasks", "split", "eval_seed")}
     expected = {**native, "assets": {**assets, "assets_verified": True}}
-    if (document.get("schema") != "robocasa-native-sequence-result.v1"
+    if (not isinstance(document, dict) or document.get("schema") != "robocasa-native-sequence-result.v1"
             or document.get("invocation") != invocation or document.get("runtime_identities") != expected
             or not _hash(preflight.get("binding", {}).get("identity_sha256"))
             or document.get("model_identity") != preflight["binding"]["identity_sha256"]):
