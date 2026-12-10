@@ -9,7 +9,8 @@ const { sourceFile } = require('./source-files.cjs')
 function load(name, imports = {}) {
   const module = { exports: {} }
   const code = ts.transpileModule(fs.readFileSync(sourceFile(name), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    fileName: name,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   }).outputText
   vm.runInNewContext(
     code,
@@ -168,4 +169,58 @@ test('joint editing composes parent motion about native anchors and restores an 
   assert.deepEqual(mesh.matrix.elements, new THREE.Matrix4().makeTranslation(1, 0, 0).elements)
   poseArticulation(group, rig, {})
   assert.equal(mesh.matrix.elements[12], 0.8)
+})
+
+test('scene check links use reported nodes and task creation requires the matching clean checked version', () => {
+  const { SceneCheckResults, requestIssue } = load('SceneCheckResults.tsx', {
+    '../generation/generation-navigation': refs,
+  })
+  const { createElement } = require('react')
+  const { renderToStaticMarkup } = require('react-dom/server')
+  const resource = { ...asset, kind: 'scene', revision: 3 }
+  const report = {
+    resource,
+    status: 'completed',
+    engine_load: { status: 'passed' },
+    physics: { status: 'passed', completed_steps: 10 },
+  }
+  const props = { resource, report, canLocate: (id) => id === 'robot', onTask() {}, onLocate() {} }
+  const view = (changes) => renderToStaticMarkup(createElement(SceneCheckResults, { ...props, ...changes }))
+  const canCreate = (markup) => !/<button[^>]*disabled/.test(markup)
+  assert.ok(canCreate(view({})))
+  for (const state of [
+    { dirty: true },
+    { pending: true },
+    { report: undefined },
+    { report: { ...report, archived: true } },
+    { report: { ...report, status: 'queued' } },
+    { report: { ...report, resource: { ...resource, content_sha256: 'wrong' } } },
+    { report: { ...report, physics: { status: 'failed' } } },
+  ]) {
+    assert.equal(canCreate(view(state)), false)
+  }
+  const issue = requestIssue(Object.assign(new Error('输入无效'), { detail: { node_ids: ['robot', 'removed'] } }))
+  const failure = view({ rejection: issue })
+  assert.match(failure, /检查未能启动/)
+  assert.match(failure, /aria-label="定位对象 robot"/)
+  assert.doesNotMatch(failure, /aria-label="定位对象 removed"/)
+  assert.match(failure, /removed（已移除或替换）/)
+  const global = view({ report: { ...report, engine_load: { status: 'failed', diagnosis: 'global error' } } })
+  assert.match(global, /global error/)
+  assert.doesNotMatch(global, /aria-label="定位对象/)
+  const contact = view({
+    report: {
+      ...report,
+      physics: {
+        ...report.physics,
+        contacts_initial: {
+          count: 1,
+          min_distance: -0.001,
+          pairs: [{ node_ids: ['robot'], distance_m: -0.001 }],
+        },
+      },
+    },
+  })
+  assert.ok(canCreate(contact))
+  assert.match(contact, /查看接触对象/)
 })

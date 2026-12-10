@@ -101,13 +101,16 @@ def test_missing_scene_input_never_reaches_worker(api):
     result=client.post(route(record),json={}).json()
     assert result['status']=='failed' and result['static_check']['status']=='failed'
     assert result['engine_load']['status']=='not_checked'
+    assert result['static_check']['components'][0]['node_id']=='object0'
 
 
 @pytest.mark.parametrize('properties',[{'units':'cm'},{'coordinate_frame':'right_handed_y_up'},{'format':'glb'}])
 def test_unadapted_input_capability_rejected_before_worker(api,properties):
     client,_,_,_,service=api;asset=create(client,**properties);record=scene(client,[asset])
     service.runner=lambda *_:pytest.fail('worker must not run')
-    assert client.post(route(record),json={}).status_code==422
+    response=client.post(route(record),json={})
+    assert response.status_code==422
+    assert response.json()['detail']['node_ids']==['object0']
 
 
 def test_declared_adaptation_is_selected_and_version_checked_natively(api):

@@ -51,26 +51,29 @@ class SceneCompositionService(AssetInspectionService):
         if len(nodes) > MAX_NODES: raise HTTPException(413, '本地原生组合最多64个场景节点')
         result = []
         for node in nodes:
-            asset = self._resolve(node['asset'], 'asset')
-            adaptation = self._resolve(node['adaptation'], 'adaptation') if node['adaptation'] else None
-            if adaptation:
-                data = adaptation['data']
-                if data['asset'] != node['asset']: raise HTTPException(422, '节点适配版本不属于所选资产版本：' + node['node_id'])
-                if data['engine'] != 'mujoco': raise HTTPException(422, '场景组合仅支持MuJoCo适配：' + node['node_id'])
-                if Path(data['entrypoint'] or '').suffix.lower() not in {'.xml', '.urdf'}:
-                    raise HTTPException(422, 'MuJoCo适配需要XML或URDF入口：' + node['node_id'])
-                source = adaptation
-            else:
-                data = asset['data']
-                if data['units'] != 'm' or data['coordinate_frame'] != 'right_handed_z_up':
-                    raise HTTPException(422, '场景资产需要米和右手Z向上坐标，或明确的MuJoCo适配：' + node['node_id'])
-                if data['format'] not in {'mjcf', 'urdf', 'primitive'}:
-                    raise HTTPException(422, '此资产尚无MuJoCo组合适配：' + node['node_id'])
-                if data['format'] == 'primitive' and data['files']:
-                    raise HTTPException(422, 'primitive不能携带未消费的文件，请使用明确的原生格式')
-                source = asset
-            if source['data'].get('format') != 'primitive' and not source['data']['entrypoint']:
-                raise HTTPException(422, '场景资产缺少实际原生入口：' + node['node_id'])
+            try:
+                asset = self._resolve(node['asset'], 'asset')
+                adaptation = self._resolve(node['adaptation'], 'adaptation') if node['adaptation'] else None
+                if adaptation:
+                    data = adaptation['data']
+                    if data['asset'] != node['asset']: raise HTTPException(422, '节点适配版本不属于所选资产版本：' + node['node_id'])
+                    if data['engine'] != 'mujoco': raise HTTPException(422, '场景组合仅支持MuJoCo适配：' + node['node_id'])
+                    if Path(data['entrypoint'] or '').suffix.lower() not in {'.xml', '.urdf'}:
+                        raise HTTPException(422, 'MuJoCo适配需要XML或URDF入口：' + node['node_id'])
+                    source = adaptation
+                else:
+                    data = asset['data']
+                    if data['units'] != 'm' or data['coordinate_frame'] != 'right_handed_z_up':
+                        raise HTTPException(422, '场景资产需要米和右手Z向上坐标，或明确的MuJoCo适配：' + node['node_id'])
+                    if data['format'] not in {'mjcf', 'urdf', 'primitive'}:
+                        raise HTTPException(422, '此资产尚无MuJoCo组合适配：' + node['node_id'])
+                    if data['format'] == 'primitive' and data['files']:
+                        raise HTTPException(422, 'primitive不能携带未消费的文件，请使用明确的原生格式')
+                    source = asset
+                if source['data'].get('format') != 'primitive' and not source['data']['entrypoint']:
+                    raise HTTPException(422, '场景资产缺少实际原生入口：' + node['node_id'])
+            except HTTPException as exc:
+                raise HTTPException(exc.status_code, {'message': str(exc.detail), 'node_ids': [node['node_id']]}) from exc
             result.append({'node_id': node['node_id'], 'asset': asset, 'adaptation': adaptation, 'source': source})
         return result
 
@@ -92,7 +95,10 @@ class SceneCompositionService(AssetInspectionService):
         if len(files) > MAX_FILES or sum(item['size_bytes'] for item in files) > MAX_BYTES:
             raise HTTPException(413, '场景原生输入超过1024文件或1 GiB上限')
         for node in self._components(record):
-            self.files.check_limits(node['source'])
+            try:
+                self.files.check_limits(node['source'])
+            except HTTPException as exc:
+                raise HTTPException(exc.status_code, {'message': str(exc.detail), 'node_ids': [node['node_id']]}) from exc
 
     def _check(self, record):
         if self._checker_identity() != self.checker_sha256:

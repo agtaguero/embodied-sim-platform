@@ -137,7 +137,11 @@ def test_seeded_sampling_constraints_and_saved_state_repeat(stage):
     req["seed"] += 1
     assert worker.execute(req)["model"]["composition"]["nodes"]["cube"]["sampled_pose"] != first["model"]["composition"]["nodes"]["cube"]["sampled_pose"]
     req["scene"]["constraints"][0]["value"] = 4.
-    assert "32 sampling" in worker.execute(req)["engine_load"]["diagnosis"]
+    failure = worker.execute(req)["engine_load"]
+    assert "32 sampling" in failure["diagnosis"]
+    issue, = failure["issues"]
+    assert issue["node_ids"] == ["cube", "floor"]
+    assert issue["constraint"]["measured_m"] < issue["constraint"]["required_m"] == 4.
 
 
 @pytest.mark.parametrize("mutation", ["physics", "parameters", "primitive", "unit", "reference", "static_mass"])
@@ -155,6 +159,31 @@ def test_reject_unsupported_configuration(stage, mutation):
     result = worker.execute(req)
     assert result["engine_load"]["status"] == "failed", result
     assert result["task_execution"] == "not_checked"
+    assert [item["node_ids"] for item in result["engine_load"].get("issues", [])] == ([] if mutation == "physics" else [["cube"]])
+
+
+def test_contact_observations_and_native_warning_owners(stage):
+    from local_platform.scene_composition.diagnostics import physics_issues
+    cube = asset("cube", props={"shape": "box", "half_size_m": [.05]*3})
+    floor = asset("floor", props={"shape": "plane"}, kind="environment")
+    req = request([("cube", cube, None, [0., 0., .04]), ("floor", floor, None, [0., 0., 0.])])
+    result = worker.execute(req)
+    passed(result)
+    pair, = result["physics"]["contacts_initial"]["pairs"]
+    assert pair["node_ids"] == ["cube", "floor"]
+    assert pair["distance_m"] == pytest.approx(-.01)
+    model, composition = worker._compose(req, mj, np)
+    data = mj.MjData(model)
+    warnings = [{"type": "mjWARN_BADQACC", "last_info": 1}]
+    assert physics_issues(mj, model, data, composition["nodes"], warnings, "acceleration")[0]["node_ids"] == ["cube"]
+    assert not physics_issues(mj, model, data, composition["nodes"], [], "global")
+
+
+def test_native_compiler_failure_locates_named_body(stage):
+    robot, path = file_node(stage, xml='<mujoco><worldbody><body name="massless"><joint/></body></worldbody></mujoco>')
+    req = request([("arm", robot, path, [0., 0., 0.])])
+    result = worker.execute(req)
+    assert result["engine_load"]["issues"][0]["node_ids"] == ["arm"]
 
 
 def test_portable_robot_extracts_only_robot_subtree(stage):

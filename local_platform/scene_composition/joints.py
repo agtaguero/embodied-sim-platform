@@ -2,12 +2,7 @@
 import math
 
 from local_platform.asset_inspection.articulation import joint_couplings
-
-
-class NodeProblem(ValueError):
-    def __init__(self, message, *node_ids):
-        super().__init__(message)
-        self.node_ids = list(dict.fromkeys(node_ids))
+from local_platform.scene_composition.diagnostics import NodeProblem
 
 
 def initial_joint_values(mj, model, nodes):

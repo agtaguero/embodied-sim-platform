@@ -17,6 +17,7 @@ import sys
 import warnings
 
 from local_platform.asset_inspection import worker as inspection
+from local_platform.scene_composition.diagnostics import NodeProblem, compile_problem, contact_pairs, physics_issues
 from local_platform.scene_composition.joints import initial_joint_values
 from local_platform.resources.models import AssetData, AdaptationData, SceneData
 from local_platform.native.worker_identity import worker_sources, verify_worker_request
@@ -85,7 +86,13 @@ def _sample(scene, seed):
             return poses, attempt, results
         if not scene["randomization"]:
             break
-    raise ValueError("Node-position constraints failed within 32 sampling attempts; these are not mesh collision tests")
+    failed = [item for item in results if not item["passed"]]
+    problem = NodeProblem("Node-position constraints failed within 32 sampling attempts; these are not mesh collision tests")
+    problem.issues = [{"node_ids": item["constraint"]["nodes"],
+                       "constraint": {"kind": item["constraint"]["kind"], "required_m": item["constraint"]["value"], "measured_m": item["measured_m"]},
+                       "message": f'{item["constraint"]["kind"]}: {item["measured_m"]:.5g} m < {item["constraint"]["value"]:.5g} m'}
+                      for item in failed]
+    raise problem
 
 
 def _primitive(mj, asset):
@@ -215,72 +222,75 @@ def _compose(request, mj, np):
     path_aliases = []
     for node in scene["objects"]:
         node_id, parameters = node["node_id"], node["parameters"]
-        if set(parameters) - {"mass_kg", "friction", "joint_positions"}:
-            raise ValueError(f"Unsupported parameters for node {node_id}")
-        staged = by_id[node_id]
-        if set(staged) != {"node_id", "asset", "adaptation", "entrypoint"}:
-            raise ValueError("Staged node fields do not match the composition contract")
-        asset, adaptation = staged["asset"], staged["adaptation"]
-        if _ref(asset) != node["asset"]:
-            raise ValueError(f"Asset version reference mismatch for {node_id}")
-        AssetData.model_validate(asset["data"])
-        if adaptation is not None:
-            AdaptationData.model_validate(adaptation["data"])
-            if (_ref(adaptation) != node["adaptation"] or adaptation["data"]["asset"] != node["asset"]
-                    or adaptation["data"]["engine"] != "mujoco"
-                    or adaptation["data"]["engine_version"] != mj.__version__):
-                raise ValueError(f"Adaptation version, asset binding or engine mismatch for {node_id}")
-        elif node["adaptation"] is not None:
-            raise ValueError(f"Missing requested adaptation for {node_id}")
-        source = adaptation or asset
-        if adaptation is None and (asset["data"]["units"] != "m"
-                                   or asset["data"]["coordinate_frame"] != "right_handed_z_up"):
-            raise ValueError("Composition requires metres and right_handed_z_up, or an explicit MuJoCo adaptation")
-        entrypoint = staged["entrypoint"]
-        if entrypoint is None:
-            if adaptation is not None or asset["data"]["format"] != "primitive":
-                raise ValueError("File assets require a staged entrypoint")
-            child = _primitive(mj, asset)
-        else:
-            if (not isinstance(entrypoint, str) or (adaptation is None and asset["data"]["format"] not in {"mjcf", "urdf"})):
-                raise ValueError("Only MJCF/URDF file assets can be composed")
-            path = Path(entrypoint)
-            if (not path.is_absolute() or path.is_symlink() or not path.is_file()
-                    or not path.resolve().is_relative_to(inspection.staging_root())):
-                raise ValueError("entrypoint must be a regular staged file inside the worker directory")
-            declared = source["data"]["entrypoint"]
-            if not declared or path.suffix.lower() not in {".xml", ".urdf"}:
-                raise ValueError("File asset entrypoint must be declared MJCF XML or URDF")
-            child = mj.MjSpec.from_file(str(path))
-            source_root = path.parents[len(Path(declared).parts)-1]
-            if package_root is not None and not path.resolve().is_relative_to(Path(package_root).resolve()):
-                raise ValueError("entrypoint must belong to the declared package_root")
-            path_aliases.append((str(source_root), "resource://" + source["content_sha256"]))
-        _name_elements(child)
-        if "mass_kg" in parameters:
-            _mass_override(mj, child, _number(parameters["mass_kg"], "mass_kg", .000001, 100000))
-        local_friction = friction
-        if "friction" in parameters:
-            local_friction = _number(parameters["friction"], "node friction", 0, 10)
-        if local_friction is not None:
-            for geom in child.geoms:
-                geom.friction = [local_friction, geom.friction[1], geom.friction[2]]
-        child_options = _options(child.option)
-        overrides = {key: {"source": value, "scene": composition["global_configuration"]["native_option"][key]}
-                     for key, value in child_options.items()
-                     if value != composition["global_configuration"]["native_option"][key]}
-        for key in child_options:
-            setattr(child.option, key, getattr(parent.option, key))
-        prefix = node_id + "/"
-        frame = parent.worldbody.add_frame(name="node/" + node_id,
-                                           pos=poses[node_id]["position"], quat=poses[node_id]["quaternion"])
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            parent.attach(child, prefix=prefix, frame=frame)
-        composition["attachment_diagnostics"].extend(str(item.message)[:2000] for item in caught)
-        composition["nodes"][node_id] = {"prefix": prefix, "asset": node["asset"], "adaptation": node["adaptation"],
-            "source_files": source["data"]["files"], "sampled_pose": poses[node_id], "parameters": parameters,
-            "source_option_overrides": overrides}
+        try:
+            if set(parameters) - {"mass_kg", "friction", "joint_positions"}:
+                raise ValueError(f"Unsupported parameters for node {node_id}")
+            staged = by_id[node_id]
+            if set(staged) != {"node_id", "asset", "adaptation", "entrypoint"}:
+                raise ValueError("Staged node fields do not match the composition contract")
+            asset, adaptation = staged["asset"], staged["adaptation"]
+            if _ref(asset) != node["asset"]:
+                raise ValueError(f"Asset version reference mismatch for {node_id}")
+            AssetData.model_validate(asset["data"])
+            if adaptation is not None:
+                AdaptationData.model_validate(adaptation["data"])
+                if (_ref(adaptation) != node["adaptation"] or adaptation["data"]["asset"] != node["asset"]
+                        or adaptation["data"]["engine"] != "mujoco"
+                        or adaptation["data"]["engine_version"] != mj.__version__):
+                    raise ValueError(f"Adaptation version, asset binding or engine mismatch for {node_id}")
+            elif node["adaptation"] is not None:
+                raise ValueError(f"Missing requested adaptation for {node_id}")
+            source = adaptation or asset
+            if adaptation is None and (asset["data"]["units"] != "m"
+                                       or asset["data"]["coordinate_frame"] != "right_handed_z_up"):
+                raise ValueError("Composition requires metres and right_handed_z_up, or an explicit MuJoCo adaptation")
+            entrypoint = staged["entrypoint"]
+            if entrypoint is None:
+                if adaptation is not None or asset["data"]["format"] != "primitive":
+                    raise ValueError("File assets require a staged entrypoint")
+                child = _primitive(mj, asset)
+            else:
+                if (not isinstance(entrypoint, str) or (adaptation is None and asset["data"]["format"] not in {"mjcf", "urdf"})):
+                    raise ValueError("Only MJCF/URDF file assets can be composed")
+                path = Path(entrypoint)
+                if (not path.is_absolute() or path.is_symlink() or not path.is_file()
+                        or not path.resolve().is_relative_to(inspection.staging_root())):
+                    raise ValueError("entrypoint must be a regular staged file inside the worker directory")
+                declared = source["data"]["entrypoint"]
+                if not declared or path.suffix.lower() not in {".xml", ".urdf"}:
+                    raise ValueError("File asset entrypoint must be declared MJCF XML or URDF")
+                child = mj.MjSpec.from_file(str(path))
+                source_root = path.parents[len(Path(declared).parts)-1]
+                if package_root is not None and not path.resolve().is_relative_to(Path(package_root).resolve()):
+                    raise ValueError("entrypoint must belong to the declared package_root")
+                path_aliases.append((str(source_root), "resource://" + source["content_sha256"]))
+            _name_elements(child)
+            if "mass_kg" in parameters:
+                _mass_override(mj, child, _number(parameters["mass_kg"], "mass_kg", .000001, 100000))
+            local_friction = friction
+            if "friction" in parameters:
+                local_friction = _number(parameters["friction"], "node friction", 0, 10)
+            if local_friction is not None:
+                for geom in child.geoms:
+                    geom.friction = [local_friction, geom.friction[1], geom.friction[2]]
+            child_options = _options(child.option)
+            overrides = {key: {"source": value, "scene": composition["global_configuration"]["native_option"][key]}
+                         for key, value in child_options.items()
+                         if value != composition["global_configuration"]["native_option"][key]}
+            for key in child_options:
+                setattr(child.option, key, getattr(parent.option, key))
+            prefix = node_id + "/"
+            frame = parent.worldbody.add_frame(name="node/" + node_id,
+                                               pos=poses[node_id]["position"], quat=poses[node_id]["quaternion"])
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                parent.attach(child, prefix=prefix, frame=frame)
+            composition["attachment_diagnostics"].extend(str(item.message)[:2000] for item in caught)
+            composition["nodes"][node_id] = {"prefix": prefix, "asset": node["asset"], "adaptation": node["adaptation"],
+                "source_files": source["data"]["files"], "sampled_pose": poses[node_id], "parameters": parameters,
+                "source_option_overrides": overrides}
+        except (ValueError, KeyError, TypeError, OSError, RuntimeError) as exc:
+            raise NodeProblem(str(exc), node_id) from exc
     for camera in scene["cameras"]:
         forward = np.asarray(camera["target"])-np.asarray(camera["position"])
         forward /= np.linalg.norm(forward)
@@ -296,8 +306,14 @@ def _compose(request, mj, np):
             type=mj.mjtLightType.mjLIGHT_POINT)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        model = parent.compile()
-        xml = parent.to_xml()
+        try:
+            model = parent.compile()
+            xml = parent.to_xml()
+        except ValueError as exc:
+            problem = compile_problem(exc, composition["nodes"])
+            if problem:
+                raise problem from exc
+            raise
     composition["attachment_diagnostics"].extend(str(item.message)[:2000] for item in caught)
     # Canonical resource identifiers prevent temporary staging paths from changing identity.
     for path, alias in sorted(path_aliases, key=lambda item: -len(item[0])):
@@ -335,6 +351,8 @@ def execute(request):
         model, composition = _compose(request, mj, np)
     except Exception as exc:
         result["engine_load"] = {"status": "failed", "diagnosis": inspection._diagnosis(exc)}
+        if isinstance(exc, NodeProblem):
+            result["engine_load"]["issues"] = exc.issues
         return result
     result["engine_load"] = {"status": "passed"}
     physics, data = result["physics"], None
@@ -380,6 +398,7 @@ def execute(request):
         if not physics["finite"] or physics["warnings"]:
             raise ValueError("Initial forward state is non-finite or generated warnings")
         physics["contacts_initial"] = inspection._contacts(data)
+        physics["contacts_initial"]["pairs"] = contact_pairs(mj, model, data, composition["nodes"])
         result["geometry"] = inspection._geometry(mj, model, data)
         result["geometry"]["node_poses"] = {key: item["sampled_pose"] for key, item in composition["nodes"].items()}
         for geom in result["geometry"]["geoms"]:
@@ -403,11 +422,14 @@ def execute(request):
         mj.mj_forward(model, data)
         physics["finite"], physics["warnings"] = inspection._finite(np, data), inspection._warnings(mj, data)
         physics["contacts_final"] = inspection._contacts(data)
+        physics["contacts_final"]["pairs"] = contact_pairs(mj, model, data, composition["nodes"])
         if not physics["finite"] or physics["warnings"]:
             raise ValueError("Final state is non-finite or generated warnings")
         physics["status"] = "passed"
     except Exception as exc:
         physics["diagnosis"] = inspection._diagnosis(exc)
+        if data is not None:
+            physics["issues"] = physics_issues(mj, model, data, composition["nodes"], physics["warnings"], physics["diagnosis"])
     finally:
         if data is not None:
             physics["simulation_seconds"] = float(data.time) if math.isfinite(float(data.time)) else None

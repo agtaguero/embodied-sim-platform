@@ -510,3 +510,76 @@
 .scene-joints .text-button {
   justify-self: start;
 }
+
+.scene-check-results {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  min-width: 0;
+}
+.scene-check-results header,
+.scene-check-results h3,
+.scene-issues li > div,
+.scene-contacts > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scene-check-results header {
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.scene-check-results h3 {
+  margin: 3px 0 0;
+  font-size: var(--font-size-2);
+}
+.scene-check-results h3[data-outcome='passed'] {
+  color: var(--success-text);
+}
+.scene-check-results h3[data-outcome='failed'] {
+  color: var(--danger-text);
+}
+.scene-check-results small,
+.scene-check-results p,
+.scene-contacts {
+  color: var(--text-secondary);
+  font-size: var(--font-size-1);
+}
+.scene-check-results p,
+.scene-issues {
+  margin: 0;
+}
+.scene-issues {
+  padding: 0;
+  list-style: none;
+}
+.scene-issues li {
+  display: grid;
+  gap: 5px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.scene-locate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  color: var(--accent-text);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.scene-locate:hover {
+  border-color: var(--accent);
+}
+.scene-contacts summary {
+  cursor: pointer;
+}
+.scene-contacts > div {
+  padding-top: 4px;
+}

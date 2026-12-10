@@ -25,7 +25,9 @@ import {
 } from 'lucide-react'
 import { api } from '../../shared/api'
 import { disposeObject, nativeObjects } from './AssetPreview'
-import type { Geometry, Inspection } from './AssetPreview'
+import type { Geometry } from './AssetPreview'
+import { SceneCheckResults, requestIssue } from './SceneCheckResults'
+import type { SceneIssue, SceneReport as Report } from './SceneCheckResults'
 import type { Reference, Resource } from './ResourceCenter'
 import './SceneEditor.css'
 import { ResourceReferenceLink } from './ResourceRelations'
@@ -57,12 +59,6 @@ type Draft = {
   randomization: { node_id: string; parameter: string; minimum: number; maximum: number }[]
   constraints: { kind: string; nodes: string[]; value: number }[]
 }
-type Report = Inspection & {
-  report_id?: string
-  schema_version?: string
-  settings?: { seed?: number; seed_text?: string }
-  scene?: Reference
-}
 type Preview = { geometry: Geometry; nodes: Node[]; reportId: string }
 type Props = {
   onOpenReference?: (reference: Reference) => void
@@ -72,6 +68,8 @@ type Props = {
   onBack: () => void
   onDetails?: () => void
   onTask?: () => void
+  rejection?: SceneIssue
+  onCheckIssue: (resource: Resource, issue?: SceneIssue) => void
   expectedVersionId: string
   busy: boolean
   onBusy: (value: boolean) => void
@@ -277,6 +275,7 @@ function SceneViewport({
   lights,
   randomized,
   selectedId,
+  focusRequest,
   onSelect,
   onPose,
   onBeginPose,
@@ -294,6 +293,7 @@ function SceneViewport({
   lights: Light[]
   randomized: string[]
   selectedId: string
+  focusRequest: number
   onSelect: (id: string) => void
   onPose: (id: string, pose: Pose) => void
   onBeginPose: () => void
@@ -729,6 +729,12 @@ function SceneViewport({
     }
     return cleanup
   }, [preview])
+  useEffect(() => {
+    if (!focusRequest) return
+    handle.current?.fit(true)
+    host.current?.scrollIntoView({ block: 'nearest' })
+    host.current?.querySelector('canvas')?.focus({ preventScroll: true })
+  }, [focusRequest])
   return (
     <div className="scene-viewport">
       <div className="scene-view-tools">
@@ -873,6 +879,8 @@ export default function SceneEditor({
   onBack,
   onDetails,
   onTask,
+  rejection,
+  onCheckIssue,
   expectedVersionId,
   busy,
   onBusy,
@@ -891,6 +899,21 @@ export default function SceneEditor({
   const [selectedId, setSelectedId] = useState((initialAsset ? draft.objects.at(-1) : draft.objects[0])?.node_id || '')
   const [inspector, setInspector] = useState<Inspector>({ kind: draft.objects.length ? 'node' : 'physics' })
   const [picker, setPicker] = useState<'project' | 'benchmark' | null>(null)
+  const [focusRequest, setFocusRequest] = useState(0)
+  const tree = useRef<HTMLDivElement>(null)
+  const properties = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!focusRequest) return
+    const list = tree.current
+    const row = list?.querySelector('[aria-pressed="true"]')
+    if (list && row) {
+      const bounds = list.getBoundingClientRect()
+      const selected = row.getBoundingClientRect()
+      if (selected.top < bounds.top) list.scrollTop += selected.top - bounds.top
+      else if (selected.bottom > bounds.bottom) list.scrollTop += selected.bottom - bounds.bottom
+    }
+    if (properties.current) properties.current.scrollTop = 0
+  }, [focusRequest])
   const selectNode = (id: string) => {
     setSelectedId(id)
     setInspector({ kind: 'node' })
@@ -1158,6 +1181,7 @@ export default function SceneEditor({
     if (locked || pending.current) return
     pending.current = true
     let saved: Resource | null = null
+    let checking: Resource | null = null
     onBusy(true)
     setError('')
     setNotice('')
@@ -1191,6 +1215,8 @@ export default function SceneEditor({
         // Keep the integer literal exact even beyond JavaScript's safe integer range.
         const fixed = saved || resource
         if (!fixed) throw new Error('请先保存场景版本')
+        checking = fixed
+        onCheckIssue(fixed)
         const result = await api<Report>(endpoint(fixed), {
           method: 'POST',
           headers: { Prefer: 'respond-async' },
@@ -1209,6 +1235,7 @@ export default function SceneEditor({
         )
       } else showNotice(`已保存场景 v${saved!.revision}；尚未原生验证`)
     } catch (cause) {
+      if (checking && alive.current) onCheckIssue(checking, requestIssue(cause))
       const text = `${saved ? `v${saved.revision} 已保存，原生预览未完成；可对该版本重试。` : ''}${message(cause)}`
       if (alive.current) setError(text)
       showNotice(text, true)
@@ -1488,7 +1515,7 @@ export default function SceneEditor({
                   <Plus size={14} />
                   添加资产
                 </button>
-                <div className="scene-node-list" aria-label="场景节点树">
+                <div ref={tree} className="scene-node-list" aria-label="场景节点树">
                   {draft.objects.map((node) => {
                     const name = nameFor(node)
                     return (
@@ -1653,6 +1680,7 @@ export default function SceneEditor({
               randomized={randomized}
               selectedId={inspector.kind === 'node' ? selectedId : ''}
               onSelect={selectNode}
+              focusRequest={focusRequest}
               onPose={changePose}
               onBeginPose={beginPose}
               models={models}
@@ -1670,8 +1698,35 @@ export default function SceneEditor({
               </small>
             )}
             {geometryLoading && <p role="status">正在读取真实编译几何…</p>}
+            {resource && (
+              <SceneCheckResults
+                resource={resource}
+                report={report}
+                rejection={rejection}
+                loading={historyLoading}
+                pending={!!pendingId}
+                dirty={dirty}
+                busy={locked}
+                canLocate={(id) => {
+                  const original = base.objects.find((node) => node.node_id === id)
+                  const current = draft.objects.find((node) => node.node_id === id)
+                  return (
+                    !!original &&
+                    !!current &&
+                    sameRef(original.asset, current.asset) &&
+                    sameRef(original.adaptation, current.adaptation)
+                  )
+                }}
+                onLocate={(id) => {
+                  setPicker(null)
+                  selectNode(id)
+                  setFocusRequest((request) => request + 1)
+                }}
+                onTask={onTask}
+              />
+            )}
           </div>
-          <aside className="scene-inspector" aria-label="属性面板">
+          <aside ref={properties} className="scene-inspector" aria-label="属性面板">
             <h2>对象属性</h2>
             {inspector.kind === 'node' && selected && (
               <>
@@ -2271,9 +2326,6 @@ export default function SceneEditor({
           <div className="registry-actions">
             <button className="button secondary" onClick={onDetails} disabled={locked}>
               版本详情与引用
-            </button>
-            <button className="button secondary" onClick={onTask} disabled={locked || dirty}>
-              用此版本创建任务
             </button>
           </div>
         )}

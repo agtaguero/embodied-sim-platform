@@ -1,3 +1,4 @@
+import type { SceneIssue } from './SceneCheckResults'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Box, Copy, Download, GitCompareArrows, LoaderCircle, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
@@ -952,6 +953,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
   const [executionTask, setExecutionTask] = useState<Resource | null>(null),
     [executionError, setExecutionError] = useState('')
   const [sceneDirty, setSceneDirty] = useState(false)
+  const [sceneCheckIssue, setSceneCheckIssue] = useState<{ version: string; issue: SceneIssue } | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
   const approvedNavigation = useRef(false)
   const selected = detail
@@ -1403,6 +1405,8 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
           onBusy={setBusy}
           onBack={back}
           onSaved={(item) => selectNativeResource(item, 'configure')}
+          rejection={sceneCheckIssue?.version === selected?.version_id ? sceneCheckIssue?.issue : undefined}
+          onCheckIssue={(item, issue) => setSceneCheckIssue(issue ? { version: item.version_id, issue } : null)}
           showNotice={showNotice}
           onDirtyChange={setSceneDirty}
           onOpenReference={openReference}

@@ -357,6 +357,7 @@ export async function readJsonResponse<T>(response: Response): Promise<T> {
             : ''
     throw Object.assign(new Error(detail || value.message || value.error || `请求失败（HTTP ${response.status}）`), {
       status: response.status,
+      detail: value.detail,
     })
   }
   return data as T
