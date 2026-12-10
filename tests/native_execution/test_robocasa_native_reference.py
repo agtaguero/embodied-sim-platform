@@ -46,7 +46,7 @@ def test_native_input_cannot_fall_back_or_change(fault):
 
 @pytest.fixture
 def locked(monkeypatch):
-    monkeypatch.setattr(reference, 'asset_identity', lambda _: {'content_digest': 'a' * 64, 'assets_verified': True})
+    monkeypatch.setattr(reference, 'asset_identity', lambda _, *, verify_assets: {'content_digest': 'a' * 64, 'assets_verified': verify_assets})
     source = Path(__file__).resolve().parents[2] / '.runtimes/sources/openpi-robocasa-source'
     if not (source / 'examples/robocasa/main.py').is_file():
         pytest.skip('Locked native evaluator is not installed')
@@ -249,7 +249,7 @@ def test_original_loop_receives_float64_actions_without_threshold_rounding(locke
 def test_full_sequence_freezes_shared_runtime_once_per_invocation(monkeypatch, tmp_path):
     import json
     from local_platform.runners import robocasa
-    monkeypatch.setattr(reference, 'asset_identity', lambda _: {'content_digest': 'a' * 64, 'assets_verified': True})
+    monkeypatch.setattr(reference, 'asset_identity', lambda _, *, verify_assets: {'content_digest': 'a' * 64, 'assets_verified': verify_assets})
     tasks = [{'id': f'Task{i}', 'protocol_available': True, 'max_episode_steps': 400 + i}
              for i in range(50)]
     monkeypatch.setattr(robocasa, 'catalog', lambda _: {'tasks': tasks})
@@ -324,6 +324,35 @@ def test_evaluation_assets_verify_current_bytes_against_shared_manifest(tmp_path
     with pytest.raises(ValueError, match='content SHA256 changed'):
         reference.asset_identity(tmp_path)
     assert hashlib.sha256((tmp_path / robocasa_assets.MANIFEST).read_bytes()).hexdigest() == manifest['manifest_sha256']
+
+
+def test_relocated_preparation_binds_pinned_manifest_and_launch_checks_bytes(tmp_path):
+    import json
+    from local_platform import robocasa_assets
+
+    source, moved = tmp_path / 'before', tmp_path / 'after'
+    for relative in robocasa_assets.TREES.values():
+        tree = source / relative
+        tree.mkdir(parents=True)
+        (tree / 'mesh.obj').write_text('original')
+    expected = robocasa_assets.prepare_manifest(source)
+    binding = source / 'config/runtime-specs/robocasa/assets.json'
+    binding.parent.mkdir(parents=True)
+    binding.write_text(json.dumps({'schema': 'robocasa-installed-assets-binding.v1',
+        'manifest': robocasa_assets.MANIFEST, 'manifest_sha256': expected['manifest_sha256'],
+        'link_free_summary': {key: expected[key] for key in ('file_count', 'size_bytes', 'content_digest')}}))
+    source.rename(moved)
+    planned = reference.asset_identity(moved, verify_assets=False)
+    assert planned['assets_verified'] is False
+    assert planned['trees']['robocasa']['path'] == str(moved / robocasa_assets.TREES['robocasa'])
+    assert reference.asset_identity(moved) == {**planned, 'assets_verified': True}
+    (moved / robocasa_assets.TREES['robocasa'] / 'mesh.obj').write_text('modified')
+    assert reference.asset_identity(moved, verify_assets=False) == planned
+    with pytest.raises(ValueError, match='content SHA256 changed'):
+        reference.asset_identity(moved)
+    (moved / robocasa_assets.MANIFEST).write_text('{}')
+    with pytest.raises(ValueError, match='pinned SHA256'):
+        reference.asset_identity(moved, verify_assets=False)
 
 
 @pytest.mark.parametrize("horizon,first_success", [(990, 401), (1980, 1001), (9, 6), (9, 12)])

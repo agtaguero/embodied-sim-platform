@@ -141,12 +141,30 @@ def task_result(output, task_id, split, episodes):
             "stats_path": str(stats_path.relative_to(output)), "initial_states_path": states_path}
 
 
-def asset_identity(project):
+def asset_identity(project, *, verify_assets=True):
     from .. import robocasa_assets
     binding = json.loads((Path(project) / 'config/runtime-specs/robocasa/assets.json').read_text())
     if binding.get('schema') != 'robocasa-installed-assets-binding.v1' or binding.get('manifest') != robocasa_assets.MANIFEST:
         raise ValueError('RoboCasa native asset manifest binding differs')
     installation = (Path(project) / '.runtimes').resolve().parent
+    if not verify_assets:
+        if summary := binding.get('link_free_summary'):
+            from ..native.input_identity import file_identity
+            manifest = installation / robocasa_assets.MANIFEST
+            if (manifest.resolve(strict=True) != manifest or manifest.stat().st_size > robocasa_assets.MAX_MANIFEST_BYTES
+                    or file_identity(manifest)['sha256'] != binding['manifest_sha256']):
+                raise ValueError('Native asset manifest differs from its pinned SHA256')
+            trees = {}
+            for name, relative in robocasa_assets.TREES.items():
+                tree = installation / relative
+                if tree.resolve(strict=True) != tree or not tree.is_dir():
+                    raise ValueError('Expected an ordinary installed asset directory: ' + relative)
+                trees[name] = {'relative_path': relative, 'path': str(tree), 'resolved_path': str(tree)}
+            return {'manifest_path': str(manifest), 'manifest_sha256': binding['manifest_sha256'],
+                    'trees': trees, 'file_count': summary['file_count'], 'size_bytes': summary['size_bytes'],
+                    'content_digest': summary['content_digest'], 'assets_verified': False}
+        return robocasa_assets.identity(installation, expected_manifest_sha256=binding['manifest_sha256'],
+                                       fresh=False, portable=True)
     portable = os.environ.get('SIM_PLATFORM_FROZEN_SOURCE_LAYOUT') == 'robocasa-native/pretrain-v4'
     model = os.environ.get("SIM_PLATFORM_FROZEN_MODEL_ROOT")
     if portable and model:
@@ -175,11 +193,11 @@ def asset_identity(project):
             if replica_seal(source, "source", receipt["binding"], str(installation)) != receipt["seal"]:
                 raise ValueError("RoboCasa assets changed after verified publication")
             return {**summary, "assets_verified": True}
-    return robocasa_assets.identity(installation, expected_manifest_sha256=binding['manifest_sha256'], fresh=True,
-                                   **({'portable': True} if portable else {}))
+    return robocasa_assets.identity(installation, expected_manifest_sha256=binding['manifest_sha256'],
+                                   fresh=True, portable=True)
 
 
-def inspect_sequence(source_path, task_ids, split, seed):
+def inspect_sequence(source_path, task_ids, split, seed, *, verify_assets=True):
     """Freeze shared runtime bytes once, plus ordered task-specific horizons.
 
     This is invocation-local reuse, never a cache across preflight or launch.
@@ -203,7 +221,7 @@ def inspect_sequence(source_path, task_ids, split, seed):
                if key not in {"schema", "task_id", "horizon", "split", "gym_kwargs"}}
     # The original evaluator passes only split/seed, preserving Gym defaults.
     return source, {"schema": "robocasa-official-sequence-runtime.v2", "runtime": runtime,
-                    "assets": asset_identity(Path(__file__).resolve().parents[2]),
+                    "assets": asset_identity(Path(__file__).resolve().parents[2], verify_assets=verify_assets),
                     "observation_schema": OBSERVATION_SCHEMA,
                     "tasks": tasks, "split": split, "gym_kwargs": {"split": split, "seed": seed},
                     "constructor": "unchanged upstream Gym defaults except split and seed"}

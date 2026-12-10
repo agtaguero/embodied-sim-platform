@@ -1,5 +1,10 @@
 {
   "schema": "robocasa-installed-assets-binding.v1",
   "manifest": ".local-data/generation-inputs/robocasa-mimicgen/assets-manifest.json",
-  "manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed"
+  "manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+  "link_free_summary": {
+    "file_count": 124376,
+    "size_bytes": 24613429560,
+    "content_digest": "d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1"
+  }
 }

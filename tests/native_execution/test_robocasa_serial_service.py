@@ -33,6 +33,7 @@ def fixture(tmp_path, monkeypatch):
         if inputs['model_id'] != 'current': raise HTTPException(409, 'Unqualified model')
         return deepcopy(frozen)
     monkeypatch.setattr(module.RoboCasaSerialService, 'freeze', freeze)
+    monkeypatch.setattr(module.RoboCasaSerialService, 'prepare_inputs', freeze)
     registry = SimpleNamespace(catalog=lambda: {'id': 'current', 'name': 'Fixture', 'status': 'READY'})
     raw = module.RoboCasaSerialService(manager, plans, registry, project=tmp_path)
     lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, robocasa_serial_execution=raw)
@@ -157,20 +158,31 @@ def test_freeze_binds_compact_sequence_identity(monkeypatch, tmp_path, fault):
     if fault == 'seed': native['gym_kwargs']['seed'] = 8
     if fault == 'schema': native['schema'] = 'legacy-per-task'
     binding = {'native_python': '/fixture/python', 'native_source': '/fixture/source'}
-    service = SimpleNamespace(project=tmp_path, registry=SimpleNamespace(binding=lambda _: binding))
+    service = object.__new__(module.RoboCasaSerialService)
+    service.project, service.registry = tmp_path, SimpleNamespace(binding=lambda _: binding)
+    validate_bytes = True
     def probe(argv, **kwargs):
         assert argv.count('--task') == 2 and argv[-2:] == ['--seed', '7']
-        return SimpleNamespace(stdout=json.dumps({'7': native}))
+        assets = {'content_digest': 'fixture', 'assets_verified': '--manifest-only' not in argv and validate_bytes}
+        return SimpleNamespace(stdout=json.dumps({'7': {**native, 'assets': assets}}))
     monkeypatch.setattr(module.subprocess, 'run', probe)
     monkeypatch.setattr(module, 'process_environment', lambda _: {})
     monkeypatch.setattr(module, 'file_identity', lambda _: {'fixture': True})
     monkeypatch.setattr(module, 'driver_identity', lambda: {'fixture': True})
     if fault:
         with pytest.raises(ValueError, match='differs from the frozen sequence'):
-            module.RoboCasaSerialService.freeze(service, plan, [stream], {'model_id': 'current'})
+            service.freeze(plan, [stream], {'model_id': 'current'})
     else:
-        value = module.RoboCasaSerialService.freeze(service, plan, [stream], {'model_id': 'current'})
-        assert value['native'] == {'7': native}
+        # A direct full probe retains explicit proof; interactive preparation only freezes the expectation.
+        full = service.freeze(plan, [stream], {'model_id': 'current'})
+        assert full['native'] == {'7': {**native, 'assets': {'content_digest': 'fixture', 'assets_verified': True}}}
+        value = service.prepare_inputs(plan, [stream], {'model_id': 'current'})
+        assert value['asset_scope'] == 'pinned_manifest'
+        assert value['native']['7']['assets'] == {'content_digest': 'fixture'}
+        assert service.freeze(plan, [stream], value) == value
+        validate_bytes = False
+        with pytest.raises(ValueError, match='asset check did not complete'):
+            service.freeze(plan, [stream], value)
 
 
 @pytest.mark.parametrize("classification,complete", [("complete", True), ("custom", True), ("complete", False)])

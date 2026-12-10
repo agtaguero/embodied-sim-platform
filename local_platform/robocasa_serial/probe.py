@@ -13,9 +13,10 @@ def main():
     parser.add_argument('--split', choices=('pretrain', 'target'), required=True)
     parser.add_argument('--task', action='append', required=True)
     parser.add_argument('--seed', type=int, action='append', required=True)
+    parser.add_argument('--manifest-only', action='store_true')
     args = parser.parse_args()
     os.environ.setdefault('MUJOCO_GL', 'egl')
-    _, identity = inspect_sequence(args.source, args.task, args.split, args.seed[0])
+    _, identity = inspect_sequence(args.source, args.task, args.split, args.seed[0], verify_assets=not args.manifest_only)
     if any(not 0 <= seed < 2**32 for seed in args.seed):
         raise ValueError('Native seed must be uint32')
     identities = {str(seed): {**identity, 'gym_kwargs': {'split': args.split, 'seed': seed}}

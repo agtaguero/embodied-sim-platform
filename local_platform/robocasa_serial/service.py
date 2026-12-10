@@ -44,15 +44,22 @@ class RoboCasaSerialService(NativeExecutionService):
     def identity(self, plan, preflight):
         return {**serial_identity(self.namespace, preflight), "protocol_id": plan["protocol"]["id"]}
 
+    def prepare_inputs(self, plan, streams, inputs):
+        return self._inspect(plan, streams, inputs, manifest_only=True)
+
     def freeze(self, plan, streams, inputs):
+        return self._inspect(plan, streams, inputs, manifest_only=False)
+
+    def _inspect(self, plan, streams, inputs, *, manifest_only):
         binding = self.registry.binding(inputs['model_id'])
         argv = [binding['native_python'], '-m', 'local_platform.robocasa_serial.probe',
                 '--source', binding['native_source'], '--split', streams[0]['split']]
+        if manifest_only:
+            argv.append('--manifest-only')
         for config in plan['configurations']:
             argv.extend(('--task', config['task_id']))
         for stream in streams:
             argv.extend(('--seed', str(stream['eval_seed'])))
-        # Each check reads the full pinned inventory, including under concurrent evaluation I/O.
         try:
             probe = subprocess.run(argv, cwd=self.project, env=process_environment(binding),
                                    capture_output=True, text=True, timeout=ASSET_PROBE_TIMEOUT_SECONDS, check=True)
@@ -65,6 +72,7 @@ class RoboCasaSerialService(NativeExecutionService):
         identities = json.loads(probe.stdout)
         if set(identities) != {str(row['eval_seed']) for row in streams}:
             raise ValueError('Native identity probe seed coverage differs')
+        bind_manifest = manifest_only or inputs.get('asset_scope') == 'pinned_manifest'
         for stream in streams:
             native = identities[str(stream['eval_seed'])]
             if (native.get('schema') != 'robocasa-official-sequence-runtime.v2'
@@ -73,9 +81,15 @@ class RoboCasaSerialService(NativeExecutionService):
                     or native.get('split') != stream['split']
                     or native.get('gym_kwargs') != {'split': stream['split'], 'seed': stream['eval_seed']}):
                 raise ValueError('Native task identity differs from the frozen sequence')
+            if bind_manifest:
+                assets = native.get('assets')
+                bytes_required = not manifest_only
+                if not isinstance(assets, dict) or assets.pop('assets_verified', None) is not bytes_required:
+                    raise ValueError('Native asset check did not complete at the requested scope')
         ffmpeg = self.project / '.runtimes/tools/bin/ffmpeg'
         paths = implementation_sources()
         value = {'schema': 'robocasa-native-sequence-preflight.v1', 'model_id': inputs['model_id'],
+                 **({'asset_scope': 'pinned_manifest'} if bind_manifest else {}),
                  'binding': binding, 'native': identities, 'protocol_sha256': get_protocol(plan['protocol']['id'])['sha256'],
                  'ffmpeg': {'path': str(ffmpeg), 'identity': file_identity(ffmpeg)},
                  'driver': driver_identity(), 'implementation': {name: file_identity(self.project / name) for name in paths},
@@ -109,10 +123,14 @@ class RoboCasaSerialService(NativeExecutionService):
 
     def execute_native(self, run, value, stream, output, **supervision):
         frozen = value['preflight']; binding = frozen['binding']
+        expected = frozen['native'][str(stream['eval_seed'])]
+        if frozen.get('asset_scope') == 'pinned_manifest':
+            # The evaluator must return a byte-verified identity for this exact manifest.
+            expected = {**expected, 'assets': {**expected['assets'], 'assets_verified': True}}
         spec = {'project': str(self.project), 'cwd': str(output), 'model_binding': binding,
                 'model_binding_path': binding['binding_path'], 'model_identity': binding['identity_sha256'],
                 'native_python': binding['native_python'], 'source': binding['native_source'],
-                'ffmpeg': frozen['ffmpeg'], 'native_identity': frozen['native'][str(stream['eval_seed'])],
+                'ffmpeg': frozen['ffmpeg'], 'native_identity': expected,
                 'configuration': {'tasks': stream['tasks'], 'split': stream['split'], 'eval_seed': stream['eval_seed']}}
         if getattr(self, "simulator", None):
             self.simulator.rpc.call("start")
