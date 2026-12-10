@@ -193,6 +193,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
     outbound = []
     catalog_item = "a" * 32
     catalog = "/api/benchmark-resources/libero"
+    scene_summaries = ("POST", "/api/scene-compositions/summaries")
     package = f"/api/resource-packages/res_{'b' * 32}/versions/ver_{'c' * 32}/export"
     qualifications = [
         ("POST", f"/api/models/pretrained/{algorithm}/validate")
@@ -211,7 +212,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
         ("POST", "/api/runs"), ("POST", "/api/v2/tasks/" + str(uuid4()) + "/cancel"),
         ("GET", "/api/resources"), ("POST", "/api/resources"), ("GET", "/api/resource-files/sample"),
         ("GET", "/api/datasets"), ("GET", "/api/auth/logout"), ("POST", "/api/auth/session"),
-        ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", package), *qualifications,
+        ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", package), scene_summaries, *qualifications,
     ]
 
     def upstream(request):
@@ -259,7 +260,7 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                     ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", f"{catalog}/task/{catalog_item}"),
                     ("GET", f"{catalog}/assets/{catalog_item}/bundle"),
                     ("GET", f"{catalog}/tasks/{catalog_item}/previews"), ("GET", package),
-                    *qualifications,
+                    scene_summaries, *qualifications,
                     ("POST", "/api/libero-executions/exec-a/streams/stream-b/execute"),
                     ("GET", "/api/runs/run-a/logs"), ("POST", "/api/generations"),
                     ("GET", "/api/datasets/dataset-a/episodes/episode-a/frame"),

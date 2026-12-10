@@ -497,20 +497,6 @@ export default function BenchmarkResourceBrowser({ refreshToken = 0 }: { refresh
   useEffect(() => setSearch(query), [query])
   return (
     <div className="benchmark-browser">
-      <div className="benchmark-intro">
-        <div>
-          <div className="benchmark-eyebrow">
-            <Layers3 size={14} />
-            BENCHMARK LIBRARY
-          </div>
-          <h2>从官方任务，找到真实资产</h2>
-          <p>浏览原生任务与安装模型，查看依赖和实际几何，再进入对应的执行流程。</p>
-        </div>
-        <span className="benchmark-readonly">
-          <LockKeyhole size={13} />
-          只读目录
-        </span>
-      </div>
       <nav className="benchmark-tabs" aria-label="选择 Benchmark">
         {summary.data?.items.map((item) => (
           <button

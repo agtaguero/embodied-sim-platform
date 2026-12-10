@@ -5,7 +5,14 @@ import { api } from '../../shared/api'
 import '../../shared/registry.css'
 import './ResourceWorkspace.css'
 import ResourceRelations from './ResourceRelations'
-import { navigateWorkspace, registerWorkspaceGuard, useWorkspaceRoute } from '../../shared/workspace-navigation'
+import AssetDrawer from './AssetDrawer'
+import SceneLibrary from './SceneLibrary'
+import {
+  isSceneEditorRoute,
+  navigateWorkspace,
+  registerWorkspaceGuard,
+  useWorkspaceRoute,
+} from '../../shared/workspace-navigation'
 import { NativeResourceWorkbench, NativeResourceHistory } from './NativeResourceWorkbench'
 import ComposedTaskPanel from './ComposedTaskPanel'
 import { sameReference } from '../generation/generation-navigation'
@@ -898,16 +905,20 @@ type FormState = {
 
 export default function ResourceCenter({ showNotice, refreshToken = 0, canRegisterResources = true }: Props) {
   const route = useWorkspaceRoute()
-  const view = route.section === 'resources' ? route.view : 'overview'
+  const view = route.section === 'resources' ? route.view : 'assets'
   const kind = viewKinds[view] || 'asset'
   const selectedId = route.params.get('resource') || ''
   const versionId = route.params.get('version') || ''
   const digest = route.params.get('digest') || ''
   const detail = !!viewKinds[view] && !!selectedId
-  const listing = !!viewKinds[view] && !detail && route.params.get('start') !== 'template'
+  const newScene = view === 'scenes' && !detail && route.params.get('start') === 'new'
+  const listing = !!viewKinds[view] && !detail && !newScene && route.params.get('start') !== 'template'
   const panel = panels[kind].includes(route.params.get('panel') || '') ? route.params.get('panel')! : 'overview'
   const [query, setQuery] = useState(''),
     [tag, setTag] = useState('')
+  const [origin, setOrigin] = useState('')
+  const [inspectedKey, setInspectedKey] = useState('')
+  const cardTrigger = useRef<HTMLElement | null>(null)
   const [assetType, setAssetType] = useState<AssetType | ''>('')
   const [filters, setFilters] = useState({ query: '', tag: '' }),
     [page, setPage] = useState(1)
@@ -952,6 +963,8 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
           (!digest || item.content_sha256 === digest),
       ) || null
     : null
+  const inspected =
+    listing && kind === 'asset' ? list?.items.find((item) => capabilityKey(item) === inspectedKey) : null
   const selectedCapabilityKey =
     selected && (selected.kind === 'asset' || selected.kind === 'adaptation') ? capabilityKey(selected) : ''
   const selectedResourceId = selected?.resource_id || '',
@@ -992,7 +1005,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
     setCopyName(`${item.name}，副本`)
     openReference(refOf(item))
   }
-  const selectNativeResource = (item: Resource) => {
+  const selectNativeResource = (item: Resource, nextPanel = 'overview') => {
     approvedNavigation.current = true
     setForm(null)
     setSceneDirty(false)
@@ -1000,24 +1013,29 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
       resource: item.resource_id,
       version: item.version_id,
       digest: item.content_sha256,
-      panel: 'overview',
+      panel: nextPanel,
     })
     reload()
   }
   const openTrial = (id: string, composed = false) =>
     go('trials', { trial: id, type: composed ? 'composed' : 'portable' })
-  const startFromAsset = (asset: Resource, nextKind: 'scene' | 'adaptation') => {
+  const addAssetToScene = (asset: Resource, scene?: Resource) => {
+    const params = { addAsset: asset.resource_id, addVersion: asset.version_id, addDigest: asset.content_sha256 }
+    if (scene) openReference(refOf(scene), 'configure', params)
+    else go('scenes', { start: 'new', ...params })
+  }
+  const startAdaptation = (asset: Resource) => {
     if (form && !window.confirm('已有未提交登记表单。新建会丢弃原草稿，是否继续？')) return
     setForm({
       id: crypto.randomUUID(),
-      kind: nextKind,
+      kind: 'adaptation',
       base: null,
       prefill: refOf(asset),
       expected: '',
-      view: libraryViews[nextKind],
+      view: libraryViews.adaptation,
       panel: 'overview',
     })
-    go(libraryViews[nextKind])
+    go(libraryViews.adaptation)
   }
   const openForm = (base: Resource | null) => {
     if (form && !window.confirm('已有未提交的登记表单。改为新的表单会丢弃该草稿，是否继续？')) return
@@ -1069,6 +1087,8 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
     setQuery('')
     setTag('')
     setAssetType('')
+    setOrigin('')
+    setInspectedKey('')
     setFilters({ query: '', tag: '' })
   }, [kind])
   useEffect(() => {
@@ -1088,6 +1108,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
       page: String(page),
       page_size: '20',
     })
+    if (kind === 'asset' && origin) params.set('origin', origin)
     if (kind === 'asset' && assetType) params.set('asset_type', assetType)
     void api<ResourcePage>(`/resources?${params}`, { signal: controller.signal })
       .then((value) => {
@@ -1105,7 +1126,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [listing, kind, assetType, filters, page, revision, refreshToken])
+  }, [listing, kind, assetType, origin, filters, page, revision, refreshToken])
   useEffect(() => {
     const controller = new AbortController()
     setCapabilityPage({})
@@ -1165,7 +1186,13 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
     navigateWorkspace(
       'resources',
       view,
-      { resource: exact.resource_id, version: exact.version_id, digest: exact.content_sha256, panel },
+      {
+        ...Object.fromEntries(route.params),
+        resource: exact.resource_id,
+        version: exact.version_id,
+        digest: exact.content_sha256,
+        panel,
+      },
       true,
     ),
   )
@@ -1175,7 +1202,6 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
     setComparison(null)
     setCompareId('')
     setDeleteName('')
-    setSceneDirty(false)
     if (!detail) {
       setDetailLoading(false)
       return
@@ -1340,6 +1366,52 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
       navigateWorkspace('resources', 'trials', { trial: id, type: 'composed' })
     },
   }
+  if (isSceneEditorRoute(route)) {
+    const asset = route.params.get('addAsset'),
+      version = route.params.get('addVersion'),
+      sha = route.params.get('addDigest')
+    const initialAsset: Reference | undefined =
+      asset && version && sha
+        ? { kind: 'asset', resource_id: asset, version_id: version, content_sha256: sha }
+        : undefined
+    const back = () => go('scenes')
+    if ((newScene && !canRegisterResources) || ((asset || version || sha) && !initialAsset) || (!newScene && !selected))
+      return (
+        <section className="resource-editor-message">
+          <button className="text-button" onClick={back}>
+            ← 返回场景库
+          </button>
+          {detailError ? (
+            <p role="alert">{detailError}</p>
+          ) : newScene && !canRegisterResources ? (
+            <p>当前项目未开放新资源登记。</p>
+          ) : (asset || version || sha) && !initialAsset ? (
+            <p role="alert">资产的固定引用不完整。</p>
+          ) : (
+            <p role="status">正在读取场景版本…</p>
+          )}
+        </section>
+      )
+    return (
+      <Suspense fallback={<p role="status">正在准备场景编辑器…</p>}>
+        <SceneEditor
+          key={[selected?.version_id || 'new', asset, version, sha].join('/')}
+          resource={selected}
+          initialAsset={initialAsset}
+          expectedVersionId={versions[0]?.version_id || ''}
+          busy={busy}
+          onBusy={setBusy}
+          onBack={back}
+          onSaved={(item) => selectNativeResource(item, 'configure')}
+          showNotice={showNotice}
+          onDirtyChange={setSceneDirty}
+          onOpenReference={openReference}
+          onDetails={selected ? () => openReference(refOf(selected)) : undefined}
+          onTask={selected ? () => openReference(refOf(selected), 'configure', { action: 'create-task' }) : undefined}
+        />
+      </Suspense>
+    )
+  }
   if (view === 'benchmarks')
     return (
       <Suspense fallback={<p role="status">正在加载 Benchmark 资源…</p>}>
@@ -1387,37 +1459,18 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
           />
         )}
       </div>
-      {view === 'overview' && (
-        <section className="registry-panel resource-start">
-          <div className="registry-panel-body">
-            <h3>从资产到可复用的任务</h3>
-            <div className="resource-flow" aria-label="资产场景任务实例流程">
-              {[
-                ['assets', '1', '资产', '机器人、物体与环境'],
-                ['scenes', '2', '场景', '资产组合与布局'],
-                ['tasks', '3', '任务', '场景与成功判据'],
-                ['instances', '4', '固定实例', '保存的实际初态'],
-              ].map(([destination, number, title, description]) => (
-                <button key={destination} onClick={() => go(destination)} disabled={busy}>
-                  <span>{number}</span>
-                  <strong>{title}</strong>
-                  <p>{description}</p>
-                </button>
-              ))}
-            </div>
-            <div className="registry-actions">
-              <button className="button secondary" onClick={() => go('benchmarks')}>
-                浏览 Benchmark 官方任务与资产
-              </button>
-              <button className="button primary" onClick={() => go('tasks', { start: 'template' })}>
-                从 Panda 模板开始
-              </button>
-              <button className="button secondary" onClick={() => go('import')}>
-                导入已有资源包
-              </button>
-            </div>
-          </div>
-        </section>
+      {['tasks', 'instances', 'trials'].includes(view) && !detail && (
+        <nav className="resource-detail-tabs" aria-label="任务与实例视图">
+          {[
+            ['tasks', '任务定义'],
+            ['instances', '固定实例'],
+            ['trials', '试运行记录'],
+          ].map(([id, label]) => (
+            <button key={id} aria-current={view === id ? 'page' : undefined} onClick={() => go(id)}>
+              {label}
+            </button>
+          ))}
+        </nav>
       )}
       {view === 'tasks' && route.params.get('start') === 'template' && (
         <>
@@ -1429,15 +1482,6 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
       )}
       {listing && (
         <>
-          <div className="registry-actions">
-            <button
-              className="button secondary"
-              onClick={() => go('benchmarks', { kind: kind === 'task' ? 'task' : 'asset' })}
-            >
-              浏览 Benchmark 官方{kind === 'task' ? '任务' : '资产'}
-            </button>
-            <span className="registry-section-note">当前列表为已登记的自建资源</span>
-          </div>
           <section className="registry-panel" aria-label={`${kindName(kind)}列表`}>
             <h3 className="sr-only">{kindName(kind)}库</h3>
             <div className="registry-panel-header resource-library-header">
@@ -1466,22 +1510,37 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
                   disabled={busy}
                 />
                 {kind === 'asset' && (
-                  <select
-                    aria-label="筛选资产类型"
-                    value={assetType}
-                    disabled={busy}
-                    onChange={(event) => {
-                      setAssetType(event.target.value as AssetType | '')
-                      setPage(1)
-                    }}
-                  >
-                    <option value="">全部类型</option>
-                    {Object.entries(assetTypes).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                  <>
+                    <select
+                      aria-label="筛选资产来源"
+                      disabled={busy}
+                      value={origin}
+                      onChange={(event) => {
+                        setOrigin(event.target.value)
+                        setPage(1)
+                      }}
+                    >
+                      <option value="">全部来源</option>
+                      <option value="custom">自定义来源</option>
+                      <option value="official">官方来源</option>
+                    </select>
+                    <select
+                      aria-label="筛选资产类型"
+                      value={assetType}
+                      disabled={busy}
+                      onChange={(event) => {
+                        setAssetType(event.target.value as AssetType | '')
+                        setPage(1)
+                      }}
+                    >
+                      <option value="">全部类型</option>
+                      {Object.entries(assetTypes).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </>
                 )}
                 <button className="button secondary" disabled={busy}>
                   查询
@@ -1498,12 +1557,18 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
                   </button>
                 )}
                 <button
-                  className="button secondary"
+                  className={kind === 'asset' || kind === 'scene' ? 'button primary' : 'button secondary'}
                   disabled={busy || !canRegisterResources}
-                  onClick={() => openForm(null)}
+                  onClick={() => (kind === 'scene' ? go('scenes', { start: 'new' }) : openForm(null))}
                 >
                   <Plus size={16} />
-                  {['task', 'instance'].includes(kind) ? '登记元数据' : `登记${kindName(kind)}`}
+                  {kind === 'asset'
+                    ? '添加资产'
+                    : kind === 'scene'
+                      ? '新建场景'
+                      : ['task', 'instance'].includes(kind)
+                        ? '登记元数据'
+                        : `登记${kindName(kind)}`}
                 </button>
                 {!canRegisterResources && <small>当前受邀项目未开放新资源登记。</small>}
                 {kind === 'task' && (
@@ -1532,49 +1597,87 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
                     </button>
                   </p>
                 )}
-                <div className={['asset', 'adaptation'].includes(kind) ? 'asset-capability-list' : 'registry-list'}>
-                  {list.items.map((item) =>
-                    item.kind === 'asset' || item.kind === 'adaptation' ? (
-                      <AssetCapabilityCard
-                        key={capabilityKey(item)}
-                        resource={item}
-                        summary={capabilityPage[capabilityKey(item)] || null}
-                        loading={capabilityLoading}
-                        error={capabilityError}
-                        selected={false}
+                {kind === 'scene' ? (
+                  <SceneLibrary
+                    items={list.items}
+                    onEdit={(item) => openReference(refOf(item), 'configure')}
+                    onDetails={choose}
+                  />
+                ) : (
+                  <div className={inspected ? 'asset-library-layout with-drawer' : 'asset-library-layout'}>
+                    <div className={['asset', 'adaptation'].includes(kind) ? 'asset-capability-list' : 'registry-list'}>
+                      {list.items.map((item) =>
+                        item.kind === 'asset' || item.kind === 'adaptation' ? (
+                          <AssetCapabilityCard
+                            key={capabilityKey(item)}
+                            resource={item}
+                            summary={capabilityPage[capabilityKey(item)] || null}
+                            loading={capabilityLoading}
+                            error={capabilityError}
+                            selected={item.kind === 'asset' && inspectedKey === capabilityKey(item)}
+                            busy={busy}
+                            onSelect={() => {
+                              if (item.kind !== 'asset') return choose(item)
+                              cardTrigger.current = document.activeElement as HTMLElement
+                              setInspectedKey(capabilityKey(item))
+                            }}
+                            onRetry={reloadCapabilities}
+                            onOpenReference={openReference}
+                          />
+                        ) : (
+                          <button
+                            key={item.resource_id}
+                            className="registry-item"
+                            disabled={busy}
+                            onClick={() => choose(item)}
+                          >
+                            <div className="registry-item-title">
+                              <strong>{item.name}</strong>
+                              <small>v{item.revision}</small>
+                            </div>
+                            <p>{item.description || kinds.find((value) => value.id === item.kind)?.description}</p>
+                            <small>
+                              {item.kind === 'scene'
+                                ? `${Array.isArray(item.data.objects) ? item.data.objects.length : 0} 个资产节点`
+                                : item.kind === 'task'
+                                  ? `任务模板：${String(item.data.template_id || '未指定')}`
+                                  : `固定初态，seed ${String(item.data.seed ?? '—')}`}
+                            </small>
+                          </button>
+                        ),
+                      )}
+                    </div>
+                    {inspected && (
+                      <AssetDrawer
+                        key={capabilityKey(inspected)}
+                        asset={inspected}
+                        summary={capabilityPage[capabilityKey(inspected)]}
+                        summaryError={capabilityError}
                         busy={busy}
-                        onSelect={() => choose(item)}
-                        onRetry={reloadCapabilities}
-                        onOpenReference={openReference}
+                        canRegister={canRegisterResources}
+                        onClose={() => {
+                          setInspectedKey('')
+                          cardTrigger.current?.focus()
+                        }}
+                        onDetails={() => choose(inspected)}
+                        onScene={(scene) => addAssetToScene(inspected, scene)}
                       />
-                    ) : (
-                      <button
-                        key={item.resource_id}
-                        className="registry-item"
-                        disabled={busy}
-                        onClick={() => choose(item)}
-                      >
-                        <div className="registry-item-title">
-                          <strong>{item.name}</strong>
-                          <small>v{item.revision}</small>
-                        </div>
-                        <p>{item.description || kinds.find((value) => value.id === item.kind)?.description}</p>
-                        <small>
-                          {item.kind === 'scene'
-                            ? `${Array.isArray(item.data.objects) ? item.data.objects.length : 0} 个资产节点`
-                            : item.kind === 'task'
-                              ? `任务模板：${String(item.data.template_id || '未指定')}`
-                              : `固定初态，seed ${String(item.data.seed ?? '—')}`}
-                        </small>
-                      </button>
-                    ),
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <div className="registry-empty">
                 <Box size={20} />
-                <strong>暂无匹配的{kindName(kind)}</strong>
+                <strong>
+                  {filters.query || filters.tag || assetType || origin ? '没有匹配的' : '项目中还没有'}
+                  {kindName(kind)}
+                </strong>
+                {kind === 'asset' && (
+                  <button className="text-button" onClick={() => go('benchmarks', { kind: 'asset' })}>
+                    浏览 Benchmark 目录
+                  </button>
+                )}
               </div>
             )}
             <div className="registry-pagination">
@@ -1641,16 +1744,18 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
               ) : selected ? (
                 <>
                   <nav className="resource-detail-tabs" aria-label="资源详情分区">
-                    {panels[selected.kind].map((value) => (
-                      <button
-                        key={value}
-                        aria-current={value === panel ? 'page' : undefined}
-                        disabled={busy}
-                        onClick={() => openReference(refOf(selected), value)}
-                      >
-                        {panelNames[value]}
-                      </button>
-                    ))}
+                    {(selected.kind === 'scene' ? ['overview', 'relations', 'versions'] : panels[selected.kind]).map(
+                      (value) => (
+                        <button
+                          key={value}
+                          aria-current={value === panel ? 'page' : undefined}
+                          disabled={busy}
+                          onClick={() => openReference(refOf(selected), value)}
+                        >
+                          {panelNames[value]}
+                        </button>
+                      ),
+                    )}
                   </nav>
                   {panel === 'overview' && (
                     <>
@@ -1672,28 +1777,39 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
                             <button
                               className="button primary"
                               disabled={busy || !canRegisterResources}
-                              onClick={() => startFromAsset(selected, 'scene')}
+                              onClick={() => addAssetToScene(selected)}
                             >
                               用此资产创建场景
                             </button>
                             <button
                               className="button secondary"
                               disabled={busy || !canRegisterResources}
-                              onClick={() => startFromAsset(selected, 'adaptation')}
+                              onClick={() => startAdaptation(selected)}
                             >
                               登记此资产的引擎适配
+                            </button>
+                            <button className="text-button" onClick={() => go('adaptations')}>
+                              查看引擎适配库
                             </button>
                             {!canRegisterResources && <small>当前受邀项目未开放新资源登记。</small>}
                           </>
                         )}
                         {selected.kind === 'scene' && (
-                          <button
-                            className="button primary"
-                            disabled={busy}
-                            onClick={() => openReference(refOf(selected), 'configure', { action: 'create-task' })}
-                          >
-                            用此场景创建任务
-                          </button>
+                          <>
+                            <button
+                              className="button primary"
+                              onClick={() => openReference(refOf(selected), 'configure')}
+                            >
+                              打开场景编辑器
+                            </button>
+                            <button
+                              className="button primary"
+                              disabled={busy}
+                              onClick={() => openReference(refOf(selected), 'configure', { action: 'create-task' })}
+                            >
+                              用此场景创建任务
+                            </button>
+                          </>
                         )}
                         {selected.kind === 'task' && (
                           <button
@@ -1835,33 +1951,12 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
                   )}
                   {panel === 'configure' &&
                     (selected.kind === 'scene' ? (
-                      route.params.get('action') === 'create-task' ? (
-                        <ComposedTaskPanel
-                          resource={selected}
-                          mode="actions"
-                          onDirtyChange={setSceneDirty}
-                          {...composedProps}
-                        />
-                      ) : (
-                        <Suspense fallback={<p role="status">正在准备场景编辑器…</p>}>
-                          <SceneEditor
-                            key={selected.version_id}
-                            resource={selected}
-                            expectedVersionId={
-                              versions.reduce(
-                                (latest, item) => (item.revision > latest.revision ? item : latest),
-                                selected,
-                              ).version_id
-                            }
-                            busy={busy}
-                            onBusy={setBusy}
-                            onSaved={selectNativeResource}
-                            showNotice={showNotice}
-                            onDirtyChange={setSceneDirty}
-                            onOpenReference={openReference}
-                          />
-                        </Suspense>
-                      )
+                      <ComposedTaskPanel
+                        resource={selected}
+                        mode="actions"
+                        onDirtyChange={setSceneDirty}
+                        {...composedProps}
+                      />
                     ) : (
                       <>
                         <button className="button primary" disabled={busy} onClick={() => openForm(selected)}>
@@ -1872,17 +1967,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
                     ))}
                   {panel === 'validate' && (
                     <>
-                      {selected.kind === 'scene' ? (
-                        <>
-                          <p>在场景编辑器中保存布局，并对固定版本发起原生预览。通过物理检查后，可继续创建任务。</p>
-                          <button
-                            className="button primary"
-                            onClick={() => openReference(refOf(selected), 'configure')}
-                          >
-                            打开场景编辑与原生预览
-                          </button>
-                        </>
-                      ) : executionError ? (
+                      {executionError ? (
                         <p className="registry-error" role="alert">
                           {executionError}
                         </p>

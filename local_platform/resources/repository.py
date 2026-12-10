@@ -77,13 +77,16 @@ class ResourceRepository:
             return [json.loads(row[0]) for row in self.db.execute(
                 "SELECT document FROM versions WHERE resource_id=? ORDER BY revision DESC", (resource_id,))]
 
-    def list(self, kind, query, tag, page, page_size, asset_type=None):
+    def list(self, kind, query, tag, page, page_size, asset_type=None, origin=None):
         filters, args = [], []
         if kind:
             filters.append("r.kind=?"); args.append(kind)
         if asset_type:
             filters.append("r.kind='asset' AND json_extract(v.document, '$.data.asset_type')=?")
             args.append(asset_type)
+        if origin:
+            filters.append("json_extract(v.document, '$.source.origin')=?")
+            args.append(origin)
         if query:
             filters.append("instr(lower(r.id || ' ' || json_extract(v.document, '$.name') || ' ' || json_extract(v.document, '$.description')), lower(?)) > 0")
             args.append(query)

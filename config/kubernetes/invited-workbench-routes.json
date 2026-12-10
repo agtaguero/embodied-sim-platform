@@ -56,6 +56,7 @@
   {"name":"resource-checks-read","methods":["GET","HEAD"],"pattern":"/api/(?:asset-inspections|scene-compositions)/(?:capabilities|reports/[a-zA-Z0-9_-]+/geometry|res_(?:[0-9a-f]{32}|benchmark_[0-9a-f]{64})/versions/ver_[0-9a-f]{32}(?:/visual-bundle|/requests/[a-zA-Z0-9_-]+)?)"},
   {"name":"resource-checks-write","methods":["POST"],"pattern":"/api/(?:asset-inspections|scene-compositions)/res_(?:[0-9a-f]{32}|benchmark_[0-9a-f]{64})/versions/ver_[0-9a-f]{32}(?:/requests/(?:scene-)?inspection-[0-9a-f]{32,64}/cancel)?"},
   {"name":"asset-capabilities","methods":["GET"],"pattern":"/api/asset-capabilities/res_(?:[0-9a-f]{32}|benchmark_[0-9a-f]{64})/versions/ver_[0-9a-f]{32}"},
+  {"name":"scene-composition-summary","methods":["POST"],"pattern":"/api/scene-compositions/summaries"},
   {"name":"asset-capabilities-summary","methods":["POST"],"pattern":"/api/asset-capabilities/summaries"},
   {"name":"composed-tasks-read","methods":["GET"],"pattern":"/api/composed-tasks/(?:capabilities|trials(?:/[a-zA-Z0-9_-]+)?)"},
   {"name":"composed-tasks-write","methods":["POST"],"pattern":"/api/composed-tasks/(?:tasks|validate|sample|trials)"}

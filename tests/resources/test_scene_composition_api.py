@@ -1,5 +1,7 @@
 """Composition consumes immutable files and shares, but isolates, native lifecycle."""
 
+import hashlib
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
@@ -52,6 +54,14 @@ def test_real_composition_persists_geometry_snapshot_and_scope(api,tmp_path):
     assert report['engine_load']['status']=='passed' and report['physics']['completed_steps']==7
     assert report['physics']['finite'] and report['task_execution']=='not_checked'
     assert report['resource']==reference(record) and report['inspection_type']=='scene'
+    refs = {'references': [reference(record)]}
+    summary = client.post('/api/scene-compositions/summaries', json=refs).json()['items'][0]
+    assert summary['resource'] == reference(record) and summary['physics'] == 'passed'
+    assert summary['preview']['url'] == report['geometry']['url']
+    raw = client.get(summary['preview']['url']).content
+    assert hashlib.sha256(raw).hexdigest() == summary['preview']['sha256'] == report['geometry']['sha256']
+    refs['references'][0]['content_sha256'] = '0' * 64
+    assert client.post('/api/scene-compositions/summaries', json=refs).status_code == 409
     geometry=client.get(report['geometry']['url']).json()
     assert {geom['node_id'] for geom in geometry['geoms']}=={'object0','object1'}
     positions={g['node_id']:g['position'] for g in geometry['geoms']}

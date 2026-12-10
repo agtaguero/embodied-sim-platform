@@ -5,11 +5,10 @@ export const workspaceSections = {
   resources: {
     name: '资产与场景',
     views: {
-      overview: '关系总览',
-      benchmarks: 'Benchmark 资源',
       assets: '资产库',
-      scenes: '场景模板',
-      tasks: '任务定义',
+      scenes: '场景库',
+      tasks: '任务与实例',
+      benchmarks: 'Benchmark 目录',
       instances: '任务实例',
       adaptations: '引擎适配',
       trials: '试运行记录',
@@ -36,11 +35,21 @@ export const workspaceSections = {
   system: { name: '本机环境', views: { environment: '环境配置', capacity: '执行资源', checks: '环境检查' } },
   capture: { name: '示范采集', views: { live: '原生采集' } },
 } as const
+export const resourceNavigation = ['assets', 'scenes', 'tasks', 'benchmarks'] as const
+export function resourceNavParent(view: string) {
+  if (view === 'instances' || view === 'trials') return 'tasks'
+  return view === 'adaptations' ? 'assets' : view
+}
 export type WorkspaceSection = keyof typeof workspaceSections
 export type WorkspaceRoute = { section: WorkspaceSection; view: string; params: URLSearchParams }
+export function isSceneEditorRoute({ section, view, params }: WorkspaceRoute) {
+  if (section !== 'resources' || view !== 'scenes') return false
+  if (!params.get('resource')) return params.get('start') === 'new'
+  return ['configure', 'validate'].includes(params.get('panel') || '') && params.get('action') !== 'create-task'
+}
 const defaults: Record<WorkspaceSection, string> = {
   overview: 'home',
-  resources: 'overview',
+  resources: 'assets',
   evaluation: 'models',
   data: 'create',
   runs: 'history',

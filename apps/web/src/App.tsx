@@ -28,7 +28,15 @@ import RuntimeInspectionNotice from './features/runs/RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
 import { WarmupNotice } from './features/evaluation/EvaluationWarmup'
 import { LogoutButton, ProjectSelector, useResourceRegistrationAllowed } from './features/auth/AccessGate'
-import { navigateWorkspace, useWorkspaceRoute, workspaceHref, workspaceSections } from './shared/workspace-navigation'
+import {
+  navigateWorkspace,
+  useWorkspaceRoute,
+  workspaceHref,
+  workspaceSections,
+  isSceneEditorRoute,
+  resourceNavigation,
+  resourceNavParent,
+} from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
 import type { Batch, Benchmark, LogLine, Overview, Run, SystemInfo } from './shared/api'
 import { formatTime, isModelEvaluation, isActive } from './features/runs/run-presentation'
@@ -53,10 +61,10 @@ const NO_BENCHMARKS: Overview['benchmarks'] = []
 const moduleCards = [
   {
     section: 'resources' as const,
-    view: 'overview',
+    view: 'assets',
     name: '资产与场景',
     icon: Box,
-    shortcuts: ['assets', 'scenes', 'tasks', 'instances'],
+    shortcuts: resourceNavigation,
   },
   {
     section: 'evaluation' as const,
@@ -328,16 +336,26 @@ export default function App() {
 
   const viewNames = workspaceSections[section].views as Record<string, string>
   const title = selectedId && section === 'runs' ? '运行详情' : viewNames[view]
+  const sceneEditor = isSceneEditorRoute(route)
   const secondaryNav = (target: WorkspaceSection) => (
     <nav className="workspace-subnav" aria-label={`${workspaceSections[target].name}二级导航`}>
-      {Object.entries(workspaceSections[target].views).map(([key, label]) => (
+      {(target === 'resources'
+        ? resourceNavigation.map((key) => [key, workspaceSections.resources.views[key]])
+        : Object.entries(workspaceSections[target].views)
+      ).map(([key, label]) => (
         <a
           key={key}
-          href={workspaceHref(target, key, rememberedRoutes.current.get(`${target}/${key}`))}
-          aria-current={view === key && section === target ? 'page' : undefined}
+          href={workspaceHref(
+            target,
+            key,
+            target === 'resources' ? {} : rememberedRoutes.current.get(`${target}/${key}`),
+          )}
+          aria-current={
+            (target === 'resources' ? resourceNavParent(view) : view) === key && section === target ? 'page' : undefined
+          }
           onClick={(event) => {
             event.preventDefault()
-            navigate(target, key)
+            navigate(target, key, target === 'resources' ? {} : undefined)
           }}
         >
           {label}
@@ -346,7 +364,7 @@ export default function App() {
     </nav>
   )
   return (
-    <div className="app-shell workspace-app">
+    <div className={sceneEditor ? 'app-shell workspace-app scene-focus' : 'app-shell workspace-app'}>
       {mobileNav && <button className="nav-scrim" aria-label="收起导航" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar ${mobileNav ? 'is-open' : ''}`}>
         <a className="brand" href={workspaceHref('overview', 'home')}>
@@ -376,7 +394,7 @@ export default function App() {
                   aria-current={section === item.section ? 'page' : undefined}
                   onClick={(event) => {
                     event.preventDefault()
-                    navigate(item.section, item.view)
+                    navigate(item.section, item.view, item.section === 'resources' ? {} : undefined)
                   }}
                 >
                   <item.icon size={16} />
@@ -435,32 +453,43 @@ export default function App() {
         </header>
         <main>
           <WarmupNotice />
-          <div className="page-heading">
-            <h1>{section === 'overview' ? '工作台' : title}</h1>
-            <div className="page-actions">
-              <button
-                className="button secondary refresh-button"
-                disabled={refreshing}
-                aria-label="刷新状态"
-                title="刷新状态"
-                onClick={() => void manualRefresh()}
-              >
-                <RefreshCw size={16} className={refreshing ? 'spin' : ''} />
-              </button>
-              {section === 'overview' && (
-                <>
-                  <a className="button secondary" href={workspaceHref('data', 'create')}>
-                    <FlaskConical size={16} />
-                    新建生成
-                  </a>
-                  <a className="button primary" href={workspaceHref('evaluation', 'protocols')}>
-                    <Plus size={16} />
-                    新建评测
-                  </a>
-                </>
-              )}
+          {!sceneEditor && (
+            <div className="page-heading">
+              <h1>{section === 'overview' ? '工作台' : title}</h1>
+              <div className="page-actions">
+                {section === 'resources' && (
+                  <details className="resource-tools" key={view}>
+                    <summary className="button secondary">更多工具</summary>
+                    <div>
+                      <a href={workspaceHref('resources', 'import')}>导入资源包</a>
+                      <a href={workspaceHref('resources', 'maintenance')}>资源维护</a>
+                    </div>
+                  </details>
+                )}
+                <button
+                  className="button secondary refresh-button"
+                  disabled={refreshing}
+                  aria-label="刷新状态"
+                  title="刷新状态"
+                  onClick={() => void manualRefresh()}
+                >
+                  <RefreshCw size={16} className={refreshing ? 'spin' : ''} />
+                </button>
+                {section === 'overview' && (
+                  <>
+                    <a className="button secondary" href={workspaceHref('data', 'create')}>
+                      <FlaskConical size={16} />
+                      新建生成
+                    </a>
+                    <a className="button primary" href={workspaceHref('evaluation', 'protocols')}>
+                      <Plus size={16} />
+                      新建评测
+                    </a>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
+          )}
           {invalidGenerationContext && (
             <div className="alert error" role="alert">
               生成入口的上下文无效，请重新选择任务与路线。

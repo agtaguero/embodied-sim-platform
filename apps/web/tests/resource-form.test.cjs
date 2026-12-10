@@ -8,7 +8,7 @@ const prefix = source.slice(0, source.indexOf("test('"))
   .replace('const context = {', 'const context = {setTimeout:window.setTimeout,clearTimeout:window.clearTimeout,crypto:{randomUUID:()=>"draft-key"},')
   .replace("if (dependency === './api')", `
     if (['./resource-pages', './asset-capabilities', './generation-navigation', './external-models'].includes(dependency)) return load(dependency.slice(2) + '.ts')
-    if (['./ResourceRelations', './NativeResourceWorkbench', './ComposedTaskPanel', './ResourceEvaluationPanel', './ResourceFiles', './ResourcePackages', './ResourceByteGC', './AssetCapabilityCard', './AssetPreview', './SceneEditor'].includes(dependency)) return shallow(dependency.slice(2))
+    if (['./ResourceRelations', './NativeResourceWorkbench', './ComposedTaskPanel', './ResourceEvaluationPanel', './ResourceFiles', './ResourcePackages', './ResourceByteGC', './AssetCapabilityCard', './AssetDrawer', './SceneLibrary', './AssetPreview', './SceneEditor'].includes(dependency)) return shallow(dependency.slice(2))
     if (dependency === './api')`)
 vm.runInNewContext(prefix + '\nmodule.exports = {harness,nodes,text,find};', {require,module:holder,__dirname,setImmediate,AbortController,URLSearchParams,console,Error})
 const {harness,nodes,text,find} = holder.exports
@@ -106,8 +106,8 @@ test('retry errors are independent of save errors and do not erase a pinned base
 })
 
 test('ResourceCenter forwards shell refresh without replacing the form key', async () => {
-  const h = harness('ResourceCenter.tsx',{routeHash:'#/resources/scenes',refreshToken:0,showNotice(){}})
-  button(h,'登记场景').props.onClick();await h.flush()
+  const h = harness('ResourceCenter.tsx',{routeHash:'#/resources/assets',refreshToken:0,showNotice(){}})
+  button(h,'添加资产').props.onClick();await h.flush()
   const form = () => nodes(h.tree).find(n=>n?.type?.name==='ResourceForm')
   const before = form()
   assert.equal(before.props.refreshToken,0)
@@ -121,7 +121,7 @@ test('ResourceCenter forwards shell refresh without replacing the form key', asy
 
 test('an invited project that disallows new resource registration shows the reason on the list', () => {
   const h = harness('ResourceCenter.tsx',{routeHash:'#/resources/assets',canRegisterResources:false,showNotice(){}})
-  assert.equal(button(h,'登记资产').props.disabled,true)
+  assert.equal(button(h,'添加资产').props.disabled,true)
   assert.match(text(h.tree),/当前受邀项目未开放新资源登记/)
   assert.equal(button(h,'查询').props.disabled,false)
   h.unmount()

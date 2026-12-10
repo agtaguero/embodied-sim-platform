@@ -2,7 +2,24 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
-import { Box, Copy, Expand, FlaskConical, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  Box,
+  Camera as CameraIcon,
+  ChevronRight,
+  Copy,
+  Expand,
+  FlaskConical,
+  Lightbulb,
+  LoaderCircle,
+  Move,
+  Plus,
+  RotateCw,
+  Save,
+  Settings2,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { api } from '../../shared/api'
 import { disposeObject, nativeObjects } from './AssetPreview'
 import type { Geometry, Inspection } from './AssetPreview'
@@ -39,7 +56,11 @@ type Preview = { geometry: Geometry; nodes: Node[]; reportId: string }
 type Props = {
   onOpenReference?: (reference: Reference) => void
   onDirtyChange?: (dirty: boolean) => void
-  resource: Resource
+  resource: Resource | null
+  initialAsset?: Reference
+  onBack: () => void
+  onDetails?: () => void
+  onTask?: () => void
   expectedVersionId: string
   busy: boolean
   onBusy: (value: boolean) => void
@@ -98,6 +119,7 @@ async function catalog(kind: string, signal: AbortSignal) {
 
 function NumberField({
   label,
+  displayLabel,
   value,
   onChange,
   disabled,
@@ -106,6 +128,7 @@ function NumberField({
   step = 'any',
 }: {
   label: string
+  displayLabel?: string
   value: number
   onChange: (value: number) => void
   disabled?: boolean
@@ -117,7 +140,7 @@ function NumberField({
   useEffect(() => setRaw(String(Number(value.toFixed(8)))), [value])
   return (
     <label>
-      {label}
+      {displayLabel || label}
       <input
         aria-label={label}
         type="number"
@@ -158,10 +181,12 @@ function VectorFields({
   max?: number
 }) {
   return (
-    <div className="scene-vector">
+    <div className="scene-vector" role="group" aria-label={label}>
+      <span className="scene-vector-title">{label}</span>
       {['X', 'Y', 'Z'].map((axis, index) => (
         <NumberField
           key={axis}
+          displayLabel={axis}
           label={`${label} ${axis}`}
           value={value[index]}
           min={min}
@@ -641,8 +666,38 @@ function validateDraft(value: unknown): Draft {
   return draft
 }
 
+const emptyScene: Draft = {
+  objects: [],
+  cameras: [],
+  lights: [],
+  randomization: [],
+  constraints: [],
+  physics: { engine: 'mujoco', gravity_m_s2: [0, 0, -9.81], timestep_seconds: 0.002 },
+}
+function sceneNode(id: string, asset: Reference): Node {
+  return {
+    node_id: id,
+    asset,
+    adaptation: null,
+    position: [0, 0, 0],
+    quaternion: [1, 0, 0, 0],
+    roles: [],
+    parameters: {},
+  }
+}
+function nextNodeName(nodes: Node[]) {
+  let index = 1
+  while (nodes.some((node) => node.node_id === 'object_' + index)) index++
+  return 'object_' + index
+}
+type Inspector = { kind: 'node' | 'physics' } | { kind: 'camera' | 'light'; index: number }
+
 export default function SceneEditor({
   resource,
+  initialAsset,
+  onBack,
+  onDetails,
+  onTask,
   expectedVersionId,
   busy,
   onBusy,
@@ -651,8 +706,20 @@ export default function SceneEditor({
   onDirtyChange,
   onOpenReference,
 }: Props) {
-  const [draft, setDraft] = useState<Draft>(() => clone(resource.data as Draft))
-  const [selectedId, setSelectedId] = useState(draft.objects[0]?.node_id || '')
+  const base = resource ? (resource.data as Draft) : emptyScene
+  const [draft, setDraft] = useState<Draft>(() => {
+    const next = clone(base)
+    if (initialAsset) next.objects.push(sceneNode(nextNodeName(next.objects), initialAsset))
+    return next
+  })
+  const [name, setName] = useState(resource?.name || '')
+  const [selectedId, setSelectedId] = useState((initialAsset ? draft.objects.at(-1) : draft.objects[0])?.node_id || '')
+  const [inspector, setInspector] = useState<Inspector>({ kind: draft.objects.length ? 'node' : 'physics' })
+  const [picker, setPicker] = useState<'project' | 'benchmark' | null>(null)
+  const selectNode = (id: string) => {
+    setSelectedId(id)
+    setInspector({ kind: 'node' })
+  }
   const [assets, setAssets] = useState<Resource[]>([]),
     [adaptations, setAdaptations] = useState<Resource[]>([])
   const [assetId, setAssetId] = useState(''),
@@ -661,7 +728,7 @@ export default function SceneEditor({
   const [loadingCatalog, setLoadingCatalog] = useState(true),
     [loadingVersions, setLoadingVersions] = useState(false)
   const [mode, setMode] = useState<'translate' | 'rotate'>('translate'),
-    [nodeName, setNodeName] = useState('object_1')
+    [nodeName, setNodeName] = useState(nextNodeName(draft.objects))
   const [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [operation, setOperation] = useState('')
@@ -673,13 +740,11 @@ export default function SceneEditor({
     [seed, setSeed] = useState('42')
   const [capabilities, setCapabilities] = useState<unknown>(null),
     [capabilityError, setCapabilityError] = useState('')
-  const [benchmarkPicker, setBenchmarkPicker] = useState(false)
   const [advanced, setAdvanced] = useState(pretty(draft)),
     [advancedDirty, setAdvancedDirty] = useState(false)
   const alive = useRef(true),
     pending = useRef(false)
-  const initial = signature(resource.data),
-    dirty = signature(draft) !== initial || advancedDirty
+  const dirty = signature(draft) !== signature(base) || advancedDirty || name !== (resource?.name || '')
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)
@@ -765,6 +830,10 @@ export default function SceneEditor({
     return () => abort.abort()
   }, [assetId])
   useEffect(() => {
+    if (!resource) {
+      setHistoryLoading(false)
+      return
+    }
     const abort = new AbortController()
     void api<{ items: Report[] }>(endpoint(resource), { signal: abort.signal })
       .then((value) => {
@@ -782,7 +851,7 @@ export default function SceneEditor({
     return () => abort.abort()
   }, [resource])
   const cancelInspection = async () => {
-    if (!pendingId) return
+    if (!resource || !pendingId) return
     try {
       const result = await api<Report>(`${endpoint(resource)}/requests/${encodeURIComponent(pendingId)}/cancel`, {
         method: 'POST',
@@ -793,7 +862,7 @@ export default function SceneEditor({
     }
   }
   useEffect(() => {
-    if (!pendingId) return
+    if (!resource || !pendingId) return
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
@@ -821,7 +890,7 @@ export default function SceneEditor({
   useEffect(() => {
     setPreview(null)
     setGeometryLoading(false)
-    if (!report?.geometry || report.archived) return
+    if (!resource || !report?.geometry || report.archived) return
     const abort = new AbortController()
     setGeometryLoading(true)
     void api<Geometry>(`/scene-compositions/reports/${encodeURIComponent(report.report_id || report.id)}/geometry`, {
@@ -875,20 +944,10 @@ export default function SceneEditor({
     }
     change({
       ...draft,
-      objects: [
-        ...draft.objects,
-        {
-          node_id: nodeName,
-          asset: refOf(chosenAsset),
-          adaptation: null,
-          position: [0, 0, 0],
-          quaternion: [1, 0, 0, 0],
-          roles: [],
-          parameters: {},
-        },
-      ],
+      objects: [...draft.objects, sceneNode(nodeName, refOf(chosenAsset))],
     })
-    setSelectedId(nodeName)
+    selectNode(nodeName)
+    setPicker(null)
     setNodeName(uniqueName('object', [...draft.objects.map((node) => node.node_id), nodeName]))
   }
   const removeNode = () => {
@@ -916,24 +975,30 @@ export default function SceneEditor({
       if (run && (!/^\d+$/.test(seed) || BigInt(seed) > 9223372036854775807n))
         throw new Error('seed 需为 0–9223372036854775807 的整数')
       if (save) {
+        if (!name.trim()) throw new Error('请填写场景名称')
         const content = {
-          kind: resource.kind,
-          name: resource.name,
-          description: resource.description,
-          tags: resource.tags,
-          source: resource.source,
-          derived_from: resource.derived_from,
+          kind: 'scene',
+          name: name.trim(),
+          description: resource?.description || '',
+          tags: resource?.tags || [],
+          source: resource?.source || { origin: 'custom' },
+          derived_from: resource?.derived_from || null,
           data,
         }
-        saved = await api<Resource>(`/resources/${encodeURIComponent(resource.resource_id)}/versions`, {
-          method: 'POST',
-          body: pretty({ expected_version_id: expectedVersionId, content }),
-        })
+        saved = await api<Resource>(
+          resource ? '/resources/' + encodeURIComponent(resource.resource_id) + '/versions' : '/resources',
+          {
+            method: 'POST',
+            body: pretty(resource ? { expected_version_id: expectedVersionId, content } : content),
+          },
+        )
       }
       if (run) {
         setOperation('正在编译并执行 10 步原生物理')
         // Keep the integer literal exact even beyond JavaScript's safe integer range.
-        const result = await api<Report>(endpoint(saved || resource), {
+        const fixed = saved || resource
+        if (!fixed) throw new Error('请先保存场景版本')
+        const result = await api<Report>(endpoint(fixed), {
           method: 'POST',
           headers: { Prefer: 'respond-async' },
           persistSubmission: true,
@@ -994,24 +1059,85 @@ export default function SceneEditor({
     )
   })
   return (
-    <section className="registry-panel scene-editor" aria-label="场景组合编辑器">
-      <div className="registry-panel-header">
-        <div>
-          <h3>
-            <Box size={16} /> 场景组合，{resource.name}
-          </h3>
-          <small>当前固定版本 v{resource.revision}，编辑草稿保存为新版本</small>
+    <section className="registry-center registry-panel scene-editor" aria-label="场景组合编辑器">
+      <header className="scene-command-bar">
+        <div className="scene-breadcrumb">
+          <button className="text-button" onClick={onBack} disabled={locked}>
+            <ArrowLeft size={15} />
+            场景库
+          </button>
+          <ChevronRight size={14} />
+          {resource ? (
+            <h1>{resource.name}</h1>
+          ) : (
+            <input
+              aria-label="场景名称"
+              placeholder="输入新场景名称"
+              maxLength={200}
+              value={name}
+              disabled={locked}
+              onChange={(event) => setName(event.target.value)}
+            />
+          )}
+          <small role="status">
+            {resource
+              ? dirty
+                ? '基于 v' + resource.revision + ' 的草稿'
+                : '已保存 v' + resource.revision
+              : '新建草稿'}
+          </small>
         </div>
-        <span className={`registry-chip ${dirty ? 'pending' : ''}`} role="status">
-          {dirty ? '草稿已修改，未原生验证' : report ? '已保存版本，检查状态见下方' : '已保存版本，未原生验证'}
-        </span>
-      </div>
+        <div className="scene-save-bar">
+          <label>
+            采样 seed
+            <input
+              aria-label="场景采样seed"
+              inputMode="numeric"
+              pattern="[0-9]+"
+              value={seed}
+              disabled={locked}
+              onChange={(event) => setSeed(event.target.value)}
+            />
+          </label>
+          <button
+            className="button secondary"
+            aria-label="保存场景新版本"
+            disabled={locked || !dirty || advancedDirty || !name.trim() || !draft.objects.length}
+            onClick={() => void saveOrPreview(true, false)}
+          >
+            <Save size={16} />
+            仅保存
+          </button>
+          {dirty || !resource ? (
+            <button
+              className="button primary"
+              aria-label="保存场景并原生预览"
+              disabled={locked || !dirty || advancedDirty || !name.trim() || !draft.objects.length}
+              onClick={() => void saveOrPreview(true, true)}
+            >
+              <FlaskConical size={16} />
+              保存并检查
+            </button>
+          ) : (
+            <button
+              className="button primary"
+              aria-label="原生预览当前场景版本"
+              disabled={locked || dirty || historyLoading || Boolean(pendingId)}
+              onClick={() => void saveOrPreview(false, true)}
+            >
+              <FlaskConical size={16} />
+              运行物理检查
+            </button>
+          )}
+          {pendingId && (
+            <button className="text-button" onClick={() => void cancelInspection()}>
+              取消原生检查
+            </button>
+          )}
+        </div>
+      </header>
       <div className="registry-panel-body">
-        <p className="registry-section-note">
-          组合资产并编辑机器人基座、物体、相机与灯光。保存固定引用与配置，原生预览会真实编译并检查 10
-          步物理；不授予任务、模型或 Benchmark 执行资格。
-        </p>
-        {resource.source.origin === 'official' && (
+        {resource?.source.origin === 'official' && (
           <p className="registry-notice">修改官方来源场景将保存为独立自定义派生资源，原版本保留。</p>
         )}
         {error && (
@@ -1024,157 +1150,269 @@ export default function SceneEditor({
             {notice}
           </p>
         )}
-        <button
-          className="button secondary"
-          disabled={locked || advancedDirty}
-          onClick={() => setBenchmarkPicker((value) => !value)}
-        >
-          {benchmarkPicker ? '收起 Benchmark 资产选择' : '从 Benchmark 引用资产'}
-        </button>
-        {benchmarkPicker && (
-          <BenchmarkAssetPicker
-            disabled={locked || advancedDirty}
-            onBusy={onBusy}
-            onReferenced={(result) => {
-              if (!result.can_add_to_scene) return
-              const nodeId = uniqueName('benchmark_object')
-              const object = result.asset.data.asset_type === 'object'
-              setAssets((items) =>
-                items.some((item) => item.resource_id === result.asset.resource_id) ? items : [...items, result.asset],
-              )
-              change({
-                ...draft,
-                objects: [
-                  ...draft.objects,
-                  {
-                    node_id: nodeId,
-                    asset: refOf(result.asset),
-                    adaptation: null,
-                    position: [0.4, 0, object ? result.placement_height_m + 0.001 : 0],
-                    quaternion: [1, 0, 0, 0],
-                    roles: object ? ['object'] : [],
-                    parameters: {},
-                  },
-                ],
-              })
-              setSelectedId(nodeId)
-              setNotice('已加入固定 Benchmark 资产。请调整位置、保存场景新版本并重新原生检查；已有任务仍引用旧版本。')
-            }}
-          />
+
+        {picker && (
+          <section className="scene-picker" aria-label="选择要加入场景的资产">
+            <header>
+              <nav className="resource-detail-tabs" aria-label="资产选择来源">
+                <button
+                  aria-current={picker === 'project' ? 'page' : undefined}
+                  disabled={locked}
+                  onClick={() => setPicker('project')}
+                >
+                  项目资产
+                </button>
+                <button
+                  aria-current={picker === 'benchmark' ? 'page' : undefined}
+                  disabled={locked}
+                  onClick={() => setPicker('benchmark')}
+                >
+                  Benchmark 目录
+                </button>
+              </nav>
+              <button
+                className="icon-button"
+                aria-label="收起资产选择"
+                disabled={locked}
+                onClick={() => setPicker(null)}
+              >
+                <X size={16} />
+              </button>
+            </header>
+            {picker === 'benchmark' ? (
+              <BenchmarkAssetPicker
+                disabled={locked || advancedDirty}
+                onBusy={onBusy}
+                onReferenced={(result) => {
+                  if (!result.can_add_to_scene) return
+                  const nodeId = uniqueName('benchmark_object')
+                  const object = result.asset.data.asset_type === 'object'
+                  setAssets((items) =>
+                    items.some((item) => item.resource_id === result.asset.resource_id)
+                      ? items
+                      : [...items, result.asset],
+                  )
+                  change({
+                    ...draft,
+                    objects: [
+                      ...draft.objects,
+                      {
+                        node_id: nodeId,
+                        asset: refOf(result.asset),
+                        adaptation: null,
+                        position: [0.4, 0, object ? result.placement_height_m + 0.001 : 0],
+                        quaternion: [1, 0, 0, 0],
+                        roles: object ? ['object'] : [],
+                        parameters: {},
+                      },
+                    ],
+                  })
+                  selectNode(nodeId)
+                  setPicker(null)
+                  setNotice(
+                    '已加入固定 Benchmark 资产。请调整位置、保存场景新版本并重新原生检查；已有任务仍引用旧版本。',
+                  )
+                }}
+              />
+            ) : (
+              <div className="scene-project-picker">
+                {loadingCatalog && <small role="status">正在读取资产与适配版本…</small>}
+                <label>
+                  资产
+                  <select
+                    aria-label="场景资产"
+                    value={assetId}
+                    disabled={locked || loadingCatalog}
+                    onChange={(event) => setAssetId(event.target.value)}
+                  >
+                    <option value="">选择资产</option>
+                    {assets.map((item) => (
+                      <option value={item.resource_id} key={item.resource_id}>
+                        {item.name} / {String(item.data.format)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  固定资产版本
+                  <select
+                    aria-label="场景资产版本"
+                    value={assetVersionId}
+                    disabled={locked || loadingVersions}
+                    onChange={(event) => setAssetVersionId(event.target.value)}
+                  >
+                    <option value="">选择版本</option>
+                    {assetVersions.map((item) => (
+                      <option key={item.version_id} value={item.version_id}>
+                        v{item.revision} / {item.version_id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  新节点 ID
+                  <input
+                    aria-label="新场景节点ID"
+                    value={nodeName}
+                    disabled={locked}
+                    onChange={(event) => setNodeName(event.target.value)}
+                  />
+                </label>
+                <button
+                  className="button secondary"
+                  aria-label="添加场景资产"
+                  disabled={locked || advancedDirty || !chosenAsset}
+                  onClick={addNode}
+                >
+                  <Plus size={14} />
+                  添加资产
+                </button>
+                <button
+                  className="button secondary"
+                  aria-label="替换选中节点资产"
+                  disabled={locked || advancedDirty || !chosenAsset || !selected}
+                  onClick={() => {
+                    if (selected && chosenAsset) {
+                      changeNode(selected.node_id, { asset: refOf(chosenAsset), adaptation: null })
+                      setPicker(null)
+                      setNotice('资产已替换，保留节点姿态、角色和物理覆写，并清除旧适配引用；请重新原生编译。')
+                    }
+                  }}
+                >
+                  替换选中节点资产
+                </button>
+              </div>
+            )}
+          </section>
         )}
         <div className="scene-edit-layout">
           <aside className="scene-library">
-            <h4>资产版本库</h4>
-            {loadingCatalog && <small role="status">正在读取资产与适配版本…</small>}
-            <label>
-              资产
-              <select
-                aria-label="场景资产"
-                value={assetId}
-                disabled={locked || loadingCatalog}
-                onChange={(event) => setAssetId(event.target.value)}
-              >
-                <option value="">选择资产</option>
-                {assets.map((item) => (
-                  <option value={item.resource_id} key={item.resource_id}>
-                    {item.name} / {String(item.data.format)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              固定资产版本
-              <select
-                aria-label="场景资产版本"
-                value={assetVersionId}
-                disabled={locked || loadingVersions}
-                onChange={(event) => setAssetVersionId(event.target.value)}
-              >
-                <option value="">选择版本</option>
-                {assetVersions.map((item) => (
-                  <option key={item.version_id} value={item.version_id}>
-                    v{item.revision} / {item.version_id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              新节点 ID
-              <input
-                aria-label="新场景节点ID"
-                value={nodeName}
-                disabled={locked}
-                onChange={(event) => setNodeName(event.target.value)}
-              />
-            </label>
+            <header>
+              <h2>场景对象</h2>
+              <small>{draft.objects.length}</small>
+            </header>
             <button
               className="button secondary"
-              aria-label="添加场景资产"
-              disabled={locked || advancedDirty || !chosenAsset}
-              onClick={addNode}
+              disabled={locked || advancedDirty}
+              aria-expanded={!!picker}
+              onClick={() => setPicker(picker ? null : 'project')}
             >
               <Plus size={14} />
               添加资产
             </button>
-            <button
-              className="button secondary"
-              aria-label="替换选中节点资产"
-              disabled={locked || advancedDirty || !chosenAsset || !selected}
-              onClick={() => {
-                if (selected && chosenAsset) {
-                  changeNode(selected.node_id, { asset: refOf(chosenAsset), adaptation: null })
-                  setNotice('资产已替换，保留节点姿态、角色和物理覆写，并清除旧适配引用；请重新原生编译。')
-                }
-              }}
-            >
-              替换选中节点资产
-            </button>
-            <h4>场景节点，{draft.objects.length}</h4>
             <div className="scene-node-list" aria-label="场景节点树">
-              {draft.objects.map((node) => (
+              {draft.objects.map((node) => {
+                const asset = assets.find((item) => item.resource_id === node.asset.resource_id)
+                const name = asset?.version_id === node.asset.version_id ? asset.name : node.node_id
+                return (
+                  <button
+                    key={node.node_id}
+                    title={name}
+                    aria-pressed={inspector.kind === 'node' && selectedId === node.node_id}
+                    aria-label={'选择节点 ' + node.node_id}
+                    disabled={locked}
+                    onClick={() => selectNode(node.node_id)}
+                  >
+                    <Box size={15} />
+                    <span>
+                      <strong>{name}</strong>
+                      <small>
+                        {node.node_id}
+                        {uncompiled.some((item) => item.node_id === node.node_id) ? ' · 未编译' : ''}
+                      </small>
+                    </span>
+                  </button>
+                )
+              })}
+              {draft.cameras.map((item, index) => (
                 <button
-                  key={node.node_id}
-                  aria-pressed={selectedId === node.node_id}
-                  aria-label={`选择节点 ${node.node_id}`}
+                  key={index}
+                  aria-pressed={inspector.kind === 'camera' && inspector.index === index}
                   disabled={locked}
-                  onClick={() => setSelectedId(node.node_id)}
+                  onClick={() => setInspector({ kind: 'camera', index })}
                 >
-                  <strong>{node.node_id}</strong>
-                  <small>
-                    {node.roles.join(' / ') || '未指定角色'}
-                    {uncompiled.some((item) => item.node_id === node.node_id) ? '，未编译' : ''}
-                  </small>
+                  <CameraIcon size={15} />
+                  {item.name}
                 </button>
               ))}
-            </div>
-            <div className="registry-actions">
+              {draft.lights.map((item, index) => (
+                <button
+                  key={index}
+                  aria-pressed={inspector.kind === 'light' && inspector.index === index}
+                  disabled={locked}
+                  onClick={() => setInspector({ kind: 'light', index })}
+                >
+                  <Lightbulb size={15} />
+                  {item.name}
+                </button>
+              ))}
               <button
-                className="button secondary"
-                aria-label="复制场景节点"
-                disabled={locked || advancedDirty || !selected}
-                onClick={() => {
-                  if (selected) {
-                    const node_id = uniqueName(selected.node_id)
-                    change({ ...draft, objects: [...draft.objects, { ...clone(selected), node_id }] })
-                    setSelectedId(node_id)
-                    setNotice('已复制节点姿态和属性；随机化与约束未复制。新节点需重新编译。')
-                  }
-                }}
+                aria-pressed={inspector.kind === 'physics'}
+                disabled={locked}
+                onClick={() => setInspector({ kind: 'physics' })}
               >
-                <Copy size={14} />
-                复制
-              </button>
-              <button
-                className="button danger"
-                aria-label="删除场景节点"
-                title="场景至少保留一个节点"
-                disabled={locked || advancedDirty || !selected || draft.objects.length === 1}
-                onClick={removeNode}
-              >
-                <Trash2 size={14} />
-                删除
+                <Settings2 size={15} />
+                场景物理
               </button>
             </div>
+            <details>
+              <summary>添加相机或灯光</summary>
+              <div className="registry-actions">
+                <button
+                  className="button secondary"
+                  aria-label="添加场景相机"
+                  disabled={locked || advancedDirty}
+                  onClick={() => {
+                    setInspector({ kind: 'camera', index: draft.cameras.length })
+                    change({
+                      ...draft,
+                      cameras: [
+                        ...draft.cameras,
+                        {
+                          name: uniqueName(
+                            'camera',
+                            draft.cameras.map((item) => item.name),
+                          ),
+                          position: [1.5, -1.5, 1.2],
+                          target: [0, 0, 0.3],
+                          fov_deg: 50,
+                        },
+                      ],
+                    })
+                  }}
+                >
+                  <Plus size={14} />
+                  添加相机
+                </button>
+
+                <button
+                  className="button secondary"
+                  aria-label="添加场景灯光"
+                  disabled={locked || advancedDirty}
+                  onClick={() => {
+                    setInspector({ kind: 'light', index: draft.lights.length })
+                    change({
+                      ...draft,
+                      lights: [
+                        ...draft.lights,
+                        {
+                          name: uniqueName(
+                            'light',
+                            draft.lights.map((item) => item.name),
+                          ),
+                          position: [0, 0, 3],
+                          color: [1, 1, 1],
+                          intensity: 1,
+                        },
+                      ],
+                    })
+                  }}
+                >
+                  <Plus size={14} />
+                  添加灯光
+                </button>
+              </div>
+            </details>
           </aside>
           <div className="scene-workspace">
             <div className="registry-actions">
@@ -1185,6 +1423,7 @@ export default function SceneEditor({
                 onClick={() => setMode('translate')}
                 disabled={locked}
               >
+                <Move size={14} />
                 平移
               </button>
               <button
@@ -1194,17 +1433,17 @@ export default function SceneEditor({
                 onClick={() => setMode('rotate')}
                 disabled={locked}
               >
+                <RotateCw size={14} />
                 旋转
               </button>
-              <small>不提供缩放；尺寸由固定资产版本决定。</small>
             </div>
             <SceneViewport
               nodes={draft.objects}
               cameras={draft.cameras}
               lights={draft.lights}
               randomized={randomized}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
+              selectedId={inspector.kind === 'node' ? selectedId : ''}
+              onSelect={selectNode}
               onPose={changeNode}
               preview={preview}
               mode={mode}
@@ -1222,338 +1461,464 @@ export default function SceneEditor({
               </p>
             )}
             {geometryLoading && <p role="status">正在读取真实编译几何…</p>}
-            {selected && (
-              <fieldset className="scene-properties" disabled={locked || advancedDirty}>
-                <legend>节点属性，{selected.node_id}</legend>
-                {onOpenReference && (
-                  <>
-                    <ResourceReferenceLink
-                      reference={selected.asset}
-                      label="使用的固定资产"
-                      busy={locked}
-                      onOpen={onOpenReference}
-                    />
-                    {selected.adaptation && (
-                      <ResourceReferenceLink
-                        reference={selected.adaptation}
-                        label="使用的引擎适配"
-                        busy={locked}
-                        onOpen={onOpenReference}
-                      />
+          </div>
+          <aside className="scene-inspector" aria-label="属性面板">
+            <h2>对象属性</h2>
+            {inspector.kind === 'node' && selected && (
+              <>
+                <fieldset className="scene-properties" disabled={locked || advancedDirty}>
+                  <legend>节点属性，{selected.node_id}</legend>
+                  <VectorFields
+                    label="节点位置 (m)"
+                    value={selected.position}
+                    onChange={(position) => changeNode(selected.node_id, { position })}
+                  />
+                  <VectorFields
+                    label="节点旋转 XYZ (度)"
+                    value={selectedEuler}
+                    onChange={(values) => {
+                      const q = new THREE.Quaternion()
+                        .setFromEuler(
+                          new THREE.Euler(...(values.map(THREE.MathUtils.degToRad) as [number, number, number]), 'XYZ'),
+                        )
+                        .normalize()
+                      changeNode(selected.node_id, { quaternion: [q.w, q.x, q.y, q.z] })
+                    }}
+                  />
+                  <small aria-label="节点四元数wxyz">
+                    保存姿态 [w,x,y,z]：[{selected.quaternion.map((value) => Number(value.toFixed(6))).join(', ')}]
+                  </small>
+                  {randomized.includes(selectedId) && (
+                    <p className="registry-notice">
+                      此节点有随机化规则，拖拽已停用。位置数值是模板基值，采样会覆盖对应轴；请在高级 JSON
+                      移除相关随机化规则后拖拽摆放。
+                    </p>
+                  )}
+                  <details>
+                    <summary>固定版本引用</summary>{' '}
+                    {onOpenReference && (
+                      <>
+                        <ResourceReferenceLink
+                          reference={selected.asset}
+                          label="使用的固定资产"
+                          busy={locked}
+                          onOpen={onOpenReference}
+                        />
+                        {selected.adaptation && (
+                          <ResourceReferenceLink
+                            reference={selected.adaptation}
+                            label="使用的引擎适配"
+                            busy={locked}
+                            onOpen={onOpenReference}
+                          />
+                        )}
+                      </>
                     )}
-                  </>
-                )}
-                <small>机器人基座由此节点位姿控制；不修改资产内部关节与根变换。</small>
-                <VectorFields
-                  label="节点位置 (m)"
-                  value={selected.position}
-                  onChange={(position) => changeNode(selected.node_id, { position })}
-                />
-                <VectorFields
-                  label="节点旋转 XYZ (度)"
-                  value={selectedEuler}
-                  onChange={(values) => {
-                    const q = new THREE.Quaternion()
-                      .setFromEuler(
-                        new THREE.Euler(...(values.map(THREE.MathUtils.degToRad) as [number, number, number]), 'XYZ'),
-                      )
-                      .normalize()
-                    changeNode(selected.node_id, { quaternion: [q.w, q.x, q.y, q.z] })
-                  }}
-                />
-                <small aria-label="节点四元数wxyz">
-                  保存姿态 [w,x,y,z]：[{selected.quaternion.map((value) => Number(value.toFixed(6))).join(', ')}]
-                </small>
-                {randomized.includes(selectedId) && (
-                  <p className="registry-notice">
-                    此节点有随机化规则，拖拽已停用。位置数值是模板基值，采样会覆盖对应轴；请在高级 JSON
-                    移除相关随机化规则后拖拽摆放。
-                  </p>
-                )}
-                <RolesField
-                  key={selectedId}
-                  value={selected.roles}
-                  onChange={(roles) => changeNode(selectedId, { roles })}
-                />
-                <label>
-                  匹配的 MuJoCo 适配版本
-                  <select
-                    aria-label="节点引擎适配"
-                    value={selected.adaptation?.version_id || ''}
-                    onChange={(event) =>
-                      changeNode(selectedId, {
-                        adaptation: adaptations.find((item) => item.version_id === event.target.value)
-                          ? refOf(adaptations.find((item) => item.version_id === event.target.value)!)
-                          : null,
-                      })
-                    }
+                    <small>机器人基座由此节点位姿控制；不修改资产内部关节与根变换。</small>
+                  </details>
+                  <RolesField
+                    key={selectedId}
+                    value={selected.roles}
+                    onChange={(roles) => changeNode(selectedId, { roles })}
+                  />
+                  <label>
+                    匹配的 MuJoCo 适配版本
+                    <select
+                      aria-label="节点引擎适配"
+                      value={selected.adaptation?.version_id || ''}
+                      onChange={(event) =>
+                        changeNode(selectedId, {
+                          adaptation: adaptations.find((item) => item.version_id === event.target.value)
+                            ? refOf(adaptations.find((item) => item.version_id === event.target.value)!)
+                            : null,
+                        })
+                      }
+                    >
+                      <option value="">直接使用资产原生格式</option>
+                      {selected.adaptation &&
+                        !matching.some((item) => item.version_id === selected.adaptation?.version_id) && (
+                          <option value={selected.adaptation.version_id}>
+                            原引用：{selected.adaptation.version_id}
+                          </option>
+                        )}
+                      {matching.map((item) => (
+                        <option key={item.version_id} value={item.version_id}>
+                          {item.name} / v{item.revision}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="scene-vector scene-two">
+                    <OptionalNumber
+                      label="节点质量 (kg)"
+                      value={selected.parameters.mass_kg}
+                      disabled={locked}
+                      min={0.000001}
+                      onChange={(value) => updateParameter('mass_kg', value)}
+                    />
+                    <OptionalNumber
+                      label="节点摩擦"
+                      value={selected.parameters.friction}
+                      disabled={locked}
+                      min={0}
+                      max={10}
+                      onChange={(value) => updateParameter('friction', value)}
+                    />
+                  </div>
+                  <small>质量/摩擦是原生编译覆写；不兼容的多刚体资产或参数会显示引擎诊断。</small>
+                </fieldset>
+
+                <div className="registry-actions">
+                  <button
+                    className="button secondary"
+                    aria-label="复制场景节点"
+                    disabled={locked || advancedDirty || !selected}
+                    onClick={() => {
+                      if (selected) {
+                        const node_id = uniqueName(selected.node_id)
+                        change({ ...draft, objects: [...draft.objects, { ...clone(selected), node_id }] })
+                        selectNode(node_id)
+                        setNotice('已复制节点姿态和属性；随机化与约束未复制。新节点需重新编译。')
+                      }
+                    }}
                   >
-                    <option value="">直接使用资产原生格式</option>
-                    {selected.adaptation &&
-                      !matching.some((item) => item.version_id === selected.adaptation?.version_id) && (
-                        <option value={selected.adaptation.version_id}>原引用：{selected.adaptation.version_id}</option>
-                      )}
-                    {matching.map((item) => (
-                      <option key={item.version_id} value={item.version_id}>
-                        {item.name} / v{item.revision}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="scene-vector scene-two">
-                  <OptionalNumber
-                    label="节点质量 (kg)"
-                    value={selected.parameters.mass_kg}
-                    disabled={locked}
-                    min={0.000001}
-                    onChange={(value) => updateParameter('mass_kg', value)}
-                  />
-                  <OptionalNumber
-                    label="节点摩擦"
-                    value={selected.parameters.friction}
-                    disabled={locked}
-                    min={0}
-                    max={10}
-                    onChange={(value) => updateParameter('friction', value)}
-                  />
+                    <Copy size={14} />
+                    复制
+                  </button>
+                  <button
+                    className="button danger"
+                    aria-label="删除场景节点"
+                    title="场景至少保留一个节点"
+                    disabled={locked || advancedDirty || !selected || draft.objects.length === 1}
+                    onClick={removeNode}
+                  >
+                    <Trash2 size={14} />
+                    删除
+                  </button>
                 </div>
-                <small>质量/摩擦是原生编译覆写；不兼容的多刚体资产或参数会显示引擎诊断。</small>
+              </>
+            )}
+            {inspector.kind === 'camera' && (
+              <fieldset disabled={locked || advancedDirty}>
+                <legend>相机</legend>
+                {draft.cameras.map(
+                  (camera, index) =>
+                    index === inspector.index && (
+                      <div className="scene-setting-item" key={index}>
+                        <label>
+                          相机名称
+                          <input
+                            aria-label={`相机${index + 1}名称`}
+                            value={camera.name}
+                            onChange={(event) =>
+                              change({
+                                ...draft,
+                                cameras: draft.cameras.map((old, i) =>
+                                  i === index ? { ...old, name: event.target.value } : old,
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        <VectorFields
+                          label={`相机${index + 1}位置`}
+                          value={camera.position}
+                          onChange={(position) =>
+                            change({
+                              ...draft,
+                              cameras: draft.cameras.map((old, i) => (i === index ? { ...old, position } : old)),
+                            })
+                          }
+                        />
+                        <VectorFields
+                          label={`相机${index + 1}目标`}
+                          value={camera.target}
+                          onChange={(target) =>
+                            change({
+                              ...draft,
+                              cameras: draft.cameras.map((old, i) => (i === index ? { ...old, target } : old)),
+                            })
+                          }
+                        />
+                        <NumberField
+                          label={`相机${index + 1}视角 (度)`}
+                          value={camera.fov_deg}
+                          min={0.01}
+                          max={179.99}
+                          onChange={(fov_deg) =>
+                            change({
+                              ...draft,
+                              cameras: draft.cameras.map((old, i) => (i === index ? { ...old, fov_deg } : old)),
+                            })
+                          }
+                        />
+                        <button
+                          className="button secondary"
+                          aria-label={`删除相机 ${camera.name}`}
+                          onClick={() => {
+                            change({ ...draft, cameras: draft.cameras.filter((_, i) => i !== index) })
+                            setInspector({ kind: 'physics' })
+                          }}
+                        >
+                          <Trash2 size={14} />
+                          删除相机
+                        </button>
+                      </div>
+                    ),
+                )}
               </fieldset>
             )}
-          </div>
-        </div>
-        <div className="scene-settings">
-          <fieldset disabled={locked || advancedDirty}>
-            <legend>相机，{draft.cameras.length}</legend>
-            {draft.cameras.map((camera, index) => (
-              <div className="scene-setting-item" key={index}>
-                <label>
-                  相机名称
-                  <input
-                    aria-label={`相机${index + 1}名称`}
-                    value={camera.name}
-                    onChange={(event) =>
-                      change({
-                        ...draft,
-                        cameras: draft.cameras.map((old, i) =>
-                          i === index ? { ...old, name: event.target.value } : old,
-                        ),
-                      })
-                    }
-                  />
-                </label>
-                <VectorFields
-                  label={`相机${index + 1}位置`}
-                  value={camera.position}
-                  onChange={(position) =>
-                    change({
-                      ...draft,
-                      cameras: draft.cameras.map((old, i) => (i === index ? { ...old, position } : old)),
-                    })
-                  }
-                />
-                <VectorFields
-                  label={`相机${index + 1}目标`}
-                  value={camera.target}
-                  onChange={(target) =>
-                    change({
-                      ...draft,
-                      cameras: draft.cameras.map((old, i) => (i === index ? { ...old, target } : old)),
-                    })
-                  }
-                />
-                <NumberField
-                  label={`相机${index + 1}视角 (度)`}
-                  value={camera.fov_deg}
-                  min={0.01}
-                  max={179.99}
-                  onChange={(fov_deg) =>
-                    change({
-                      ...draft,
-                      cameras: draft.cameras.map((old, i) => (i === index ? { ...old, fov_deg } : old)),
-                    })
-                  }
-                />
-                <button
-                  className="button secondary"
-                  aria-label={`删除相机 ${camera.name}`}
-                  onClick={() => change({ ...draft, cameras: draft.cameras.filter((_, i) => i !== index) })}
-                >
-                  <Trash2 size={14} />
-                  删除相机
-                </button>
-              </div>
-            ))}
-            <button
-              className="button secondary"
-              aria-label="添加场景相机"
-              onClick={() =>
-                change({
-                  ...draft,
-                  cameras: [
-                    ...draft.cameras,
-                    {
-                      name: uniqueName(
-                        'camera',
-                        draft.cameras.map((item) => item.name),
-                      ),
-                      position: [1.5, -1.5, 1.2],
-                      target: [0, 0, 0.3],
-                      fov_deg: 50,
-                    },
-                  ],
-                })
-              }
-            >
-              <Plus size={14} />
-              添加相机
-            </button>
-          </fieldset>
-          <fieldset disabled={locked || advancedDirty}>
-            <legend>灯光，{draft.lights.length}</legend>
-            {draft.lights.map((light, index) => (
-              <div className="scene-setting-item" key={index}>
-                <label>
-                  灯光名称
-                  <input
-                    aria-label={`灯光${index + 1}名称`}
-                    value={light.name}
-                    onChange={(event) =>
-                      change({
-                        ...draft,
-                        lights: draft.lights.map((old, i) =>
-                          i === index ? { ...old, name: event.target.value } : old,
-                        ),
-                      })
-                    }
-                  />
-                </label>
-                <VectorFields
-                  label={`灯光${index + 1}位置`}
-                  value={light.position}
-                  onChange={(position) =>
-                    change({
-                      ...draft,
-                      lights: draft.lights.map((old, i) => (i === index ? { ...old, position } : old)),
-                    })
-                  }
-                />
-                <VectorFields
-                  label={`灯光${index + 1}颜色 RGB`}
-                  value={light.color}
-                  min={0}
-                  max={1}
-                  onChange={(color) =>
-                    change({ ...draft, lights: draft.lights.map((old, i) => (i === index ? { ...old, color } : old)) })
-                  }
-                />
-                <NumberField
-                  label={`灯光${index + 1}强度`}
-                  value={light.intensity}
-                  min={0}
-                  max={100000}
-                  onChange={(intensity) =>
-                    change({
-                      ...draft,
-                      lights: draft.lights.map((old, i) => (i === index ? { ...old, intensity } : old)),
-                    })
-                  }
-                />
-                <button
-                  className="button secondary"
-                  aria-label={`删除灯光 ${light.name}`}
-                  onClick={() => change({ ...draft, lights: draft.lights.filter((_, i) => i !== index) })}
-                >
-                  <Trash2 size={14} />
-                  删除灯光
-                </button>
-              </div>
-            ))}
-            <button
-              className="button secondary"
-              aria-label="添加场景灯光"
-              onClick={() =>
-                change({
-                  ...draft,
-                  lights: [
-                    ...draft.lights,
-                    {
-                      name: uniqueName(
-                        'light',
-                        draft.lights.map((item) => item.name),
-                      ),
-                      position: [0, 0, 3],
-                      color: [1, 1, 1],
-                      intensity: 1,
-                    },
-                  ],
-                })
-              }
-            >
-              <Plus size={14} />
-              添加灯光
-            </button>
-          </fieldset>
-          <fieldset disabled={locked || advancedDirty}>
-            <legend>场景物理</legend>
-            <label>
-              引擎
-              <select
-                aria-label="场景物理引擎"
-                value={String(draft.physics.engine || '')}
-                onChange={(event) => updatePhysics('engine', event.target.value)}
-              >
-                <option value="">未设置</option>
-                <option value="mujoco">MuJoCo</option>
-                {draft.physics.engine !== undefined && draft.physics.engine !== 'mujoco' && (
-                  <option value={String(draft.physics.engine)}>
-                    {String(draft.physics.engine)}（当前组合器不支持）
-                  </option>
+            {inspector.kind === 'light' && (
+              <fieldset disabled={locked || advancedDirty}>
+                <legend>灯光</legend>
+                {draft.lights.map(
+                  (light, index) =>
+                    index === inspector.index && (
+                      <div className="scene-setting-item" key={index}>
+                        <label>
+                          灯光名称
+                          <input
+                            aria-label={`灯光${index + 1}名称`}
+                            value={light.name}
+                            onChange={(event) =>
+                              change({
+                                ...draft,
+                                lights: draft.lights.map((old, i) =>
+                                  i === index ? { ...old, name: event.target.value } : old,
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        <VectorFields
+                          label={`灯光${index + 1}位置`}
+                          value={light.position}
+                          onChange={(position) =>
+                            change({
+                              ...draft,
+                              lights: draft.lights.map((old, i) => (i === index ? { ...old, position } : old)),
+                            })
+                          }
+                        />
+                        <VectorFields
+                          label={`灯光${index + 1}颜色 RGB`}
+                          value={light.color}
+                          min={0}
+                          max={1}
+                          onChange={(color) =>
+                            change({
+                              ...draft,
+                              lights: draft.lights.map((old, i) => (i === index ? { ...old, color } : old)),
+                            })
+                          }
+                        />
+                        <NumberField
+                          label={`灯光${index + 1}强度`}
+                          value={light.intensity}
+                          min={0}
+                          max={100000}
+                          onChange={(intensity) =>
+                            change({
+                              ...draft,
+                              lights: draft.lights.map((old, i) => (i === index ? { ...old, intensity } : old)),
+                            })
+                          }
+                        />
+                        <button
+                          className="button secondary"
+                          aria-label={`删除灯光 ${light.name}`}
+                          onClick={() => {
+                            change({ ...draft, lights: draft.lights.filter((_, i) => i !== index) })
+                            setInspector({ kind: 'physics' })
+                          }}
+                        >
+                          <Trash2 size={14} />
+                          删除灯光
+                        </button>
+                      </div>
+                    ),
                 )}
-              </select>
-            </label>
-            {vector3(draft.physics.gravity_m_s2) ? (
-              <VectorFields
-                label="重力 (m/s²)"
-                value={draft.physics.gravity_m_s2 as number[]}
-                min={-10000}
-                max={10000}
-                onChange={(value) => updatePhysics('gravity_m_s2', value)}
-              />
-            ) : (
-              <p className="registry-section-note">重力尚未设置或格式无效；需使用三个有限数值。</p>
+              </fieldset>
             )}
-            <OptionalNumber
-              label="物理时间步 (s)"
-              value={draft.physics.timestep_seconds}
-              disabled={locked}
-              min={0.000001}
-              max={0.1}
-              onChange={(value) => updatePhysics('timestep_seconds', value)}
-            />
-            <OptionalNumber
-              label="全局摩擦"
-              value={draft.physics.friction}
-              disabled={locked}
-              min={0}
-              max={10}
-              onChange={(value) => updatePhysics('friction', value)}
-            />
-            <button
-              className="button secondary"
-              aria-label="填写MuJoCo默认物理"
-              onClick={() =>
-                change({
-                  ...draft,
-                  physics: { engine: 'mujoco', gravity_m_s2: [0, 0, -9.81], timestep_seconds: 0.002, ...draft.physics },
-                })
-              }
-            >
-              填写缺失的 MuJoCo 默认物理
-            </button>
-            <small>原生组合需要 engine、重力与时间步；摩擦可选。随机化与约束保留于高级 JSON。</small>
-          </fieldset>
+            {inspector.kind === 'physics' && (
+              <fieldset disabled={locked || advancedDirty}>
+                <legend>场景物理</legend>
+                <label>
+                  引擎
+                  <select
+                    aria-label="场景物理引擎"
+                    value={String(draft.physics.engine || '')}
+                    onChange={(event) => updatePhysics('engine', event.target.value)}
+                  >
+                    <option value="">未设置</option>
+                    <option value="mujoco">MuJoCo</option>
+                    {draft.physics.engine !== undefined && draft.physics.engine !== 'mujoco' && (
+                      <option value={String(draft.physics.engine)}>
+                        {String(draft.physics.engine)}（当前组合器不支持）
+                      </option>
+                    )}
+                  </select>
+                </label>
+                {vector3(draft.physics.gravity_m_s2) ? (
+                  <VectorFields
+                    label="重力 (m/s²)"
+                    value={draft.physics.gravity_m_s2 as number[]}
+                    min={-10000}
+                    max={10000}
+                    onChange={(value) => updatePhysics('gravity_m_s2', value)}
+                  />
+                ) : (
+                  <p className="registry-section-note">重力尚未设置或格式无效；需使用三个有限数值。</p>
+                )}
+                <OptionalNumber
+                  label="物理时间步 (s)"
+                  value={draft.physics.timestep_seconds}
+                  disabled={locked}
+                  min={0.000001}
+                  max={0.1}
+                  onChange={(value) => updatePhysics('timestep_seconds', value)}
+                />
+                <OptionalNumber
+                  label="全局摩擦"
+                  value={draft.physics.friction}
+                  disabled={locked}
+                  min={0}
+                  max={10}
+                  onChange={(value) => updatePhysics('friction', value)}
+                />
+                <button
+                  className="button secondary"
+                  aria-label="填写MuJoCo默认物理"
+                  onClick={() =>
+                    change({
+                      ...draft,
+                      physics: {
+                        engine: 'mujoco',
+                        gravity_m_s2: [0, 0, -9.81],
+                        timestep_seconds: 0.002,
+                        ...draft.physics,
+                      },
+                    })
+                  }
+                >
+                  填写缺失的 MuJoCo 默认物理
+                </button>
+                <small>原生组合需要 engine、重力与时间步；摩擦可选。随机化与约束保留于高级 JSON。</small>
+              </fieldset>
+            )}
+          </aside>
         </div>
+        {operation && (
+          <p role="status">
+            <LoaderCircle size={14} className="spin" /> {operation}…
+          </p>
+        )}
+        {resource && (
+          <details
+            className="scene-report-drawer"
+            key={report?.id + '/' + report?.status}
+            open={report?.status === 'failed' || !!pendingId}
+          >
+            <summary>
+              检查记录 · v{resource.revision}{' '}
+              <span>{report ? '物理' + stage(report.physics.status) : historyLoading ? '读取中…' : '尚无记录'}</span>
+            </summary>
+            {historyLoading && <p role="status">正在读取场景组合检查历史…</p>}
+            {reports.length > 0 && (
+              <label>
+                当前版本原生检查历史
+                <select
+                  aria-label="场景组合检查历史"
+                  value={reportId}
+                  disabled={locked}
+                  onChange={(event) => setReportId(event.target.value)}
+                >
+                  {reports.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {new Date(item.created_at).toLocaleString('zh-CN')}，加载{stage(item.engine_load.status)}，物理
+                      {stage(item.physics.status)} / {item.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {report && (
+              <div className="scene-evidence" aria-label="场景原生检查结果">
+                <p>
+                  <strong>
+                    {dirty
+                      ? '以下证据仅属于已保存版本，当前草稿未验证。'
+                      : `证据属于已保存版本 v${resource.revision}。`}
+                  </strong>
+                  检查 ID：<code>{report.id}</code>
+                </p>
+                <p>
+                  本次 seed：
+                  {report.settings?.seed_text ??
+                    (Number.isSafeInteger(report.settings?.seed)
+                      ? String(report.settings?.seed)
+                      : report.settings?.seed === undefined
+                        ? '见原生采样报告'
+                        : '超过浏览器安全整数范围，数值显示可能舍入')}
+                </p>
+                {report.status === 'cancelled' && <p role="status">本次原生检查已取消。</p>}
+                {['queued', 'running'].includes(report.status) && (
+                  <p role="status">{report.status === 'queued' ? '原生检查正在排队' : '原生检查正在运行'}</p>
+                )}
+                <div className="asset-inspection-stages">
+                  <div>
+                    <span>引擎加载</span>
+                    <strong>{stage(report.engine_load.status)}</strong>
+                  </div>
+                  <div>
+                    <span>短步物理</span>
+                    <strong>{stage(report.physics.status)}</strong>
+                    <small>
+                      {report.physics.completed_steps ?? 0} / {report.physics.requested_steps ?? 10} 步，有限值{' '}
+                      {report.physics.finite === true ? '是' : report.physics.finite === false ? '否' : '未检查'}
+                    </small>
+                  </div>
+                  <div>
+                    <span>任务执行</span>
+                    <strong>未检查</strong>
+                  </div>
+                </div>
+                {report.error != null && (
+                  <p className="registry-error" role="alert">
+                    {message(report.error)}
+                  </p>
+                )}
+                {report.engine_load.diagnosis && <p className="registry-error">{report.engine_load.diagnosis}</p>}
+                {report.physics.diagnosis && <p className="registry-error">{report.physics.diagnosis}</p>}
+                {report.geometry?.complete === false && (
+                  <p className="registry-notice">几何导出不完整：{pretty(report.geometry.omitted_geoms)}</p>
+                )}
+                {!!report.physics.warnings?.length && <pre>{pretty(report.physics.warnings)}</pre>}
+                {!!report.limitations?.length && (
+                  <ul>
+                    {report.limitations.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
+                  </ul>
+                )}
+                <details>
+                  <summary>原生模型、采样位姿、seed 与检查身份</summary>
+                  <pre>{pretty(report)}</pre>
+                </details>
+              </div>
+            )}
+          </details>
+        )}
+        {resource && (
+          <div className="registry-actions">
+            <button className="button secondary" onClick={onDetails} disabled={locked}>
+              版本详情与引用
+            </button>
+            <button className="button secondary" onClick={onTask} disabled={locked || dirty}>
+              用此版本创建任务
+            </button>
+          </div>
+        )}
         <details className="scene-advanced">
           <summary>高级场景 JSON：随机化、约束及完整配置</summary>
           <p>
@@ -1601,142 +1966,7 @@ export default function SceneEditor({
             </button>
           </div>
         </details>
-        <div className="scene-save-bar">
-          <label>
-            采样 seed
-            <input
-              aria-label="场景采样seed"
-              inputMode="numeric"
-              pattern="[0-9]+"
-              value={seed}
-              disabled={locked}
-              onChange={(event) => setSeed(event.target.value)}
-            />
-          </label>
-          <button
-            className="button secondary"
-            aria-label="保存场景新版本"
-            disabled={locked || !dirty || advancedDirty}
-            onClick={() => void saveOrPreview(true, false)}
-          >
-            <Save size={16} />
-            保存新版本
-          </button>
-          <button
-            className="button primary"
-            aria-label="保存场景并原生预览"
-            disabled={locked || !dirty || advancedDirty}
-            onClick={() => void saveOrPreview(true, true)}
-          >
-            <FlaskConical size={16} />
-            保存并原生预览
-          </button>
-          <button
-            className="button primary"
-            aria-label="原生预览当前场景版本"
-            disabled={locked || dirty || historyLoading || Boolean(pendingId)}
-            onClick={() => void saveOrPreview(false, true)}
-          >
-            <FlaskConical size={16} />
-            原生预览当前版本
-          </button>
-          {pendingId && (
-            <button className="text-button" onClick={() => void cancelInspection()}>
-              取消原生检查
-            </button>
-          )}
-        </div>
-        <small>
-          采样会覆盖随机化字段的模板基值；同一场景版本也可能有不同 seed 的检查记录。原生预览不运行任务控制器。
-        </small>
-        {operation && (
-          <p className="native-pending" role="status">
-            <LoaderCircle size={16} className="spin" />
-            {operation}…
-          </p>
-        )}
-        {historyLoading && <p role="status">正在读取场景组合检查历史…</p>}
-        {reports.length > 0 && (
-          <label>
-            当前版本原生检查历史
-            <select
-              aria-label="场景组合检查历史"
-              value={reportId}
-              disabled={locked}
-              onChange={(event) => setReportId(event.target.value)}
-            >
-              {reports.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {new Date(item.created_at).toLocaleString('zh-CN')}，加载{stage(item.engine_load.status)}，物理
-                  {stage(item.physics.status)} / {item.id}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {report && (
-          <div className="scene-evidence" aria-label="场景原生检查结果">
-            <p>
-              <strong>
-                {dirty ? '以下证据仅属于已保存版本，当前草稿未验证。' : `证据属于已保存版本 v${resource.revision}。`}
-              </strong>
-              检查 ID：<code>{report.id}</code>
-            </p>
-            <p>
-              本次 seed：
-              {report.settings?.seed_text ??
-                (Number.isSafeInteger(report.settings?.seed)
-                  ? String(report.settings?.seed)
-                  : report.settings?.seed === undefined
-                    ? '见原生采样报告'
-                    : '超过浏览器安全整数范围，数值显示可能舍入')}
-            </p>
-            {report.status === 'cancelled' && <p role="status">本次原生检查已取消。</p>}
-            {['queued', 'running'].includes(report.status) && (
-              <p role="status">{report.status === 'queued' ? '原生检查正在排队' : '原生检查正在运行'}</p>
-            )}
-            <div className="asset-inspection-stages">
-              <div>
-                <span>引擎加载</span>
-                <strong>{stage(report.engine_load.status)}</strong>
-              </div>
-              <div>
-                <span>短步物理</span>
-                <strong>{stage(report.physics.status)}</strong>
-                <small>
-                  {report.physics.completed_steps ?? 0} / {report.physics.requested_steps ?? 10} 步，有限值{' '}
-                  {report.physics.finite === true ? '是' : report.physics.finite === false ? '否' : '未检查'}
-                </small>
-              </div>
-              <div>
-                <span>任务执行</span>
-                <strong>未检查</strong>
-              </div>
-            </div>
-            {report.error != null && (
-              <p className="registry-error" role="alert">
-                {message(report.error)}
-              </p>
-            )}
-            {report.engine_load.diagnosis && <p className="registry-error">{report.engine_load.diagnosis}</p>}
-            {report.physics.diagnosis && <p className="registry-error">{report.physics.diagnosis}</p>}
-            {report.geometry?.complete === false && (
-              <p className="registry-notice">几何导出不完整：{pretty(report.geometry.omitted_geoms)}</p>
-            )}
-            {!!report.physics.warnings?.length && <pre>{pretty(report.physics.warnings)}</pre>}
-            {!!report.limitations?.length && (
-              <ul>
-                {report.limitations.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            )}
-            <details>
-              <summary>原生模型、采样位姿、seed 与检查身份</summary>
-              <pre>{pretty(report)}</pre>
-            </details>
-          </div>
-        )}
+
         <details>
           <summary>当前组合引擎支持范围</summary>
           {capabilityError ? (

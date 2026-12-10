@@ -16,8 +16,9 @@ def mount_resource_api(app, service):
     def resources(kind: Kind | None = None, query: str = Query(default="", max_length=300),
                   tag: str = Query(default="", max_length=80), page: int = Query(default=1, ge=1),
                   page_size: int = Query(default=20, ge=1, le=100),
+                  origin: Literal['official', 'custom'] | None = None,
                   asset_type: Literal['robot', 'gripper', 'object', 'furniture', 'environment', 'material'] | None = None):
-        return service.list(kind=kind, query=query, tag=tag, page=page, page_size=page_size, asset_type=asset_type)
+        return service.list(kind=kind, query=query, tag=tag, page=page, page_size=page_size, asset_type=asset_type, origin=origin)
 
     @router.post("", status_code=201)
     def create(spec: ResourceContent):

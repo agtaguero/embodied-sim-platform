@@ -163,9 +163,17 @@ async function waitForWorkspace(page, href, waitForIdle) {
   await waitForIdle(href)
 }
 
-async function checkResourceName(page) {
+async function checkAssetSceneFlow(page) {
   await page.evaluate(() => (window.location.hash = '#/resources/assets'))
-  await page.getByRole('button', { name: '登记资产', exact: true }).click()
+  const addAsset = page.getByRole('button', { name: '添加资产', exact: true })
+  await addAsset.waitFor()
+  assert.deepEqual(await page.locator('.workspace-subnav a').allTextContents(), [
+    '资产库',
+    '场景库',
+    '任务与实例',
+    'Benchmark 目录',
+  ])
+  await addAsset.click()
   const name = '光栅 · 工位C'
   await page.getByLabel('名称', { exact: true }).fill(name)
   await page.getByRole('button', { name: '保存登记' }).click()
@@ -179,11 +187,49 @@ async function checkResourceName(page) {
     page.waitForResponse((r) => new URL(r.url()).searchParams.get('query') === displayed),
     page.getByRole('button', { name: '查询', exact: true }).click(),
   ])
+  const { items } = await response.json()
   assert.deepEqual(
-    (await response.json()).items.map((item) => item.name),
+    items.map((item) => item.name),
     [name],
   )
-  await card.getByRole('button').first().click()
+  const { kind, resource_id, version_id, content_sha256 } = items[0]
+  const reference = { kind, resource_id, version_id, content_sha256 }
+  const drawer = page.getByRole('complementary', { name: '所选资产' })
+  const selectDestination = async () => {
+    await card.getByRole('button').first().click()
+    await drawer.getByRole('button', { name: '加入场景', exact: true }).click()
+  }
+  const saveScene = async (pathname) => {
+    const [saved] = await Promise.all([
+      page.waitForResponse((r) => new URL(r.url()).pathname === pathname && r.request().method() === 'POST'),
+      page.getByLabel('保存场景新版本', { exact: true }).click(),
+    ])
+    assert.ok(saved.ok(), await saved.text())
+    const result = await saved.json()
+    await page.waitForURL((url) => url.hash.includes(result.version_id))
+    return result
+  }
+  await selectDestination()
+  await drawer.getByRole('button', { name: '新建场景草稿', exact: true }).click()
+  await page.getByLabel('场景名称').fill('光栅工位')
+  const first = await saveScene('/api/resources')
+  assert.deepEqual(
+    first.data.objects.map((node) => node.asset),
+    [reference],
+  )
+
+  await page.getByRole('button', { name: '场景库', exact: true }).click()
+  await page.getByRole('link', { name: '资产库', exact: true }).click()
+  await selectDestination()
+  await drawer.getByLabel('已有场景').selectOption(first.version_id)
+  await drawer.getByRole('button', { name: '加入所选场景草稿' }).click()
+  const second = await saveScene('/api/resources/' + first.resource_id + '/versions')
+  assert.equal(second.revision, 2)
+  assert.deepEqual(
+    second.data.objects.map((node) => node.asset),
+    [reference, reference],
+  )
+  assert.equal(new Set(second.data.objects.map((node) => node.node_id)).size, 2)
 }
 
 async function checkRecipeControls(page) {
@@ -317,11 +363,11 @@ async function main() {
       if (view.label && heading !== view.label) failures.push(`${view.href}: heading "${heading}" != "${view.label}"`)
       console.log(`ok ${view.href} ${heading}`)
     }
-    location = 'resource name round trip'
-    await checkResourceName(page)
+    location = 'asset library and scene drafts'
+    await checkAssetSceneFlow(page)
     location = 'recipe controls'
     await checkRecipeControls(page)
-    console.log(`smoke: ${views.length} views, resource search and mobile recipe controls checked`)
+    console.log(`smoke: ${views.length} views, asset search, scene draft versions and mobile recipe controls checked`)
   } catch (error) {
     failures.push(`${location}: ${String(error && error.stack ? error.stack : error)}`)
   } finally {

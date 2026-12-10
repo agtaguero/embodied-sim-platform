@@ -28,7 +28,7 @@ const stageTone = (stage: CapabilityStage) =>
       : stage.status
 const evidenceURL = (raw: string) => (raw.startsWith('/api/') && !raw.includes('\\') ? raw : null)
 
-function StageList({ summary, detailed = false }: { summary: AssetCapabilitySummary; detailed?: boolean }) {
+export function StageList({ summary, detailed = false }: { summary: AssetCapabilitySummary; detailed?: boolean }) {
   return (
     <dl className={`asset-capability-stages${detailed ? ' detailed' : ''}`} aria-label="分阶段历史检查结果">
       {Object.entries(stageNames).map(([key, label]) => {
@@ -243,84 +243,70 @@ export default function AssetCapabilityCard({
         </Suspense>
         <span className="asset-capability-heading">
           <span className="asset-capability-title">
-            <strong>{resource.name}</strong>
+            <strong title={resource.name}>{resource.name}</strong>
             <small>v{resource.revision}</small>
           </span>
-          {resource.description && <span className="asset-capability-description">{resource.description}</span>}
+          {resource.kind === 'adaptation' && resource.description && (
+            <span className="asset-capability-description">{resource.description}</span>
+          )}
           <span className="registry-chips">
             <span className="registry-chip">{typeName}</span>
             {format && <span className="registry-chip">{format.toUpperCase()}</span>}
-            <span className="registry-chip">
-              {resource.source.origin === 'official' ? '官方来源声明，未核实' : '自定义'}
-            </span>
-            {resource.tags.map((tag) => (
-              <span className="registry-chip" key={tag}>
-                {tag}
-              </span>
-            ))}
+            {!!summary?.dependencies.files.missing && <span className="asset-capability-problem">缺少文件</span>}
           </span>
         </span>
       </button>
-      <div className="asset-capability-card-body">
-        {loading ? (
-          <p className="asset-capability-loading" role="status">
-            <LoaderCircle size={14} className="spin" />
-            正在读取历史能力摘要…
-          </p>
-        ) : error ? (
-          <div className="asset-capability-load-error">
-            <p>能力摘要未能读取</p>
-            <button type="button" className="text-button" onClick={onRetry}>
-              <RefreshCw size={13} />
-              重试本页
-            </button>
-          </div>
-        ) : summary ? (
-          <>
-            <div className="asset-capability-engines">
-              {(summary.engine || resource.kind === 'adaptation') && <EngineLabel summary={summary} />}{' '}
-              {resource.kind === 'asset' &&
-                (summary.adaptations.items.length ? (
-                  <>
-                    {summary.adaptations.items.slice(0, 3).map((item) => (
-                      <EngineLabel key={item.resource.version_id} summary={item} />
-                    ))}
-                    {summary.adaptations.total > 3 && <span>另 {summary.adaptations.total - 3} 条适配</span>}
-                  </>
-                ) : (
-                  <span>尚未登记此版本的引擎适配</span>
-                ))}
+      {resource.kind === 'adaptation' && (
+        <div className="asset-capability-card-body">
+          {loading ? (
+            <p className="asset-capability-loading" role="status">
+              <LoaderCircle size={14} className="spin" />
+              正在读取历史能力摘要…
+            </p>
+          ) : error ? (
+            <div className="asset-capability-load-error">
+              <p>能力摘要未能读取</p>
+              <button type="button" className="text-button" onClick={onRetry}>
+                <RefreshCw size={13} />
+                重试本页
+              </button>
             </div>
-            <StageList summary={summary} />
-            {(!!summary.dependencies.files.missing ||
-              !!summary.dependencies.files.unsafe ||
-              summary.dependencies.interpreter.status === 'missing') && (
-              <p className="asset-capability-dependency-line asset-capability-problem">
-                {!!(summary.dependencies.files.missing || summary.dependencies.files.unsafe) &&
-                  `文件缺失 ${summary.dependencies.files.missing}，不安全 ${summary.dependencies.files.unsafe}`}
-                {summary.dependencies.interpreter.status === 'missing' && ' 解释器缺失'}
-              </p>
-            )}
-            <details className="asset-capability-expand">
-              <summary>能力、限制与历史证据</summary>
-              <p className="asset-capability-history-note">
-                历史检查结果，执行前复核环境与文件。已查看文件：缺失 {summary.dependencies.files.missing}，不安全{' '}
-                {summary.dependencies.files.unsafe}
-                {summary.dependencies.files.truncated && '，尚有未查看项'}；解释器
-                {summary.dependencies.interpreter.status === 'missing'
-                  ? '缺失'
-                  : summary.dependencies.interpreter.status === 'present_unverified'
-                    ? '存在未验证'
-                    : '未知'}
-                ，运行依赖未知。
-              </p>
-              <AssetCapabilityDetails summary={summary} busy={busy} onOpenReference={onOpenReference} />
-            </details>
-          </>
-        ) : (
-          <p>暂无能力摘要，请刷新列表后重试。</p>
-        )}
-      </div>
+          ) : summary ? (
+            <>
+              <div className="asset-capability-engines">
+                {(summary.engine || resource.kind === 'adaptation') && <EngineLabel summary={summary} />}{' '}
+              </div>
+              <StageList summary={summary} />
+              {(!!summary.dependencies.files.missing ||
+                !!summary.dependencies.files.unsafe ||
+                summary.dependencies.interpreter.status === 'missing') && (
+                <p className="asset-capability-dependency-line asset-capability-problem">
+                  {!!(summary.dependencies.files.missing || summary.dependencies.files.unsafe) &&
+                    `文件缺失 ${summary.dependencies.files.missing}，不安全 ${summary.dependencies.files.unsafe}`}
+                  {summary.dependencies.interpreter.status === 'missing' && ' 解释器缺失'}
+                </p>
+              )}
+              <details className="asset-capability-expand">
+                <summary>能力、限制与历史证据</summary>
+                <p className="asset-capability-history-note">
+                  历史检查结果，执行前复核环境与文件。已查看文件：缺失 {summary.dependencies.files.missing}，不安全{' '}
+                  {summary.dependencies.files.unsafe}
+                  {summary.dependencies.files.truncated && '，尚有未查看项'}；解释器
+                  {summary.dependencies.interpreter.status === 'missing'
+                    ? '缺失'
+                    : summary.dependencies.interpreter.status === 'present_unverified'
+                      ? '存在未验证'
+                      : '未知'}
+                  ，运行依赖未知。
+                </p>
+                <AssetCapabilityDetails summary={summary} busy={busy} onOpenReference={onOpenReference} />
+              </details>
+            </>
+          ) : (
+            <p>暂无能力摘要，请刷新列表后重试。</p>
+          )}
+        </div>
+      )}
     </article>
   )
 }

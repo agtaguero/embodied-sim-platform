@@ -43,6 +43,15 @@ def post(client, body):
     return response.json()
 
 
+def test_source_filter_applies_before_pagination(api):
+    client, _ = api
+    official = post(client, asset("Upstream", source={"origin": "official"}))
+    post(client, asset("Project copy"))
+    listing = client.get("/api/resources", params={"kind": "asset", "origin": "official", "page_size": 1}).json()
+    assert listing["total"] == 1
+    assert [item["version_id"] for item in listing["items"]] == [official["version_id"]]
+
+
 def test_versions_compare_and_stale_writer(api):
     client, _ = api
     first = post(client, asset())

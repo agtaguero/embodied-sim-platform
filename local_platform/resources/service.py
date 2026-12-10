@@ -71,13 +71,13 @@ class ResourceService:
     def get(self, resource_id, version_id=None):
         return public(self._get(resource_id, version_id))
 
-    def list(self, *, kind=None, query="", tag="", page=1, page_size=20, asset_type=None):
+    def list(self, *, kind=None, query="", tag="", page=1, page_size=20, asset_type=None, origin=None):
         if not 1 <= page_size <= 100 or page < 1:
             raise HTTPException(422, "分页参数无效")
         if asset_type is not None and (asset_type not in {'robot', 'gripper', 'object', 'furniture', 'environment', 'material'}
                                        or kind not in {None, 'asset'}):
             raise HTTPException(422, "资产子类型筛选仅适用于资产库")
-        items, total = self.repository.list(kind, query, tag, page, page_size, asset_type)
+        items, total = self.repository.list(kind, query, tag, page, page_size, asset_type, origin)
         return {"items": [public(item) for item in items], "total": total, "page": page,
                 "page_size": page_size, "total_pages": (total + page_size - 1) // page_size}
 
