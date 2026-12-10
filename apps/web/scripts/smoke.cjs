@@ -230,6 +230,30 @@ async function checkAssetSceneFlow(page) {
     [reference, reference],
   )
   assert.equal(new Set(second.data.objects.map((node) => node.node_id)).size, 2)
+  await page.getByRole('button', { name: '添加资产', exact: true }).click()
+  const picker = page.getByRole('region', { name: '选择要加入场景的资产' })
+  await picker.getByLabel('搜索场景资产').fill(name)
+  const add = picker.getByRole('button', { name: '加入场景 ' + name + ' v1', exact: true })
+  await add.click()
+  await add.click()
+  assert.equal(await picker.isVisible(), true)
+  const inspector = page.getByRole('complementary', { name: '属性面板' })
+  await inspector.getByText('节点属性，object_4', { exact: true }).waitFor()
+  await inspector.getByText(/缺少模型|需要适配/).waitFor()
+  assert.equal(await inspector.getByRole('link', { name: '打开固定版本预览' }).getAttribute('target'), '_blank')
+  const x = inspector.getByLabel('节点位置 (m) X', { exact: true }),
+    yaw = inspector.getByLabel('节点旋转 XYZ (度) Z', { exact: true })
+  await x.fill('0.42')
+  await yaw.fill('45')
+  await page.getByLabel('撤销位姿', { exact: true }).click()
+  await page.waitForFunction(() => Number(document.querySelector('[aria-label="节点旋转 XYZ (度) Z"]').value) === 0)
+  assert.equal(Number(await x.inputValue()), 0.42)
+  await page.getByLabel('撤销位姿', { exact: true }).click()
+  await page.waitForFunction(() => Number(document.querySelector('[aria-label="节点位置 (m) X"]').value) === 0)
+  await picker.getByRole('button', { name: '收起资产选择' }).click()
+  await page.getByRole('button', { name: '选择节点 object_4', exact: true }).click()
+  assert.equal(await page.getByLabel('聚焦选中对象').isEnabled(), true)
+  await saveScene('/api/resources/' + first.resource_id + '/versions')
 }
 
 async function checkRecipeControls(page) {

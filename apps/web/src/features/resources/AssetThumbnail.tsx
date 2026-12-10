@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { disposeObject, loadGLB, nativeObjects, readServer, validateBounds } from './AssetPreview'
-import type { Geometry, VisualBundle } from './AssetPreview'
+import { validateBounds } from './AssetPreview'
+import { loadPreviewModel } from './fixed-asset-model'
+import type { ModelSource as Preview } from './fixed-asset-model'
+export type { AssetThumbnailPreview } from './fixed-asset-model'
 import './AssetThumbnail.css'
 
-export type AssetThumbnailPreview =
-  | { kind: 'native'; url: string; sha256: string; report_id: string; historical: true }
-  | { kind: 'glb'; url: string; resource_sha256: string }
-  | null
-type Preview = NonNullable<AssetThumbnailPreview>
 type Thumbnail = { image: string; partial: boolean } | { error: string }
 type Listener = (result: Thumbnail) => void
 type Job = { key: string; preview: Preview; listeners: Set<Listener>; controller: AbortController; started: boolean }
-type Props = { name: string; preview: AssetThumbnailPreview; reason?: string }
+type Props = { name: string; preview: Preview | null; reason?: string }
 
 const MAX_CONCURRENT = 2,
   MAX_CACHE = 48,
@@ -27,91 +24,22 @@ let running = 0
 const previewKey = (preview: Preview) =>
   preview.kind === 'native'
     ? `native:${preview.url}:${preview.report_id}:${preview.sha256}`
-    : `glb:${preview.url}:${preview.resource_sha256}`
-const aborted = () => new DOMException('缩略图已取消', 'AbortError')
-const checkAbort = (signal: AbortSignal) => {
-  if (signal.aborted) throw aborted()
-}
+    : preview.kind === 'primitive'
+      ? `primitive:${preview.key}`
+      : `glb:${preview.url}:${preview.resource_sha256}`
 const failure = (cause: unknown) => (cause instanceof Error ? cause.message : '无法读取资产几何').slice(0, 300)
 
-async function readBounded(response: Response, limit: number, signal: AbortSignal): Promise<ArrayBuffer> {
-  if (Number(response.headers.get('content-length')) > limit) throw new Error('预览数据超过大小上限')
-  if (!response.body) throw new Error('预览响应没有内容')
-  const reader = response.body.getReader(),
-    chunks: Uint8Array[] = []
-  let length = 0,
-    complete = false
-  try {
-    for (;;) {
-      checkAbort(signal)
-      const { value, done } = await reader.read()
-      if (done) {
-        complete = true
-        break
-      }
-      length += value.byteLength
-      if (length > limit) throw new Error('预览数据超过大小上限')
-      chunks.push(value)
-    }
-  } finally {
-    if (!complete) await reader.cancel().catch(() => undefined)
-    reader.releaseLock()
-  }
-  const bytes = new Uint8Array(length)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return bytes.buffer
-}
-
 async function renderThumbnail(preview: Preview, signal: AbortSignal): Promise<Thumbnail> {
-  const manager = new THREE.LoadingManager(),
-    objectURLs: string[] = []
-  const scene = new THREE.Scene()
-  let content: THREE.Group | undefined,
-    scenes: THREE.Group[] = [],
-    renderer: THREE.WebGLRenderer | undefined,
-    partial = false
-  const cancel = () => manager.abort()
-  signal.addEventListener('abort', cancel, { once: true })
+  const model = await loadPreviewModel(preview, signal)
+  const scene = new THREE.Scene(),
+    content = model.root
+  let renderer: THREE.WebGLRenderer | undefined
   try {
-    checkAbort(signal)
-    const response = await readServer(preview.url, signal)
-    const bytes = await readBounded(response, preview.kind === 'native' ? 16 * 1024 * 1024 : 1024 * 1024, signal)
-    checkAbort(signal)
-    if (preview.kind === 'native') {
-      // Hash the original HTTP bytes before JSON decoding, exactly as stored in the report.
-      const digest = await crypto.subtle.digest('SHA-256', bytes)
-      if (
-        Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('') !== preview.sha256
-      )
-        throw new Error('历史几何摘要与检查报告不符')
-      const geometry = JSON.parse(new TextDecoder().decode(bytes)) as Geometry
-      if (!Array.isArray(geometry.geoms) || !Array.isArray(geometry.meshes)) throw new Error('历史几何数据格式不完整')
-      if (!geometry.geoms.length)
-        throw new Error(geometry.complete ? '检查报告没有可绘制几何' : '检查报告中的几何已全部省略')
-      partial = !geometry.complete || (geometry.omitted_geom_count ?? geometry.omitted_geoms?.length ?? 0) > 0
-      content = nativeObjects(geometry)
-      // Match the detailed viewer: show visual geoms when present, otherwise collision geoms.
-      const hasVisual = geometry.geoms.some((geom) => !geom.contype && !geom.conaffinity)
-      if (hasVisual)
-        content.traverse((object) => {
-          if (object.userData.nativeGeom && object.userData.collision) object.visible = false
-        })
-    } else {
-      // This fixed-version endpoint performs the existing GLB extension / size preflight.
-      const bundle = JSON.parse(new TextDecoder().decode(bytes)) as VisualBundle
-      if (bundle.resource?.content_sha256 !== preview.resource_sha256)
-        throw new Error('GLB 文件包与当前固定版本摘要不符')
-      const loaded = await loadGLB(bundle, signal, manager, objectURLs)
-      content = loaded.root
-      scenes = loaded.scenes
+    if (preview.kind === 'native' && content.children.some((object) => !object.userData.collision)) {
+      content.traverse((object) => {
+        if (object.userData.nativeGeom && object.userData.collision) object.visible = false
+      })
     }
-    checkAbort(signal)
-    content.updateWorldMatrix(true, true)
-    validateBounds(new THREE.Box3().setFromObject(content))
     const bounds = new THREE.Box3(),
       allBounds = new THREE.Box3()
     let drawable = 0
@@ -124,7 +52,7 @@ async function renderThumbnail(preview: Preview, signal: AbortSignal): Promise<T
       const meshBounds = new THREE.Box3().setFromObject(mesh)
       allBounds.union(meshBounds)
       drawable++
-      if (!(preview.kind === 'native' && mesh.userData.plane)) bounds.union(meshBounds)
+      if (!mesh.userData.plane) bounds.union(meshBounds)
     })
     if (!drawable || allBounds.isEmpty() || allBounds.getSize(new THREE.Vector3()).lengthSq() === 0)
       throw new Error('此版本没有可绘制的可见网格')
@@ -140,17 +68,17 @@ async function renderThumbnail(preview: Preview, signal: AbortSignal): Promise<T
     fill.position.set(-4, -2, 3)
     scene.add(fill)
     const camera = new THREE.PerspectiveCamera(40, WIDTH / HEIGHT, 0.001, 10000)
-    camera.up.set(0, preview.kind === 'native' ? 0 : 1, preview.kind === 'native' ? 1 : 0)
+    camera.up.set(0, preview.kind === 'glb' ? 1 : 0, preview.kind === 'glb' ? 0 : 1)
     const center = bounds.getCenter(new THREE.Vector3()),
       radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.01)
-    const direction = preview.kind === 'native' ? new THREE.Vector3(1.4, -1.8, 1.2) : new THREE.Vector3(1.4, 1.2, 1.8)
+    const direction = preview.kind !== 'glb' ? new THREE.Vector3(1.4, -1.8, 1.2) : new THREE.Vector3(1.4, 1.2, 1.8)
     const distance = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.15
     camera.position.copy(center).add(direction.normalize().multiplyScalar(distance))
     camera.lookAt(center)
     camera.near = Math.max(radius / 1000, 0.00001)
     camera.far = Math.max(radius * 1000, 100)
     camera.updateProjectionMatrix()
-    checkAbort(signal)
+    signal.throwIfAborted()
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true })
     } catch {
@@ -164,15 +92,12 @@ async function renderThumbnail(preview: Preview, signal: AbortSignal): Promise<T
     if (renderer.getContext().isContextLost()) throw new Error('WebGL 上下文已丢失，无法生成缩略图')
     const image = renderer.domElement.toDataURL('image/png')
     if (!image.startsWith('data:image/png')) throw new Error('浏览器未能导出缩略图')
-    return { image, partial }
+    return { image, partial: model.partial }
   } finally {
-    signal.removeEventListener('abort', cancel)
-    manager.abort()
-    disposeObject([scene, ...scenes, ...(content ? [content] : [])])
+    model.dispose()
     renderer?.dispose()
     renderer?.forceContextLoss()
     renderer?.domElement.remove()
-    for (const url of objectURLs) URL.revokeObjectURL(url)
   }
 }
 
@@ -268,14 +193,17 @@ export default function AssetThumbnail({ name, preview, reason }: Props) {
     setState(null)
     return subscribe(source, (result) => setState({ key, result }))
   }, [key, visible])
-  const caption = preview?.kind === 'native' ? '历史检查几何' : '固定版本 GLB'
+  const caption =
+    preview?.kind === 'native' ? '历史检查几何' : preview?.kind === 'primitive' ? '参数几何' : '固定版本 GLB'
   const detail = !preview
     ? reason || '此版本尚无可预览记录'
     : result && 'error' in result
       ? result.error
       : preview.kind === 'native'
         ? '读取历史检查几何，不启动原生检查'
-        : '读取固定版本网格与材质'
+        : preview.kind === 'primitive'
+          ? '按固定版本的尺寸绘制'
+          : '读取固定版本网格与材质'
   return (
     <span ref={host} className="asset-thumbnail" aria-label={`${name}的静态缩略图`}>
       {result && 'image' in result ? (

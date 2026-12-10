@@ -5,7 +5,7 @@
 }
 .scene-edit-layout {
   display: grid;
-  grid-template-columns: minmax(170px, 0.9fr) minmax(0, 3.3fr) minmax(238px, 1.25fr);
+  grid-template-columns: minmax(222px, 1fr) minmax(0, 3fr) minmax(240px, 1.15fr);
   gap: 14px;
   align-items: start;
 }
@@ -274,30 +274,157 @@
 .scene-viewport > p {
   font-size: var(--font-size-1);
 }
-.scene-picker,
 .scene-report-drawer {
   border: 1px solid var(--border);
   border-radius: var(--radius-3);
   padding: 12px;
   background: var(--surface-subtle);
 }
-.scene-picker {
-  max-height: 52vh;
-  overflow: auto;
-}
-.scene-picker header {
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-.scene-project-picker {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
+.scene-picker,
+.scene-project-picker,
+.scene-picker-advanced > div,
+.scene-pose-fields,
+.scene-node-model {
+  display: grid;
+  min-width: 0;
   gap: 10px;
 }
-.scene-project-picker label {
+.scene-picker > header,
+.scene-picker-count,
+.scene-picker-pages,
+.scene-asset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.scene-picker .resource-detail-tabs {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.scene-picker .resource-detail-tabs button {
+  padding: 5px 7px;
+}
+.scene-editor .scene-asset-search {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.scene-asset-search input,
+.scene-picker select,
+.scene-picker input {
+  width: 100%;
+  min-width: 0;
+}
+.scene-picker .benchmark-section {
+  overflow: auto;
+  max-height: 55vh;
+}
+.scene-picker .benchmark-section label {
+  min-width: 0;
+}
+.scene-picker-count select {
+  width: auto;
+}
+.scene-asset-list {
+  display: grid;
+  gap: 4px;
+  max-height: 45vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.scene-asset-row {
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.scene-asset-row[data-current] {
+  background: var(--accent-soft);
+}
+.scene-asset-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
   flex: 1;
-  min-width: 140px;
+  min-width: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.scene-asset-choice strong,
+.scene-node-model strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-2);
+}
+.scene-node-model strong {
+  display: block;
+}
+.scene-asset-choice small {
+  display: block;
+  margin-top: 3px;
+}
+.scene-asset-choice .asset-thumbnail {
+  width: 56px;
+  flex: 0 0 56px;
+  aspect-ratio: 1.25;
+}
+.scene-asset-choice .asset-thumbnail-caption,
+.scene-asset-choice .asset-thumbnail-placeholder span {
+  display: none;
+}
+.scene-asset-choice .asset-thumbnail-placeholder {
+  padding: 2px;
+}
+.scene-asset-choice .asset-thumbnail-placeholder strong {
+  font-size: 10px;
+  line-height: 1.2;
+}
+.scene-picker-pages {
+  justify-content: center;
+}
+.scene-picker-advanced {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.scene-picker-advanced summary {
+  cursor: pointer;
+  font-size: var(--font-size-1);
+}
+.scene-picker-advanced > div {
+  margin-top: 8px;
+}
+.scene-node-model {
+  gap: 3px;
+  border-left: 2px solid var(--accent-border);
+  padding: 3px 8px;
+}
+.scene-node-model p,
+.scene-node-model a,
+.scene-node-model .text-button {
+  font-size: var(--font-size-1);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.scene-node-model > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+}
+.scene-view-tools {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.scene-view-tools .scene-check {
+  margin-left: auto;
 }
 .scene-report-drawer summary {
   cursor: pointer;
@@ -313,7 +440,7 @@
 }
 @media (max-width: 950px) {
   .scene-edit-layout {
-    grid-template-columns: minmax(145px, 0.8fr) minmax(0, 2.3fr) minmax(190px, 1fr);
+    grid-template-columns: minmax(185px, 0.9fr) minmax(0, 2.3fr) minmax(190px, 1fr);
     gap: 8px;
   }
   .scene-editor .registry-panel-body {
@@ -333,6 +460,10 @@
   .scene-inspector {
     order: 2;
     max-height: none;
+  }
+  .scene-asset-list,
+  .scene-picker .benchmark-section {
+    max-height: 200px;
   }
   .scene-library .scene-node-list {
     max-height: 130px;

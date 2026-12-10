@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import {
   ArrowLeft,
@@ -9,6 +10,8 @@ import {
   ChevronRight,
   Copy,
   Expand,
+  Focus,
+  Undo2,
   FlaskConical,
   Lightbulb,
   LoaderCircle,
@@ -27,6 +30,11 @@ import type { Reference, Resource } from './ResourceCenter'
 import './SceneEditor.css'
 import { ResourceReferenceLink } from './ResourceRelations'
 import BenchmarkAssetPicker from './BenchmarkAssetPicker'
+import SceneAssetPicker from './SceneAssetPicker'
+import { sameReference } from '../generation/generation-navigation'
+import { workspaceHref } from '../../shared/workspace-navigation'
+import { useDraftModels, draftModelKey } from './scene-draft-models'
+import type { DraftModel } from './scene-draft-models'
 
 type Pose = { position: number[]; quaternion: number[] }
 type Node = Pose & {
@@ -78,7 +86,7 @@ const refOf = (resource: Resource): Reference => ({
 const message = (error: unknown) =>
   error instanceof Error ? error.message : typeof error === 'string' ? error : pretty(error)
 const sameRef = (a: Reference | null | undefined, b: Reference | null | undefined) =>
-  signature(a ?? null) === signature(b ?? null)
+  a && b ? sameReference(a, b) : !a && !b
 const endpoint = (resource: Resource) =>
   `/scene-compositions/${encodeURIComponent(resource.resource_id)}/versions/${encodeURIComponent(resource.version_id)}`
 const clone = <T,>(value: T): T => structuredClone(value)
@@ -136,8 +144,8 @@ function NumberField({
   max?: number
   step?: string
 }) {
-  const [raw, setRaw] = useState(String(value))
-  useEffect(() => setRaw(String(Number(value.toFixed(8)))), [value])
+  const formatted = String(Number(value.toFixed(8)))
+  const [raw, setRaw] = useState<string | null>(null)
   return (
     <label>
       {displayLabel || label}
@@ -147,7 +155,8 @@ function NumberField({
         step={step}
         min={min}
         max={max}
-        value={raw}
+        value={raw ?? formatted}
+        onFocus={() => setRaw(formatted)}
         disabled={disabled}
         onChange={(event) => {
           setRaw(event.target.value)
@@ -160,7 +169,7 @@ function NumberField({
           )
             onChange(next)
         }}
-        onBlur={() => setRaw(String(Number(value.toFixed(8))))}
+        onBlur={() => setRaw(null)}
       />
     </label>
   )
@@ -267,6 +276,8 @@ function SceneViewport({
   selectedId,
   onSelect,
   onPose,
+  onBeginPose,
+  models,
   preview,
   mode,
   disabled,
@@ -278,21 +289,47 @@ function SceneViewport({
   selectedId: string
   onSelect: (id: string) => void
   onPose: (id: string, pose: Pose) => void
+  onBeginPose: () => void
+  models: ReadonlyMap<string, DraftModel>
   preview: Preview | null
   mode: 'translate' | 'rotate'
   disabled: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
-  const latest = useRef({ nodes, cameras, lights, randomized, selectedId, onSelect, onPose, mode, disabled })
-  latest.current = { nodes, cameras, lights, randomized, selectedId, onSelect, onPose, mode, disabled }
-  const handle = useRef<{ update: () => void; fit: () => void } | null>(null)
+  const latest = useRef({
+    nodes,
+    cameras,
+    lights,
+    randomized,
+    selectedId,
+    onSelect,
+    onPose,
+    onBeginPose,
+    models,
+    mode,
+    disabled,
+  })
+  latest.current = {
+    nodes,
+    cameras,
+    lights,
+    randomized,
+    selectedId,
+    onSelect,
+    onPose,
+    onBeginPose,
+    models,
+    mode,
+    disabled,
+  }
+  const handle = useRef<{ update: () => void; fit: (selectedOnly?: boolean) => void } | null>(null)
   const [error, setError] = useState('')
   const [collision, setCollision] = useState(false)
   const collisionRef = useRef(collision)
   collisionRef.current = collision
   useEffect(() => {
     handle.current?.update()
-  }, [nodes, cameras, lights, randomized, selectedId, mode, disabled, collision])
+  }, [nodes, cameras, lights, randomized, selectedId, mode, disabled, collision, models])
   useEffect(() => {
     const element = host.current
     if (!element) return
@@ -310,6 +347,17 @@ function SceneViewport({
       active = true,
       applying = false,
       cleaned = false
+    // Instances share immutable buffers and materials with their fixed-version model.
+    const removeGroup = (id: string, group: THREE.Group) => {
+      if (gizmo?.object === group) gizmo.detach()
+      roots.remove(group)
+      if (group.userData.draftInstance) {
+        group.traverse((object) => {
+          if ((object as THREE.SkinnedMesh).isSkinnedMesh) (object as THREE.SkinnedMesh).skeleton.dispose()
+        })
+      } else if (group !== compiled.get(id)) disposeObject(group)
+      groups.delete(id)
+    }
     const cleanup = () => {
       if (cleaned) return
       cleaned = true
@@ -319,6 +367,7 @@ function SceneViewport({
       observer?.disconnect()
       orbit?.dispose()
       gizmo?.detach()
+      for (const [id, group] of groups) removeGroup(id, group)
       gizmo?.dispose()
       disposeObject([scene, ...compiled.values()])
       renderer?.dispose()
@@ -374,6 +423,7 @@ function SceneViewport({
         }
       }
       gizmo.addEventListener('dragging-changed', (event) => {
+        if (event.value) latest.current.onBeginPose()
         if (orbit) orbit.enabled = !event.value
       })
       gizmo.addEventListener('objectChange', () => {
@@ -397,29 +447,24 @@ function SceneViewport({
           markers.visible = true
           setError('')
           for (const [id, group] of groups)
-            if (!current.nodes.some((node) => node.node_id === id)) {
-              gizmo.detach()
-              roots.remove(group)
-              if (group !== compiled.get(id)) disposeObject(group)
-              groups.delete(id)
-            }
+            if (!current.nodes.some((node) => node.node_id === id)) removeGroup(id, group)
           for (const node of current.nodes) {
             const original = originals.get(node.node_id)
             const matches =
               original && sameRef(original.asset, node.asset) && sameRef(original.adaptation, node.adaptation)
             const native = matches ? compiled.get(node.node_id) : undefined
+            const template = native ? undefined : current.models.get(draftModelKey(node))?.model?.root
+            const source = native?.uuid || template?.uuid || ''
             let group = groups.get(node.node_id)
-            if (group && Boolean(group.userData.actualGeometry) !== Boolean(native)) {
-              gizmo.detach()
-              roots.remove(group)
-              if (group !== compiled.get(node.node_id)) disposeObject(group)
-              groups.delete(node.node_id)
+            if (group && group.userData.source !== source) {
+              removeGroup(node.node_id, group)
               group = undefined
             }
             if (!group) {
               group = native || new THREE.Group()
-              group.userData = { nodeId: node.node_id, actualGeometry: Boolean(native) }
-              if (!native) {
+              group.userData = { nodeId: node.node_id, source, draftInstance: Boolean(template) }
+              if (template) group.add(cloneModel(template))
+              else if (!native) {
                 const axes = new THREE.AxesHelper(0.13)
                 const marker = new THREE.Mesh(
                   new THREE.OctahedronGeometry(0.035),
@@ -442,7 +487,10 @@ function SceneViewport({
                 : poseMatrix(node)
             target.decompose(group.position, group.quaternion, group.scale)
             validateCoordinates([{ ...node, position: group.position.toArray() }], [], [])
-            const hasVisual = group.children.some((object) => object.userData.nativeGeom && !object.userData.collision)
+            let hasVisual = false
+            group.traverse((object) => {
+              if (object.userData.nativeGeom && !object.userData.collision) hasVisual = true
+            })
             group.traverse((object) => {
               if (object.userData.nativeGeom)
                 object.visible = collisionRef.current || !hasVisual || !object.userData.collision
@@ -482,20 +530,23 @@ function SceneViewport({
           applying = false
         }
       }
-      const fit = () => {
-        roots.updateWorldMatrix(true, true)
+      const fit = (selectedOnly = false) => {
+        const target = selectedOnly ? groups.get(latest.current.selectedId) : roots
+        if (!target) return
+        target.updateWorldMatrix(true, true)
         const bounds = new THREE.Box3()
-        roots.traverse((object) => {
-          if ((object as THREE.Mesh).isMesh && object.visible && !object.userData.plane)
+        target.traverseVisible((object) => {
+          if ((object as THREE.Mesh).isMesh && (selectedOnly || !object.userData.plane))
             bounds.union(new THREE.Box3().setFromObject(object))
         })
         if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-0.5, -0.5, 0), new THREE.Vector3(0.5, 0.5, 1))
-        const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.25),
+        const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, selectedOnly ? 0.015 : 0.25),
           center = bounds.getCenter(new THREE.Vector3())
         if (![radius, ...center.toArray()].every(Number.isFinite) || radius > 100000 || center.length() > 1000000)
           throw new Error('场景范围超出交互预览上限')
+        const direction = camera.position.clone().sub(orbit!.target).normalize()
         orbit!.target.copy(center)
-        camera.position.copy(center).add(new THREE.Vector3(1.4, -1.8, 1.2).normalize().multiplyScalar(radius * 3.5))
+        camera.position.copy(center).addScaledVector(direction, (radius * 3.1) / Math.min(camera.aspect, 1))
         camera.near = Math.max(radius / 1000, 0.00001)
         camera.far = Math.max(radius * 1000, 100)
         camera.updateProjectionMatrix()
@@ -503,9 +554,9 @@ function SceneViewport({
       }
       handle.current = {
         update,
-        fit: () => {
+        fit: (selectedOnly) => {
           try {
-            fit()
+            fit(selectedOnly)
           } catch (cause) {
             setError(message(cause))
           }
@@ -575,6 +626,16 @@ function SceneViewport({
           <Expand size={14} />
           适配视野
         </button>
+        <button
+          type="button"
+          className="button secondary"
+          aria-label="聚焦选中对象"
+          disabled={!selectedId}
+          onClick={() => handle.current?.fit(true)}
+        >
+          <Focus size={14} />
+          聚焦选中
+        </button>
         <label className="scene-check">
           <input type="checkbox" checked={collision} onChange={(event) => setCollision(event.target.checked)} />
           显示碰撞几何
@@ -589,8 +650,7 @@ function SceneViewport({
         )}
       </div>
       <p className="registry-section-note">
-        Z 向上，米，
-        拖动空白旋转视图，右键平移，滚轮缩放。黄色线框标记仅表示未编译节点的原点。相机与灯光辅助线表示草稿配置；视口采用编辑照明。编译几何显示短步检查前的初态。
+        米制 · Z 向上。拖动空白旋转视图，右键平移，滚轮缩放。橙色标记表示节点原点。
       </p>
     </div>
   )
@@ -722,13 +782,11 @@ export default function SceneEditor({
   }
   const [assets, setAssets] = useState<Resource[]>([]),
     [adaptations, setAdaptations] = useState<Resource[]>([])
-  const [assetId, setAssetId] = useState(''),
-    [assetVersions, setAssetVersions] = useState<Resource[]>([]),
-    [assetVersionId, setAssetVersionId] = useState('')
-  const [loadingCatalog, setLoadingCatalog] = useState(true),
-    [loadingVersions, setLoadingVersions] = useState(false)
-  const [mode, setMode] = useState<'translate' | 'rotate'>('translate'),
-    [nodeName, setNodeName] = useState(nextNodeName(draft.objects))
+  const [loadingCatalog, setLoadingCatalog] = useState(true)
+  const [mode, setMode] = useState<'translate' | 'rotate'>('translate')
+  const [undo, setUndo] = useState<{ id: string; pose: Pose }[]>([])
+  const recordedPose = useRef(false)
+  const adaptationField = useRef<HTMLSelectElement>(null)
   const [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [operation, setOperation] = useState('')
@@ -759,7 +817,6 @@ export default function SceneEditor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
   const selected = draft.objects.find((node) => node.node_id === selectedId)
-  const chosenAsset = assetVersions.find((item) => item.version_id === assetVersionId)
   const report = reports.find((item) => item.id === reportId)
   const pendingId = reports.find(
     (item) => item.id.startsWith('scene-inspection-') && ['queued', 'running'].includes(item.status),
@@ -781,7 +838,6 @@ export default function SceneEditor({
       .then(async ([assetItems, adaptationItems]) => {
         if (abort.signal.aborted) return
         setAssets(assetItems)
-        setAssetId(assetItems[0]?.resource_id || '')
         const versions: Resource[] = []
         for (let start = 0; start < adaptationItems.length; start += 4) {
           const groups = await Promise.all(
@@ -808,27 +864,6 @@ export default function SceneEditor({
       })
     return () => abort.abort()
   }, [])
-  useEffect(() => {
-    setAssetVersions([])
-    setAssetVersionId('')
-    if (!assetId) return
-    const abort = new AbortController()
-    setLoadingVersions(true)
-    void api<{ items: Resource[] }>(`/resources/${encodeURIComponent(assetId)}/versions`, { signal: abort.signal })
-      .then((value) => {
-        if (!abort.signal.aborted) {
-          setAssetVersions(value.items)
-          setAssetVersionId(value.items[0]?.version_id || '')
-        }
-      })
-      .catch((cause) => {
-        if (!abort.signal.aborted) setError(message(cause))
-      })
-      .finally(() => {
-        if (!abort.signal.aborted) setLoadingVersions(false)
-      })
-    return () => abort.abort()
-  }, [assetId])
   useEffect(() => {
     if (!resource) {
       setHistoryLoading(false)
@@ -936,25 +971,49 @@ export default function SceneEditor({
     while (names.includes(`${prefix}_${index}`)) index++
     return `${prefix}_${index}`
   }
-  const addNode = () => {
-    if (!chosenAsset) return
-    if (!/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/.test(nodeName) || draft.objects.some((node) => node.node_id === nodeName)) {
-      setError('节点 ID 需唯一且以字母开头，使用字母、数字、下划线、点或短横线')
+  const beginPose = () => {
+    recordedPose.current = false
+  }
+  const changePose = (id: string, patch: Partial<Pose>) => {
+    const node = draft.objects.find((item) => item.node_id === id)
+    if (
+      !node ||
+      ((patch.position || node.position).every((v, i) => v === node.position[i]) &&
+        (patch.quaternion || node.quaternion).every((v, i) => v === node.quaternion[i]))
+    )
       return
+    if (!recordedPose.current) {
+      setUndo((items) => [
+        ...items.slice(-49),
+        { id, pose: { position: [...node.position], quaternion: [...node.quaternion] } },
+      ])
+      recordedPose.current = true
     }
-    change({
-      ...draft,
-      objects: [...draft.objects, sceneNode(nodeName, refOf(chosenAsset))],
-    })
-    selectNode(nodeName)
-    setPicker(null)
-    setNodeName(uniqueName('object', [...draft.objects.map((node) => node.node_id), nodeName]))
+    changeNode(id, patch)
+  }
+  const undoPose = () => {
+    const last = undo.at(-1)
+    if (!last) return
+    changeNode(last.id, last.pose)
+    selectNode(last.id)
+    setUndo((items) => items.slice(0, -1))
+    beginPose()
+  }
+  const addNode = (asset: Resource, id = nextNodeName(draft.objects)) => {
+    if (!/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/.test(id) || draft.objects.some((node) => node.node_id === id)) {
+      setError('节点 ID 需唯一且以字母开头，使用字母、数字、下划线、点或短横线')
+      return false
+    }
+    change({ ...draft, objects: [...draft.objects, sceneNode(id, refOf(asset))] })
+    selectNode(id)
+    return true
   }
   const removeNode = () => {
     if (!selected) return
     const rules = draft.randomization.filter((rule) => rule.node_id !== selectedId),
       constraints = draft.constraints.filter((rule) => !rule.nodes.includes(selectedId)),
       objects = draft.objects.filter((node) => node.node_id !== selectedId)
+    setUndo((items) => items.filter((entry) => entry.id !== selectedId))
     change({ ...draft, objects, randomization: rules, constraints })
     setSelectedId(objects[0]?.node_id || '')
     setNotice(
@@ -1049,15 +1108,30 @@ export default function SceneEditor({
         .slice(0, 3)
         .map((value) => THREE.MathUtils.radToDeg(Number(value)))
     : [0, 0, 0]
-  const uncompiled = draft.objects.filter((node) => {
-    const base = preview?.nodes.find((item) => item.node_id === node.node_id)
-    return (
-      !base ||
-      !sameRef(node.asset, base.asset) ||
-      !sameRef(node.adaptation, base.adaptation) ||
-      !preview?.geometry.geoms.some((geom) => geom.node_id === node.node_id)
+  const checked = new Set<string>()
+  const originals = new Map(preview?.nodes.map((node) => [node.node_id, node]))
+  const withGeometry = new Set(preview?.geometry.geoms.map((geom) => geom.node_id))
+  for (const node of draft.objects) {
+    const original = originals.get(node.node_id)
+    if (
+      original &&
+      withGeometry.has(node.node_id) &&
+      sameRef(original.asset, node.asset) &&
+      sameRef(original.adaptation, node.adaptation)
     )
-  })
+      checked.add(node.node_id)
+  }
+  const { models, refresh } = useDraftModels(draft.objects.filter((node) => !checked.has(node.node_id)))
+  const modelFor = (node: Node): DraftModel =>
+    checked.has(node.node_id)
+      ? { label: '场景检查几何' }
+      : models.get(draftModelKey(node)) || { label: '正在读取模型…' }
+  const nameFor = (node: Node) =>
+    assets.find((asset) => sameReference(asset, node.asset))?.name ||
+    models.get(draftModelKey(node))?.assetName ||
+    node.node_id
+  const selectedModel = selected && modelFor(selected)
+  const fixed = selected?.adaptation || selected?.asset
   return (
     <section className="registry-center registry-panel scene-editor" aria-label="场景组合编辑器">
       <header className="scene-command-bar">
@@ -1151,268 +1225,216 @@ export default function SceneEditor({
           </p>
         )}
 
-        {picker && (
-          <section className="scene-picker" aria-label="选择要加入场景的资产">
-            <header>
-              <nav className="resource-detail-tabs" aria-label="资产选择来源">
-                <button
-                  aria-current={picker === 'project' ? 'page' : undefined}
-                  disabled={locked}
-                  onClick={() => setPicker('project')}
-                >
-                  项目资产
-                </button>
-                <button
-                  aria-current={picker === 'benchmark' ? 'page' : undefined}
-                  disabled={locked}
-                  onClick={() => setPicker('benchmark')}
-                >
-                  Benchmark 目录
-                </button>
-              </nav>
-              <button
-                className="icon-button"
-                aria-label="收起资产选择"
-                disabled={locked}
-                onClick={() => setPicker(null)}
-              >
-                <X size={16} />
-              </button>
-            </header>
-            {picker === 'benchmark' ? (
-              <BenchmarkAssetPicker
-                disabled={locked || advancedDirty}
-                onBusy={onBusy}
-                onReferenced={(result) => {
-                  if (!result.can_add_to_scene) return
-                  const nodeId = uniqueName('benchmark_object')
-                  const object = result.asset.data.asset_type === 'object'
-                  setAssets((items) =>
-                    items.some((item) => item.resource_id === result.asset.resource_id)
-                      ? items
-                      : [...items, result.asset],
-                  )
-                  change({
-                    ...draft,
-                    objects: [
-                      ...draft.objects,
-                      {
-                        node_id: nodeId,
-                        asset: refOf(result.asset),
-                        adaptation: null,
-                        position: [0.4, 0, object ? result.placement_height_m + 0.001 : 0],
-                        quaternion: [1, 0, 0, 0],
-                        roles: object ? ['object'] : [],
-                        parameters: {},
-                      },
-                    ],
-                  })
-                  selectNode(nodeId)
-                  setPicker(null)
-                  setNotice(
-                    '已加入固定 Benchmark 资产。请调整位置、保存场景新版本并重新原生检查；已有任务仍引用旧版本。',
-                  )
-                }}
-              />
-            ) : (
-              <div className="scene-project-picker">
-                {loadingCatalog && <small role="status">正在读取资产与适配版本…</small>}
-                <label>
-                  资产
-                  <select
-                    aria-label="场景资产"
-                    value={assetId}
-                    disabled={locked || loadingCatalog}
-                    onChange={(event) => setAssetId(event.target.value)}
-                  >
-                    <option value="">选择资产</option>
-                    {assets.map((item) => (
-                      <option value={item.resource_id} key={item.resource_id}>
-                        {item.name} / {String(item.data.format)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  固定资产版本
-                  <select
-                    aria-label="场景资产版本"
-                    value={assetVersionId}
-                    disabled={locked || loadingVersions}
-                    onChange={(event) => setAssetVersionId(event.target.value)}
-                  >
-                    <option value="">选择版本</option>
-                    {assetVersions.map((item) => (
-                      <option key={item.version_id} value={item.version_id}>
-                        v{item.revision} / {item.version_id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  新节点 ID
-                  <input
-                    aria-label="新场景节点ID"
-                    value={nodeName}
+        <div className="scene-edit-layout">
+          <aside className="scene-library" aria-label="场景对象与资产">
+            {picker ? (
+              <section className="scene-picker" aria-label="选择要加入场景的资产">
+                <header>
+                  <h2>添加资产</h2>
+                  <button
+                    className="icon-button"
+                    aria-label="收起资产选择"
+                    title="返回场景对象"
                     disabled={locked}
-                    onChange={(event) => setNodeName(event.target.value)}
+                    onClick={() => setPicker(null)}
+                  >
+                    <X size={16} />
+                  </button>
+                </header>
+                <nav className="resource-detail-tabs" aria-label="资产选择来源">
+                  <button
+                    aria-current={picker === 'project' ? 'page' : undefined}
+                    disabled={locked}
+                    onClick={() => setPicker('project')}
+                  >
+                    项目资产
+                  </button>
+                  <button
+                    aria-current={picker === 'benchmark' ? 'page' : undefined}
+                    disabled={locked}
+                    onClick={() => setPicker('benchmark')}
+                  >
+                    Benchmark 目录
+                  </button>
+                </nav>
+                {picker === 'benchmark' ? (
+                  <BenchmarkAssetPicker
+                    disabled={locked || advancedDirty}
+                    onBusy={onBusy}
+                    onReferenced={(result) => {
+                      if (!result.can_add_to_scene) return
+                      const nodeId = uniqueName('benchmark_object')
+                      const object = result.asset.data.asset_type === 'object'
+                      setAssets((items) =>
+                        items.some((item) => item.resource_id === result.asset.resource_id)
+                          ? items
+                          : [...items, result.asset],
+                      )
+                      change({
+                        ...draft,
+                        objects: [
+                          ...draft.objects,
+                          {
+                            node_id: nodeId,
+                            asset: refOf(result.asset),
+                            adaptation: null,
+                            position: [0.4, 0, object ? result.placement_height_m + 0.001 : 0],
+                            quaternion: [1, 0, 0, 0],
+                            roles: object ? ['object'] : [],
+                            parameters: {},
+                          },
+                        ],
+                      })
+                      selectNode(nodeId)
+                      setNotice('已加入 ' + result.asset.name + ' v' + result.asset.revision)
+                    }}
                   />
-                </label>
+                ) : (
+                  <SceneAssetPicker
+                    assets={assets}
+                    loading={loadingCatalog}
+                    disabled={locked || advancedDirty}
+                    nextId={nextNodeName(draft.objects)}
+                    selectedId={selected?.node_id}
+                    onAdd={addNode}
+                    onReplace={(asset) => {
+                      if (!selected) return
+                      changeNode(selected.node_id, { asset: refOf(asset), adaptation: null })
+                      setUndo((items) => items.filter((entry) => entry.id !== selected.node_id))
+                      setNotice('已替换选中节点的资产版本，保留位姿和物理属性。')
+                    }}
+                  />
+                )}
+              </section>
+            ) : (
+              <>
+                <header>
+                  <h2>场景对象</h2>
+                  <small>{draft.objects.length}</small>
+                </header>
                 <button
                   className="button secondary"
-                  aria-label="添加场景资产"
-                  disabled={locked || advancedDirty || !chosenAsset}
-                  onClick={addNode}
+                  disabled={locked || advancedDirty}
+                  aria-expanded={!!picker}
+                  onClick={() => setPicker('project')}
                 >
                   <Plus size={14} />
                   添加资产
                 </button>
-                <button
-                  className="button secondary"
-                  aria-label="替换选中节点资产"
-                  disabled={locked || advancedDirty || !chosenAsset || !selected}
-                  onClick={() => {
-                    if (selected && chosenAsset) {
-                      changeNode(selected.node_id, { asset: refOf(chosenAsset), adaptation: null })
-                      setPicker(null)
-                      setNotice('资产已替换，保留节点姿态、角色和物理覆写，并清除旧适配引用；请重新原生编译。')
-                    }
-                  }}
-                >
-                  替换选中节点资产
-                </button>
-              </div>
-            )}
-          </section>
-        )}
-        <div className="scene-edit-layout">
-          <aside className="scene-library">
-            <header>
-              <h2>场景对象</h2>
-              <small>{draft.objects.length}</small>
-            </header>
-            <button
-              className="button secondary"
-              disabled={locked || advancedDirty}
-              aria-expanded={!!picker}
-              onClick={() => setPicker(picker ? null : 'project')}
-            >
-              <Plus size={14} />
-              添加资产
-            </button>
-            <div className="scene-node-list" aria-label="场景节点树">
-              {draft.objects.map((node) => {
-                const asset = assets.find((item) => item.resource_id === node.asset.resource_id)
-                const name = asset?.version_id === node.asset.version_id ? asset.name : node.node_id
-                return (
+                <div className="scene-node-list" aria-label="场景节点树">
+                  {draft.objects.map((node) => {
+                    const name = nameFor(node)
+                    return (
+                      <button
+                        key={node.node_id}
+                        title={name}
+                        aria-pressed={inspector.kind === 'node' && selectedId === node.node_id}
+                        aria-label={'选择节点 ' + node.node_id}
+                        disabled={locked}
+                        onClick={() => selectNode(node.node_id)}
+                      >
+                        <Box size={15} />
+                        <span>
+                          <strong>{name}</strong>
+                          <small>
+                            {node.node_id}
+                            {' · ' + modelFor(node).label}
+                          </small>
+                        </span>
+                      </button>
+                    )
+                  })}
+                  {draft.cameras.map((item, index) => (
+                    <button
+                      key={index}
+                      aria-pressed={inspector.kind === 'camera' && inspector.index === index}
+                      disabled={locked}
+                      onClick={() => setInspector({ kind: 'camera', index })}
+                    >
+                      <CameraIcon size={15} />
+                      {item.name}
+                    </button>
+                  ))}
+                  {draft.lights.map((item, index) => (
+                    <button
+                      key={index}
+                      aria-pressed={inspector.kind === 'light' && inspector.index === index}
+                      disabled={locked}
+                      onClick={() => setInspector({ kind: 'light', index })}
+                    >
+                      <Lightbulb size={15} />
+                      {item.name}
+                    </button>
+                  ))}
                   <button
-                    key={node.node_id}
-                    title={name}
-                    aria-pressed={inspector.kind === 'node' && selectedId === node.node_id}
-                    aria-label={'选择节点 ' + node.node_id}
+                    aria-pressed={inspector.kind === 'physics'}
                     disabled={locked}
-                    onClick={() => selectNode(node.node_id)}
+                    onClick={() => setInspector({ kind: 'physics' })}
                   >
-                    <Box size={15} />
-                    <span>
-                      <strong>{name}</strong>
-                      <small>
-                        {node.node_id}
-                        {uncompiled.some((item) => item.node_id === node.node_id) ? ' · 未编译' : ''}
-                      </small>
-                    </span>
+                    <Settings2 size={15} />
+                    场景物理
                   </button>
-                )
-              })}
-              {draft.cameras.map((item, index) => (
-                <button
-                  key={index}
-                  aria-pressed={inspector.kind === 'camera' && inspector.index === index}
-                  disabled={locked}
-                  onClick={() => setInspector({ kind: 'camera', index })}
-                >
-                  <CameraIcon size={15} />
-                  {item.name}
-                </button>
-              ))}
-              {draft.lights.map((item, index) => (
-                <button
-                  key={index}
-                  aria-pressed={inspector.kind === 'light' && inspector.index === index}
-                  disabled={locked}
-                  onClick={() => setInspector({ kind: 'light', index })}
-                >
-                  <Lightbulb size={15} />
-                  {item.name}
-                </button>
-              ))}
-              <button
-                aria-pressed={inspector.kind === 'physics'}
-                disabled={locked}
-                onClick={() => setInspector({ kind: 'physics' })}
-              >
-                <Settings2 size={15} />
-                场景物理
-              </button>
-            </div>
-            <details>
-              <summary>添加相机或灯光</summary>
-              <div className="registry-actions">
-                <button
-                  className="button secondary"
-                  aria-label="添加场景相机"
-                  disabled={locked || advancedDirty}
-                  onClick={() => {
-                    setInspector({ kind: 'camera', index: draft.cameras.length })
-                    change({
-                      ...draft,
-                      cameras: [
-                        ...draft.cameras,
-                        {
-                          name: uniqueName(
-                            'camera',
-                            draft.cameras.map((item) => item.name),
-                          ),
-                          position: [1.5, -1.5, 1.2],
-                          target: [0, 0, 0.3],
-                          fov_deg: 50,
-                        },
-                      ],
-                    })
-                  }}
-                >
-                  <Plus size={14} />
-                  添加相机
-                </button>
+                </div>
+                <details>
+                  <summary>添加相机或灯光</summary>
+                  <div className="registry-actions">
+                    <button
+                      className="button secondary"
+                      aria-label="添加场景相机"
+                      disabled={locked || advancedDirty}
+                      onClick={() => {
+                        setInspector({ kind: 'camera', index: draft.cameras.length })
+                        change({
+                          ...draft,
+                          cameras: [
+                            ...draft.cameras,
+                            {
+                              name: uniqueName(
+                                'camera',
+                                draft.cameras.map((item) => item.name),
+                              ),
+                              position: [1.5, -1.5, 1.2],
+                              target: [0, 0, 0.3],
+                              fov_deg: 50,
+                            },
+                          ],
+                        })
+                      }}
+                    >
+                      <Plus size={14} />
+                      添加相机
+                    </button>
 
-                <button
-                  className="button secondary"
-                  aria-label="添加场景灯光"
-                  disabled={locked || advancedDirty}
-                  onClick={() => {
-                    setInspector({ kind: 'light', index: draft.lights.length })
-                    change({
-                      ...draft,
-                      lights: [
-                        ...draft.lights,
-                        {
-                          name: uniqueName(
-                            'light',
-                            draft.lights.map((item) => item.name),
-                          ),
-                          position: [0, 0, 3],
-                          color: [1, 1, 1],
-                          intensity: 1,
-                        },
-                      ],
-                    })
-                  }}
-                >
-                  <Plus size={14} />
-                  添加灯光
-                </button>
-              </div>
-            </details>
+                    <button
+                      className="button secondary"
+                      aria-label="添加场景灯光"
+                      disabled={locked || advancedDirty}
+                      onClick={() => {
+                        setInspector({ kind: 'light', index: draft.lights.length })
+                        change({
+                          ...draft,
+                          lights: [
+                            ...draft.lights,
+                            {
+                              name: uniqueName(
+                                'light',
+                                draft.lights.map((item) => item.name),
+                              ),
+                              position: [0, 0, 3],
+                              color: [1, 1, 1],
+                              intensity: 1,
+                            },
+                          ],
+                        })
+                      }}
+                    >
+                      <Plus size={14} />
+                      添加灯光
+                    </button>
+                  </div>
+                </details>
+              </>
+            )}
           </aside>
           <div className="scene-workspace">
             <div className="registry-actions">
@@ -1436,6 +1458,16 @@ export default function SceneEditor({
                 <RotateCw size={14} />
                 旋转
               </button>
+              <button
+                className="button secondary"
+                aria-label="撤销位姿"
+                title={undo.length ? '撤销 ' + undo.at(-1)!.id + ' 的上一次位姿修改' : '撤销上一次平移或旋转'}
+                disabled={locked || advancedDirty || !undo.length}
+                onClick={undoPose}
+              >
+                <Undo2 size={14} />
+                撤销位姿
+              </button>
             </div>
             <SceneViewport
               nodes={draft.objects}
@@ -1444,21 +1476,17 @@ export default function SceneEditor({
               randomized={randomized}
               selectedId={inspector.kind === 'node' ? selectedId : ''}
               onSelect={selectNode}
-              onPose={changeNode}
+              onPose={changePose}
+              onBeginPose={beginPose}
+              models={models}
               preview={preview}
               mode={mode}
               disabled={locked || advancedDirty}
             />
-            {uncompiled.length > 0 && (
-              <p className="registry-notice" role="status">
-                尚无当前资产版本的编译几何：{uncompiled.map((node) => node.node_id).join('、')}
-                。黄色标记不是实际资产外形。
-              </p>
-            )}
             {dirty && preview && (
-              <p className="registry-notice" role="status">
-                正在显示草稿布局与旧版本编译网格。当前草稿未原生验证；物理覆写、角色及新增相机灯光要保存并重新检查后才有证据。
-              </p>
+              <small className="registry-section-note">
+                草稿使用已选版本的几何。保存并检查后可查看新布局的物理结果。
+              </small>
             )}
             {geometryLoading && <p role="status">正在读取真实编译几何…</p>}
           </div>
@@ -1468,23 +1496,59 @@ export default function SceneEditor({
               <>
                 <fieldset className="scene-properties" disabled={locked || advancedDirty}>
                   <legend>节点属性，{selected.node_id}</legend>
-                  <VectorFields
-                    label="节点位置 (m)"
-                    value={selected.position}
-                    onChange={(position) => changeNode(selected.node_id, { position })}
-                  />
-                  <VectorFields
-                    label="节点旋转 XYZ (度)"
-                    value={selectedEuler}
-                    onChange={(values) => {
-                      const q = new THREE.Quaternion()
-                        .setFromEuler(
-                          new THREE.Euler(...(values.map(THREE.MathUtils.degToRad) as [number, number, number]), 'XYZ'),
-                        )
-                        .normalize()
-                      changeNode(selected.node_id, { quaternion: [q.w, q.x, q.y, q.z] })
-                    }}
-                  />
+                  {selectedModel && (
+                    <div className="scene-node-model" role="status">
+                      <strong>{nameFor(selected)}</strong>
+                      <small>{selectedModel.label}</small>
+                      {selectedModel.detail && <p>{selectedModel.detail}</p>}
+                      {selectedModel.detail && fixed && (
+                        <div>
+                          <a
+                            target="_blank"
+                            rel="noreferrer"
+                            href={workspaceHref('resources', fixed.kind === 'adaptation' ? 'adaptations' : 'assets', {
+                              resource: fixed.resource_id,
+                              version: fixed.version_id,
+                              digest: fixed.content_sha256,
+                              panel: 'preview',
+                            })}
+                          >
+                            打开固定版本预览 ↗
+                          </a>
+                          {selectedModel.needsAdaptation && (
+                            <button className="text-button" onClick={() => adaptationField.current?.focus()}>
+                              选择引擎适配
+                            </button>
+                          )}
+                          <button className="text-button" onClick={() => refresh(selected)}>
+                            重新读取模型
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div className="scene-pose-fields" onFocusCapture={beginPose}>
+                    <VectorFields
+                      label="节点位置 (m)"
+                      value={selected.position}
+                      onChange={(position) => changePose(selected.node_id, { position })}
+                    />
+                    <VectorFields
+                      label="节点旋转 XYZ (度)"
+                      value={selectedEuler}
+                      onChange={(values) => {
+                        const q = new THREE.Quaternion()
+                          .setFromEuler(
+                            new THREE.Euler(
+                              ...(values.map(THREE.MathUtils.degToRad) as [number, number, number]),
+                              'XYZ',
+                            ),
+                          )
+                          .normalize()
+                        changePose(selected.node_id, { quaternion: [q.w, q.x, q.y, q.z] })
+                      }}
+                    />
+                  </div>
                   <small aria-label="节点四元数wxyz">
                     保存姿态 [w,x,y,z]：[{selected.quaternion.map((value) => Number(value.toFixed(6))).join(', ')}]
                   </small>
@@ -1524,6 +1588,7 @@ export default function SceneEditor({
                   <label>
                     匹配的 MuJoCo 适配版本
                     <select
+                      ref={adaptationField}
                       aria-label="节点引擎适配"
                       value={selected.adaptation?.version_id || ''}
                       onChange={(event) =>
@@ -1943,6 +2008,7 @@ export default function SceneEditor({
               onClick={() => {
                 try {
                   const next = validateDraft(JSON.parse(advanced))
+                  setUndo([])
                   change(clone(next))
                   setAdvancedDirty(false)
                   if (!next.objects.some((node) => node.node_id === selectedId))
