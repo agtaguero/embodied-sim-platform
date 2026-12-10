@@ -15,7 +15,7 @@ from local_platform.scene_composition.worker import _ref
 
 ROOT = Path(__file__).resolve().parents[2]
 PANDA = Path(os.environ.get('SIM_PLATFORM_TEST_PANDA_ASSETS',
-    str(ROOT / '.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda')))
+    str(ROOT / '.runtimes/assets/mujoco-menagerie-b0655057a9df/franka_emika_panda')))
 
 
 def asset(name, kind='object', props=None, path=None):

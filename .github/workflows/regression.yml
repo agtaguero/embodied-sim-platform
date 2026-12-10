@@ -20,7 +20,7 @@ jobs:
         with:
           path: |
             .cache/downloads/toolchain
-            .cache/downloads/mujoco-menagerie-b0655057a9df
+            .runtimes/assets/mujoco-menagerie-b0655057a9df
             .cache/uv
             .cache/npm/_cacache
             .cache/ms-playwright
@@ -39,6 +39,6 @@ jobs:
         run: |
           export SIM_PLATFORM_DATA="$RUNNER_TEMP/platform"
           export SIM_PLATFORM_RUNTIME_HOME="$RUNNER_TEMP/runtime-home"
-          export SIM_PLATFORM_TEST_PANDA_ASSETS="$PWD/.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda"
+          export SIM_PLATFORM_TEST_PANDA_ASSETS="$PWD/.runtimes/assets/mujoco-menagerie-b0655057a9df/franka_emika_panda"
           test -s "$SIM_PLATFORM_TEST_PANDA_ASSETS/panda.xml"
           .venv/bin/python -B -m pytest -q -rs -m 'not native and not gpu and not egl' tests

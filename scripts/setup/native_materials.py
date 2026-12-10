@@ -71,7 +71,7 @@ def maniskill_host():
 
 
 def fixtures():
-    target = CACHE / ('mujoco-menagerie-' + PANDA_REVISION[:12])
+    target = ROOT / '.runtimes/assets' / ('mujoco-menagerie-' + PANDA_REVISION[:12])
     checkout('https://github.com/google-deepmind/mujoco_menagerie.git', PANDA_REVISION, target, sparse='franka_emika_panda')
     if not (target / 'franka_emika_panda/panda.xml').is_file():
         raise RuntimeError('Missing Panda model in fixed menagerie checkout')

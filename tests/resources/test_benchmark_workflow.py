@@ -20,7 +20,7 @@ from tests.resources.test_benchmark_resources import browser, write  # noqa: F40
 from tests.resources.test_composed_tasks_api import fake_result
 
 OBJECT = '<mujoco><worldbody><body><body name="object"><geom type="box" size=".025 .025 .025"/></body><site name="bottom_site" pos="0 0 -.025"/></body></worldbody></mujoco>'
-PANDA = Path(__file__).resolve().parents[2] / '.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda'
+PANDA = Path(__file__).resolve().parents[2] / '.runtimes/assets/mujoco-menagerie-b0655057a9df/franka_emika_panda'
 
 
 @pytest.fixture

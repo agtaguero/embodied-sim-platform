@@ -2,7 +2,7 @@
 
 固定目录为 `.runtimes/envs/`（虚拟环境）、`sources/`（上游源码）、`assets/`（资产）、
 `python/`（基础解释器）、`overlays/`（补充包）、`tools/`（安装和运行工具）。
-模型位于 `.models/`，安装材料位于 `.cache/`，数据根见[工程目录](../project-layout.md)。
+模型位于 `.models/`，临时下载位于 `.cache/`，数据根见[工程目录](../project-layout.md)。
 旧平铺运行路径和已完成迁移的恢复工具不再作为安装入口。
 
 Python 位置由 `local_platform/runtime_paths.py` 统一生成，shell 使用
@@ -17,7 +17,7 @@ Python 位置由 `local_platform/runtime_paths.py` 统一生成，shell 使用
 ```
 
 可选阶段、宿主要求和本机绑定提案见[安装指南](../../scripts/setup/README.md)。
-使用项目缓存及固定版本，缺包时再访问明确来源；保留有效 Python 安装材料。
+安装按照固定版本下载所需材料，结束后清除项目缓存。
 设置页可绑定已登记环境的解释器/源码路径，运行请求不能提交任意命令或模块。
 LeRobot 使用[独立 CPU 导出环境](../lerobot-export.md)。
 

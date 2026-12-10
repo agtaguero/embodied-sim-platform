@@ -39,7 +39,7 @@ class BenchmarkWorkflow:
         self.browser, self.files, self.tasks = browser, files, tasks
         self.resources = files.resources
         self.panda_root = Path(os.environ.get('SIM_PLATFORM_COMPOSED_PANDA_ASSETS',
-            browser.project / '.cache/downloads' / ('mujoco-menagerie-' + PANDA_REVISION[:12]) / 'franka_emika_panda')).resolve()
+            browser.project / '.runtimes/assets' / ('mujoco-menagerie-' + PANDA_REVISION[:12]) / 'franka_emika_panda')).resolve()
 
     def _prepare(self, benchmark, identifier, *, obj_materials=None):
         catalog, item = self.browser.model(benchmark, identifier)

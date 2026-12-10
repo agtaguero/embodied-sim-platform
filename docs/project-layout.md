@@ -11,7 +11,7 @@
 | `.venv/` | 控制面 Python 环境 |
 | `.runtimes/{envs,sources,assets,python,overlays,tools}/` | 独立运行环境及固定输入，见[运行环境](guides/runtime-layout.md) |
 | `.models/` | 模型权重与 tokenizer，默认保留 |
-| `.cache/` | 可重建缓存、下载及 Python 安装材料 |
+| `.cache/` | 临时缓存和可重新下载的安装材料，使用结束后删除整个目录 |
 | `.local-data/` | 实例数据、官方源和必要运行输入，不提交 Git |
 
 ## CI 使用的缓存
@@ -21,14 +21,12 @@
 | 路径 | 用途 |
 | --- | --- |
 | `.cache/downloads/toolchain/` | 校验过的 uv wheel 与 Node.js 归档 |
-| `.cache/downloads/mujoco-menagerie-b0655057a9df/` | 组合任务回归用的固定 Panda XML 和网格 |
+| `.runtimes/assets/mujoco-menagerie-b0655057a9df/` | 组合任务回归用的固定 Panda XML 和网格 |
 | `.cache/uv/` | 锁定控制面 Python 依赖的下载和解包缓存 |
 | `.cache/npm/_cacache/` | 前端 npm 锁文件对应的下载内容 |
 | `.cache/ms-playwright/` | 页面冒烟使用的锁定 Chromium 无头浏览器 |
 
 开发机上现有的目录不会自动上传到 GitHub。初次 CI 直接从发布方获取材料。原生 wheelhouse、HF 权重缓存、官方轨迹归档、渲染与 GPU 编译缓存服务于本机或原生验收。worker 镜像的构建上下文通过 `.dockerignore` 排除私有运行目录和字节码。
-
-2026-11-21 抽查发现，`.cache/wheels/robotwin/` 内的 Torch 2.7.1 Linux CPython 3.11 wheel 为 1,615,874,770 字节，PyPI 同名文件为 821,174,704 字节，两者归档摘要不同，包内 11,010 份文件的大小、CRC 和发行 RECORD 一致。本轮为原生安装恢复并按 PyPI 完整 SHA-256 核对了 11 个 wheel，其中 9 个发行归档保存在 `.cache/wheels/robotwin/pypi/`，另外 2 个直接复用已有文件。这些包供本机原生安装使用，软件 CI 的缓存范围见上表。[PyPI 发行文件](https://pypi.org/project/torch/2.7.1/#files)
 
 ## 数据根
 
@@ -52,11 +50,11 @@ worktree 只隔离 Git 文件，不携带环境、模型或数据库。不同数
    普通修改不要求为清理备份额外运行完整原生长测；数据迁移至少核对目标内容和实际读取。
 3. 清理前确认任务退出、无运行或配置引用，保存精简结果和逐文件清单。
    重复文件先核对保留副本摘要；失败复现输入和仍被当前资格引用的数据保留到问题解决。
-4. 官方原始数据、模型、运行资产、固定源码及 Python 安装材料默认保留。
-   唯一源文件先转入正式数据目录，不能因处于缓存中就删除。
+4. 官方原始数据、模型、运行资产和固定源码存放在正式目录。工程根目录的 `.cache/` 可由安装或运行程序按需重建，使用结束后整目录清除。
+   迁移旧安装时，先将仍被引用的正式输入转入对应目录并验证读回。
 5. 大型历史轨迹退役后，不再声称旧报告路径可读回。无程序或测试依赖的旧报告可直接从工作树删除，
    通过 Git 追溯；不累积多份备份账本来备份旧账本。
 
 `.local-data/maintenance/` 只存尚有用途的维护材料；完成后保留一份小型结果/清单即可。
-清理结束报告 `.cache/`、`.local-data/`、`.runtimes/` 的主要结构与占用，默认不展开 `.models/`。
-当前 `apps/web/dist/`、活动进程的 HOME 和安装缓存不能当作普通测试残留删除。
+清理结束说明 `.cache/` 是否已清除，报告 `.local-data/`、`.runtimes/` 的主要结构与占用，默认不展开 `.models/`。
+保留正在使用的 `apps/web/dist/` 和活动进程的 HOME。
