@@ -66,17 +66,18 @@ def test_serial_preflight_binds_policy_bytes_directly_even_with_unchanged_model_
     ffmpeg.write_bytes(b'fixture-encoder')
     binding = {'native_python': '/fixture/python', 'native_source': '/fixture/source',
                'identity_sha256': 'a' * 64}
-    subject = NS(project=tmp_path, registry=NS(binding=lambda _: binding))
+    subject = object.__new__(service)
+    subject.project, subject.registry = tmp_path, NS(binding=lambda _: binding)
     monkeypatch.setattr(module.subprocess, 'run', lambda *args, **kwargs: NS(stdout=json.dumps(native)))
     monkeypatch.setattr(module, 'process_environment', lambda _: {})
     monkeypatch.setattr(module, 'driver_identity', lambda: {'fixture': True})
     plan = {'protocol': {'id': protocol}, 'configurations': [configuration]}
-    before = service.freeze(subject, plan, [stream], {'model_id': 'unchanged-qualification'})
+    before = subject.freeze(plan, [stream], {'model_id': 'unchanged-qualification'})
     benchmark = 'robocasa' if module is robocasa_serial else 'robotwin'
     name = f'local_platform/{benchmark}_execution/{changed}'
     path = tmp_path / name
     path.write_bytes(path.read_bytes() + b'\n# changed executable policy dependency\n')
-    after = service.freeze(subject, plan, [stream], {'model_id': 'unchanged-qualification'})
+    after = subject.freeze(plan, [stream], {'model_id': 'unchanged-qualification'})
     assert before['binding'] == after['binding']
     assert after['implementation'][name]['sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert before['implementation'][name] != after['implementation'][name]
