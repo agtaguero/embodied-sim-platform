@@ -3,14 +3,14 @@ from concurrent.futures import ThreadPoolExecutor, wait
 import fcntl
 import hashlib
 import json
-import os
 from pathlib import Path
 
 from local_platform.native.artifacts import safe_target, verify_file
+from local_platform.native.cpu_resources import available_slots
 from .contracts import SPEC, read_json, sealed
 
 # Share the I/O budget across simultaneous previews, freezes and queue requests.
-_READERS = min(8, len(os.sched_getaffinity(0)))
+_READERS = min(8, available_slots())
 _POOL = ThreadPoolExecutor(max_workers=_READERS, thread_name_prefix="robodojo-integrity")
 
 
@@ -40,15 +40,11 @@ def _verified_files(root, files):
         for index, item in group:
             verified[index] = verify_file(safe_target(root, item["path"]), item)
 
-    if not large or _READERS == 1:
-        read(small)
-        read(large)
-    else:
-        groups = [large[i::_READERS] for i in range(min(_READERS, len(large)))]
-        jobs = [_POOL.submit(read, group) for group in [small, *groups] if group]
-        wait(jobs)  # Keep the shared installation lock until every reader exits.
-        for job in jobs:
-            job.result()
+    groups = [large[i::_READERS] for i in range(min(_READERS, len(large)))]
+    jobs = [_POOL.submit(read, group) for group in [small, *groups] if group]
+    wait(jobs)  # Keep the shared installation lock until every reader exits.
+    for job in jobs:
+        job.result()
     return verified
 
 

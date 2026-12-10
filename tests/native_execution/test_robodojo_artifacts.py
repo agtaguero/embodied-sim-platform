@@ -125,6 +125,27 @@ def test_mixed_inventory_keeps_pinned_order_and_rechecks_every_shard(tmp_path):
         artifacts._verified_files(tmp_path, files)
 
 
+def test_simultaneous_checks_share_the_single_allocated_reader(installation, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import get_ident
+
+    root, report = installation
+    verify, readers = artifacts.verify_file, []
+
+    def record(path, item):
+        readers.append(get_ident())
+        return verify(path, item)
+
+    with ThreadPoolExecutor(max_workers=1) as pool, ThreadPoolExecutor(max_workers=2) as requests:
+        monkeypatch.setattr(artifacts, '_READERS', 1)
+        monkeypatch.setattr(artifacts, '_POOL', pool)
+        monkeypatch.setattr(artifacts, 'verify_file', record)
+        reader = pool.submit(get_ident).result()
+        checks = [requests.submit(artifacts.verify_installation, root, 'assets') for _ in range(2)]
+        assert all(check.result()['files'] == report['files'] for check in checks)
+        assert readers == [reader, reader]
+
+
 def test_file_rechecked_even_when_fingerprint_matches(installation, monkeypatch):
     from local_platform.native import artifacts as shared_artifacts
     root, report = installation
