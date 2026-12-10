@@ -185,11 +185,18 @@ async function checkExecutionResources(page, base) {
   assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'), task.id)
   await page.getByRole('button', { name: '运行 1 步原生预览' }).waitFor()
   assert.equal(await page.getByRole('button', { name: /运行\s*全部任务/ }).count(), 0)
-  await page.evaluate(() => (window.location.hash = '#/runs/batches'))
-  await page.getByRole('link', { name: '新建整套检查' }).click()
+  await page.getByRole('link', { name: '返回任务目录' }).click()
+  await page.getByRole('link', { name: '整套检查', exact: true }).click()
   await page.getByRole('heading', { name: '新建整套检查' }).waitFor()
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('benchmark'), 'libero')
   await page.getByRole('button', { name: /运行\s*全部任务/ }).waitFor()
   assert.equal(await page.getByRole('button', { name: '启动诊断试跑' }).count(), 0)
+  await page.evaluate(() => (window.location.hash = '#/runs/batches'))
+  await page.getByRole('heading', { name: '运行记录', exact: true }).waitFor()
+  assert.equal(new URL(page.url()).hash, '#/runs/history')
+  const history = await page.request.get(base + '/api/runs?group_batches=true')
+  assert.ok(history.ok())
+  assert.ok(Array.isArray((await history.json()).items))
 }
 
 async function checkAssetSceneFlow(page) {

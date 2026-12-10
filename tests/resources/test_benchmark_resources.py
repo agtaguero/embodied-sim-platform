@@ -88,6 +88,7 @@ def test_dependencies_are_from_checked_declarations_and_reverse_linked(browser):
     cup = next(row for row in result['related'] if row['path'] == 'cup/model.xml')
     reverse = client.get(f"/api/benchmark-resources/libero/asset/{cup['id']}").json()
     assert reverse['related'][0]['id'] == task['id']
+    assert client.get('/api/benchmark-resources/libero').json()['suite_check_supported'] is True
     assert result['links'][1] == {'rel': 'diagnose', 'label': '诊断试跑', 'href':
         f"#/resources/benchmarks?benchmark=libero&kind=task&id={task['id']}&action=diagnose"}
     matches = client.get('/api/benchmark-resources/libero', params={'native_id': 'do-not-infer-bottle'}).json()

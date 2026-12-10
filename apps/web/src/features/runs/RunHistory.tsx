@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { LoaderCircle, Search, Workflow } from 'lucide-react'
 import { api } from '../../shared/api'
 import Pagination from '../../shared/Pagination'
-import type { Benchmark, Run, RunPage } from '../../shared/api'
+import { navigateWorkspace, runHistoryFilters, useWorkspaceRoute } from '../../shared/workspace-navigation'
+import type { Benchmark, CheckBatchRecord, Run, RunPage } from '../../shared/api'
 import { statusLabels } from './run-presentation'
 import { Empty } from '../../shared/EmptyState'
 import { SearchInput } from '../../shared/SearchInput'
@@ -21,11 +22,25 @@ export function RunHistory({
   onDelete: (run: Run) => void
   refreshToken: number
 }) {
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
-  const [status, setStatus] = useState('all')
-  const [query, setQuery] = useState('')
-  const [data, setData] = useState<RunPage | null>(null)
+  const { params } = useWorkspaceRoute()
+  const requestedPage = Number(params.get('page'))
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
+  const requestedSize = Number(params.get('page_size'))
+  const pageSize = [10, 20, 50].includes(requestedSize) ? requestedSize : 10
+  const requestedStatus = params.get('status') || 'all'
+  const status = Object.hasOwn(statusLabels, requestedStatus) ? requestedStatus : 'all'
+  const query = params.get('query') || ''
+  const update = (patch: Record<string, string | undefined>) =>
+    navigateWorkspace(
+      'runs',
+      'history',
+      {
+        ...runHistoryFilters(params),
+        ...patch,
+      },
+      true,
+    )
+  const [data, setData] = useState<RunPage<Run | CheckBatchRecord> | null>(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
@@ -36,12 +51,19 @@ export function RunHistory({
     setError('')
     const poll = async () => {
       try {
-        const params = new URLSearchParams({ page: String(page), page_size: String(pageSize), status, query })
-        const result = await api<RunPage>(`/runs?${params}`, { signal: controller.signal })
+        const search = new URLSearchParams({
+          page: String(page),
+          page_size: String(pageSize),
+          status,
+          query,
+          group_batches: 'true',
+        })
+        const result = await api<RunPage<Run | CheckBatchRecord>>(`/runs?${search}`, { signal: controller.signal })
         if (disposed) return
         setData(result)
         setError('')
-        if (result.page !== page) setPage(result.page)
+        if (result.page !== page)
+          navigateWorkspace('runs', 'history', { ...runHistoryFilters(params), page: String(result.page) }, true)
       } catch (failure) {
         if (!disposed) setError(failure instanceof Error ? failure.message : '运行记录暂时不可用')
       }
@@ -53,11 +75,11 @@ export function RunHistory({
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [page, pageSize, status, query, refreshToken, retry])
+  }, [params, page, pageSize, status, query, refreshToken, retry])
   return (
     <section className="section-panel run-history" aria-label="运行记录列表">
       <div className="section-heading runs-heading">
-        <h2>运行记录 {data && <span className="count-badge">{data.total}</span>}</h2>
+        <h2>全部记录 {data && <span className="count-badge">{data.total}</span>}</h2>
         <div className="table-filters">
           <label className="sr-only" htmlFor="run-status-filter">
             按运行状态筛选
@@ -66,8 +88,7 @@ export function RunHistory({
             id="run-status-filter"
             value={status}
             onChange={(event) => {
-              setStatus(event.target.value)
-              setPage(1)
+              update({ status: event.target.value === 'all' ? undefined : event.target.value, page: undefined })
             }}
           >
             <option value="all">全部状态</option>
@@ -80,10 +101,9 @@ export function RunHistory({
           <SearchInput
             value={query}
             onChange={(value) => {
-              setQuery(value)
-              setPage(1)
+              update({ query: value || undefined, page: undefined })
             }}
-            placeholder="搜索运行 / 任务…"
+            placeholder="搜索基准、套件、任务或运行…"
           />
         </div>
       </div>
@@ -110,6 +130,7 @@ export function RunHistory({
               selectedId={selectedId}
               onSelect={onSelect}
               onDelete={onDelete}
+              filters={runHistoryFilters(params)}
             />
           ) : status !== 'all' || query.trim() ? (
             <Empty icon={Search} title="没有匹配的运行记录" />
@@ -120,10 +141,9 @@ export function RunHistory({
             page={data.page}
             total={data.total}
             pageSize={pageSize}
-            onPageChange={setPage}
+            onPageChange={(next) => update({ page: next === 1 ? undefined : String(next) })}
             onPageSizeChange={(size) => {
-              setPageSize(size)
-              setPage(1)
+              update({ page_size: size === 10 ? undefined : String(size), page: undefined })
             }}
           />
         </>

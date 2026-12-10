@@ -69,6 +69,17 @@ class BenchmarkResources:
         return {k: v for k, v in item.items()
                 if k not in {'definition', 'scene_definition', 'dependencies', 'dependency_tokens', 'evidence', 'warnings'}}
 
+    def checks_supported(self, benchmark):
+        if benchmark == 'robodojo':
+            return False
+        cluster = getattr(self.manager, 'cluster_execution', None)
+        if cluster is not None:
+            try:
+                cluster.profile_for('service.evaluation', route='generic_run')
+            except ValueError:
+                return False
+        return True
+
     def listing(self, benchmark, kind, query='', page=1, page_size=24, collection='', refresh=False, *, native_id=''):
         catalog = self.catalog(benchmark, refresh)
         rows = catalog['tasks' if kind == 'task' else 'assets']
@@ -82,6 +93,7 @@ class BenchmarkResources:
                 'collections': catalog['collections'], 'source': catalog['source'],
                 'manifest_sha256': catalog['manifest_sha256'], 'asset_count': len(catalog['assets']),
                 'task_count': len(catalog['tasks']), 'built_at': catalog['built_at'],
+                'suite_check_supported': self.checks_supported(benchmark),
                 **({'catalog_ref': catalog['catalog_ref']} if 'catalog_ref' in catalog else {})}
 
     def get(self, benchmark, kind, identifier):
@@ -100,16 +112,13 @@ class BenchmarkResources:
             result['dependency_note'] = '以下为固定声明引用或候选资产池。场景中的实际物体、布局和初态由原生任务 reset 决定。'
             result['collections'] = catalog['collections']
             result['links'] = [{'label': '打开原生评测', 'href': '#/evaluation/' + benchmark}]
-            result['preview_supported'] = benchmark != 'robodojo'
-            result['preview_note'] = ('通过现有环境检查队列运行 1 步并读取实际相机图像；不产生模型评分。' if benchmark != 'robodojo'
-                                      else 'RoboDojo 通过原生评测入口查看任务场景录像；资产模型可直接预览。')
-            cluster = getattr(self.manager, 'cluster_execution', None)
-            if result['preview_supported'] and cluster is not None:
-                try:
-                    cluster.profile_for('service.evaluation', route='generic_run')
-                except ValueError:
-                    result['preview_supported'] = False
-                    result['preview_note'] = '本站尚未配置通用任务场景预览执行器。可查看已有记录，或打开该基准的原生评测。'
+            result['preview_supported'] = self.checks_supported(benchmark)
+            if benchmark == 'robodojo':
+                result['preview_note'] = 'RoboDojo 通过原生评测入口查看任务场景录像；资产模型可直接预览。'
+            elif not result['preview_supported']:
+                result['preview_note'] = '本站尚未配置通用任务场景预览执行器。可查看已有记录，或打开该基准的原生评测。'
+            else:
+                result['preview_note'] = '通过现有环境检查队列运行 1 步并读取实际相机图像；不产生模型评分。'
             if result['preview_supported']:
                 result['links'].append({'rel': 'diagnose', 'label': '诊断试跑', 'href': '#/resources/benchmarks?' + urlencode(
                     {'benchmark': benchmark, 'kind': 'task', 'id': identifier, 'action': 'diagnose'})})

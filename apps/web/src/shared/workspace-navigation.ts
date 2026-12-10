@@ -31,7 +31,7 @@ export const workspaceSections = {
     },
   },
   data: { name: '数据合成', views: { create: '新建生成', tasks: '生成任务', datasets: '数据集', sources: '来源管理' } },
-  runs: { name: '运行记录', views: { history: '运行历史', batches: '检查批次' } },
+  runs: { name: '运行记录', views: { history: '运行记录' } },
   system: { name: '执行资源', views: { capacity: '执行资源' } },
   capture: { name: '示范采集', views: { live: '原生采集' } },
 } as const
@@ -94,6 +94,15 @@ export function normalizeDataRoute(view: string, input: URLSearchParams) {
   return { view, params }
 }
 
+export function runHistoryFilters(params: URLSearchParams): Record<string, string> {
+  return Object.fromEntries(
+    ['query', 'status', 'page', 'page_size'].flatMap((key) => {
+      const value = params.get(key)
+      return value ? [[key, value]] : []
+    }),
+  )
+}
+
 export function workspaceHref(
   section: WorkspaceSection,
   view = defaults[section],
@@ -142,12 +151,21 @@ export function normalizeWorkspaceHash(hash: string) {
   const [path, search = ''] = hash.replace(/^#\/?/, '').split('?')
   const params = new URLSearchParams(search)
   if (path === 'system/environment') return workspaceHref('system', 'capacity', { panel: 'maintenance' })
+  if (path === 'runs/batches') {
+    if (params.get('action') === 'new')
+      return workspaceHref('resources', 'benchmarks', {
+        benchmark: params.get('benchmark') || undefined,
+        kind: 'task',
+        action: 'check-suite',
+      })
+    return workspaceHref('runs', 'history', { batch: params.get('batch') || undefined })
+  }
   if (path === 'system/checks') {
     const benchmark = params.get('benchmark') || undefined
     const task = params.get('task')
     return task
       ? workspaceHref('resources', 'benchmarks', { benchmark, kind: 'task', task, action: 'diagnose' })
-      : workspaceHref('runs', 'batches', { action: 'new', benchmark })
+      : workspaceHref('resources', 'benchmarks', { benchmark, kind: 'task', action: 'check-suite' })
   }
   if (path === 'evaluation/composed') return '#/evaluation/protocols'
   if (path === 'evaluation/benchmarks') return '#/evaluation/protocols' + (search ? '?' + search : '')

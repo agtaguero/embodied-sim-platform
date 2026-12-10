@@ -38,6 +38,7 @@ type Entry = {
 type Collection = { id: string; name: string; status: string; reason: string; asset_count: number }
 type Summary = { items: { id: string; name: string; engine: string; task_count: number | null }[] }
 type Catalog = {
+  suite_check_supported: boolean
   items: Entry[]
   total: number
   total_pages: number
@@ -279,10 +280,19 @@ function NativePreview({ detail }: { detail: Detail }) {
 
 type Notice = (message: string, error?: boolean) => void
 
-function TaskDiagnostic({ detail, showNotice }: { detail: Detail; showNotice: Notice }) {
+function BenchmarkCheckForm({
+  benchmark,
+  taskId,
+  showNotice,
+}: {
+  benchmark: string
+  taskId?: string
+  showNotice: Notice
+}) {
   const { data, error, loading, refresh } = usePolledResource<{ items: Benchmark[] }>('/benchmarks', {
     intervalMs: 5000,
   })
+  const options = data?.items.find((item) => item.id === benchmark)
   return (
     <>
       {error && (
@@ -294,20 +304,32 @@ function TaskDiagnostic({ detail, showNotice }: { detail: Detail; showNotice: No
         </div>
       )}
       {loading && !data && <p role="status">正在读取诊断选项…</p>}
-      {data && detail.native_id && (
-        <CreateRunPanel
-          mode="single"
-          selected={detail.benchmark}
-          taskId={detail.native_id}
-          benchmarks={data.items}
-          disabled={!!error}
-          showNotice={showNotice}
-          onCreated={(run) => {
-            navigateWorkspace('runs', 'history', { run: run.id })
-            showNotice('诊断试跑已提交')
-          }}
-        />
-      )}
+      {data && !options && <p role="status">当前运行目录没有此基准的检查选项。</p>}
+      {options &&
+        (taskId !== undefined ? (
+          <CreateRunPanel
+            mode="single"
+            taskId={taskId}
+            benchmark={options}
+            disabled={!!error}
+            showNotice={showNotice}
+            onCreated={(run) => {
+              navigateWorkspace('runs', 'history', { run: run.id })
+              showNotice('诊断试跑已提交')
+            }}
+          />
+        ) : (
+          <CreateRunPanel
+            mode="batch"
+            benchmark={options}
+            disabled={!!error}
+            showNotice={showNotice}
+            onBatchCreated={(batch) => {
+              navigateWorkspace('runs', 'history', { batch: batch.id })
+              showNotice('已提交整套检查，共 ' + batch.planned_tasks + ' 个任务')
+            }}
+          />
+        ))}
     </>
   )
 }
@@ -343,7 +365,9 @@ function ResourceDetail({ detail, diagnose, showNotice }: { detail: Detail; diag
       {diagnose &&
         detail.kind === 'task' &&
         (detail.links?.some((link) => link.rel === 'diagnose') ? (
-          <TaskDiagnostic detail={detail} showNotice={showNotice} />
+          detail.native_id && (
+            <BenchmarkCheckForm benchmark={detail.benchmark} taskId={detail.native_id} showNotice={showNotice} />
+          )
         ) : (
           <p className="benchmark-empty" role="status">
             {detail.preview_note || '此任务未开放诊断试跑。'}
@@ -525,6 +549,7 @@ export default function BenchmarkResourceBrowser({
   const [search, setSearch] = useState(query),
     [revision, setRevision] = useState(0)
   const legacyTask = !id && kind === 'task' ? route.params.get('task') : null
+  const creatingSuite = !id && kind === 'task' && route.params.get('action') === 'check-suite'
   const summary = useRead<Summary>('/benchmark-resources', refreshToken)
   const params = new URLSearchParams({
     kind,
@@ -616,6 +641,26 @@ export default function BenchmarkResourceBrowser({
             />
           )}
         </>
+      ) : creatingSuite ? (
+        <>
+          <a className="benchmark-back" href={workspaceHref('resources', 'benchmarks', { benchmark, kind: 'task' })}>
+            <ArrowLeft size={15} /> 返回任务列表
+          </a>
+          {catalog.error && (
+            <p className="registry-error" role="alert">
+              {catalog.error}
+            </p>
+          )}
+          {catalog.loading && !catalog.data && <p role="status">正在读取基准目录…</p>}
+          {catalog.data &&
+            (catalog.data.suite_check_supported ? (
+              <BenchmarkCheckForm key={benchmark} benchmark={benchmark} showNotice={showNotice} />
+            ) : (
+              <p className="benchmark-empty" role="status">
+                此基准当前未开放整套环境检查。
+              </p>
+            ))}
+        </>
       ) : (
         <>
           <div className="benchmark-list-toolbar">
@@ -648,6 +693,14 @@ export default function BenchmarkResourceBrowser({
               />
               <button className="button secondary">搜索</button>
             </form>
+            {kind === 'task' && catalog.data?.suite_check_supported && (
+              <a
+                className="button secondary"
+                href={workspaceHref('resources', 'benchmarks', { benchmark, kind: 'task', action: 'check-suite' })}
+              >
+                <Layers3 size={15} /> 整套检查
+              </a>
+            )}
             <button className="button secondary" disabled={catalog.loading} onClick={() => setRevision((v) => v + 1)}>
               <RefreshCw size={15} />
               刷新目录

@@ -20,6 +20,7 @@ from local_platform.persistence.postgres import application_connections, credent
 from local_platform.persistence.domain import selected_backend
 from local_platform.persistence.domain_postgres import DomainConnection
 from local_platform.runs.api import mount_run_queries
+from local_platform.runs.batches import mount_batch_query
 from local_platform.runs.repository import Store
 from local_platform.version import VERSION
 from .auth import load_token, mount_authentication
@@ -127,6 +128,7 @@ def create_api():
     mount_request_metrics(app)
     if not domains:
         mount_run_queries(app, lambda: app.state.runs, directory)
+        mount_batch_query(app, lambda: app.state.runs)
 
     if not domains:
         @app.get("/api/cluster-execution/attempts/{attempt_id}")

@@ -13,6 +13,7 @@ import pytest
 from local_platform.migration.importer import activate
 from local_platform.persistence.postgres import connect
 from local_platform.runs.batches import install_routes
+from local_platform.runs.api import mount_run_queries
 from local_platform.runs.manager import Manager
 from local_platform.runs.repository import Store
 
@@ -69,6 +70,7 @@ def test_postgres_batch_routes_preserve_frozen_order_and_replay(stores):
                               config=dict, queue=Queue(), cancel=lambda rid: store.update(rid, status="cancelled"))
     app = FastAPI()
     install_routes(app, manager)
+    mount_run_queries(app, lambda: store, store.directory)
     with TestClient(app) as client:
         body, headers = {"benchmark_id": "libero"}, {"Idempotency-Key": "ordered-batch"}
         response = client.post("/api/batches", json=body, headers=headers)
@@ -85,6 +87,12 @@ def test_postgres_batch_routes_preserve_frozen_order_and_replay(stores):
         assert [run["task_id"] for run in view["runs"]] == ids
         assert all("result" not in run and "execution_binding" not in run for run in view["runs"])
         assert client.get("/api/batches").json()["items"] == [view]
+        grouped = client.get("/api/runs", params={"group_batches": True}).json()
+        summary, = grouped["items"]
+        assert grouped["total"] == 1 and summary["id"] == batch["id"]
+        assert summary["status"] == view["status"] and summary["finished_tasks"] == 1
+        matches = client.get("/api/runs", params={"group_batches": True, "query": "Task-10"}).json()["items"]
+        assert [(run["task_id"], run["check_batch_id"]) for run in matches] == [(ids[10], batch["id"])]
         assert client.post(location + "/cancel").json()["cancelled_tasks"] == len(ids) - 1
 
 

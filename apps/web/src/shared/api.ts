@@ -116,6 +116,10 @@ export interface DispatchReceipt {
   task_ids: string[]
 }
 export interface Run {
+  record_kind?: 'run'
+  check_batch_id?: string
+  batch_id?: string
+  submission_origin?: string
   dispatch?: DispatchReceipt
   id: string
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
@@ -157,8 +161,17 @@ export interface Overview {
   runs: Run[]
   summary?: { total_runs?: number; completed_runs?: number; active_runs?: number; available_benchmarks?: number }
 }
-export interface RunPage {
-  items: Run[]
+export type CheckBatchRecord = Pick<
+  Batch,
+  'id' | 'benchmark_id' | 'suite' | 'status' | 'planned_tasks' | 'failed_tasks'
+> & {
+  record_kind: 'batch'
+  created_at: string
+  finished_tasks: number
+  deleted_tasks: number
+}
+export interface RunPage<T = Run> {
+  items: T[]
   total: number
   page: number
   page_size: number

@@ -8,6 +8,7 @@ from fastapi import Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from local_platform.runs.media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
 from local_platform.persistence.business_queue import with_dispatch_receipt
+from .history import grouped_history_page
 from .live_episodes import live_video
 from .models import RunCreate
 from .presentation import native_attempt_path, present_native_run, present_run
@@ -27,13 +28,18 @@ def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None
     @app.get("/api/runs")
     def runs(page: int = Query(default=1, ge=1), page_size: int = Query(default=200, ge=1, le=200),
              status: Literal["all", "queued", "running", "succeeded", "failed", "cancelled"] = "all",
-             query: str = Query(default="", max_length=300)):
-        records = store().page(page, page_size, status, query)
+             query: str = Query(default="", max_length=300), group_batches: bool = False):
+        repository = store()
+        records = (grouped_history_page(repository, page, page_size, status, query) if group_batches
+                   else repository.page(page, page_size, status, query))
         root = directory / "runs"
+        items = []
         for row in records["items"]:
-            restore_archived_episodes(domain_files, root, row)
-        return {**records, "items": [present_native_run(row, root) for row in records["items"]]}
-
+            if row.get("record_kind") != "batch":
+                restore_archived_episodes(domain_files, root, row)
+                row = present_native_run(row, root)
+            items.append(row)
+        return {**records, "items": items}
 
     @app.get("/api/runs/{run_id}")
     def run(run_id: str):

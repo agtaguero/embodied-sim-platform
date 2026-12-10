@@ -556,6 +556,7 @@ h1 {
   background: var(--accent-soft);
 }
 .run-name {
+  text-decoration: none;
   display: block;
   padding: 0;
   border: 0;
@@ -2092,9 +2093,6 @@ h1 {
 .batch-body {
   padding: 0 16px 16px;
 }
-.batch-body > .field {
-  max-width: 700px;
-}
 .batch-status {
   display: flex;
   align-items: center;
@@ -2146,7 +2144,8 @@ h1 {
   border: 0.5px solid var(--border);
   border-radius: var(--radius-2);
 }
-.batch-run-list > button {
+.batch-run-list > a {
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2157,15 +2156,15 @@ h1 {
   color: var(--text);
   text-align: left;
 }
-.batch-run-list > button:last-child {
+.batch-run-list > a:last-child {
   border-bottom: 0;
 }
-.batch-run-list > button > span:first-child {
+.batch-run-list > a > span:first-child {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.batch-run-list > button:hover {
+.batch-run-list > a:hover {
   background: var(--surface-subtle);
 }
 .batch-run-list .badge {
@@ -2182,7 +2181,7 @@ h1 {
   .batch-body {
     padding: 0 15px 16px;
   }
-  .batch-run-list > button {
+  .batch-run-list > a {
     flex-wrap: wrap;
   }
   .batch-metrics {
@@ -2197,7 +2196,7 @@ h1 {
   .batch-status > .text-button {
     margin-left: 0;
   }
-  .batch-run-list > button > span:first-child {
+  .batch-run-list > a > span:first-child {
     min-width: 100%;
   }
   .native-options {

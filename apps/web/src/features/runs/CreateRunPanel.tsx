@@ -15,20 +15,19 @@ import { workspaceHref } from '../../shared/workspace-navigation'
 import { shown } from '../../shared/display'
 
 type CheckProps = {
-  benchmarks: Benchmark[]
-  selected: string
+  benchmark: Benchmark
   showNotice: (message: string, error?: boolean) => void
   disabled: boolean
 } & (
   | { mode: 'single'; taskId: string; onCreated: (run: Run) => void }
-  | { mode: 'batch'; setSelected: (id: string) => void; onBatchCreated: (batch: Batch) => Promise<void> }
+  | { mode: 'batch'; onBatchCreated: (batch: Batch) => void }
 )
 
 export function CreateRunPanel(props: CheckProps) {
-  const { benchmarks, selected, showNotice, disabled } = props
+  const { benchmark, showNotice, disabled } = props
+  const selected = benchmark.id
   const batch = props.mode === 'batch'
-  const benchmark = benchmarks.find((item) => item.id === selected)
-  const unchecked = !!benchmark?.runtime_inspection && !benchmark.runtime_inspection.checked_at
+  const unchecked = !!benchmark.runtime_inspection && !benchmark.runtime_inspection.checked_at
   const [suite, setSuite] = useState('')
   const [backend, setBackend] = useState('')
   const [policy, setPolicy] = useState('')
@@ -48,9 +47,9 @@ export function CreateRunPanel(props: CheckProps) {
   const [submitting, setSubmitting] = useState<'single' | 'batch' | null>(null)
   const submissionRef = useRef<{ body: string; key: string } | null>(null)
   const batchSubmissionRef = useRef<{ body: string; key: string } | null>(null)
-  const suites = [...new Set(benchmark?.tasks.map((item) => item.suite).filter((item): item is string => !!item))]
-  const suiteTasks = benchmark?.tasks.filter((item) => !suite || item.suite === suite) || []
-  const selectedTask = props.mode === 'single' ? benchmark?.tasks.find((item) => item.id === props.taskId) : undefined
+  const suites = [...new Set(benchmark.tasks.map((item) => item.suite).filter((item): item is string => !!item))]
+  const suiteTasks = benchmark.tasks.filter((item) => !suite || item.suite === suite)
+  const selectedTask = props.mode === 'single' ? benchmark.tasks.find((item) => item.id === props.taskId) : undefined
   const defaultRobot = selectedTask?.default_robot
   const defaultRobotLabel = Array.isArray(defaultRobot)
     ? defaultRobot.length === 2 && defaultRobot.every((value) => value === 'panda_wristcam')
@@ -62,7 +61,7 @@ export function CreateRunPanel(props: CheckProps) {
   const selectedTaskAvailability = selectedTask ? taskAvailability(selectedTask) : undefined
   const blockedSuiteTasks = suiteTasks.filter((item) => taskAvailability(item).available === false)
   const selectedPreset = selectedTask?.protocol_presets?.find((item) => item.id === simplerPreset)
-  const selectedBackend = benchmark?.backends.find((item) => item.id === backend)
+  const selectedBackend = benchmark.backends.find((item) => item.id === backend)
   const capabilities = selectedBackend?.capabilities
   const gpuPhysicsUnavailable = selected === 'maniskill' && capabilities?.gpu_physics_available === false
   const rendererUnavailable = selected === 'maniskill' && capabilities?.render_device_available === false
@@ -90,10 +89,10 @@ export function CreateRunPanel(props: CheckProps) {
   // Overview polling replaces the benchmark object; only a different benchmark resets choices.
   const resetChoices = useEffectEvent(() => {
     setSuite('')
-    setBackend((benchmark?.backends.find((item) => item.available) || benchmark?.backends[0])?.id || '')
-    setPolicy(benchmark?.policies[0]?.id || '')
+    setBackend((benchmark.backends.find((item) => item.available) || benchmark.backends[0])?.id || '')
+    setPolicy(benchmark.policies[0]?.id || '')
   })
-  useEffect(() => resetChoices(), [selected, benchmark?.id])
+  useEffect(() => resetChoices(), [selected])
   useEffect(() => {
     setRobot('')
     setControlMode('')
@@ -211,35 +210,17 @@ export function CreateRunPanel(props: CheckProps) {
       </div>
       <form onSubmit={(event) => void submit(event)}>
         {batch && (
-          <>
-            <label className="field">
-              Benchmark
-              <select
-                value={selected}
-                onChange={(event) => props.setSelected(event.target.value)}
-                required
-                disabled={!benchmarks.length}
-              >
-                {!benchmarks.length && <option value="">暂无目录</option>}
-                {benchmarks.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {shown(item.name)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              套件 / 任务分类
-              <select value={suite} onChange={(event) => setSuite(event.target.value)}>
-                <option value="">全部任务（{benchmark?.tasks.length || 0}）</option>
-                {suites.map((name) => (
-                  <option key={name} value={name}>
-                    {name}（{benchmark?.tasks.filter((item) => item.suite === name).length}）
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
+          <label className="field">
+            套件 / 任务分类
+            <select value={suite} onChange={(event) => setSuite(event.target.value)}>
+              <option value="">全部任务（{benchmark.tasks.length}）</option>
+              {suites.map((name) => (
+                <option key={name} value={name}>
+                  {name}（{benchmark.tasks.filter((item) => item.suite === name).length}）
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {!batch && !selectedTask && <p role="alert">运行时目录中找不到此任务。</p>}
         {(unchecked || (selectedBackend && !selectedBackend.available)) && (
@@ -267,8 +248,8 @@ export function CreateRunPanel(props: CheckProps) {
           <label className="field">
             物理后端
             <select value={backend} onChange={(event) => setBackend(event.target.value)} required>
-              {!benchmark?.backends.length && <option value="">暂无后端</option>}
-              {benchmark?.backends.map((item) => (
+              {!benchmark.backends.length && <option value="">暂无后端</option>}
+              {benchmark.backends.map((item) => (
                 <option key={item.id} value={item.id}>
                   {shown(item.name)}
                   {unchecked ? '（尚未检查）' : item.available ? '' : '（待配置）'}
@@ -391,8 +372,8 @@ export function CreateRunPanel(props: CheckProps) {
         <label className="field">
           诊断策略
           <select value={policy} onChange={(event) => setPolicy(event.target.value)} required>
-            {!benchmark?.policies.length && <option value="">暂无策略</option>}
-            {benchmark?.policies.map((item) => (
+            {!benchmark.policies.length && <option value="">暂无策略</option>}
+            {benchmark.policies.map((item) => (
               <option key={item.id} value={item.id}>
                 {shown(item.name)}
               </option>

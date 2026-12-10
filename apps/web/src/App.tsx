@@ -32,14 +32,14 @@ import {
   isSceneEditorRoute,
   resourceNavigation,
   resourceNavParent,
+  runHistoryFilters,
 } from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
-import type { Batch, LogLine, Overview, Run, SystemInfo } from './shared/api'
+import type { LogLine, Overview, Run, SystemInfo } from './shared/api'
 import { formatTime, isActive } from './features/runs/run-presentation'
 import { Empty } from './shared/EmptyState'
 import { RunHistory } from './features/runs/RunHistory'
 import { DeleteRunDialog } from './features/runs/DeleteRunDialog'
-import { CreateRunPanel } from './features/runs/CreateRunPanel'
 import { BatchPanel } from './features/runs/BatchPanel'
 import { RunTable } from './features/runs/RunTable'
 import { RunDetail } from './features/runs/RunDetail'
@@ -141,7 +141,6 @@ export default function App() {
     refresh,
   } = usePolledResource<Overview>('/overview', { enabled: overviewEnabled, intervalMs: 5000 })
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null)
-  const [selectedBenchmark, setSelectedBenchmark] = useState('')
   const [selectedRun, setSelectedRun] = useState<Run | null>(null)
   const [logs, setLogs] = useState<LogLine[]>([])
   const [logError, setLogError] = useState('')
@@ -152,7 +151,6 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   const [checkingEnvironment, setCheckingEnvironment] = useState(false)
   const [modelsRefreshToken, setModelsRefreshToken] = useState(0)
-  const [batchesRefreshToken, setBatchesRefreshToken] = useState(0)
   const [runError, setRunError] = useState('')
   const benchmarks = overview?.benchmarks || NO_BENCHMARKS
   const runs = overview?.runs || []
@@ -163,16 +161,6 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice(null), 6500)
     return () => window.clearTimeout(timer)
   }, [notice])
-  useEffect(() => {
-    if (benchmarks.length && !benchmarks.some((b) => b.id === selectedBenchmark))
-      setSelectedBenchmark(
-        (
-          benchmarks.find(
-            (b) => b.backends.some((x) => x.available) && b.tasks.some((task) => task.available !== false),
-          ) || benchmarks[0]
-        ).id,
-      )
-  }, [benchmarks, selectedBenchmark])
   const selectedId = section === 'runs' ? route.params.get('run') || undefined : undefined
   useEffect(() => {
     if (!selectedId) {
@@ -230,15 +218,22 @@ export default function App() {
     const nextView = kind === 'official_source' ? 'sources' : kind === 'dataset_import' ? 'import' : 'recipes'
     navigate(next, nextView, { ...dataReturnParams(route), context: JSON.stringify(target) })
   }
+  const historyFilters = section === 'runs' ? runHistoryFilters(route.params) : {}
+  const batchId = section === 'runs' ? route.params.get('batch') || undefined : undefined
+  const parentBatch =
+    batchId ||
+    (route.params.get('return_view') === 'batches' && selectedRun?.id === selectedId
+      ? selectedRun?.batch_id
+      : undefined)
   const selectRun = (run: Run) => {
     setSelectedRun(run)
-    navigate('runs', 'history', { run: run.id, return_view: section === 'runs' ? view : 'history' })
+    const batch = run.check_batch_id || (run.submission_origin === 'batch' ? run.batch_id : undefined)
+    navigate('runs', 'history', { ...historyFilters, run: run.id, batch, tab: batch ? 'logs' : undefined })
   }
-  const closeRun = () => navigate('runs', route.params.get('return_view') === 'batches' ? 'batches' : 'history', {})
+  const closeRun = () => navigate('runs', 'history', { ...historyFilters, batch: parentBatch })
   const manualRefresh = async () => {
     setRunsRefreshToken((value) => value + 1)
     setModelsRefreshToken((value) => value + 1)
-    setBatchesRefreshToken((value) => value + 1)
     setRefreshing(true)
     if (overviewEnabled) await refresh()
     setRefreshing(false)
@@ -264,18 +259,6 @@ export default function App() {
     } finally {
       setCheckingEnvironment(false)
     }
-  }
-  useEffect(() => {
-    const benchmark = route.params.get('benchmark')
-    if (section === 'runs' && view === 'batches' && route.params.get('action') === 'new' && benchmark)
-      setSelectedBenchmark(benchmark)
-  }, [route, section, view])
-  const onBatchCreated = async (batch: Batch) => {
-    setRunsRefreshToken((value) => value + 1)
-    setBatchesRefreshToken((value) => value + 1)
-    navigate('runs', 'batches', { batch: batch.id })
-    await refresh()
-    showNotice(`已提交整套环境检查：${batch.planned_tasks} 个任务`)
   }
   const cancel = async (run: Run) => {
     const path = `/runs/${encodeURIComponent(run.id)}`
@@ -307,7 +290,6 @@ export default function App() {
     setDeleteCandidate(null)
     if (selectedId === run.id) closeRun()
     setRunsRefreshToken((value) => value + 1)
-    setBatchesRefreshToken((value) => value + 1)
     setModelsRefreshToken((value) => value + 1)
     setOverview((current) =>
       current ? { ...current, runs: current.runs.filter((item) => item.id !== run.id) } : current,
@@ -317,7 +299,7 @@ export default function App() {
   }
 
   const viewNames = workspaceSections[section].views as Record<string, string>
-  const title = selectedId && section === 'runs' ? '运行详情' : viewNames[view]
+  const title = selectedId ? '运行详情' : batchId ? '整套检查详情' : viewNames[view]
   const sceneEditor = isSceneEditorRoute(route)
   const secondaryNav = (target: WorkspaceSection) => (
     <nav className="workspace-subnav" aria-label={`${workspaceSections[target].name}二级导航`}>
@@ -400,7 +382,7 @@ export default function App() {
                   aria-current={section === item.section ? 'page' : undefined}
                   onClick={(event) => {
                     event.preventDefault()
-                    navigate(item.section, item.view, item.section === 'system' ? {} : undefined)
+                    navigate(item.section, item.view, item.section === 'capture' ? undefined : {})
                   }}
                 >
                   <item.icon size={16} />
@@ -643,7 +625,7 @@ export default function App() {
                   (selectedId ? (
                     <>
                       <button className="button secondary workspace-back" onClick={closeRun}>
-                        返回{route.params.get('return_view') === 'batches' ? '检查批次' : '运行历史'}
+                        返回{parentBatch ? '整套检查' : '运行记录'}
                       </button>
                       {runError && (
                         <div className="alert error" role="alert">
@@ -668,30 +650,23 @@ export default function App() {
                         !runError && <p role="status">正在读取运行详情…</p>
                       )}
                     </>
-                  ) : view === 'batches' && route.params.get('action') === 'new' ? (
+                  ) : batchId ? (
                     <>
-                      <a className="button secondary workspace-back" href={workspaceHref('runs', 'batches')}>
-                        返回检查批次
+                      <a
+                        className="button secondary workspace-back"
+                        href={workspaceHref('runs', 'history', historyFilters)}
+                      >
+                        返回运行记录
                       </a>
-                      <CreateRunPanel
-                        mode="batch"
+                      <BatchPanel
+                        key={batchId}
+                        batchId={batchId}
+                        filters={historyFilters}
                         benchmarks={benchmarks}
-                        selected={selectedBenchmark}
-                        setSelected={setSelectedBenchmark}
-                        onBatchCreated={onBatchCreated}
+                        refreshToken={runsRefreshToken}
                         showNotice={showNotice}
-                        disabled={!!connectionError}
                       />
                     </>
-                  ) : view === 'batches' ? (
-                    <BatchPanel
-                      key={route.params.get('batch') || 'batches'}
-                      initialBatch={route.params.get('batch') || ''}
-                      benchmarks={benchmarks}
-                      refreshToken={batchesRefreshToken}
-                      onSelect={selectRun}
-                      showNotice={showNotice}
-                    />
                   ) : (
                     <RunHistory
                       benchmarks={benchmarks}

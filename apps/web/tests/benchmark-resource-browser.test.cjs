@@ -61,12 +61,12 @@ test('manual inventory refresh is sent once and does not force scans on later na
 test('polling diagnostic options keeps the bound native task and the edited step limit', async () => {
   const benchmark = {id: 'libero', name: 'LIBERO', tasks: [{id:'first',name:'First'}, {id:'target',name:'Target', max_episode_steps:150}],
     backends:[{id:'mujoco',name:'MuJoCo',available:true}], policies:[{id:'zero',name:'Zero'}]}
-  const h = harness('CreateRunPanel.tsx', {benchmarks:[benchmark], mode:'single', selected:'libero', taskId:'target',
+  const h = harness('CreateRunPanel.tsx', {benchmark, mode:'single', taskId:'target',
     onCreated(){}, showNotice(){}, disabled:false}, undefined, 'CreateRunPanel')
   const steps = () => nodes(h.tree).find(n => n?.type === 'input' && n.props.max === 20000)
   assert.equal(steps().props.value,150)
   steps().props.onChange({target:{value:'26'}}); await h.flush()
-  h.update({benchmarks:[{...benchmark,tasks:benchmark.tasks.map(t => ({...t}))}]})
+  h.update({benchmark:{...benchmark,tasks:benchmark.tasks.map(t => ({...t}))}})
   assert.equal(steps().props.value,26)
   nodes(h.tree).find(n => n?.type === 'form').props.onSubmit({preventDefault(){}})
   assert.equal(JSON.parse(h.requests[0].init.body).task_id,'target')
@@ -87,5 +87,23 @@ test('a diagnostic bookmark resolves the exact native task and replaces the URL 
   assert.equal(h.hash, '#/resources/benchmarks?benchmark=libero&kind=task&id=catalog-id&action=diagnose')
   assert.equal(find(h, '/benchmark-resources/libero/task/catalog-id').length,1)
   assert.equal(h.requests.some(r => r.init.method === 'POST'),false)
+  h.unmount()
+})
+
+test('suite checks start at the selected task directory and old create bookmarks use the same form', async () => {
+  const h = harness('BenchmarkResourceBrowser.tsx', {routeHash:'#/resources/benchmarks?benchmark=robotwin'})
+  const list = h.requests.find(r => r.url.startsWith('/benchmark-resources/robotwin?'))
+  list.resolve({...listing('rt'), suite_check_supported:true}); await h.flush()
+  const action = nodes(h.tree).find(n => n?.type === 'a' && text(n).trim() === '整套检查')
+  assert.equal(action.props.href, '#/resources/benchmarks?benchmark=robotwin&kind=task&action=check-suite')
+  h.route('#/runs/batches?action=new&benchmark=robotwin')
+  assert.equal(h.hash, action.props.href)
+  assert.ok(nodes(h.tree).some(n => n?.type?.name === 'BenchmarkCheckForm' && n.props.benchmark === 'robotwin'))
+  h.route('#/system/checks?benchmark=libero')
+  assert.equal(h.hash, '#/resources/benchmarks?benchmark=libero&kind=task&action=check-suite')
+  h.requests.find(r => r.url.startsWith('/benchmark-resources/libero?')).resolve({...listing('lib'),suite_check_supported:false})
+  await h.flush()
+  assert.match(text(h.tree), /未开放整套环境检查/)
+  assert.ok(!nodes(h.tree).some(n => n?.type?.name === 'BenchmarkCheckForm'))
   h.unmount()
 })

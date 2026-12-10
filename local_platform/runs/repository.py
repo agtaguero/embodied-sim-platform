@@ -31,6 +31,10 @@ class Store:
                 id TEXT PRIMARY KEY, status TEXT NOT NULL,
                 created_at TEXT NOT NULL, payload TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS benchmark_batches (
+                id TEXT PRIMARY KEY, created_at TEXT NOT NULL, payload TEXT NOT NULL,
+                idempotency_key TEXT UNIQUE, request_sha256 TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS logs (
                 cursor INTEGER PRIMARY KEY AUTOINCREMENT,
                 run_id TEXT NOT NULL REFERENCES runs(id),
@@ -44,7 +48,20 @@ class Store:
         """)
         self.db.commit()
 
-    def _public_runs(self, records):
+    @contextmanager
+    def read_transaction(self):
+        """Keep counts, members and the selected page on the same database snapshot."""
+        with self.lock:
+            own = not self.db.in_transaction
+            if own:
+                self.db.execute("BEGIN")
+            try:
+                yield
+            finally:
+                if own:
+                    self.db.rollback()
+
+    def public_runs(self, records):
         runs = [{k: v for k, v in row.items() if not k.startswith("_")} for row in records]
         for namespace, checkpoint in SERIAL_CHECKPOINTS.items():
             execution_key = f"{namespace}_execution_id"
@@ -67,7 +84,7 @@ class Store:
         return runs
 
     def public(self, run: dict) -> dict:
-        return self._public_runs([run])[0]
+        return self.public_runs([run])[0]
 
     def get(self, run_id: str, private=False) -> dict:
         with self.lock:
@@ -80,7 +97,7 @@ class Store:
     def list(self, limit=200) -> list[dict]:
         with self.lock:
             rows = self.db.execute("SELECT payload FROM runs ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
-        return self._public_runs(json.loads(row[0]) for row in rows)
+        return self.public_runs(json.loads(row[0]) for row in rows)
 
     def benchmark_previews(self, benchmark, task_id, origin):
         with self.lock:
@@ -89,7 +106,7 @@ class Store:
                 "AND json_extract(payload, '$.benchmark_id')=? AND json_extract(payload, '$.task_id')=? "
                 "ORDER BY created_at DESC, id DESC LIMIT 8", (origin, benchmark, task_id),
             ).fetchall()
-        return self._public_runs(json.loads(row[0]) for row in rows)
+        return self.public_runs(json.loads(row[0]) for row in rows)
 
     def page(self, page: int, page_size: int, status: str, query: str) -> dict:
         clauses, values = [], []
@@ -107,7 +124,7 @@ class Store:
             page = min(page, total_pages)
             rows = self.db.execute("SELECT payload FROM runs" + where + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
                                    [*values, page_size, (page - 1) * page_size]).fetchall()
-        return {"items": self._public_runs(json.loads(row[0]) for row in rows), "total": total,
+        return {"items": self.public_runs(json.loads(row[0]) for row in rows), "total": total,
                 "page": page, "page_size": page_size, "total_pages": total_pages}
 
     def delete(self, run_id: str):

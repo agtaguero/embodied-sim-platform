@@ -737,19 +737,19 @@ test('ordinary overview polling stays display-only; explicit environment check r
 
 test('unchecked task and backend choices explain the check requirement without relaxing launch gates', () => {
   const benchmark = {id: 'libero', name: 'LIBERO', tasks: [{id: 'task', name: 'Task', available: false}], backends: [{id: 'mujoco', name: 'MuJoCo', available: false}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
-  const h = harness('CreateRunPanel.tsx', {mode:'batch', benchmarks: [benchmark], selected: 'libero', setSelected() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
+  const h = harness('CreateRunPanel.tsx', {mode:'batch', benchmark, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
   const launches = () => nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit')
   assert.equal(launches().length, 1)
   assert.ok(launches()[0].props.disabled)
   assert.match(text(h.tree), /运行时尚未探测/)
   assert.match(text(h.tree), /所选范围尚未检查/)
-  h.update({benchmarks: [{...benchmark, runtime_inspection: {state: 'error', checked_at: null}}]})
+  h.update({benchmark: {...benchmark, runtime_inspection: {state: 'error', checked_at: null}}})
   assert.ok(launches()[0].props.disabled)
   const runtime_inspection = {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}
-  h.update({benchmarks: [{...benchmark, runtime_inspection}]})
+  h.update({benchmark: {...benchmark, runtime_inspection}})
   assert.match(text(h.tree), /1 个任务未就绪/)
   assert.ok(launches()[0].props.disabled)
-  h.update({benchmarks: [{...benchmark, runtime_inspection, tasks: [{id: 'task', name: 'Task', available: true}], backends: [{id: 'mujoco', name: 'MuJoCo', available: true}]}]})
+  h.update({benchmark: {...benchmark, runtime_inspection, tasks: [{id: 'task', name: 'Task', available: true}], backends: [{id: 'mujoco', name: 'MuJoCo', available: true}]}})
   assert.ok(!launches()[0].props.disabled)
   assert.equal(h.requests.length, 0)
   h.unmount()
@@ -757,13 +757,13 @@ test('unchecked task and backend choices explain the check requirement without r
 
 test('unchecked ManiSkill capabilities remain blocked without claiming detected GPU failures', async () => {
   const benchmark = {id: 'maniskill', name: 'ManiSkill', tasks: [{id: 'task', name: 'Task', available: false, default_observation_mode: 'rgb'}], backends: [{id: 'sapien', name: 'SAPIEN', available: false, capabilities: {cuda_available: false, render_device_available: false, gpu_physics_available: false}}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
-  const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'maniskill', mode:'single', taskId:'task', onCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
+  const h = harness('App.tsx', {benchmark, mode:'single', taskId:'task', onCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
   assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA\s*（尚未检查）/)
   assert.doesNotMatch(text(h.tree).replace(/\s+/g, ' '), /未就绪|渲染设备不可用|此视觉观测需要/)
   const cuda = nodes(h.tree).find(node => node?.type === 'option' && node.props.value === 'physx_cuda')
   assert.equal(cuda.props.disabled, true)
   assert.ok(nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit').every(button => button.props.disabled))
-  h.update({benchmarks: [{...benchmark, runtime_inspection: {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}}]})
+  h.update({benchmark: {...benchmark, runtime_inspection: {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}}})
   assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA\s*（未就绪）/)
   // The empty backend choice defaults to PhysX CUDA, so its detected failure is reported first.
   assert.match(text(h.tree).replace(/\s+/g, ' '), /CUDA 物理依赖尚未就绪/)
@@ -779,9 +779,9 @@ test('unchecked ManiSkill capabilities remain blocked without claiming detected 
 test('diagnostic submissions bind the requested native task or the batch route, including keyboard submit', async () => {
   const benchmark = {id:'libero', name:'LIBERO', tasks:[{id:'one',name:'First'},{id:'two',name:'Second'}],
     backends:[{id:'mujoco',name:'MuJoCo',available:true}], policies:[{id:'zero',name:'Zero'}]}
-  const common = {selected:'libero', benchmarks:[benchmark], showNotice(){}, disabled:false}
+  const common = {benchmark, showNotice(){}, disabled:false}
   for (const mode of ['single','batch']) {
-    const h = harness('CreateRunPanel.tsx', {...common, mode, taskId:'two', setSelected(){}, onCreated(){}, onBatchCreated(){}}, undefined, 'CreateRunPanel')
+    const h = harness('CreateRunPanel.tsx', {...common, mode, taskId:'two', onCreated(){}, onBatchCreated(){}}, undefined, 'CreateRunPanel')
     const launch = () => nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit')
     assert.equal(launch().length, 1)
     assert.equal(launch()[0].props.disabled, false)
@@ -800,6 +800,33 @@ test('diagnostic submissions bind the requested native task or the batch route, 
     assert.ok(req.init.headers['Idempotency-Key'])
     req.resolve({id:'created'}); await h.flush(); h.unmount()
   }
+})
+
+test('a saved check opens its own detail, lists failures first and links each task to its logs', async () => {
+  const h = harness('BatchPanel.tsx', {batchId:'exact', benchmarks:[{id:'libero',name:'LIBERO'}], refreshToken:0,showNotice(){}}, undefined, 'BatchPanel')
+  assert.deepEqual(h.requests.map(r => r.url), ['/batches/exact'])
+  const check = {id:'exact', benchmark_id:'libero', suite:'suite', status:'running', planned_tasks:2,
+    completed_tasks:0, failed_tasks:1, cancelled_tasks:0, coverage:0, run_ids:['a','b'],
+    runs:[{id:'a',task_id:'first',status:'running'},{id:'b',task_id:'broken',status:'failed'}]}
+  h.requests[0].resolve(check); await h.flush()
+  const links = nodes(h.tree).filter(n => n?.type === 'a')
+  assert.deepEqual(links.map(n => n.props.href), [
+    '#/runs/history?batch=exact&run=b&tab=logs', '#/runs/history?batch=exact&run=a&tab=logs'])
+  nodes(h.tree).find(n => n?.type === 'button' && text(n).includes('停止整套检查')).props.onClick()
+  assert.equal(h.requests[1].url,'/batches/exact/cancel')
+  assert.equal(h.requests[1].init.method,'POST')
+  h.requests[1].resolve({...check,status:'cancelled'}); await h.flush()
+  h.requests.at(-1).resolve({...check,status:'cancelled'}); await h.flush()
+  assert.ok(!nodes(h.tree).some(n => n?.type === 'button' && text(n).includes('停止整套检查')))
+  h.unmount()
+})
+
+test('old batch bookmarks enter the unified history with the exact saved check', () => {
+  const h = harness('App.tsx', {routeHash:'#/runs/batches?batch=keep-me'})
+  assert.equal(h.hash,'#/runs/history?batch=keep-me')
+  h.route('#/runs/batches')
+  assert.equal(h.hash,'#/runs/history')
+  h.unmount()
 })
 
 test('RoboCasa history follows live progress, drains terminal events, and releases outstanding reads on navigation', async () => {

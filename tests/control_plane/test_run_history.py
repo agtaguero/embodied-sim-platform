@@ -69,6 +69,48 @@ def test_pagination_searches_entire_history_and_overview_is_bounded(client):
     assert len(overview["runs"]) == 5 and overview["summary"]["total_runs"] == 205
 
 
+def test_grouped_history_paginates_checks_and_finds_individual_members(client):
+    children = [saved_run(client, task_id=f"member-{n}") for n in range(12)]
+    failed = saved_run(client, status="failed", task_id="Needle%_")
+    active = saved_run(client, status="running", task_id="active")
+    attach_batch(client, [*children, failed, active])
+    # Formal evaluation batches and older standalone runs remain individual records.
+    separate = saved_run(client, task_id="separate", batch_id="formal-evaluation")
+    def history(**params):
+        response = client.get("/api/runs", params={"group_batches": "true", **params})
+        assert response.status_code == 200, response.text
+        return response.json()
+    first = history(page_size=1)
+    last = history(page=99, page_size=1)
+    assert (first["total"], last["page"], last["total_pages"]) == (2, 2, 2)
+    entries = first["items"] + last["items"]
+    batch = next(item for item in entries if item.get("record_kind") == "batch")
+    assert {item["id"] for item in entries} == {"batch", separate["id"]}
+    assert (batch["status"], batch["planned_tasks"], batch["finished_tasks"], batch["failed_tasks"]) == ("running", 14, 13, 1)
+    assert not {"payload", "runs", "run_ids"} & batch.keys()
+    assert history(query="BATCH")["items"] == [batch]
+    assert history(status="running")["items"] == [batch]
+    matches = history(query="needLE%_", status="failed")["items"]
+    assert [(run["id"], run["check_batch_id"]) for run in matches] == [(failed["id"], "batch")]
+    assert history(query=children[0]["id"])["items"][0]["check_batch_id"] == "batch"
+    assert history(query="Needle%_", status="succeeded")["total"] == 0
+    assert client.get("/api/runs").json()["total"] == 15
+    detail = client.get("/api/batches/batch").json()
+    for key in ("status", "finished_tasks", "planned_tasks", "failed_tasks"):
+        assert batch[key] == detail[key]
+
+
+def test_grouped_history_retains_a_check_after_its_last_member_is_deleted(client):
+    run = saved_run(client)
+    attach_batch(client, [run])
+    assert client.delete("/api/runs/" + run["id"]).status_code == 200
+    page = client.get("/api/runs?group_batches=true&status=failed").json()
+    assert page["total"] == 1
+    item, = page["items"]
+    assert (item["id"], item["finished_tasks"], item["deleted_tasks"], item["failed_tasks"]) == ("batch", 1, 1, 0)
+    assert client.get("/api/batches/batch").json()["run_ids"] == []
+
+
 def test_pagination_order_is_stable_for_equal_timestamps_and_query_is_literal(client):
     runs = [saved_run(client, task_id="Task%_", status="failed") for _ in range(3)]
     store = client.app.state.manager.store
