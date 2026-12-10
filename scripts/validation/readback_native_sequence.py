@@ -1,11 +1,10 @@
 """Read back a completed LIBERO or RoboCasa sequence and all its recordings."""
-import argparse
 from datetime import datetime, timezone
-import json
 from pathlib import Path
 
 from local_platform.robodojo.contracts import read_json, verify_seal
-from scripts.validation.readback_robodojo_invocation import decode_video, file_hash, readback_resources
+from scripts.validation.readback_robodojo_invocation import decode_video, file_hash, run_readback_cli
+from scripts.validation.readback_robodojo_invocation import readback_resources as readback_resources
 
 
 def recollect(directory, benchmark):
@@ -74,24 +73,7 @@ def audit(result_path, *, execution_id, expected_cases, ffmpeg):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--result", type=Path, required=True)
-    parser.add_argument("--execution-id", required=True)
-    parser.add_argument("--expected-cases", type=int, required=True)
-    parser.add_argument("--ffmpeg", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--cpu-threads",type=int,help="Optional per-audit CPU budget; default follows the pool")
-    args = parser.parse_args(argv)
-    if args.output.exists():
-        raise FileExistsError(args.output)
-    with readback_resources(args.output.with_suffix('.resources'),cpu_threads=args.cpu_threads) as lease:
-        report = audit(args.result, execution_id=args.execution_id,
-                       expected_cases=args.expected_cases, ffmpeg=args.ffmpeg)
-        lease.assert_current()
-        with args.output.open("x") as stream:
-            json.dump(report, stream, indent=2)
-            stream.write("\n")
-    print(json.dumps({k: v for k, v in report.items() if k != "videos"}))
+    run_readback_cli(audit, __doc__, argv)
 
 
 if __name__ == "__main__":

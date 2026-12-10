@@ -132,8 +132,8 @@ def audit(result_path, *, execution_id, expected_cases, ffmpeg):
     return report
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_readback_cli(audit, description, argv):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--execution-id", required=True)
     parser.add_argument("--expected-cases", type=int, required=True)
@@ -151,6 +151,10 @@ def main(argv=None):
             json.dump(report, stream, indent=2)
             stream.write("\n")
     print(json.dumps({k: v for k, v in report.items() if k != "videos"}))
+
+
+def main(argv=None):
+    run_readback_cli(audit, __doc__, argv)
 
 
 if __name__ == "__main__":

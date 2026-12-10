@@ -38,7 +38,3 @@ def retired_provider_identity(provider):
     assert current != before_layout
     assert current != historical
     return historical
-
-
-def assert_retired_provider_identity(provider, expected):
-    assert retired_provider_identity(provider) == expected

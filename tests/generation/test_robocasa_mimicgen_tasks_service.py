@@ -171,131 +171,44 @@ def test_task_binding_catalog_requires_current_evidence_independently(
     assert not items()[selected]['available']
 
 
-def test_g1_frozen_provider_identity_is_retired_after_layout_migration():
-    # G1's historical gate used this closure before the declared asset binding migration.
-    assert retired_provider_identity('robocasa_mimicgen')=='4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554'
-
-
-def test_g21_frozen_provider_identity_is_retired_after_layout_migration():
-    assert retired_provider_identity('robocasa_mimicgen_drawers')=='14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa'
-
-
-@pytest.mark.parametrize('provider,expected', [
-    ('robocasa_mimicgen_close_fridge_drawer', 'e8fd97e1e233acaa08704e4c7bab9ad9db5320906b20a4429be971821a2bd846'),
-    ('robocasa_mimicgen_open_fridge_drawer', 'ce3324f80d795f02deeecb1ded269a62f849f76e2157e79bad8d88d249821801'),
-    ('robocasa_mimicgen_slide_dishwasher_rack', 'a514325b1464609408ea52ca4957c3a85974587292e6c0af86c83d4b71f791f7'),
-])
-def test_g22_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
 def test_unknown_official_augmentation_cannot_inherit_task_route():
     recipe={'provider':'robocasa_mimicgen_unregistered', 'method':'DEMO_AUGMENT', 'source_kind':'official'}
     assert service_module._official_mimicgen_lineage(recipe) is None
 
 
 @pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen', '4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554'),
+    ('robocasa_mimicgen_drawers', '14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa'),
+    ('robocasa_mimicgen_close_fridge_drawer', 'e8fd97e1e233acaa08704e4c7bab9ad9db5320906b20a4429be971821a2bd846'),
+    ('robocasa_mimicgen_open_fridge_drawer', 'ce3324f80d795f02deeecb1ded269a62f849f76e2157e79bad8d88d249821801'),
+    ('robocasa_mimicgen_slide_dishwasher_rack', 'a514325b1464609408ea52ca4957c3a85974587292e6c0af86c83d4b71f791f7'),
     ('robocasa_mimicgen_slide_oven_rack', 'c632c29f24607ab81fec6958e2a7159f9c0d9d123167f5af87b6b51ab89da634'),
     ('robocasa_mimicgen_slide_toaster_oven_rack', 'f3b396ec3c6bd37223a67f8997b13b49a570730f0b9b389ca80af10f04d5a618'),
-])
-def test_g23_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_open_oven', 'b26d378edbcbf7722aadd96db48bb986219ce618eac3f666c5ebb5530caa20a0'),
     ('robocasa_mimicgen_close_oven', 'd63a8b6b63a73f19c277bc5417b4802bc5efb6c70ad9438ec7f5495ea2ccea7d'),
-])
-def test_g24_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_open_toaster_oven_door', 'a6f603de6f3ad67d0da352f3a95242bb01343c46cbb634ea35588b582e8d761f'),
     ('robocasa_mimicgen_close_toaster_oven_door', '44c34a516a34b16542a9aec7dcf723cb09f2d929147675accf4e8f5a8e297832'),
-])
-def test_g25_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_open_dishwasher', '4943d4b5926223a449477ac992e82b4d79627e3a007b18452d04e4b9109ac444'),
     ('robocasa_mimicgen_close_dishwasher', 'fd14471d48c0717e5b9486ed92e24f52e0c1dbcf8ea467bedcfccdc123a15352'),
-])
-def test_g26_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_open_microwave', '9fe188bedb3249cf9a48f2abc7daa434f86879a570bb1456bf3d4c6e0db0a18b'),
     ('robocasa_mimicgen_close_microwave', '22b224eff236b1e79d5e043ff61d2f984781e2d3a108b58ad48d914413fd4f04'),
-])
-def test_g27_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_open_stand_mixer_head', 'df09b6b71e3138dd0618bdfb0c02e2974b2143dc15fdf6bb1521ca54d0cc4bca'),
     ('robocasa_mimicgen_close_stand_mixer_head', '508c06bbf01b80206ac3483a2b8e04ca95e9fad2d737e78870f4fc15805f10ff'),
-])
-def test_g28_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_open_electric_kettle_lid', '1d37bc98a4788ac91d66c8e5d4a72ef16adf7f5e2872c69ee0b6661180f25491'),
     ('robocasa_mimicgen_close_electric_kettle_lid', '2696f526a350727657c42d99ce5eb90e7e400991dacdc0f05f4cc411865c8cef'),
-])
-def test_g29_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-def test_g210_frozen_provider_identity_is_retired_after_layout_migration():
-    assert retired_provider_identity('robocasa_mimicgen_turn_on_electric_kettle') == (
-        '9131ebdd6ce40ad41a21e7b8f26224fda4dde5efa9c94d5f70afeff5a33b9cdb')
-
-
-@pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen_turn_on_electric_kettle', '9131ebdd6ce40ad41a21e7b8f26224fda4dde5efa9c94d5f70afeff5a33b9cdb'),
     ('robocasa_mimicgen_turn_on_sink_faucet', 'd2675d0933ae509a34f03ff89b34ec64cdddb418bf82535739eac22abad8b5d8'),
     ('robocasa_mimicgen_turn_off_sink_faucet', '62e3e69e92d3f420bc688398e0a650607f3129621dd9727ee397f4a56fefcfd7'),
-])
-def test_g211_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_turn_on_microwave', '7ae65152416f37f4778cb25c625cd0140885151b91fd2da99593ec4a2754bf93'),
     ('robocasa_mimicgen_turn_off_microwave', 'c43bbfafc7f318c950c8f8eb507fcec3b76c44a3d02bdd5bd1e1ca866b99b0ce'),
-])
-def test_g212_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_turn_on_stove', '345661da41beba38d8613322cc9a4efbe2f9c275da93ad3cec6112a6031231a6'),
     ('robocasa_mimicgen_turn_off_stove', '7a8b4f34bbee5255937a80f06543203594c42a275635a5af39e6c5bf82f68501'),
-])
-def test_g213_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-@pytest.mark.parametrize('provider,expected', [
     ('robocasa_mimicgen_open_blender_lid', '798d7c848654f3f5db16142effb0eb37913d7634387d2fbfd656b3136491feaf'),
     ('robocasa_mimicgen_close_blender_lid', '200c34020514bf57532a138b0c6d1b7c51edde52cefc2c61f0958af95fbef3e7'),
-])
-def test_g214_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
-    assert retired_provider_identity(provider) == expected
-
-
-def test_g215_frozen_provider_identity_is_retired_after_layout_migration():
-    assert retired_provider_identity('robocasa_mimicgen_turn_on_blender') == (
-        '3e94ad74bbdf499f7401e02e5e2c8be595abe9d35d7e0a0ba026165a630aa9c4')
-
-
-@pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen_turn_on_blender', '3e94ad74bbdf499f7401e02e5e2c8be595abe9d35d7e0a0ba026165a630aa9c4'),
     ('robocasa_mimicgen_coffee_serve_mug', '3a7b5f6fcc6d13c3989dfca832e9f2f6bf4a54a73675225898cd87ae72519990'),
     ('robocasa_mimicgen_coffee_setup_mug', '6c6f1b5ca0e6777a4a41d9c0fdff9d330caf015b77c81ab2662113ba4f1d9410'),
     ('robocasa_mimicgen_start_coffee_machine', '831a9408db56c474fb8e0c96cc8d051abd586eeffd85b328abae0bf2619c1cf0'),
 ])
-def test_g216_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
+def test_frozen_provider_identity_is_retired_after_layout_migration(provider, expected):
     assert retired_provider_identity(provider) == expected
