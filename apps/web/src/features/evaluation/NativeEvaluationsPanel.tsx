@@ -151,6 +151,8 @@ type Options = {
       id: string | null
       name: string
       status: string
+      weights_sha256?: string | null
+      other_ready_ids?: string[]
       validation_stage?: string
       error?: string | null
       algorithm?: string
@@ -836,7 +838,9 @@ export default function NativeEvaluationsPanel({
     ...(benchmark === 'robodojo' ? { asset_component: asset } : {}),
     ...(qualifiedModel || visualPlan || benchmark === 'robodojo' ? { model_id: modelId } : {}),
   })
-  const selectedModel = options.data?.models?.items.find((row) => row.id === modelId)
+  const models = options.data?.models?.items
+  const selectedModel = models?.find((row) => row.id === modelId || row.other_ready_ids?.includes(modelId))
+  const optionId = (row: NonNullable<typeof selectedModel>) => (row === selectedModel ? modelId : row.id)
   const modelReady =
     benchmark === 'robodojo'
       ? !!selectedModel
@@ -845,7 +849,6 @@ export default function NativeEvaluationsPanel({
         : benchmark === 'maniskill' || benchmark === 'simpler'
           ? !!protocolId
           : !qualifiedModel || selectedModel?.status === 'READY'
-  const models = options.data?.models?.items
   const versions = models?.filter((row) => row.id && row.status === 'READY' && row.warmup_idle_seconds) ?? []
   const family = (row: NonNullable<typeof selectedModel>) => row.algorithm || (serialModel ? benchmark : row.name)
   const warmModels = versions.filter(
@@ -1059,13 +1062,13 @@ export default function NativeEvaluationsPanel({
                 <label>
                   评测算法
                   <select
-                    value={warmModels.some((row) => row.id === modelId) ? modelId : ''}
+                    value={warmModels.some((row) => optionId(row) === modelId) ? modelId : ''}
                     disabled={!!busy}
                     onChange={(e) => chooseModel(e.target.value)}
                   >
                     <option value="">{selectedModel ? '已选择其他模型版本' : '请选择算法'}</option>
                     {warmModels.map((row) => (
-                      <option key={row.id!} value={row.id!}>
+                      <option key={row.id!} value={optionId(row)!}>
                         {algorithmName(row)}
                       </option>
                     ))}
@@ -1149,19 +1152,32 @@ export default function NativeEvaluationsPanel({
                     {benchmark === 'libero' ? '模型版本' : '已验证模型'}
                     <select disabled={!!busy} value={modelId} onChange={(e) => chooseModel(e.target.value)}>
                       <option value="">{benchmark === 'libero' ? '选择已有前向记录' : '选择当前前向资格'}</option>
-                      {options.data?.models?.items.map((row) => (
-                        <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
+                      {benchmark === 'libero' && modelId && models && !selectedModel && (
+                        <option value={modelId} disabled>
+                          当前登记不可用 / {modelId.slice(0, 8)}
+                        </option>
+                      )}
+                      {models?.map((row) => (
+                        <option
+                          key={row.id || 'uninstalled'}
+                          value={optionId(row) || ''}
+                          disabled={row.status !== 'READY'}
+                        >
                           {shown(row.name)}
-                          {row.id ? ` / ${row.id.slice(0, 8)}` : ''} /{' '}
-                          {row.warmup_idle_seconds
-                            ? '支持选方案预热'
-                            : row.status === 'READY'
-                              ? benchmark === 'libero'
-                                ? '待当前身份核验'
-                                : '前向通过'
-                              : row.status === 'VALIDATING'
-                                ? '验证中'
+                          {row.weights_sha256
+                            ? ` / 权重 ${row.weights_sha256.slice(0, 8)}`
+                            : row.id
+                              ? ` / ${row.id.slice(0, 8)}`
+                              : ''}{' '}
+                          /{' '}
+                          {row.status === 'READY'
+                            ? '前向验证通过'
+                            : row.status === 'VALIDATING'
+                              ? '验证中'
+                              : row.status === 'FAILED'
+                                ? '前向验证失败'
                                 : '需要验证'}
+                          {row.warmup_idle_seconds ? ' / 支持选方案预热' : ''}
                         </option>
                       ))}
                     </select>

@@ -270,7 +270,9 @@ class ExecutionFacade(ExecutionRecordsFacade):
             raise HTTPException(409, "缺少预检选择凭据")
         return checks.release_selection(identifier, self.service, key)
 
-    def model_options(self):
+    def model_options(self, *, model_catalog=None):
+        if model_catalog is not None:
+            return {"items": model_catalog(self.service)}
         cluster = self.lifecycle.manager.cluster_execution
         if not self.service.image_policy_catalog or cluster is None:
             return {"items": self.service.option_models()}
@@ -281,9 +283,11 @@ class ExecutionFacade(ExecutionRecordsFacade):
                 raise
             return {"items": [], "error": error.detail}
 
-    def options(self, *, offset=0, limit=50, defer_models=False):
+    def options(self, *, offset=0, limit=50, defer_models=False, model_catalog=None):
         raw = self.service
-        if not raw.image_policy_catalog or (not defer_models and self.lifecycle.manager.cluster_execution is None):
+        separate_catalog = model_catalog is not None or (
+            raw.image_policy_catalog and (defer_models or self.lifecycle.manager.cluster_execution is not None))
+        if not separate_catalog:
             return raw.options(offset=offset, limit=limit)
         page = raw.plans.list(offset=offset, limit=limit, archived=False, protocol_ids=raw.protocol_ids)
         plans = [{"id": row["id"], "name": row["name"], "protocol_id": row["plan"]["protocol"]["id"],
@@ -291,7 +295,7 @@ class ExecutionFacade(ExecutionRecordsFacade):
         return {"plans": {**page, "items": plans}, "protocol_ids": sorted(raw.protocol_ids),
                 "execution_profile": raw.profile, "retry_rule": raw.retry_rule, **raw.disclosure,
                 "capacity": raw.manager.compute_lock.snapshot(),
-                "models": {"items": [], "deferred": True} if defer_models else self.model_options()}
+                "models": {"items": [], "deferred": True} if defer_models else self.model_options(model_catalog=model_catalog)}
 
     def preview(self, payload, **options):
         with self.lifecycle.lock:

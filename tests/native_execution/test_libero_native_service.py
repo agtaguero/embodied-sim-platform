@@ -80,6 +80,35 @@ def create(fixture):
     return response.json()
 
 
+def test_picker_groups_current_checkpoint_versions_and_retains_only_qualified_aliases(fixture, monkeypatch):
+    from local_platform.models import control
+    manager, _, _, _, client = fixture
+    base = {'algorithm': 'pi05-libero', 'model_kind': 'vision_language_action', 'name': 'Official Pi05',
+            'status': 'READY', 'weights_sha256': 'a' * 64, 'source': {'repository': 'upstream', 'revision': 'v1'}}
+    for identifier, changes in [
+        ('older', {}), ('current', {}), ('stale', {}), ('pending', {'status': 'VALIDATING'}),
+        ('new-weights', {'weights_sha256': 'b' * 64}), ('new-release', {'source': {**base['source'], 'revision': 'v2'}}),
+        ('archive', {'cluster_profile_id': 'archive'}), ('unknown', {'weights_sha256': None}),
+        ('unknown-2', {'weights_sha256': None}), ('different-benchmark', {'benchmark_id': 'robotwin'}),
+    ]:
+        manager.models._save('models', {**base, **changes, 'id': identifier})
+
+    def binding(directory, model, **kwargs):
+        assert model['id'] != 'different-benchmark'
+        if model['id'] == 'stale':
+            raise HTTPException(409, 'runtime changed')
+
+    monkeypatch.setattr(control, '_checkpoint_binding', binding)
+    options = client.get('/api/libero-executions/options').json()['models']['items']
+    assert client.get('/api/libero-executions/model-options').json()['items'] == options
+    versions = {item['id']: item for item in options if item['algorithm'] == 'pi05-libero'}
+    assert set(versions) == {'current', 'new-weights', 'new-release', 'archive', 'unknown', 'unknown-2'}
+    assert versions['current']['other_ready_ids'] == ['older']
+    assert versions['current']['status'] == 'READY'
+    assert versions['current']['weights_sha256'] == base['weights_sha256']
+    assert manager.models.model('stale')['id'] == 'stale'
+
+
 def test_native_api_queues_one_whole_sequence_with_selected_model_and_case_videos(fixture, monkeypatch):
     manager, service, _, _, client = fixture
     fake_execution(fixture, monkeypatch)

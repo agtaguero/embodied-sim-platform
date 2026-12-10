@@ -8,18 +8,19 @@ from fastapi.encoders import jsonable_encoder
 from local_platform.protocol_plans.api import BoundedRoute
 
 
-def mount_native_execution_api(app, service, *, namespace, create_schema, budget_schema):
+def mount_native_execution_api(app, service, *, namespace, create_schema, budget_schema, model_catalog=None):
     router = APIRouter(prefix=f"/api/{namespace}-executions", tags=[f"{namespace}-execution"], route_class=BoundedRoute)
+    catalog_args = {"model_catalog": model_catalog} if model_catalog is not None else {}
 
     @router.get("/options")
     def options(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), defer_models: bool = False):
-        return service.options(offset=offset, limit=limit, defer_models=defer_models)
+        return service.options(offset=offset, limit=limit, defer_models=defer_models, **catalog_args)
 
     @router.get("/model-options")
     def model_options(warmup_model: str | None = None):
         if warmup_model is not None:
             return service.warmup_capability(warmup_model)
-        return service.model_options()
+        return service.model_options(**catalog_args)
 
     def check_response(result):
         if result.get("kind") != "native_preflight_check":

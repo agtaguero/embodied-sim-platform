@@ -86,9 +86,21 @@ class ModelControl:
         assert table == "models"
         with self.lock:
             rows = self.db.execute(f"SELECT payload FROM {table} ORDER BY rowid DESC LIMIT 200").fetchall()
+        return self._current_views(json.loads(raw) for raw, in rows)
+
+    def libero_checkpoints(self):
+        from local_platform.vla.catalog import owns_model
+        with self.lock:
+            rows = self.db.execute("""SELECT payload FROM models
+                WHERE json_extract(payload,'$.model_kind')='vision_language_action'
+                AND COALESCE(json_extract(payload,'$.benchmark_id'),'libero')='libero'
+                ORDER BY rowid DESC""").fetchall()
+        models = (json.loads(raw) for raw, in rows)
+        return self._current_views(model for model in models if owns_model(model))
+
+    def _current_views(self, models):
         items, runtimes = [], {}
-        for row in rows:
-            model = json.loads(row[0])
+        for model in models:
             try:
                 items.append(self.current_checkpoint_view(self._model_view(model), runtimes=runtimes))
             except VersionReadUnavailable:

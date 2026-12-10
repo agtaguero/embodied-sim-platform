@@ -103,6 +103,30 @@ test('a failed read can retry the same native check without dispatching another 
   h.unmount()
 })
 
+test('LIBERO version status reflects current qualification and preserves an explicitly selected ready registration',async()=>{
+  const catalog={plans:{items:[{id:'p',name:'Subset',protocol_id:'libero-vla-default.v1'}],total:1},
+    models:{items:[{id:'current',name:'Pi05',status:'READY',weights_sha256:'a'.repeat(64),other_ready_ids:['previous']},
+      {id:'blocked',name:'OFT',status:'BLOCKED'},{id:'validating',name:'GR00T',status:'VALIDATING'}]}}
+  const h=start('libero',{plan:'p',model:'previous'}),path='/libero-executions/options?offset=0&limit=25'
+  find(h,path)[0].resolve(catalog);await h.flush()
+  const versions=nodes(h.tree).find(n=>n?.type==='select' && text(n).includes('选择已有前向记录'))
+  assert.equal(versions.props.value,'previous')
+  const entries=nodes(versions).filter(n=>n?.type==='option')
+  assert.equal(entries.length,4)
+  const ready=entries.find(n=>n.props.value==='previous')
+  assert.match(text(ready),/Pi05.*权重 aaaaaaaa.*前向验证通过/);assert.equal(ready.props.disabled,false)
+  assert.equal(entries.find(n=>n.props.value==='blocked').props.disabled,true)
+  assert.match(text(entries.find(n=>n.props.value==='validating')),/验证中/)
+  button(h,'核验安装与方案').props.onClick();await h.flush()
+  assert.equal(JSON.parse(find(h,'/libero-executions/preview')[0].init.body).model_id,'previous')
+  h.unmount()
+  const stale=start('libero',{plan:'p',model:'superseded'})
+  find(stale,path)[0].resolve(catalog);await stale.flush()
+  assert.match(text(stale.tree),/当前登记不可用/)
+  assert.equal(button(stale,'核验安装与方案').props.disabled,true)
+  stale.unmount()
+})
+
 test('an admitted native check survives refresh and freeze quotes its verified ID', async () => {
   const catalog={plans:{items:[{id:'p',name:'Subset',protocol_id:'robotwin-serial-native.v4',archived:false}],total:1},
     models:{items:[{id:'m',name:'Qualified',status:'READY'}]}}
