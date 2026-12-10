@@ -11,6 +11,7 @@ import importlib.util
 import os
 from pathlib import Path
 
+from local_platform.native.live_progress import progress_message
 from . import io
 from .assets import AssetSnapshot
 
@@ -59,12 +60,14 @@ class PolicyClient:
         if self.on_episode and self.trials and self.reported < self.environment.test_num:
             trial = self.trials[-1]
             if trial["episode_index"] == self.reported == self.environment.test_num - 1:
-                self.on_episode(trial)
                 self.reported += 1
+                try:
+                    self.on_episode(trial)
+                except Exception as error:
+                    progress_message(f"Live episode reporting unavailable: {error}")
 
     def call(self, *, func_name, obs=None):
         if func_name == "prepare_case":
-            self.report_admitted()
             try:
                 if self.asset_guard is not None:
                     self.asset_guard.check()
@@ -74,6 +77,7 @@ class PolicyClient:
                 # their failure visible to the caller's validation result.
                 self.callback_errors.append(f"prepare_case: {type(error).__name__}: {error}")
                 raise
+            self.report_admitted()
         elif func_name == "reset":
             self.observation = None
             return self.policy.reset()

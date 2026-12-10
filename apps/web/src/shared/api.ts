@@ -138,6 +138,8 @@ export interface Run {
   source_kind?: string
   native_attempt_path?: string
   phase?: string
+  cleanup_pending?: boolean
+  progress_error?: string
   current_episode?: { task_id: string; episode_index: number; step: number }
   native_episodes?: {
     episode_index: number

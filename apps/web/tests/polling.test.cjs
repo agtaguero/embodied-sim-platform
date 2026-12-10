@@ -848,10 +848,19 @@ test('RoboCasa history follows live progress, drains terminal events, and releas
   assert.equal(detail().props.run.completed_episodes, 3)
   assert.equal(detail().props.logs.at(-1).message, 'stopped')
   await h.advance(2000)
-  runs()[2].resolve(cancelled)
+  runs()[2].resolve({...cancelled, cleanup_pending:true})
   find(h, '/runs/casa/logs?cursor=2')[0].resolve({lines:[],cursor:2}); await h.flush()
+  await h.advance(2000)
+  runs()[3].resolve({...cancelled, cleanup_pending:false})
+  find(h, '/runs/casa/logs?cursor=2')[1].resolve({lines:[{message:'原生执行已结束'}],cursor:3}); await h.flush()
+  assert.equal(detail().props.logs.at(-1).message, '原生执行已结束')
+  for (let i=0;i<3;i++) {
+    await h.advance(2000)
+    runs()[4+i].resolve(cancelled)
+    find(h, '/runs/casa/logs?cursor=3')[i].resolve({lines:[],cursor:3}); await h.flush()
+  }
   await h.advance(20000)
-  assert.equal(runs().length, 3)
+  assert.equal(runs().length, 7)
   h.route('#/runs/history?run=other'); await h.flush()
   const other = find(h, '/runs/other')[0]
   h.route('#/overview/home'); await h.flush()

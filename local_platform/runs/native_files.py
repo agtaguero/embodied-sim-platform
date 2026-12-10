@@ -24,15 +24,31 @@ def _directories(parts, parent=None):
         os.close(fd)
 
 
-def _read_record(directory, name, limit):
-    with os.fdopen(os.open(name, _READ, dir_fd=directory), "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= limit:
-            raise ValueError("Invalid native evidence file")
-        data = stream.read(info.st_size + 1)
-        if len(data) != info.st_size:
-            raise ValueError("Native evidence changed while being read")
-        return json.loads(data)
+def _file_identity(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+class EvidenceChanged(ValueError):
+    pass
+
+
+def _read_record(directory, name, limit, *, cache=None, decode=json.loads):
+    def read(expected=None):
+        with os.fdopen(os.open(name, _READ, dir_fd=directory), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+                raise ValueError("Invalid native evidence file")
+            stamp = _file_identity(info)
+            data = stream.read(info.st_size + 1)
+            if ((expected is not None and stamp != expected) or len(data) != info.st_size
+                    or _file_identity(os.fstat(stream.fileno())) != stamp):
+                raise EvidenceChanged("Native evidence changed while being read")
+            return decode(data)
+    if cache is None:
+        return read()
+    info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+    stamp = _file_identity(info)
+    return cache.get((stamp, limit, decode), lambda: (read(stamp), info.st_size))[0]
 
 
 def _finalized_mp4(fd):

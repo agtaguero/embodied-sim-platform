@@ -7,7 +7,7 @@ import re
 import time
 from contextlib import contextmanager
 
-from .native_files import _directories, _finalized_mp4, _PinnedVideo, _read_record, _READ
+from .native_files import _directories, _file_identity, _finalized_mp4, _PinnedVideo, _read_record, _READ
 
 from local_platform.read_cache import ReadCache
 
@@ -118,10 +118,6 @@ def _rollouts(directory, run, *, task_filter=None, episode_filter=None, read_err
             except OSError as exc:
                 if read_errors is not None:
                     read_errors.append(exc.errno)
-
-
-def _file_identity(info):
-    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
 def _settled_stamp(attempt, run):

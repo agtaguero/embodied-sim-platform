@@ -20,14 +20,17 @@ import { EpisodeOverview, Results } from './Results'
 import { Trajectory } from './Trajectory'
 import { executionPhase, shown } from '../../shared/display'
 
-function RetainedEpisodes({ episodes }: { episodes: NonNullable<Run['native_episodes']> }) {
+function RetainedEpisodes({ episodes, active }: { episodes: NonNullable<Run['native_episodes']>; active: boolean }) {
   const [selected, setSelected] = useState(0)
   const index = Math.min(selected, episodes.length - 1)
   const row = episodes[index]
   const videos = row.video_urls ? Object.entries(row.video_urls) : row.video_url ? [['原生录像', row.video_url]] : []
   return (
     <section className="native-eval-case" aria-label="已保存的原生回合">
-      <p>已保存 {episodes.length} 个回合。完整原生评测结果尚未发布。</p>
+      <p>
+        已保存 {episodes.length} 个回合。
+        {active ? '完整原生评测结果尚未发布。' : '此次运行已结束，仅保留已保存的回合。'}
+      </p>
       <label>
         选择回合{' '}
         <select value={index} onChange={(event) => setSelected(Number(event.target.value))}>
@@ -64,7 +67,7 @@ function RetainedEpisodes({ episodes }: { episodes: NonNullable<Run['native_epis
 export function NativeRunCases({ run, path }: { run: Run; path: string }) {
   const published = run.result && 'cases' in run.result ? run.result : undefined
   if (!published?.cases.length && run.native_episodes?.length)
-    return <RetainedEpisodes episodes={run.native_episodes} />
+    return <RetainedEpisodes episodes={run.native_episodes} active={isActive(run)} />
   if (published) return <NativeEvidence path={path} result={published} />
   return <p>{isActive(run) ? '正在等待原生评测写出回合证据。' : '此运行没有可用的原生回合证据。'}</p>
 }
@@ -179,11 +182,16 @@ export function RunDetail({
           </button>
         </div>
       </div>
+      {run.progress_error && <p role="alert">{run.progress_error}</p>}
       <dl className="run-meta">
         {nativePath && (
           <div>
             <dt>执行阶段</dt>
-            <dd>{executionPhase(run)}</dd>
+            <dd>
+              {executionPhase(
+                isActive(run) ? run : { status: run.status, phase: run.cleanup_pending ? 'cleaning_up' : undefined },
+              )}
+            </dd>
           </div>
         )}
         <div>

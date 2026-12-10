@@ -1,12 +1,15 @@
 """The same list, detail and media URLs used by the workbench during a real attempt."""
+import hashlib
 import json
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.native.live_progress import EpisodeProgress
+from local_platform.runs import live_episodes
 from local_platform.runs.api import mount_run_queries
 from tests.control_plane.test_robocasa_run_evidence import VIDEO
 
@@ -26,7 +29,7 @@ def attempt(tmp_path, namespace):
 
 
 @pytest.mark.parametrize("family", ["libero", "robotwin_serial", "simpler"])
-def test_live_round_trip_precedes_frozen_publication(tmp_path, family):
+def test_live_round_trip_precedes_frozen_publication(tmp_path, family, monkeypatch):
     run, directory, client = attempt(tmp_path, family)
     path = "/api/runs/" + run["id"]
     progress = EpisodeProgress(directory)
@@ -44,8 +47,12 @@ def test_live_round_trip_precedes_frozen_publication(tmp_path, family):
     assert detail["native_episodes"][0]["success"] is False
     assert client.get("/api/runs").json()["items"][0]["completed_episodes"] == detail["completed_episodes"] == 1
     url = detail["native_episodes"][0]["video_url"]
+    checksum = Mock(wraps=hashlib.sha256)
+    monkeypatch.setattr(live_episodes, "hashlib", SimpleNamespace(sha256=checksum))
     clip = client.get(url, headers={"Range": "bytes=0-7"})
     assert clip.status_code == 206 and clip.content == VIDEO[:8]
+    assert client.get(url, headers={"Range": "bytes=8-15"}).content == VIDEO[8:16]
+    checksum.assert_called_once()
     # An in-flight append cannot remove the already completed prefix.
     with (directory / "live-episodes.jsonl").open("ab") as stream:
         stream.write(b'{"run_id":')
@@ -54,6 +61,7 @@ def test_live_round_trip_precedes_frozen_publication(tmp_path, family):
     assert "current_episode" not in client.get(path).json()
     video.write_bytes(b"x" * len(VIDEO))
     assert client.get(url).status_code == 404
+    assert checksum.call_count == 2
     run.update(status="succeeded", result={"cases": [{"case_id": "fixed-case"}]})
     assert "native_episodes" not in client.get(path).json()
     assert client.get(url, follow_redirects=False).headers["location"].endswith("/cases/fixed-case/videos/agentview")
@@ -64,7 +72,8 @@ def test_ownership_and_unfinished_episode_are_not_counted(tmp_path):
     progress = EpisodeProgress(directory)
     progress.completed("sample", 0, True)
     run["libero_stream_id"] = "different"
-    assert client.get("/api/runs").json()["items"][0]["completed_episodes"] == 0
+    listed = client.get("/api/runs").json()["items"][0]
+    assert listed["completed_episodes"] == 0 and "another attempt" in listed["progress_error"]
     run["libero_stream_id"] = "stream"
     progress.step("sample", 1, 0)
     detail = client.get("/api/runs/" + run["id"]).json()
@@ -97,3 +106,18 @@ def test_existing_native_records_supply_only_closed_episodes(tmp_path, mode):
     urls = result["native_episodes"][0]["video_urls"]
     assert len(urls) == len(names)
     assert all(client.get(url).content == VIDEO for url in urls.values())
+    if mode == "ppo":
+        (dest / "trajectory.json").write_text("")
+        partial = client.get("/api/runs/" + run["id"]).json()
+        assert partial["completed_episodes"] == 1 and partial["native_episodes"] == result["native_episodes"]
+        assert partial["progress_error"] and client.get(urls["native_render"]).status_code == 404
+
+
+def test_closed_corrupt_journal_line_preserves_only_the_verified_prefix(tmp_path):
+    run, directory, client = attempt(tmp_path, "libero")
+    EpisodeProgress(directory).completed("sample", 0, True)
+    with (directory / "live-episodes.jsonl").open("ab") as log:
+        log.write(b"incomplete json\n")
+    result = client.get("/api/runs/" + run["id"]).json()
+    assert result["completed_episodes"] == 1 and result["native_episodes"][0]["success"]
+    assert result["progress_error"]

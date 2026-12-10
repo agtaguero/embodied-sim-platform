@@ -187,6 +187,26 @@ def test_deleted_cancelled_queue_entry_does_not_kill_scheduler(client, monkeypat
     assert not manager.executing
 
 
+def test_native_delete_checks_cleanup_outside_scheduler_lock_and_retains_unverified_run(client, monkeypatch):
+    from threading import Thread
+    manager = client.app.state.manager
+    run = saved_run(client, source_kind="libero_native")
+    acquired = []
+    def check(_):
+        def scheduler():
+            with manager.proc_lock:
+                acquired.append(True)
+        thread = Thread(target=scheduler)
+        thread.start()
+        thread.join(timeout=2)
+        assert acquired
+        raise ValueError("invalid ownership record")
+    monkeypatch.setattr(manager.run_handlers["libero_native"], "assert_stopped", check)
+    response = client.delete("/api/runs/" + run["id"])
+    assert response.status_code == 409 and "invalid ownership record" in response.json()["detail"]
+    assert manager.store.get(run["id"])["status"] == "succeeded"
+
+
 def test_deleted_batch_members_keep_original_coverage_and_disable_scores(client):
     success, failure = saved_run(client), saved_run(client, status="failed")
     route = attach_batch(client, [success, failure])

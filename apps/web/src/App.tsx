@@ -171,7 +171,8 @@ export default function App() {
     setRunError('')
     let disposed = false,
       timer = 0,
-      cursor = 0
+      cursor = 0,
+      drainedPolls = 0
     const controller = new AbortController()
     setLogs([])
     setLogError('')
@@ -197,7 +198,13 @@ export default function App() {
       } else setLogError(results[1].reason instanceof Error ? results[1].reason.message : '日志暂时不可用')
       const run = results[0].status === 'fulfilled' ? results[0].value : null
       const logsDrained = results[1].status === 'fulfilled' && !results[1].value.lines?.length
-      if (run && !isActive(run) && logsDrained) return
+      if (run && !isActive(run) && logsDrained && !run.cleanup_pending) {
+        drainedPolls += 1
+        // The logs request can finish before the concurrent status read. Split
+        // controllers may also observe a terminal run before its cleanup events.
+        const confirmations = run.native_attempt_path && run.phase !== 'finished' ? 3 : 1
+        if (drainedPolls >= confirmations) return
+      } else drainedPolls = 0
       timer = window.setTimeout(() => void poll(), 2000)
     }
     void poll()

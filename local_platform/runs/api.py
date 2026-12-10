@@ -24,7 +24,7 @@ def restore_archived_episodes(files, directory, run):
         files.hydrate(native / "evals_1.5" / "pretrain", tree=True)
 
 
-def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None):
+def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None, cleanup_pending=None):
     @app.get("/api/runs")
     def runs(page: int = Query(default=1, ge=1), page_size: int = Query(default=200, ge=1, le=200),
              status: Literal["all", "queued", "running", "succeeded", "failed", "cancelled"] = "all",
@@ -50,7 +50,10 @@ def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None
                 trace = (episode.get("trace") or {}).get("path") if isinstance(episode, dict) else None
                 if isinstance(trace, str) and trace not in {".", ".."} and "/" not in trace and chr(92) not in trace:
                     domain_files.hydrate(directory / "runs" / record["id"] / trace)
-        return with_dispatch_receipt(present_run(record, directory / "runs"), capacity, "run")
+        view = present_run(record, directory / "runs")
+        if cleanup_pending and view.get("native_attempt_path") and record["status"] in {"failed", "cancelled", "succeeded"}:
+            view["cleanup_pending"] = cleanup_pending(run_id)
+        return with_dispatch_receipt(view, capacity, "run")
 
 
     @app.get("/api/runs/{run_id}/live-videos/{sequence}/{camera}")
@@ -77,7 +80,7 @@ def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None
 def mount_runs_api(app, manager):
     domain_files = getattr(manager, "domain_files", None)
     mount_run_queries(app, lambda: manager.store, manager.directory, domain_files=domain_files,
-                      capacity=getattr(manager, "compute_lock", None))
+                      capacity=getattr(manager, "compute_lock", None), cleanup_pending=manager.cleanup_pending)
 
     @app.post("/api/runs", status_code=202)
     def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):

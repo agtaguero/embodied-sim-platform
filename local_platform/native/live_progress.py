@@ -7,6 +7,13 @@ from .input_identity import file_identity
 from .serde import atomic_json
 
 
+def progress_message(message):
+    try:
+        print(message, flush=True)
+    except (OSError, ValueError):
+        pass  # A closed output stream must never interrupt native control.
+
+
 class EpisodeProgress:
     def __init__(self, output, run_id=None):
         self.output = Path(output)
@@ -24,25 +31,26 @@ class EpisodeProgress:
         try:
             atomic_json(self.output / "live-step.json", {"run_id": self.run_id, "task_id": task,
                         "episode_index": index, "sequence_index": self.sequence, "step": step})
-        except OSError as error:
+        except (OSError, TypeError, ValueError) as error:
             self.step_error = True
-            print(f"Live control-step reporting unavailable: {error}", flush=True)
+            progress_message(f"Live control-step reporting unavailable: {error}")
 
     def completed(self, task, index, success, *, video=None, camera=None):
         row = {"run_id": self.run_id, "sequence_index": self.sequence, "task_id": task,
                "episode_index": index, "success": success}
-        if video is not None and video.is_file():
-            try:
+        try:
+            if video is not None and video.is_file():
                 row["video"] = {"path": video.relative_to(self.output).as_posix(), "camera": camera,
                                 **file_identity(video)}
-            except (OSError, ValueError) as error:
-                print(f"Live episode video unavailable: {error}", flush=True)
+        except (OSError, ValueError) as error:
+            progress_message(f"Live episode video unavailable: {error}")
         if not self.journal_error:
             try:
                 with (self.output / "live-episodes.jsonl").open("a", encoding="utf-8") as stream:
                     stream.write(json.dumps(row, allow_nan=False) + "\n")
-            except OSError as error:
+            except (OSError, TypeError, ValueError) as error:
                 self.journal_error = True
-                print(f"Live episode reporting unavailable: {error}", flush=True)
+                progress_message(f"Live episode reporting unavailable: {error}")
         self.sequence += 1
-        print(f"{task} · 回合 {index + 1} 已完成 · {'成功' if success else '未成功'}", flush=True)
+        outcome = " · 成功" if success is True else " · 未成功" if success is False else ""
+        progress_message(f"{task} · 回合 {index + 1} 已完成{outcome}")

@@ -162,3 +162,21 @@ def test_live_episode_waits_for_upstream_admission():
     client.report_admitted()
     client.report_admitted()
     assert emitted == [{"episode_index": 0, "seed": 11, "success": True}]
+
+
+def test_progress_failure_preserves_policy_callbacks_and_the_next_report(monkeypatch):
+    env = SimpleNamespace(test_num=1)
+    prepared, reports = [], []
+    def report(trial):
+        reports.append(trial["episode_index"])
+        raise TypeError("unavailable journal")
+    def closed(*args, **kwargs):
+        raise BrokenPipeError()
+    monkeypatch.setattr("builtins.print", closed)
+    client = reference.PolicyClient(SimpleNamespace(prepare_case=lambda **kw: prepared.append(kw)), env, on_episode=report)
+    client.trials.append({"episode_index": 0})
+    client.call(func_name="prepare_case", obs={"seed": 1})
+    env.test_num = 2
+    client.trials.append({"episode_index": 1})
+    client.report_admitted()
+    assert prepared == [{"seed": 1}] and reports == [0, 1] and not client.callback_errors
