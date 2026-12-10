@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { api, fetchApi } from '../../shared/api'
+import type { Rig } from './scene-articulation'
 import type { Resource } from './ResourceCenter'
 import './AssetPreview.css'
 
@@ -19,6 +20,7 @@ type NativeGeom = {
   group: number
   contype: number
   conaffinity: number
+  body_id?: number
   node_id?: string
 }
 type NativeMesh = {
@@ -40,6 +42,7 @@ export type Geometry = {
   omitted_geoms: unknown[]
   omitted_geom_count?: number
   limitations: string[]
+  articulation?: Rig
   node_poses?: Record<string, { position: number[]; quaternion: number[] }>
 }
 export type Inspection = {
@@ -306,6 +309,7 @@ export function nativeObjects(data: Geometry): THREE.Group {
       object.matrix.set(r[0], r[1], r[2], p[0], r[3], r[4], r[5], p[1], r[6], r[7], r[8], p[2], 0, 0, 0, 1)
       object.userData = {
         nativeGeom: true,
+        bodyId: geom.body_id,
         collision: Boolean(geom.contype || geom.conaffinity),
         group: geom.group,
         plane: geom.type === 'plane',

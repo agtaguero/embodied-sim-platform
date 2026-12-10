@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js'
@@ -34,8 +34,11 @@ import SceneAssetPicker from './SceneAssetPicker'
 import { sameReference } from '../generation/generation-navigation'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import { useDraftModels, draftModelKey } from './scene-draft-models'
+import { jointValues, withJointValues, nodeRig, poseArticulation } from './scene-articulation'
+import type { Rig, Joint, JointFrame, JointValues } from './scene-articulation'
 import type { DraftModel } from './scene-draft-models'
 
+type EditMode = 'translate' | 'rotate' | 'joint'
 type Pose = { position: number[]; quaternion: number[] }
 type Node = Pose & {
   node_id: string
@@ -277,6 +280,10 @@ function SceneViewport({
   onSelect,
   onPose,
   onBeginPose,
+  joint,
+  onJoint,
+  onPickJoint,
+  rigs,
   models,
   preview,
   mode,
@@ -290,9 +297,13 @@ function SceneViewport({
   onSelect: (id: string) => void
   onPose: (id: string, pose: Pose) => void
   onBeginPose: () => void
+  joint?: Joint
+  onJoint: (id: string, joint: Joint, value: number) => void
+  onPickJoint: (id: string, name: string) => void
+  rigs: ReadonlyMap<string, Rig>
   models: ReadonlyMap<string, DraftModel>
   preview: Preview | null
-  mode: 'translate' | 'rotate'
+  mode: EditMode
   disabled: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -305,6 +316,10 @@ function SceneViewport({
     onSelect,
     onPose,
     onBeginPose,
+    joint,
+    onJoint,
+    onPickJoint,
+    rigs,
     models,
     mode,
     disabled,
@@ -318,6 +333,10 @@ function SceneViewport({
     onSelect,
     onPose,
     onBeginPose,
+    joint,
+    onJoint,
+    onPickJoint,
+    rigs,
     models,
     mode,
     disabled,
@@ -329,7 +348,7 @@ function SceneViewport({
   collisionRef.current = collision
   useEffect(() => {
     handle.current?.update()
-  }, [nodes, cameras, lights, randomized, selectedId, mode, disabled, collision, models])
+  }, [nodes, cameras, lights, randomized, selectedId, mode, disabled, collision, models, joint, rigs])
   useEffect(() => {
     const element = host.current
     if (!element) return
@@ -341,7 +360,21 @@ function SceneViewport({
       roots = new THREE.Group(),
       markers = new THREE.Group(),
       groups = new Map<string, THREE.Group>(),
-      compiled = new Map<string, THREE.Group>()
+      compiled = new Map<string, THREE.Group>(),
+      jointHandle = new THREE.Group()
+    let drag:
+      | {
+          id: string
+          joint: Joint
+          value: number
+          position: THREE.Vector3
+          rotation: THREE.Quaternion
+          axis: THREE.Vector3
+          previousAngle: number
+          angle: number
+        }
+      | undefined
+    scene.add(jointHandle)
     const originals = new Map(preview?.nodes.map((node) => [node.node_id, node]) || [])
     let frame = 0,
       active = true,
@@ -426,8 +459,43 @@ function SceneViewport({
         if (event.value) latest.current.onBeginPose()
         if (orbit) orbit.enabled = !event.value
       })
+      gizmo.addEventListener('mouseDown', () => {
+        const current = latest.current,
+          selected = current.nodes.find((n) => n.node_id === current.selectedId)
+        if (gizmo?.object !== jointHandle || !selected || !current.joint) return
+        const j = current.joint
+        drag = {
+          id: selected.node_id,
+          joint: j,
+          value: jointValues(selected.parameters)[j.name] ?? j.reference,
+          position: jointHandle.position.clone(),
+          rotation: jointHandle.quaternion.clone(),
+          axis: new THREE.Vector3(0, 0, 1).applyQuaternion(jointHandle.quaternion),
+          previousAngle: 0,
+          angle: 0,
+        }
+      })
+      gizmo.addEventListener('mouseUp', () => {
+        drag = undefined
+        handle.current?.update()
+      })
       gizmo.addEventListener('objectChange', () => {
         if (applying || !gizmo?.object || latest.current.disabled) return
+        if (gizmo.object === jointHandle) {
+          if (!drag) return
+          let value = drag.value
+          if (drag.joint.kind === 'slide') value += jointHandle.position.clone().sub(drag.position).dot(drag.axis)
+          else {
+            const q = drag.rotation.clone().invert().multiply(jointHandle.quaternion)
+            const angle = 2 * Math.atan2(q.z, q.w),
+              delta = angle - drag.previousAngle
+            drag.angle += Math.atan2(Math.sin(delta), Math.cos(delta))
+            drag.previousAngle = angle
+            value += drag.angle
+          }
+          latest.current.onJoint(drag.id, drag.joint, value)
+          return
+        }
         const object = gizmo.object,
           id = object.userData.nodeId as string
         if (!id || latest.current.randomized.includes(id)) return
@@ -448,11 +516,14 @@ function SceneViewport({
           setError('')
           for (const [id, group] of groups)
             if (!current.nodes.some((node) => node.node_id === id)) removeGroup(id, group)
+          let selectedFrame: JointFrame | undefined
           for (const node of current.nodes) {
             const original = originals.get(node.node_id)
             const matches =
               original && sameRef(original.asset, node.asset) && sameRef(original.adaptation, node.adaptation)
-            const native = matches ? compiled.get(node.node_id) : undefined
+            const assetModel = current.models.get(draftModelKey(node))?.model
+            const legacyRig = !preview?.geometry.articulation && Boolean(assetModel?.articulation?.joints.length)
+            const native = matches && !legacyRig ? compiled.get(node.node_id) : undefined
             const template = native ? undefined : current.models.get(draftModelKey(node))?.model?.root
             const source = native?.uuid || template?.uuid || ''
             let group = groups.get(node.node_id)
@@ -487,6 +558,11 @@ function SceneViewport({
                 : poseMatrix(node)
             target.decompose(group.position, group.quaternion, group.scale)
             validateCoordinates([{ ...node, position: group.position.toArray() }], [], [])
+            const rig = current.rigs.get(node.node_id)
+            if (rig?.joints.length) {
+              const frames = poseArticulation(group, rig, jointValues(node.parameters))
+              if (current.selectedId === node.node_id && current.joint) selectedFrame = frames.get(current.joint.name)
+            }
             let hasVisual = false
             group.traverse((object) => {
               if (object.userData.nativeGeom && !object.userData.collision) hasVisual = true
@@ -512,8 +588,32 @@ function SceneViewport({
             markers.add(new THREE.PointLightHelper(light, 0.04))
           }
           const selected = groups.get(current.selectedId)
-          gizmo.setMode(current.mode)
-          if (selected && !current.disabled && !current.randomized.includes(current.selectedId)) gizmo.attach(selected)
+          const editingJoint = current.mode === 'joint'
+          gizmo.showX = gizmo.showY = !editingJoint
+          gizmo.showZ = true
+          gizmo.setSpace(editingJoint ? 'local' : 'world')
+          gizmo.setMode(
+            editingJoint
+              ? current.joint?.kind === 'slide'
+                ? 'translate'
+                : 'rotate'
+              : current.mode === 'rotate'
+                ? 'rotate'
+                : 'translate',
+          )
+          if (selected && editingJoint && selectedFrame && !current.disabled) {
+            if (!drag) {
+              selected.updateWorldMatrix(true, false)
+              jointHandle.position.copy(selectedFrame.anchor).applyMatrix4(selected.matrixWorld)
+              jointHandle.quaternion.setFromUnitVectors(
+                new THREE.Vector3(0, 0, 1),
+                selectedFrame.axis.clone().transformDirection(selected.matrixWorld),
+              )
+              jointHandle.updateMatrixWorld()
+            }
+            gizmo.attach(jointHandle)
+          } else if (selected && !editingJoint && !current.disabled && !current.randomized.includes(current.selectedId))
+            gizmo.attach(selected)
           else gizmo.detach()
           if (selected) {
             selected.updateWorldMatrix(true, true)
@@ -598,7 +698,22 @@ function SceneViewport({
           camera,
         )
         const hit = ray.intersectObject(roots, true).find((item) => item.object.visible && item.object.userData.nodeId)
-        if (hit) latest.current.onSelect(hit.object.userData.nodeId as string)
+        if (hit) {
+          const id = hit.object.userData.nodeId as string
+          latest.current.onSelect(id)
+          const rig = latest.current.rigs.get(id)
+          if (latest.current.mode === 'joint' && rig) {
+            let body = hit.object.userData.bodyId
+            while (Number.isInteger(body) && body > 0) {
+              const j = [...rig.joints].reverse().find((joint) => joint.body === body)
+              if (j) {
+                latest.current.onPickJoint(id, j.coupling?.driver || j.name)
+                break
+              }
+              body = rig.parents[body]
+            }
+          }
+        }
       })
       const animate = () => {
         if (!active) return
@@ -783,8 +898,9 @@ export default function SceneEditor({
   const [assets, setAssets] = useState<Resource[]>([]),
     [adaptations, setAdaptations] = useState<Resource[]>([])
   const [loadingCatalog, setLoadingCatalog] = useState(true)
-  const [mode, setMode] = useState<'translate' | 'rotate'>('translate')
-  const [undo, setUndo] = useState<{ id: string; pose: Pose }[]>([])
+  const [mode, setMode] = useState<EditMode>('translate')
+  const [jointChoice, setJointChoice] = useState({ id: '', name: '' })
+  const [undo, setUndo] = useState<({ id: string; pose: Pose } | { id: string; joints: JointValues })[]>([])
   const recordedPose = useRef(false)
   const adaptationField = useRef<HTMLSelectElement>(null)
   const [error, setError] = useState(''),
@@ -991,10 +1107,28 @@ export default function SceneEditor({
     }
     changeNode(id, patch)
   }
+  const changeJoint = (id: string, joint: Joint, value: number | null) => {
+    const node = draft.objects.find((n) => n.node_id === id)
+    if (!node || joint.coupling || (value !== null && !Number.isFinite(value))) return
+    const before = jointValues(node.parameters),
+      after = { ...before }
+    if (value === null) delete after[joint.name]
+    else after[joint.name] = joint.range ? THREE.MathUtils.clamp(value, ...joint.range) : value
+    if (after[joint.name] === before[joint.name]) return
+    if (!recordedPose.current) {
+      setUndo((items) => [...items.slice(-49), { id, joints: { ...before } }])
+      recordedPose.current = true
+    }
+    changeNode(id, { parameters: withJointValues(node.parameters, after) })
+  }
   const undoPose = () => {
     const last = undo.at(-1)
     if (!last) return
-    changeNode(last.id, last.pose)
+    if ('pose' in last) changeNode(last.id, last.pose)
+    else {
+      const node = draft.objects.find((n) => n.node_id === last.id)
+      if (node) changeNode(last.id, { parameters: withJointValues(node.parameters, last.joints) })
+    }
     selectNode(last.id)
     setUndo((items) => items.slice(0, -1))
     beginPose()
@@ -1121,7 +1255,36 @@ export default function SceneEditor({
     )
       checked.add(node.node_id)
   }
-  const { models, refresh } = useDraftModels(draft.objects.filter((node) => !checked.has(node.node_id)))
+  const { models, refresh } = useDraftModels(
+    draft.objects.filter((n) => !checked.has(n.node_id) || !preview?.geometry.articulation),
+  )
+  const compiledRigs = useMemo(() => {
+    const rigs = new Map<string, Rig>()
+    if (preview?.geometry.articulation)
+      for (const n of preview.nodes) {
+        const rig = nodeRig(
+          preview.geometry.articulation,
+          n.node_id,
+          poseMatrix(preview.geometry.node_poses?.[n.node_id] || n).invert(),
+        )
+        if (rig) rigs.set(n.node_id, rig)
+      }
+    return rigs
+  }, [preview])
+  const rigs = new Map<string, Rig>()
+  for (const n of draft.objects) {
+    const source = models.get(draftModelKey(n))?.model?.articulation
+    if (checked.has(n.node_id) && !preview?.geometry.articulation && source?.joints.length) checked.delete(n.node_id)
+    const rig = checked.has(n.node_id) ? compiledRigs.get(n.node_id) : source
+    if (rig) rigs.set(n.node_id, rig)
+  }
+  const rig = selected && rigs.get(selected.node_id)
+  const editable = rig?.joints.filter((j) => !j.coupling) || []
+  const joint = editable.find((j) => jointChoice.id === selectedId && jointChoice.name === j.name) || editable[0]
+  const value = joint && selected ? (jointValues(selected.parameters)[joint.name] ?? joint.reference) : 0
+  const factor = joint?.kind === 'hinge' ? 180 / Math.PI : 1,
+    unit = joint?.kind === 'hinge' ? '°' : 'm'
+  const jointMode = mode === 'joint' && !joint ? 'translate' : mode
   const modelFor = (node: Node): DraftModel =>
     checked.has(node.node_id)
       ? { label: '场景检查几何' }
@@ -1299,7 +1462,11 @@ export default function SceneEditor({
                     onAdd={addNode}
                     onReplace={(asset) => {
                       if (!selected) return
-                      changeNode(selected.node_id, { asset: refOf(asset), adaptation: null })
+                      changeNode(selected.node_id, {
+                        asset: refOf(asset),
+                        adaptation: null,
+                        parameters: withJointValues(selected.parameters, {}),
+                      })
                       setUndo((items) => items.filter((entry) => entry.id !== selected.node_id))
                       setNotice('已替换选中节点的资产版本，保留位姿和物理属性。')
                     }}
@@ -1458,6 +1625,16 @@ export default function SceneEditor({
                 <RotateCw size={14} />
                 旋转
               </button>
+              {joint && (
+                <button
+                  className="button secondary"
+                  aria-pressed={mode === 'joint'}
+                  disabled={locked || advancedDirty}
+                  onClick={() => setMode('joint')}
+                >
+                  关节
+                </button>
+              )}
               <button
                 className="button secondary"
                 aria-label="撤销位姿"
@@ -1480,7 +1657,11 @@ export default function SceneEditor({
               onBeginPose={beginPose}
               models={models}
               preview={preview}
-              mode={mode}
+              mode={jointMode}
+              joint={joint}
+              rigs={rigs}
+              onJoint={changeJoint}
+              onPickJoint={(id, name) => setJointChoice({ id, name })}
               disabled={locked || advancedDirty}
             />
             {dirty && preview && (
@@ -1527,6 +1708,116 @@ export default function SceneEditor({
                       )}
                     </div>
                   )}
+                  {joint && selected && (
+                    <section className="scene-joints" aria-label="关节姿态">
+                      <label>
+                        关节
+                        <select
+                          aria-label="选择关节"
+                          value={joint.name}
+                          onChange={(e) => {
+                            setJointChoice({ id: selectedId, name: e.target.value })
+                            setMode('joint')
+                          }}
+                        >
+                          {editable.map((j) => (
+                            <option key={j.name} value={j.name}>
+                              {j.name} · {j.kind === 'hinge' ? '旋转' : '滑动'}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="scene-joint-input" onFocusCapture={beginPose}>
+                        <input
+                          type="range"
+                          aria-label={'拖动关节 ' + joint.name}
+                          min={
+                            joint.range
+                              ? joint.range[0] * factor
+                              : Math.min(joint.kind === 'hinge' ? -180 : -1, value * factor - 1)
+                          }
+                          max={
+                            joint.range
+                              ? joint.range[1] * factor
+                              : Math.max(joint.kind === 'hinge' ? 180 : 1, value * factor + 1)
+                          }
+                          step="any"
+                          value={value * factor}
+                          onPointerDown={() => {
+                            beginPose()
+                            setMode('joint')
+                          }}
+                          onKeyDown={(e) => {
+                            if (!e.repeat) beginPose()
+                          }}
+                          onChange={(e) => {
+                            setMode('joint')
+                            changeJoint(selectedId, joint, Number(e.target.value) / factor)
+                          }}
+                        />
+                        <NumberField
+                          label={'关节值 ' + unit}
+                          value={value * factor}
+                          min={joint.range ? joint.range[0] * factor : undefined}
+                          max={joint.range ? joint.range[1] * factor : undefined}
+                          onChange={(number) => {
+                            setMode('joint')
+                            changeJoint(selectedId, joint, number / factor)
+                          }}
+                        />
+                      </div>
+                      <small>
+                        {joint.range
+                          ? joint.range.map((n) => Number((n * factor).toFixed(3))).join(' 至 ') + ' ' + unit
+                          : '连续关节'}{' '}
+                        · {joint.kind === 'hinge' ? '拖动视口圆环旋转' : '拖动视口箭头平移'}
+                      </small>
+                      {rig?.joints.some((j) => j.coupling?.driver === joint.name) && (
+                        <small>
+                          联动关节{' '}
+                          {rig.joints
+                            .filter((j) => j.coupling?.driver === joint.name)
+                            .map((j) => j.name)
+                            .join('、')}
+                        </small>
+                      )}
+                      <button
+                        className="text-button"
+                        disabled={!Object.hasOwn(jointValues(selected.parameters), joint.name)}
+                        onClick={() => {
+                          beginPose()
+                          changeJoint(selectedId, joint, null)
+                        }}
+                      >
+                        恢复此关节默认值
+                      </button>
+                    </section>
+                  )}
+                  {!rig &&
+                    fixed &&
+                    (selected.adaptation ||
+                      ['mjcf', 'urdf'].includes(
+                        String(assets.find((a) => a.resource_id === selected.asset.resource_id)?.data.format),
+                      )) && (
+                      <div className="scene-joints">
+                        <small>关节编辑需要此版本的原生关节结构。</small>
+                        <a
+                          href={workspaceHref('resources', fixed.kind === 'adaptation' ? 'adaptations' : 'assets', {
+                            resource: fixed.resource_id,
+                            version: fixed.version_id,
+                            digest: fixed.content_sha256,
+                            panel: 'preview',
+                          })}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          打开资产预览并运行原生检查 ↗
+                        </a>
+                        <button className="text-button" onClick={() => refresh(selected)}>
+                          读取更新后的关节结构
+                        </button>
+                      </div>
+                    )}
                   <div className="scene-pose-fields" onFocusCapture={beginPose}>
                     <VectorFields
                       label="节点位置 (m)"
@@ -1578,7 +1869,7 @@ export default function SceneEditor({
                         )}
                       </>
                     )}
-                    <small>机器人基座由此节点位姿控制；不修改资产内部关节与根变换。</small>
+                    <small>节点位姿控制资产基座。关节初始值随场景版本保存。</small>
                   </details>
                   <RolesField
                     key={selectedId}
@@ -1591,13 +1882,15 @@ export default function SceneEditor({
                       ref={adaptationField}
                       aria-label="节点引擎适配"
                       value={selected.adaptation?.version_id || ''}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        setUndo((items) => items.filter((entry) => entry.id !== selectedId || 'pose' in entry))
                         changeNode(selectedId, {
+                          parameters: withJointValues(selected.parameters, {}),
                           adaptation: adaptations.find((item) => item.version_id === event.target.value)
                             ? refOf(adaptations.find((item) => item.version_id === event.target.value)!)
                             : null,
                         })
-                      }
+                      }}
                     >
                       <option value="">直接使用资产原生格式</option>
                       {selected.adaptation &&

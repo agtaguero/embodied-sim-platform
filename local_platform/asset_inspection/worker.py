@@ -15,6 +15,7 @@ import platform
 import sys
 import tempfile
 
+from local_platform.asset_inspection.articulation import joint_structure
 from local_platform.native.worker_identity import worker_sources, verify_worker_request
 
 WORKER_MODULE = "local_platform.asset_inspection.worker"
@@ -140,6 +141,7 @@ def _geometry(mj, model, data):
     result = _empty_geometry("")
     result["limitations"] = []
     result["complete"] = True
+    result["articulation"] = joint_structure(mj, model, data)
     mesh_ids = set()
     for i in range(int(model.ngeom)):
         kind = types.get(int(model.geom_type[i]))
@@ -155,6 +157,7 @@ def _geometry(mj, model, data):
         rgba = model.mat_rgba[mat_id] if mat_id >= 0 else model.geom_rgba[i]
         result["geoms"].append({
             "id": i, "name": _name(mj, model, mj.mjtObj.mjOBJ_GEOM, i), "type": kind,
+            "body_id": int(model.geom_bodyid[i]),
             "position": data.geom_xpos[i].tolist(), "rotation": data.geom_xmat[i].tolist(),
             "size": model.geom_size[i].tolist(), "rgba": rgba.tolist(), "mesh_id": mesh_id,
             "group": int(model.geom_group[i]), "contype": int(model.geom_contype[i]),

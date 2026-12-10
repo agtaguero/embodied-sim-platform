@@ -485,3 +485,28 @@
     scroll-behavior: auto;
   }
 }
+
+.scene-joints {
+  display: grid;
+  gap: 7px;
+  border-block: 1px solid var(--border);
+  padding-block: 10px;
+  min-width: 0;
+}
+.scene-joints select {
+  width: 100%;
+}
+.scene-joint-input {
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) minmax(75px, 30%);
+  gap: 9px;
+  align-items: center;
+}
+.scene-joint-input input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.scene-joints .text-button {
+  justify-self: start;
+}

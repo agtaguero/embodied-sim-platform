@@ -17,6 +17,7 @@ import sys
 import warnings
 
 from local_platform.asset_inspection import worker as inspection
+from local_platform.scene_composition.joints import initial_joint_values
 from local_platform.resources.models import AssetData, AdaptationData, SceneData
 from local_platform.native.worker_identity import worker_sources, verify_worker_request
 
@@ -214,7 +215,7 @@ def _compose(request, mj, np):
     path_aliases = []
     for node in scene["objects"]:
         node_id, parameters = node["node_id"], node["parameters"]
-        if set(parameters) - {"mass_kg", "friction"}:
+        if set(parameters) - {"mass_kg", "friction", "joint_positions"}:
             raise ValueError(f"Unsupported parameters for node {node_id}")
         staged = by_id[node_id]
         if set(staged) != {"node_id", "asset", "adaptation", "entrypoint"}:
@@ -305,6 +306,7 @@ def _compose(request, mj, np):
     composition["model_identity_sha256"] = _hash({"model_xml_sha256": composition["model_xml_sha256"],
         "scene": scene, "sources": {key: {k: value[k] for k in ("asset", "adaptation", "source_files")}
                                     for key, value in composition["nodes"].items()}})
+    composition["initial_joint_qpos"] = initial_joint_values(mj, model, composition["nodes"])
     return model, composition
 
 
@@ -321,9 +323,9 @@ def execute(request):
         raise ValueError("Composition request exceeds 8 MiB")
     result = inspection._base_result(request["steps"])
     result["schema_version"] = "scene-native-composition.v1"
-    result["limitations"] += ["Sampling constraints compare node origins, not mesh surfaces or collision clearance.",
+    result["limitations"] = ["Sampling constraints compare node origins, not mesh surfaces or collision clearance.",
         "All source global options are replaced by scene options and MuJoCo defaults; differences are reported.",
-        "The saved integration state is the compiled initial state, before short stepping; source keyframes are not activated.",
+        "The saved integration state includes explicit scene joint coordinates before short stepping; source keyframes are not activated.",
         "Finite short stepping does not certify absence of penetration, settling, controller compatibility or task success.",
         "Randomized yaw is a world-Z rotation offset composed with the saved node quaternion."]
     try:
@@ -340,6 +342,8 @@ def execute(request):
     try:
         inspection._check_model_bounds(model)
         data = mj.MjData(model)
+        for address, value in composition["initial_joint_qpos"].items():
+            data.qpos[address] = value
         mj.mj_forward(model, data)
         result["model"] = inspection._model_report(mj, model)
         for node_id, item in composition["nodes"].items():

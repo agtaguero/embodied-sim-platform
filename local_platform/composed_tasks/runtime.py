@@ -224,7 +224,10 @@ class NativePushRuntime:
     def initialize(self):
         np = self.np
         self.data.qpos[self.qadr] = self.p["initial_joint_positions"]
-        self._command(self.p["initial_joint_positions"])
+        for address, value in self.composition["initial_joint_qpos"].items():
+            self.data.qpos[int(address)] = value
+        seed = self.data.qpos[self.qadr].copy()
+        self._command(seed)
         self._forward()
         object_pos, goal = self.data.xpos[self.object_body].copy(), self.data.xpos[self.goal_body].copy()
         vector = goal[:2] - object_pos[:2]
@@ -234,7 +237,7 @@ class NativePushRuntime:
         direction = np.r_[vector / distance, 0.]
         target = object_pos - direction * (self.p["push_contact_offset_m"] + .015)
         target[2] += self.p["approach_height_m"]
-        q = self.ik(target, self.p["initial_joint_positions"], iterations=180)
+        q = self.ik(target, seed, iterations=180)
         self.data.qpos[self.qadr] = q
         self._command(q)
         self._forward()

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { disposeObject, loadGLB, nativeObjects, readServer, validateBounds } from './AssetPreview'
 import type { Geometry, VisualBundle } from './AssetPreview'
+import type { Rig } from './scene-articulation'
 import type { Resource } from './ResourceCenter'
 
 export type AssetThumbnailPreview =
@@ -16,7 +17,7 @@ export type PrimitivePreview = {
   size: number[]
 }
 export type ModelSource = FilePreview | PrimitivePreview
-export type PreviewModel = { root: THREE.Group; partial: boolean; dispose: () => void }
+export type PreviewModel = { root: THREE.Group; articulation?: Rig; partial: boolean; dispose: () => void }
 
 export function declaredPrimitive(asset: Resource): PrimitivePreview | null {
   const data = asset.data
@@ -111,6 +112,7 @@ async function readBounded(response: Response, limit: number, signal: AbortSigna
 export async function loadPreviewModel(preview: ModelSource, signal: AbortSignal): Promise<PreviewModel> {
   signal.throwIfAborted()
   if (preview.kind === 'primitive') return primitiveModel(preview)
+  let articulation: Rig | undefined
   const manager = new THREE.LoadingManager(),
     objectURLs: string[] = []
   let content: THREE.Group | undefined,
@@ -140,6 +142,7 @@ export async function loadPreviewModel(preview: ModelSource, signal: AbortSignal
         throw new Error(geometry.complete ? '检查报告没有可绘制几何' : '检查报告中的几何已全部省略')
       partial = !geometry.complete || (geometry.omitted_geom_count ?? geometry.omitted_geoms?.length ?? 0) > 0
       content = nativeObjects(geometry)
+      articulation = geometry.articulation
     } else {
       // This fixed-version endpoint performs the existing GLB extension / size preflight.
       const bundle = JSON.parse(new TextDecoder().decode(bytes)) as VisualBundle
@@ -152,7 +155,7 @@ export async function loadPreviewModel(preview: ModelSource, signal: AbortSignal
     signal.throwIfAborted()
     content.updateWorldMatrix(true, true)
     validateBounds(new THREE.Box3().setFromObject(content))
-    return { root: content, partial, dispose }
+    return { root: content, articulation, partial, dispose }
   } catch (error) {
     dispose()
     throw error

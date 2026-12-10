@@ -133,7 +133,7 @@ class SceneCompositionService(AssetInspectionService):
             'asset_formats': ['mjcf', 'urdf', 'primitive'], 'native_scene_preview': True,
             'task_qualification': False, 'coordinate_frame': 'right_handed_z_up', 'units': 'm',
             'physics_fields': ['engine', 'gravity_m_s2', 'timestep_seconds', 'friction'],
-            'node_parameters': ['mass_kg', 'friction'], 'randomization_parameters': ['position.x', 'position.y', 'position.z', 'yaw'],
+            'node_parameters': ['mass_kg', 'friction', 'joint_positions'], 'randomization_parameters': ['position.x', 'position.y', 'position.z', 'yaw'],
             'limits': {'nodes': MAX_NODES, 'files': MAX_FILES, 'input_bytes': MAX_BYTES, 'request_bytes': MAX_REQUEST,
                        'steps': 100, 'geometry_bytes': 16 * 1024**2},
             'limitations': ['组合模型必须重新原生编译；单资产通过不代表场景或任务通过',

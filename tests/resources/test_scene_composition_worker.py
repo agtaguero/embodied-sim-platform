@@ -182,6 +182,7 @@ def test_full_native_panda_composition(stage, monkeypatch):
     robot = asset("panda", path=path, kind="robot")
     cube = asset("cube", props={"shape": "box", "half_size_m": [.03]*3})
     req = request([("panda", robot, path, [0., 0., .2]), ("cube", cube, None, [2., 0., 1.])])
+    req["scene"]["objects"][0]["parameters"]["joint_positions"] = {"joint2": -.3, "finger_joint2": .02}
     result = worker.execute(req)
     passed(result)
     assert result["model"]["mesh_count"] > 0
@@ -190,6 +191,21 @@ def test_full_native_panda_composition(stage, monkeypatch):
     assert len(result["model"]["composition"]["nodes"]["panda"]["joints"]) == 9
     assert result["geometry"]["complete"] is True
     assert {g["node_id"] for g in result["geometry"]["geoms"]} == {"panda", "cube"}
+    joints = {j["name"]: j for j in result["geometry"]["articulation"]["joints"]}
+    assert joints["panda/joint2"]["value"] == pytest.approx(-.3)
+    assert joints["panda/finger_joint2"]["value"] == pytest.approx(.02)
+    assert joints["panda/finger_joint1"]["coupling"]["driver"] == "panda/finger_joint2"
+    assert joints["panda/finger_joint1"]["value"] == pytest.approx(.02)
+    original = mj.MjModel.from_xml_path(str(path))
+    data = mj.MjData(original)
+    for name, value in [("joint2", -.3), ("finger_joint1", .02), ("finger_joint2", .02)]:
+        data.joint(name).qpos[0] = value
+    mj.mj_forward(original, data)
+    geom = next(g for g in result["geometry"]["geoms"] if g["body_id"] == joints["panda/finger_joint2"]["body"])
+    assert geom["position"] == pytest.approx(data.geom_xpos[geom["id"]] + np.array([0, 0, .2]))
+    for bad in ({"joint2": 1000}, {"missing": .5}, {"finger_joint1": .02}):
+        req["scene"]["objects"][0]["parameters"]["joint_positions"] = bad
+        assert worker.execute(req)["engine_load"]["status"] == "failed"
 
 
 def test_json_reader_and_cli_failure_contract(stage):

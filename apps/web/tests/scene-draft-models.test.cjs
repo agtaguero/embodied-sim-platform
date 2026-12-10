@@ -137,3 +137,35 @@ test('a mismatched historical geometry digest is rejected before constructing me
   )
   assert.equal(parsed, false)
 })
+
+test('joint editing composes parent motion about native anchors and restores an inspected pose exactly', () => {
+  const { poseArticulation, nodeRig } = load('scene-articulation.ts')
+  const hinge = { name: 'arm/turn', kind: 'hinge', body: 1, axis: [0, 0, 1], anchor: [2, 1, 0], value: 0, reference: 0 }
+  const slide = {
+    name: 'arm/slide',
+    kind: 'slide',
+    body: 2,
+    axis: [1, 0, 0],
+    anchor: [3, 1, 0],
+    value: 0.2,
+    reference: 0,
+  }
+  const rig = nodeRig(
+    { parents: [0, 0, 1], joints: [hinge, slide] },
+    'arm',
+    new THREE.Matrix4().makeTranslation(-2, -1, 0),
+  )
+  const group = new THREE.Group(),
+    mesh = new THREE.Object3D()
+  mesh.userData = { nativeGeom: true, bodyId: 2 }
+  mesh.matrixAutoUpdate = false
+  mesh.matrix.makeTranslation(1, 0, 0)
+  group.add(mesh)
+  const frames = poseArticulation(group, rig, { turn: Math.PI / 2, slide: 0.7 })
+  assert.ok(new THREE.Vector3().setFromMatrixPosition(mesh.matrix).distanceTo(new THREE.Vector3(0, 1.5, 0)) < 1e-10)
+  assert.ok(frames.get('slide').axis.distanceTo(new THREE.Vector3(0, 1, 0)) < 1e-10)
+  poseArticulation(group, rig, { slide: 0.2 })
+  assert.deepEqual(mesh.matrix.elements, new THREE.Matrix4().makeTranslation(1, 0, 0).elements)
+  poseArticulation(group, rig, {})
+  assert.equal(mesh.matrix.elements[12], 0.8)
+})
