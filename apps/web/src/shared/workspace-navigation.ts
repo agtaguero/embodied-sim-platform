@@ -32,7 +32,7 @@ export const workspaceSections = {
   },
   data: { name: '数据合成', views: { create: '新建生成', tasks: '生成任务', datasets: '数据集', sources: '来源管理' } },
   runs: { name: '运行记录', views: { history: '运行历史', batches: '检查批次' } },
-  system: { name: '本机环境', views: { environment: '环境配置', capacity: '执行资源', checks: '环境检查' } },
+  system: { name: '执行资源', views: { capacity: '执行资源' } },
   capture: { name: '示范采集', views: { live: '原生采集' } },
 } as const
 export const resourceNavigation = ['assets', 'scenes', 'tasks', 'benchmarks'] as const
@@ -53,7 +53,7 @@ const defaults: Record<WorkspaceSection, string> = {
   evaluation: 'models',
   data: 'create',
   runs: 'history',
-  system: 'environment',
+  system: 'capacity',
   capture: 'live',
 }
 const eventName = 'workspace-route-change'
@@ -138,20 +138,33 @@ function subscribe(callback: () => void) {
 }
 let lastHash: string | undefined
 let lastRoute: WorkspaceRoute
+export function normalizeWorkspaceHash(hash: string) {
+  const [path, search = ''] = hash.replace(/^#\/?/, '').split('?')
+  const params = new URLSearchParams(search)
+  if (path === 'system/environment') return workspaceHref('system', 'capacity', { panel: 'maintenance' })
+  if (path === 'system/checks') {
+    const benchmark = params.get('benchmark') || undefined
+    const task = params.get('task')
+    return task
+      ? workspaceHref('resources', 'benchmarks', { benchmark, kind: 'task', task, action: 'diagnose' })
+      : workspaceHref('runs', 'batches', { action: 'new', benchmark })
+  }
+  if (path === 'evaluation/composed') return '#/evaluation/protocols'
+  if (path === 'evaluation/benchmarks') return '#/evaluation/protocols' + (search ? '?' + search : '')
+  const [section, view] = path.split('/')
+  if (section === 'data') {
+    const normalized = normalizeDataRoute(view, params)
+    if (normalized.view !== view)
+      return '#/data/' + normalized.view + (normalized.params.size ? '?' + normalized.params : '')
+  }
+  return hash
+}
+
 function snapshot(): WorkspaceRoute {
   const requestedHash = window.location.hash
-  const [path, search = ''] = requestedHash.replace(/^#\/?/, '').split('?')
+  const hash = normalizeWorkspaceHash(requestedHash)
+  const [path, search = ''] = hash.replace(/^#\/?/, '').split('?')
   const [requestedSection, requestedView] = path.split('/')
-  const retiredBatch = requestedSection === 'evaluation' && requestedView === 'composed'
-  const retiredDirectory = requestedSection === 'evaluation' && requestedView === 'benchmarks'
-  const data = requestedSection === 'data' ? normalizeDataRoute(requestedView, new URLSearchParams(search)) : null
-  const hash = retiredBatch
-    ? '#/evaluation/protocols'
-    : retiredDirectory
-      ? `#/evaluation/protocols${search ? `?${search}` : ''}`
-      : data && data.view !== requestedView
-        ? `#/data/${data.view}${data.params.size ? `?${data.params.toString()}` : ''}`
-        : requestedHash
   if (hash !== requestedHash) window.history.replaceState(null, '', hash)
   if (hash === lastHash) return lastRoute
   if (lastHash !== undefined && hash !== approvedHash && !allowNavigation(hash)) {
@@ -162,19 +175,9 @@ function snapshot(): WorkspaceRoute {
   const section: WorkspaceSection = Object.hasOwn(workspaceSections, requestedSection)
     ? (requestedSection as WorkspaceSection)
     : 'overview'
-  const targetView = data?.view || requestedView
-  const view =
-    retiredDirectory || retiredBatch
-      ? 'protocols'
-      : Object.hasOwn(workspaceSections[section].views, targetView)
-        ? targetView
-        : defaults[section]
+  const view = Object.hasOwn(workspaceSections[section].views, requestedView) ? requestedView : defaults[section]
   lastHash = hash
-  lastRoute = {
-    section,
-    view,
-    params: retiredBatch ? new URLSearchParams() : data?.params || new URLSearchParams(search),
-  }
+  lastRoute = { section, view, params: new URLSearchParams(search) }
   return lastRoute
 }
 

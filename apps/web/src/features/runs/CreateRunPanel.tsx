@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Layers3, LoaderCircle, Play, Plus } from 'lucide-react'
+import { Layers3, LoaderCircle, Play } from 'lucide-react'
 import { api } from '../../shared/api'
 import type {
   Batch,
@@ -11,32 +11,25 @@ import type {
   NativeOptions,
   Run,
 } from '../../shared/api'
+import { workspaceHref } from '../../shared/workspace-navigation'
 import { shown } from '../../shared/display'
 
-export function CreateRunPanel({
-  benchmarks,
-  selected,
-  setSelected,
-  onCreated,
-  onBatchCreated,
-  showNotice,
-  disabled,
-  requestedTask = '',
-}: {
+type CheckProps = {
   benchmarks: Benchmark[]
   selected: string
-  setSelected: (id: string) => void
-  onCreated: (run: Run) => Promise<void>
-  onBatchCreated: (batch: Batch) => Promise<void>
   showNotice: (message: string, error?: boolean) => void
   disabled: boolean
-  requestedTask?: string
-}) {
+} & (
+  | { mode: 'single'; taskId: string; onCreated: (run: Run) => void }
+  | { mode: 'batch'; setSelected: (id: string) => void; onBatchCreated: (batch: Batch) => Promise<void> }
+)
+
+export function CreateRunPanel(props: CheckProps) {
+  const { benchmarks, selected, showNotice, disabled } = props
+  const batch = props.mode === 'batch'
   const benchmark = benchmarks.find((item) => item.id === selected)
   const unchecked = !!benchmark?.runtime_inspection && !benchmark.runtime_inspection.checked_at
   const [suite, setSuite] = useState('')
-  const [taskSearch, setTaskSearch] = useState('')
-  const [task, setTask] = useState('')
   const [backend, setBackend] = useState('')
   const [policy, setPolicy] = useState('')
   const [episodes, setEpisodes] = useState(1)
@@ -57,10 +50,7 @@ export function CreateRunPanel({
   const batchSubmissionRef = useRef<{ body: string; key: string } | null>(null)
   const suites = [...new Set(benchmark?.tasks.map((item) => item.suite).filter((item): item is string => !!item))]
   const suiteTasks = benchmark?.tasks.filter((item) => !suite || item.suite === suite) || []
-  const filteredTasks = suiteTasks.filter((item) =>
-    `${item.id} ${item.name}`.toLowerCase().includes(taskSearch.toLowerCase()),
-  )
-  const selectedTask = filteredTasks.find((item) => item.id === task) || filteredTasks[0]
+  const selectedTask = props.mode === 'single' ? benchmark?.tasks.find((item) => item.id === props.taskId) : undefined
   const defaultRobot = selectedTask?.default_robot
   const defaultRobotLabel = Array.isArray(defaultRobot)
     ? defaultRobot.length === 2 && defaultRobot.every((value) => value === 'panda_wristcam')
@@ -100,20 +90,10 @@ export function CreateRunPanel({
   // Overview polling replaces the benchmark object; only a different benchmark resets choices.
   const resetChoices = useEffectEvent(() => {
     setSuite('')
-    setTaskSearch('')
-    setTask('')
     setBackend((benchmark?.backends.find((item) => item.available) || benchmark?.backends[0])?.id || '')
     setPolicy(benchmark?.policies[0]?.id || '')
   })
   useEffect(() => resetChoices(), [selected, benchmark?.id])
-  const requestedTaskAvailable = !!benchmark?.tasks.some((item) => item.id === requestedTask)
-  useEffect(() => {
-    if (requestedTask && requestedTaskAvailable) {
-      setSuite('')
-      setTaskSearch('')
-      setTask(requestedTask)
-    }
-  }, [requestedTask, selected, requestedTaskAvailable])
   useEffect(() => {
     setRobot('')
     setControlMode('')
@@ -132,6 +112,7 @@ export function CreateRunPanel({
     seed + episodes - 1 <= 2147483647 &&
     (selected !== 'libero' || (Number.isInteger(initStateIndex) && initStateIndex >= 0 && initStateIndex < 50))
   const ready =
+    !unchecked &&
     !!selectedBackend?.available &&
     !!selectedTask &&
     selectedTaskAvailability?.available !== false &&
@@ -144,6 +125,7 @@ export function CreateRunPanel({
     steps >= 1 &&
     steps <= 20000
   const batchReady =
+    !unchecked &&
     !!selectedBackend?.available &&
     suiteTasks.length > 0 &&
     !blockedSuiteTasks.length &&
@@ -168,7 +150,6 @@ export function CreateRunPanel({
   })
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const batch = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'batch'
     if (submitting || (batch ? !batchReady : !ready)) return
     setSubmitting(batch ? 'batch' : 'single')
     try {
@@ -192,7 +173,7 @@ export function CreateRunPanel({
           headers: { 'Idempotency-Key': batchSubmissionRef.current.key },
         })
         batchSubmissionRef.current = null
-        await onBatchCreated(result)
+        await props.onBatchCreated(result)
       } else {
         if (!selectedTask) return
         const body: CreateRun = {
@@ -215,7 +196,7 @@ export function CreateRunPanel({
           headers: { 'Idempotency-Key': submissionRef.current.key },
         })
         submissionRef.current = null
-        await onCreated(run)
+        props.onCreated(run)
       }
     } catch (error) {
       showNotice(error instanceof Error ? error.message : '创建运行失败', true)
@@ -226,70 +207,54 @@ export function CreateRunPanel({
   return (
     <aside className="create-panel section-panel" id="create-run">
       <div className="create-heading">
-        <span className="create-icon">
-          <Plus size={16} />
-        </span>
-        <h2>创建环境运行</h2>
+        <h2>{batch ? '新建整套检查' : '诊断试跑'}</h2>
       </div>
       <form onSubmit={(event) => void submit(event)}>
-        <div className="form-section-label">
-          <span>01</span> 环境与任务
-        </div>
-        <label className="field">
-          Benchmark
-          <select
-            value={selected}
-            onChange={(event) => setSelected(event.target.value)}
-            required
-            disabled={!benchmarks.length}
-          >
-            {!benchmarks.length && <option value="">暂无目录</option>}
-            {benchmarks.map((item) => (
-              <option key={item.id} value={item.id}>
-                {shown(item.name)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          套件 / 任务分类
-          <select
-            value={suite}
-            onChange={(event) => {
-              setSuite(event.target.value)
-              setTask('')
-              setTaskSearch('')
-            }}
-          >
-            <option value="">全部任务（{benchmark?.tasks.length || 0}）</option>
-            {suites.map((name) => (
-              <option key={name} value={name}>
-                {name}（{benchmark?.tasks.filter((item) => item.suite === name).length}）
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          搜索任务
-          <input
-            type="search"
-            placeholder="任务名称或 ID"
-            value={taskSearch}
-            onChange={(event) => setTaskSearch(event.target.value)}
-          />
-        </label>
-        <label className="field">
-          任务（{filteredTasks.length}）
-          <select value={selectedTask?.id || ''} onChange={(event) => setTask(event.target.value)} required>
-            {!filteredTasks.length && <option value="">没有匹配任务</option>}
-            {filteredTasks.map((item) => (
-              <option key={item.id} value={item.id}>
-                {shown(item.name)}
-                {unchecked ? '（尚未检查）' : taskAvailability(item).available === false ? '（待配置）' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+        {batch && (
+          <>
+            <label className="field">
+              Benchmark
+              <select
+                value={selected}
+                onChange={(event) => props.setSelected(event.target.value)}
+                required
+                disabled={!benchmarks.length}
+              >
+                {!benchmarks.length && <option value="">暂无目录</option>}
+                {benchmarks.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {shown(item.name)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              套件 / 任务分类
+              <select value={suite} onChange={(event) => setSuite(event.target.value)}>
+                <option value="">全部任务（{benchmark?.tasks.length || 0}）</option>
+                {suites.map((name) => (
+                  <option key={name} value={name}>
+                    {name}（{benchmark?.tasks.filter((item) => item.suite === name).length}）
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
+        {!batch && !selectedTask && <p role="alert">运行时目录中找不到此任务。</p>}
+        {(unchecked || (selectedBackend && !selectedBackend.available)) && (
+          <p className="runtime-reason">
+            {unchecked ? '运行时尚未探测。' : '运行时待处理。'}{' '}
+            <a
+              href={workspaceHref('system', 'capacity', {
+                panel: 'maintenance',
+                runtime: selectedBackend?.runtime_id || selected,
+              })}
+            >
+              查看运行时
+            </a>
+          </p>
+        )}
         {selectedTask && !unchecked && (
           <div className={`backend-hint ${selectedTaskAvailability?.available === false ? 'warning' : ''}`}>
             <span className="status-dot" />
@@ -298,18 +263,20 @@ export function CreateRunPanel({
               : `任务已就绪，默认时长 ${selectedPreset?.max_episode_steps || selectedTask.max_episode_steps || 200} 步`}
           </div>
         )}
-        <label className="field">
-          物理后端
-          <select value={backend} onChange={(event) => setBackend(event.target.value)} required>
-            {!benchmark?.backends.length && <option value="">暂无后端</option>}
-            {benchmark?.backends.map((item) => (
-              <option key={item.id} value={item.id}>
-                {shown(item.name)}
-                {unchecked ? '（尚未检查）' : item.available ? '' : '（待配置）'}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!batch && (
+          <label className="field">
+            物理后端
+            <select value={backend} onChange={(event) => setBackend(event.target.value)} required>
+              {!benchmark?.backends.length && <option value="">暂无后端</option>}
+              {benchmark?.backends.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {shown(item.name)}
+                  {unchecked ? '（尚未检查）' : item.available ? '' : '（待配置）'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {selectedBackend && !selectedBackend.available && !unchecked && (
           <div className="backend-hint warning">
             <span className="status-dot" />
@@ -340,7 +307,7 @@ export function CreateRunPanel({
             </select>
           </label>
         )}
-        {selected === 'simpler' && (
+        {!batch && selected === 'simpler' && (
           <label className="field">
             官方协议预设
             <select value={selectedPreset?.id || ''} onChange={(event) => setSimplerPreset(event.target.value)}>
@@ -355,51 +322,55 @@ export function CreateRunPanel({
         )}
         {selected === 'maniskill' && (
           <details className="native-options">
-            <summary>原生机器人与控制选项</summary>
-            <label className="field">
-              机器人
-              <select value={robot} onChange={(event) => setRobot(event.target.value)}>
-                <option value="">任务原生默认{defaultRobotLabel ? ` / ${defaultRobotLabel}` : ''}</option>
-                {selectedTask?.supported_robots
-                  ?.filter((value): value is string => typeof value === 'string')
-                  .map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="field">
-              控制模式
-              <input
-                value={controlMode}
-                placeholder="留空使用机器人原生默认"
-                onChange={(event) => setControlMode(event.target.value)}
-                list="native-control-modes"
-              />
-              <datalist id="native-control-modes">
-                {selectedTask?.supported_control_modes?.map((value) => (
-                  <option key={value} value={value} />
-                ))}
-              </datalist>
-            </label>
-            <label className="field">
-              观测模式
-              <select value={observationMode} onChange={(event) => setObservationMode(event.target.value)}>
-                <option value="">任务原生默认</option>
-                {observationModes.map((value) => (
-                  <option
-                    key={value}
-                    value={value}
-                    disabled={
-                      visualObservation(value) && (capabilities?.cuda_available === false || rendererUnavailable)
-                    }
-                  >
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <summary>{batch ? '物理设备' : '原生机器人与控制选项'}</summary>
+            {!batch && (
+              <>
+                <label className="field">
+                  机器人
+                  <select value={robot} onChange={(event) => setRobot(event.target.value)}>
+                    <option value="">任务原生默认{defaultRobotLabel ? ` / ${defaultRobotLabel}` : ''}</option>
+                    {selectedTask?.supported_robots
+                      ?.filter((value): value is string => typeof value === 'string')
+                      .map((value) => (
+                        <option key={value} value={value}>
+                          {value}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="field">
+                  控制模式
+                  <input
+                    value={controlMode}
+                    placeholder="留空使用机器人原生默认"
+                    onChange={(event) => setControlMode(event.target.value)}
+                    list="native-control-modes"
+                  />
+                  <datalist id="native-control-modes">
+                    {selectedTask?.supported_control_modes?.map((value) => (
+                      <option key={value} value={value} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className="field">
+                  观测模式
+                  <select value={observationMode} onChange={(event) => setObservationMode(event.target.value)}>
+                    <option value="">任务原生默认</option>
+                    {observationModes.map((value) => (
+                      <option
+                        key={value}
+                        value={value}
+                        disabled={
+                          visualObservation(value) && (capabilities?.cuda_available === false || rendererUnavailable)
+                        }
+                      >
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
             <label className="field">
               物理设备
               <select
@@ -416,11 +387,9 @@ export function CreateRunPanel({
           </details>
         )}
         <div className="form-divider" />
-        <div className="form-section-label">
-          <span>02</span> 运行参数
-        </div>
+        <div className="form-section-label">运行参数</div>
         <label className="field">
-          环境检查策略
+          诊断策略
           <select value={policy} onChange={(event) => setPolicy(event.target.value)} required>
             {!benchmark?.policies.length && <option value="">暂无策略</option>}
             {benchmark?.policies.map((item) => (
@@ -443,18 +412,20 @@ export function CreateRunPanel({
               required
             />
           </label>
-          <label className="field">
-            单任务步数上限
-            <input
-              type="number"
-              min={1}
-              max={20000}
-              step={1}
-              value={steps}
-              onChange={(event) => setSteps(Number(event.target.value))}
-              required
-            />
-          </label>
+          {(!batch || batchStepOverride) && (
+            <label className="field">
+              每回合步数上限
+              <input
+                type="number"
+                min={1}
+                max={20000}
+                step={1}
+                value={steps}
+                onChange={(event) => setSteps(Number(event.target.value))}
+                required
+              />
+            </label>
+          )}
         </div>
         <label className="field">
           随机种子
@@ -501,41 +472,49 @@ export function CreateRunPanel({
             {hardwareIssue || observationIssue}
           </div>
         )}
-        <button className="button primary launch-button" type="submit" value="single" disabled={!ready || !!submitting}>
-          {submitting === 'single' ? <LoaderCircle size={16} className="spin" /> : <Play size={16} />}启动单任务环境检查
-        </button>
-        <div className="batch-launch">
-          <label className="batch-horizon-override">
-            <input
-              type="checkbox"
-              checked={batchStepOverride}
-              onChange={(event) => setBatchStepOverride(event.target.checked)}
-            />
-            整套统一使用上方步数上限
-          </label>
+        {!batch ? (
           <button
-            className="button secondary"
+            className="button primary launch-button"
             type="submit"
-            value="batch"
-            formNoValidate
-            disabled={!batchReady || !!submitting}
+            value="single"
+            disabled={!ready || !!submitting}
           >
-            {submitting === 'batch' ? <LoaderCircle size={16} className="spin" /> : <Layers3 size={16} />}运行
-            {suite ? '所选套件' : '全部任务'} / {suiteTasks.length} 个{selected === 'simpler' ? '入口' : '任务'}
+            {submitting === 'single' ? <LoaderCircle size={16} className="spin" /> : <Play size={16} />}启动诊断试跑
           </button>
-          <p>
-            {batchStepOverride ? `整套每回合最多 ${steps} 步` : '整套使用各任务原生步数上限'}
-            ，其余参数取各任务默认值，搜索不影响整套范围。
-            {selected === 'simpler' && 'SimplerEnv 整套使用原生默认预设，别名与场景入口可能覆盖同一任务。'}
-          </p>
-          {!batchReady && blockedSuiteTasks.length > 0 && (
-            <p className="batch-blocked">
-              {unchecked
-                ? '所选范围尚未检查运行环境'
-                : `所选范围有 ${blockedSuiteTasks.length} 个任务未就绪，需全部就绪后提交。`}
+        ) : (
+          <div className="batch-launch">
+            <label className="batch-horizon-override">
+              <input
+                type="checkbox"
+                checked={batchStepOverride}
+                onChange={(event) => setBatchStepOverride(event.target.checked)}
+              />
+              自定义整套每回合步数上限
+            </label>
+            <button
+              className="button secondary"
+              type="submit"
+              value="batch"
+              formNoValidate
+              disabled={!batchReady || !!submitting}
+            >
+              {submitting === 'batch' ? <LoaderCircle size={16} className="spin" /> : <Layers3 size={16} />}运行
+              {suite ? '所选套件' : '全部任务'} / {suiteTasks.length} 个{selected === 'simpler' ? '入口' : '任务'}
+            </button>
+            <p>
+              {batchStepOverride ? `整套每回合最多 ${steps} 步` : '整套使用各任务原生步数上限'}
+              ，任务专属选项取原生默认值。
+              {selected === 'simpler' && 'SimplerEnv 整套使用原生默认预设，别名与场景入口可能覆盖同一任务。'}
             </p>
-          )}
-        </div>
+            {!batchReady && blockedSuiteTasks.length > 0 && (
+              <p className="batch-blocked">
+                {unchecked
+                  ? '所选范围尚未检查运行环境'
+                  : `所选范围有 ${blockedSuiteTasks.length} 个任务未就绪，需全部就绪后提交。`}
+              </p>
+            )}
+          </div>
+        )}
       </form>
     </aside>
   )

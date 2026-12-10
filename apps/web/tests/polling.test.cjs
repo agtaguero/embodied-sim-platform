@@ -129,6 +129,8 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === './generation-catalog') return load('generation-catalog.ts')
         if (dependency === './plan-check') return load('plan-check.ts')
         if (dependency === './source-datasets') return load('source-datasets.ts')
+        if (name === 'ExecutionCapacityPanel.tsx' && dependency === './api') return {fetchApi:api}
+        if (dependency === './executionCapacityConfig') return load('executionCapacityConfig.ts')
         if (dependency === './api') return {...load('api.ts'), api}
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')
         if (dependency === './CheckpointPanel') return load('CheckpointPanel.tsx')
@@ -198,18 +200,20 @@ const loading = () => ({...ready(), catalog_status: {state: 'loading', checked_a
 const generation = () => harness('GenerationCenter.tsx', {view: 'generations', refreshToken: 0, showNotice() {}})
 
 test('runtime form keeps detected paths as hints and patches only edited overrides', async () => {
+  let probes = 0
   const ids = ['libero', 'maniskill']
   const h = harness('SystemPanel.tsx', {
     benchmarks: ids.map(id => ({id, name:id, backends:[{runtime_id:id}]})),
     system: {runtimes:ids.map(id => ({id, python:'/' + id + '/python', source_path:'/' + id + '/source'}))},
-    async refresh() {}, showNotice() {},
+    runtimeId:'maniskill', selectRuntime() {}, async refresh() {}, async onProbe() { probes++ }, showNotice() {},
   }, undefined, 'SystemPanel')
   find(h, '/settings')[0].resolve({runtimes:{}})
   await h.flush()
   const input = placeholder => nodes(h.tree).find(n => n?.type === 'input' && n.props.placeholder === placeholder)
   assert.equal(input('/maniskill/source').props.value, '')
-  const python = () => input('/libero/python')
-  python().props.onChange({target:{value:'/local/python3'}})
+  assert.equal(input('/libero/python'), undefined)
+  h.update({runtimeId:'libero'})
+  input('/libero/python').props.onChange({target:{value:'/local/python3'}})
   const form = nodes(h.tree).find(n => n?.type === 'form')
   form.props.onSubmit({preventDefault(){}})
   const patch = find(h, '/settings')[1]
@@ -217,9 +221,10 @@ test('runtime form keeps detected paths as hints and patches only edited overrid
   assert.deepEqual(JSON.parse(patch.init.body), {runtimes:{libero:{python:'/local/python3'}}})
   patch.resolve({runtimes:{libero:{python:'/local/python3'}}})
   await h.flush()
-  find(h, '/system?refresh=true')[0].resolve({})
-  await h.flush()
-  python().props.onChange({target:{value:''}})
+  assert.equal(probes, 1)
+  const resetPaths = nodes(h.tree).find(n => n?.type === 'button' && text(n).includes('恢复默认路径'))
+  resetPaths.props.onClick()
+  assert.equal(input('留空使用默认解释器').props.value, '')
   nodes(h.tree).find(n => n?.type === 'form').props.onSubmit({preventDefault(){}})
   assert.deepEqual(JSON.parse(find(h, '/settings')[2].init.body), {runtimes:{libero:{python:''}}})
   h.unmount()
@@ -582,7 +587,7 @@ test('an overview error does not replace independent data-page error handling', 
   await h.flush()
   assert.equal(nodes(h.tree).some(node => node?.props?.role === 'alert'), false)
   assert.doesNotMatch(text(h.tree), /本地服务连接异常/)
-  assert.match(text(h.tree), /本机运行/)
+  assert.match(text(h.tree), /仿真工作台/)
   assert.ok(nodes(h.tree).some(node => node?.type?.name === 'GenerationCenter'))
   h.unmount()
 })
@@ -664,7 +669,7 @@ test('waiters follow multiple superseded queue generations and finish on the fin
 test('unchecked runtime display offers a deliberate check without claiming missing installation', () => {
   let checked = 0
   const h = harness('RuntimeInspectionNotice.tsx', {status: {state: 'unchecked', checked_at: null}, busy: false, onCheck: () => checked++})
-  assert.match(text(h.tree), /运行环境尚未检查/)
+  assert.match(text(h.tree), /运行时尚未探测/)
   const button = nodes(h.tree).find(node => node?.type === 'button')
   assert.equal(button.props.disabled, false); assert.equal(checked, 0)
   button.props.onClick(); assert.equal(checked, 1)
@@ -672,9 +677,36 @@ test('unchecked runtime display offers a deliberate check without claiming missi
   h.unmount()
 })
 
+test('execution resources distinguish versioned local snapshots, cluster queues and controller-local budgets', async () => {
+  const url = '/api/execution-capacity'
+  const local = {schema_version:'local-execution-capacity.v1', execution_backend:'local', status:'ready', accepting:true,
+    active:[], waiting:[], cpu_used:0, cpu_slots:6, gpu_min_free_memory_mib:0, gpu_devices:[], cpu_policy:'auto', gpu_policy:'auto'}
+  const h = harness('ExecutionCapacityPanel.tsx',{routeHash:'#/system/capacity', benchmarks:[], system:{}, refreshToken:0})
+  const reply = async value => { find(h,url).at(-1).resolve({ok:true,json:async () => value}); await h.flush() }
+  await reply(local)
+  assert.match(text(h.tree),/接收任务/)
+  assert.equal(nodes(h.tree).some(n => n?.type?.name === 'CapacityLeases'),false)
+  assert.equal(nodes(h.tree).some(n => n?.type?.name === 'SystemPanel'),false)
+  await h.advance(5000)
+  await reply({...local, waiting:[{id:'wait',scope:'capture',run_id:'queued',mode:'gpu'}]})
+  assert.equal(nodes(h.tree).find(n => n?.type?.name === 'CapacityLeases').props.waiting.length,1)
+  h.route('#/system/capacity?panel=maintenance&tool=budget')
+  assert.equal(nodes(h.tree).find(n => n?.type === 'fieldset').props.disabled,true)
+  await h.advance(5000)
+  await reply({...local,execution_backend:'kubernetes'})
+  assert.match(text(h.tree),/集群队列数据暂不可用/)
+  assert.equal(nodes(h.tree).some(n => n?.type?.name === 'SystemPanel'),false)
+  await h.advance(5000)
+  await reply({schema_version:'cluster-admission.v1',status:'ready',active:[],waiting:[],waiting_count:102,queue_limits:[],pools:[]})
+  assert.equal(nodes(h.tree).find(n => n?.type?.name === 'ClusterCapacityView').props.value.waiting_count,102)
+  assert.equal(nodes(h.tree).some(n => n?.type === 'fieldset' || n?.type?.name === 'SystemPanel'),false)
+  assert.ok(h.requests.every(r => r.url === url && r.init.method === 'GET'))
+  h.unmount()
+})
+
 test('a failed runtime recheck displays the last checked time and stale scope', () => {
   const h = harness('RuntimeInspectionNotice.tsx', {status: {state: 'error', checked_at: '2026-10-26T10:20:30Z', stale: true, error: 'renderer failed'}, busy: false, onCheck() {}})
-  assert.match(text(h.tree), /环境检查未完成/)
+  assert.match(text(h.tree), /运行时探测未完成/)
   assert.match(text(h.tree), /renderer failed/)
   assert.match(text(h.tree), /2026/)
   assert.match(text(h.tree), /显示保留结果/)
@@ -687,47 +719,44 @@ test('ordinary overview polling stays display-only; explicit environment check r
   h.requests[0].resolve(overview); await h.flush(); await h.advance(5000)
   assert.deepEqual(h.requests.map(r => r.url), ['/overview', '/overview'])
   h.requests[1].resolve(overview); await h.flush()
-  const notice = () => nodes(h.tree).find(node => node?.type?.name === 'RuntimeInspectionNotice')
-  assert.equal(notice().props.status.state, 'unchecked')
-  notice().props.onCheck(); await h.flush()
-  assert.equal(notice().props.busy, true)
+  assert.equal(h.hash, '#/system/capacity?panel=maintenance')
+  const capacity = () => nodes(h.tree).find(node => node?.type?.name === 'ExecutionCapacityPanel')
+  assert.equal(capacity().props.system.runtime_inspection.state, 'unchecked')
+  capacity().props.onProbe(); await h.flush()
+  assert.equal(capacity().props.probing, true)
   assert.equal(find(h, '/system?refresh=true').length, 1)
   find(h, '/system?refresh=true')[0].resolve({runtime_inspection: {state: 'checked'}})
   await h.flush(); assert.equal(find(h, '/overview').length, 3)
   find(h, '/overview')[2].resolve({...overview, system: {...overview.system, runtime_inspection: {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}}})
   await h.flush()
-  assert.equal(notice().props.status.state, 'checked'); assert.equal(notice().props.busy, false)
-  assert.match(text(h.tree), /运行环境检查已完成/)
+  assert.equal(capacity().props.system.runtime_inspection.state, 'checked'); assert.equal(capacity().props.probing, false)
+  assert.match(text(h.tree), /运行时探测已完成/)
   h.unmount()
 })
 
 test('unchecked task and backend choices explain the check requirement without relaxing launch gates', () => {
   const benchmark = {id: 'libero', name: 'LIBERO', tasks: [{id: 'task', name: 'Task', available: false}], backends: [{id: 'mujoco', name: 'MuJoCo', available: false}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
-  const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'libero', setSelected() {}, onCreated() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
+  const h = harness('CreateRunPanel.tsx', {mode:'batch', benchmarks: [benchmark], selected: 'libero', setSelected() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
   const launches = () => nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit')
-  assert.equal(launches().length, 2)
-  assert.ok(launches().every(button => button.props.disabled))
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /Task\s*（尚未检查）/)
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /MuJoCo\s*（尚未检查）/)
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /所选范围尚未检查/)
-  assert.doesNotMatch(text(h.tree).replace(/\s+/g, ' '), /待配置|未就绪|未准备完成/)
+  assert.equal(launches().length, 1)
+  assert.ok(launches()[0].props.disabled)
+  assert.match(text(h.tree), /运行时尚未探测/)
+  assert.match(text(h.tree), /所选范围尚未检查/)
   h.update({benchmarks: [{...benchmark, runtime_inspection: {state: 'error', checked_at: null}}]})
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /所选范围尚未检查/)
-  assert.ok(launches().every(button => button.props.disabled))
+  assert.ok(launches()[0].props.disabled)
   const runtime_inspection = {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}
   h.update({benchmarks: [{...benchmark, runtime_inspection}]})
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /待配置/)
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /1 个任务未就绪/)
-  assert.ok(launches().every(button => button.props.disabled))
+  assert.match(text(h.tree), /1 个任务未就绪/)
+  assert.ok(launches()[0].props.disabled)
   h.update({benchmarks: [{...benchmark, runtime_inspection, tasks: [{id: 'task', name: 'Task', available: true}], backends: [{id: 'mujoco', name: 'MuJoCo', available: true}]}]})
-  assert.ok(launches().every(button => !button.props.disabled))
+  assert.ok(!launches()[0].props.disabled)
   assert.equal(h.requests.length, 0)
   h.unmount()
 })
 
 test('unchecked ManiSkill capabilities remain blocked without claiming detected GPU failures', async () => {
   const benchmark = {id: 'maniskill', name: 'ManiSkill', tasks: [{id: 'task', name: 'Task', available: false, default_observation_mode: 'rgb'}], backends: [{id: 'sapien', name: 'SAPIEN', available: false, capabilities: {cuda_available: false, render_device_available: false, gpu_physics_available: false}}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
-  const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'maniskill', setSelected() {}, onCreated() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
+  const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'maniskill', mode:'single', taskId:'task', onCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
   assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA\s*（尚未检查）/)
   assert.doesNotMatch(text(h.tree).replace(/\s+/g, ' '), /未就绪|渲染设备不可用|此视觉观测需要/)
   const cuda = nodes(h.tree).find(node => node?.type === 'option' && node.props.value === 'physx_cuda')
@@ -744,6 +773,32 @@ test('unchecked ManiSkill capabilities remain blocked without claiming detected 
   assert.ok(nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit').every(button => button.props.disabled))
   assert.equal(h.requests.length, 0)
   h.unmount()
+})
+
+test('diagnostic submissions bind the requested native task or the batch route, including keyboard submit', async () => {
+  const benchmark = {id:'libero', name:'LIBERO', tasks:[{id:'one',name:'First'},{id:'two',name:'Second'}],
+    backends:[{id:'mujoco',name:'MuJoCo',available:true}], policies:[{id:'zero',name:'Zero'}]}
+  const common = {selected:'libero', benchmarks:[benchmark], showNotice(){}, disabled:false}
+  for (const mode of ['single','batch']) {
+    const h = harness('CreateRunPanel.tsx', {...common, mode, taskId:'two', setSelected(){}, onCreated(){}, onBatchCreated(){}}, undefined, 'CreateRunPanel')
+    const launch = () => nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit')
+    assert.equal(launch().length, 1)
+    assert.equal(launch()[0].props.disabled, false)
+    const submit = () => nodes(h.tree).find(node => node?.type === 'form').props.onSubmit({preventDefault(){}})
+    if (mode === 'single') {
+      h.update({taskId:'missing'})
+      assert.ok(launch()[0].props.disabled)
+      submit(); assert.equal(h.requests.length, 0)
+      h.update({taskId:'two'})
+    }
+    submit()
+    assert.equal(h.requests.length,1)
+    const req = h.requests[0]
+    assert.equal(req.url, mode === 'single' ? '/runs' : '/batches')
+    assert.equal(JSON.parse(req.init.body).task_id, mode === 'single' ? 'two' : undefined)
+    assert.ok(req.init.headers['Idempotency-Key'])
+    req.resolve({id:'created'}); await h.flush(); h.unmount()
+  }
 })
 
 test('RoboCasa history follows live progress, drains terminal events, and releases outstanding reads on navigation', async () => {

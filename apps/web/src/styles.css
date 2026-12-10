@@ -655,8 +655,8 @@ h1 {
   color: var(--text-muted);
 }
 .create-panel {
-  position: sticky;
-  top: 24px;
+  width: 100%;
+  max-width: 760px;
 }
 .create-heading {
   display: flex;
@@ -665,15 +665,6 @@ h1 {
   min-height: 48px;
   padding: 10px 16px;
   border-bottom: 0.5px solid var(--border);
-}
-.create-icon {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-2);
-  background: var(--accent-soft);
-  color: var(--accent-text);
 }
 .create-heading h2 {
   font-size: var(--font-size-2);
@@ -1219,122 +1210,6 @@ h1 {
   height: 2px;
   border-radius: 1px;
 }
-.system-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  gap: 16px;
-  align-items: start;
-}
-.hardware-list {
-  padding: 0 16px;
-}
-.hardware-list > div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 0.5px solid var(--divider);
-}
-.hardware-list > div:last-child {
-  border-bottom: 0;
-}
-.hardware-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-2);
-  background: var(--surface-muted);
-  color: var(--text-muted);
-}
-.hardware-list strong {
-  display: block;
-  font-size: var(--font-size-1);
-  font-weight: 500;
-  color: var(--text-muted);
-}
-.hardware-list > div > div {
-  min-width: 0;
-}
-.hardware-list > div > div > small {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--font-size-2);
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-.hardware-list b {
-  margin-left: auto;
-  font-weight: 500;
-  color: var(--text);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.hardware-list b small {
-  font-size: var(--font-size-1);
-  font-weight: 400;
-  color: var(--text-muted);
-}
-.hardware-list b.python-version {
-  max-width: 140px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.hardware-note,
-.system-info-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 4px 16px 16px;
-  padding: 8px 12px;
-  border-radius: var(--radius-2);
-  font-size: var(--font-size-1);
-  overflow-wrap: anywhere;
-}
-.hardware-note {
-  background: var(--warning-soft);
-  color: var(--warning-text);
-}
-.system-info-card {
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-}
-.hardware-note svg,
-.system-info-card svg {
-  margin-top: 2px;
-}
-.runtime-configs {
-  display: grid;
-  gap: 12px;
-  padding: 0 16px 16px;
-}
-.runtime-config {
-  min-width: 0;
-  margin: 0;
-  padding: 12px 12px 0;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-2);
-}
-.runtime-config legend {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  max-width: 100%;
-  padding: 0 4px;
-  font-size: var(--font-size-1);
-  color: var(--text-muted);
-}
-.runtime-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 500;
-  color: var(--text);
-}
-.runtime-name > svg {
-  color: var(--text-muted);
-}
 .path-input {
   font-family: var(--font-mono) !important;
   font-size: var(--font-size-1) !important;
@@ -1344,21 +1219,6 @@ h1 {
   font-size: var(--font-size-1);
   color: var(--warning-text);
   overflow-wrap: anywhere;
-}
-.settings-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  border-top: 0.5px solid var(--border);
-}
-.settings-actions > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-muted);
-  font-size: var(--font-size-1);
 }
 .unsaved-label {
   font-size: var(--font-size-1);
@@ -1414,17 +1274,6 @@ h1 {
   }
   .run-name small {
     max-width: 180px;
-  }
-  .system-grid {
-    grid-template-columns: 1fr;
-  }
-  .hardware-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 24px;
-  }
-  .hardware-list > div:nth-child(3) {
-    border-bottom: 0;
   }
 }
 @media (max-width: 1050px) {
@@ -1530,18 +1379,9 @@ h1 {
   .log-lines {
     padding: 12px;
   }
-  .hardware-list {
-    grid-template-columns: 1fr;
-  }
-  .hardware-list > div:nth-child(3) {
-    border-bottom: 0.5px solid var(--divider);
-  }
   .toast {
     right: 16px;
     bottom: 16px;
-  }
-  .runtime-config legend {
-    gap: 8px;
   }
 }
 @media (max-width: 450px) {
@@ -1560,9 +1400,6 @@ h1 {
   }
   .chart-heading {
     align-items: flex-start;
-  }
-  .runtime-config legend {
-    flex-wrap: wrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {

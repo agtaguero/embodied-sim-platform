@@ -3,7 +3,7 @@ import { Box, Eye, EyeOff, LogOut } from 'lucide-react'
 import { api, AUTH_REQUIRED_EVENT } from '../../shared/api'
 import { forgetWarmups } from '../evaluation/warmup-session'
 import { rememberQueuedCapture } from '../../shared/pending-capture'
-import { workspaceSections, type WorkspaceSection } from '../../shared/workspace-navigation'
+import { normalizeWorkspaceHash, workspaceSections, type WorkspaceSection } from '../../shared/workspace-navigation'
 import './AccessGate.css'
 
 type Access = 'checking' | 'required' | 'ready' | 'unreachable'
@@ -21,7 +21,7 @@ const returnRouteKey = 'sim-platform.auth.return-route'
 
 function isWorkspaceHash(hash: unknown): hash is string {
   if (typeof hash !== 'string' || !hash.startsWith('#/')) return false
-  const [section, view, rest] = hash.slice(2).split('?', 1)[0].split('/')
+  const [section, view, rest] = normalizeWorkspaceHash(hash).slice(2).split('?', 1)[0].split('/')
   return (
     rest === undefined &&
     Object.hasOwn(workspaceSections, section) &&

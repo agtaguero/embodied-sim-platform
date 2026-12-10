@@ -16,12 +16,12 @@ export default function RuntimeInspectionNotice({
       <span>
         <strong>
           {checking
-            ? '正在检查运行环境'
+            ? '正在探测运行时'
             : status?.state === 'error'
-              ? '环境检查未完成'
+              ? '运行时探测未完成'
               : checked
-                ? '上次环境检查'
-                : '运行环境尚未检查'}
+                ? '上次运行时探测'
+                : '运行时尚未探测'}
         </strong>
         {status?.task_id && (
           <span>
@@ -37,7 +37,7 @@ export default function RuntimeInspectionNotice({
         )}
       </span>
       <button className="button secondary compact" disabled={checking} onClick={onCheck}>
-        {checking ? '检查中…' : '检查运行环境'}
+        {checking ? '探测中…' : '探测运行时'}
       </button>
     </div>
   )

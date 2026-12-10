@@ -69,11 +69,12 @@ class BenchmarkResources:
         return {k: v for k, v in item.items()
                 if k not in {'definition', 'scene_definition', 'dependencies', 'dependency_tokens', 'evidence', 'warnings'}}
 
-    def listing(self, benchmark, kind, query='', page=1, page_size=24, collection='', refresh=False):
+    def listing(self, benchmark, kind, query='', page=1, page_size=24, collection='', refresh=False, *, native_id=''):
         catalog = self.catalog(benchmark, refresh)
         rows = catalog['tasks' if kind == 'task' else 'assets']
         needle = query.strip().casefold()
-        rows = [row for row in rows if (not collection or row.get('collection_id') == collection)
+        rows = [row for row in rows if (not native_id or row.get('native_id') == native_id)
+                and (not collection or row.get('collection_id') == collection)
                 and (not needle or needle in ' '.join(str(row.get(k, '')) for k in ('name', 'path', 'native_id', 'suite')).casefold())]
         total = len(rows)
         return {'items': [self.compact(row) for row in rows[(page - 1) * page_size:page * page_size]],
@@ -99,9 +100,6 @@ class BenchmarkResources:
             result['dependency_note'] = '以下为固定声明引用或候选资产池。场景中的实际物体、布局和初态由原生任务 reset 决定。'
             result['collections'] = catalog['collections']
             result['links'] = [{'label': '打开原生评测', 'href': '#/evaluation/' + benchmark}]
-            if benchmark != 'robodojo':
-                result['links'].append({'label': '打开此任务的环境检查',
-                    'href': '#/system/checks?' + urlencode({'benchmark': benchmark, 'task': item['native_id']})})
             result['preview_supported'] = benchmark != 'robodojo'
             result['preview_note'] = ('通过现有环境检查队列运行 1 步并读取实际相机图像；不产生模型评分。' if benchmark != 'robodojo'
                                       else 'RoboDojo 通过原生评测入口查看任务场景录像；资产模型可直接预览。')
@@ -112,6 +110,9 @@ class BenchmarkResources:
                 except ValueError:
                     result['preview_supported'] = False
                     result['preview_note'] = '本站尚未配置通用任务场景预览执行器。可查看已有记录，或打开该基准的原生评测。'
+            if result['preview_supported']:
+                result['links'].append({'rel': 'diagnose', 'label': '诊断试跑', 'href': '#/resources/benchmarks?' + urlencode(
+                    {'benchmark': benchmark, 'kind': 'task', 'id': identifier, 'action': 'diagnose'})})
         else:
             result['related'] = [self.compact(t) for t in catalog['tasks'] if identifier in t['dependencies']]
             result['dependency_note'] = '直接关联来自任务固定声明；同包资产不表示每次运行都会使用。'

@@ -25,8 +25,8 @@ def mount_benchmark_resources_api(app, service):
     @router.get('/{benchmark}')
     def listing(benchmark: str, kind: Literal['task', 'asset'] = 'task', query: str = Query('', max_length=300),
                 page: int = Query(1, ge=1), page_size: int = Query(24, ge=1, le=100),
-                collection: str = '', refresh: bool = False):
-        return service.listing(benchmark, kind, query, page, page_size, collection, refresh)
+                collection: str = '', refresh: bool = False, native_id: str = Query('', max_length=240)):
+        return service.listing(benchmark, kind, query, page, page_size, collection, refresh, native_id=native_id)
 
     @router.get('/{benchmark}/assets/{identifier}/bundle')
     def bundle(benchmark: str, identifier: str):

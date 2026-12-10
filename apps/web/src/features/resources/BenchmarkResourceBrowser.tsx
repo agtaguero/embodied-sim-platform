@@ -12,7 +12,9 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react'
-import { api } from '../../shared/api'
+import { api, type Benchmark } from '../../shared/api'
+import { usePolledResource } from '../../shared/usePolledResource'
+import { CreateRunPanel } from '../runs/CreateRunPanel'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../shared/workspace-navigation'
 import type { BenchmarkVisualBundle } from './benchmark-visuals'
 import './BenchmarkResourceBrowser.css'
@@ -57,7 +59,7 @@ type Detail = Entry & {
   evidence?: { path: string; sha256: string; pinned: boolean }[]
   warnings?: string[]
   dependency_note: string
-  links?: { label: string; href: string }[]
+  links?: { rel?: 'diagnose'; label: string; href: string }[]
   preview_supported?: boolean
   preview_note?: string
   dependency_tokens?: string[]
@@ -275,7 +277,42 @@ function NativePreview({ detail }: { detail: Detail }) {
   )
 }
 
-function ResourceDetail({ detail }: { detail: Detail }) {
+type Notice = (message: string, error?: boolean) => void
+
+function TaskDiagnostic({ detail, showNotice }: { detail: Detail; showNotice: Notice }) {
+  const { data, error, loading, refresh } = usePolledResource<{ items: Benchmark[] }>('/benchmarks', {
+    intervalMs: 5000,
+  })
+  return (
+    <>
+      {error && (
+        <div className="runtime-error" role="alert">
+          {error}{' '}
+          <button className="text-button" onClick={() => void refresh()}>
+            重新读取
+          </button>
+        </div>
+      )}
+      {loading && !data && <p role="status">正在读取诊断选项…</p>}
+      {data && detail.native_id && (
+        <CreateRunPanel
+          mode="single"
+          selected={detail.benchmark}
+          taskId={detail.native_id}
+          benchmarks={data.items}
+          disabled={!!error}
+          showNotice={showNotice}
+          onCreated={(run) => {
+            navigateWorkspace('runs', 'history', { run: run.id })
+            showNotice('诊断试跑已提交')
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function ResourceDetail({ detail, diagnose, showNotice }: { detail: Detail; diagnose: boolean; showNotice: Notice }) {
   const [bundle, setBundle] = useState<BenchmarkVisualBundle | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
@@ -292,13 +329,26 @@ function ResourceDetail({ detail }: { detail: Detail }) {
         <p>{detail.path || detail.native_id}</p>
         <div className="benchmark-preview-actions">
           {detail.links?.map((link) => (
-            <a key={link.href} className="button secondary" href={link.href}>
-              {link.label}
+            <a
+              key={link.href}
+              className="button secondary"
+              href={diagnose && link.rel === 'diagnose' ? href(detail) : link.href}
+            >
+              {diagnose && link.rel === 'diagnose' ? '收起诊断试跑' : link.label}
               <ArrowUpRight size={14} />
             </a>
           ))}
         </div>
       </header>
+      {diagnose &&
+        detail.kind === 'task' &&
+        (detail.links?.some((link) => link.rel === 'diagnose') ? (
+          <TaskDiagnostic detail={detail} showNotice={showNotice} />
+        ) : (
+          <p className="benchmark-empty" role="status">
+            {detail.preview_note || '此任务未开放诊断试跑。'}
+          </p>
+        ))}
       {detail.kind === 'asset' &&
         !detail.scene_definition &&
         !detail.preview_unavailable &&
@@ -457,7 +507,13 @@ function ResourceDetail({ detail }: { detail: Detail }) {
   )
 }
 
-export default function BenchmarkResourceBrowser({ refreshToken = 0 }: { refreshToken?: number }) {
+export default function BenchmarkResourceBrowser({
+  refreshToken = 0,
+  showNotice,
+}: {
+  refreshToken?: number
+  showNotice: Notice
+}) {
   const route = useWorkspaceRoute(),
     benchmark = route.params.get('benchmark') || 'libero',
     kind = route.params.get('kind') === 'asset' ? 'asset' : 'task'
@@ -468,6 +524,7 @@ export default function BenchmarkResourceBrowser({ refreshToken = 0 }: { refresh
     page = Number.isInteger(number) && number > 0 ? number : 1
   const [search, setSearch] = useState(query),
     [revision, setRevision] = useState(0)
+  const legacyTask = !id && kind === 'task' ? route.params.get('task') : null
   const summary = useRead<Summary>('/benchmark-resources', refreshToken)
   const params = new URLSearchParams({
     kind,
@@ -476,6 +533,10 @@ export default function BenchmarkResourceBrowser({ refreshToken = 0 }: { refresh
     query,
     collection,
   })
+  if (legacyTask) {
+    params.set('native_id', legacyTask)
+    params.set('page_size', '1')
+  }
   const catalog = useRead<Catalog>(
     id ? null : `/benchmark-resources/${encodeURIComponent(benchmark)}?${params}`,
     refreshToken + revision,
@@ -485,6 +546,16 @@ export default function BenchmarkResourceBrowser({ refreshToken = 0 }: { refresh
     id ? `/benchmark-resources/${encodeURIComponent(benchmark)}/${kind}/${encodeURIComponent(id)}` : null,
     refreshToken + revision,
   )
+  const resolvedTask = legacyTask ? catalog.data?.items.find((item) => item.native_id === legacyTask) : undefined
+  useEffect(() => {
+    if (resolvedTask)
+      navigateWorkspace(
+        'resources',
+        'benchmarks',
+        { benchmark, kind: 'task', id: resolvedTask.id, action: 'diagnose' },
+        true,
+      )
+  }, [benchmark, resolvedTask])
   const navigate = (patch: Record<string, string | undefined>) =>
     navigateWorkspace('resources', 'benchmarks', {
       benchmark,
@@ -519,7 +590,12 @@ export default function BenchmarkResourceBrowser({ refreshToken = 0 }: { refresh
           {summary.error}
         </p>
       )}
-      {id ? (
+      {legacyTask ? (
+        <p role="status" className="benchmark-empty">
+          {catalog.error ||
+            (catalog.loading || resolvedTask ? '正在定位原任务…' : '此任务已不在当前 Benchmark 目录中。')}
+        </p>
+      ) : id ? (
         <>
           <a className="benchmark-back" href={workspaceHref('resources', 'benchmarks', { benchmark, kind })}>
             <ArrowLeft size={15} />
@@ -531,7 +607,14 @@ export default function BenchmarkResourceBrowser({ refreshToken = 0 }: { refresh
               {detail.error}
             </p>
           )}
-          {detail.data && <ResourceDetail key={`${benchmark}/${kind}/${id}`} detail={detail.data} />}
+          {detail.data && (
+            <ResourceDetail
+              key={`${benchmark}/${kind}/${id}`}
+              detail={detail.data}
+              diagnose={route.params.get('action') === 'diagnose'}
+              showNotice={showNotice}
+            />
+          )}
         </>
       ) : (
         <>

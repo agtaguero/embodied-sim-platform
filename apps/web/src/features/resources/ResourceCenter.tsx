@@ -1415,7 +1415,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
   if (view === 'benchmarks')
     return (
       <Suspense fallback={<p role="status">正在加载 Benchmark 资源…</p>}>
-        <BenchmarkResourceBrowser refreshToken={refreshToken} />
+        <BenchmarkResourceBrowser refreshToken={refreshToken} showNotice={showNotice} />
       </Suspense>
     )
   return (

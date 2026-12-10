@@ -58,14 +58,34 @@ test('manual inventory refresh is sent once and does not force scans on later na
   h.unmount()
 })
 
-test('execution jump selects the requested task without resetting later choices on overview polling', async () => {
-  const benchmark = {id: 'libero', name: 'LIBERO', tasks: [{id: 'first', name: 'First'}, {id: 'target', name: 'Target'}], backends: [{id: 'mujoco', name: 'MuJoCo', available: true}], policies: [{id: 'zero', name: 'Zero'}]}
-  const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'libero', requestedTask: 'target', setSelected() {}, onCreated() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
-  const select = () => nodes(h.tree).find((n) => n?.type === 'select' && nodes(n).some((option) => option?.type === 'option' && option.props.value === 'target'))
-  assert.equal(select().props.value, 'target')
-  select().props.onChange({target: {value: 'first'}}); await h.flush()
-  h.update({benchmarks: [{...benchmark, tasks: benchmark.tasks.map((t) => ({...t}))}]})
-  assert.equal(select().props.value, 'first')
-  assert.equal(h.requests.length, 0)
+test('polling diagnostic options keeps the bound native task and the edited step limit', async () => {
+  const benchmark = {id: 'libero', name: 'LIBERO', tasks: [{id:'first',name:'First'}, {id:'target',name:'Target', max_episode_steps:150}],
+    backends:[{id:'mujoco',name:'MuJoCo',available:true}], policies:[{id:'zero',name:'Zero'}]}
+  const h = harness('CreateRunPanel.tsx', {benchmarks:[benchmark], mode:'single', selected:'libero', taskId:'target',
+    onCreated(){}, showNotice(){}, disabled:false}, undefined, 'CreateRunPanel')
+  const steps = () => nodes(h.tree).find(n => n?.type === 'input' && n.props.max === 20000)
+  assert.equal(steps().props.value,150)
+  steps().props.onChange({target:{value:'26'}}); await h.flush()
+  h.update({benchmarks:[{...benchmark,tasks:benchmark.tasks.map(t => ({...t}))}]})
+  assert.equal(steps().props.value,26)
+  nodes(h.tree).find(n => n?.type === 'form').props.onSubmit({preventDefault(){}})
+  assert.equal(JSON.parse(h.requests[0].init.body).task_id,'target')
+  assert.equal(JSON.parse(h.requests[0].init.body).max_steps,26)
+  h.requests[0].resolve({id:'r'}); await h.flush(); h.unmount()
+})
+
+test('a diagnostic bookmark resolves the exact native task and replaces the URL with the catalog ID', async () => {
+  const h = harness('BenchmarkResourceBrowser.tsx', {routeHash:'#/system/checks?benchmark=libero&task=cup%2Fone'})
+  const match = h.requests.find(r => r.url.includes('native_id=cup%2Fone'))
+  assert.ok(match)
+  match.resolve(listing('other')); await h.flush()
+  assert.match(text(h.tree), /不在当前 Benchmark 目录/)
+  h.route('#/system/checks?benchmark=libero&task=cup%2Ftwo')
+  h.requests.find(r => r.url.includes('native_id=cup%2Ftwo')).resolve({
+    ...listing('found'), items:[{id:'catalog-id', kind:'task', native_id:'cup/two', name:'Task', benchmark:'libero'}]})
+  await h.flush()
+  assert.equal(h.hash, '#/resources/benchmarks?benchmark=libero&kind=task&id=catalog-id&action=diagnose')
+  assert.equal(find(h, '/benchmark-resources/libero/task/catalog-id').length,1)
+  assert.equal(h.requests.some(r => r.init.method === 'POST'),false)
   h.unmount()
 })

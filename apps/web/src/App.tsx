@@ -4,10 +4,7 @@ import {
   ArrowRight,
   Box,
   BrainCircuit,
-  Check,
   CheckCircle2,
-  CircleAlert,
-  Clock3,
   Cpu,
   FlaskConical,
   LayoutDashboard,
@@ -24,7 +21,6 @@ import { api } from './shared/api'
 import { usePolledResource } from './shared/usePolledResource'
 import { dataReturnParams } from './features/data/data-workspace-state'
 import type { GenerationDestination, GenerationNavigation } from './features/generation/generation-navigation'
-import RuntimeInspectionNotice from './features/runs/RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
 import { WarmupNotice } from './features/evaluation/EvaluationWarmup'
 import { LogoutButton, ProjectSelector, useResourceRegistrationAllowed } from './features/auth/AccessGate'
@@ -38,8 +34,8 @@ import {
   resourceNavParent,
 } from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
-import type { Batch, Benchmark, LogLine, Overview, Run, SystemInfo } from './shared/api'
-import { formatTime, isModelEvaluation, isActive } from './features/runs/run-presentation'
+import type { Batch, LogLine, Overview, Run, SystemInfo } from './shared/api'
+import { formatTime, isActive } from './features/runs/run-presentation'
 import { Empty } from './shared/EmptyState'
 import { RunHistory } from './features/runs/RunHistory'
 import { DeleteRunDialog } from './features/runs/DeleteRunDialog'
@@ -47,7 +43,6 @@ import { CreateRunPanel } from './features/runs/CreateRunPanel'
 import { BatchPanel } from './features/runs/BatchPanel'
 import { RunTable } from './features/runs/RunTable'
 import { RunDetail } from './features/runs/RunDetail'
-import { SystemPanel } from './features/runs/SystemPanel'
 import { shown } from './shared/display'
 
 // Each workspace section is its own chunk, fetched on first visit.
@@ -85,7 +80,7 @@ const moduleCards = [
 const auxiliaryNav = [
   { section: 'runs' as const, view: 'history', name: '运行记录', icon: Activity },
   { section: 'capture' as const, view: 'live', name: '示范采集', icon: Video },
-  { section: 'system' as const, view: 'environment', name: '本机环境', icon: Cpu },
+  { section: 'system' as const, view: 'capacity', name: '执行资源', icon: Cpu },
 ]
 
 function readGenerationContext(value: string | null): GenerationDestination | null {
@@ -248,41 +243,39 @@ export default function App() {
     if (overviewEnabled) await refresh()
     setRefreshing(false)
   }
-  const checkEnvironment = async () => {
+  const checkEnvironment = async (saved = false, cluster = false) => {
+    const prefix = saved ? '配置已保存。' : ''
     setCheckingEnvironment(true)
     try {
-      const result = await api<SystemInfo>('/system?refresh=true')
-      const check = result.runtime_inspection
+      const check = cluster
+        ? (await api<{ items: Overview['benchmarks'] }>('/benchmarks?refresh=true')).items[0]?.runtime_inspection
+        : (await api<SystemInfo>('/system?refresh=true')).runtime_inspection
       showNotice(
-        check?.refreshing
-          ? `已提交环境检查 ${check.task_id || ''}，可稍后回来查看`
-          : check?.error || '运行环境检查已完成，请查看各任务的就绪状态',
+        prefix +
+          (check?.refreshing
+            ? '已提交运行时探测，可稍后查看'
+            : check?.error || (check?.state === 'checked' ? '运行时探测已完成' : '尚未取得运行时探测结果')),
         !!check?.error,
       )
       await refresh()
     } catch (error) {
       await refresh()
-      showNotice(error instanceof Error ? error.message : '环境检查失败', true)
+      showNotice(prefix + (error instanceof Error ? error.message : '运行时探测失败'), true)
     } finally {
       setCheckingEnvironment(false)
     }
   }
   useEffect(() => {
     const benchmark = route.params.get('benchmark')
-    if (section === 'system' && view === 'checks' && benchmark) setSelectedBenchmark(benchmark)
+    if (section === 'runs' && view === 'batches' && route.params.get('action') === 'new' && benchmark)
+      setSelectedBenchmark(benchmark)
   }, [route, section, view])
   const onBatchCreated = async (batch: Batch) => {
     setRunsRefreshToken((value) => value + 1)
     setBatchesRefreshToken((value) => value + 1)
-    navigate('runs', 'batches', {})
+    navigate('runs', 'batches', { batch: batch.id })
     await refresh()
     showNotice(`已提交整套环境检查：${batch.planned_tasks} 个任务`)
-  }
-  const onCreated = async (run: Run) => {
-    setRunsRefreshToken((value) => value + 1)
-    selectRun(run)
-    await refresh()
-    showNotice(isModelEvaluation(run) ? '固定协议模型评测已提交，可查看真实画面与结果' : '运行已提交，可查看实时日志')
   }
   const cancel = async (run: Run) => {
     const path = `/runs/${encodeURIComponent(run.id)}`
@@ -305,19 +298,8 @@ export default function App() {
   const completed = overview?.summary?.completed_runs ?? runs.filter((r) => r.status === 'succeeded').length
   const totalRuns = overview?.summary?.total_runs ?? runs.length
   const gpuCount = system.gpus?.length ?? 0
-  const inspectionPending = !!system.runtime_inspection && !system.runtime_inspection.checked_at
-  const readiness = (benchmark: Benchmark) => {
-    if (inspectionPending) return { state: 'pending', label: '待检查', detail: '' }
-    const backend = benchmark.backends.find((item) => item.available)
-    if (backend && benchmark.tasks.some((task) => task.available !== false))
-      return { state: 'ready', label: '就绪', detail: [backend.name, benchmark.version].filter(Boolean).join(' / ') }
-    return {
-      state: 'blocked',
-      label: '需配置',
-      detail: benchmark.backends.find((item) => item.reason)?.reason || '没有可用的运行时或任务',
-    }
-  }
-  const blockedBenchmarks = inspectionPending ? [] : benchmarks.filter((b) => readiness(b).state === 'blocked')
+  const inspectionPending = !system.runtime_inspection?.checked_at
+  const blockedCount = inspectionPending ? 0 : benchmarks.length - available
   const deleteRun = async (run: Run) => {
     await api(`/runs/${encodeURIComponent(run.id)}`, { method: 'DELETE' })
     deletedRunIds.current.add(run.id)
@@ -418,7 +400,7 @@ export default function App() {
                   aria-current={section === item.section ? 'page' : undefined}
                   onClick={(event) => {
                     event.preventDefault()
-                    navigate(item.section, item.view)
+                    navigate(item.section, item.view, item.section === 'system' ? {} : undefined)
                   }}
                 >
                   <item.icon size={16} />
@@ -436,7 +418,11 @@ export default function App() {
           <span className="sidebar-identity">
             <span>
               {overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`} />}
-              {overviewEnabled && connectionError ? '连接异常' : gpuCount ? `本机运行，${gpuCount} 张 GPU` : '本机运行'}
+              {overviewEnabled && connectionError
+                ? '连接异常'
+                : overviewEnabled && overview
+                  ? '服务已连接'
+                  : '仿真工作台'}
             </span>
             <small>v{__APP_VERSION__}</small>
           </span>
@@ -543,6 +529,16 @@ export default function App() {
                   onOpenDestination={openGenerationDestination}
                 />
               )
+            ) : section === 'system' ? (
+              <ExecutionCapacityPanel
+                refreshToken={runsRefreshToken}
+                system={system}
+                benchmarks={benchmarks}
+                refreshOverview={refresh}
+                onProbe={checkEnvironment}
+                probing={checkingEnvironment}
+                showNotice={showNotice}
+              />
             ) : loading && !overview ? (
               <div className="loading-surface">
                 <LoaderCircle size={20} className="spin" />
@@ -565,20 +561,31 @@ export default function App() {
                         <strong className="stat-value">{completed}</strong>
                         <span className="stat-note">共 {totalRuns} 次运行</span>
                       </div>
-                      <div className="stat-tile">
-                        <span className="stat-label">可运行基准</span>
+                      <a
+                        className="stat-tile capacity-home-link"
+                        href={workspaceHref('system', 'capacity', { panel: 'maintenance' })}
+                      >
+                        <span className="stat-label">
+                          环境就绪 <ArrowRight size={14} />
+                        </span>
                         <strong className="stat-value">
                           {inspectionPending ? '—' : available}
-                          <small> / {benchmarks.length}</small>
+                          <small> / {benchmarks.length} 个基准</small>
                         </strong>
-                        <span className={`stat-note ${blockedBenchmarks.length ? 'warning' : ''}`}>
-                          {inspectionPending
-                            ? '运行环境尚未检查'
-                            : blockedBenchmarks.length
-                              ? `${shown(blockedBenchmarks[0].name)}${blockedBenchmarks.length > 1 ? ` 等 ${blockedBenchmarks.length} 个` : ''} 需配置`
-                              : '全部就绪'}
+                        <span className={'stat-note ' + (blockedCount ? 'warning' : '')}>
+                          {system.runtime_inspection?.error
+                            ? '上次探测未完成'
+                            : system.runtime_inspection?.refreshing
+                              ? '正在探测'
+                              : inspectionPending
+                                ? '运行时尚未探测'
+                                : blockedCount
+                                  ? blockedCount + ' 个需处理'
+                                  : '全部就绪'}
+                          {system.runtime_inspection?.checked_at &&
+                            ' · ' + formatTime(system.runtime_inspection.checked_at)}
                         </span>
-                      </div>
+                      </a>
                       <div className="stat-tile">
                         <span className="stat-label">GPU</span>
                         <strong className="stat-value">{inspectionPending || !system.gpus ? '—' : gpuCount}</strong>
@@ -629,52 +636,6 @@ export default function App() {
                           onSelect={selectRun}
                         />
                       </section>
-                      <section className="section-panel readiness-panel" aria-label="环境就绪">
-                        <div className="section-heading">
-                          <div>
-                            <h2>环境就绪</h2>
-                            <p>
-                              {system.runtime_inspection?.refreshing
-                                ? `正在检查 · ${system.runtime_inspection.task_id || ''}`
-                                : inspectionPending
-                                  ? '尚未检查'
-                                  : system.runtime_inspection?.checked_at
-                                    ? `检查于 ${formatTime(system.runtime_inspection.checked_at)}`
-                                    : '已登记的运行时'}
-                            </p>
-                          </div>
-                          <button
-                            className="button secondary compact"
-                            disabled={checkingEnvironment || system.runtime_inspection?.refreshing}
-                            onClick={() => void checkEnvironment()}
-                          >
-                            {checkingEnvironment || system.runtime_inspection?.refreshing ? '检查中…' : '重新检查'}
-                          </button>
-                        </div>
-                        <ul className="readiness-list">
-                          {benchmarks.map((benchmark) => {
-                            const item = readiness(benchmark)
-                            return (
-                              <li key={benchmark.id}>
-                                <span className={`readiness-icon ${item.state}`} aria-hidden="true">
-                                  {item.state === 'ready' ? (
-                                    <Check size={14} strokeWidth={2.5} />
-                                  ) : item.state === 'blocked' ? (
-                                    <CircleAlert size={14} strokeWidth={2} />
-                                  ) : (
-                                    <Clock3 size={14} strokeWidth={2} />
-                                  )}
-                                </span>
-                                <span className="readiness-text">
-                                  <strong>{shown(benchmark.name)}</strong>
-                                  {item.detail && <small>{item.detail}</small>}
-                                </span>
-                                <span className={`readiness-label ${item.state}`}>{item.label}</span>
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      </section>
                     </div>
                   </>
                 )}
@@ -707,8 +668,25 @@ export default function App() {
                         !runError && <p role="status">正在读取运行详情…</p>
                       )}
                     </>
+                  ) : view === 'batches' && route.params.get('action') === 'new' ? (
+                    <>
+                      <a className="button secondary workspace-back" href={workspaceHref('runs', 'batches')}>
+                        返回检查批次
+                      </a>
+                      <CreateRunPanel
+                        mode="batch"
+                        benchmarks={benchmarks}
+                        selected={selectedBenchmark}
+                        setSelected={setSelectedBenchmark}
+                        onBatchCreated={onBatchCreated}
+                        showNotice={showNotice}
+                        disabled={!!connectionError}
+                      />
+                    </>
                   ) : view === 'batches' ? (
                     <BatchPanel
+                      key={route.params.get('batch') || 'batches'}
+                      initialBatch={route.params.get('batch') || ''}
                       benchmarks={benchmarks}
                       refreshToken={batchesRefreshToken}
                       onSelect={selectRun}
@@ -728,35 +706,6 @@ export default function App() {
                     key={route.params.get('recipe') || 'capture'}
                     initialRecipe={route.params.get('recipe') || undefined}
                   />
-                )}
-                {section === 'system' && (
-                  <>
-                    {view !== 'capacity' && (
-                      <RuntimeInspectionNotice
-                        status={system.runtime_inspection}
-                        busy={checkingEnvironment}
-                        onCheck={() => void checkEnvironment()}
-                      />
-                    )}
-                    {view === 'environment' && (
-                      <SystemPanel system={system} benchmarks={benchmarks} refresh={refresh} showNotice={showNotice} />
-                    )}
-                    {view === 'capacity' && <ExecutionCapacityPanel refreshToken={runsRefreshToken} />}
-                    {view === 'checks' && (
-                      <div className="workspace-environment-check">
-                        <CreateRunPanel
-                          benchmarks={benchmarks}
-                          selected={selectedBenchmark}
-                          requestedTask={route.params.get('task') || ''}
-                          setSelected={setSelectedBenchmark}
-                          onCreated={onCreated}
-                          onBatchCreated={onBatchCreated}
-                          showNotice={showNotice}
-                          disabled={!!connectionError}
-                        />
-                      </div>
-                    )}
-                  </>
                 )}
               </>
             )}

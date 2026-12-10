@@ -163,6 +163,35 @@ async function waitForWorkspace(page, href, waitForIdle) {
   await waitForIdle(href)
 }
 
+async function checkExecutionResources(page, base) {
+  await page.evaluate(() => (window.location.hash = '#/system/capacity'))
+  const maintenance = page.getByRole('link', { name: '本机维护', exact: true })
+  await maintenance.waitFor()
+  assert.equal(await page.getByLabel('Python 解释器路径').count(), 0)
+  await maintenance.click()
+  await page.getByLabel('运行时', { exact: true }).selectOption('libero')
+  await page.getByLabel('Python 解释器路径').waitFor()
+  assert.equal(await page.getByLabel('源码目录', { exact: true }).count(), 1)
+  await page.getByRole('link', { name: '调度预算', exact: true }).click()
+  await page.getByRole('button', { name: '保存容量', exact: true }).waitFor()
+
+  const response = await page.request.get(base + '/api/benchmark-resources/libero?page_size=1')
+  assert.ok(response.ok())
+  const [task] = (await response.json()).items
+  await page.evaluate((nativeID) => {
+    window.location.hash = '#/system/checks?' + new URLSearchParams({ benchmark: 'libero', task: nativeID })
+  }, task.native_id)
+  await page.getByRole('button', { name: '启动诊断试跑' }).waitFor()
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'), task.id)
+  await page.getByRole('button', { name: '运行 1 步原生预览' }).waitFor()
+  assert.equal(await page.getByRole('button', { name: /运行\s*全部任务/ }).count(), 0)
+  await page.evaluate(() => (window.location.hash = '#/runs/batches'))
+  await page.getByRole('link', { name: '新建整套检查' }).click()
+  await page.getByRole('heading', { name: '新建整套检查' }).waitFor()
+  await page.getByRole('button', { name: /运行\s*全部任务/ }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '启动诊断试跑' }).count(), 0)
+}
+
 async function checkAssetSceneFlow(page) {
   await page.evaluate(() => (window.location.hash = '#/resources/assets'))
   const addAsset = page.getByRole('button', { name: '添加资产', exact: true })
@@ -387,11 +416,15 @@ async function main() {
       if (view.label && heading !== view.label) failures.push(`${view.href}: heading "${heading}" != "${view.label}"`)
       console.log(`ok ${view.href} ${heading}`)
     }
+    location = 'execution resources, diagnostic task and batch entry points'
+    await checkExecutionResources(page, base)
     location = 'asset library and scene drafts'
     await checkAssetSceneFlow(page)
     location = 'recipe controls'
     await checkRecipeControls(page)
-    console.log(`smoke: ${views.length} views, asset search, scene draft versions and mobile recipe controls checked`)
+    console.log(
+      `smoke: ${views.length} views, execution resources, diagnostic entries, asset search, scene drafts and mobile recipe controls checked`,
+    )
   } catch (error) {
     failures.push(`${location}: ${String(error && error.stack ? error.stack : error)}`)
   } finally {

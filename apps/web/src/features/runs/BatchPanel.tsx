@@ -9,16 +9,18 @@ import { workspaceHref } from '../../shared/workspace-navigation'
 export function BatchPanel({
   benchmarks,
   refreshToken,
+  initialBatch = '',
   onSelect,
   showNotice,
 }: {
   benchmarks: Benchmark[]
+  initialBatch?: string
   refreshToken: number
   onSelect: (run: Run) => void
   showNotice: (message: string, error?: boolean) => void
 }) {
   const [items, setItems] = useState<Batch[]>([])
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedId] = useState(initialBatch)
   const [detail, setDetail] = useState<Batch | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -89,10 +91,10 @@ export function BatchPanel({
       <div className="section-heading">
         <h2>
           <Layers3 size={16} />
-          整套环境运行 <span className="count-badge">{items.length}</span>
+          整套检查 <span className="count-badge">{items.length}</span>
         </h2>
-        <a className="text-button" href={workspaceHref('system', 'checks')}>
-          新建环境检查
+        <a className="text-button" href={workspaceHref('runs', 'batches', { action: 'new' })}>
+          新建整套检查
         </a>
       </div>
       {error && (

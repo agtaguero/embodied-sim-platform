@@ -36,7 +36,7 @@ PASSW、CREDENTIAL、PRIVATE、API_KEY、ACCESS_KEY、AUTH、COOKIE 的变量即
 
 ## 迁移本机安装与模型绑定
 
-运行时设置和 RoboTwin、RoboCasa 的 Pi0.5 安装绑定以含有 `.sim-platform-root` 的工程目录为基准。例如，策略解释器写为 `.runtimes/envs/policy-pi05/bin/python`。工作台设置页接受工程相对路径，也接受明确指定的外部绝对路径。ManiSkill 的 `.models/maniskill-visual.json` 以登记文件的父目录为基准，权重可写为 `maniskill-rgb-sac/pickcube-visual.pt`。路径解析与启动服务时的工作目录无关。
+运行时设置和 RoboTwin、RoboCasa 的 Pi0.5 安装绑定以含有 `.sim-platform-root` 的工程目录为基准。例如，策略解释器写为 `.runtimes/envs/policy-pi05/bin/python`。在「执行资源 → 本机维护 → 运行时路径」选择目标运行时，可填写工程相对路径或外部绝对路径，清除覆盖并保存即可恢复默认位置。ManiSkill 的 `.models/maniskill-visual.json` 以登记文件的父目录为基准，权重可写为 `maniskill-rgb-sac/pickcube-visual.pt`。路径解析与启动服务时的工作目录无关。
 
 复制安装后，用 `.venv/bin/python scripts/validation/audit_runtime_isolation.py --root "$PWD"` 检查当前实例的设置、原生绑定、模型登记和解释器。旧绝对路径仍指向原位置。原安装已迁移时，使用新目录下的解释器和已核对的权重重新生成原生绑定。RoboTwin 的 `scripts/setup/setup_robotwin_pi05_binding.py` 同时输出设置片段，RoboCasa 使用策略解释器运行 `-m local_platform.robocasa_execution.policy freeze-binding`。安装引用可以随工程移动。已执行的模型资格、作业及产物保留执行时的身份，迁移或更换解释器后须重新验证。历史生成验收基线按原摘要封存。读回随工程迁移的旧报告时，存储审计 `scripts/dev/audit_data_retention.py` 可用 `--previous-project` 明确指定旧工程根目录，并在当前位置复核报告摘要。
 
