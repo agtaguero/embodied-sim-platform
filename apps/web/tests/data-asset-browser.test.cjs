@@ -25,6 +25,17 @@ test('unifies bound managed, unbound published and model rollout without promoti
   assert.equal(rows.find(row => row.key === 'rollout').datasetId, undefined)
 })
 
+test('bound and unbound teleoperation datasets use recorded provenance even with a historical import descriptor', () => {
+  const capture = manifest('cap', {trajectory_method: 'HUMAN_TELEOPERATION'})
+  const v = version('cap', {managed_binding: {dataset_id: capture.id}, trajectory_method: capture.trajectory_method})
+  v.descriptor.process = {kind: 'DIRECT_IMPORT', method_id: 'pick-cube'}
+  for (const row of [...datasetRows([asset(v)], []), ...datasetRows([], [capture])]) {
+    assert.match(row.title, /遥操采集/)
+    assert.match(row.method, /遥操采集/)
+    assert.doesNotMatch(row.method, /导入/)
+  }
+})
+
 test('derived metadata never hides earlier real dataset versions', () => {
   const original = version('v1', {rollout_binding: {report: {outcome: 'SUCCESS'}}})
   const derived = version('v2', {version: 2})

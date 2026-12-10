@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Pause, Play } from 'lucide-react'
 import { api } from '../../shared/api'
 import { DatasetOperations } from './DatasetOperations'
+import { trajectoryMethodName } from './data-asset-browser'
 import '../generation/generation.css'
 
 type Episode = {
@@ -19,6 +20,7 @@ type Dataset = {
   status: string
   task_id: string
   recipe_id?: string
+  trajectory_method?: string
   accepted_episodes: number
   target_episodes: number
   created_at: string
@@ -34,7 +36,7 @@ type EpisodeDetail = {
   frames: number
   image_keys: string[]
   fields: Record<string, { shape: number[]; dtype: string }>
-  metadata?: Record<string, unknown>
+  metadata?: { provenance?: { method?: unknown; generation_method?: unknown } }
 }
 const labels: Record<string, string> = { READY: '可用', PARTIAL: '部分完成', REJECTED: '未通过' }
 const failure = (error: unknown) => (error instanceof Error ? error.message : '请求失败')
@@ -115,6 +117,11 @@ export function DatasetDetail({
     )
     return () => window.clearInterval(timer)
   }, [playing, detail])
+  const provenance = detail?.metadata?.provenance
+  const method =
+    trajectoryMethodName(dataset?.trajectory_method) ||
+    trajectoryMethodName(provenance?.generation_method) ||
+    trajectoryMethodName(provenance?.method)
   const imageUrl =
     detail && field
       ? `/api/datasets/${encodeURIComponent(id)}/episodes/${encodeURIComponent(episodeId)}/frame?index=${frame}&field=${encodeURIComponent(field)}`
@@ -148,6 +155,7 @@ export function DatasetDetail({
           <>
             <div className="generation-dataset-summary">
               <span>{dataset.task_id}</span>
+              {method && <span>轨迹来源：{method}</span>}
               <span>{labels[dataset.status] || dataset.status}</span>
               <span>{dataset.accepted_episodes} 条轨迹</span>
               <span>{dataset.split}</span>

@@ -292,6 +292,28 @@ async function checkAssetSceneFlow(page) {
   await saveScene('/api/resources/' + first.resource_id + '/versions')
 }
 
+async function checkTeleopCapture(page) {
+  await page.evaluate(() => (window.location.hash = '#/data/create'))
+  await page.getByRole('link', { name: '遥操采集', exact: true }).click()
+  const capture = page.getByRole('heading', { name: '遥操采集', exact: true })
+  await capture.waitFor()
+  assert.equal(await page.getByRole('navigation', { name: '辅助导航' }).getByText(/采集/).count(), 0)
+  const recipe = 'maniskill.PickCube-v1.capture.v1'
+  await page.evaluate((id) => (window.location.hash = '#/capture/live?recipe=' + id), recipe)
+  await page.waitForFunction((id) => {
+    const target = new URLSearchParams(location.hash.split('?')[1])
+    return (
+      location.hash.startsWith('#/data/create?') && target.get('recipe') === id && target.get('method') === 'teleop'
+    )
+  }, recipe)
+  await page.waitForFunction(
+    (id) => Array.from(document.querySelectorAll('select')).some((el) => el.value === id),
+    recipe,
+  )
+  await page.getByRole('link', { name: '返回新建生成' }).click()
+  await page.getByRole('heading', { name: '配方生成' }).waitFor()
+}
+
 async function checkRecipeControls(page) {
   const path = '**/api/generation-recipes?**'
   let catalog
@@ -429,8 +451,10 @@ async function main() {
     await checkAssetSceneFlow(page)
     location = 'recipe controls'
     await checkRecipeControls(page)
+    location = 'teleoperation capture and bookmarked task'
+    await checkTeleopCapture(page)
     console.log(
-      `smoke: ${views.length} views, execution resources, diagnostic entries, asset search, scene drafts and mobile recipe controls checked`,
+      `smoke: ${views.length} views, execution resources, diagnostic entries, asset search, scene drafts, mobile recipe controls and teleoperation capture checked`,
     )
   } catch (error) {
     failures.push(`${location}: ${String(error && error.stack ? error.stack : error)}`)

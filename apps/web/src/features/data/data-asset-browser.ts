@@ -7,6 +7,7 @@ export type PublishedDataset = {
   benchmark_id?: string | null
   recipe_id?: string
   method?: string
+  trajectory_method?: string
   status: string
   accepted_episodes: number
   created_at: string
@@ -18,6 +19,7 @@ export type PublishedDataset = {
   provenance?: Record<string, unknown>
 }
 export type BrowseVersion = {
+  trajectory_method?: string
   last_checked_at?: string | null
   id: string
   version: number
@@ -73,6 +75,19 @@ const methods: Record<string, string> = {
   CONVERSION: '格式转换',
   REPLAY: '动作重放',
 }
+const trajectoryMethods: Record<string, string> = {
+  HUMAN_TELEOPERATION: '遥操采集',
+  EXTERNAL_DEVICE_INPUT: '遥操采集（外部输入）',
+  SCRIPT_PLANNER: '脚本／运动规划',
+  POLICY_ROLLOUT: '专家策略',
+  SOURCE_REPLAY: '示范回放',
+  DEMO_AUGMENT: '示范扩增',
+}
+export function trajectoryMethodName(method: unknown): string | undefined {
+  if (typeof method !== 'string' || !method) return undefined
+  return Object.hasOwn(trajectoryMethods, method) ? trajectoryMethods[method] : method
+}
+
 export const benchmarkName = (id: string) =>
   (
     ({
@@ -89,9 +104,10 @@ export const benchmarkName = (id: string) =>
   '范围未确认'
 export const taskName = (id: string) => id.replace(/[_]+/g, ' ') || '任务未声明'
 export function readableDatasetName(dataset: PublishedDataset) {
+  const origin = trajectoryMethodName(dataset.trajectory_method)
   return dataset.name && !/^(dataset-|ds-|gen-|import-)/i.test(dataset.name)
     ? dataset.name
-    : `${dataset.task_name || taskName(dataset.task_id)} / ${dataset.source_archive_sha256 ? '导入数据' : dataset.recipe_id || dataset.generation_id ? '生成数据' : '轨迹数据'}`
+    : `${dataset.task_name || taskName(dataset.task_id)} / ${origin || (dataset.source_archive_sha256 ? '导入数据' : dataset.recipe_id || dataset.generation_id ? '生成数据' : '轨迹数据')}`
 }
 export const versionDatasetId = (version: BrowseVersion) =>
   (version.managed_binding || version.managed_dataset)?.dataset_id
@@ -100,7 +116,11 @@ export function assetRow(asset: BrowseAsset, version: BrowseVersion, dataset?: P
   const scope = version.resolved_scope || version.descriptor.scope
   const kind = version.rollout_binding ? 'rollout' : versionDatasetId(version) ? 'managed' : 'source'
   const method =
-    kind === 'rollout' ? '历史模型回合' : methods[version.descriptor.process.kind] || version.descriptor.process.kind
+    kind === 'rollout'
+      ? '历史模型回合'
+      : trajectoryMethodName(version.trajectory_method) ||
+        methods[version.descriptor.process.kind] ||
+        version.descriptor.process.kind
   const task = scope.task_ids.map(taskName).join('、') || '任务未声明'
   const automatic =
     asset.name === versionDatasetId(version) || /^(dataset-|ds-|gen-|rollout-|model-rollout-)/i.test(asset.name)
@@ -156,7 +176,9 @@ export function datasetRows(assets: BrowseAsset[], datasets: PublishedDataset[])
         title: readableDatasetName(dataset),
         task: dataset.task_name || taskName(dataset.task_id),
         benchmark: dataset.benchmark_id || '',
-        method: dataset.source_archive_sha256 ? 'ZIP 导入' : dataset.recipe_id || dataset.method || '来源见数据清单',
+        method:
+          trajectoryMethodName(dataset.trajectory_method) ||
+          (dataset.source_archive_sha256 ? 'ZIP 导入' : dataset.recipe_id || dataset.method || '来源见数据清单'),
         kind: 'managed',
         count: dataset.accepted_episodes,
         availability: dataset.status,

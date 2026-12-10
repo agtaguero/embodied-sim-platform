@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
   FlaskConical,
+  Gamepad2,
   LoaderCircle,
   Play,
   RefreshCw,
@@ -26,6 +27,8 @@ import GenerationTasksPanel from './GenerationTasksPanel'
 import './generation-workspace.css'
 import { shown } from '../../shared/display'
 import { isGenerationPlanCheck, readCheckedPlan, type GenerationPlanCheck } from './plan-check'
+
+const CaptureCenter = lazy(() => import('./CaptureCenter'))
 
 type Recipe = {
   id: string
@@ -184,7 +187,9 @@ export default function GenerationCenter({
   const jobId = route.params.get('job_id') || ''
   const page =
     route.view === 'create'
-      ? { model: 'retired', batch: 'batches', validation: 'validation' }[route.params.get('method') || ''] || 'recipes'
+      ? { model: 'retired', batch: 'batches', validation: 'validation', teleop: 'teleop' }[
+          route.params.get('method') || ''
+        ] || 'recipes'
       : route.params.has('batch_id')
         ? 'batches'
         : route.params.has('plan_id')
@@ -324,6 +329,15 @@ export default function GenerationCenter({
   return (
     <div className="generation-center data-workspace">
       <DataReturnLink />
+      {page === 'teleop' && (
+        <>
+          <a className="text-button generation-entry-links" href={workspaceHref('data', 'create')}>
+            <ArrowLeft size={14} />
+            返回新建生成
+          </a>
+          <CaptureCenter key={route.params.get('recipe')} initialRecipe={route.params.get('recipe') || undefined} />
+        </>
+      )}
       {page === 'validation' && <NativeValidationWorkbench refreshToken={refreshToken} />}
       {page === 'tasks' && <GenerationTasksPanel refreshToken={refreshToken} />}
       {page === 'batches' && (
@@ -337,7 +351,10 @@ export default function GenerationCenter({
       {page === 'recipes' && (
         <>
           <nav className="generation-actions generation-entry-links" aria-label="其他创建方式">
-            <span>其他方式：</span>
+            <a className="button secondary" href={workspaceHref('data', 'create', { method: 'teleop' })}>
+              <Gamepad2 size={16} />
+              遥操采集
+            </a>
             <a className="text-button" href={workspaceHref('data', 'create', { method: 'batch' })}>
               组合生成批次
             </a>
@@ -949,7 +966,7 @@ function GenerationForm({
         <div className="section-heading">
           <h2>
             <FlaskConical size={16} />
-            新建数据合成
+            配方生成
           </h2>
           <button className="text-button" disabled={refreshing} onClick={refreshRecipes}>
             <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
@@ -1066,9 +1083,7 @@ function GenerationForm({
                 </p>
               )}
               {!tasks.length && !checking && !catalogError && (
-                <p className="generation-empty">
-                  该任务目录的生成方法尚未接入。已有任务评测能力与数据合成能力分别验收。
-                </p>
+                <p className="generation-empty">该任务目录暂无自动生成配方。</p>
               )}
             </>
           )}

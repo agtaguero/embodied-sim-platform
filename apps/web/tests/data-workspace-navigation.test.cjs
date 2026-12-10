@@ -11,13 +11,16 @@ function load(name){
  vm.runInNewContext(code,{module,exports:module.exports,URLSearchParams,require(dep){dep=sourceSpecifier(name,dep);if(dep==='./workspace-navigation')return load('workspace-navigation.ts');return {}}})
  modules.set(name,module.exports);return module.exports
 }
-const {workspaceHref,workspaceSections}=load('workspace-navigation.ts')
+const {workspaceHref,workspaceSections,normalizeWorkspaceHash}=load('workspace-navigation.ts')
 const {dataReturnParams,dataReturnTarget}=load('data-workspace-state.tsx')
 const route=hash=>{const [pathname,query]=hash.slice(2).split('?');return {section:'data',view:pathname.split('/')[1],params:new URLSearchParams(query)}}
 
 test('data navigation contains only the four user workflows',()=>{
  assert.deepEqual(Object.keys(workspaceSections.data.views),['create','tasks','datasets','sources'])
  assert.equal(workspaceHref('data'),'#/data/create')
+ assert.equal(Object.hasOwn(workspaceSections,'capture'),false)
+ for (const old of ['#/capture', '#/capture/', '#/capture/live/'])
+  assert.equal(normalizeWorkspaceHash(old),'#/data/create?method=teleop')
 })
 for(const [view,params,destination,key,value] of [
  ['routes',{task:'a/b'},'create','method','choose'],

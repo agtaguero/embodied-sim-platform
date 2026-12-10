@@ -1016,7 +1016,7 @@ export default function NativeEvaluationsPanel({
           {benchmark === 'maniskill' && !id && (
             <a
               className="button secondary"
-              href={workspaceHref('capture', 'live', { recipe: 'maniskill.PickCube-v1.capture.v1' })}
+              href={workspaceHref('data', 'create', { method: 'teleop', recipe: 'maniskill.PickCube-v1.capture.v1' })}
             >
               打开 PickCube 键鼠采集
             </a>

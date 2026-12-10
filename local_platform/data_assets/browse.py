@@ -5,6 +5,7 @@ import json
 from fastapi import HTTPException
 
 from local_platform.data_assets.dataset import read_manifest
+from local_platform.data_assets.relations import DatasetProvenance
 from ..read_cache import ReadCache, file_stamp
 
 
@@ -84,10 +85,15 @@ class AssetBrowser:
             selected = [dict(row) for row in db.execute(cte + 'SELECT * FROM candidates' + selected_where +
                 ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?', (*selected_args, page_size, (page-1)*page_size))]
         items, datasets = [], []
+        provenance = DatasetProvenance(generation)
         with self.assets._read() as db:
             for row in selected:
                 if row['dataset'] is not None:
-                    datasets.append(json.loads(row['dataset']))
+                    dataset = json.loads(row['dataset'])
+                    method = provenance.trajectory_method(dataset)
+                    if method:
+                        dataset['trajectory_method'] = method
+                    datasets.append(dataset)
                     continue
                 version = self.summary(self.assets._present_version(db, self.assets._version(db, row['id'])))
                 items.append({'id': row['asset_id'], 'name': row['name'], 'description': row['description'],

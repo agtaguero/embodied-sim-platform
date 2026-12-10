@@ -79,6 +79,17 @@ test('dataset detail refresh clears stale content and never infers import from f
 })
 
 
+test('dataset detail shows the selected trajectory source and changes it when switching episodes',async()=>{
+ const h=harness('DatasetDetail.tsx',{id:'mixed',onClose(){},onDeleted(){}},undefined,'DatasetDetail')
+ find(h,'/datasets/mixed')[0].resolve({id:'mixed',task_id:'task',status:'READY',accepted_episodes:2,
+  episodes:[{id:'demo'},{id:'replay'}],split:'TRAIN'});await h.flush()
+ find(h,'/datasets/mixed/episodes/demo')[0].resolve({metadata:{provenance:{method:'HUMAN_TELEOPERATION'}},frames:2,image_keys:[],fields:{}})
+ await h.flush();assert.match(text(h.tree),/轨迹来源：\s*遥操采集/)
+ nodes(h.tree).find(n=>n?.type==='select').props.onChange({target:{value:'replay'}});await h.flush()
+ find(h,'/datasets/mixed/episodes/replay')[0].resolve({metadata:{provenance:{generation_method:'SOURCE_REPLAY'}},frames:2,image_keys:[],fields:{}})
+ await h.flush();assert.match(text(h.tree),/轨迹来源：\s*示范回放/);assert.doesNotMatch(text(h.tree),/遥操采集/);h.unmount()
+})
+
 test('task search is URL-backed, resets pagination and survives detail return with its selected page',async()=>{
  const h=tasks('generation')
  const jobs=Array.from({length:23},(_,i)=>({...job('j'+i),recipe_id:'Keep '+i})).concat({...job('exclude'),recipe_id:'Other'})
@@ -121,11 +132,21 @@ test('new generation opens the task-first wizard and keeps batch, validation and
  assert.ok(form());assert.equal(form().props.taskIndex.type.name,'GenerationCapabilitiesPanel')
  const links=nodes(h.tree).filter(n=>n?.type==='a').map(n=>n.props.href)
  assert.ok(links.includes('#/data/create?method=batch'));assert.ok(links.includes('#/data/create?method=validation'))
+ assert.ok(links.includes('#/data/create?method=teleop'))
  assert.doesNotMatch(text(h.tree),/模型采集/)
  h.route('#/data/create?method=choose');assert.ok(form())
  h.route('#/data/create?method=recipe');assert.ok(form())
  h.route('#/data/create?method=model');assert.match(text(h.tree),/模型采集已退役/);assert.equal(form(),undefined)
  assert.equal(h.requests.some(r=>r.url.includes('/model-generation')),false);h.unmount()
+})
+
+test('a bookmarked capture opens the same recipe under data creation without polling automatic recipes',()=>{
+ const h=harness('GenerationCenter.tsx',{routeHash:'#/capture/live?recipe=pick%2Fcube',refreshToken:0,showNotice(){}})
+ assert.equal(h.hash,'#/data/create?method=teleop&recipe=pick%2Fcube')
+ assert.equal(nodes(h.tree).find(n=>n?.type?.name==='CaptureCenter').props.initialRecipe,'pick/cube')
+ assert.equal(h.requests.length,0)
+ h.route(nodes(h.tree).find(n=>n?.type==='a'&&text(n)==='返回新建生成').props.href)
+ assert.ok(nodes(h.tree).some(n=>n?.type?.name==='GenerationForm'));h.unmount()
 })
 
 test('native job registers official readback and refreshes the same completed job',async()=>{

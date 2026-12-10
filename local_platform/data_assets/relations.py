@@ -16,11 +16,45 @@ KNOWN_BENCHMARKS = set(ACTIVE_BENCHMARKS) | set(RETIRED_BENCHMARKS) | {"custom",
 ERRORS = (HTTPException, OSError, ValueError, KeyError, TypeError)
 
 
+class DatasetProvenance:
+    """Resolve recorded trajectory methods and frozen plans for a read request."""
+    def __init__(self, generation):
+        self.generation = generation
+        self.plans = {}
+
+    def plan(self, manifest):
+        key = (manifest["id"], manifest["sha256"])
+        if key not in self.plans:
+            if not manifest.get("generation_id") or not manifest.get("plan_sha256"):
+                return None
+            job = self.generation.job(manifest["generation_id"])
+            plan = self.generation.plan(job["plan_id"])
+            if (job["id"] != manifest["generation_id"] or job.get("dataset_id") not in {None, manifest["id"]}
+                    or plan["id"] != job["plan_id"] or plan["sha256"] != manifest["plan_sha256"]
+                    or digest({k: v for k, v in plan.items() if k != "sha256"}) != plan["sha256"]
+                    or plan["recipe"]["id"] != manifest.get("recipe_id")
+                    or plan["recipe"]["task_id"] != manifest["task_id"]
+                    or plan["request"].get("source_dataset_id") != manifest.get("source_dataset_id")):
+                raise ValueError("Frozen generation provenance differs")
+            self.plans[key] = plan
+        return self.plans[key]
+
+    def trajectory_method(self, manifest):
+        if manifest.get("quality_origin") == "native_teleoperation":
+            return "EXTERNAL_DEVICE_INPUT" if manifest.get("device") == "external" else "HUMAN_TELEOPERATION"
+        try:
+            plan = self.plan(manifest)
+            return plan["recipe"].get("method") if plan else None
+        except ERRORS:
+            return None
+
+
 class DataAssetRelations:
     def __init__(self, assets, db):
         self.assets, self.db = assets, db
         self.bridge = assets.dataset_assets
-        self.manifests, self.plans, self.parent_checks = {}, {}, {}
+        self.manifests = {}
+        self.provenance = DatasetProvenance(self.bridge.generation if self.bridge else None)
 
     def _manifest(self, version):
         binding = version["managed_binding"]
@@ -43,24 +77,6 @@ class DataAssetRelations:
                 raise ValueError("Descriptor parent differs")
         return manifest
 
-    def _plan(self, manifest):
-        key = (manifest["id"], manifest["sha256"])
-        if key not in self.plans:
-            if not manifest.get("generation_id") or not manifest.get("plan_sha256"):
-                return None
-            generation = self.bridge.generation
-            job = generation.job(manifest["generation_id"])
-            plan = generation.plan(job["plan_id"])
-            if (job["id"] != manifest["generation_id"] or job.get("dataset_id") not in {None, manifest["id"]}
-                    or plan["id"] != job["plan_id"] or plan["sha256"] != manifest["plan_sha256"]
-                    or digest({k: v for k, v in plan.items() if k != "sha256"}) != plan["sha256"]
-                    or plan["recipe"]["id"] != manifest.get("recipe_id")
-                    or plan["recipe"]["task_id"] != manifest["task_id"]
-                    or plan["request"].get("source_dataset_id") != manifest.get("source_dataset_id")):
-                raise ValueError("Frozen generation provenance differs")
-            self.plans[key] = plan
-        return self.plans[key]
-
     def scope(self, version):
         scope = deepcopy(version["descriptor"]["scope"])
         result = dict(scope, status="declared", evidence=[], reason=None)
@@ -68,7 +84,7 @@ class DataAssetRelations:
             return result
         try:
             manifest = self._manifest(version)
-            plan = self._plan(manifest)
+            plan = self.provenance.plan(manifest)
             evidence = [{"kind": "dataset_manifest", "id": manifest["id"], "sha256": manifest["sha256"]}]
             if plan is not None:
                 benchmark = plan["recipe"].get("benchmark_id")
@@ -135,7 +151,7 @@ class DataAssetRelations:
                     expected = None
                     if relation == "source_dataset" and manifest.get("generation_id"):
                         try:
-                            plan = self._plan(manifest)
+                            plan = self.provenance.plan(manifest)
                             frozen = ((plan or {}).get("source") or {}).get("manifest")
                             if not frozen or frozen.get("id") != dataset_id or digest({k: v for k, v in frozen.items() if k != "sha256"}) != frozen["sha256"]:
                                 raise ValueError("Frozen input absent")
@@ -173,6 +189,13 @@ class DataAssetRelations:
 
     def present(self, version, *, parents=True):
         result = dict(version, resolved_scope=self.scope(version))
+        if "managed_binding" in version:
+            try:
+                method = self.provenance.trajectory_method(self._manifest(version))
+            except ERRORS:
+                method = None
+            if method:
+                result["trajectory_method"] = method
         if parents:
             result["resolved_parent_versions"] = self.parents(version)
         return result

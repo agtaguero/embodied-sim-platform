@@ -33,7 +33,6 @@ export const workspaceSections = {
   data: { name: '数据合成', views: { create: '新建生成', tasks: '生成任务', datasets: '数据集', sources: '来源管理' } },
   runs: { name: '运行记录', views: { history: '运行记录' } },
   system: { name: '执行资源', views: { capacity: '执行资源' } },
-  capture: { name: '示范采集', views: { live: '原生采集' } },
 } as const
 export const resourceNavigation = ['assets', 'scenes', 'tasks', 'benchmarks'] as const
 export function resourceNavParent(view: string) {
@@ -54,7 +53,6 @@ const defaults: Record<WorkspaceSection, string> = {
   data: 'create',
   runs: 'history',
   system: 'capacity',
-  capture: 'live',
 }
 const eventName = 'workspace-route-change'
 const guards = new Set<(nextHash: string) => boolean>()
@@ -170,6 +168,8 @@ export function normalizeWorkspaceHash(hash: string) {
   if (path === 'evaluation/composed') return '#/evaluation/protocols'
   if (path === 'evaluation/benchmarks') return '#/evaluation/protocols' + (search ? '?' + search : '')
   const [section, view] = path.split('/')
+  if (section === 'capture')
+    return workspaceHref('data', 'create', { method: 'teleop', recipe: params.get('recipe') || undefined })
   if (section === 'data') {
     const normalized = normalizeDataRoute(view, params)
     if (normalized.view !== view)

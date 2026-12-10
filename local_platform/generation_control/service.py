@@ -26,6 +26,7 @@ from local_platform.generation.provider_registry import registration as provider
 from local_platform.generation.provider_registry import resource_mode as provider_resource_mode
 from .records import GenerationRecords
 from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, export_dataset, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, source_fingerprint, write_episode
+from local_platform.data_assets.relations import DatasetProvenance
 from local_platform.native.content import canonical, digest, file_digest, safe_path
 from local_platform.generation.contracts import GenerationRequest
 from local_platform.generation_control.outcomes import candidate_counts
@@ -1311,7 +1312,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def dataset_view(self, dataset_id):
         manifest = self.dataset(dataset_id)
-        return {**manifest, **self._dataset_binding(manifest)}
+        method = DatasetProvenance(self).trajectory_method(manifest)
+        return {**manifest, **self._dataset_binding(manifest), **({"trajectory_method": method} if method else {})}
 
     def _dataset_manifests(self):
         if self.domain_files is not None:

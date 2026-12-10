@@ -1,6 +1,7 @@
 # 仿真示范采集
 
-工作台“示范采集”支持键鼠、浏览器 Gamepad 与外部输入协议。
+从「数据合成 → 新建生成」选择「遥操采集」进入实时操控台，支持键鼠、浏览器 Gamepad 与外部输入协议。
+成功保存后可直接打开「数据集」查看轨迹和采集来源。
 任务清单以 `/api/capture-options` 为准；已登记 Portable Panda/MuJoCo、
 ManiSkill PushCube/PickCube 和 RoboTwin stack_blocks_two.clean 的专用绑定。
 采集使用独立门禁，目录登记与生成能力通过均不等于当前采集已验收。

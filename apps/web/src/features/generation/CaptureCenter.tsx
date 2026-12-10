@@ -790,7 +790,7 @@ export default function CaptureCenter({
         <div>
           <h2>
             <Keyboard size={16} />
-            人工示范采集
+            遥操采集
           </h2>
         </div>
         {session && <span className="capture-status">{labels[session.status] || session.status}</span>}

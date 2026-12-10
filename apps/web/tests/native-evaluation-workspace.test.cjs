@@ -589,7 +589,7 @@ test('serial task details identify both the registry entry and its upstream chec
 test('ManiSkill task overview links directly to the matching PickCube capture recipe', () => {
   const page = start('maniskill', {})
   const link = nodes(page.tree).find(n => n?.type === 'a' && text(n).includes('打开 PickCube 键鼠采集'))
-  assert.equal(link.props.href, '#/capture/live?recipe=maniskill.PickCube-v1.capture.v1')
+  assert.equal(link.props.href, '#/data/create?method=teleop&recipe=maniskill.PickCube-v1.capture.v1')
   page.unmount()
   const other = start('simpler', {})
   assert.doesNotMatch(text(other.tree), /打开 PickCube 键鼠采集/)

@@ -136,6 +136,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')
         if (dependency === './CheckpointPanel') return load('CheckpointPanel.tsx')
         if (dependency === './display') return load('display.ts')
+        if (dependency === './data-asset-browser') return load('data-asset-browser.ts')
         if (dependency === './data-workspace-state') return load('data-workspace-state.tsx')
         if (dependency === './usePolledResource') return load('usePolledResource.ts')
         if (['RunHistory', 'DeleteRunDialog', 'CreateRunPanel', 'BatchPanel', 'RunTable',

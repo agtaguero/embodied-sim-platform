@@ -219,7 +219,7 @@ const scopeLabels: Record<string, string> = {
   model_validation: '模型验证',
   model_evaluation: '模型评测',
   protocol_execution: '协议执行',
-  capture: '示范采集',
+  capture: '遥操采集',
   run: '运行任务',
 }
 

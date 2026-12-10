@@ -12,7 +12,6 @@ import {
   Menu,
   Plus,
   RefreshCw,
-  Video,
   Workflow,
   X,
   XCircle,
@@ -48,7 +47,6 @@ import { shown } from './shared/display'
 // Each workspace section is its own chunk, fetched on first visit.
 const ModelCenter = lazy(() => import('./features/models/ModelCenter'))
 const GenerationCenter = lazy(() => import('./features/generation/GenerationCenter'))
-const CaptureCenter = lazy(() => import('./features/generation/CaptureCenter'))
 const ResourceCenter = lazy(() => import('./features/resources/ResourceCenter'))
 const DataAssetCenter = lazy(() => import('./features/data/DataAssetCenter'))
 
@@ -79,7 +77,6 @@ const moduleCards = [
 
 const auxiliaryNav = [
   { section: 'runs' as const, view: 'history', name: '运行记录', icon: Activity },
-  { section: 'capture' as const, view: 'live', name: '示范采集', icon: Video },
   { section: 'system' as const, view: 'capacity', name: '执行资源', icon: Cpu },
 ]
 
@@ -129,7 +126,9 @@ export default function App() {
   const rememberedRoutes = useRef(new Map<string, Record<string, string>>())
   const overviewEnabled = !['resources', 'data'].includes(section)
   useEffect(() => {
-    rememberedRoutes.current.set(`${section}/${view}`, Object.fromEntries(route.params))
+    if (section === 'data' && view === 'create' && route.params.get('method') === 'teleop')
+      rememberedRoutes.current.delete('data/create')
+    else rememberedRoutes.current.set(`${section}/${view}`, Object.fromEntries(route.params))
     setMobileNav(false)
     window.scrollTo({ top: 0 })
   }, [route, section, view])
@@ -382,7 +381,7 @@ export default function App() {
                   aria-current={section === item.section ? 'page' : undefined}
                   onClick={(event) => {
                     event.preventDefault()
-                    navigate(item.section, item.view, item.section === 'capture' ? undefined : {})
+                    navigate(item.section, item.view, {})
                   }}
                 >
                   <item.icon size={16} />
@@ -676,12 +675,6 @@ export default function App() {
                       refreshToken={runsRefreshToken}
                     />
                   ))}
-                {section === 'capture' && (
-                  <CaptureCenter
-                    key={route.params.get('recipe') || 'capture'}
-                    initialRecipe={route.params.get('recipe') || undefined}
-                  />
-                )}
               </>
             )}
             {visitedEvaluation.current && (
