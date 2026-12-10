@@ -32,23 +32,33 @@ class EvidenceChanged(ValueError):
     pass
 
 
-def _read_record(directory, name, limit, *, cache=None, decode=json.loads):
+def _read_record(directory, name, limit, *, cache=None, decode=json.loads, append_only=False):
     def read(expected=None):
         with os.fdopen(os.open(name, _READ, dir_fd=directory), "rb") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
                 raise ValueError("Invalid native evidence file")
-            stamp = _file_identity(info)
-            data = stream.read(info.st_size + 1)
-            if ((expected is not None and stamp != expected) or len(data) != info.st_size
-                    or _file_identity(os.fstat(stream.fileno())) != stamp):
+            snapshot = info if expected is None else expected
+            stamp = _file_identity(snapshot)
+
+            def matches(current):
+                return _file_identity(current) == stamp or (
+                    append_only and os.path.samestat(snapshot, current) and current.st_mode == snapshot.st_mode
+                    and current.st_nlink == snapshot.st_nlink == 1 and snapshot.st_size < current.st_size <= limit)
+
+            if not matches(info):
+                raise EvidenceChanged("Native evidence changed while being read")
+            # A journal writer only appends. Decode exactly the prefix named by
+            # the cache key, even when another complete episode arrives now.
+            data = stream.read(snapshot.st_size)
+            if len(data) != snapshot.st_size or not matches(os.fstat(stream.fileno())):
                 raise EvidenceChanged("Native evidence changed while being read")
             return decode(data)
     if cache is None:
         return read()
     info = os.stat(name, dir_fd=directory, follow_symlinks=False)
     stamp = _file_identity(info)
-    return cache.get((stamp, limit, decode), lambda: (read(stamp), info.st_size))[0]
+    return cache.get((stamp, limit, decode, append_only), lambda: (read(info), info.st_size))[0]
 
 
 def _finalized_mp4(fd):

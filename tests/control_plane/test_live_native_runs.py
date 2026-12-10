@@ -1,6 +1,7 @@
 """The same list, detail and media URLs used by the workbench during a real attempt."""
 import hashlib
 import json
+import os
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -128,3 +129,50 @@ def test_closed_corrupt_journal_line_preserves_only_the_verified_prefix(tmp_path
     result = client.get("/api/runs/" + run["id"]).json()
     assert result["completed_episodes"] == 1 and result["native_episodes"][0]["success"]
     assert result["progress_error"]
+
+
+def test_poll_reads_the_complete_prefix_when_the_journal_grows(tmp_path, monkeypatch):
+    run, directory, _ = attempt(tmp_path, "libero")
+    progress = EpisodeProgress(directory)
+    progress.completed("sample", 0, True)
+    root = tmp_path / "runs"
+    assert live_episodes.live_progress(root, run, detail=True)["completed_episodes"] == 1
+    progress.completed("sample", 1, False)
+    journal = (directory / "live-episodes.jsonl").stat()
+    original = os.fstat
+
+    def append_after_snapshot(fd):
+        info = original(fd)
+        if os.path.samestat(journal, info) and progress.sequence == 2:
+            progress.completed("sample", 2, True)
+        return info
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fstat", append_after_snapshot)
+        result = live_episodes.live_progress(root, run, detail=True)
+    assert "progress_error" not in result
+    assert [row["success"] for row in result["native_episodes"]] == [True, False]
+    assert live_episodes.live_progress(root, run, detail=False)["completed_episodes"] == 3
+
+
+def test_optional_step_read_keeps_only_the_current_attempt_and_episode(tmp_path):
+    run, directory, _ = attempt(tmp_path, "libero")
+    progress = EpisodeProgress(directory)
+    progress.step("sample", 0, 0)
+    root = tmp_path / "runs"
+    first = live_episodes.live_progress(root, run, detail=True)
+    (directory / "live-step.json").write_bytes(b"{")
+    assert live_episodes.live_progress(root, run, detail=True) == first
+    (directory / "live-step.json").unlink()
+    assert live_episodes.live_progress(root, run, detail=True) == first
+    owner = directory / "processes.json"
+    record = json.loads(owner.read_bytes())
+    run["libero_stream_id"] = record["context"]["stream_id"] = "new-stream"
+    owner.write_text(json.dumps(record))
+    assert live_episodes.live_progress(root, run, detail=True) == {"completed_episodes": 0}
+    run["libero_stream_id"] = record["context"]["stream_id"] = "stream"
+    owner.write_text(json.dumps(record))
+    progress.completed("sample", 0, True)
+    next_episode = live_episodes.live_progress(root, run, detail=True)
+    assert next_episode["completed_episodes"] == 1 and "current_episode" not in next_episode
+    assert "progress_error" not in next_episode

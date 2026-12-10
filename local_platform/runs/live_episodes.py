@@ -26,6 +26,13 @@ class _LastRecord:
         self.value = None
 
 
+def _last_record(directory, filename, run):
+    scope = os.fstat(directory)
+    namespace = run["source_kind"].removesuffix("_native")
+    key = (scope.st_dev, scope.st_ino, filename, run["id"], run[namespace + "_execution_id"], run[namespace + "_stream_id"])
+    return _RECENT.get(key, _LastRecord)
+
+
 def _aggregate(directory, filename, run, allow_previous):
     def read():
         return _read_record(directory, filename, _MAX_BYTES, cache=_RECORDS)
@@ -33,10 +40,7 @@ def _aggregate(directory, filename, run, allow_previous):
         return read(), None
     # Only the verified attempt can reuse a snapshot while the evaluator
     # rewrites its aggregate in place. Media reads always use the current file.
-    scope = os.fstat(directory)
-    namespace = run["source_kind"].removesuffix("_native")
-    key = (scope.st_dev, scope.st_ino, filename, run["id"], run[namespace + "_execution_id"], run[namespace + "_stream_id"])
-    previous = _RECENT.get(key, _LastRecord)
+    previous = _last_record(directory, filename, run)
     with previous.lock:
         try:
             previous.value = read()
@@ -75,7 +79,8 @@ def _journal_lines(data):
 
 
 def _journal(directory, run):
-    rows, error = _read_record(directory, "live-episodes.jsonl", _MAX_BYTES, cache=_RECORDS, decode=_journal_lines)
+    rows, error = _read_record(directory, "live-episodes.jsonl", _MAX_BYTES, cache=_RECORDS,
+                               decode=_journal_lines, append_only=True)
     for index, row in enumerate(rows):
         if (row.get("run_id") != run["id"] or row.get("sequence_index") != index
                 or not isinstance(row.get("task_id"), str) or not row["task_id"]
@@ -165,6 +170,22 @@ def _rows(directory, run, *, include_videos, allow_previous=False):
         yield from _maniskill(directory, run, include_videos, allow_previous)
 
 
+def _current_episode(directory, run, completed):
+    previous = _last_record(directory, "live-step.json", run)
+    with previous.lock:
+        try:
+            current = _read_record(directory, "live-step.json", 8192, cache=_RECORDS)
+        except (OSError, ValueError, RecursionError):
+            current = previous.value
+        if (isinstance(current, dict) and current.get("run_id") == run["id"]
+                and completed == current.get("sequence_index") < run["episodes"]
+                and isinstance(current.get("task_id"), str) and type(current.get("episode_index")) is int
+                and type(current.get("step")) is int and 0 <= current["step"] <= run["max_steps"]):
+            previous.value = current
+            return {k: current[k] for k in ("task_id", "episode_index", "step")}
+    return None
+
+
 def live_progress(root, run, *, detail):
     result = {"completed_episodes": 0}
     try:
@@ -176,14 +197,9 @@ def live_progress(root, run, *, detail):
                         "success": row["success"], "video_urls": urls, "video_url": next(iter(urls.values()), None)})
                 result["completed_episodes"] += 1
             if detail and run["source_kind"] == "libero_native" and run["status"] == "running":
-                try:
-                    current = _read_record(directory, "live-step.json", 8192, cache=_RECORDS)
-                    if (current.get("run_id") == run["id"] and result["completed_episodes"] == current["sequence_index"] < run["episodes"]
-                            and isinstance(current["task_id"], str) and type(current["episode_index"]) is int
-                            and type(current["step"]) is int and 0 <= current["step"] <= run["max_steps"]):
-                        result["current_episode"] = {k: current[k] for k in ("task_id", "episode_index", "step")}
-                except FileNotFoundError:
-                    pass
+                current = _current_episode(directory, run, result["completed_episodes"])
+                if current is not None:
+                    result["current_episode"] = current
     except FileNotFoundError:
         pass  # Workers create the registry, journal and first result at different stages.
     except _ERRORS as error:
