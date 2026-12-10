@@ -87,7 +87,8 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
     monkeypatch.setattr(preflight, "robot_configurations", lambda *_: {"fixture": "1" * 64})
     verified = []
 
-    def installation(root, component):
+    def installation(root, component, *, verify_bytes):
+        assert verify_bytes
         verified.append(component)
         return {"files": [{"path": "Assets/a", "sha256": "0" * 64}], "sha256": "1" * 64,
                 "revision": ASSET_REVISION, "repository": "fixture"}

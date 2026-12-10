@@ -178,6 +178,10 @@ class _Facade:
 
 
 class PlanFacade(_Facade):
+    def header(self, identifier):
+        record = self.service.header(identifier)
+        return {**record, "deleted": bool(self.lifecycle.deleted_at("plan", identifier))}
+
     def get(self, identifier, *, kind="plan", full=False):
         return self.lifecycle.decorate(kind, self.service.get(identifier, kind=kind, full=full))
 
@@ -323,7 +327,7 @@ class ExecutionFacade(ExecutionRecordsFacade):
         prepared = self.service._build(payload, **({"check_id": check_id} if check_id else {}))
         with self.lifecycle.mutation(self.service):
             self.lifecycle.assert_available("plan", payload["plan_id"])
-            if self.service.plans.get(payload["plan_id"])["archived"]:
+            if self.service.plans.header(payload["plan_id"])["archived"]:
                 raise HTTPException(409, "预检期间方案已归档，不能创建执行绑定")
             self._create_key(key)
             return self.lifecycle.decorate(self.kind, self.service.create(payload, key, _prepared=prepared))

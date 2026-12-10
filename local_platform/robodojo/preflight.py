@@ -57,10 +57,10 @@ def _implementation(project):
     return {name: _sha(project / name) for name in implementation_sources()}
 
 
-def inspect_checkpoint(project, seed, artifact_spec, policy_spec):
+def inspect_checkpoint(project, seed, artifact_spec, policy_spec, *, verify_bytes=True):
     component = f"pi05-seed{seed}"
     checkpoint_root = project / f".models/robodojo-{component}" / ASSET_REVISION
-    checkpoint = verify_installation(checkpoint_root, component)
+    checkpoint = verify_installation(checkpoint_root, component, verify_bytes=verify_bytes)
     prefix = artifact_spec["components"][component]["prefix"]
     policy_checkpoint = policy_spec["checkpoints"][str(seed)]
     if (policy_checkpoint["path"] != prefix
@@ -74,7 +74,7 @@ def inspect_checkpoint(project, seed, artifact_spec, policy_spec):
             "sha256": checkpoint["sha256"], "train_config_name": policy_checkpoint["train_config_name"]}
 
 
-def freeze(project, *, configurations, seeds=(0,), asset_component="assets", model_id=None, code_root=None, peer=None):
+def freeze(project, *, configurations, seeds=(0,), asset_component="assets", model_id=None, code_root=None, peer=None, verify_bytes=True):
     """Capture one preflight for multiple tasks sharing a single installation.
 
     Shared assets and runtimes are verified once; every requested seed binds
@@ -121,7 +121,7 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets", mod
     asset_root = project / ".runtimes/assets/robodojo" / ASSET_REVISION
     if (source / "Assets").resolve(strict=True) != asset_root / "Assets":
         raise ValueError("Native Assets binding differs from the fixed asset revision")
-    assets = verify_installation(asset_root, asset_component)
+    assets = verify_installation(asset_root, asset_component, verify_bytes=verify_bytes)
     robot_configs = robot_configurations(asset_root, assets["files"])
     expected_files = {item["path"]: item for item in assets["files"]}
     layouts = {str(seed): {task: freeze_layout_inventory(
@@ -132,7 +132,7 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets", mod
     training_seeds = seeds if model_id is None else [int(model_id[-1])]
     for seed in training_seeds:
         if remote is None:
-            checkpoints[str(seed)] = inspect_checkpoint(project, seed, artifact_spec, policy_spec)
+            checkpoints[str(seed)] = inspect_checkpoint(project, seed, artifact_spec, policy_spec, verify_bytes=verify_bytes)
         else:
             checkpoints[str(seed)] = remote["checkpoint"]
             if checkpoints[str(seed)]["model_id"] != model_id:

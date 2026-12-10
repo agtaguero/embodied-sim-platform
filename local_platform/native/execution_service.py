@@ -1,4 +1,5 @@
 """Durable native configuration attempts on the platform's existing run queue."""
+from collections import OrderedDict
 from contextlib import nullcontext
 import hashlib
 import json
@@ -21,7 +22,7 @@ from local_platform.native.processes import _read_registry, process_identity, re
 ROOT = Path(__file__).resolve().parents[2]
 TERMINAL = {"succeeded", "failed", "cancelled"}
 DISCLOSURE = {"official_score_available": False, "reference_pipeline_conformance": "NOT_VERIFIED"}
-PHASE_EVENTS = {"loading_policy": "加载评测策略", "initializing_native": "初始化原生环境",
+PHASE_EVENTS = {"checking_inputs": "启动前核验本次评测的文件和权重", "loading_policy": "加载评测策略", "initializing_native": "初始化原生环境",
                 "evaluating": "开始原生评测", "cleaning_up": "正在回收执行资源", "finished": "原生执行已结束"}
 LOG_TAIL_BYTES = 64 * 1024
 LOCAL_ACTIVITY = ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup")
@@ -71,6 +72,7 @@ class NativeExecutionService:
         self.manager, self.store, self.plans = manager, manager.store, plans
         self.project = Path(project).resolve()
         self._video_checks = ReadCache(max_entries=128)
+        self._local_previews = OrderedDict()
         self.lock = threading.RLock()
         with self.store.lock, self.store.db:
             local_schema(self.store.db, f"""
@@ -105,14 +107,33 @@ class NativeExecutionService:
                 "retry_rule": self.retry_rule,
                 "capacity": self.manager.compute_lock.snapshot(), **DISCLOSURE}
 
+    def prepare_inputs(self, plan, streams, request):
+        return self.freeze(plan, streams, request)
+
+    def _preview_id(self, built):
+        # A receipt can be reconstructed after eviction or a service restart.
+        identity = [self.namespace, built["request"], built["plan"]["sha256"],
+                    built["contract"], built["preflight"]["sha256"]]
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, digest(identity)))
+
     def _build(self, payload, **options):
         request = self.Create.model_validate(payload).model_dump()
+        cluster = getattr(self.manager, "cluster_execution", None)
+        check_id = options.get("check_id")
+        if check_id and cluster is None:
+            with self.lock:
+                previous = self._local_previews.get(check_id)
+            if previous is not None:
+                header = self.plans.header(request["plan_id"])
+                if (previous["request"] != request or previous["plan"]["sha256"] != header["plan"]["sha256"]
+                        or header["archived"] or header.get("deleted") or any(header["binding"][k] != "current" for k in ("catalog_status", "planner_status"))):
+                    raise HTTPException(409, "安装或方案选择已改变，请重新核验")
+                return previous
         record = self.plans.get(request["plan_id"], full=True)
-        if record["archived"] or any(record["binding"][key] != "current" for key in ("catalog_status", "planner_status")):
+        if record["archived"] or record.get("deleted") or any(record["binding"][key] != "current" for key in ("catalog_status", "planner_status")):
             raise HTTPException(409, "需要未归档且身份有效的新计划")
         try:
             contract = self.contract(record["plan"])
-            cluster = getattr(self.manager, "cluster_execution", None)
             cloud = None
             if cluster is not None:
                 prepared = cluster.prepare_native(self, record, contract, request, **options)
@@ -122,15 +143,16 @@ class NativeExecutionService:
                     return prepared
                 preflight, cloud = prepared
             else:
-                if options.get("check_id") is not None:
-                    raise HTTPException(409, "原生校验不属于当前部署")
-                preflight = self.freeze(record["plan"], contract["streams"], request)
+                preflight = self.prepare_inputs(record["plan"], contract["streams"], request)
         except VersionReadUnavailable:
             raise
         except (AttemptFenced, OSError, ValueError) as exc:
             raise HTTPException(409, f"{self.label} 原生预检未通过：" + str(exc)) from exc
-        return {"request": request, "plan": record["plan"], "plan_name": record["name"],
-                "contract": contract, "preflight": preflight, **({"cluster": cloud} if cloud is not None else {})}
+        built = {"request": request, "plan": record["plan"], "plan_name": record["name"],
+                 "contract": contract, "preflight": preflight, **({"cluster": cloud} if cloud is not None else {})}
+        if cluster is None and check_id and self._preview_id(built) != check_id:
+            raise HTTPException(409, "安装或方案已改变，请重新核验")
+        return built
 
     @staticmethod
     def _preview(plan, contract, plan_id):
@@ -143,7 +165,16 @@ class NativeExecutionService:
         built = self._build(payload, **options)
         if built.get("kind") == "native_preflight_check":
             return built
-        return self._preview(built["plan"], built["contract"], payload["plan_id"])
+        preview = self._preview(built["plan"], built["contract"], payload["plan_id"])
+        if getattr(self.manager, "cluster_execution", None) is None:
+            identifier = self._preview_id(built)
+            with self.lock:
+                self._local_previews[identifier] = built
+                self._local_previews.move_to_end(identifier)
+                if len(self._local_previews) > 4:
+                    self._local_previews.popitem(last=False)
+            preview.update(preparation_id=identifier, readiness_scope="installation_and_plan_checked")
+        return preview
 
     def check_request(self, identifier):
         checks = getattr(getattr(self.manager, "cluster_execution", None), "native_checks", None)
@@ -295,14 +326,22 @@ class NativeExecutionService:
                                         (limit, offset)).fetchall()
         return {"items": [self.get(row[0]) for row in rows], "total": total, "offset": offset, "limit": limit}
 
-    def _verify(self, value):
+    def _verify(self, value, *, at_launch=False):
+        cluster = getattr(self.manager, "cluster_execution", None)
+        if not at_launch and cluster is None:
+            if value.get("cluster"):
+                raise HTTPException(409, "云端执行定义只能在其冻结资源池中运行")
+            header = self.plans.header(value["plan_id"])
+            if ((header["archived"] and not header.get("deleted")) or header["plan"]["sha256"] != value["plan"]["sha256"]
+                    or any(header["binding"][key] != "current" for key in ("catalog_status", "planner_status"))):
+                raise HTTPException(409, "来源方案已归档或身份已变化")
+            return value["preflight"]
         record = self.plans.get(value["plan_id"], full=True)
-        if (record["archived"] or record["plan"] != value["plan"]
+        if ((record["archived"] and not record.get("deleted")) or record["plan"] != value["plan"]
                 or any(record["binding"][key] != "current" for key in ("catalog_status", "planner_status"))):
             raise HTTPException(409, "来源方案已归档或身份已变化")
         if self.contract(record["plan"]) != value["contract"]:
             raise HTTPException(409, "原生执行契约已改变")
-        cluster = getattr(self.manager, "cluster_execution", None)
         if cluster is not None:
             binding = value.get("cluster")
             if not binding:
@@ -494,7 +533,9 @@ class NativeExecutionService:
 
     def prepare_run(self, run_id):
         _, value, _ = self._run(run_id)
-        self._verify(value)
+        if getattr(self.manager, "cluster_execution", None) is None:
+            self._phase(run_id, "checking_inputs")
+        self._verify(value, at_launch=True)
 
     def assert_stopped(self, run_id):
         if run_id in self._remote_active_runs():

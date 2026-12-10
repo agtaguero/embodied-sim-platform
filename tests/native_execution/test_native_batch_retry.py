@@ -25,14 +25,14 @@ def failed_execution(maniskill_native_service_fixture, third="queued"):
 
 
 @pytest.mark.parametrize("third", ["queued", "succeeded", "ready", "cleaning_up"])
-def test_batch_retry_preserves_other_streams_and_verifies_once(maniskill_native_service_fixture, third):
+def test_batch_retry_preserves_other_streams_without_a_native_probe(maniskill_native_service_fixture, third):
     manager, facade, _, _, _, _, calls, client = maniskill_native_service_fixture
     value = failed_execution(maniskill_native_service_fixture, third)
     before, queued = len(calls), manager.queue.qsize()
     url = f"/api/maniskill-executions/{value['id']}/retry-failed"
     response = client.post(url, json={"wall_seconds": 200})
     assert response.status_code == 200, response.text
-    assert len(calls) == before + 1
+    assert len(calls) == before
     current = response.json()
     for old, new in zip(value["streams"][:2], current["streams"][:2]):
         assert old["run_id"] != new["run_id"] and new["status"] == "queued"
@@ -44,7 +44,7 @@ def test_batch_retry_preserves_other_streams_and_verifies_once(maniskill_native_
     assert manager.queue.qsize() == queued + 2
     again = client.post(url, json={"wall_seconds": 200})
     assert again.status_code == 200
-    assert len(calls) == before + 1 and manager.queue.qsize() == queued + 2
+    assert len(calls) == before and manager.queue.qsize() == queued + 2
     if third == "cleaning_up":
         manager.executing.discard(value["streams"][2]["run_id"])
 

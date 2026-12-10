@@ -261,7 +261,7 @@ def test_three_seed_invocations_launch_matching_policy_and_layout(fixture, monke
         'expected_sha256': protocol['sha256'], 'configuration_ids': ['stack_bowls'], 'overrides': {'episodes': 1}}})
     value = service.create({'plan_id': plan['id']})
     assert value['model_ids'] == [f'robodojo-pi05-seed{seed}' for seed in range(3)]
-    assert calls == [{'configurations': ['stack_bowls'], 'seeds': [0, 1, 2], 'asset_component': 'assets'}]
+    assert calls == [{'configurations': ['stack_bowls'], 'seeds': [0, 1, 2], 'asset_component': 'assets', 'verify_bytes': False}]
     seen = []
 
     def execute(spec, command, inventory, **kwargs):
@@ -357,3 +357,19 @@ def test_comparison_uses_the_default_five_dimension_score():
     # An older unreclaimed remote attempt keeps a stream busy even after its retry succeeded.
     remote = _summary(value, records, 'robodojo_native', (), {1})
     assert remote['status'] == 'running' and not remote['results_complete'] and remote['scores'] is None
+
+def test_local_preview_is_bound_to_selection_and_reused_through_enqueue(fixture):
+    manager, service, raw, _, plan, _, calls, client = fixture
+    base = "/api/robodojo-executions"
+    request = {"plan_id": plan["id"], "asset_component": "assets-stack-bowls-seed0"}
+    preview = client.post(base + "/preview", json=request).json()
+    params = {"check_id": preview["preparation_id"]}
+    assert client.post(base, params=params, json={**request, "name": "different"}).status_code == 409
+    created = client.post(base, params=params, json=request).json()
+    service.enqueue_pending(created["id"], {})
+    assert [check["verify_bytes"] for check in calls] == [False]
+    raw.prepare_run(manager.queue.get_nowait())
+    assert [check["verify_bytes"] for check in calls] == [False, True]
+    raw._local_previews.clear()
+    assert client.post(base, params=params, json=request).status_code == 201
+    assert not calls[-1]["verify_bytes"]

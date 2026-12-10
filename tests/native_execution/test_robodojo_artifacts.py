@@ -209,3 +209,18 @@ def test_git_blob_inventory_is_verified_on_cold_and_warm_reads(installation):
     assert artifacts.verify_file(target, item) == first
     with pytest.raises(ValueError, match="digest mismatch"):
         artifacts.verify_file(target, {**item, "git_blob_sha1": "0" * 40})
+
+def test_planning_checks_report_and_size_and_leaves_same_size_byte_drift_to_launch(installation, monkeypatch):
+    root, _ = installation
+    original = artifacts.verify_installation(root, "assets")
+    with monkeypatch.context() as patch:
+        patch.setattr(artifacts, "_verified_files", lambda *_: pytest.fail("planning read weight bytes"))
+        assert artifacts.verify_installation(root, "assets", verify_bytes=False) == original
+        target = root / "Assets/a"
+        target.write_bytes(b"x" * target.stat().st_size)
+        assert artifacts.verify_installation(root, "assets", verify_bytes=False) == original
+    with pytest.raises(ValueError, match="digest mismatch"):
+        artifacts.verify_installation(root, "assets")
+    target.write_bytes(b"short")
+    with pytest.raises(ValueError, match="size mismatch"):
+        artifacts.verify_installation(root, "assets", verify_bytes=False)

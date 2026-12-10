@@ -303,6 +303,15 @@ class ProtocolPlanService:
             record["plan"] = summary(record["plan"])
         return record
 
+    def header(self, record_id):
+        """Read the same checked plan summary used by paginated selection lists."""
+        with self.connection() as db:
+            row = db.execute("SELECT id,kind,created_at,archived,summary,summary_sha256 FROM records "
+                             "WHERE id=? AND kind='plan'", (record_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Protocol plan does not exist")
+        return self._decode(row)
+
     def list(self, *, kind="plan", offset=0, limit=50, archived=None, protocol_ids=None):
         return self._list_records(kind, offset, limit, archived, protocol_ids)
 

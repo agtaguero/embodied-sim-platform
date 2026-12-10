@@ -29,6 +29,9 @@ class LiberoExecutionService(NativeExecutionService):
     def freeze(self, plan, streams, inputs):
         return freeze(self.project, self.manager.models, plan, inputs['model_id'], getattr(self, 'simulator', None))
 
+    def prepare_inputs(self, plan, streams, request):
+        return freeze(self.project, self.manager.models, plan, request['model_id'], getattr(self, 'simulator', None), False)
+
     def run_fields(self, stream, execution):
         return {'benchmark_id': 'libero', 'backend_id': 'mujoco', 'task_id': stream['task_ids'][0],
                 'model_id': execution['model_id']}

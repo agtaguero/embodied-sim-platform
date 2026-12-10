@@ -10,6 +10,7 @@ export const nativeStatusNames: Record<string, string> = {
   queued: '排队中',
   running: '执行中',
   succeeded: '完成',
+  checking_inputs: '核验评测文件和权重',
   initializing_native: '初始化原生环境',
   failed: '执行失败',
   cancelled: '已取消',

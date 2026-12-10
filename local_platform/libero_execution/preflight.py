@@ -23,7 +23,7 @@ def implementation_sources(key):
     return execution_sources([*names, *policy_sources(key)])
 
 
-def freeze(project, models, plan, model_id, simulator=None):
+def freeze(project, models, plan, model_id, simulator=None, verify_weights=True):
     project = Path(project).resolve(strict=True)
     model = models.model(model_id)
     if model.get('algorithm') not in MODELS:
@@ -31,7 +31,7 @@ def freeze(project, models, plan, model_id, simulator=None):
     key = model['algorithm']
     task_ids = [row['task_id'] for row in plan['configurations']]
     validate_checkpoint_tasks(key, task_ids)
-    admission = models.pretrained_binding(model_id, verify_weights=True)
+    admission = models.pretrained_binding(model_id, verify_weights=verify_weights)
     source = runtime_source(project, MODELS[key]['source'])
     verify_source(source, model['source']['source_revision'])
     policy_sources, modules = [source], {}

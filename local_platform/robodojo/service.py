@@ -33,7 +33,10 @@ class RoboDojoExecutionService(NativeExecutionService):
         return {"model_id": model_ids[0] if len(model_ids) == 1 else "robodojo-pi05-matched-seeds",
                 "model_ids": model_ids, "protocol_id": PROTOCOL_ID}
 
-    def freeze(self, plan, streams, inputs):
+    def prepare_inputs(self, plan, streams, request):
+        return self.freeze(plan, streams, request, verify_bytes=False)
+
+    def freeze(self, plan, streams, inputs, *, verify_bytes=True):
         selected = inputs.get("model_id")
         if plan["protocol"]["id"] == DEFAULT_PROTOCOL:
             if selected not in MODEL_IDS.values():
@@ -41,12 +44,12 @@ class RoboDojoExecutionService(NativeExecutionService):
             root = Path(os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", self.project)).resolve(strict=True)
             return freeze(root, configurations=sorted({s["configuration_id"] for s in streams}),
                           seeds=sorted({s["eval_seed"] for s in streams}), asset_component=inputs["asset_component"],
-                          model_id=selected, code_root=self.project, **({"peer": self.simulator} if getattr(self, "simulator", None) else {}))
+                          model_id=selected, code_root=self.project, verify_bytes=verify_bytes, **({"peer": self.simulator} if getattr(self, "simulator", None) else {}))
         if selected is not None and any(stream["model_id"] != selected for stream in streams):
             raise ValueError("Selected checkpoint must match every evaluation seed in the plan")
         return freeze(self.project, configurations=sorted({row["configuration_id"] for row in streams}),
                       seeds=sorted({row["eval_seed"] for row in streams}),
-                      asset_component=inputs["asset_component"])
+                      asset_component=inputs["asset_component"], verify_bytes=verify_bytes)
 
     def run_fields(self, stream, execution):
         return {"benchmark_id": "robodojo", "backend_id": "isaacsim", "task_id": stream["configuration_id"],

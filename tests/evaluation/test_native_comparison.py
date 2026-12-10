@@ -56,6 +56,7 @@ def fixture(request, tmp_path, monkeypatch):
     frozen.update(schema=SCHEMAS[namespace], model_id='model-A', model={'vla_key': 'oft-libero10'},
                   environments={'libero': {'fixture': True}})
     monkeypatch.setattr(raw, 'freeze', lambda *args: seal(deepcopy(frozen)))
+    monkeypatch.setattr(raw, 'prepare_inputs', raw.freeze)
     lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, **{namespace + '_execution': raw})
     service = wrapped[namespace + '_execution']
     setattr(manager, namespace + '_execution', service)

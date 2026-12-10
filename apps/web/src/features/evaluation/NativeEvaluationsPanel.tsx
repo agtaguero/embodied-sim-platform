@@ -70,7 +70,7 @@ const validationStages: Record<string, string> = {
   checkpoint_forward: '执行真实模型前向',
 }
 type Page<T> = { items: T[]; total: number }
-type Preview = { requested_cases: number; classification: string; streams?: Stream[] }
+type Preview = { preparation_id?: string; requested_cases: number; classification: string; streams?: Stream[] }
 type Check = {
   kind: 'native_preflight_check'
   id: string
@@ -962,9 +962,10 @@ export default function NativeEvaluationsPanel({
   const create = () => {
     if (!validPreview) return
     if (key.current.body !== body) key.current = { body, value: crypto.randomUUID() }
+    const receipt = checkMatches && observed.data?.preview ? checkId : validPreview.preparation_id
     void action<Execution>(
       '正在冻结任务…',
-      checkMatches && observed.data?.preview ? base + '?check_id=' + encode(checkId) : base,
+      receipt ? base + '?check_id=' + encode(receipt) : base,
       JSON.parse(body),
       (data) => {
         rememberExecution(data)
@@ -1334,7 +1335,8 @@ export default function NativeEvaluationsPanel({
             )}
             {validPreview && (
               <p role="status">
-                当前输入核验通过：{validPreview.requested_cases}例，
+                {validPreview.preparation_id ? '安装清单与方案已核对，启动时检查文件内容。' : '当前输入核验通过。'}
+                {validPreview.requested_cases}例，
                 {validPreview.classification === 'custom'
                   ? '自定义方案'
                   : visualPlan

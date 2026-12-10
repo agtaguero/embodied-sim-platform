@@ -177,13 +177,14 @@ def test_cancelled_attempt_retries_entire_sequence_with_fresh_run(fixture, monke
     assert service.attempts(created['id'], stream['stream_id'])['total'] == 2
 
 
-def test_changed_admission_is_rejected_before_publishing_queue_entries(fixture):
+def test_changed_admission_is_rejected_by_worker_before_launch(fixture):
     manager, service, _, frozen, _ = fixture
     created = create(fixture)
     frozen['model']['model_manifest_sha256'] = 'b' * 64
+    service.enqueue_pending(created['id'], {})
     with pytest.raises(HTTPException, match='已改变'):
-        service.enqueue_pending(created['id'], {})
-    assert manager.queue.empty()
+        manager.execute(manager.queue.get_nowait())
+    assert not manager.execution_leases
 
 
 def test_cluster_wall_limit_preserves_the_native_protocol_and_local_default(fixture, monkeypatch):

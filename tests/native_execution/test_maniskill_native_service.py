@@ -241,7 +241,7 @@ def test_execute_pending_queues_once_without_retrying_failed_attempts(fixture):
     before = len(calls)
     response = client.post(f"/api/maniskill-executions/{value['id']}/execute-pending", json={"wall_seconds": 200})
     assert response.status_code == 200
-    assert len(calls) == before + 1, "All streams share one current-input preflight"
+    assert len(calls) == before, "Enqueuing a batch must not repeat the native input probe"
     result = response.json()
     assert result["streams"][0]["run_id"] == old
     assert [row["status"] for row in result["streams"]] == ["failed", "queued", "queued"]

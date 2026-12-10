@@ -3,6 +3,8 @@ from concurrent.futures import ThreadPoolExecutor, wait
 import fcntl
 import hashlib
 import json
+import re
+import stat
 from pathlib import Path
 
 from local_platform.native.artifacts import safe_target, verify_file
@@ -48,14 +50,28 @@ def _verified_files(root, files):
     return verified
 
 
-def verify_installation(root, component):
-    """Verify current files, never treating a past installation report as proof.
+def _installed_files(root, files, records):
+    """Check the pinned manifest, ordinary paths and sizes without loading weight shards."""
+    if not isinstance(records, list) or len(records) != len(files):
+        raise ValueError("Installation report differs from pinned inventory")
+    parents = set()
+    for item, record in zip(files, records):
+        sha = record.get("sha256") if isinstance(record, dict) else None
+        if (not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{64}", sha)
+                or record != {**item, "sha256": sha} or item.get("lfs_sha256", sha) != sha):
+            raise ValueError("Installation report differs from pinned inventory")
+        path = root / item["path"]
+        if path.parent not in parents:
+            safe_target(root, path.parent.relative_to(root))
+            parents.add(path.parent)
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size != item["size_bytes"]:
+            raise ValueError(f"Missing file or size mismatch: {item['path']}")
+    return records
 
-    The shared setup lock rejects in-progress downloads without waiting. The
-    result records only installation integrity, not native/model qualification.
-    Every call reads the current files and checks the pinned inventory and report.
-    Call once per preflight and share its file inventory across task layouts.
-    """
+
+def verify_installation(root, component, *, verify_bytes=True):
+    """Inspect a pinned installation. Installation and launch verify actual file contents."""
     root = Path(root)
     if not root.is_absolute() or root.resolve(strict=True) != root:
         raise ValueError("Installation root must be a canonical absolute directory")
@@ -72,7 +88,8 @@ def verify_installation(root, component):
                     "inventory_sha256": inventory_sha, "total_bytes": spec["components"][component]["total_bytes"]}
         if any(installation.get(key) != value for key, value in expected.items()):
             raise ValueError("Installation report differs from fixed artifact identity")
-        verified = _verified_files(root, files)
+        verified = (_verified_files(root, files) if verify_bytes
+                    else _installed_files(root, files, installation.get("files")))
         if installation.get("files") != verified:
             raise ValueError("Installation report differs from verified current files")
     return sealed({**expected, "root": str(root), "files": verified,
