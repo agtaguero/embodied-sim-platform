@@ -142,7 +142,7 @@ def test_saved_snapshot_page_uses_bounded_offset_without_regeneration(api):
     assert service.calls == [(REPORT_ID, "pe-first", 6480, 20)]
 
 
-@pytest.mark.parametrize("query", ["limit=0", "limit=101", "offset=-1"])
+@pytest.mark.parametrize("query", ["limit=0", "limit=101", "offset=-1", f"offset={2**63}"])
 def test_snapshot_pages_reject_unbounded_requests(api, query):
     client, service = api
     assert client.get(f"/api/protocol-comparisons/{REPORT_ID}/executions/pe-first/cases?{query}").status_code == 422

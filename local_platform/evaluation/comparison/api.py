@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from local_platform.protocol_plans.api import BoundedRoute
+from .reports import MAX_REPORT_OFFSET
 
 
 ExecutionId = Annotated[str, StringConstraints(min_length=1, max_length=128,
@@ -66,7 +67,7 @@ def mount_evaluation_comparison_api(app, service):
 
     @router.get("/api/protocol-comparisons/{report_id}/executions/{execution_id}/cases")
     def cases(report_id: ReportId, execution_id: ExecutionId,
-              offset: int = Query(default=0, ge=0), limit: int = Query(default=20, ge=1, le=100)):
+              offset: int = Query(default=0, ge=0, le=MAX_REPORT_OFFSET), limit: int = Query(default=20, ge=1, le=100)):
         return JSONResponse(service.cases(report_id, execution_id, offset=offset, limit=limit),
                             headers={"Cache-Control": "no-store"})
 
@@ -79,7 +80,7 @@ def mount_evaluation_comparison_api(app, service):
 
     @router.get("/api/protocol-comparisons/{report_id}/episodes")
     def task_episodes(report_id: ReportId, task_id: str = Query(min_length=1, max_length=512),
-                      offset: int = Query(default=0, ge=0, le=2**63 - 1), limit: int = Query(default=10, ge=1, le=20)):
+                      offset: int = Query(default=0, ge=0, le=MAX_REPORT_OFFSET), limit: int = Query(default=10, ge=1, le=20)):
         return JSONResponse(service.task_episodes(report_id, task_id, offset, limit),
                             headers={"Cache-Control": "no-store"})
 

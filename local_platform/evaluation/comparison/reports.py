@@ -37,6 +37,7 @@ from . import episodes
 SCHEMA = "protocol-comparison-snapshot.v1"
 REPORT_SCHEMA = "protocol-execution-comparison.v2"
 NODE_CODEC = "typed-json.v1"
+MAX_REPORT_OFFSET = 2**63 - 1
 _ID = re.compile(r"pcr-[0-9a-f]{64}\Z")
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 _ENCODER = json.JSONEncoder(sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
@@ -712,7 +713,7 @@ class ComparisonReportStore:
             return meta["snapshot"]
 
     def cases(self, report_id, execution_id, offset=0, limit=20):
-        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
+        if type(offset) is not int or not 0 <= offset <= MAX_REPORT_OFFSET or type(limit) is not int or not 1 <= limit <= 100:
             raise HTTPException(422, "案例分页范围无效（每页 1–100）")
         with self._open(report_id) as (meta, index, _):
             execution = next((item for item in meta["snapshot"]["executions"] if item["id"] == execution_id), None)
@@ -734,7 +735,7 @@ class ComparisonReportStore:
                 db.close()
 
     def task_episodes(self, report_id, task_id, offset=0, limit=10):
-        if type(offset) is not int or not 0 <= offset < 2**63 or type(limit) is not int or not 1 <= limit <= 20:
+        if type(offset) is not int or not 0 <= offset <= MAX_REPORT_OFFSET or type(limit) is not int or not 1 <= limit <= 20:
             raise HTTPException(422, "回合分页范围无效（每页 1–20）")
         with self._open(report_id) as (meta, index, _):
             snapshot = meta["snapshot"]

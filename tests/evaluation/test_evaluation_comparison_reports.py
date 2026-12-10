@@ -225,7 +225,8 @@ def test_paths_symlinks_and_invalid_pagination_are_rejected(reports, tmp_path):
     with pytest.raises(HTTPException) as error:
         reports.cases(snapshot["id"], "unknown")
     assert error.value.status_code == 404
-    for offset, limit in ((-1, 20), (0, 0), (0, 101), (False, 20), (0, 1.5)):
+    assert reports.cases(snapshot["id"], "left", 2**63 - 1)["items"] == []
+    for offset, limit in ((-1, 20), (2**63, 20), (0, 0), (0, 101), (False, 20), (0, 1.5)):
         with pytest.raises(HTTPException) as error:
             reports.cases(snapshot["id"], "left", offset, limit)
         assert error.value.status_code == 422
