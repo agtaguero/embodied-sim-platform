@@ -174,11 +174,11 @@ class Registry:
                         int(spec.archived if spec.archived is not None else current["archived"]), now(), family_id))
         return self.get_family(family_id)
 
-    def _page(self, sql, params, *, page, page_size, transform=dict):
+    def _page(self, sql, params, *, order_by, page, page_size, transform=dict):
         pagination(page, page_size)
         with self.lock:
-            total = self.db.execute("SELECT COUNT(*) FROM (" + sql + ")", params).fetchone()[0]
-            rows = self.db.execute(sql + " LIMIT ? OFFSET ?", (*params, page_size, (page - 1) * page_size)).fetchall()
+            total = self.db.execute(f"SELECT COUNT(*) FROM ({sql}) AS matching_rows", params).fetchone()[0]
+            rows = self.db.execute(f"{sql} ORDER BY {order_by} DESC LIMIT ? OFFSET ?", (*params, page_size, (page - 1) * page_size)).fetchall()
             items = [transform(row) for row in rows]
         return {"items": items, "total": total, "page": page, "page_size": page_size,
                 "pages": (total + page_size - 1) // page_size}
@@ -212,7 +212,7 @@ class Registry:
                               "OR NOT EXISTS(SELECT 1 FROM versions v WHERE v.family_id=f.id))")
             params.append(algorithm)
         sql = "SELECT f.id FROM families f" + (" WHERE " + " AND ".join(conditions) if conditions else "")
-        return self._page(sql + " ORDER BY f.rowid DESC", params, page=page, page_size=page_size,
+        return self._page(sql, params, order_by="f.rowid", page=page, page_size=page_size,
                           transform=lambda row: self.get_family(row["id"]))
 
     def create_version(self, family_id, *, name, descriptor, expected_revision):
@@ -280,7 +280,7 @@ class Registry:
         sql = "SELECT v.id FROM versions v JOIN families f ON f.id=v.family_id"
         if conditions:
             sql += " WHERE " + " AND ".join(conditions)
-        return self._page(sql + " ORDER BY v.rowid DESC", params, page=page, page_size=page_size,
+        return self._page(sql, params, order_by="v.rowid", page=page, page_size=page_size,
                           transform=lambda row: self.get_version(row["id"]))
 
     def create_deployment(self, version_id, *, endpoint_url, auth_env_var=None, expected_revision):
@@ -330,7 +330,7 @@ class Registry:
 
     def list_deployments(self, version_id, *, page=1, page_size=20):
         self.get_version(version_id)
-        return self._page("SELECT id FROM deployments WHERE version_id=? ORDER BY revision DESC", (version_id,),
+        return self._page("SELECT id FROM deployments WHERE version_id=?", (version_id,), order_by="revision",
                           page=page, page_size=page_size, transform=lambda row: self.get_deployment(row["id"]))
 
     def record_validation(self, version_id, deployment_id, *, consumer_runtime_identity, passed, checks, error=None):
@@ -369,7 +369,7 @@ class Registry:
                 raise HTTPException(409, "Deployment belongs to a different model version")
             where += " AND deployment_id=?"
             params.append(deployment_id)
-        return self._page("SELECT report FROM validations WHERE " + where + " ORDER BY rowid DESC", params,
+        return self._page("SELECT report FROM validations WHERE " + where, params, order_by="rowid",
                           page=page, page_size=page_size, transform=lambda row: json.loads(row["report"]))
 
     def latest_validation(self, version_id, deployment_id=None, consumer_runtime_identity=None):
