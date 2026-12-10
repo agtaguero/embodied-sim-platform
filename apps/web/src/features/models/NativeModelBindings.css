@@ -77,9 +77,6 @@
   padding-top: 8px;
   font-size: var(--font-size-1);
 }
-.native-model-status[data-status='INSTALLED'] {
-  color: var(--success-text);
-}
 .native-model-bindings dl {
   margin: 16px 0 0;
 }

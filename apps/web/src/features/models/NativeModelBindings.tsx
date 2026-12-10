@@ -40,8 +40,11 @@ type Binding = {
   status: string
   execution_profile: string
 }
-type Options = { models: { items: Binding[] }; protocol_ids: string[] }
-const statusLabels: Record<string, string> = { INSTALLED: '已安装', NATIVE_VALIDATION_PENDING: '待原生验收' }
+type Options = { items: Binding[]; error?: string }
+const statusLabels: Record<string, string> = {
+  INSTALLED: '已登记，待核验安装',
+  NATIVE_VALIDATION_PENDING: '待原生验收',
+}
 
 function groupPolicies(benchmark: string, bindings: Binding[]) {
   const groups = new Map<string, { name: string; weights: Map<string, Binding[]> }>()
@@ -149,10 +152,9 @@ export default function NativeModelBindings({
   onBenchmark: (id: string) => void
 }) {
   const benchmark = benchmarks.find((item) => item.id === benchmarkId) || benchmarks[0]
-  // Reuse each native service's declared checkpoint bindings. Reading options
-  // does not download models or perform the expensive execution preflight.
-  const resource = useRegistryResource<Options>(`/${benchmark.id}-executions/options?limit=1`, refreshToken, 0, active)
-  const bindings = resource.data?.models.items || []
+  const resource = useRegistryResource<Options>(`/${benchmark.id}-executions/model-options`, refreshToken, 0, active)
+  const error = resource.error || resource.data?.error
+  const bindings = resource.data?.items || []
   const policies = groupPolicies(benchmark.id, bindings)
   return (
     <section className="native-model-bindings" aria-label="基准固定模型">
@@ -177,12 +179,12 @@ export default function NativeModelBindings({
         以下是已登记的候选组合。登记不代表安装完成、原生流程验收通过或可与官方成绩比较；执行前仍须核验当前安装与固定方案。
       </p>
       {resource.loading && <p role="status">正在读取固定检查点与任务绑定…</p>}
-      {resource.error && (
+      {error && (
         <p role="alert" className="alert error">
-          {resource.error}。可使用上方刷新按钮重新读取。
+          {error}。可使用上方刷新按钮重新读取。
         </p>
       )}
-      {resource.data && (
+      {resource.data && !error && (
         <p>
           {policies.size < bindings.length && `${policies.size} 组策略，`}
           {new Set(bindings.map((item) => item.id)).size} 个固定检查点，{bindings.length} 项登记
@@ -195,6 +197,13 @@ export default function NativeModelBindings({
           return (
             <article key={key}>
               <h3>{group.name}</h3>
+              {(key === 'ppo' || key === 'octo') && (
+                <p className="native-model-status">
+                  {Array.from(new Set(weights.flat().map((item) => statusLabels[item.status] || item.status))).join(
+                    ' / ',
+                  )}
+                </p>
+              )}
               {key === 'ppo' ? (
                 <details className="native-model-family">
                   <summary>
@@ -218,7 +227,7 @@ export default function NativeModelBindings({
           )
         })}
       </div>
-      {resource.data && !bindings.length && <p>此基准尚无登记的固定模型组合。</p>}
+      {resource.data && !error && !bindings.length && <p>此基准尚无登记的固定模型组合。</p>}
       <footer>
         <a
           className="button secondary"

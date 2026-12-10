@@ -1,13 +1,14 @@
 """Current pretrained model and report HTTP routes."""
 from __future__ import annotations
 
+import json
 from typing import Literal
 
 from fastapi import Header, HTTPException
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from local_platform.runs.media_api import artifact_path
-from local_platform.native.serde import bounded_json, digest
+from local_platform.native.serde import digest
 from local_platform.execution_errors import (AttemptFenced, QualificationProfileError, QualificationRegistrationConflict,
                                              ReplicaCacheStateError)
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFileTooLarge
@@ -114,9 +115,18 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
             raise HTTPException(503, "当前副本暂时无法读取模型产物", headers={"Retry-After": "2"}) from exc
         except ValueError as exc:
             raise HTTPException(404, str(exc)) from exc
-        if not path.is_file() or path.stat().st_size > 1024 * 1024:
-            raise HTTPException(409, "模型产物缺失或超出大小限制")
-        if name == "manifest.json" and digest(bounded_json(path)) != registered["manifest_sha256"]:
-            raise HTTPException(409, "模型清单与注册摘要不一致")
-        return FileResponse(path, media_type="application/json",
-                            filename=f"{model_id}-{name}")
+        try:
+            if not path.is_file():
+                raise ValueError("模型产物缺失")
+            with path.open("rb") as stream:
+                content = stream.read(1024**2 + 1)
+            if len(content) > 1024**2:
+                raise ValueError("模型产物超出大小限制")
+            expected = registered.get("manifest_sha256") if name == "manifest.json" else digest(registered["validation"])
+            record = json.loads(content)
+            if not isinstance(record, dict) or digest(record) != expected:
+                raise ValueError("模型产物与登记内容不一致")
+        except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
+            raise HTTPException(409, "无法核对已登记的模型产物") from exc
+        return Response(content, media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="{model_id}-{name}"'})

@@ -76,6 +76,9 @@ def test_current_report_exports_reject_changed_files_and_unlisted_paths(tmp_path
         assert client.get(prefix + "private.json").status_code == 404
         (folder / "manifest.json").write_text("{}")
         assert client.get(prefix + "manifest.json").status_code == 409
+        for changed in ('{"valid": false}', '{'):
+            (folder / "validation.json").write_text(changed)
+            assert client.get(prefix + "validation.json").status_code == 409
         (folder / "validation.json").unlink()
         (folder / "validation.json").symlink_to(tmp_path / "models.sqlite3")
         assert client.get(prefix + "validation.json").status_code == 404

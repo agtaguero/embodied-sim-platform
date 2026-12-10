@@ -142,7 +142,12 @@ def test_api_preserves_historical_forward_when_local_runtime_changes(installatio
     monkeypatch.setattr(module, "paths", paths)
     monkeypatch.setattr(catalog, "paths", paths)
     runtime = {"python": "/local/env/bin/python", "code_sha256": "c" * 64, "versions": {"numpy": "1"}}
-    monkeypatch.setattr(module, "runtime_identity", lambda _: runtime.copy())
+    clock, probes = [0], []
+    monkeypatch.setattr("local_platform.models.control.monotonic", lambda: clock[0])
+    def probe(algorithm):
+        probes.append(algorithm)
+        return runtime.copy()
+    monkeypatch.setattr(module, "runtime_identity", probe)
     app = create_app(tmp_path / "service")
     models = app.state.manager.models
     manifest = {"id": identifier, "algorithm": key, "model_kind": "vision_language_action",
@@ -151,13 +156,19 @@ def test_api_preserves_historical_forward_when_local_runtime_changes(installatio
     folder = models.directory / "models" / identifier
     folder.mkdir(parents=True)
     atomic_json(folder / "manifest.json", manifest)
-    atomic_json(folder / "validation.json", {"valid": True})
-    history = dict(manifest, status="READY", validation_stage="complete", manifest_sha256=digest(manifest))
+    report = {"valid": True}
+    atomic_json(folder / "validation.json", report)
+    history = dict(manifest, status="READY", validation=report, validation_stage="complete", manifest_sha256=digest(manifest))
     models._save("models", history)
     with authenticated_client(app) as client:
         for status in ("READY", "BLOCKED"):
             if status == "BLOCKED":
                 runtime["python"] = "/new/env/bin/python"
+                assert probes == [key]
+                # Display polls share one snapshot. Admission must see the change immediately.
+                with pytest.raises(HTTPException):
+                    models.pretrained_binding(identifier)
+                clock[0] += 30
             item = next(row for row in client.get("/api/models/pretrained").json()["items"] if row["key"] == key)
             listed, = client.get("/api/models").json()["items"]
             detail = client.get("/api/models/" + identifier).json()

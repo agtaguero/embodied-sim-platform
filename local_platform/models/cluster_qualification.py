@@ -95,6 +95,13 @@ class _MemoryModels:
         return [deepcopy(row) for row in self.records.values()
                 if row["status"] in ("VALIDATING", "READY") or row.get("retained_model_artifact")]
 
+    def validating_models(self):
+        return [deepcopy(row) for row in reversed(self.records.values()) if row["status"] == "VALIDATING"]
+
+    def latest_native_registration(self, algorithm, profile):
+        return next((row["id"] for row in reversed(self.records.values())
+                     if row.get("algorithm") == algorithm and row.get("execution_profile") == profile), None)
+
     def _save(self, table, value):
         if table != "models":
             raise ValueError("Qualification projection contains only model records")

@@ -320,9 +320,9 @@ class RoboCasaModelRegistry(NativeModelRegistry):
         return model
 
     def catalog(self):
-        registered = [model for model in self.models.list() if self.owns(model)]
-        if registered:
-            return self.model(registered[0]["id"])
+        identifier = self.models.latest_native_registration(ALGORITHM, PROFILE)
+        if identifier:
+            return self.model(identifier)
         row = {"id": None, "name": "Official RoboCasa Pi0.5 PandaOmron", "algorithm": ALGORITHM,
                "model_kind": "vision_language_action", "execution_profile": PROFILE, "benchmark_id": "robocasa",
                "status": "BLOCKED", "model_ready": False, "native_control_verified": False,
@@ -345,8 +345,8 @@ class RoboCasaModelRegistry(NativeModelRegistry):
         with local_qualification_request(self.models, "robocasa", idempotency_key, name) as (previous, remember):
             if previous is not None:
                 return previous
-            for old in self.models.list():
-                if self.owns(old) and old["status"] == "VALIDATING":
+            for old in self.models.validating_models():
+                if self.owns(old):
                     return remember(old)
             identifier = _identifier or uuid.uuid4().hex[:16]
             folder = self._folder(identifier)

@@ -46,8 +46,8 @@ class NativeModelRegistry:
             return
         from local_platform.persistence.business_queue import for_capacity
         durable = for_capacity(self.compute_lock)
-        for model in self.models.list():
-            if self.owns(model) and model["status"] == "VALIDATING":
+        for model in self.models.validating_models():
+            if self.owns(model):
                 if durable and durable.restart_state("qualification-" + self.qualification_name.lower(), model["id"]):
                     continue
                 self._update(model["id"], status="BLOCKED", validation_stage="interrupted",
@@ -103,8 +103,8 @@ class NativeModelRegistry:
         self.stop.set()
         from local_platform.persistence.business_queue import detaching
         errors = []
-        for model in ([] if detaching(self.compute_lock) else self.models.list()):
-            if self.owns(model) and model["status"] == "VALIDATING":
+        for model in ([] if detaching(self.compute_lock) else self.models.validating_models()):
+            if self.owns(model):
                 try:
                     self.cancel(model["id"])
                 except Exception as exc:

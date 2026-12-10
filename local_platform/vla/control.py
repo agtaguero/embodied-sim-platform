@@ -66,8 +66,8 @@ class PretrainedControl:
         with local_qualification_request(self.models, "vla", idempotency_key, key) as (previous, remember):
             if previous is not None:
                 return previous
-            for model in self.models.list():
-                if model.get("algorithm") == key and owns_model(model) and model["status"] == "VALIDATING":
+            for model in self.models.validating_models():
+                if model.get("algorithm") == key and owns_model(model):
                     return remember(model)
             try:
                 locations = paths(key)
@@ -125,9 +125,7 @@ class PretrainedControl:
 
     def close(self):
         self.stop.set()
-        with self.models.lock:
-            identifiers = [m["id"] for m in self.models.list()
-                           if owns_model(m) and m["status"] == "VALIDATING"]
+        identifiers = [m["id"] for m in self.models.validating_models() if owns_model(m)]
         errors = []
         from local_platform.persistence.business_queue import detaching
         for identifier in ([] if detaching(self.compute_lock) else identifiers):

@@ -8,8 +8,8 @@ const prefix = source.slice(0, source.indexOf("test('")).replace("if (dependency
 vm.runInNewContext(prefix + '\nmodule.exports={harness,nodes,text,find};',
   {require,module:moduleHarness,__dirname,setImmediate,AbortController,URLSearchParams,Event,console})
 const {harness,nodes,text,find} = moduleHarness.exports
-const url = id => `/${id}-executions/options?limit=1`
-const options = rows => ({models:{items:rows},protocol_ids:['fixed-protocol']})
+const url = id => `/${id}-executions/model-options`
+const options = rows => ({items:rows})
 const binding = {id:'checkpoint',task_id:'task-one',robot_ids:['panda'],control_mode:'pd_joint_delta_pos',
   checkpoint_sha256:'a'.repeat(64),execution_profile:'native-profile',status:'NATIVE_VALIDATION_PENDING'}
 const start = props => harness('NativeModelBindings.tsx', {active:true,benchmarkId:'maniskill',refreshToken:0,onBenchmark(){},...props})
@@ -37,8 +37,10 @@ test('refresh recovers a failed read and leaving the panel aborts the replacemen
   const h=start();h.requests[0].reject(new Error('offline'));await h.flush()
   assert.ok(nodes(h.tree).some(node=>node?.props?.role==='alert'))
   h.update({refreshToken:1});assert.equal(h.requests.length,2)
-  h.requests[1].resolve(options([]));await h.flush();assert.match(text(h.tree),/尚无登记/)
-  h.update({refreshToken:2});const pending=h.requests[2];h.update({active:false})
+  h.requests[1].resolve({items:[],error:'镜像目录暂不可用'});await h.flush()
+  assert.match(text(h.tree),/镜像目录暂不可用/);assert.doesNotMatch(text(h.tree),/个固定检查点|尚无登记/)
+  h.update({refreshToken:2});h.requests[2].resolve(options([]));await h.flush();assert.match(text(h.tree),/尚无登记/)
+  h.update({refreshToken:3});const pending=h.requests[3];h.update({active:false})
   assert.equal(pending.init.signal.aborted,true);h.unmount()
 })
 
@@ -63,7 +65,7 @@ test('Octo appears once with separate weights, installed policies and all Bridge
   assert.equal(weights.length, 2)
   for (const [index, weight] of weights.entries()) {
     assert.ok(text(weight).includes(ids[index]))
-    assert.match(text(weight), /已安装/)
+    assert.match(text(weight), /已登记，待核验安装/)
     const pending = nodes(weight).filter(node => node?.props?.['data-status'] === 'NATIVE_VALIDATION_PENDING')
     assert.equal(pending.length, 4)
     for (const task of tasks) assert.ok(text(weight).includes(ids[index] + '/' + task))

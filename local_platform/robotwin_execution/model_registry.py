@@ -191,9 +191,9 @@ class RoboTwinModelRegistry(NativeModelRegistry):
         return model
 
     def catalog(self):
-        registered = [m for m in self.models.list() if self.owns(m)]
-        if registered:
-            return self.model(registered[0]["id"])
+        identifier = self.models.latest_native_registration(ALGORITHM, PROFILE)
+        if identifier:
+            return self.model(identifier)
         row = {"id": None, "name": "Official RoboTwin Pi0.5 Aloha AgileX", "algorithm": ALGORITHM,
                "model_kind": "vision_language_action", "execution_profile": PROFILE,
                "status": "BLOCKED", "error": None, "model_ready": False}
@@ -218,8 +218,8 @@ class RoboTwinModelRegistry(NativeModelRegistry):
         with local_qualification_request(self.models, "robotwin", idempotency_key, name) as (previous, remember):
             if previous is not None:
                 return previous
-            for model in self.models.list():
-                if self.owns(model) and model["status"] == "VALIDATING":
+            for model in self.models.validating_models():
+                if self.owns(model):
                     return remember(model)
             identifier = _identifier or uuid.uuid4().hex[:16]
             folder = self._folder(identifier)
