@@ -181,7 +181,9 @@
   background: var(--surface);
 }
 .pc-matrix .text-button {
+  max-width: 100%;
   text-align: left;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .pc-episode-media video {
