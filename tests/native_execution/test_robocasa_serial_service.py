@@ -78,7 +78,7 @@ def test_queue_dispatch_exact_case_video_and_deletion_guard(fixture, monkeypatch
     path = f"/api/robocasa-serial-executions/{value['id']}/streams/{stream['stream_id']}/attempts/{run_id}/cases/{stream['case_ids'][1]}/videos/"
     assert client.get(path + 'agentview_left').content == b'synthetic-1'
     assert client.get(path + 'wrong_camera').status_code == 404
-    with pytest.raises(HTTPException, match='结果和录像'): manager.delete(run_id)
+    assert manager.delete(run_id)['deleted']
 
 
 def test_run_history_exposes_the_published_attempt_without_rewriting_its_result(fixture, monkeypatch):

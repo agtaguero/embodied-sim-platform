@@ -140,8 +140,7 @@ def test_native_metrics_seeds_and_case_video_are_preserved(fixture, monkeypatch)
     import os
     os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert client.get(video_url).status_code == 409
-    with pytest.raises(HTTPException, match='结果和录像'):
-        manager.delete(run_id)
+    assert manager.delete(run_id)['deleted']
 
 
 @pytest.mark.parametrize('mode', ['cancel', 'failure'])
@@ -171,7 +170,7 @@ def test_changed_assets_block_dispatch_before_engine_start(fixture, monkeypatch)
     assert not manager.execution_leases
 
 
-def test_deleted_execution_cannot_resume_and_child_is_protected_until_parent_deleted(fixture):
+def test_child_can_be_deleted_independently_and_deleted_execution_cannot_resume(fixture):
     manager, service, *_, client = fixture
     value = create(fixture)
     stream = value['streams'][0]['stream_id']
@@ -179,11 +178,9 @@ def test_deleted_execution_cannot_resume_and_child_is_protected_until_parent_del
     url = '/api/maniskill-executions/' + value['id']
     assert client.delete(url).status_code == 409
     service.cancel(value['id'], stream)
-    with pytest.raises(HTTPException, match='结果和录像'):
-        manager.delete(run_id)
+    assert manager.delete(run_id)['deleted']
     assert client.delete(url).status_code == 200
     assert client.post(url + '/streams/' + stream + '/resume', json={}).status_code == 409
-    manager.delete(run_id)
     assert service.attempts(value['id'], stream)['items'][0]['run_deleted']
 
 

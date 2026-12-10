@@ -41,7 +41,7 @@ class ExecutionPreflight:
 class EvaluationLifecycle:
     def __init__(self, manager, plans, services):
         self.manager, self.store, self.plans = manager, manager.store, plans
-        self.services, self.composed = services, None
+        self.services = services
         self.lock = threading.RLock()
         self.preflights = {}
         with self.store.lock, self.store.db:
@@ -101,27 +101,6 @@ class EvaluationLifecycle:
                 stream.update(can_execute=False, can_resume=False, can_cancel=False)
         return value
 
-    def _plan_dependencies(self, identifier):
-        count, labels = 0, []
-        with self.store.lock:
-            for kind, service in self.services.items():
-                table = KINDS[kind]
-                expression = "e.plan_id" if kind == "protocol_execution" else "json_extract(e.document,'$.plan_id')"
-                where = f"{expression}=? AND NOT EXISTS(SELECT 1 FROM {TABLE} d WHERE d.kind=? AND d.id=e.id)"
-                count += self.store.db.execute(f"SELECT COUNT(*) FROM {table} e WHERE {where}", (identifier, kind)).fetchone()[0]
-                rows = self.store.db.execute(f"SELECT e.id,COALESCE(json_extract(e.document,'$.name'),json_extract(e.document,'$.plan_name'),e.id) FROM {table} e WHERE {where} ORDER BY e.id LIMIT ?",
-                                             (identifier, kind, max(0, 5 - len(labels)))).fetchall()
-                labels.extend(f"{row[1]}（{row[0]}）" for row in rows)
-        if self.composed is not None:
-            with self.composed.connection() as db:
-                where = "p.archived=0 AND EXISTS(SELECT 1 FROM sources s WHERE s.plan_id=p.id AND s.source_id=?)"
-                count += db.execute(f"SELECT COUNT(*) FROM plans p WHERE {where}", (identifier,)).fetchone()[0]
-                rows = db.execute(f"SELECT p.id,json_extract(p.document,'$.name') FROM plans p WHERE {where} ORDER BY p.id LIMIT ?",
-                                  (identifier, max(0, 5 - len(labels)))).fetchall()
-                labels.extend(f"组合方案 {row[1]}（{row[0]}）" for row in rows)
-        if count:
-            raise HTTPException(409, f"该方案仍被 {count} 个未删除评测任务或未归档组合方案引用，请先处理：" + "、".join(labels))
-
     def _assert_idle(self, kind, identifier, service):
         table = "protocol_case_attempts" if kind == "protocol_execution" else kind.replace("_execution", "_stream_runs")
         with self.store.lock:
@@ -150,8 +129,6 @@ class EvaluationLifecycle:
             if stamp is None:
                 if kind in PLAN_KINDS:
                     self.plans.get(identifier, kind=kind)
-                    if kind == "plan":
-                        self._plan_dependencies(identifier)
                     stamp = now()
                     with self.plans.connection(write=True) as db:
                         db.execute(f"INSERT INTO {TABLE} VALUES(?,?,?)", (kind, identifier, stamp))
@@ -164,9 +141,8 @@ class EvaluationLifecycle:
             return {"id": identifier, "deleted": True, "deleted_at": stamp, "retained_runs": True}
 
     def bind_composed(self, service):
-        self.composed = service
         service.lifecycle = self
-        return _ComposedFacade(self, service)
+        return service
 
 
 class _Facade:
@@ -335,7 +311,6 @@ class ExecutionFacade(ExecutionRecordsFacade):
     def _mutate(self, method, identifier, *args, **kwargs):
         self.lifecycle.assert_available(self.kind, identifier)
         value = self.service._load(identifier)
-        self.lifecycle.assert_available("plan", value["plan_id"])
         retry_attempts = None
         if method == "enqueue":
             args = (args[0], self.service.run_budget(value, args[1]))
@@ -344,7 +319,6 @@ class ExecutionFacade(ExecutionRecordsFacade):
         if method == "retry_failed":
             with self.lifecycle.mutation(self.service):
                 self.lifecycle.assert_available(self.kind, identifier)
-                self.lifecycle.assert_available("plan", value["plan_id"])
                 retry_attempts = {}
                 remote_streams = self.service._remote_active_streams()
                 for stream in value["streams"]:
@@ -365,11 +339,11 @@ class ExecutionFacade(ExecutionRecordsFacade):
                     prepared.check(value)
             with self.lifecycle.mutation(self.service):
                 self.lifecycle.assert_available(self.kind, identifier)
-                self.lifecycle.assert_available("plan", value["plan_id"])
                 if preflight:
                     if cancelled.is_set():
                         raise HTTPException(409, "预检期间已取消评测，本次不再派发")
-                    if self.service.plans.get(value["plan_id"])["archived"] or self.lifecycle.manager.stop.is_set():
+                    source = self.service.plans.header(value["plan_id"])
+                    if (source["archived"] and not source["deleted"]) or self.lifecycle.manager.stop.is_set():
                         raise HTTPException(409, "方案已归档或平台正在停止，不能派发评测")
                     kwargs["_preflight"] = prepared
                 if method == "retry_failed":
@@ -393,7 +367,8 @@ class ExecutionFacade(ExecutionRecordsFacade):
             if (latest is None or latest["run_id"] != expected
                     or latest["status"] not in {"failed", "cancelled"} or self.service._active(latest, remote_streams)):
                 raise HTTPException(409, "预检期间配置尝试已变化，请刷新后重新选择重试")
-            self.service.assert_stopped(expected)
+            if not latest["run_deleted"]:
+                self.service.assert_stopped(expected)
             streams.append(stream)
         return self.service._queue_streams(value, streams, budget)
 
@@ -411,7 +386,6 @@ class ExecutionFacade(ExecutionRecordsFacade):
             return self.service.warmup_status(identifier, stream_id, run_id)
         with self.lifecycle.mutation(self.service):
             self.lifecycle.assert_available(self.kind, identifier)
-            self.lifecycle.assert_available("plan", self.service._load(identifier)["plan_id"])
             return self.service.warmup_status(identifier, stream_id, run_id, submit=True, browser_timing=browser_timing)
 
     def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None, prepare=False):
@@ -424,16 +398,6 @@ class ExecutionFacade(ExecutionRecordsFacade):
     def cancel(self, identifier, *args, run_id=None):
         options = {"run_id": run_id} if run_id is not None else {}
         return self._mutate("cancel", identifier, *args, **options)
-
-
-class _ComposedFacade(_Facade):
-    def archive(self, identifier, archived=True):
-        with self.lifecycle.lock:
-            if archived is False:
-                definition = self.service.get(identifier)
-                for member in definition["members"]:
-                    self.lifecycle.assert_available("plan", member["source"]["plan_id"])
-            return self.service.archive(identifier, archived)
 
 
 def bind_evaluation_lifecycle(manager, plans, **services):

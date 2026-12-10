@@ -105,8 +105,7 @@ def test_manager_dispatch_media_ownership_and_deletion_guard(fixture, monkeypatc
     path = f"/api/robotwin-serial-executions/{value['id']}/streams/{stream['stream_id']}/attempts/{run_id}/cases/{stream['case_ids'][1]}/videos/"
     assert client.get(path + 'head_camera').content == b'synthetic-1'
     assert client.get(path + 'left_camera').status_code == 404
-    with pytest.raises(HTTPException, match='结果和录像'):
-        manager.delete(run_id)
+    assert manager.delete(run_id)['deleted']
 
 
 def test_cancelled_invocation_keeps_old_attempt_and_restarts_whole_configuration(fixture, monkeypatch):

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import DeleteEvaluationDialog, { DeletedEvaluationNotice } from './DeleteEvaluationDialog'
 import { EvaluationWarmup, useEvaluationWarmups } from './EvaluationWarmup'
 import { api } from '../../shared/api'
 import type { NativeEvaluationResult } from '../../shared/native-results'
@@ -721,6 +722,7 @@ export default function NativeEvaluationsPanel({
   const [wallEdit, setWallEdit] = useState<{ execution: string; value: string } | null>(null),
     [busy, setBusy] = useState(''),
     [error, setError] = useState('')
+  const [deleteTask, setDeleteTask] = useState(false)
   const [preview, setPreview] = useState<{ key: string; result: Preview } | null>(null)
   const pending = useRef<AbortController | null>(null),
     key = useRef({ body: '', value: '' })
@@ -730,6 +732,7 @@ export default function NativeEvaluationsPanel({
   useEffect(() => {
     setBusy('')
     setError('')
+    setDeleteTask(false)
     setPreview(null)
     const values = new URLSearchParams(navigationKey)
     if (values.has('plan')) setPlanId(values.get('plan')!)
@@ -1406,6 +1409,36 @@ export default function NativeEvaluationsPanel({
             <>
               <article className="native-eval-card">
                 <h3>{shown(detail.data.name)}</h3>
+                {detail.data.deleted ? (
+                  <DeletedEvaluationNotice />
+                ) : (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={!!busy || detail.data.active_streams > 0}
+                    title={detail.data.active_streams > 0 ? '停止并等待运行回收后可删除任务' : undefined}
+                    onClick={() => setDeleteTask(true)}
+                  >
+                    删除评测任务
+                  </button>
+                )}
+                {deleteTask && active && !detail.data.deleted && (
+                  <DeleteEvaluationDialog
+                    target={{
+                      id,
+                      name: detail.data.name,
+                      path: base + '/' + encode(id),
+                      kind: '任务',
+                      location: scope,
+                    }}
+                    onClose={() => setDeleteTask(false)}
+                    onDeleted={() => {
+                      setDeleteTask(false)
+                      setRevision((value) => value + 1)
+                      onNavigate({ execution: undefined, stream: undefined, attempt: undefined })
+                    }}
+                  />
+                )}
                 {detail.data.checkpoint_id && detail.data.model_id && (
                   <p>
                     注册模型 <code>{detail.data.model_id}</code>，上游检查点 <code>{detail.data.checkpoint_id}</code>

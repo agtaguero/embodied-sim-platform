@@ -459,7 +459,8 @@ class NativeExecutionService:
             if latest:
                 if not (resume or prepare):
                     raise HTTPException(409, "已有尝试，需显式重试该配置")
-                self.assert_stopped(latest["run_id"])
+                if not latest["run_deleted"]:
+                    self.assert_stopped(latest["run_id"])
                 if latest["status"] == "succeeded" and not latest["run_deleted"]:
                     current = self.get(identifier)
                     if self._stream(current, stream_id)["results_complete"]:
@@ -676,6 +677,8 @@ class NativeExecutionService:
 
     def video(self, identifier, stream_id, run_id, case_id, camera):
         detail = self.attempt(identifier, stream_id, run_id)
+        if detail["run_deleted"]:
+            raise HTTPException(410, "此尝试的录像已随运行记录删除")
         result = detail["result"]
         case = next((row for row in result["cases"] if row["case_id"] == case_id), None) if result else None
         video = self.video_artifact(case, camera) if case else None

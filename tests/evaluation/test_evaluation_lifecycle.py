@@ -111,7 +111,7 @@ def test_native_plan_options_filter_before_pagination(bound):
     assert [item["id"] for item in page["items"]] == [source_id]
 
 
-def test_sql_pagination_and_plan_dependency_guard(bound):
+def test_pagination_and_deleting_a_plan_with_a_frozen_task(bound):
     lifecycle, plans, service, original, payload, _, client = bound
     identifiers = []
     for number in range(4):
@@ -120,8 +120,10 @@ def test_sql_pagination_and_plan_dependency_guard(bound):
     ordered = service.list()["items"]
     removed = ordered[0]
     plan_url = "/api/protocol-plans/" + removed["plan_id"]
-    error = client.delete(plan_url)
-    assert error.status_code == 409 and removed["id"] in error.json()["detail"]
+    plans.archive(removed["plan_id"])
+    assert client.delete(plan_url).status_code == 200
+    enqueue(service, service.get(removed["id"]), {})
+    service.cancel(removed["id"])
     lifecycle.delete(service.kind, removed["id"])
     assert service.list(offset=0, limit=1)["items"][0]["id"] == ordered[1]["id"]
     assert service.list(offset=2, limit=1)["items"][0]["id"] == ordered[3]["id"]

@@ -53,7 +53,7 @@ export function DeleteRunDialog({
         </small>
       </p>
       <p id="delete-run-description">
-        将永久删除这条运行记录，以及对应的日志、录像、预览和结果文件，无法恢复。所属批次会标记数据已清理，不再生成完整汇总成绩。
+        将永久删除这条运行记录，以及对应的日志、录像、预览和结果文件，无法恢复。评测方案和任务保留，本次尝试标记为已清理。
       </p>
       {error && (
         <p className="delete-run-error" role="alert">

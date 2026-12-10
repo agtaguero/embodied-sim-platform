@@ -164,8 +164,9 @@ def test_manager_dispatches_frozen_native_attempt_and_retains_case_identity(fixt
     assert result["cases"][0]["case_id"] == stream["case_ids"][0]
     assert service.get(value["id"])["results_complete"]
     assert not result["official_score_available"] and not manager.execution_leases
-    with pytest.raises(HTTPException, match="结果和录像"):
-        manager.delete(run_id)
+    manager.delete(run_id)
+    assert service.attempt(value["id"], stream["stream_id"], run_id)["run_deleted"]
+    assert service.get(value["id"])["streams"][0]["can_resume"]
 
 
 def test_retry_keeps_cancelled_attempt_and_restarts_whole_configuration(fixture, monkeypatch):

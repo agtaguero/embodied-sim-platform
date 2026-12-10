@@ -83,8 +83,9 @@ export default function DeleteEvaluationDialog({
         <small>{target.id}</small>
       </p>
       <p id="delete-evaluation-description">
-        删除后从列表移除并禁止再次启动。已有运行记录和录像保留，可在运行记录中单独删除。
-        {target.kind === '方案' && '仍被未删除任务或记录引用时，需要先处理这些引用。'}
+        {target.kind === '方案'
+          ? '从方案列表移除。已经冻结的任务可以继续执行，运行记录和录像仍可查看。'
+          : '从列表移除。已有运行记录和录像仍可查看。'}
       </p>
       {error && (
         <p className="delete-run-error" role="alert">

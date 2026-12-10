@@ -186,7 +186,7 @@ def test_manager_dispatch_keeps_native_episode_video_and_result_semantics(fixtur
     url = f"/api/simpler-executions/{value['id']}/streams/{stream['stream_id']}/attempts/{run_id}/cases/{stream['case_ids'][1]}/videos/"
     assert client.get(url+'3rd_view_camera').content == b'synthetic-1'
     assert client.get(url+'native_render').status_code == 404
-    with pytest.raises(HTTPException, match='结果和录像'): manager.delete(run_id)
+    assert manager.delete(run_id)['deleted']
 
 
 def test_cancelled_stream_restarts_from_episode_zero_with_a_new_attempt(fixture, monkeypatch):
@@ -219,10 +219,9 @@ def test_parent_delete_protects_recovery_and_disables_resume(fixture):
     url = '/api/simpler-executions/'+value['id']
     assert client.delete(url).status_code == 409
     service.cancel(value['id'], stream)
-    with pytest.raises(HTTPException, match='结果和录像'): manager.delete(run_id)
+    assert manager.delete(run_id)['deleted']
     assert client.delete(url).status_code == 200
     assert client.post(url+'/streams/'+stream+'/resume', json={}).status_code == 409
-    manager.delete(run_id)
     assert service.attempts(value['id'], stream)['items'][0]['run_deleted']
 
 

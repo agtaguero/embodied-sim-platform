@@ -72,16 +72,22 @@ def test_cancel_legacy_controller_stops_children_and_retains_deletion_barrier(hi
     h.service.cancel(h.value['id'])
     assert h.manager.store.get(driver)['status'] == h.manager.store.get(child)['status'] == 'cancelled'
     assert controller_summary(h.raw, h.value['id'])['counts']['cancelled'] == 1
-    with pytest.raises(HTTPException, match='先删除评测任务'):
-        h.manager.delete(child)
     h.manager.executing.add(driver)
     try:
+        with pytest.raises(HTTPException, match='会话尚未结束'):
+            h.manager.delete(child)
         with pytest.raises(HTTPException, match='控制器'):
             h.lifecycle.delete('protocol_execution', h.value['id'])
     finally:
         h.manager.executing.remove(driver)
-    h.lifecycle.delete('protocol_execution', h.value['id'])
+    h.manager.executing.add(child)
+    try:
+        with pytest.raises(HTTPException, match='回合在运行或清理'):
+            h.manager.delete(driver)
+    finally:
+        h.manager.executing.discard(child)
     h.manager.delete(child)
+    h.lifecycle.delete('protocol_execution', h.value['id'])
     assert h.service.list()['total'] == 0 and h.service.get(h.value['id'])['deleted']
     assert h.service.case(h.value['id'], h.value['plan']['cases'][0]['case_id'])['run_deleted']
 

@@ -101,16 +101,13 @@ def test_cancel_records_failure_then_retries_existing_children_only(history):
     history.executions.execute.assert_not_called()
 
 
-def test_archived_history_keeps_deleted_source_and_cannot_reactivate_reference(history):
+def test_composition_history_survives_source_deletion_and_archiving(history):
     lifecycle, plans, _ = bind_evaluation_lifecycle(history.manager, history.plans)
     history.service.plans = plans
     service = lifecycle.bind_composed(history.service)
-    with pytest.raises(HTTPException, match='组合方案'):
-        lifecycle.delete('plan', history.source['id'])
-    service.archive('old-definition')
     lifecycle.delete('plan', history.source['id'])
+    service.archive('old-definition')
     assert service.get('old-definition')['archived']
     assert history.service._source('old-definition', history.source['id']) == history.source
-    with pytest.raises(HTTPException, match='删除'):
-        service.archive('old-definition', False)
+    assert not service.archive('old-definition', False)['archived']
     assert not hasattr(service, 'create_run')

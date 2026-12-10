@@ -126,9 +126,12 @@ def test_native_api_queues_one_whole_sequence_with_selected_model_and_case_video
     url = f"/api/libero-executions/{created['id']}/streams/{stream['stream_id']}/attempts/{run_id}"
     response = client.get(url + '/cases/' + result['cases'][2]['case_id'] + '/videos/agentview', headers={'Range': 'bytes=0-3'})
     assert response.status_code == 206 and response.content == b'fixt'
-    with pytest.raises(HTTPException, match='先删除所属评测任务'): manager.delete(run_id)
-    assert client.delete('/api/libero-executions/' + created['id']).status_code == 200
     manager.delete(run_id)
+    assert not service.get(created['id'])['results_complete']
+    assert service.attempts(created['id'], stream['stream_id'])['items'][0]['run_deleted']
+    assert client.get(url + '/cases/' + result['cases'][2]['case_id'] + '/videos/agentview').status_code == 410
+    retried = service.enqueue(created['id'], stream['stream_id'], {}, resume=True)
+    assert retried['streams'][0]['run_id'] != run_id
 
 
 def test_preparing_completed_stream_returns_original_result_and_attempt(fixture, monkeypatch):

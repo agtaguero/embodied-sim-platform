@@ -546,20 +546,15 @@ class Manager:
     def delete(self, run_id: str) -> dict:
         with self.proc_lock:
             run = self.store.get(run_id)
-            if run.get("source_kind") in NATIVE_SOURCES:
-                native = self._native_execution_service(run["source_kind"])
-                namespace = run["source_kind"].removesuffix("_native")
-                if native is None or not native.get(run[f"{namespace}_execution_id"]).get("deleted"):
-                    raise HTTPException(409, "原生评测仍引用这次尝试的结果和录像；请先删除所属评测任务")
-            if run.get("protocol_task_controller") or run.get("protocol_task_controller_id"):
-                # Keep historical case evidence until its parent is completed
-                # or explicitly deleted, even though replay is retired.
-                protocol = self.run_handlers.get(PROTOCOL_SOURCE)
-                if protocol is None:
-                    raise HTTPException(409, "无法确认所属评测状态，不能删除历史任务证据")
-                execution = protocol.get(run["protocol_execution_id"])
-                if not execution.get("deleted") and not execution["results_complete"]:
-                    raise HTTPException(409, "所属历史评测尚未完成；请先删除评测任务再清理证据")
+            owners = (self.executing, self.processes, self.policy_processes, self.execution_leases,
+                      self._pending_execution_cleanup)
+            if run.get("protocol_task_controller"):
+                with self.store.lock:
+                    children = self.store.db.execute(
+                        "SELECT id,status FROM runs WHERE json_extract(payload,'$.protocol_task_controller_id')=?",
+                        (run_id,)).fetchall()
+                if any(status not in TERMINAL or any(child in group for group in owners) for child, status in children):
+                    raise HTTPException(409, "此任务会话仍有回合在运行或清理")
             if controller := run.get("protocol_task_controller_id"):
                 try:
                     parent = self.store.get(controller)
@@ -567,13 +562,17 @@ class Manager:
                     if exc.status_code != 404:
                         raise
                     parent = {"status": "succeeded"}  # Terminal controller may already be deleted.
-                if (parent["status"] not in TERMINAL or controller in self.executing or controller in self.processes
-                        or controller in self.policy_processes or controller in self.execution_leases
-                        or controller in self._pending_execution_cleanup):
+                if parent["status"] not in TERMINAL or any(controller in group for group in owners):
                     raise HTTPException(409, "基准任务会话尚未结束，不能删除其回合证据")
-            if (run_id in self.executing or run_id in self.processes or run_id in self.policy_processes
-                    or run_id in self.execution_leases or run_id in self._pending_execution_cleanup):
+            if any(run_id in group for group in owners):
                 raise HTTPException(409, "运行进程仍在执行或清理中，请稍后重试")
+            if run.get("source_kind") in NATIVE_SOURCES:
+                if run["status"] not in TERMINAL:
+                    raise HTTPException(409, "只能删除已结束的运行，请先停止运行")
+                native = self._native_execution_service(run["source_kind"])
+                if native is None:
+                    raise HTTPException(409, "无法确认原生进程的回收状态")
+                native.assert_stopped(run_id)
             if run.get("source_kind") == "model_generation":
                 raise HTTPException(409, "模型采集尝试属于持久账本，不能删除诊断或发布来源")
             self.store.delete(run_id)
