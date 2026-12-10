@@ -109,7 +109,7 @@ def test_drift_during_installation_does_not_publish_records(tmp_path, monkeypatc
 
 def test_installation_signature_sees_restored_mtime_and_variant_coverage(robotwin_asset_fixtures_source, monkeypatch):
     from local_platform.robotwin_serial import preparation
-    from tests.native_execution.robotwin_asset_fixtures import mutate
+    from tests.fixtures.robotwin_assets import mutate
 
     source = robotwin_asset_fixtures_source
     (source / "assets/runtime-assets.json").write_text("{}")

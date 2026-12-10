@@ -1,18 +1,12 @@
-"""Shared tiny RoboTwin asset trees; no native environment or GPU imports.
-
-Fixture functions are reused from G2 commit 32cc429 without importing its
-provider integration tests into the evaluation-only candidate.
-"""
+"""Shared RoboTwin test assets and size-preserving content mutations."""
 import os
 
-import pytest
 import yaml
 
 from local_platform.generation import robotwin_generation_assets as assets
 
 
-@pytest.fixture
-def source(tmp_path):
+def make_source(tmp_path):
     root = tmp_path / "source"
     robot = root / assets.ROBOT
     files = {

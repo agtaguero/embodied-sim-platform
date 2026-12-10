@@ -7,7 +7,7 @@ import pytest
 
 from local_platform.robotwin_execution import assets, native, probe, reference
 from local_platform.generation import robotwin_generation_assets as inventory
-from tests.native_execution.robotwin_asset_fixtures import mutate
+from tests.fixtures.robotwin_assets import mutate
 from tests.native_execution.test_robotwin_locked_evaluator import Environment
 
 
