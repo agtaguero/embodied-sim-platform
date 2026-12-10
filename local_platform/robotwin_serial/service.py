@@ -19,7 +19,7 @@ from .process import execute, reap_policy
 def implementation_sources():
     """Native and policy execution are both bound directly into this serial preflight."""
     names = ["local_platform/robotwin_serial/" + name for name in
-             ("contract.py", "models.py", "service.py", "process.py", "results.py", "worker.py")]
+             ("contract.py", "models.py", "service.py", "preparation.py", "process.py", "results.py", "worker.py")]
     names += ["local_platform/" + name for name in
               ("robotwin_execution/reference.py", "robotwin_execution/probe.py", "native/execution_service.py",
                "native/processes.py", "native/policy_invocation.py", "native/input_identity.py", "runtime_paths.py")]
@@ -44,16 +44,27 @@ class RoboTwinSerialService(NativeExecutionService):
     def identity(self, plan, preflight):
         return {**serial_identity(self.namespace, preflight), "protocol_id": plan["protocol"]["id"]}
 
+    def prepare_inputs(self, plan, streams, inputs):
+        return self._inspect(plan, inputs, preparation=True)
+
     def freeze(self, plan, streams, inputs):
+        return self._inspect(plan, inputs, preparation=False)
+
+    def _inspect(self, plan, inputs, *, preparation):
         binding = self.registry.binding(inputs["model_id"])
         configurations = [dict(task_id=row["task_id"], difficulty=row["groups"]["difficulty"])
                           for row in plan["configurations"]]
         with tempfile.TemporaryDirectory(prefix="robotwin-serial-probe-") as folder:
             request = Path(folder) / "request.json"
             request.write_text(json.dumps({"source_path": binding["native_source"], "configurations": configurations}))
+            if preparation:
+                command = ["local_platform.robotwin_serial.preparation", "--batch", str(request), "--directory",
+                           str(self.project / ".runtimes/assets/robotwin/serial-preparation")]
+            else:
+                command = ["local_platform.robotwin_execution.probe", "--batch", str(request),
+                           "--protocol", PROTOCOL_ID, "--timeout", str(BATCH_TIMEOUT_SECONDS)]
             try:
-                probe = subprocess.run([binding["native_python"], "-m", "local_platform.robotwin_execution.probe",
-                                        "--batch", str(request), "--protocol", PROTOCOL_ID, "--timeout", str(BATCH_TIMEOUT_SECONDS)],
+                probe = subprocess.run([binding["native_python"], "-m", *command],
                                        cwd=self.project, env=process_environment(binding), capture_output=True,
                                        text=True, timeout=BATCH_TIMEOUT_SECONDS + 5, check=True)
             except subprocess.TimeoutExpired as error:

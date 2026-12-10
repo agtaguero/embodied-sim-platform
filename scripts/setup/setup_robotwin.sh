@@ -38,6 +38,10 @@ if [[ -d "$source_dir/assets/embodiments" ]]; then
   (cd "$source_dir" && "$runtime_dir/bin/python" scripts/update_embodiment_config_path.py)
 fi
 cd "$project_dir"
+if [[ "${1:-}" == assets ]]; then
+  "$runtime_dir/bin/python" -m local_platform.robotwin_serial.preparation --install "$source_dir" \
+    --directory "$project_dir/.runtimes/assets/robotwin/serial-preparation"
+fi
 "$runtime_dir/bin/python" config/runtime-specs/robotwin/generate_catalog.py "$source_dir" "$runtime_dir/tasks.generated.json"
 cmp config/runtime-specs/robotwin/tasks.json "$runtime_dir/tasks.generated.json"
 "$runtime_dir/bin/python" - <<'PY'

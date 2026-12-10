@@ -59,3 +59,68 @@ def test_batch_input_and_single_output_are_bounded(monkeypatch):
     monkeypatch.setattr(native, "inspect_runtime", lambda *args: (None, None, {"large": "x" * probe.MAX_IDENTITY_BYTES}, None))
     with pytest.raises(ValueError, match="exceeds"):
         probe.runtime_identity("/absent", "synthetic-task", "easy")
+
+
+def test_installation_records_refresh_only_the_changed_selection(tmp_path, monkeypatch):
+    from local_platform.robotwin_serial import preparation
+
+    configurations = [dict(task_id="stack_blocks_two", difficulty=level) for level in ("easy", "hard")]
+    signatures = dict(easy="first", hard="second")
+    monkeypatch.setattr(preparation, "_signatures", lambda source, levels: {key: signatures[key] for key in levels})
+    calls = []
+
+    def inspect(source, requested, *, protocol_id):
+        assert protocol_id == preparation.PROTOCOL_ID
+        calls.append(requested)
+        return {"items": [{**row, "source": signatures[row["difficulty"]]} for row in requested]}
+
+    monkeypatch.setattr(preparation, "batch_identity", inspect)
+    records = tmp_path / "records"
+    first = preparation.prepare(tmp_path, configurations, records, installing=True)["items"]
+    assert calls == [configurations]
+    monkeypatch.setattr(native, "renderer_environment", lambda env: {"DISPLAY": ":17"})
+    second = preparation.prepare(tmp_path, configurations[::-1], records)["items"]
+    assert second == [{**row, "renderer_environment": {"DISPLAY": ":17"}} for row in reversed(first)]
+    assert calls == [configurations]
+    signatures["easy"] = "new"
+    third = preparation.prepare(tmp_path, configurations, records)["items"]
+    assert third[0]["source"] == "new" and third[1] == second[0]
+    assert calls[-1] == configurations[:1]
+    # A damaged record and a valid one filed under the wrong task/condition both require a fresh check.
+    easy, hard = (records / level / "stack_blocks_two.json" for level in ("easy", "hard"))
+    easy.write_bytes(hard.read_bytes())
+    hard.write_text("{")
+    preparation.prepare(tmp_path, configurations, records)
+    assert calls == [configurations, configurations[:1], configurations]
+
+
+def test_drift_during_installation_does_not_publish_records(tmp_path, monkeypatch):
+    from local_platform.robotwin_serial import preparation
+
+    request = [dict(task_id="stack_blocks_two", difficulty="easy")]
+    snapshots = iter([{"easy": "before"}, {"easy": "after"}])
+    monkeypatch.setattr(preparation, "_signatures", lambda *args: next(snapshots))
+    monkeypatch.setattr(preparation, "batch_identity", lambda *args, **kwargs: {"items": request})
+    directory = tmp_path / "records"
+    with pytest.raises(ValueError, match="changed"):
+        preparation.prepare(tmp_path, request, directory)
+    assert not directory.exists()
+
+
+def test_installation_signature_sees_restored_mtime_and_variant_coverage(robotwin_asset_fixtures_source, monkeypatch):
+    from local_platform.robotwin_serial import preparation
+    from tests.native_execution.robotwin_asset_fixtures import mutate
+
+    source = robotwin_asset_fixtures_source
+    (source / "assets/runtime-assets.json").write_text("{}")
+    monkeypatch.setattr(robotwin, "source_identity", lambda _: {"source_path": str(source)})
+    monkeypatch.setattr(preparation, "get_protocol", lambda _: {"sha256": "fixture", "sources": [{"files": []}]})
+    monkeypatch.setattr(native, "platform_sources", lambda: [])
+    monkeypatch.setattr(preparation.importlib.metadata, "distributions", lambda: [])
+    first = preparation._signatures(source, {"easy", "hard"})
+    mutate(source / "assets/background_texture/seen/0.png")
+    second = preparation._signatures(source, {"easy", "hard"})
+    assert first["hard"] != second["hard"] and first["easy"] == second["easy"]
+    mutate(source / "assets/objects/bottle/texture.png")
+    third = preparation._signatures(source, {"easy", "hard"})
+    assert all(third[key] != second[key] for key in second)

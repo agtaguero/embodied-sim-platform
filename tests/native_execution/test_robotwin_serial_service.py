@@ -35,6 +35,7 @@ def fixture(tmp_path, monkeypatch):
         return deepcopy(frozen)
 
     monkeypatch.setattr(module.RoboTwinSerialService, "freeze", freeze)
+    monkeypatch.setattr(module.RoboTwinSerialService, "prepare_inputs", freeze)
     registry = SimpleNamespace(catalog=lambda: {"id": "current", "name": "Fixture", "status": "READY"})
     raw = module.RoboTwinSerialService(manager, plans, registry, project=tmp_path)
     lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, robotwin_serial_execution=raw)
