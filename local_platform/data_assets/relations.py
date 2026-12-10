@@ -41,7 +41,10 @@ class DatasetProvenance:
 
     def trajectory_method(self, manifest):
         if manifest.get("quality_origin") == "native_teleoperation":
-            return "EXTERNAL_DEVICE_INPUT" if manifest.get("device") == "external" else "HUMAN_TELEOPERATION"
+            device = manifest.get("device")
+            if device == "external":
+                return "EXTERNAL_DEVICE_INPUT"
+            return "HUMAN_TELEOPERATION" if device in ("keyboard_mouse", "gamepad") else None
         try:
             plan = self.plan(manifest)
             return plan["recipe"].get("method") if plan else None

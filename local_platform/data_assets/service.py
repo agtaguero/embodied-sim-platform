@@ -144,9 +144,9 @@ class DataAssetService:
         with self._read() as db:
             return self._present_version(db, self._version(db, version_id))
 
-    def _present_version(self, db, version, resolver=None):
+    def _present_version(self, db, version, resolver=None, *, parents=True):
         from local_platform.data_assets.relations import DataAssetRelations
-        result = (resolver or DataAssetRelations(self, db)).present(version)
+        result = (resolver or DataAssetRelations(self, db)).present(version, parents=parents)
         if any(key in result for key in ("managed_binding", "official_binding", "rollout_binding")):
             result["verification_scope"] = "LAST_RECORDED_CHECK"
             result["last_checked_at"] = result.get("observed_at") or next((

@@ -5,7 +5,7 @@ import json
 from fastapi import HTTPException
 
 from local_platform.data_assets.dataset import read_manifest
-from local_platform.data_assets.relations import DatasetProvenance
+from local_platform.data_assets.relations import DataAssetRelations
 from ..read_cache import ReadCache, file_stamp
 
 
@@ -18,7 +18,6 @@ class AssetBrowser:
     @staticmethod
     def summary(version):
         value = deepcopy(version)
-        value.pop('resolved_parent_versions', None)
         descriptor = value['descriptor']
         descriptor['files'] = []
         descriptor['process'] = {key: descriptor['process'].get(key) for key in ('kind', 'method_id')}
@@ -85,17 +84,17 @@ class AssetBrowser:
             selected = [dict(row) for row in db.execute(cte + 'SELECT * FROM candidates' + selected_where +
                 ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?', (*selected_args, page_size, (page-1)*page_size))]
         items, datasets = [], []
-        provenance = DatasetProvenance(generation)
         with self.assets._read() as db:
+            relations = DataAssetRelations(self.assets, db)
             for row in selected:
                 if row['dataset'] is not None:
                     dataset = json.loads(row['dataset'])
-                    method = provenance.trajectory_method(dataset)
+                    method = relations.provenance.trajectory_method(dataset)
                     if method:
                         dataset['trajectory_method'] = method
                     datasets.append(dataset)
                     continue
-                version = self.summary(self.assets._present_version(db, self.assets._version(db, row['id'])))
+                version = self.summary(self.assets._present_version(db, self.assets._version(db, row['id']), relations, parents=False))
                 items.append({'id': row['asset_id'], 'name': row['name'], 'description': row['description'],
                               'created_at': row['asset_created_at'], 'latest_version': version, 'versions': [version]})
         return {'items': items, 'datasets': datasets, 'total': total, 'page': page, 'page_size': page_size,

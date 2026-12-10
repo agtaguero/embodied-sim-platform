@@ -80,7 +80,8 @@ def test_benchmark_filter_pages_the_frozen_column_only(dataset_assets_bridge_ser
         assert unfrozen["id"] not in {item["latest_version"]["id"] for item in browsed["items"]}
 
 
-@pytest.mark.parametrize(("device", "method"), [("keyboard_mouse", "HUMAN_TELEOPERATION"), ("external", "EXTERNAL_DEVICE_INPUT")])
+@pytest.mark.parametrize(("device", "method"), [("keyboard_mouse", "HUMAN_TELEOPERATION"),
+                                                 ("external", "EXTERNAL_DEVICE_INPUT"), (None, None)])
 def test_capture_method_survives_asset_binding(dataset_assets_bridge_services, device, method):
     generation, assets, bridge = dataset_assets_bridge_services
     browser = AssetBrowser(assets)
@@ -89,12 +90,12 @@ def test_capture_method_survives_asset_binding(dataset_assets_bridge_services, d
     manifest.pop("sha256")
     manifest["sha256"] = digest(manifest)
     atomic_json(generation.dataset_directory(manifest["id"]) / "manifest.json", manifest)
-    assert generation.dataset_view(manifest["id"])["trajectory_method"] == method
-    assert browser.read(dataset_id=manifest["id"])["datasets"][0]["trajectory_method"] == method
+    assert generation.dataset_view(manifest["id"]).get("trajectory_method") == method
+    assert browser.read(dataset_id=manifest["id"])["datasets"][0].get("trajectory_method") == method
     version = link(assets, bridge, manifest)
     assert version["descriptor"]["process"]["kind"] == "DIRECT_IMPORT"
-    assert version["trajectory_method"] == method
-    assert browser.read(dataset_id=manifest["id"])["items"][0]["latest_version"]["trajectory_method"] == method
+    assert version.get("trajectory_method") == method
+    assert browser.read(dataset_id=manifest["id"])["items"][0]["latest_version"].get("trajectory_method") == method
     assert read_manifest(generation.dataset_directory(manifest["id"])) == manifest
 
 
