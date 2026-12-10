@@ -148,7 +148,8 @@ def _summary(value, records, source, active_runs, remote_streams=frozenset()):
             counts[status] += 1
             successes += int(success is True)
     plan = value['plan']
-    identity = serial_identity(namespace, value.get('preflight', {}))
+    preflight = value.get('preflight', {})
+    identity = serial_identity(namespace, preflight)
     model_ids = identity.get('model_ids') or value.get('model_ids') or [value['model_id']]
     status = ('running' if busy else
               'running' if counts['running'] else 'queued' if counts['queued'] else
@@ -167,7 +168,7 @@ def _summary(value, records, source, active_runs, remote_streams=frozenset()):
         summary_progress['success_rate'] = scores['success_rate']['mean'] if scores else None
     return {'id': value['id'], 'created_at': value['created_at'], 'plan_id': value['plan_id'],
             'name': value['name'], 'plan_name': value.get('plan_name', value['plan_id']), 'model_id': ', '.join(model_ids),
-            **model_display(namespace, value['preflight'], model_ids, plan['configurations'], identity.get('checkpoint_id')),
+            **model_display(namespace, preflight, model_ids, plan['configurations'], identity.get('checkpoint_id')),
             'model_ids': model_ids, **identity, 'source_kind': source, 'status': status, 'protocol': plan['protocol'],
             'classification': plan['classification'], 'capture': True, 'reference_seed': None,
             'denominators': _pick(plan, DENOMINATORS), 'results_complete': complete, 'counts': counts,
