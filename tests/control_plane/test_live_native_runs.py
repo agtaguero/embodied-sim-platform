@@ -59,7 +59,14 @@ def test_live_round_trip_precedes_frozen_publication(tmp_path, family, monkeypat
     run["status"] = "cancelled"
     assert client.get(path).json()["completed_episodes"] == 1
     assert "current_episode" not in client.get(path).json()
-    video.write_bytes(b"x" * len(VIDEO))
+    lookup = live_episodes._CLIP_DIGESTS.get
+    def changed_after_lookup(key, load):
+        value = lookup(key, load)
+        video.write_bytes(b"x" * len(VIDEO))
+        return value
+    with monkeypatch.context() as patch:
+        patch.setattr(live_episodes._CLIP_DIGESTS, "get", changed_after_lookup)
+        assert client.get(url).status_code == 404
     assert client.get(url).status_code == 404
     assert checksum.call_count == 2
     run.update(status="succeeded", result={"cases": [{"case_id": "fixed-case"}]})

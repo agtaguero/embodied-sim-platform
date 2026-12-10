@@ -219,7 +219,8 @@ def live_video(root, run, sequence, camera):
                             if _file_identity(os.fstat(clip.fileno())) != stamp:
                                 raise ValueError("Video changed while being verified")
                             return digest.hexdigest()
-                        if _CLIP_DIGESTS.get(stamp, checksum) != video["sha256"]:
+                        if (_CLIP_DIGESTS.get(stamp, checksum) != video["sha256"]
+                                or _file_identity(os.fstat(clip.fileno())) != stamp):
                             raise ValueError("Video content changed")
                     elif not _finalized_mp4(clip.fileno()):
                         raise ValueError("Video is not complete")

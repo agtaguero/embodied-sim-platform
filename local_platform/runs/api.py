@@ -80,7 +80,7 @@ def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None
 def mount_runs_api(app, manager):
     domain_files = getattr(manager, "domain_files", None)
     mount_run_queries(app, lambda: manager.store, manager.directory, domain_files=domain_files,
-                      capacity=getattr(manager, "compute_lock", None), cleanup_pending=manager.cleanup_pending)
+                      capacity=getattr(manager, "compute_lock", None), cleanup_pending=getattr(manager, "cleanup_pending", None))
 
     @app.post("/api/runs", status_code=202)
     def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):
