@@ -1,6 +1,5 @@
 """Optional host resource watchdog heartbeat; gates work, never HTTP reads."""
 import json
-import math
 import os
 from pathlib import Path
 import time
@@ -18,8 +17,8 @@ class AdmissionGate:
             with self.path.open() as stream:
                 record = json.loads(stream.read(8193))
             updated = record["monotonic"]
-            if (type(updated) not in (int, float) or not math.isfinite(updated)
-                    or not 0 <= time.monotonic() - updated <= 10
+            now = time.monotonic()
+            if (type(updated) not in (int, float) or not now - 10 <= updated <= now
                     or type(record["allowed"]) is not bool):
                 raise ValueError("Invalid or expired heartbeat")
             allowed = record["allowed"]
