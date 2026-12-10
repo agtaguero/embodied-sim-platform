@@ -44,6 +44,8 @@ def test_concurrent_publication_cold_replacement_and_global_eviction(postgres_cr
         detail = url + "/" + snapshot["id"]
         assert cold.get(detail).json() == snapshot
         assert cold.get(detail + "/executions/left/cases?limit=1").json()["items"] == [source.values["left"][0]]
+        episodes = cold.get(detail + "/episodes?task_id=test-task&limit=1").json()
+        assert episodes["total"] == 3 and set(episodes["items"][0]["cases"]) == {"left", "right"}
         assert hashlib.sha256(cold.get(download).content).digest() == hashlib.sha256(reference.content).digest()
         with connect(owner) as db:
             assert db.execute("SELECT max(ordinal) FROM comparison_report_chunks").fetchone()[0] >= 1

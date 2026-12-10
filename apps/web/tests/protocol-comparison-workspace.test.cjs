@@ -250,3 +250,41 @@ test('case evidence exposes native success metric and camera URL bound to its in
   assert.equal(nodes(h.tree).find(n=>n?.type==='a'&&text(n).includes('查看案例录像')).props.href,url)
   h.unmount()
 })
+
+test('task matrix shares all four model columns, reports fixed denominators and suppresses unsafe deltas', async () => {
+  const models = ['first', 'second', 'third', 'fourth'].map((id, i) => {
+    const model = choice(id)
+    return {...model, checkpoint_versions: [String(i).repeat(64)], group_summaries: {tasks: [
+      {id: 'pick', robot: 'Google Robot', progress: {...model.progress, successes: 2 - i % 2, success_rate: 1 - i % 2 / 2}},
+      ...(i ? [] : [{id: 'other', progress: model.progress}]),
+    ]}}
+  })
+  const h = harness('ComparisonTasks.tsx', {models, reportId: snapshotId, canCompare: true, indexed: true, expired: false, onExpired() {}})
+  assert.equal(h.requests.length, 0)
+  assert.match(text(h.tree), /Google Robot/); assert.match(text(h.tree), /差值\s*\+\s*50\s*个百分点/); assert.match(text(h.tree), /未选此任务/)
+  button(h, 'pick').props.onClick(); await h.flush()
+  assert.equal(nodes(h.tree).find(n => n?.type?.name === 'TaskEpisodes').props.task, 'pick')
+  h.update({canCompare: false}); assert.doesNotMatch(text(h.tree), /个百分点/)
+  h.update({indexed: false}); assert.equal(button(h, 'pick'), undefined)
+  assert.match(text(h.tree), /更新比较快照/)
+  h.update({models: models.map(({group_summaries, ...old}) => old)}); assert.equal(h.tree, null); h.unmount()
+})
+
+test('episode evidence uses the selected task and can open videos only from the matched execution', async () => {
+  const report = snapshot()
+  const h = harness('ComparisonTasks.tsx', {reportId: snapshotId, task: 'pick / mug', models: report.executions, expired: false, onExpired() {}}, undefined, 'TaskEpisodes')
+  const request = h.requests[0]
+  const params = new URL(request.url, 'http://localhost').searchParams
+  assert.equal(params.get('task_id'), 'pick / mug')
+  const evidence = {case_id:'exact-case', configuration_id:'config', status:'succeeded', success:false, actual:{native_episode_seed:7}, videos:{wrist:{url:'/api/exact-media'}}}
+  request.resolve(response({task_id:'pick / mug', offset:0, total:11, items:[{key:'one', eval_seed:7, episode_index:4, cases:{'old-250':evidence}}]}))
+  await h.flush()
+  assert.match(text(h.tree), /任务失败/); assert.match(text(h.tree), /无匹配回合/)
+  button(h, '回合 5 · 查看录像').props.onClick(); await h.flush()
+  assert.equal(nodes(h.tree).filter(n=>n?.type?.name==='EpisodeMedia').length,1)
+  const media = harness('ComparisonTasks.tsx', {evidence}, undefined, 'EpisodeMedia')
+  assert.equal(nodes(media.tree).find(n=>n?.type==='video').props.src, '/api/exact-media')
+  media.update({evidence:{...evidence,run_deleted:true}}); assert.equal(nodes(media.tree).some(n=>n?.type==='video'), false); media.unmount()
+  button(h, '下一页回合').props.onClick(); await h.flush()
+  assert.ok(h.requests[1].url.includes('offset=10')); const pending = h.requests[1]; h.unmount(); assert.ok(pending.init.signal.aborted)
+})

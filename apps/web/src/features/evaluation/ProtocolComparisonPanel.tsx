@@ -7,7 +7,10 @@ import {
   comparisonOutcomes,
   comparisonStatuses,
   comparisonTaskHref,
+  checkpointLabel,
+  conditionLabel,
 } from './protocol-comparison-state'
+import ComparisonTasks from './ComparisonTasks'
 import './task-workspace.css'
 import './protocol-comparison.css'
 
@@ -33,6 +36,8 @@ type ExecutionChoice = {
   plan_name: string
   model_id: string
   model_name: string
+  checkpoint_versions?: string[]
+  checkpoint_id?: string
   status: string
   protocol: { id: string; sha256: string }
   classification: string
@@ -62,6 +67,7 @@ type CaseResult = {
 }
 type GroupSummary = {
   id: string
+  robot?: string
   progress: Progress
   counts: Record<string, number>
   task_failures: number
@@ -82,12 +88,13 @@ type ComparisonCase = {
   error?: unknown
   condition_issues: string[]
 }
-type ComparedExecution = {
+export type ComparedExecution = {
   id: string
   plan_id: string
   plan_name: string
   model_id: string
   checkpoint_id?: string
+  checkpoint_versions?: string[]
   model_name: string
   protocol: { id: string; sha256: string }
   classification: string
@@ -104,7 +111,7 @@ type ComparedExecution = {
   case_count: number
   conditions_complete: boolean
   condition_issues: string[]
-  group_summaries: { suites: GroupSummary[]; tasks: GroupSummary[] }
+  group_summaries?: { suites: GroupSummary[]; tasks: GroupSummary[] }
   [key: string]: unknown
 }
 type ComparisonSnapshot = {
@@ -125,6 +132,7 @@ type ComparisonSnapshot = {
   reasons: string[]
   executions: ComparedExecution[]
   pairwise: { left_execution_id: string; right_execution_id: string; success_rate_difference: number }[]
+  episode_alignment?: string
 }
 type Page<T> = { items: T[]; total: number }
 type CasePage = Page<ComparisonCase> & { offset: number; limit: number }
@@ -529,9 +537,17 @@ function Report({
     report.executions.every((item) => item.results_complete && item.progress.success_rate !== null)
   const executionName = (id: string) => {
     const value = report.executions.find((item) => item.id === id)
-    return value ? `${value.model_name}（${id}）` : id
+    if (!value) return id
+    return report.executions.filter((item) => item.model_name === value.model_name).length > 1
+      ? `${value.model_name}（执行 ${id.slice(-8)}）`
+      : value.model_name
   }
   const evidence = report.executions.find((item) => item.id === evidenceId)
+  const specific = report.differences.filter(({ field }) => field !== 'cases' && field !== 'native_inputs_sha256')
+  const changed = (specific.length ? specific : report.differences).map(({ field }) => conditionLabel(field))
+  const missing = [...new Set(report.executions.flatMap((item) => item.condition_issues || []))]
+  const byRobot = report.executions.every((item) => item.protocol.id === 'simpler-visual-matching.v1')
+  const pair = available && report.pairwise.length === 1 ? report.pairwise[0] : null
   return (
     <div className="pc-report tw-card" aria-label="协议执行比较报告">
       <div className="pc-heading">
@@ -574,8 +590,22 @@ function Report({
                 : '同条件，暂不满足分差条件，仅并列展示'
               : '执行条件不同，仅并列展示'}
         </strong>
-        <br />
-        仅比较已保存的执行结果，不提供官方基准分数或胜负排名。
+        {pair && (
+          <span className="pc-primary-delta">
+            {executionName(pair.left_execution_id)} − {executionName(pair.right_execution_id)}：
+            {pair.success_rate_difference > 0 && '+'}
+            {(pair.success_rate_difference * 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} 个百分点
+          </span>
+        )}
+        {changed.length > 0 && (
+          <small>
+            条件差异包括 {changed.slice(0, 4).join('、')}
+            {changed.length > 4 && ' 等'}
+          </small>
+        )}
+        {missing.slice(0, 2).map((issue) => (
+          <small key={issue}>{issue}</small>
+        ))}
       </p>
       {!!report.reasons.length && (
         <ul className="pc-reasons">
@@ -593,6 +623,9 @@ function Report({
                 返回具体任务
               </a>
             </div>
+            <p className="pc-version" title={item.checkpoint_versions?.join('、')}>
+              权重版本 {checkpointLabel(item) || '快照未记录'}
+            </p>
             <p className="pc-muted">{item.plan_name}</p>
             {item.primary_metric === 'success_once' && (
               <p>主指标：回合内曾成功（success_once）；结束时成功另见案例原生指标。</p>
@@ -620,7 +653,9 @@ function Report({
                     ? percent(item.progress.success_rate)
                     : item.protocol.id === 'simpler-visual-matching.v1'
                       ? '按机器人分别报告'
-                      : '结果未齐'}
+                      : item.progress.completed_cases === item.progress.denominator
+                        ? '执行凭据未齐'
+                        : '结果未齐'}
                 </dd>
               </div>
             </dl>
@@ -677,25 +712,19 @@ function Report({
                 })}
               </pre>
             </details>
-            {item.group_summaries && (
-              <>
-                <details>
-                  <summary>
-                    {item.protocol.id === 'simpler-visual-matching.v1' ? '机器人分组' : '套件分组'}（
-                    {item.group_summaries.suites.length}）
-                  </summary>
-                  <GroupTable groups={item.group_summaries.suites} />
-                </details>
-                <details>
-                  <summary>任务分组（{item.group_summaries.tasks.length}）</summary>
-                  <GroupTable groups={item.group_summaries.tasks} />
-                </details>
-              </>
+            {!!item.group_summaries?.suites.length && (
+              <details>
+                <summary>
+                  {item.protocol.id === 'simpler-visual-matching.v1' ? '机器人分组' : '套件分组'}（
+                  {item.group_summaries.suites.length}）
+                </summary>
+                <GroupTable groups={item.group_summaries.suites} />
+              </details>
             )}
           </article>
         ))}
       </div>
-      {available && !!report.pairwise.length && (
+      {available && report.pairwise.length > 1 && (
         <div className="pc-pairwise">
           <h4>同条件案例成功率差值</h4>
           <p className="pc-muted">按选择顺序显示左侧减右侧，单位为百分点；不作排名。</p>
@@ -713,8 +742,25 @@ function Report({
         </div>
       )}
       {!available && (
-        <p className="pc-muted">本报告不展示分差。所有未完成、阻塞、异常和取消案例继续保留在完整分母与逐案例表中。</p>
+        <p className="pc-muted">
+          {byRobot ? 'Google Robot 和 WidowX 分别统计任务成绩。' : '本次执行未满足整体分差条件。'}
+          未完成回合仍计入计划分母。
+        </p>
       )}
+      <ComparisonTasks
+        reportId={report.id}
+        models={report.executions}
+        indexed={!!report.episode_alignment}
+        canCompare={
+          available ||
+          (byRobot &&
+            report.same_conditions &&
+            report.conditions_complete &&
+            report.executions.every((item) => item.results_complete))
+        }
+        expired={expired}
+        onExpired={setExpired}
+      />
       <details>
         <summary>报告身份、条件核对与差异</summary>
         <p>
@@ -731,6 +777,7 @@ function Report({
         <p>
           条件证据：{report.conditions_complete ? '完整' : '不完整'}，条件一致：{report.same_conditions ? '是' : '否'}
         </p>
+        <p>此报告比较已保存的执行结果，不提供官方基准分数或胜负排名。</p>
         {!report.conditions_complete && <pre>{pretty(report.condition_issues)}</pre>}
         {!!report.differences.length && (
           <div className="pc-table-scroll">
@@ -750,7 +797,10 @@ function Report({
                 {report.differences.map((difference, index) => (
                   <tr key={`${difference.field}-${index}`}>
                     <td>
-                      <code>{difference.field}</code>
+                      {conditionLabel(difference.field)}
+                      <small>
+                        <code>{difference.field}</code>
+                      </small>
                     </td>
                     {report.executions.map((item) => (
                       <td key={item.id}>
@@ -1175,6 +1225,9 @@ export default function ProtocolComparisonPanel({
                             />
                             <strong>{item.model_name}</strong>
                           </label>
+                          {checkpointLabel(item) && (
+                            <small title={item.checkpoint_versions?.join('、')}>权重 {checkpointLabel(item)}</small>
+                          )}
                           <small>{statuses[item.status] || item.status}</small>
                         </td>
                         <td>
@@ -1256,7 +1309,7 @@ export default function ProtocolComparisonPanel({
                     <li key={id}>
                       <span>
                         {item
-                          ? `${item.model_name} / ${item.plan_name}`
+                          ? [item.model_name, checkpointLabel(item), item.plan_name].filter(Boolean).join(' / ')
                           : selectionLoading
                             ? '正在恢复指定执行…'
                             : '指定执行无法恢复'}
@@ -1319,7 +1372,26 @@ export default function ProtocolComparisonPanel({
       {visibleSnapshot && (
         <Report
           key={visibleSnapshot.id}
-          report={visibleSnapshot}
+          report={{
+            ...visibleSnapshot,
+            executions: visibleSnapshot.executions.map((item) => {
+              // Old reports retain their original scores. Display metadata can be recovered from the exact frozen execution.
+              if (visibleSnapshot.episode_alignment) return item
+              const choice = selected.find(
+                (record) =>
+                  record.id === item.id && record.model_id === item.model_id && record.source_kind === item.source_kind,
+              )
+              const identity = item.model_identity as { checkpoints?: { weights_sha256?: string }[] } | undefined
+              const weights = identity?.checkpoints?.flatMap((entry) =>
+                entry.weights_sha256 ? [entry.weights_sha256] : [],
+              )
+              return {
+                ...item,
+                model_name: choice?.model_name || item.model_name,
+                checkpoint_versions: weights?.length ? weights : choice?.checkpoint_versions,
+              }
+            }),
+          }}
           area={route.area}
           evidenceId={route.evidenceId}
           onNavigate={navigate}

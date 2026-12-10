@@ -31,6 +31,7 @@ import time
 from typing import NamedTuple
 
 from fastapi import HTTPException
+from . import episodes
 
 
 SCHEMA = "protocol-comparison-snapshot.v1"
@@ -337,7 +338,9 @@ class ComparisonReportStore:
             db.executescript("""PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;
                 CREATE TABLE nodes (sha256 TEXT PRIMARY KEY, data BLOB NOT NULL);
                 CREATE TABLE cases (execution_id TEXT, ordinal INTEGER, node_sha256 TEXT NOT NULL,
-                    PRIMARY KEY(execution_id, ordinal)) WITHOUT ROWID;""")
+                    PRIMARY KEY(execution_id, ordinal)) WITHOUT ROWID;
+                CREATE TABLE episodes (task TEXT, seed INTEGER, episode INTEGER, match_key TEXT,
+                    execution_id TEXT, ordinal INTEGER, PRIMARY KEY(execution_id, ordinal)) WITHOUT ROWID;""")
             writer = _NodeWriter(db, self.limits.max_depth)
             counts = {}
 
@@ -346,6 +349,7 @@ class ComparisonReportStore:
                     raise ValueError("报告案例顺序不连续")
                 identity = writer.encode(case)
                 db.execute("INSERT INTO cases VALUES (?, ?, ?)", (execution_id, ordinal, identity))
+                episodes.index_case(db, execution_id, ordinal, case)
                 counts[execution_id] = ordinal + 1
                 if ordinal % 32 == 0:
                     size = db.execute("PRAGMA page_count").fetchone()[0] * db.execute("PRAGMA page_size").fetchone()[0]
@@ -355,6 +359,8 @@ class ComparisonReportStore:
             summary = {key: value for key, value in summary.items() if key not in {"sha256", "schema_version"}}
             if counts != {item["id"]: item["case_count"] for item in summary["executions"]}:
                 raise ValueError("报告案例计数不匹配")
+            episodes.finish_index(db, summary["executions"])
+            summary["episode_alignment"] = "physical-conditions.v1"
             db.commit()
             index_size = (staging / "index.sqlite3").stat().st_size
             report_sha, report_size, report_file_sha = self._write_export(staging / "report.json", db, summary, index_size)
@@ -724,6 +730,21 @@ class ComparisonReportStore:
                     raise ValueError("报告案例索引顺序不连续")
                 items = [reader.decode(row[1]) for row in rows]
                 return {"items": items, "total": execution["case_count"], "offset": offset, "limit": limit}
+            finally:
+                db.close()
+
+    def task_episodes(self, report_id, task_id, offset=0, limit=10):
+        if type(offset) is not int or not 0 <= offset < 2**63 or type(limit) is not int or not 1 <= limit <= 20:
+            raise HTTPException(422, "回合分页范围无效（每页 1–20）")
+        with self._open(report_id) as (meta, index, _):
+            snapshot = meta["snapshot"]
+            if not snapshot.get("episode_alignment"):
+                raise HTTPException(409, "此快照未保存回合对照索引，请更新比较快照")
+            if not any(group["id"] == task_id for item in snapshot["executions"] for group in item["group_summaries"]["tasks"]):
+                raise HTTPException(404, "任务不属于此报告")
+            db = sqlite3.connect(f"file:/proc/self/fd/{index.fileno()}?mode=ro&immutable=1", uri=True)
+            try:
+                return episodes.page(db, _NodeReader(db, self.limits.max_depth), task_id, offset, limit)
             finally:
                 db.close()
 

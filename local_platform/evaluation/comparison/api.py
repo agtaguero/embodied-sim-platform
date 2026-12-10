@@ -77,5 +77,11 @@ def mount_evaluation_comparison_api(app, service):
         # occurs while the browser downloads it.
         return ReportDownloadResponse(stream, headers)
 
+    @router.get("/api/protocol-comparisons/{report_id}/episodes")
+    def task_episodes(report_id: ReportId, task_id: str = Query(min_length=1, max_length=512),
+                      offset: int = Query(default=0, ge=0, le=2**63 - 1), limit: int = Query(default=10, ge=1, le=20)):
+        return JSONResponse(service.task_episodes(report_id, task_id, offset, limit),
+                            headers={"Cache-Control": "no-store"})
+
     app.include_router(router)
     return router

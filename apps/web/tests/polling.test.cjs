@@ -124,6 +124,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === './EvaluationWarmup') return load('EvaluationWarmup.tsx')
         if (dependency === './DeleteEvaluationDialog') return load('DeleteEvaluationDialog.tsx')
         if (dependency === './protocol-comparison-state') return load('protocol-comparison-state.ts')
+        if (dependency === './ComparisonTasks') return load('ComparisonTasks.tsx')
         if (dependency === './pending-capture') return load('pending-capture.ts')
         if (dependency === './protocol-plan-status') return load('protocol-plan-status.ts')
         if (dependency === './generation-catalog') return load('generation-catalog.ts')

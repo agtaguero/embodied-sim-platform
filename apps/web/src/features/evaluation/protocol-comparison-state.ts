@@ -13,6 +13,45 @@ export const isCurrentComparisonSource = (source: string): source is ComparisonS
 export const comparisonSourceForView = (view: string) =>
   Object.entries(comparisonSources).find(([, value]) => value.view === view)?.[0]
 
+export function checkpointLabel(item: { checkpoint_versions?: string[]; checkpoint_id?: string }) {
+  const versions = (item.checkpoint_versions || []).map((value) =>
+    /^[0-9a-f]{40,64}$/.test(value) ? value.slice(0, 12) : value,
+  )
+  const visible = versions.slice(0, 2)
+  if (versions.length > visible.length) visible.push(`共 ${versions.length} 个版本`)
+  return [item.checkpoint_id, ...visible].filter(Boolean).join(' · ')
+}
+
+const conditionLabels: Record<string, string> = {
+  protocol: '评测协议',
+  source_kind: '执行来源',
+  denominators: '评测任务或回合数',
+  cases: '逐回合执行条件',
+  retry_rule: '重试规则',
+  metric: '成功指标',
+  metric_scope: '评分范围',
+  reference_seed: '参考种子',
+  native_inputs_sha256: '原生运行环境或输入',
+  'native.implementation': '共享执行代码',
+  'native.environment': '仿真环境',
+  'native.driver': '设备驱动',
+  'native.inputs': '任务定义或初态文件',
+  'native.native': '原生环境或资产',
+  'native.assets_sha256': '仿真资产',
+  'native.runtimes': '运行环境',
+  'native.layouts': '场景布局',
+  'cases.case.scenario': '初始场景',
+  'cases.configuration.robot_id': '机器人',
+  'cases.configuration.controller': '控制器',
+  'cases.configuration.max_steps': '回合步数上限',
+  'cases.configuration.control_frequency_hz': '控制频率',
+  'cases.actual.initial_state_sha256': '实际初态',
+  'cases.actual.layout_sha256': '实际布局',
+  'cases.actual.native_episode_seed': '原生回合种子',
+  'cases.actual.native_episode_id': '原生回合编号',
+}
+export const conditionLabel = (field: string) => conditionLabels[field] || field
+
 export function comparisonLocation(params: URLSearchParams, planId: string) {
   const requestedSource = params.get('source') || 'libero_native'
   const source = requestedSource

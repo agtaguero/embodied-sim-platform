@@ -161,6 +161,35 @@
   margin-top: 18px;
   min-width: 0;
 }
+.pc-tasks,
+.pc-task-episodes {
+  margin: 24px 0;
+}
+.pc-version {
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.pc-primary-delta {
+  display: block;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.pc-matrix:has(th:nth-child(5)) {
+  min-width: 900px;
+}
+.pc-matrix th[scope='row'] {
+  background: var(--surface);
+}
+.pc-matrix .text-button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.pc-episode-media video {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  background: var(--surface-subtle);
+}
 .pc-table-scroll {
   min-width: 0;
   max-width: 100%;

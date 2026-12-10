@@ -1,5 +1,11 @@
 # 原生评测结果对比
 
+从 **模型评测 → 结果对比** 选择同一基准的 2 至 4 份执行。先看冻结模型名称、权重版本、
+成功回合数和覆盖率，再在「分任务结果」中查看差异出现在哪个任务。差值统一按左列减右列
+计算，任务表以首列为参照，单位为百分点。点击任务后可逐回合并排查看任务结果、配置及各相机录像。
+SimplerEnv Visual Matching 标注每个任务所属的机器人，Google Robot 和 WidowX 分别统计。
+LIBERO 和 RoboCasa 的实测任务、回合和录像见[本机验收记录](../validation/evaluation-result-comparison-20261210.md)。
+
 当前后端支持LIBERO、RoboDojo、ManiSkill、SimplerEnv、RoboTwin Easy/Hard v4 及 RoboCasa
 pretrain v4，复用不可变报告、逐案例分页和完整导出。前端仅列出这六个新版来源；
 方案页、原生执行详情和比较报告可互相定位。旧来源链接只读已有报告，不再列出
@@ -19,6 +25,8 @@ pretrain v4，复用不可变报告、逐案例分页和完整导出。前端仅
 checkpoint摘要、模型输入摘要和完整preflight身份；物理条件单独核对任务、机器人、
 观测/动作维度、控制方式、频率、次数、seed、步数、调用范围和原生源码/资产/环境身份。
 checkpoint字段和checkpoint分组标签不混入物理配置条件。不同来源不能形成混合成绩。
+LIBERO 将所选策略的适配器文件、模型规范和策略解释器身份归入模型证据。仿真环境、
+共享执行代码、控制方式、步数预算和逐回合实际初态仍参与可比性判断。
 
 原生调用重试从整段首例开始；只取每条调用的最新尝试，保留旧尝试的运行、状态、
 错误及“整段调用”范围说明，不拼接不同尝试的成功前缀。取消或执行异常后的未完成
@@ -35,8 +43,10 @@ RoboDojo v2 的完整执行使用五维等权、跨三个 seed 平均的成功�
 逐例初态证据分别为LIBERO初态摘要、RoboDojo布局摘要、ManiSkill实际episode seed、
 Simpler原生episode ID、RoboTwin实际候选seed。RoboCasa新执行在原生reset返回后记录XML、
 模拟状态、回合元数据和两类RNG的摘要；旧序列结果未保存逐例初态摘要，明确列为
-条件证据缺项，不提供分差，也不使用冻结seed/槽位补造旧证据。RoboCasa还要求冻结时的实际资产字节
-校验证据，只有旧清单或未验证的资产身份同样不提供分差。结果摘要、preflight/计划/
+条件证据缺项。RoboCasa 支持冻结时完成字节核验，也支持先绑定清单、执行时逐文件核验。
+后一种方式逐 seed 核对最新成功尝试封存的原生结果文件大小和 SHA-256，并将文件中的调用、
+模型身份和已验证运行环境与冻结清单逐项比对。报告记录证明来自哪次运行及其原生结果摘要。
+只有清单、凭据缺失或内容变动时，页面说明原因并保留并列结果。结果摘要、preflight/计划/
 调用身份及案例顺序不一致返回409。
 
 ## 报告与案例证据
@@ -48,7 +58,13 @@ Simpler原生episode ID、RoboTwin实际候选seed。RoboCasa新执行在原生r
 - `GET /api/protocol-comparisons/{id}`：读取摘要，不重新比较。
 - `GET /api/protocol-comparisons/{id}/executions/{execution_id}/cases?offset=0&limit=20`：
   读取案例、整段调用尝试、实际条件、原生指标及证据索引，每页最多100条。
+- `GET /api/protocol-comparisons/{id}/episodes?task_id=...&offset=0&limit=10`
+  从同一快照按任务分页读取跨模型回合，每页最多 20 行。分组依据包括来源、协议、物理配置、
+  仿真输入、种子、回合和实际初态。条件缺失、存在差异或匹配有歧义时分行显示。
 - `GET /api/protocol-comparisons/{id}/export`：流式下载完整JSON v2。
+
+旧快照仍保留生成时的结论，可查看原案例页和导出。选择「更新比较快照」后，当前来源才按新规则
+生成带回合索引的报告。关联运行已删除时，历史计数仍可见，新报告会列出附件不可用的原因。
 
 原生案例录像索引绑定execution/stream/run/case/camera，返回摘要、大小与对应原生
 媒体API链接，不暴露本地绝对路径。报告不复制媒体，也不把摘要匹配等同于完整解码。

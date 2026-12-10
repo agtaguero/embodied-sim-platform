@@ -24,7 +24,8 @@ class SyntheticCore:
             "literal_object_ref": {"$ref": "a" * 64},
             "unicode": "历史证据", "configuration": {"values": list(range(60))},
             "scalar_types": [None, False, True, 0, "0", [], {}]}
-        self.values = {name: [{"case_id": f"case-{index}", "result": deepcopy(result),
+        self.values = {name: [{"case_id": f"case-{index}", "task_id": "test-task", "eval_seed": 7,
+            "episode_index": index, "condition_issues": [], "result": deepcopy(result),
             "attempts": [{"ordinal": 1, "result": deepcopy(result)}],
             "conditions": {"actual": deepcopy(result)}} for index in range(3)] for name in ("left", "right")}
         self.calls = 0
@@ -36,7 +37,9 @@ class SyntheticCore:
                 case_sink(identifier, index, case)
         return {"schema_version": "old-summary", "sha256": "ignored", "execution_ids": ids,
             "same_conditions": True, "official_benchmark_score": False,
-            "executions": [{"id": identifier, "case_count": len(self.values[identifier])} for identifier in ids]}
+            "executions": [{"id": identifier, "case_count": len(self.values[identifier]), "source_kind": "test",
+                "runtime_identity": {"sha256": "a" * 64}, "protocol": {"sha256": "b" * 64}, "conditions_complete": True,
+                "group_summaries": {"tasks": [{"id": "test-task"}]}} for identifier in ids]}
 
 
 @pytest.fixture
@@ -103,6 +106,27 @@ def test_identical_content_reuses_snapshot_and_restart_has_no_source_dependency(
     assert len(restarted.cases(one["id"], "left")["items"]) == 3
     assert _export(restarted, one["id"])[1] == before
     assert len(list(reports.directory.glob("pcr-*"))) == 1
+
+
+def test_task_page_pairs_physical_evidence_without_pairing_by_position_or_ambiguous_slot(reports):
+    cases = reports.core.values
+    cases["right"].reverse()
+    cases["right"][0]["conditions"]["actual"] = {"state": "other"}
+    cases["left"][1]["condition_issues"] = ["missing proof"]
+    for key in ("third", "fourth"):
+        cases[key] = deepcopy(cases["right"])
+    ids = list(cases)
+    report = reports.create(ids)
+    def read(offset):
+        return reports.task_episodes(report["id"], "test-task", offset, 1)
+    first = read(0)
+    assert first["total"] == 5 and set(first["items"][0]["cases"]) == set(ids)
+    assert len(read(1)["items"][0]["cases"]) in {1, 3}
+    assert read(6)["items"] == []
+    cases["left"].append(deepcopy(cases["left"][0]))
+    report = reports.create(ids)
+    zeros = [v for v in reports.task_episodes(report["id"], "test-task")["items"] if v["episode_index"] == 0]
+    assert len(zeros) == 5 and all(len(row["cases"]) == 1 for row in zeros)
 
 
 def test_frozen_source_ledger_mutation_and_deletion_do_not_change_snapshot(evaluation_comparison_saved, tmp_path):
@@ -380,7 +404,7 @@ def test_quota_failure_cleans_only_own_staging(tmp_path, limits, status):
 
 def test_core_failure_cleans_staging_and_preserves_http_status(reports, monkeypatch):
     def fail(*args, **kwargs):
-        kwargs["case_sink"]("left", 0, {"partial": True})
+        kwargs["case_sink"]("left", 0, reports.core.values["left"][0])
         raise HTTPException(409, "source rejected")
     monkeypatch.setattr(reports.core, "compare", fail)
     with pytest.raises(HTTPException) as error:
