@@ -39,7 +39,7 @@ class InspectionJobs:
         # The idempotency key remains bound after the full diagnostic leaves
         # the ten-entry history. Do not return a URL for retired geometry.
         fields = ('id', 'report_id', 'resource', 'format', 'inspection_type', 'created_at', 'finished_at', 'status',
-                  'error', 'task_execution', 'settings')
+                  'error', 'node_ids', 'task_execution', 'settings')
         value = {key: receipt[key] for key in fields if key in receipt}
         for stage, keys in (('engine_load', ('status',)), ('physics', ('status', 'requested_steps', 'completed_steps', 'finite'))):
             value[stage] = {k: receipt[stage][k] for k in keys if k in receipt.get(stage, {})}
@@ -127,9 +127,8 @@ class InspectionJobs:
         except (HTTPException, ValueError, OSError) as error:
             # The native inspection handles worker diagnoses. Failures before its
             # publication transaction still need to complete the admitted request.
-            from .service import now
-            pending.update(status="failed", finished_at=now(),
-                           error=str(error.detail if isinstance(error, HTTPException) else error)[:1200])
+            from .service import inspection_error, now
+            pending.update(status="failed", finished_at=now(), **inspection_error(error))
             with self.repo.transaction():
                 self.finish(identifier, pending)
 

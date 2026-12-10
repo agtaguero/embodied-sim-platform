@@ -85,7 +85,8 @@ def mount_platform_api(app, manager, generation):
             if request.method == "PATCH":
                 runtimes = previous.copy()
                 for name, setting in settings.runtimes.items():
-                    fields = runtimes.get(name, {}).copy()
+                    entry = runtimes.get(name, {})
+                    fields = dict(entry) if isinstance(entry, dict) else {"python": entry}
                     for key, value in setting.model_dump(exclude_unset=True).items():
                         if value:
                             fields[key] = value

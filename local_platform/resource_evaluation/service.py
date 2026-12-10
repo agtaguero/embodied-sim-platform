@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from local_platform.persistence.domain import local_schema
 from local_platform.native.serde import atomic_json, atomic_private_json, bounded_json, digest, now
 from local_platform.integration.execution_profiles import native_execution_requirement
+from ..asset_inspection.service import inspection_error
 from ..resources.service import reference
 from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ResourceEvaluationBindings, ROOT, implementation_identity
@@ -194,7 +195,8 @@ class ResourceEvaluationService:
         except HTTPException as exc:
             if exc.status_code != 409:
                 raise
-            return {"status": "BLOCKED", "reasons": [str(exc.detail)], "official_benchmark_score": False}
+            fields = inspection_error(exc)
+            return {"status": "BLOCKED", "reasons": [fields.pop("error")], **fields, "official_benchmark_score": False}
         return {k: v for k, v in value.items() if not k.startswith("_") and k not in {"resource_binding", "execution"}}
 
     def create_plan(self, request, key=None, *, check_id=None, target_sha=None):

@@ -13,6 +13,7 @@ type Contacts = { count: number; min_distance: number | null; pairs?: ContactPai
 export type SceneReport = Inspection & {
   resource?: Reference
   report_id?: string
+  node_ids?: string[]
   settings?: { seed?: number; seed_text?: string }
   static_check?: { components?: { node_id: string; status: string; error?: string }[] }
   engine_load: Inspection['engine_load'] & { issues?: SceneIssue[] }
@@ -48,7 +49,7 @@ function reportIssues(report?: SceneReport) {
   if (!issues.length && report.error)
     issues.push({
       message: typeof report.error === 'string' ? report.error : JSON.stringify(report.error),
-      node_ids: [],
+      node_ids: report.node_ids || [],
     })
   return issues
 }

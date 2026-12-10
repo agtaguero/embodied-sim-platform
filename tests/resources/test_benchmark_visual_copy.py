@@ -135,8 +135,8 @@ def test_collada_resolves_nested_texture_within_the_asset_root(tmp_path):
     normalized, repairs = collada_input(mesh, scratch, asset)
     assert repairs == 1
     assert (scratch / ET.parse(normalized).findtext(".//init_from")).read_bytes() == b"texture"
-    with pytest.raises(ValueError, match="regular COLLADA image"):
-        collada_input(mesh, scratch, mesh.parent)
+    normalized, _ = collada_input(mesh, scratch, mesh.parent)
+    assert ET.parse(normalized).find(".//image") is None
 
 
 def test_collada_default_sibling_textures_decode_uri_and_drop_only_missing_maps(tmp_path):
@@ -167,15 +167,16 @@ def test_collada_default_sibling_textures_decode_uri_and_drop_only_missing_maps(
 
 @pytest.mark.parametrize("reference", ["../textures/%2e%2e/private.png", "%2Fetc/absent", "file%3A///absent",
                                        "../textures/link/missing.png"])
-def test_collada_rejects_out_of_scope_even_if_optional_image_is_missing(tmp_path, reference):
+def test_collada_omits_out_of_scope_optional_images(tmp_path, reference):
     mesh = tmp_path / "meshes" / "model.dae"
     mesh.parent.mkdir()
     textures = tmp_path / "textures"
     textures.mkdir()
     (textures / "link").symlink_to(tmp_path.parent, target_is_directory=True)
     mesh.write_text(f"<COLLADA><image><init_from>{reference}</init_from></image></COLLADA>")
-    with pytest.raises(ValueError, match="COLLADA"):
-        collada_input(mesh, tmp_path)
+    normalized, _ = collada_input(mesh, tmp_path)
+    assert ET.parse(normalized).find(".//image") is None
+    assert not list(tmp_path.glob("texture-*"))
 
 
 def test_mujoco_frame_applies_nested_defaults_and_removes_inherited_collision():

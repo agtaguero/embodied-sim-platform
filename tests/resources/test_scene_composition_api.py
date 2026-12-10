@@ -2,7 +2,7 @@
 
 import hashlib
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
@@ -141,9 +141,10 @@ def test_inspection_pins_scene_and_all_inputs_then_releases_on_failure(api):
     def fail(request,scratch):
         assert client.delete('/api/resources/'+record['resource_id']).status_code==409
         assert client.delete('/api/resources/'+asset['resource_id']).status_code==409
-        raise RuntimeError('native error')
+        raise HTTPException(409, {'message': '节点输入已变化', 'node_ids': ['object0']})
     service.runner=fail;report=client.post(route(record),json={}).json()
     assert report['status']=='failed' and report['staging_cleanup']['status']=='completed'
+    assert report['error']=='节点输入已变化' and report['node_ids']==['object0']
     assert client.delete('/api/resources/'+record['resource_id']).status_code==200
     assert client.delete('/api/resources/'+asset['resource_id']).status_code==200
 

@@ -36,6 +36,25 @@ def check_archive(path):
             names.add(file.filename)
 
 
+def _collada_texture(uri, mesh_dir, boundary, allow_sibling):
+    relative = PurePosixPath(uri)
+    if relative.is_absolute() or ":" in uri or chr(92) in uri:
+        return None
+    parts = relative.parts
+    if allow_sibling and len(parts) >= 3 and parts[0] == ".." and parts[1].lower() in {"tex", "textures"}:
+        boundary = mesh_dir.parent / parts[1]
+    original = (mesh_dir / relative).resolve()
+    if not original.is_relative_to(boundary):
+        return None
+    try:
+        mode = original.stat().st_mode
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(mode):
+        raise ValueError("Expected a regular COLLADA image")
+    return original
+
+
 def _localize_collada_images(root, namespace, source, scratch, asset_root):
     mesh_dir = source.parent.resolve(strict=True)
     boundary = asset_root.resolve(strict=True) if asset_root is not None else mesh_dir
@@ -53,25 +72,12 @@ def _localize_collada_images(root, namespace, source, scratch, asset_root):
             if not target.text or not target.text.strip():
                 continue
             uri = unquote(target.text.strip(), errors="strict")
-            relative = PurePosixPath(uri)
-            if relative.is_absolute() or ":" in uri or chr(92) in uri:
-                raise ValueError("Expected a local relative COLLADA texture")
-            permitted = boundary
-            parts = relative.parts
-            if asset_root is None and len(parts) >= 3 and parts[0] == ".." and parts[1].lower() in {"tex", "textures"}:
-                permitted = mesh_dir.parent / parts[1]
-            original = (mesh_dir / relative).resolve()
-            if not original.is_relative_to(permitted):
-                raise ValueError("Expected a regular COLLADA image inside the asset root")
-            try:
-                mode = original.stat().st_mode
-            except FileNotFoundError:
+            original = _collada_texture(uri, mesh_dir, boundary, asset_root is None)
+            if original is None:
                 if image.get("id"):
                     missing.add(image.get("id"))
                 parent.remove(image)
                 continue
-            if not stat.S_ISREG(mode):
-                raise ValueError("Expected a regular COLLADA image")
             name = f"texture-{number}{original.suffix}"
             (scratch / name).symlink_to(original)
             target.text = name

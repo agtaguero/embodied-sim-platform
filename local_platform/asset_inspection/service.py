@@ -39,6 +39,14 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def inspection_error(exc, limit=1200):
+    detail = exc.detail if isinstance(exc, HTTPException) else exc
+    if isinstance(detail, dict) and 'message' in detail:
+        return {'error': str(detail['message'])[:limit],
+                **({'node_ids': detail['node_ids']} if detail.get('node_ids') else {})}
+    return {'error': str(detail)[:limit]}
+
+
 class AssetInspectionService:
     inspection_type = 'asset'
     result_schema = 'asset-native-inspection.v1'
@@ -516,7 +524,7 @@ class AssetInspectionService:
                 if len(encoded(candidate)) > MAX_REPORT: raise HTTPException(413, '原生属性报告超过1 MiB上限')
                 report = candidate
             except (HTTPException, OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
-                report.update(status='failed', error=str(exc.detail if isinstance(exc, HTTPException) else exc)[:1200])
+                report.update(status='failed', **inspection_error(exc))
                 report.pop('geometry', None); geometry_bytes = None
             finally:
                 report['finished_at'] = now()

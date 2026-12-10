@@ -8,7 +8,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from local_platform.persistence.domain import local_statement
-from ..asset_inspection.service import encoded, now
+from ..asset_inspection.service import encoded, inspection_error, now
 from ..resources.service import reference, digest
 from ..resources.models import InitialState
 from ..scene_composition.service import SceneCompositionService
@@ -219,7 +219,7 @@ class ComposedTaskService(SceneCompositionService):
             finally:
                 if 'staging' in report: self._cleanup_staging(report)
         except (HTTPException, OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
-            report.update(status='failed', error=str(exc.detail if isinstance(exc, HTTPException) else exc)[:1600])
+            report.update(status='failed', **inspection_error(exc, 1600))
         finally:
             report['finished_at'] = now()
             with self.repo.transaction():

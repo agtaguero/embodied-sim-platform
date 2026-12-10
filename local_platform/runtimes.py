@@ -28,8 +28,9 @@ DEFINITIONS = {
 def _paths(config: dict) -> dict[str, str]:
     defaults = {name: str(runtime_python(ROOT, name)) for name in ACTIVE_BENCHMARKS}
     for key, value in config.get("runtimes", {}).items():
-        if key in defaults:
-            defaults[key] = str(value.get("python", "")) if isinstance(value, dict) else str(value)
+        override = value.get("python") if isinstance(value, dict) else value
+        if key in defaults and override:
+            defaults[key] = str(override)
     return defaults
 
 

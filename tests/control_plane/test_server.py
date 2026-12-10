@@ -202,6 +202,16 @@ def test_saved_paths_follow_the_project_after_a_move(client, tmp_path, monkeypat
     monkeypatch.setattr(runs_manager, "ROOT", second)
     assert manager.config()["runtimes"]["libero"] == {k: str(second / v) for k, v in relative.items()}
     assert client.get("/api/settings").json()["runtimes"]["libero"] == relative
+    # Old PUT clients persisted absolute interpreter strings, including parent segments.
+    legacy = str(second / "sources" / ".." / "env/bin/python")
+    (manager.directory / "settings.json").write_text(json.dumps({"runtimes": {"libero": legacy}}))
+    assert manager.config()["runtimes"]["libero"] == str(second / "env/bin/python")
+    assert client.patch("/api/settings", json={"runtimes": {"libero": {"python": legacy}}}).status_code == 422
+    assert client.patch("/api/settings", json={"runtimes": {"libero": {"source_path": "sources"}}}).json()["runtimes"]["libero"] == relative
+    cleared = client.patch("/api/settings", json={"runtimes": {"libero": {"python": ""}}})
+    assert cleared.json()["runtimes"]["libero"] == {"source_path": "sources"}
+    from local_platform import runtimes
+    assert runtimes._paths(manager.config())["libero"] == runtimes._paths({})["libero"]
     assert client.patch("/api/settings", json={"runtimes":{"libero":{"source_path":"../outside"}}}).status_code == 422
 
 
