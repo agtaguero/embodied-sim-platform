@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { ArrowRight, LoaderCircle, RefreshCw, Search } from 'lucide-react'
 import Pagination from '../../shared/Pagination'
 import { usePolledResource } from '../../shared/usePolledResource'
@@ -148,6 +148,7 @@ export default function GenerationCapabilitiesPanel({
   const page = Math.max(1, Number(workspace.params.get('catalog_page')) || 1),
     pageSize = 10
   const selectedId = workspace.params.get('task_key') || ''
+  const resultHeading = useRef<HTMLHeadingElement>(null)
   const change = (values: Record<string, string | undefined>) =>
     navigateWorkspace('data', 'routes', { ...Object.fromEntries(workspace.params), ...values })
   const setPage = (value: number) => change({ catalog_page: String(value) })
@@ -161,6 +162,10 @@ export default function GenerationCapabilitiesPanel({
     pollWhile: pending,
   })
   const status = index.data?.catalog_status
+  const selectedTask = index.data?.items.find((task) => task.id === selectedId)
+  useEffect(() => {
+    if (selectedTask?.id) resultHeading.current?.scrollIntoView({ block: 'start' })
+  }, [selectedTask?.id])
   const metadataErrors = index.data?.metadata_errors || []
   const lastPage = index.data ? Math.max(1, Math.ceil(index.data.total / pageSize)) : 0
   const clampPage = useEffectEvent(setPage)
@@ -301,7 +306,7 @@ export default function GenerationCapabilitiesPanel({
               <article key={task.id} className="capability-task" aria-label={`${task.task_name} 三类原生方法对照`}>
                 <header>
                   <div>
-                    <h3>{task.task_name}</h3>
+                    <h3 ref={resultHeading}>{task.task_name}</h3>
                     <p>
                       {task.benchmark_id} / <code>{task.task_id}</code>
                     </p>

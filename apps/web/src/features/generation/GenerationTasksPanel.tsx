@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { usePolledResource } from '../../shared/usePolledResource'
 import Pagination from '../../shared/Pagination'
 import { useWorkspaceRoute, workspaceHref, navigateWorkspace } from '../../shared/workspace-navigation'
@@ -60,6 +61,19 @@ const unitLabels: Record<string, string> = {
   complete_rollouts: '完整模型回合',
   replayed_episodes: '重放轨迹',
 }
+const filterLabels: Record<string, string> = {
+  running: '运行中',
+  failed: '失败',
+  queued: '排队中',
+  ready: '待启动',
+  partial: '部分完成',
+  succeeded: '已完成',
+  cancelling: '停止清理中',
+  cancelled: '已取消',
+  interrupted: '已中断',
+  blocked: '需处理',
+  budget_exhausted: '预算耗尽',
+}
 const active = (page: Page<Generation | Batch>) =>
   page.items.some((row) => ['queued', 'running', 'RUNNING', 'CANCELLING'].includes(row.status))
 
@@ -85,9 +99,26 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
     requestedKind = route.params.get('kind') || 'all'
   const kind = kinds.includes(requestedKind as Kind) ? (requestedKind as Kind) : 'all'
   const query = route.params.get('q') || ''
+  const status = route.params.get('status') || ''
+  const [search, setSearch] = useState(query)
+  const searchTimer = useRef(0)
+  useEffect(() => {
+    setSearch(query)
+    return () => window.clearTimeout(searchTimer.current)
+  }, [query, route])
+  const changeFilters = (value: string, nextStatus: string) => {
+    window.clearTimeout(searchTimer.current)
+    navigateWorkspace(
+      'data',
+      'tasks',
+      { ...Object.fromEntries(route.params), q: value || undefined, status: nextStatus || undefined, list_page: '1' },
+      true,
+    )
+  }
   const requestedPage = Math.max(1, Math.trunc(Number(route.params.get('list_page'))) || 1)
   const pageSize = 20
   const params = new URLSearchParams({ kind, q: query, page: String(requestedPage), page_size: String(pageSize) })
+  if (status) params.set('status', status)
   const { data, loading, error, refresh } = usePolledResource<Page<Generation | Batch>>(`/generation-tasks?${params}`, {
     refreshToken,
     intervalMs: 10000,
@@ -112,7 +143,12 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
               key={value}
               className={kind === value ? 'is-active' : ''}
               aria-current={kind === value ? 'page' : undefined}
-              href={workspaceHref('data', 'tasks', { kind: value })}
+              href={workspaceHref('data', 'tasks', {
+                ...Object.fromEntries(route.params),
+                kind: value,
+                q: search || undefined,
+                list_page: undefined,
+              })}
             >
               {kindLabels[value]}
             </a>
@@ -123,16 +159,27 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
             className="generation-task-search"
             placeholder="搜索名称或 ID"
             aria-label="搜索生成任务"
-            value={query}
-            onChange={(event) =>
-              navigateWorkspace(
-                'data',
-                'tasks',
-                { ...Object.fromEntries(route.params), q: event.target.value || undefined, list_page: '1' },
-                true,
-              )
-            }
+            type="search"
+            maxLength={200}
+            value={search}
+            onChange={(event) => {
+              const value = event.target.value
+              setSearch(value)
+              window.clearTimeout(searchTimer.current)
+              searchTimer.current = window.setTimeout(() => changeFilters(value, status), 250)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) changeFilters(search, status)
+            }}
           />
+          <select aria-label="任务状态" value={status} onChange={(event) => changeFilters(search, event.target.value)}>
+            <option value="">全部状态</option>
+            {Object.entries(filterLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
           <a className="button primary" href={workspaceHref('data', 'create')}>
             新建生成
           </a>
@@ -150,7 +197,7 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
           </p>
         )}
         <div className="generation-table-scroll">
-          <table className="generation-table">
+          <table className="generation-table generation-task-list">
             <thead>
               <tr>
                 <th>任务与类型</th>
@@ -171,13 +218,13 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
                       </small>
                     </a>
                   </td>
-                  <td>
+                  <td data-label="状态">
                     {statusLabels[item.status] || item.status}
                     {item.archived && <small>，已归档</small>}
                   </td>
-                  <td>{item.quantity || '—'}</td>
-                  <td>{new Date(item.created_at).toLocaleString('zh-CN')}</td>
-                  <td>
+                  <td data-label="产量 / 目标">{item.quantity || '—'}</td>
+                  <td data-label="创建时间">{new Date(item.created_at).toLocaleString('zh-CN')}</td>
+                  <td data-label="产物">
                     {item.outputs.length === 1 ? (
                       <a
                         className="text-button"

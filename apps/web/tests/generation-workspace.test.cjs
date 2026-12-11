@@ -95,7 +95,10 @@ test('task search is URL-backed, resets pagination and survives detail return wi
  const jobs=Array.from({length:23},(_,i)=>({...job('j'+i),recipe_id:'Keep '+i})).concat({...job('exclude'),recipe_id:'Other'})
  find(h,history('generation'))[0].resolve(jobPage(jobs.slice(0,20),24));await h.flush()
  nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.onPageChange(2);await h.flush()
- control(h,'搜索生成任务').props.onChange({target:{value:'Keep'}});await h.flush();find(h,history('generation',1,'Keep'))[0].resolve(jobPage(jobs.slice(0,20),23));await h.flush()
+ control(h,'搜索生成任务').props.onChange({target:{value:'Ke'}})
+ control(h,'搜索生成任务').props.onChange({target:{value:'Keep'}})
+ await h.advance(250);assert.equal(find(h,history('generation',1,'Ke')).length,0)
+ find(h,history('generation',1,'Keep'))[0].resolve(jobPage(jobs.slice(0,20),23));await h.flush()
  let params=new URLSearchParams(h.hash.split('?')[1]);assert.equal(params.get('q'),'Keep');assert.equal(params.get('list_page'),'1');assert.equal(params.get('kind'),'generation')
  assert.equal(nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.total,23)
  nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.onPageChange(2);await h.flush()
@@ -105,10 +108,24 @@ test('task search is URL-backed, resets pagination and survives detail return wi
  h.unmount()
  const detail=harness('GenerationCenter.tsx',{view:'generations',routeHash:detailHash,refreshToken:0,showNotice(){}})
  const id=params.get('job_id');find(detail,'/generations/'+id)[0].resolve(jobs.find(item=>item.id===id));await detail.flush()
- button(detail,'返回生成任务').props.onClick();await detail.flush()
+ const returnLink=nodes(detail.tree).find(n=>n?.type==='a'&&text(n).replace(/\s/g,'')==='返回生成任务')
+ detail.route(returnLink.props.href);await detail.flush()
  const back=detail.hash;params=new URLSearchParams(back.split('?')[1]);assert.equal(params.get('q'),'Keep');assert.equal(params.get('list_page'),'2');assert.equal(params.has('job_id'),false);detail.unmount()
  const restored=harness('GenerationTasksPanel.tsx',{routeHash:back,refreshToken:0});find(restored,history('generation',2,'Keep'))[0].resolve(jobPage(jobs.slice(20,23),23,2));await restored.flush()
  assert.equal(control(restored,'搜索生成任务').props.value,'Keep');const paging=nodes(restored.tree).find(n=>n?.type?.name==='Pagination');assert.equal(paging.props.page,2);assert.equal(paging.props.total,23);restored.unmount()
+})
+
+test('the single job return link restores the all-kinds status filter',async()=>{
+ const h=tasks()
+ control(h,'任务状态').props.onChange({target:{value:'failed'}});await h.flush()
+ find(h,history('all')+'&status=failed')[0].resolve(jobPage([{...job('failure'),status:'failed'}]));await h.flush()
+ const listHash=h.hash
+ const entry=nodes(h.tree).find(n=>n?.type==='a'&&n.props.className==='generation-task')
+ const detail=harness('GenerationCenter.tsx',{routeHash:entry.props.href,refreshToken:0,showNotice(){}})
+ const returns=nodes(detail.tree).filter(n=>n?.type==='a'&&text(n).replace(/\s/g,'')==='返回生成任务')
+ assert.equal(returns.length,1);assert.equal(returns[0].props.href,listHash)
+ assert.equal(button(detail,'返回生成任务'),undefined)
+ h.unmount();detail.unmount()
 })
 
 test('legacy rollout preview and recheck discard responses after version changes and leaving',async()=>{

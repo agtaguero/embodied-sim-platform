@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { api } from '../../shared/api'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../shared/workspace-navigation'
-import { dataReturnParams, useDataDraft } from '../data/data-workspace-state'
+import { dataReturnParams, dataReturnTarget, useDataDraft } from '../data/data-workspace-state'
 import './GenerationBatchWorkbench.css'
 import ListPagination from '../../shared/Pagination'
 import { shown } from '../../shared/display'
@@ -285,6 +285,7 @@ export default function GenerationBatchWorkbench({
   onOpenDataset: (id: string) => void
 }) {
   const route = useWorkspaceRoute()
+  const returnTarget = dataReturnTarget(route.params)
   const routeBatchId = route.params.get('batch_id') || ''
   const creating =
     (route.view === 'create' && route.params.get('method') === 'batch') || route.params.get('action') === 'new'
@@ -602,13 +603,17 @@ export default function GenerationBatchWorkbench({
         <div className="data-workspace-actions">
           <a
             className="button secondary"
-            href={workspaceHref('data', 'tasks', {
-              kind: 'batch',
-              list_page: route.params.get('list_page') || undefined,
-              q: route.params.get('q') || undefined,
-            })}
+            href={
+              returnTarget?.href ??
+              workspaceHref('data', 'tasks', {
+                kind: 'batch',
+                list_page: route.params.get('list_page') || undefined,
+                q: route.params.get('q') || undefined,
+                status: route.params.get('status') || undefined,
+              })
+            }
           >
-            返回生成任务
+            {`返回${returnTarget?.label ?? '生成任务'}`}
           </a>
           {creating ? (
             <a className="text-button" href={workspaceHref('data', 'create')}>

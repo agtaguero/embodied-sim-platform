@@ -237,7 +237,8 @@ test('unified generation history paginates and exact detail only reads its selec
   assert.equal(find(detail,'/generations').length,0)
   find(detail,'/generations/'+jobId)[0].resolve(jobs.find(job=>job.id===jobId));await detail.flush()
   assert.match(text(detail.tree),/生成任务/);await detail.advance(10000);assert.equal(find(detail,'/generations/'+jobId).length,1)
-  nodes(detail.tree).find(n=>n?.type==='button'&&text(n)==='返回生成任务').props.onClick();await detail.flush()
+  const back=nodes(detail.tree).find(n=>n?.type==='a'&&text(n).replace(/\s/g,'')==='返回生成任务')
+  detail.route(back.props.href);await detail.flush()
   assert.match(detail.hash,/list_page=2/);assert.doesNotMatch(detail.hash,/job_id=/);detail.unmount()
 })
 
@@ -408,6 +409,27 @@ test('validation form cannot infer readiness from an old status or available fla
     assert.match(text(h.tree),/源示范缺失/)
     h.unmount()
   }
+})
+
+test('task choices distinguish dataset and validation eligibility and explain invalid budgets', () => {
+  const selected={...recipe,available:false,dependencies_ready:true}
+  const h=harness('GenerationCenter.tsx',{...props,recipes:[selected]},undefined,'GenerationForm')
+  choose(h,'目标任务',selected.task_id)
+  assert.match(text(h.tree),/普通生成 0 项 · 原生验收 1 项/)
+  actionButton(h,'配置原生验收').props.onClick()
+  nodes(h.tree).find(n=>n?.type==='button'&&text(n).startsWith('脚本／运动规划')).props.onClick()
+  choose(h,'后端配方',selected.id)
+  const option=nodes(h.tree).find(n=>n?.type==='option'&&n.props.value===selected.id)
+  assert.match(text(option),/可原生验收/)
+  const candidates=()=>nodes(nodes(h.tree).find(n=>n?.type==='label'&&text(n).startsWith('最多尝试候选'))).find(n=>n?.type==='input')
+  candidates().props.onChange({target:{value:'1'}})
+  assert.equal(candidates().props['aria-invalid'],true)
+  assert.match(text(h.tree),/最多尝试候选至少为 20/)
+  assert.equal(actionButton(h,'下一步').props.disabled,true)
+  candidates().props.onChange({target:{value:'20'}})
+  assert.equal(candidates().props['aria-invalid'],false)
+  assert.equal(actionButton(h,'下一步').props.disabled,false)
+  h.unmount()
 })
 
 test('a retained dataset draft does not erase the receipt for an official source during a catalog reload', async () => {

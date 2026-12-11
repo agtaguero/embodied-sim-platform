@@ -20,7 +20,7 @@ import GenerationBatchWorkbench from './GenerationBatchWorkbench'
 import NativeValidationWorkbench from './NativeValidationWorkbench'
 import type { GenerationDestination, GenerationNavigation } from './generation-navigation'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../shared/workspace-navigation'
-import { DataReturnLink, dataReturnParams, useDataDraft } from '../data/data-workspace-state'
+import { DataReturnLink, dataReturnParams, dataReturnTarget, useDataDraft } from '../data/data-workspace-state'
 import '../data/data-workspace.css'
 import { needsDataset, useSourceDatasets } from './source-datasets'
 import GenerationTasksPanel from './GenerationTasksPanel'
@@ -199,18 +199,21 @@ export default function GenerationCenter({
             : 'tasks'
   const [selected, setSelected] = useState<Job | null>(null),
     [selectionError, setSelectionError] = useState('')
-  const [logs, setLogs] = useState<{ time: string; level: string; message: string }[]>([]),
+  const [logs, setLogs] = useState<{ time: string; level: string; message: string }[] | null>(null),
     [logError, setLogError] = useState('')
   const [revision, setRevision] = useState(0),
     [jobTab, setJobTab] = useState('overview')
   const [busy, setBusy] = useState(false)
   const operations = useRef({ sequence: 0 })
   const refresh = () => setRevision((value) => value + 1)
-  const closeJob = () =>
-    navigateWorkspace('data', 'tasks', {
-      kind: 'generation',
+  const returnTarget = dataReturnTarget(route.params)
+  const jobListHref =
+    returnTarget?.href ??
+    workspaceHref('data', 'tasks', {
+      kind: route.params.get('kind') || 'generation',
       list_page: route.params.get('list_page') || undefined,
       q: route.params.get('q') || undefined,
+      status: route.params.get('status') || undefined,
     })
   const openDataset = (id: string) =>
     navigateWorkspace('data', 'datasets', { ...dataReturnParams(route), dataset_id: id })
@@ -258,7 +261,7 @@ export default function GenerationCenter({
     }
   }, [jobId, page, revision, refreshToken])
   useEffect(() => {
-    setLogs([])
+    setLogs(null)
     setLogError('')
     if (!selected?.id || page !== 'jobs' || jobTab !== 'logs') return
     const controller = new AbortController()
@@ -273,7 +276,7 @@ export default function GenerationCenter({
         if (controller.signal.aborted) return
         cursor = result.cursor
         setLogError('')
-        setLogs((previous) => [...previous, ...result.lines].slice(-500))
+        setLogs((previous) => [...(previous ?? []), ...result.lines].slice(-500))
       } catch (err) {
         if (!controller.signal.aborted) setLogError(failure(err))
       }
@@ -328,7 +331,7 @@ export default function GenerationCenter({
   }
   return (
     <div className="generation-center data-workspace">
-      <DataReturnLink />
+      {page !== 'jobs' && page !== 'batches' && <DataReturnLink />}
       {page === 'teleop' && (
         <>
           <a className="text-button generation-entry-links" href={workspaceHref('data', 'create')}>
@@ -388,9 +391,9 @@ export default function GenerationCenter({
       {page === 'jobs' && (
         <>
           <div className="generation-actions">
-            <button className="button secondary" onClick={closeJob}>
-              返回生成任务
-            </button>
+            <a className="button secondary" href={jobListHref}>
+              {`返回${returnTarget?.label ?? '生成任务'}`}
+            </a>
             <button className="text-button" onClick={refresh}>
               刷新当前任务
             </button>
@@ -548,9 +551,21 @@ export default function GenerationCenter({
                 ) : (
                   <>
                     {logError && <ResourceError text={`日志读取失败：${logError}`} onRetry={refresh} />}
-                    <pre className="generation-logs" aria-label="生成日志">
-                      {logs.length ? logs.map((line) => `[${line.time}] ${line.message}`).join('\n') : '暂无作业日志。'}
-                    </pre>
+                    {logs?.length ? (
+                      <pre className="generation-logs" aria-label="生成日志">
+                        {logs.map((line) => `[${line.time}] ${line.message}`).join('\n')}
+                      </pre>
+                    ) : (
+                      !logError && (
+                        <p role="status">
+                          {logs === null
+                            ? '正在读取运行日志…'
+                            : active(selected.status)
+                              ? '等待作业写入日志…'
+                              : '此作业没有可读取的日志记录。'}
+                        </p>
+                      )
+                    )}
                   </>
                 )}
               </div>
@@ -582,6 +597,19 @@ const generationMethods = [
   { id: 'SOURCE_REPLAY', name: '示范重放', text: '回放已有源示范，不计为新增独立示范' },
 ]
 const wizardSteps = ['选择任务', '生成方式与参数', '预检与冻结', '提交生成']
+
+function qualificationSummary(recipes: Recipe[]) {
+  return `普通生成 ${recipes.filter((item) => item.available).length} 项 · 原生验收 ${recipes.filter((item) => item.dependencies_ready).length} 项`
+}
+
+function recipeStatus(recipe: Recipe, validation: boolean, declaredOnly?: boolean) {
+  if (recipe.preparation_state === 'preparing') return '准备中'
+  if (recipe.preparation_state === 'failed') return '准备失败'
+  if (declaredOnly) return '资格待预检'
+  if (validation) return recipe.dependencies_ready ? '可原生验收' : '验收依赖未就绪'
+  if (recipe.available) return '可普通生成'
+  return recipe.dependencies_ready ? '待原生验收' : '暂不可生成'
+}
 
 function GenerationForm({
   taskIndex,
@@ -645,14 +673,21 @@ function GenerationForm({
   const [readAgain, setReadAgain] = useState(0)
   const [busy, setBusy] = useState(false)
   const pending = useRef<AbortController | null>(null)
-  const tasks = useMemo(
-    () => [...new Set(recipes.filter((item) => item.benchmark_id === benchmark).map((item) => item.task_id))].sort(),
+  const benchmarkRecipes = useMemo(
+    () => recipes.filter((item) => item.benchmark_id === benchmark),
     [recipes, benchmark],
   )
-  const taskRecipes = useMemo(
-    () => recipes.filter((item) => item.benchmark_id === benchmark && item.task_id === task),
-    [recipes, benchmark, task],
-  )
+  const recipesByTask = useMemo(() => {
+    const groups = new Map<string, Recipe[]>()
+    for (const item of benchmarkRecipes) {
+      const group = groups.get(item.task_id)
+      if (group) group.push(item)
+      else groups.set(item.task_id, [item])
+    }
+    return groups
+  }, [benchmarkRecipes])
+  const tasks = useMemo(() => [...recipesByTask.keys()].sort(), [recipesByTask])
+  const taskRecipes = useMemo(() => recipesByTask.get(task) ?? [], [recipesByTask, task])
   const choices = useMemo(() => taskRecipes.filter((item) => item.method === method), [taskRecipes, method])
   const recipe = choices.find((item) => item.id === recipeId)
   const validation = purpose === 'NATIVE_VALIDATION'
@@ -775,23 +810,75 @@ function GenerationForm({
       setTarget((value) => Math.min(value, count))
     }
   }, [method, recipeId, sourceCount, setCandidates, setTarget])
+  const budgetFields = [
+    {
+      key: 'target',
+      label: '目标合格轨迹',
+      value: target,
+      set: setTarget,
+      min: 1,
+      max: Math.min(1000, candidateLimit),
+    },
+    {
+      key: 'candidates',
+      label: '最多尝试候选',
+      value: candidates,
+      set: setCandidates,
+      min: Number.isInteger(target) ? Math.max(1, target) : 1,
+      max: candidateLimit,
+    },
+    { key: 'seconds', label: '时间预算（秒）', value: seconds, set: setSeconds, min: 10, max: 86400 },
+    { key: 'steps', label: '每条轨迹最多控制步', value: steps, set: setSteps, min: 1, max: 200000, advanced: true },
+    { key: 'seed', label: '随机种子', value: seed, set: setSeed, min: 0, max: 2147483647, advanced: true },
+    {
+      key: 'capacity',
+      label: '数据容量预算（MiB）',
+      value: capacity,
+      set: setCapacity,
+      min: 1,
+      max: 8192,
+      advanced: true,
+      fractional: true,
+    },
+  ].map((field) => {
+    let error = ''
+    if (!Number.isFinite(field.value) || (!field.fractional && !Number.isInteger(field.value)))
+      error = '请输入有效' + (field.fractional ? '数值。' : '整数。')
+    else if (field.value < field.min) error = `${field.label}至少为 ${field.min}。`
+    else if (field.value > field.max) error = `${field.label}最多为 ${field.max}。`
+    return { ...field, error }
+  })
   const valid =
     recipe &&
     (eligible || declaredOnly) &&
-    [target, candidates, seconds, steps, seed].every(Number.isInteger) &&
-    target >= 1 &&
-    target <= 1000 &&
-    candidates >= target &&
-    candidates <= candidateLimit &&
-    seconds >= 10 &&
-    seconds <= 86400 &&
-    steps >= 1 &&
-    steps <= 200000 &&
-    capacity >= 1 &&
-    capacity <= 8192 &&
-    seed >= 0 &&
-    seed <= 2147483647 &&
+    budgetFields.every((field) => !field.error) &&
     (!requiresSource || sources.some((dataset) => dataset.id === source))
+  const budgetInput = (field: (typeof budgetFields)[number]) => {
+    const fieldId = 'generation-budget-' + field.key
+    const errorId = fieldId + '-error'
+    return (
+      <label key={field.key}>
+        <span id={fieldId + '-label'}>{field.label}</span>
+        <input
+          type="number"
+          min={field.min}
+          max={field.max}
+          step={field.fractional ? 'any' : 1}
+          value={Number.isFinite(field.value) ? field.value : ''}
+          disabled={busy}
+          aria-labelledby={fieldId + '-label'}
+          aria-invalid={!!field.error}
+          aria-describedby={field.error ? errorId : undefined}
+          onChange={(event) => field.set(event.target.value === '' ? NaN : Number(event.target.value))}
+        />
+        {field.error && (
+          <small id={errorId} className="generation-field-error">
+            {field.error}
+          </small>
+        )}
+      </label>
+    )
+  }
   const check = async () => {
     if (!valid || pending.current) return
     const controller = new AbortController()
@@ -1020,7 +1107,7 @@ function GenerationForm({
           )}
           {current === 1 && (
             <>
-              <div className="generation-form-grid">
+              <div className="generation-form-grid generation-task-picker">
                 <label>
                   任务目录
                   <select
@@ -1067,11 +1154,20 @@ function GenerationForm({
                     {tasks.map((id) => (
                       <option key={id} value={id}>
                         {id}
+                        {!declaredOnly && `（${qualificationSummary(recipesByTask.get(id)!)}）`}
                       </option>
                     ))}
                   </select>
                 </label>
               </div>
+              {benchmarkRecipes.length > 0 && (
+                <p className="generation-task-methods" role="status">
+                  {taskReady ? task : benchmark} ·{' '}
+                  {declaredOnly
+                    ? '资格待实时预检'
+                    : `${historical ? '上次检查' : '已确认'}：${qualificationSummary(taskReady ? taskRecipes : benchmarkRecipes)}`}
+                </p>
+              )}
               {taskReady && (
                 <p className="generation-task-methods">
                   已接入：
@@ -1082,6 +1178,22 @@ function GenerationForm({
                     .join(' / ')}
                 </p>
               )}
+              {taskReady &&
+                !declaredOnly &&
+                !taskRecipes.some((item) => item.available) &&
+                taskRecipes.some((item) => item.dependencies_ready) && (
+                  <button
+                    type="button"
+                    className="text-button generation-validation-entry"
+                    disabled={busy}
+                    onClick={() => {
+                      setPurpose('NATIVE_VALIDATION')
+                      setStep(2)
+                    }}
+                  >
+                    配置原生验收 <ArrowRight size={14} />
+                  </button>
+                )}
               {!tasks.length && !checking && !catalogError && (
                 <p className="generation-empty">该任务目录暂无自动生成配方。</p>
               )}
@@ -1155,16 +1267,8 @@ function GenerationForm({
                     {choices.map((item) => (
                       <option key={item.id} value={item.id}>
                         {shown(item.name)} / {item.backend_id}
-                        {item.prepared_version ? ` / ${item.prepared_version}` : ''}
-                        {item.preparation_state === 'preparing'
-                          ? '（准备中）'
-                          : item.preparation_state === 'failed'
-                            ? '（准备失败）'
-                            : item.preparation_state === 'ready' && !item.available
-                              ? '（已准备，待原生验收）'
-                              : !item.available
-                                ? '（待就绪）'
-                                : ''}
+                        {item.prepared_version ? ` / ${item.prepared_version}` : ''}（
+                        {recipeStatus(item, validation, declaredOnly)}）
                       </option>
                     ))}
                   </select>
@@ -1206,39 +1310,7 @@ function GenerationForm({
               {recipeNote}
               <h3>产量与预算</h3>
               <div className="generation-form-grid">
-                <label>
-                  目标合格轨迹
-                  <input
-                    type="number"
-                    min={1}
-                    max={1000}
-                    value={target}
-                    disabled={busy}
-                    onChange={(event) => setTarget(Number(event.target.value))}
-                  />
-                </label>
-                <label>
-                  最多尝试候选
-                  <input
-                    type="number"
-                    min={target}
-                    max={candidateLimit}
-                    value={candidates}
-                    disabled={busy}
-                    onChange={(event) => setCandidates(Number(event.target.value))}
-                  />
-                </label>
-                <label>
-                  时间预算（秒）
-                  <input
-                    type="number"
-                    min={10}
-                    max={86400}
-                    value={seconds}
-                    disabled={busy}
-                    onChange={(event) => setSeconds(Number(event.target.value))}
-                  />
-                </label>
+                {budgetFields.filter((field) => !field.advanced).map(budgetInput)}
                 <label>
                   数据划分
                   <select
@@ -1254,42 +1326,12 @@ function GenerationForm({
               </div>
               <details className="generation-advanced">
                 <summary>
-                  高级预算与随机种子，每条 {steps} 步 / {capacity} MiB / seed {seed}
+                  高级预算与随机种子，每条 {Number.isFinite(steps) ? steps : '—'} 步 /{' '}
+                  {Number.isFinite(capacity) ? capacity : '—'} MiB / seed {Number.isFinite(seed) ? seed : '—'}
+                  {budgetFields.some((field) => field.advanced && field.error) && '（请修正高级预算）'}
                 </summary>
                 <div className="generation-form-grid">
-                  <label>
-                    每条轨迹最多控制步
-                    <input
-                      type="number"
-                      min={1}
-                      max={200000}
-                      value={steps}
-                      disabled={busy}
-                      onChange={(event) => setSteps(Number(event.target.value))}
-                    />
-                  </label>
-                  <label>
-                    随机种子
-                    <input
-                      type="number"
-                      min={0}
-                      max={2147483647}
-                      value={seed}
-                      disabled={busy}
-                      onChange={(event) => setSeed(Number(event.target.value))}
-                    />
-                  </label>
-                  <label>
-                    数据容量预算（MiB）
-                    <input
-                      type="number"
-                      min={1}
-                      max={8192}
-                      value={capacity}
-                      disabled={busy}
-                      onChange={(event) => setCapacity(Number(event.target.value))}
-                    />
-                  </label>
+                  {budgetFields.filter((field) => field.advanced).map(budgetInput)}
                 </div>
               </details>
             </>

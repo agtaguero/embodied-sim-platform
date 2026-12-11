@@ -130,8 +130,18 @@ export default function App() {
       rememberedRoutes.current.delete('data/create')
     else rememberedRoutes.current.set(`${section}/${view}`, Object.fromEntries(route.params))
     setMobileNav(false)
-    window.scrollTo({ top: 0 })
   }, [route, section, view])
+  // Filters and comparisons below the recipe wizard update the URL in place.
+  const scrollDestination =
+    section === 'data' &&
+    view === 'create' &&
+    !contextValue &&
+    ['', 'recipe', 'choose'].includes(route.params.get('method') || '')
+      ? 'recipe-index'
+      : route
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [scrollDestination])
   const {
     data: overview,
     setData: setOverview,
