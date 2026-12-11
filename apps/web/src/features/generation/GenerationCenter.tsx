@@ -191,7 +191,7 @@ export default function GenerationCenter({
       ? { model: 'retired', batch: 'batches', validation: 'validation', teleop: 'teleop' }[
           route.params.get('method') || ''
         ] || 'recipes'
-      : route.params.has('batch_id')
+      : route.params.get('batch_id')
         ? 'batches'
         : route.params.has('plan_id')
           ? 'retired'

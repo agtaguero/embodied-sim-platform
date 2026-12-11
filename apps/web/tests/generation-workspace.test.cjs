@@ -44,10 +44,25 @@ test('switching history kinds cancels old reads and terminal histories stop poll
  assert.equal(h.requests.length,3);h.update({refreshToken:1});assert.equal(h.requests.length,4);h.unmount()
 })
 
+test('batch history links use the unified list and reserve the workbench for creation and details',()=>{
+ const h=harness('GenerationCenter.tsx',{view:'generations',routeHash:'#/data/batches?q=demo',refreshToken:0,showNotice(){}})
+ const panel=()=>nodes(h.tree).find(n=>['GenerationBatchWorkbench','GenerationTasksPanel'].includes(n?.type?.name))?.type.name
+ assert.equal(panel(),'GenerationTasksPanel')
+ assert.match(h.hash,/kind=batch/)
+ h.route('#/data/tasks?kind=batch&batch_id=')
+ assert.equal(panel(),'GenerationTasksPanel')
+ h.route('#/data/tasks?kind=batch&batch_id=b')
+ assert.equal(panel(),'GenerationBatchWorkbench')
+ h.route('#/data/batches?action=new')
+ assert.equal(panel(),'GenerationBatchWorkbench')
+ h.unmount()
+})
+
 test('batch creation separates plan selection from budget confirmation, preserving chosen identities',async()=>{
  const h=harness('GenerationBatchWorkbench.tsx',{routeHash:'#/data/create?method=batch',refreshToken:0,showNotice(){},onOpenDataset(){}})
  find(h,'/generation-batches/options?page=1&page_size=8')[0].resolve({...page([member()]),page_size:8});await h.flush()
  assert.equal(control(h,'批次名称'),undefined);assert.equal(h.requests.some(r=>r.url==='/generation-batches?page=1&page_size=10'),false)
+ assert.equal(control(h,'批次子计划类型'),undefined)
  control(h,'选择子计划 child').props.onChange({target:{checked:true}});await h.flush();button(h,'下一步：核对 1 项计划与预算').props.onClick();await h.flush()
  assert.ok(control(h,'批次名称'));assert.equal(control(h,'选择子计划 child'),undefined)
  h.update({refreshToken:1});find(h,'/generation-batches/options?page=1&page_size=8')[1].resolve({...page([]),page_size:8});await h.flush();assert.match(text(h.tree),/已选 1 \/ 32 项/);assert.equal(posts(h).length,0);h.unmount()

@@ -69,7 +69,6 @@ type Batch = {
   plan_sha256: string
   status: string
   archived: boolean
-  created_at: string
   epoch: number
   reason?: string
   elapsed_seconds: number
@@ -96,7 +95,6 @@ type Batch = {
 }
 type Action = 'start' | 'cancel' | 'resume' | 'archive'
 const prefix = '/generation-batches'
-const statuses = ['READY', 'RUNNING', 'CANCELLING', 'CANCELLED', 'COMPLETE', 'PARTIAL', 'BLOCKED', 'BUDGET_EXHAUSTED']
 const labels: Record<string, string> = {
   READY: '已冻结，待启动',
   RUNNING: '执行中',
@@ -152,8 +150,6 @@ const failure = (error: unknown) => (error instanceof Error ? error.message : '�
 const mib = (bytes: number) => `${(bytes / 1024 ** 2).toFixed(2)} MiB`
 const unitLabel = (unit: string) => units[unit] || unit
 const statusLabel = (status: string) => labels[status] || status
-const date = (value: string) => new Date(value).toLocaleString('zh-CN')
-
 function ErrorNotice({ label, error, retry }: { label: string; error: string; retry: () => void }) {
   return (
     <p role="alert" className="generation-error">
@@ -293,7 +289,6 @@ export default function GenerationBatchWorkbench({
     [optionsLoading, setOptionsLoading] = useState(true),
     [optionsError, setOptionsError] = useState('')
   const [optionPage, setOptionPage] = useState(1),
-    [optionKind, setOptionKind] = useState(''),
     [optionQuery, setOptionQuery] = useState(''),
     [optionSearch, setOptionSearch] = useState(''),
     [optionRevision, setOptionRevision] = useState(0)
@@ -308,15 +303,6 @@ export default function GenerationBatchWorkbench({
   const [preview, setPreview] = useState<{ body: string; value: Preview } | null>(null),
     [draftError, setDraftError] = useState(''),
     [draftBusy, setDraftBusy] = useState('')
-  const [history, setHistory] = useState<Page<Batch> | null>(null),
-    [historyLoading, setHistoryLoading] = useState(true),
-    [historyError, setHistoryError] = useState('')
-  const [historyPage, setHistoryPage] = useState(1),
-    [historyQuery, setHistoryQuery] = useState(''),
-    [historySearch, setHistorySearch] = useState(''),
-    [historyStatus, setHistoryStatus] = useState(''),
-    [historyArchived, setHistoryArchived] = useState(''),
-    [historyRevision, setHistoryRevision] = useState(0)
   const [selectedId, setSelectedId] = useState(''),
     [detail, setDetail] = useState<Batch | null>(null),
     [detailLoading, setDetailLoading] = useState(false),
@@ -382,10 +368,6 @@ export default function GenerationBatchWorkbench({
       draftAbort.current?.abort()
     }
   }, [])
-  const refreshLists = () => {
-    setOptionRevision((value) => value + 1)
-    setHistoryRevision((value) => value + 1)
-  }
   const selectBatch = (id: string, known?: Batch, updateRoute = true) => {
     sequences.current.selection++
     detailAbort.current?.abort()
@@ -414,7 +396,6 @@ export default function GenerationBatchWorkbench({
     if (!creating) return
     const controller = new AbortController(),
       params = new URLSearchParams({ page: String(optionPage), page_size: '8' })
-    if (optionKind) params.set('kind', optionKind)
     if (optionSearch) params.set('q', optionSearch)
     setOptionsLoading(true)
     setOptionsError('')
@@ -432,46 +413,13 @@ export default function GenerationBatchWorkbench({
         if (!controller.signal.aborted) setOptionsLoading(false)
       })
     return () => controller.abort()
-  }, [optionPage, optionKind, optionSearch, optionRevision, creating, refreshToken])
-  useEffect(() => {
-    if (creating || routeBatchId) return
-    const controller = new AbortController(),
-      params = new URLSearchParams({ page: String(historyPage), page_size: '10' })
-    if (historySearch) params.set('q', historySearch)
-    if (historyStatus) params.set('status', historyStatus)
-    if (historyArchived) params.set('archived', historyArchived)
-    setHistoryLoading(true)
-    setHistoryError('')
-    setHistory(null)
-    void api<Page<Batch>>(`${prefix}?${params}`, { signal: controller.signal })
-      .then((value) => {
-        if (controller.signal.aborted) return
-        setHistory(value)
-        if (value.page !== historyPage) setHistoryPage(value.page)
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) setHistoryError(failure(error))
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setHistoryLoading(false)
-      })
-    return () => controller.abort()
-  }, [
-    historyPage,
-    historySearch,
-    historyStatus,
-    historyArchived,
-    historyRevision,
-    creating,
-    routeBatchId,
-    refreshToken,
-  ])
+  }, [optionPage, optionSearch, optionRevision, creating, refreshToken])
   useEffect(() => {
     if (!selectedId || actionBusy) return
     const controller = new AbortController(),
       sequence = sequences.current.selection
     detailAbort.current = controller
-    let timer: ReturnType<typeof setTimeout> | undefined, observedStatus: string | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
     const poll = async () => {
       try {
         const value = await api<Batch>(`${prefix}/${encodeURIComponent(selectedId)}`, { signal: controller.signal })
@@ -479,8 +427,6 @@ export default function GenerationBatchWorkbench({
         setDetail(value)
         setDetailError('')
         setDetailLoading(false)
-        if (observedStatus && observedStatus !== value.status) setHistoryRevision((revision) => revision + 1)
-        observedStatus = value.status
         // The server owns settlement. Poll while cancellation or any child cleanup remains.
         if (['RUNNING', 'CANCELLING'].includes(value.status) || value.members.some((member) => !member.settled))
           timer = setTimeout(() => void poll(), 2000)
@@ -551,7 +497,7 @@ export default function GenerationBatchWorkbench({
           signal: controller.signal,
         })
         if (!mounted.current || sequence !== sequences.current.draft) return
-        refreshLists()
+        setOptionRevision((value) => value + 1)
         showNotice(`批次 ${shown(value.name)} 已冻结，尚未启动`)
         if (selectedSequence === sequences.current.selection) selectBatch(value.id, value)
       }
@@ -575,7 +521,7 @@ export default function GenerationBatchWorkbench({
         headers: { 'Idempotency-Key': stableKey(`${batch.id}:${batch.epoch}:${action}`) },
       })
       if (!mounted.current || operationSequence !== sequences.current.action) return
-      refreshLists()
+      setOptionRevision((value) => value + 1)
       showNotice(action === 'cancel' ? '已请求取消批次；请等待子任务收尾' : `${actionLabels[action]}请求已处理`)
       if (sequence === sequences.current.selection) {
         setDetail(value)
@@ -679,20 +625,6 @@ export default function GenerationBatchWorkbench({
                       onChange={(event) => setOptionQuery(event.target.value)}
                       placeholder="计划名称、ID 或任务"
                     />
-                  </label>
-                  <label>
-                    计划类型
-                    <select
-                      aria-label="批次子计划类型"
-                      value={optionKind}
-                      onChange={(event) => {
-                        setOptionKind(event.target.value)
-                        setOptionPage(1)
-                      }}
-                    >
-                      <option value="">全部类型</option>
-                      <option value="generation">专家／扩增／回放</option>
-                    </select>
                   </label>
                   <button type="submit" className="button secondary">
                     查询子计划
@@ -952,108 +884,6 @@ export default function GenerationBatchWorkbench({
               </section>
             )}
           </>
-        )}
-        {!creating && !selectedId && (
-          <section aria-label="生成批次历史">
-            <div className="gb-heading">
-              <h3>3. 已保存批次</h3>
-              <button
-                type="button"
-                className="text-button"
-                disabled={historyLoading}
-                onClick={() => setHistoryRevision((value) => value + 1)}
-              >
-                刷新批次历史
-              </button>
-            </div>
-            <form
-              className="gb-filters"
-              onSubmit={(event) => {
-                event.preventDefault()
-                setHistorySearch(historyQuery.trim())
-                setHistoryPage(1)
-              }}
-            >
-              <label>
-                搜索批次
-                <input
-                  aria-label="搜索生成批次"
-                  value={historyQuery}
-                  maxLength={200}
-                  onChange={(event) => setHistoryQuery(event.target.value)}
-                  placeholder="批次名称或 ID"
-                />
-              </label>
-              <label>
-                批次状态
-                <select
-                  aria-label="生成批次状态"
-                  value={historyStatus}
-                  onChange={(event) => {
-                    setHistoryStatus(event.target.value)
-                    setHistoryPage(1)
-                  }}
-                >
-                  <option value="">全部状态</option>
-                  {statuses.map((status) => (
-                    <option key={status} value={status}>
-                      {statusLabel(status)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                归档范围
-                <select
-                  aria-label="生成批次归档范围"
-                  value={historyArchived}
-                  onChange={(event) => {
-                    setHistoryArchived(event.target.value)
-                    setHistoryPage(1)
-                  }}
-                >
-                  <option value="">全部批次</option>
-                  <option value="false">未归档</option>
-                  <option value="true">已归档</option>
-                </select>
-              </label>
-              <button type="submit" className="button secondary">
-                查询批次
-              </button>
-            </form>
-            {historyLoading && <p role="status">正在读取批次历史…</p>}
-            {historyError && (
-              <ErrorNotice
-                label="批次历史读取"
-                error={historyError}
-                retry={() => setHistoryRevision((value) => value + 1)}
-              />
-            )}
-            {history && (
-              <>
-                <div className="gb-history">
-                  {history.items.map((item) => (
-                    <button
-                      type="button"
-                      key={item.id}
-                      className={`gb-history-item ${selectedId === item.id ? 'is-selected' : ''}`}
-                      aria-pressed={selectedId === item.id}
-                      onClick={() => selectBatch(item.id)}
-                    >
-                      <strong>{shown(item.name)}</strong>
-                      <span>
-                        {statusLabel(item.status)} / {item.archived ? '已归档' : '未归档'}
-                      </span>
-                      <code>{item.id}</code>
-                      <small>{date(item.created_at)}</small>
-                    </button>
-                  ))}
-                </div>
-                {!history.items.length && <p className="generation-empty">没有匹配的批次；已选详情仍保留。</p>}
-                <Pagination data={history} label="批次" busy={historyLoading} onPage={setHistoryPage} />
-              </>
-            )}
-          </section>
         )}
         {selectedId && !creating && (
           <section className="gb-detail" aria-label="生成批次详情">
