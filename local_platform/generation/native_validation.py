@@ -74,9 +74,17 @@ def evidence_context(data_root):
     return result
 
 
-def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, records=None, domain_files=None, published=False, release_target=None):
+def read_evidence(data_root, recipe_id, identity_sha256=None, **options):
     """None means absent; an invalid local record must not revive a legacy gate."""
+    return inspect_evidence(data_root, recipe_id, identity_sha256, **options)[0]
+
+
+def inspect_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, records=None,
+                     domain_files=None, published=False, release_target=None, export_code_sha256=None):
+    """Return only admissible evidence and a public explanation for rejected local records."""
     root = Path(data_root) / 'generation'
+    invalid = '原生验收记录、数据集或导出包缺失或校验失败，请核对验收文件。'
+    changed_export = '历史验收使用的 LeRobot 导出代码已变化，请重新进行原生验收并完成官方导出读回。'
 
     def retained(path):
         if records is not None and records.exists(path):
@@ -102,23 +110,30 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, re
         try:
             first = retained(path)
         except FileNotFoundError:
-            return None
+            return None, ''
         index = first if job_id is None else {'job_id':job_id}
         record = retained(safe_path(root / 'native-validation-records', index['job_id'] + '.json')) if job_id is None else first
         if not isinstance(record, dict):
-            return {}
+            return {}, invalid
         if (record.get('schema_version') != 'native-generation-validation.v1'
                 or record.get('sha256') != digest({k:v for k,v in record.items() if k != 'sha256'})
                 or (job_id is None and record['sha256'] != index.get('record_sha256'))
                 or record['job_id'] != index['job_id'] or record['recipe_id'] != recipe_id
                 or not evidence_meets_minimum(record)):
-            return {}
+            return {}, invalid
+        recorded_export = record['export']['verification']['export_code_sha256']
         if identity_sha256 is not None and record['identity_sha256'] != identity_sha256:
-            return {}  # No need to read old payloads for an obsolete execution identity.
-        verify_code_identity(record['export']['verification']['export_code_sha256'])
+            # Explain obsolete evidence without reading old datasets or exports.
+            if export_code_sha256 is not None and recorded_export != export_code_sha256:
+                return {}, changed_export
+            return {}, '历史验收与当前配方、代码或运行环境不匹配，请重新进行原生验收并完成官方导出读回。'
+        try:
+            verify_code_identity(recorded_export)
+        except ValueError:
+            return {}, changed_export
         dataset = safe_path(Path(data_root) / 'datasets', record['dataset_id'])
         if domain_files is not None and not domain_files.hydrate(dataset / 'manifest.json'):
-            return {}
+            return {}, invalid
         manifest = read_manifest(dataset)
         export = record['export']
         metadata = retained(safe_path(root / 'exports', export['id'] + '.json'))
@@ -128,20 +143,20 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, re
                 or manifest.get('plan_sha256') != record['plan_sha256']
                 or digest(metadata) != export['metadata_sha256']
                 or metadata.get('verification') != export['verification']):
-            return {}
+            return {}, invalid
         if published:
             if not domain_files.confirms(archive, export['sha256']):
-                return {}
+                return {}, invalid
         else:
             if domain_files is not None and not domain_files.hydrate(archive):
-                return {}
+                return {}, invalid
             if not archive.is_file() or file_digest(archive) != export['sha256']:
-                return {}
-        return record
+                return {}, invalid
+        return record, ''
     except VersionReadUnavailable:
         raise
     except (OSError, ValueError, KeyError, TypeError):
-        return {}
+        return {}, invalid
 
 
 def service_evidence(service, recipe_id, identity, *, job_id=None, release_target=None):

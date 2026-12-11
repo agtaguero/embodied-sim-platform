@@ -155,9 +155,18 @@ def test_retained_native_evidence_cannot_admit_after_export_code_changes(validat
     assert record['export']['verification']['export_code_sha256'] == identity
     assert read_evidence(service.manager.directory, plan['recipe']['id']) == record
     assert service.catalog()['items'][0]['available']
+    with monkeypatch.context() as changed:
+        changed.setattr(catalog, 'code_identity', lambda provider: 'different-provider')
+        row = service.catalog()['items'][0]
+        assert row['dependencies_ready'] and not row['available']
+        assert '历史验收' in row['reason'] and '不匹配' in row['reason']
+        assert not row.get('validation_evidence')
+        changed.setattr(catalog, 'export_code_identity', lambda root: '2' * 64)
+        assert 'LeRobot 导出代码已变化' in service.catalog()['items'][0]['reason']
     monkeypatch.setattr(export_identity, 'code_identity', lambda: '1' * 64)
     assert read_evidence(service.manager.directory, plan['recipe']['id']) == {}
-    assert not service.catalog()['items'][0]['available']
+    row = service.catalog()['items'][0]
+    assert not row['available'] and 'LeRobot 导出代码已变化' in row['reason']
     assert service.job(job['id'])['status'] == job['status']
 
 

@@ -318,9 +318,11 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None, 
         source_reason = reads.apply(declaration, recipe, execution, runtime[runtime_key])
         fingerprint = recipe_identity(recipe, execution)
         validation = evidence.get(recipe["id"], {})
+        validation_reason = ""
         if data_root is not None:
-            from .native_validation import read_evidence
-            local = read_evidence(data_root, recipe["id"], fingerprint)
+            from .native_validation import inspect_evidence
+            local, validation_reason = inspect_evidence(data_root, recipe["id"], fingerprint,
+                                                        export_code_sha256=export_identity)
             if local is not None:
                 validation = local
         validated = (validation.get("identity_sha256") == fingerprint
@@ -341,7 +343,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None, 
             reason = "生成运行环境尚未就绪"
         dependency_reason = reason
         if not reason and not validated:
-            reason = "该任务／方法／后端尚未完成当前版本的完整轨迹生成验收"
+            reason = validation_reason or "该任务／方法／后端尚未完成当前版本的完整轨迹生成验收"
         items.append({**recipe, "execution": execution, "identity_sha256": fingerprint,
                       **({"source_episode_count": len(execution.get("official_source", {}).get("episodes", []))}
                          if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset" else {}),

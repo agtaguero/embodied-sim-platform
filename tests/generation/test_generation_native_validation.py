@@ -89,7 +89,8 @@ def test_native_job_official_readback_admits_current_catalog_and_preserves_outco
     archive, _ = service.training_export(record['export']['id'])
     raw = archive.read_bytes(); archive.write_bytes(raw[:-1] + bytes([raw[-1] ^ 1]))
     assert read_evidence(service.manager.directory, current['id'], current['identity_sha256']) == {}
-    assert not service.catalog()['items'][0]['available']
+    row = service.catalog()['items'][0]
+    assert not row['available'] and '验收文件' in row['reason']
     assert plan(client)['status'] == 'BLOCKED'
     if not partial:
         archive.write_bytes(raw)
