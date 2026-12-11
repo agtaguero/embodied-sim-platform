@@ -82,7 +82,7 @@ def test_readonly_old_dataset_binding_verifies_bytes_idempotently(services):
     assert read_manifest(directory) == manifest
 
 
-@pytest.mark.parametrize("change", ["missing", "tamper", "manifest", "symlink"])
+@pytest.mark.parametrize("change", ["missing", "tamper", "manifest", "manifest_array", "symlink"])
 def test_query_retains_history_and_explicit_check_detects_damage(services, change):
     generation, assets, bridge = services
     manifest, original = linked(services)
@@ -99,7 +99,7 @@ def test_query_retains_history_and_explicit_check_detects_damage(services, chang
     elif change == "tamper":
         target.write_bytes(b"changed")
     else:
-        (directory / "manifest.json").write_text("{}")
+        (directory / "manifest.json").write_text("[]" if change == "manifest_array" else "{}")
     current = assets.version(original["id"])
     assert current["verification_scope"] == "LAST_RECORDED_CHECK"
     assert current["current_availability"] == "UNKNOWN"
@@ -107,6 +107,8 @@ def test_query_retains_history_and_explicit_check_detects_damage(services, chang
     assert current["last_integrity_check"] == original["last_integrity_check"]
     assert current["last_integrity_check"]["integrity"] == "PASSED"
     assert current["descriptor"] == original["descriptor"]
+    if change in {"manifest", "manifest_array"}:
+        assert current["resolved_scope"]["status"] == "unresolved"
     report = bridge.check(original["id"])
     assert report["integrity"] == "FAILED"
     assert assets.version(original["id"])["last_integrity_check"]["integrity"] == "FAILED"

@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from local_platform.data_assets.models import PublishedDataset
 from local_platform.data_assets.registry import canonical
 from local_platform.data_assets.service import identifier, now
-from local_platform.data_assets.dataset import read_manifest
+from local_platform.data_assets.manifest import read_manifest
 from local_platform.native.content import safe_path
 
 
@@ -388,8 +388,7 @@ class PublishedDatasetAssets:
     def bind_existing(self, request):
         spec = PublishedDataset.model_validate(request).model_dump()
         with self.lock:
-            # Read directly: GenerationService.dataset may itself retry a pending link.
-            actual = read_manifest(self.generation.dataset_directory(spec["dataset_id"]))
+            actual = self.generation.dataset(spec["dataset_id"])
             if actual["sha256"] != spec["manifest_sha256"]:
                 raise HTTPException(409, "数据集清单摘要已变化，请重新读取后关联")
             result = self.ensure_published(actual, name=spec["name"])

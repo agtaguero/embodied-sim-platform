@@ -21,6 +21,13 @@ TAR 归档完整不代表已支持内部 Parquet 轨迹读回。
 `POST /api/data-assets/from-dataset` 提交 dataset_id 与 manifest_sha256。
 服务端读实际文件，重复关联返回已有资产。发布成功但资产关联失败时保留原数据，修复关联。
 `check-managed` 追加完整性检查，`managed-files/{path}` 读取经校验的托管文件。
+集群升级时应同步更新检查器所在的工作镜像。登记验收时若检查器代码或执行配置已变化，
+服务会重新检查数据集，保留历史回执。
+
+清单不是 JSON 对象或未通过摘要校验时，数据浏览、数据集列表和生成来源会跳过损坏的条目。
+已关联的资产仍可查看，不能据此认定文件可用。读取损坏的数据集详情或尝试关联时返回 HTTP 409。
+删除和保留策略需要核对所有数据集的引用，清单不完整时也返回 HTTP 409。
+请从可信备份恢复原清单、核对文件，再刷新列表并重新预览删除范围。
 
 数据集 ZIP 可通过 `POST /api/datasets/import` 上传，Content-Type 为 application/zip。
 上传时可传 `Idempotency-Key`。同步工作站对同一键和相同 ZIP 返回首次发布的数据集 ID，

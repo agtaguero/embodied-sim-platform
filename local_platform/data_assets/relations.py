@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, RETIRED_BENCHMARKS
 from local_platform.data_assets.registry import digest
-from local_platform.data_assets.dataset import read_manifest
+from local_platform.data_assets.manifest import read_manifest
 
 
 KNOWN_BENCHMARKS = set(ACTIVE_BENCHMARKS) | set(RETIRED_BENCHMARKS) | {"custom", "portable", "robodojo"}

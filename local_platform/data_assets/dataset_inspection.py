@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 import zipfile
 
-from .dataset import atomic_json, file_digest, read_episode, read_manifest, read_json, safe_path, source_fingerprint
+from .dataset import atomic_json, file_digest, read_episode, read_json, safe_path, source_fingerprint
+from .manifest import read_manifest
 
 
 def code_identity():

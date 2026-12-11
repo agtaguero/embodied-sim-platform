@@ -555,14 +555,14 @@ def test_validation_purpose_is_validated_and_part_of_idempotency(setup):
     assert client.post('/api/generation-plans', json={**args,'purpose':'NATIVE_VALIDATION'}, headers=headers).status_code == 409
 
 
-@pytest.mark.parametrize('damage', ['missing_npz', 'corrupt_npz', 'corrupt_manifest'])
+@pytest.mark.parametrize('damage', ['missing_npz', 'corrupt_npz', 'corrupt_manifest', 'null_manifest'])
 def test_start_isolates_damaged_publication_and_recovers_other_jobs(setup, damage):
     service, client, _ = setup
     jobs = [wait(service, submit(client, plan(client, seed=seed)).json()['id']) for seed in (7, 8)]
     service.close()
     broken = service.dataset_directory(jobs[0]['dataset_id'])
-    if damage == 'corrupt_manifest':
-        (broken / 'manifest.json').write_text('{broken')
+    if damage in {'corrupt_manifest', 'null_manifest'}:
+        (broken / 'manifest.json').write_text('null' if damage == 'null_manifest' else '{broken')
     else:
         path = next(broken.rglob('*.npz'))
         path.unlink() if damage == 'missing_npz' else path.write_bytes(b'corrupt evidence')

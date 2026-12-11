@@ -19,7 +19,8 @@ from local_platform.persistence.domain import local_statement
 from .models import CompositionPreview, CompositionPublish
 from .registry import canonical
 from .service import identifier, now
-from local_platform.data_assets.dataset import atomic_json, read_json, read_manifest
+from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.data_assets.manifest import read_manifest
 from local_platform.native.content import digest, safe_path
 from local_platform.execution_capacity.configuration import dispatch_workers
 from local_platform.worker_resources import DispatchPool, remote_dispatch_limit, cpu_lease, reap_process

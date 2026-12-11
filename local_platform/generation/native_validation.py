@@ -13,7 +13,8 @@ from fastapi import HTTPException
 
 from .acceptance import NATIVE_POLICY, evidence_meets_minimum, native_result_verified
 from .export_identity import verify_code_identity
-from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json, read_manifest
+from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json
+from local_platform.data_assets.manifest import read_manifest
 from local_platform.execution_errors import VersionReadUnavailable
 from local_platform.native.content import digest, file_digest, safe_path
 from local_platform.persistence.controller_lease import ControllerTermLost
@@ -140,11 +141,7 @@ def inspect_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None,
         dataset = safe_path(Path(data_root) / 'datasets', record['dataset_id'])
         if domain_files is not None and not domain_files.hydrate(dataset / 'manifest.json'):
             return {}, invalid
-        try:
-            manifest = read_manifest(dataset)
-        except AttributeError:
-            # A JSON scalar or array is not a dataset manifest.
-            return {}, invalid
+        manifest = read_manifest(dataset)
         export = record['export']
         metadata = retained(safe_path(root / 'exports', export['id'] + '.json'))
         archive = safe_path(root / 'exports', export['id'] + '.zip')

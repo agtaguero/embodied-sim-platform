@@ -25,7 +25,8 @@ from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.provider_registry import registration as provider_registration
 from local_platform.generation.provider_registry import resource_mode as provider_resource_mode
 from .records import GenerationRecords
-from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, export_dataset, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, source_fingerprint, write_episode
+from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, export_dataset, iter_episodes, publish_dataset, read_episode, read_json, source_fingerprint, write_episode
+from local_platform.data_assets.manifest import read_manifest
 from local_platform.data_assets.relations import DatasetProvenance
 from local_platform.native.content import canonical, digest, file_digest, safe_path
 from local_platform.generation.contracts import GenerationRequest
@@ -1333,7 +1334,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         return directory
 
     def dataset(self, dataset_id):
-        return read_manifest(self.dataset_directory(dataset_id, manifest_only=True))
+        directory = self.dataset_directory(dataset_id, manifest_only=True)
+        try:
+            return read_manifest(directory)
+        except ValueError as exc:
+            raise HTTPException(409, "数据集清单损坏或校验失败，请核对数据集文件") from exc
 
     def dataset_view(self, dataset_id):
         manifest = self.dataset(dataset_id)
@@ -1345,12 +1350,20 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             return self.domain_files.manifests("datasets", "manifest.json")
         return (p for p in self.datasets.glob("*/manifest.json") if not p.parent.name.startswith("."))
 
-    def list_datasets(self):
-        values = [read_manifest(path.parent) for path in self._dataset_manifests()]
+    def list_datasets(self, *, skip_invalid=False):
+        values = []
+        for path in self._dataset_manifests():
+            try:
+                values.append(read_manifest(path.parent))
+            except ValueError as exc:
+                # Deletion and retention must see every possible reference.
+                if not skip_invalid:
+                    raise HTTPException(409, "存在无效数据集清单，无法核对全部引用") from exc
         return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True)}
 
     def list_dataset_views(self):
-        return {"items": [{**value, **self._dataset_binding(value)} for value in self.list_datasets()["items"]]}
+        return {"items": [{**value, **self._dataset_binding(value)}
+                          for value in self.list_datasets(skip_invalid=True)["items"]]}
 
     def source_datasets(self, task_id, page, page_size):
         def option(path):
@@ -1365,8 +1378,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 continue
             try:
                 row = self._source_options.get((path, file_stamp(path)), lambda: option(path))
-            except FileNotFoundError:
-                continue  # Concurrent removal.
+            except (FileNotFoundError, ValueError):
+                continue  # A missing or damaged manifest cannot supply a source.
             if row and row['task_id'] == task_id:
                 rows.append(row)
         rows.sort(key=lambda row: (row['created_at'], row['id']), reverse=True)
