@@ -184,7 +184,7 @@ def test_long_finish_does_not_block_another_capture_heartbeat(tmp_path):
     assert service.sessions[identifiers[0]]['summary']['status'] == 'rejected'
 
 
-@pytest.mark.parametrize('decision', ['cancel_before_promotion', 'cancel_after_promotion', 'lost_fence'])
+@pytest.mark.parametrize('decision', ['cancel_before_promotion', 'cancel_after_promotion', 'lost_fence', 'invalid_manifest'])
 def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkeypatch, decision):
     """Succeeded Pod fences do not replace the controller session's cancel fence."""
     blocked, resume, cancel_started = threading.Event(), threading.Event(), threading.Event()
@@ -268,6 +268,10 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         'view': {}, 'summary': {'id': identifier, 'status': 'running', 'request': {'max_wall_seconds': 60},
             'token_sha256': hashlib.sha256(token.encode()).hexdigest()}}
     finished, cancelled, errors = [], [], []
+    destination = generation.datasets / manifest['id']
+    if decision == 'invalid_manifest':
+        destination.mkdir(parents=True)
+        (destination / 'manifest.json').write_text('[]')
     def finish():
         try:
             finished.append(service.command(identifier, token, 'finish'))
@@ -302,7 +306,11 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         assert errors and not finished and record['summary']['status'] == status
         assert 'quality' not in service.get(identifier, token)
         assert 'quality' not in json.loads((directory / 'session.json').read_text())
-        assert not (generation.datasets / manifest['id']).exists()
+        if decision == 'invalid_manifest':
+            assert 'JSON object' in str(errors[0])
+            assert (destination / 'manifest.json').read_text() == '[]'
+        else:
+            assert not destination.exists()
         assert not (root / 'source-families.json').exists()
         assert not (root / 'source-family-aliases.json').exists()
         assert not linked and not reservations and outcomes == [status]

@@ -1,4 +1,5 @@
 """A worker-sealed episode is promoted once under its capture and Pod fences."""
+from contextlib import nullcontext
 import shutil
 import threading
 from types import SimpleNamespace
@@ -68,6 +69,24 @@ def test_fenced_publication_recovers_after_promotion_before_terminal_session_wri
     recovered = recovered_demonstration(service.generation, summary)
     assert recovered['dataset_id'] == manifest['id'] and recovered['status'] == 'saved'
     assert recovered['quality'] == record['summary']['quality']
+
+
+def test_restart_marks_only_the_capture_with_an_unreadable_promotion_failed(sealed):
+    from local_platform.data_assets.dataset import atomic_json, read_json
+
+    service, record, _, manifest = sealed
+    pending = dict(record['summary'], status='running')
+    service._publish(record, EPISODE_PATH)
+    path = record['directory'] / 'session.json'
+    atomic_json(path, pending)
+    atomic_json(service.generation.datasets / manifest['id'] / 'manifest.json', None)
+    service.manager.compute_lock = Mock(spec=['assert_owner'])
+    service.composed_tasks.repo.transaction.return_value = nullcontext()
+    service._recover()
+    failed = read_json(path)
+    assert failed['status'] == 'failed' and failed['reason'] == 'publication_recovery_failed'
+    assert 'dataset_id' not in failed and 'quality' not in failed
+    assert service._recovered
 
 
 @pytest.mark.parametrize('fault', ['cancelled', 'stale_profile', 'worker_receipt', 'damaged_bytes', 'lost_fence'])

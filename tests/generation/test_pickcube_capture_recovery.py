@@ -130,7 +130,7 @@ def test_asset_registration_failure_keeps_a_pending_retry(session, monkeypatch):
 
 
 @pytest.mark.parametrize('fault', ['seed', 'session_id', 'recipe_identity', 'capture_code', 'worker_success',
-                                   'recording_sha', 'blob', 'reindexed_blob'])
+                                   'recording_sha', 'manifest_array', 'blob', 'reindexed_blob'])
 def test_mutated_promotion_is_never_registered(session, monkeypatch, fault):
     crash_after_rename(session, monkeypatch)
     if fault in ('seed', 'session_id', 'recipe_identity', 'capture_code'):
@@ -152,6 +152,8 @@ def test_mutated_promotion_is_never_registered(session, monkeypatch, fault):
         else:
             receipt['worker']['recording_sha256'] = 'different'
         atomic_json(session.journal, receipt)
+    elif fault == 'manifest_array':
+        atomic_json(session.dataset / 'manifest.json', [])
     else:
         blob = session.dataset / 'episodes/capture-episode.npz'
         with blob.open('rb+') as stream:

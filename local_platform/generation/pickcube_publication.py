@@ -3,7 +3,8 @@ import logging
 
 import numpy as np
 
-from local_platform.data_assets.dataset import atomic_json, read_json, read_manifest
+from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.data_assets.manifest import read_manifest
 from local_platform.native.content import digest, file_digest, safe_path
 from local_platform.native.serde import now
 

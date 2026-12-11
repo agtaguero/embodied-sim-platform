@@ -1,10 +1,12 @@
 """Promote the worker-verified recording under its capture lease."""
 from contextlib import nullcontext
+import logging
 from pathlib import Path
 import shutil
 import tempfile
 
-from local_platform.data_assets.dataset import read_json, read_manifest
+from local_platform.data_assets.dataset import read_json
+from local_platform.data_assets.manifest import read_manifest
 from local_platform.native.content import digest, file_digest, safe_path
 from local_platform.native.serde import now
 from local_platform.native.worker_identity import worker_code_identity
@@ -100,7 +102,11 @@ def recovered_demonstration(generation, summary):
     destination = generation.datasets / ('dataset-' + summary['id'])
     if not destination.is_dir():
         return None
-    manifest, quality = checked_publication(destination, summary)
+    try:
+        manifest, quality = checked_publication(destination, summary)
+    except (FileNotFoundError, ValueError, KeyError, TypeError, IndexError) as exc:
+        logging.getLogger(__name__).warning('Composed capture %s recovery failed: %s', summary['id'], exc)
+        return {'status': 'failed', 'reason': 'publication_recovery_failed', 'ended_at': now()}
     generation._link_dataset(manifest)
     return {'status': 'saved', 'reason': 'operator_finished', 'dataset_id': manifest['id'],
             'steps': quality['steps'], 'quality': quality, 'ended_at': now()}

@@ -330,7 +330,7 @@ def publish(service, record, episode_path):
 
 
 def _publish_verified(service, record, original, verified):
-    from local_platform.data_assets.dataset import read_manifest
+    from local_platform.data_assets.manifest import read_manifest
 
     spec, generation = record['spec'], service.generation
     value, manifest = verified.result, verified.result['manifest']
