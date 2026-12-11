@@ -185,6 +185,27 @@ def test_generation_http_replay_is_scoped_to_operation_and_plan(setup):
         assert len(reloaded.get("/api/generations").json()["items"]) == 1
 
 
+def test_generation_log_tail_preserves_forward_cursor(setup):
+    service, client, _ = setup
+    job_id = submit(client, plan(client)).json()["id"]
+    assert wait(service, job_id)["status"] == "succeeded"
+    url = f"/api/generations/{job_id}/logs"
+    for index in range(2001):
+        service.log(job_id, f"line {index}")
+    first = client.get(url).json()
+    assert len(first["lines"]) == first["cursor"] == 2000
+    tail = client.get(url, params={"tail": 2}).json()
+    assert [row["message"] for row in tail["lines"]] == ["line 1999", "line 2000"]
+    assert tail["cursor"] == tail["lines"][-1]["cursor"] > first["cursor"]
+    assert client.get(url, params={"cursor": first["cursor"]}).json()["lines"][-2:] == tail["lines"]
+    after = client.get(url, params={"tail": 2, "cursor": tail["cursor"] - 1}).json()
+    assert after["lines"] == tail["lines"][-1:]
+    assert client.get(url, params={"tail": 2, "cursor": tail["cursor"]}).json() == {
+        "lines": [], "cursor": tail["cursor"]}
+    for invalid in (0, 2001):
+        assert client.get(url, params={"tail": invalid}).status_code == 422
+
+
 def test_capability_and_frozen_identity_block_before_gpu(setup):
     service, client, recipes = setup
     recipes[0]["available"] = False

@@ -65,9 +65,28 @@ test('terminal batch details refresh without loading history and display one sel
 test('ordinary job terminal refresh and on-demand logs preserve exact run and data context',async()=>{
  const h=harness('GenerationCenter.tsx',{view:'generations',routeHash:'#/data/tasks?kind=generation&job_id=j&return_to=%23%2Fdata%2Ftasks%3Fbatch_id%3Db',refreshToken:0,showNotice(){}})
  find(h,'/generations/j')[0].resolve(job('j'));await h.flush();assert.equal(h.requests.some(r=>r.url.includes('/logs')),false)
- button(h,'运行日志').props.onClick();await h.flush();assert.equal(find(h,'/generations/j/logs?cursor=0').length,1)
+ button(h,'运行日志').props.onClick();await h.flush()
+ const logs=find(h,'/generations/j/logs?cursor=0&tail=500')
+ assert.equal(logs.length,1)
+ logs[0].resolve({lines:[{time:'end',message:'last diagnostic'}],cursor:2001});await h.flush()
+ assert.match(text(h.tree),/last diagnostic/);await h.advance(4000);assert.equal(h.requests.length,2)
  h.update({refreshToken:1});assert.equal(find(h,'/generations/j').length,2);find(h,'/generations/j')[1].resolve(job('j'));await h.flush();button(h,'任务概况与产物').props.onClick();await h.flush();button(h,'查看发布数据').props.onClick();await h.flush()
  const target=new URLSearchParams(h.hash.split('?')[1]).get('return_to');assert.match(target,/job_id=j/);assert.match(target,/return_to=/);h.unmount()
+})
+
+test('live job logs follow the cursor and keep only the newest window',async()=>{
+ const h=harness('GenerationCenter.tsx',{view:'generations',routeHash:'#/data/tasks?job_id=j',refreshToken:0,showNotice(){}})
+ find(h,'/generations/j')[0].resolve({...job('j'),status:'running'});await h.flush()
+ button(h,'运行日志').props.onClick();await h.flush()
+ const lines=Array.from({length:500},(_,i)=>({time:'start',message:'event-'+i}))
+ find(h,'/generations/j/logs?cursor=0&tail=500')[0].resolve({lines,cursor:2700});await h.flush()
+ await h.advance(2000)
+ find(h,'/generations/j/logs?cursor=2700&tail=500')[0].resolve({lines:[{time:'now',message:'latest'}],cursor:2701});await h.flush()
+ assert.match(text(h.tree),/仅显示最近 500 条日志/)
+ const content=control(h,'生成日志').props.children
+ assert.equal(content.split('\n').length,500)
+ assert.match(content,/^\[start\] event-1\n/);assert.match(content,/\[now\] latest$/)
+ h.unmount()
 })
 
 test('dataset detail refresh clears stale content and never infers import from failed generation',async()=>{

@@ -352,6 +352,10 @@ def test_generation_http_plan_job_receipt_and_logs_use_postgres(postgres_generat
         assert count == len(service.list_jobs()["items"]) == 1
 
 
+def test_generation_log_tail_uses_postgres(postgres_generation):
+    generation_tests.test_generation_log_tail_preserves_forward_cursor(postgres_generation)
+
+
 def test_interrupted_import_reuses_checked_progress_and_rejects_tampered_files(
     tmp_path, postgres_credentials, monkeypatch
 ):

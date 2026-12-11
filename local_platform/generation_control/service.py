@@ -1,6 +1,7 @@
 """Durable local generation jobs and independent dataset publication."""
 from __future__ import annotations
 
+from collections import deque
 from local_platform.persistence.business_queue import notify_submission
 from datetime import datetime, timezone
 from functools import partial
@@ -843,14 +844,23 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 stream.write(canonical(record).decode() + "\n")
             self.log_cursors[job_id] = cursor
 
-    def logs(self, job_id, cursor=0):
+    def logs(self, job_id, cursor=0, *, tail=None):
         self.job(job_id)
         if self.journal is not None:
-            return self.journal.read(self._job_dir(job_id), cursor)
+            return self.journal.read(self._job_dir(job_id), cursor, tail=tail)
         path = self._job_dir(job_id) / "logs.jsonl"
+        selected = []
         with self.lock:
-            values = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
-        selected = [v for v in values if v["cursor"] > cursor][:2000]
+            if path.exists():
+                with path.open() as stream:
+                    # Append order is cursor order. Only decode the requested window.
+                    lines = stream if tail is None else deque(stream, maxlen=tail)
+                    for line in lines:
+                        record = json.loads(line)
+                        if record["cursor"] > cursor:
+                            selected.append(record)
+                            if len(selected) == 2000:
+                                break
         return {"lines": selected, "cursor": selected[-1]["cursor"] if selected else cursor}
 
     def cancel(self, job_id):

@@ -167,6 +167,7 @@ const labels: Record<string, string> = {
   interrupted: '已中断',
 }
 const active = (status: string) => status === 'queued' || status === 'running'
+const logWindow = 500
 const failure = (error: unknown) => (error instanceof Error ? error.message : '请求失败')
 const date = (value: string) =>
   new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -270,13 +271,13 @@ export default function GenerationCenter({
     const poll = async () => {
       try {
         const result = await api<{ lines: { time: string; level: string; message: string }[]; cursor: number }>(
-          `/generations/${encodeURIComponent(selected.id)}/logs?cursor=${cursor}`,
+          `/generations/${encodeURIComponent(selected.id)}/logs?cursor=${cursor}&tail=${logWindow}`,
           { signal: controller.signal },
         )
         if (controller.signal.aborted) return
         cursor = result.cursor
         setLogError('')
-        setLogs((previous) => [...(previous ?? []), ...result.lines].slice(-500))
+        setLogs((previous) => [...(previous ?? []), ...result.lines].slice(-logWindow))
       } catch (err) {
         if (!controller.signal.aborted) setLogError(failure(err))
       }
@@ -551,6 +552,7 @@ export default function GenerationCenter({
                 ) : (
                   <>
                     {logError && <ResourceError text={`日志读取失败：${logError}`} onRetry={refresh} />}
+                    {logs?.length === logWindow && <p>仅显示最近 {logWindow} 条日志。</p>}
                     {logs?.length ? (
                       <pre className="generation-logs" aria-label="生成日志">
                         {logs.map((line) => `[${line.time}] ${line.message}`).join('\n')}

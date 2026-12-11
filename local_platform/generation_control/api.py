@@ -100,8 +100,10 @@ def mount_generation_api(app, service):
         return service.retry(job_id, idempotency_key)
 
     @app.get("/api/generations/{job_id}/logs")
-    def logs(job_id: str, cursor: int = Query(default=0, ge=0)):
-        return service.logs(job_id, cursor)
+    def logs(job_id: str, cursor: int = Query(default=0, ge=0),
+             tail: int | None = Query(default=None, ge=1, le=2000)):
+        """Read forward after cursor, optionally keeping only the newest matching lines."""
+        return service.logs(job_id, cursor, tail=tail)
 
     @app.get("/api/datasets")
     def datasets():

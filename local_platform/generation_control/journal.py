@@ -46,14 +46,17 @@ class GenerationJournal:
             db.execute("UPDATE generation_log_heads SET last_cursor=%s,bytes=%s WHERE job_id=%s",
                        (cursor + 1, size + len(canonical(record)) + 1, directory.name))
 
-    def read(self, directory, cursor):
+    def read(self, directory, cursor, *, tail=None):
         db = self.documents.db
         with self.documents.lock:
             # Initialize once on cold read, then other replicas can serve concurrent cursor queries.
             if db.execute("SELECT 1 FROM generation_log_heads WHERE job_id=%s", (directory.name,)).fetchone() is None:
                 with self.documents.transaction():
                     self._head(directory, db)
+            order = "ASC" if tail is None else "DESC"
             rows = db.execute("SELECT record FROM generation_log_lines WHERE job_id=%s AND cursor>%s "
-                              "ORDER BY cursor LIMIT 2000", (directory.name, cursor)).fetchall()
+                              f"ORDER BY cursor {order} LIMIT %s", (directory.name, cursor, tail or 2000)).fetchall()
+        if tail is not None:
+            rows.reverse()
         values = [r[0] for r in rows]
         return {"lines": values, "cursor": values[-1]["cursor"] if values else cursor}
