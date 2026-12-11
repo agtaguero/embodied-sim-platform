@@ -758,11 +758,10 @@ function GenerationForm({
   }, [saved, form, benchmark, task, method, storageKey, readAgain])
   const datasetResource = useSourceDatasets(recipe && requiresSource ? [recipe.task_id] : [], refreshToken)
   const sources = datasetResource.items
+  const selectedSource = sources.find((item) => item.id === source)
   const sourceCount =
-    recipe?.source_kind === 'dataset'
-      ? sources.find((item) => item.id === source)?.accepted_episodes || 0
-      : recipe?.source_episode_count
-  const candidateLimit = method === 'SOURCE_REPLAY' ? (sourceCount ?? 10000) : 10000
+    recipe?.source_kind === 'dataset' ? selectedSource?.accepted_episodes : recipe?.source_episode_count
+  const candidateLimit = method === 'SOURCE_REPLAY' && sourceCount !== undefined ? Math.min(sourceCount, 10000) : 10000
   useEffect(() => {
     if (navigation?.entrypoint.kind !== 'recipe' || entryApplied.current) return
     const id = navigation.entrypoint.recipe_id
@@ -800,9 +799,9 @@ function GenerationForm({
     }
   }, [benchmark, task, method, recipeId, source, target, candidates, seconds, steps, seed, capacity, split, purpose])
   useEffect(() => {
-    const parent = sources.find((item) => item.id === source)
-    if (requiresSource && parent && ['TRAIN', 'DEV'].includes(parent.split)) setSplit(parent.split as 'TRAIN' | 'DEV')
-  }, [source, requiresSource, sources, setSplit])
+    if (requiresSource && selectedSource && ['TRAIN', 'DEV'].includes(selectedSource.split))
+      setSplit(selectedSource.split)
+  }, [requiresSource, selectedSource, setSplit])
   useEffect(() => {
     const count = sourceCount
     if (method === 'SOURCE_REPLAY' && count) {
@@ -852,7 +851,7 @@ function GenerationForm({
     recipe &&
     (eligible || declaredOnly) &&
     budgetFields.every((field) => !field.error) &&
-    (!requiresSource || sources.some((dataset) => dataset.id === source))
+    (!requiresSource || !!selectedSource)
   const budgetInput = (field: (typeof budgetFields)[number]) => {
     const fieldId = 'generation-budget-' + field.key
     const errorId = fieldId + '-error'
@@ -1301,8 +1300,11 @@ function GenerationForm({
                 )}
                 {method === 'SOURCE_REPLAY' && (
                   <p className="generation-wide">
-                    {recipe?.source_kind === 'dataset' ? '所选数据集' : '官方源'}
-                    {sourceCount === undefined ? '示范数量在预检时核对。' : `包含 ${sourceCount} 条示范。`}
+                    {requiresSource && !selectedSource
+                      ? '请先选择源示范数据集，候选数量不能超过所选数据集的示范数。'
+                      : sourceCount === undefined
+                        ? '官方源示范数量在预检时核对。'
+                        : `${requiresSource ? '所选数据集' : '官方源'}包含 ${sourceCount} 条示范。`}
                     种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。
                   </p>
                 )}

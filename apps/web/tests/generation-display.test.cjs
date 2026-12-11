@@ -133,6 +133,36 @@ test('a declared replay can request authoritative preflight without claiming adm
   assert.equal(actionButton(h,'下一步').props.disabled,true)
   h.unmount()
 })
+test('dataset replay waits for a selection before applying the source budget', async () => {
+  const replay={...recipe,method:'SOURCE_REPLAY',source_kind:'dataset'}
+  const h=harness('GenerationCenter.tsx',{...props,recipes:[replay]},undefined,'GenerationForm')
+  toParameters(h,replay)
+  const budget=()=>['target','candidates'].map(key=>nodes(h.tree).find(n=>n?.props?.['aria-labelledby']==='generation-budget-'+key+'-label'))
+  const pending=()=>{
+    assert.doesNotMatch(text(h.tree),/最多为 0|包含 0 条示范/)
+    assert.match(text(h.tree),/请先选择源示范数据集/)
+    assert.deepEqual(budget().map(field=>field.props.max),[1000,10000])
+    assert.equal(actionButton(h,'下一步').props.disabled,true)
+  }
+  pending()
+  h.requests[0].resolve({items:[{id:'short',accepted_episodes:3,split:'DEV'},{id:'large',accepted_episodes:12000,split:'TRAIN'}],pages:1})
+  await h.flush()
+  pending()
+  choose(h,'源示范数据集','short')
+  await h.flush()
+  assert.deepEqual(budget().map(field=>[field.props.max,field.props.value]),[[3,3],[3,3]])
+  assert.equal(actionButton(h,'下一步').props.disabled,false)
+  budget()[1].props.onChange({target:{value:'4'}})
+  assert.match(text(h.tree),/最多尝试候选最多为 3/)
+  assert.equal(actionButton(h,'下一步').props.disabled,true)
+  choose(h,'源示范数据集','')
+  pending()
+  choose(h,'源示范数据集','large')
+  assert.deepEqual(budget().map(field=>field.props.max),[1000,10000])
+  assert.equal(actionButton(h,'下一步').props.disabled,false)
+  h.unmount()
+})
+
 test('other augmentation recipes still require a published source dataset', async () => {
   for (const selected of [{...officialMimicgen,id:'other.augmentation',source_kind:undefined}, {...officialMimicgen,source_kind:'dataset'}]) {
     const h=mimicgenForm(selected)
