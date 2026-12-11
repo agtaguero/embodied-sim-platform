@@ -556,6 +556,7 @@ export default function GenerationBatchWorkbench({
                 list_page: route.params.get('list_page') || undefined,
                 q: route.params.get('q') || undefined,
                 status: route.params.get('status') || undefined,
+                archived: route.params.get('archived') || undefined,
               })
             }
           >

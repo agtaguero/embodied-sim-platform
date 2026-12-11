@@ -100,15 +100,23 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
   const kind = kinds.includes(requestedKind as Kind) ? (requestedKind as Kind) : 'all'
   const query = route.params.get('q') || ''
   const status = route.params.get('status') || ''
+  const archiveParam = route.params.get('archived')
+  const archived = kind !== 'generation' && (archiveParam === 'true' || archiveParam === 'false') ? archiveParam : ''
   const [search, setSearch] = useState(query)
   useEffect(() => {
     setSearch(query)
   }, [query])
-  const changeFilters = (value: string, nextStatus: string) => {
+  const changeFilters = (value: string, nextStatus: string, nextArchived = archived) => {
     navigateWorkspace(
       'data',
       'tasks',
-      { ...Object.fromEntries(route.params), q: value || undefined, status: nextStatus || undefined, list_page: '1' },
+      {
+        ...Object.fromEntries(route.params),
+        q: value || undefined,
+        status: nextStatus || undefined,
+        archived: nextArchived || undefined,
+        list_page: '1',
+      },
       true,
     )
   }
@@ -122,6 +130,7 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
   const pageSize = 20
   const params = new URLSearchParams({ kind, q: query, page: String(requestedPage), page_size: String(pageSize) })
   if (status) params.set('status', status)
+  if (archived) params.set('archived', archived)
   const { data, loading, error, refresh } = usePolledResource<Page<Generation | Batch>>(`/generation-tasks?${params}`, {
     refreshToken,
     intervalMs: 10000,
@@ -149,6 +158,7 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
               href={workspaceHref('data', 'tasks', {
                 ...Object.fromEntries(route.params),
                 kind: value,
+                archived: value === 'generation' ? undefined : archived || undefined,
                 q: search || undefined,
                 list_page: undefined,
               })}
@@ -179,6 +189,17 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
               </option>
             ))}
           </select>
+          {kind !== 'generation' && (
+            <select
+              aria-label="归档范围"
+              value={archived}
+              onChange={(event) => changeFilters(search, status, event.target.value)}
+            >
+              <option value="">全部归档状态</option>
+              <option value="false">未归档</option>
+              <option value="true">已归档批次</option>
+            </select>
+          )}
           <a className="button primary" href={workspaceHref('data', 'create')}>
             新建生成
           </a>

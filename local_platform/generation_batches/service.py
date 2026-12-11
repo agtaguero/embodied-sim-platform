@@ -398,9 +398,12 @@ class BatchService:
                                (*args, page_size, (page - 1) * page_size)).fetchall()
         return dict(items=rows, total=total, pages=pages, page=page, page_size=page_size)
 
-    def task_page(self, kind, q, page, page_size, status=None):
+    def task_page(self, kind, q, page, page_size, status=None, *, archived=None):
+        # Only batches can be archived. Ordinary jobs remain in the active history.
+        if kind == 'generation' and archived:
+            return self._page([], page, page_size)
         sources, args = [], []
-        if kind != 'batch':
+        if kind != 'batch' and not archived:
             jobs = {row['id']: row for row in self.adapters.generation.job_summaries()}
             sources.append("""SELECT json_extract(value,'$.id') id, json_extract(value,'$.recipe_id') name,
                 json_extract(value,'$.created_at') created_at,'generation' kind,
@@ -408,9 +411,13 @@ class BatchService:
             args.append(json.dumps([dict(row, folded_name=(row["recipe_id"] + " " + row["id"]).casefold())
                                     for row in jobs.values()]))
         if kind != 'generation':
-            sources.append("SELECT b.id,json_extract(b.frozen,'$.name') name,b.created_at,'batch' kind, "
-                           "json_extract(b.state,'$.status') task_status,s.folded_name "
-                           "FROM batches b JOIN batch_search s ON s.batch_id=b.id")
+            batches = ("SELECT b.id,json_extract(b.frozen,'$.name') name,b.created_at,'batch' kind, "
+                       "json_extract(b.state,'$.status') task_status,s.folded_name "
+                       "FROM batches b JOIN batch_search s ON s.batch_id=b.id")
+            if archived is not None:
+                batches += " WHERE CAST(json_extract(b.state,'$.archived') AS INTEGER)=?"
+                args.append(int(archived))
+            sources.append(batches)
         query = 'SELECT id,name,created_at,kind FROM (' + ' UNION ALL '.join(sources) + ') AS search_items'
         conditions = []
         if q.strip():

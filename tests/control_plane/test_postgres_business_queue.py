@@ -451,3 +451,7 @@ def test_qualification_validation_and_composition_use_original_rows_and_counter_
         assert json.loads(db.execute("SELECT record FROM sim_assets.composition_operations").fetchone()[0])["error"] == "QUEUE_DEADLINE"
         assert db.execute("SELECT count(*) FROM remote_attempts").fetchone()[0] == 0
         assert db.execute("SELECT queued FROM queue_limits").fetchall() == [(0,), (0,)]
+
+
+def test_archive_filter_on_postgres_batch_history(active, request):
+    batches.test_archive_filter_precedes_task_paging_and_keeps_job_history(request.getfixturevalue("batch_source"))

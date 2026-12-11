@@ -655,3 +655,31 @@ def test_unified_history_filters_status_before_paging_across_kinds(env):
     env.gen._update(job["id"], status="failed")
     assert rows(status="failed")["items"][0]["id"] == job["id"]
     assert env.client.get(endpoint, params={"status": "unknown"}).status_code == 422
+
+
+def test_archive_filter_precedes_task_paging_and_keeps_job_history(env):
+    archived = batch(env, [ref(plan(env, seed=101))], name='Run old')
+    env.service.action(archived['id'], 'archive')
+    current = batch(env, [ref(plan(env, seed=102))], name='Run new')
+    job = env.gen.submit(plan(env, seed=103)['id'])
+    endpoint = '/api/generation-tasks'
+
+    def ids(**query):
+        response = env.client.get(endpoint, params=query)
+        assert response.status_code == 200, response.text
+        return {row['id'] for row in response.json()['items']}
+
+    assert ids() == {current['id'], archived['id'], job['id']}
+    assert ids(archived=False) == {current['id'], job['id']}
+    assert ids(archived=True) == {archived['id']}
+    assert ids(kind='generation', archived=True) == set()
+    assert ids(kind='batch', archived=False) == {current['id']}
+    assert ids(archived=True, status='cancelled') == set()
+    result = env.client.get(endpoint, params=dict(kind='batch', q='RUN', archived=True,
+                                                   status='ready', page_size=1, page=5)).json()
+    assert (result['total'], result['page'], result['pages']) == (1, 1, 1)
+    assert result['items'][0]['id'] == archived['id'] and result['items'][0]['archived']
+    assert env.client.get(endpoint, params={'archived': 'maybe'}).status_code == 422
+    full = env.client.get('/api/generation-batches?archived=true').json()['items']
+    assert [row['id'] for row in full] == [archived['id']]
+    assert full[0]['members'] and 'capacity' in full[0]
