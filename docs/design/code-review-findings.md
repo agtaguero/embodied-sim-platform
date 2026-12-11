@@ -13,10 +13,4 @@
 
 reviewed-through: 12fc42d6b0f995e52428417526568d52860fffd6
 
-专项复核已处理 R-306 至 R-320。修复和本机验证见[联合评审验收](../validation/platform-review-fixes-20261210.md)。
-
-## 数据生成工作台
-
-| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
-| --- | --- | --- | --- | --- | --- |
-| R-321 | 次要 | 代码核对 | `apps/web/src/features/generation/GenerationCenter.tsx:761` `sourceCount`/`candidateLimit`、`:813` `budgetFields` | 新增的预算字段逐项报错直接用 `candidateLimit` 作上限。源类型为数据集的 SOURCE_REPLAY 配方在选择源数据集前，`sourceCount` 取 0，`candidateLimit` 也为 0，于是“目标合格轨迹”显示“最多为 0。”（同时要求至少为 1），“最多尝试候选”也显示“最多为 0。”。表单本来就因未选源而不能预检，但页面没有提示先选源，修改预算也无法消除报错，容易误以为源示范不可用。选源后报错才随上限更新消失。未选源时应不套用源数量上限，或改为提示先选择源示范数据集。 | `45396a80..12fc42d6` |
+专项复核已处理 R-306 至 R-321。修复和本机验证见[联合评审验收](../validation/platform-review-fixes-20261210.md)。
