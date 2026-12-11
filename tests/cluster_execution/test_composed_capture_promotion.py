@@ -71,7 +71,8 @@ def test_fenced_publication_recovers_after_promotion_before_terminal_session_wri
     assert recovered['quality'] == record['summary']['quality']
 
 
-def test_restart_marks_only_the_capture_with_an_unreadable_promotion_failed(sealed):
+@pytest.mark.parametrize('damaged', ['manifest.json', EPISODE_PATH])
+def test_restart_marks_only_the_capture_with_an_unreadable_promotion_failed(sealed, damaged):
     from local_platform.data_assets.dataset import atomic_json, read_json
 
     service, record, _, manifest = sealed
@@ -79,7 +80,7 @@ def test_restart_marks_only_the_capture_with_an_unreadable_promotion_failed(seal
     service._publish(record, EPISODE_PATH)
     path = record['directory'] / 'session.json'
     atomic_json(path, pending)
-    atomic_json(service.generation.datasets / manifest['id'] / 'manifest.json', None)
+    atomic_json(service.generation.datasets / manifest['id'] / damaged, None)
     service.manager.compute_lock = Mock(spec=['assert_owner'])
     service.composed_tasks.repo.transaction.return_value = nullcontext()
     service._recover()

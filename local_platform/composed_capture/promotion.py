@@ -27,6 +27,8 @@ def checked_publication(directory, summary):
         raise ValueError('Sealed dataset belongs to a different capture')
     entry = manifest['episodes'][0]
     index = read_json(safe_path(directory, EPISODE_PATH))
+    if not isinstance(index, dict):
+        raise ValueError('Published capture episode index must be a JSON object')
     checksum = digest({k: v for k, v in index.items() if k != 'sha256'})
     blob = safe_path(directory, ARRAY_PATH)
     quality = index['quality']
