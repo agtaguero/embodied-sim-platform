@@ -170,6 +170,44 @@ def test_retained_native_evidence_cannot_admit_after_export_code_changes(validat
     assert service.job(job['id'])['status'] == job['status']
 
 
+@pytest.mark.parametrize(('damage', 'hint'), [
+    ('legacy', '未记录 LeRobot 导出代码版本'),
+    ('malformed_hash', '验收文件'),
+    ('unverified', '验收文件'),
+    ('wrong_index', '验收文件'),
+    ('manifest_array', '验收文件'),
+])
+def test_catalog_distinguishes_legacy_readback_from_damaged_artifacts(validation, monkeypatch, damage, hint):
+    from local_platform.native.content import digest
+    service, client, _ = validation
+    plan, job = native_validation_tests.completed(validation)
+    recipe, root = plan['recipe'], service.manager.directory
+    monkeypatch.setattr(service, 'export_training_dataset', lambda dataset_id, request:
+                        fake_export(service, dataset_id, plan['execution']['lerobot_export_code_sha256']))
+    response = client.post('/api/generations/' + job['id'] + '/validation')
+    assert response.status_code == 201, response.text
+    record = response.json()
+    if damage == 'manifest_array':
+        atomic_json(service.dataset_directory(record['dataset_id']) / 'manifest.json', [])
+    else:
+        verification = record['export']['verification']
+        del verification['export_code_sha256']
+        if damage == 'malformed_hash':
+            verification['export_code_sha256'] = 'broken'
+        if damage == 'unverified':
+            verification['verified'] = False
+        del record['sha256']
+        record['sha256'] = digest(record)
+        atomic_json(service.root / 'native-validation-records' / (job['id'] + '.json'), record)
+        if damage != 'wrong_index':
+            atomic_json(index_path(root, recipe['id']), {'job_id': job['id'], 'record_sha256': record['sha256']})
+    monkeypatch.setattr(catalog, '_evidence', lambda: {
+        recipe['id']: dict(status='passed', accepted_episodes=1, identity_sha256=recipe['identity_sha256'])})
+    row = service.catalog()['items'][0]
+    assert not row['available'] and not row['validation_evidence'] and hint in row['reason']
+    assert read_evidence(root, recipe['id'], recipe['identity_sha256']) == {}
+
+
 @pytest.fixture
 def validation_batches(validation):
     from local_platform.data_assets.published import PublishedDatasetAssets

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-from .acceptance import NATIVE_POLICY, evidence_meets_minimum
+from .acceptance import NATIVE_POLICY, evidence_meets_minimum, native_result_verified
 from .export_identity import verify_code_identity
 from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json, read_manifest
 from local_platform.execution_errors import VersionReadUnavailable
@@ -119,7 +119,13 @@ def inspect_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None,
                 or record.get('sha256') != digest({k:v for k,v in record.items() if k != 'sha256'})
                 or (job_id is None and record['sha256'] != index.get('record_sha256'))
                 or record['job_id'] != index['job_id'] or record['recipe_id'] != recipe_id
-                or not evidence_meets_minimum(record)):
+                or record.get('acceptance_policy') != NATIVE_POLICY):
+            return {}, invalid
+        if not evidence_meets_minimum(record):
+            # Early workbench receipts predate the export code binding. A malformed
+            # digest or an unverified readback is still a damaged receipt.
+            if native_result_verified(record) and 'export_code_sha256' not in record['export']['verification']:
+                return {}, '历史验收未记录 LeRobot 导出代码版本，请重新进行原生验收并完成官方导出读回。'
             return {}, invalid
         recorded_export = record['export']['verification']['export_code_sha256']
         if identity_sha256 is not None and record['identity_sha256'] != identity_sha256:
@@ -134,14 +140,18 @@ def inspect_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None,
         dataset = safe_path(Path(data_root) / 'datasets', record['dataset_id'])
         if domain_files is not None and not domain_files.hydrate(dataset / 'manifest.json'):
             return {}, invalid
-        manifest = read_manifest(dataset)
+        try:
+            manifest = read_manifest(dataset)
+        except AttributeError:
+            # A JSON scalar or array is not a dataset manifest.
+            return {}, invalid
         export = record['export']
         metadata = retained(safe_path(root / 'exports', export['id'] + '.json'))
         archive = safe_path(root / 'exports', export['id'] + '.zip')
         if (manifest['sha256'] != record['dataset_sha256']
                 or manifest.get('generation_id') != record['job_id']
                 or manifest.get('plan_sha256') != record['plan_sha256']
-                or digest(metadata) != export['metadata_sha256']
+                or not isinstance(metadata, dict) or digest(metadata) != export['metadata_sha256']
                 or metadata.get('verification') != export['verification']):
             return {}, invalid
         if published:
