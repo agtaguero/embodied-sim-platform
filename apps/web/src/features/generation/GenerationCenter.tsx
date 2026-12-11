@@ -23,6 +23,7 @@ import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../share
 import { DataReturnLink, dataReturnParams, dataReturnTarget, useDataDraft } from '../data/data-workspace-state'
 import '../data/data-workspace.css'
 import { needsDataset, useSourceDatasets } from './source-datasets'
+import InvalidDatasetNotice from '../data/InvalidDatasetNotice'
 import GenerationTasksPanel from './GenerationTasksPanel'
 import './generation-workspace.css'
 import { shown } from '../../shared/display'
@@ -1280,6 +1281,7 @@ function GenerationForm({
                     onRetry={datasetResource.refresh}
                   />
                 )}
+                {requiresSource && <InvalidDatasetNotice ids={datasetResource.invalidIds} />}
                 {requiresSource && (
                   <label className="generation-wide">
                     源示范数据集

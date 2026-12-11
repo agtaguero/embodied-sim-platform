@@ -55,3 +55,6 @@
   gap: 8px;
   margin: 12px 0 16px;
 }
+.dataset-manifest-notice {
+  overflow-wrap: anywhere;
+}

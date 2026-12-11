@@ -55,7 +55,7 @@ class AssetBrowser:
                 values.append(query.strip())
             where = ' WHERE ' + ' AND '.join(clauses)
             linked = {row[0] for row in db.execute('SELECT dataset_id FROM managed_bindings')}
-        unbound = []
+        unbound, invalid_ids = [], []
         generation = self.assets.dataset_assets.generation if self.assets.dataset_assets else None
         if mode == 'datasets' and kind != 'rollout' and generation and not usable:
             for path in generation.datasets.glob('*/manifest.json'):
@@ -64,6 +64,7 @@ class AssetBrowser:
                 try:
                     manifest = self.manifests.get((str(path), file_stamp(path)), lambda: read_manifest(path.parent))
                 except (OSError, ValueError):
+                    invalid_ids.append(path.parent.name)
                     continue
                 if query.strip() and query.strip().lower() not in str(manifest).lower():
                     continue
@@ -101,4 +102,5 @@ class AssetBrowser:
                 items.append({'id': row['asset_id'], 'name': row['name'], 'description': row['description'],
                               'created_at': row['asset_created_at'], 'latest_version': version, 'versions': [version]})
         return {'items': items, 'datasets': datasets, 'total': total, 'page': page, 'page_size': page_size,
-                'pages': (total+page_size-1)//page_size, 'benchmarks': benchmarks}
+                'pages': (total+page_size-1)//page_size, 'benchmarks': benchmarks,
+                'invalid_dataset_ids': sorted(invalid_ids)}

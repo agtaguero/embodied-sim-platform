@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { needsDataset, useSourceDatasets } from './source-datasets'
+import InvalidDatasetNotice from '../data/InvalidDatasetNotice'
 import { api } from '../../shared/api'
 import { isGenerationPlanCheck, readCheckedPlan, type GenerationPlanCheck } from './plan-check'
 import { catalogPath, catalogPending, useGenerationCatalog, type CatalogRefreshReceipt } from './generation-catalog'
@@ -426,6 +427,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
           </p>
         )}
         <section aria-label="验收配方选择">
+          <InvalidDatasetNotice ids={datasets.invalidIds} />
           <h3>1. 配方与源示范</h3>
           <div className="gb-filters">
             <label>

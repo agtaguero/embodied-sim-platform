@@ -130,6 +130,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === './generation-catalog') return load('generation-catalog.ts')
         if (dependency === './plan-check') return load('plan-check.ts')
         if (dependency === './source-datasets') return load('source-datasets.ts')
+        if (dependency === './InvalidDatasetNotice') return load('InvalidDatasetNotice.tsx')
         if (name === 'ExecutionCapacityPanel.tsx' && dependency === './api') return {fetchApi:api}
         if (dependency === './executionCapacityConfig') return load('executionCapacityConfig.ts')
         if (dependency === './api') return {...load('api.ts'), api}

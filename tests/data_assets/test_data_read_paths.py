@@ -70,25 +70,30 @@ def test_damaged_manifest_isolated_from_lists_but_blocks_deletion(dataset_assets
     mount_data_assets_api(app, assets)
     mount_generation_api(app, generation)
     with TestClient(app) as client:
-        def check_lists(expected):
+        def check_lists(expected, invalid_ids):
             page = client.get('/api/data-assets/browse').json()
             assert page['total'] == len(expected)
             sources = client.get('/api/generation-source-datasets?task_id=custom-task').json()
-            for rows in (page['datasets'], sources['items'], client.get('/api/datasets').json()['items']):
+            datasets = client.get('/api/datasets').json()
+            for response in (page, sources, datasets):
+                assert response['invalid_dataset_ids'] == invalid_ids
+            for rows in (page['datasets'], sources['items'], datasets['items']):
                 assert {row['id'] for row in rows} == expected
 
-        check_lists({'healthy', 'damaged'})
+        check_lists({'healthy', 'damaged'}, [])
         atomic_json(path, invalid)
-        check_lists({'healthy'})
+        check_lists({'healthy'}, ['damaged'])
         assert client.get('/api/datasets/damaged').status_code == 409
         assert client.get('/api/datasets/damaged/export-options').status_code == 422
         link = {'dataset_id': 'damaged', 'manifest_sha256': damaged['sha256']}
         assert client.post('/api/data-assets/from-dataset', json=link).status_code == 409
         # The unreadable manifest could reference the healthy dataset.
-        assert client.get('/api/datasets/healthy/deletion-preview').status_code == 409
-        assert client.post('/api/dataset-retention/preview', json={}).status_code == 409
+        for response in (client.get('/api/datasets/healthy/deletion-preview'),
+                         client.post('/api/dataset-retention/preview', json={})):
+            assert response.status_code == 409 and 'damaged' in response.json()['detail']
+            assert str(generation.datasets) not in response.json()['detail']
         atomic_json(path, damaged)
-        check_lists({'healthy', 'damaged'})
+        check_lists({'healthy', 'damaged'}, [])
         assert client.get('/api/datasets/healthy/deletion-preview').status_code == 200
 
 

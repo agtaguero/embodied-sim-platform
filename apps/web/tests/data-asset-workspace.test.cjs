@@ -28,9 +28,10 @@ test('dataset browser reads one server page including older versions and unbound
   const older=v('old',{rollout_binding:{report:{outcome:'TASK_FAILURE'}}})
   const request=h.requests[0]
   assert.match(request.url,/data-assets\/browse\?/)
-  request.resolve({items:[asset(older)],datasets:[{id:'unlinked',task_id:'push',status:'READY',accepted_episodes:2,created_at:'2026-11-04'}],pages:2,total:21,benchmarks:['mujoco']})
+  request.resolve({items:[asset(older)],datasets:[{id:'unlinked',task_id:'push',status:'READY',accepted_episodes:2,created_at:'2026-11-04'}],pages:2,total:21,benchmarks:['mujoco'],invalid_dataset_ids:['damaged']})
   await h.flush()
   assert.deepEqual(Array.from(cards(h).props.rows,row=>row.key).sort(),['old','unlinked'])
+  assert.deepEqual(Array.from(child(h,'InvalidDatasetNotice').props.ids),['damaged'])
   assert.equal(h.requests.length,1)
   nodes(h.tree).find(n=>n?.type==='button'&&text(n)==='下一页').props.onClick(); await h.flush()
   assert.match(h.requests[1].url,/page=2/)

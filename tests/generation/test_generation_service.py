@@ -756,7 +756,8 @@ def test_source_options_filter_page_cache_and_recheck_changed_manifests(setup, m
     monkeypatch.setattr(module, 'read_manifest', read)
     path = '/api/generation-source-datasets?task_id=pick&page_size=1'
     page = client.get(path).json()
-    assert page == {'items': [dict(id='b', task_id='pick', split='DEV', accepted_episodes=1, created_at='b')], 'pages': 2}
+    assert page == {'items': [dict(id='b', task_id='pick', split='DEV', accepted_episodes=1, created_at='b')],
+                    'pages': 2, 'invalid_dataset_ids': []}
     assert client.get(path + '&page=2').json()['items'][0]['id'] == 'a'
     assert len(reads) == 4
     write('b', 'other', 'DEV')

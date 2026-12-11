@@ -1338,7 +1338,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         try:
             return read_manifest(directory)
         except ValueError as exc:
-            raise HTTPException(409, "数据集清单损坏或校验失败，请核对数据集文件") from exc
+            raise HTTPException(409, f"数据集 {dataset_id} 的清单损坏或校验失败，请核对数据集文件") from exc
 
     def dataset_view(self, dataset_id):
         manifest = self.dataset(dataset_id)
@@ -1351,19 +1351,21 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         return (p for p in self.datasets.glob("*/manifest.json") if not p.parent.name.startswith("."))
 
     def list_datasets(self, *, skip_invalid=False):
-        values = []
+        values, invalid_ids = [], []
         for path in self._dataset_manifests():
             try:
                 values.append(read_manifest(path.parent))
-            except ValueError as exc:
+            except (FileNotFoundError, ValueError) as exc:
                 # Deletion and retention must see every possible reference.
                 if not skip_invalid:
-                    raise HTTPException(409, "存在无效数据集清单，无法核对全部引用") from exc
-        return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True)}
+                    raise HTTPException(409, f"无法读取数据集 {path.parent.name} 的清单，无法核对全部引用") from exc
+                invalid_ids.append(path.parent.name)
+        return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True),
+                "invalid_dataset_ids": sorted(invalid_ids)}
 
     def list_dataset_views(self):
-        return {"items": [{**value, **self._dataset_binding(value)}
-                          for value in self.list_datasets(skip_invalid=True)["items"]]}
+        page = self.list_datasets(skip_invalid=True)
+        return {**page, "items": [{**value, **self._dataset_binding(value)} for value in page["items"]]}
 
     def source_datasets(self, task_id, page, page_size):
         def option(path):
@@ -1372,19 +1374,21 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 return {key: manifest[key] for key in ('id', 'task_id', 'split', 'accepted_episodes', 'created_at')}
             return None
 
-        rows = []
+        rows, invalid_ids = [], []
         for path in self._dataset_manifests():
             if path.parent.name.startswith('.'):
                 continue
             try:
                 row = self._source_options.get((path, file_stamp(path)), lambda: option(path))
             except (FileNotFoundError, ValueError):
-                continue  # A missing or damaged manifest cannot supply a source.
+                invalid_ids.append(path.parent.name)
+                continue
             if row and row['task_id'] == task_id:
                 rows.append(row)
         rows.sort(key=lambda row: (row['created_at'], row['id']), reverse=True)
         start = (page - 1) * page_size
-        return {'items': rows[start:start + page_size], 'pages': (len(rows) + page_size - 1) // page_size}
+        return {'items': rows[start:start + page_size], 'pages': (len(rows) + page_size - 1) // page_size,
+                'invalid_dataset_ids': sorted(invalid_ids)}
 
     def download(self, dataset_id, *, streaming=False):
         with self._export_lease(dataset_id) as directory:

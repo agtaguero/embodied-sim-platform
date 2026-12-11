@@ -4,6 +4,7 @@ import { api } from '../../shared/api'
 import { navigateWorkspace, useWorkspaceRoute } from '../../shared/workspace-navigation'
 import { useDataDraft } from './data-workspace-state'
 import { readableDatasetName } from './data-asset-browser'
+import InvalidDatasetNotice from './InvalidDatasetNotice'
 
 type Dataset = {
   id: string
@@ -27,20 +28,23 @@ const failure = (error: unknown) => (error instanceof Error ? error.message : '�
 
 export default function PublishedDatasetLinker({ busy, onBusy, onLinked, showNotice, revision }: Props) {
   const [items, setItems] = useState<Dataset[]>([])
+  const [invalidIds, setInvalidIds] = useState<string[]>([])
   const [selected, setSelected] = useDataDraft('link-dataset:selected', '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
+    setInvalidIds([])
     setError('')
-    void api<{ items: Dataset[] }>('/datasets', { signal: controller.signal })
+    void api<{ items: Dataset[]; invalid_dataset_ids: string[] }>('/datasets', { signal: controller.signal })
       .then((result) => {
         if (controller.signal.aborted) return
         const available = result.items.filter(
           (item) => ['READY', 'PARTIAL'].includes(item.status) && item.accepted_episodes > 0,
         )
         setItems(available)
+        setInvalidIds(result.invalid_dataset_ids || [])
         setSelected((current) => (available.some((item) => item.id === current) ? current : ''))
       })
       .catch((err) => {
@@ -63,6 +67,7 @@ export default function PublishedDatasetLinker({ busy, onBusy, onLinked, showNot
             {error}
           </p>
         )}
+        <InvalidDatasetNotice ids={invalidIds} />
         {loading ? (
           <p role="status">正在读取已发布数据集…</p>
         ) : items.length ? (

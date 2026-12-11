@@ -14,6 +14,7 @@ import DataImportPanel from './DataImportPanel'
 import { assetRow, benchmarkName, datasetRows, sourceRows } from './data-asset-browser'
 import type { DatasetRow, PublishedDataset } from './data-asset-browser'
 import OfficialAcquisitionPanel from './OfficialAcquisitionPanel'
+import InvalidDatasetNotice from './InvalidDatasetNotice'
 import { RolloutStatus } from './RolloutStatus'
 import type { RolloutVersion } from './RolloutStatus'
 import type { GenerationNavigation } from '../generation/generation-navigation'
@@ -97,6 +98,7 @@ type Page = {
   pages: number
   datasets: PublishedDataset[]
   benchmarks: string[]
+  invalid_dataset_ids: string[]
 }
 type Props = {
   mode?: 'sources' | 'datasets'
@@ -1397,6 +1399,7 @@ export default function DataAssetCenter({
     [sourceLoading, setSourceLoading] = useState(false),
     [sourceError, setSourceError] = useState('')
   const [total, setTotal] = useState(0),
+    [invalidIds, setInvalidIds] = useState<string[]>([]),
     [benchmarks, setBenchmarks] = useState<string[]>([])
   const [rows, setRows] = useState<DatasetRow[]>([]),
     [loading, setLoading] = useState(false),
@@ -1470,6 +1473,7 @@ export default function DataAssetCenter({
     setLoading(true)
     setError('')
     setRows([])
+    setInvalidIds([])
     const params = new URLSearchParams({
       mode,
       query,
@@ -1484,6 +1488,7 @@ export default function DataAssetCenter({
         if (controller.signal.aborted) return
         setRows(isDatasets ? datasetRows(result.items, result.datasets) : sourceRows(result.items, result.datasets))
         setTotal(result.total)
+        setInvalidIds(result.invalid_dataset_ids || [])
         setBenchmarks(result.benchmarks)
       })
       .catch((err) => {
@@ -1760,6 +1765,7 @@ export default function DataAssetCenter({
               {error}
             </p>
           )}
+          <InvalidDatasetNotice ids={invalidIds} />
           {loading ? (
             <div className="registry-loading" role="status">
               <LoaderCircle size={16} className="spin" />
