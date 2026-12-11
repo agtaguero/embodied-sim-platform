@@ -1,7 +1,6 @@
 """Durable local generation jobs and independent dataset publication."""
 from __future__ import annotations
 
-from collections import deque
 from local_platform.persistence.business_queue import notify_submission
 from datetime import datetime, timezone
 from functools import partial
@@ -41,6 +40,22 @@ from local_platform.native.supervised_process import SupervisedProcess
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
 WORKER_SCRIPT = ROOT / "local_platform/generation/worker.py"
+
+
+def _log_tail(stream, limit):
+    """Read the newest JSON lines without scanning the entire job under the service lock."""
+    end = stream.seek(0, os.SEEK_END)
+    chunks, separators = [], 0
+    # An extra separator discards any partial line at the start of the first
+    # block. Split before decoding so a block can start inside a UTF-8 character.
+    while end and separators <= limit:
+        start = max(0, end - 65536)
+        stream.seek(start)
+        block = stream.read(end - start)
+        chunks.append(block)
+        separators += block.count(b"\n")
+        end = start
+    return b"".join(reversed(chunks)).splitlines()[-limit:]
 
 
 def _official_ppo_horizon(recipe):
@@ -852,9 +867,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         selected = []
         with self.lock:
             if path.exists():
-                with path.open() as stream:
+                with path.open("rb") as stream:
                     # Append order is cursor order. Only decode the requested window.
-                    lines = stream if tail is None else deque(stream, maxlen=tail)
+                    lines = stream if tail is None else _log_tail(stream, tail)
                     for line in lines:
                         record = json.loads(line)
                         if record["cursor"] > cursor:

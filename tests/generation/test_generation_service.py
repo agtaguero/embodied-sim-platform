@@ -1,4 +1,5 @@
 import copy
+import io
 import json
 import sys
 import threading
@@ -183,6 +184,20 @@ def test_generation_http_replay_is_scoped_to_operation_and_plan(setup):
         logs = reloaded.get(url).json()
         assert logs["lines"] and reloaded.get(url, params={"cursor": logs["cursor"]}).json()["lines"] == []
         assert len(reloaded.get("/api/generations").json()["items"]) == 1
+
+
+@pytest.mark.parametrize("ending", [b"", b"\n"])
+def test_file_log_tail_reads_only_the_suffix_and_handles_split_utf8(ending):
+    assert module._log_tail(io.BytesIO(), 2) == []
+    class SuffixOnly(io.BytesIO):
+        def read(self, size):
+            assert self.tell() > 0
+            return super().read(size)
+
+    last = [json.dumps({"cursor": i, "message": "日志🌍" * 5000}, ensure_ascii=False).encode() for i in (2, 3)]
+    stream = SuffixOnly(b"earlier\n" * 50000 + b"\n".join(last) + ending)
+    assert module._log_tail(stream, 2) == last
+    assert module._log_tail(io.BytesIO(last[0] + ending), 2) == last[:1]
 
 
 def test_generation_log_tail_preserves_forward_cursor(setup):
