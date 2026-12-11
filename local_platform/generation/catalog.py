@@ -357,10 +357,15 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None, 
                       **(admission_display_fields(validation) if validated else {}),
                       "validation_evidence": validation if validated else None})
 
-    from local_platform.robocasa_assets import catalog_asset_checks
-    with catalog_asset_checks():
+    from local_platform import robocasa_assets
+    with robocasa_assets.catalog_asset_checks():
+        # Prepared recipes precede the optional public pools. Share only this
+        # request's successful checks, never a display snapshot or a prior scan.
+        checks = robocasa_assets._catalog_checks.get()
         for recipe, runtime_key in recipe_definitions():
             add(recipe, runtime_key)
+            if checks:
+                catalog_cache.share_portable_assets(checks)
 
     if recipe_ids is not None and recipe_ids - known_recipe_ids:
         raise ValueError("Unknown generation recipe: " + ", ".join(sorted(recipe_ids - known_recipe_ids)))

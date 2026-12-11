@@ -431,7 +431,8 @@ def _advisory_mimicgen_assets():
     Strict catalog children and selected execution never enter this scope.
     """
     from local_platform import robocasa_assets as assets
-    original, entries = assets.identity, {}
+    from local_platform.generation.catalog_identity_cache import share_portable_assets
+    original, entries, snapshots = assets.identity, {}, {}
     changes = FileChanges()
 
     def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4,
@@ -451,13 +452,15 @@ def _advisory_mimicgen_assets():
             for parent in {Path(row['resolved_path']).parent for row in snapshot[0]['files']}:
                 changes.watch(parent)
             value = original(root, **options)
-            entries[key] = (before, deepcopy(value))
-        return deepcopy(entries[key][1])
+            snapshots.setdefault(root, before)
+            entries[key] = deepcopy(value)
+            share_portable_assets(entries)
+        return deepcopy(entries[key])
 
     assets.identity = identity
     try:
         yield
-        for (root, *_), (before, _) in entries.items():
+        for root, before in snapshots.items():
             if (assets._snapshot(root), file_stamp(root / assets.MANIFEST)) != before or changes.changed():
                 raise ValueError('Advisory MimicGen asset tree changed during scanning')
     finally:

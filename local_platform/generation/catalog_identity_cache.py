@@ -34,6 +34,17 @@ def display_hints():
         _DISPLAY.reset(token)
 
 
+def share_portable_assets(checks):
+    """Reuse a successful explicit root check for a later portable pool read.
+
+    A verified absolute registration already checks the path prefix, tree layout,
+    relocation constraints and every byte of the same pinned manifest. The reverse
+    is unsafe: a portable read cannot attest to a caller's expected old root.
+    """
+    for (root, checksum, registered, portable), result in tuple(checks.items()):
+        if not portable and (registered is None or registered.is_absolute()):
+            checks.setdefault((root, checksum, None, True), result)
+
 
 class Uncacheable(Exception):
     """A complete bounded watch cannot be established; use the normal reader."""

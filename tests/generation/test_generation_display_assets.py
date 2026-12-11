@@ -64,10 +64,55 @@ def test_advisory_asset_reuse_preserves_the_registered_location_policy(pinned, t
     with display._advisory_mimicgen_assets():
         assert read(pinned, registered_root=pinned.root) == pinned.expected
         assert read(pinned, portable=True) == pinned.expected
+        assert len(pinned.calls) == 1
         with pytest.raises(ValueError, match='relocated|Relocated|binding'):
             read(pinned, registered_root=tmp_path / 'wrong')
         assert read(pinned, registered_root=pinned.root) == pinned.expected
-    assert len(pinned.calls) == 3
+    assert len(pinned.calls) == 2
+
+
+def test_public_pool_does_not_attest_to_an_explicit_root(pinned, tmp_path):
+    with display._advisory_mimicgen_assets():
+        assert read(pinned, portable=True) == pinned.expected
+        with pytest.raises(ValueError, match='relocated|Relocated|binding'):
+            read(pinned, registered_root=tmp_path / 'wrong')
+
+
+@pytest.mark.parametrize('relocate', [False, True])
+def test_catalog_shares_only_verified_assets_between_prepared_and_public_pools(tmp_path, monkeypatch, relocate):
+    from local_platform.generation import catalog, catalog_reads
+
+    original = tmp_path / 'original'
+    for relative in assets.TREES.values():
+        directory = original / relative
+        directory.mkdir(parents=True)
+        (directory / 'model.xml').write_text('<mujoco/>')
+    expected = assets.prepare_manifest(original)
+    root = original.rename(tmp_path / 'moved') if relocate else original
+    calls, collect = [], assets._collect
+
+    def count(*args, **kwargs):
+        calls.append(args[0])
+        return collect(*args, **kwargs)
+
+    def apply(self, declaration, recipe, execution, binding):
+        options = {'portable': True} if recipe['id'] == 'public' else {'registered_root': original}
+        execution['assets'] = assets.identity(root, expected_manifest_sha256=expected['manifest_sha256'], **options)
+        return ''
+
+    rows = [({'benchmark_id': 'robocasa', 'id': key, 'task_id': 'unit', 'provider': 'fixture',
+              'method': 'DEMO_AUGMENT', 'robot_id': 'unit'}, 'robocasa_mimicgen') for key in ('prepared', 'public')]
+    monkeypatch.setattr(assets, '_collect', count)
+    monkeypatch.setattr(catalog, 'recipe_definitions', lambda: rows)
+    monkeypatch.setattr(catalog, 'provider_reads', lambda provider: {})
+    monkeypatch.setattr(catalog, 'code_identity', lambda provider: 'fixture')
+    monkeypatch.setattr(catalog, '_runtime', lambda *args: {'available': True})
+    monkeypatch.setattr(catalog_reads.CatalogReads, 'apply', apply)
+    for _ in range(2):
+        items = catalog.get_catalog(recipe_ids=['prepared', 'public'])['items']
+        first, second = (item['execution']['assets'] for item in items)
+        assert first == second and first is not second and first['assets_verified']
+    assert calls == [root, root]
 
 
 def test_different_manifest_cannot_reuse_first_success(pinned):
