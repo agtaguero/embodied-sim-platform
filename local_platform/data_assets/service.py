@@ -190,9 +190,12 @@ class DataAssetService:
             from local_platform.data_assets.relations import DataAssetRelations
             resolver = DataAssetRelations(self, db)
             total = db.execute("SELECT COUNT(*)" + source + where, values).fetchone()[0]
-            ids = db.execute("SELECT a.id" + source + where + " ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
-                             (*values, page_size, (page - 1) * page_size)).fetchall()
-            items = [self._present_asset(db, self._asset(db, row[0], detailed=False), resolver) for row in ids]
+            offset = (page - 1) * page_size
+            items = []
+            if offset < total:
+                ids = db.execute("SELECT a.id" + source + where + " ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
+                                 (*values, page_size, offset)).fetchall()
+                items = [self._present_asset(db, self._asset(db, row[0], detailed=False), resolver) for row in ids]
         return {"items": items, "total": total, "page": page, "page_size": page_size,
                 "pages": (total + page_size - 1) // page_size}
 

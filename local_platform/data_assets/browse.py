@@ -81,8 +81,11 @@ class AssetBrowser:
             benchmarks = [row[0] for row in db.execute(cte +
                 "SELECT DISTINCT benchmark_id FROM candidates WHERE benchmark_id IS NOT NULL ORDER BY benchmark_id", args)]
             total = db.execute(cte + 'SELECT COUNT(*) FROM candidates' + selected_where, selected_args).fetchone()[0]
-            selected = [dict(row) for row in db.execute(cte + 'SELECT * FROM candidates' + selected_where +
-                ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?', (*selected_args, page_size, (page-1)*page_size))]
+            offset = (page - 1) * page_size
+            selected = []
+            if offset < total:
+                selected = [dict(row) for row in db.execute(cte + 'SELECT * FROM candidates' + selected_where +
+                    ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?', (*selected_args, page_size, offset))]
         items, datasets = [], []
         with self.assets._read() as db:
             relations = DataAssetRelations(self.assets, db)

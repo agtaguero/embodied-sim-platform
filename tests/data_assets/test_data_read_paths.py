@@ -38,7 +38,7 @@ def test_browse_paginates_versions_and_unbound_metadata_without_arrays(dataset_a
     app = FastAPI(); mount_data_assets_api(app, assets)
     changes = assets.repository.db.total_changes
     with patch.object(bridge, '_state', side_effect=AssertionError('scan')), TestClient(app) as client:
-        pages = [client.get('/api/data-assets/browse', params={'page': n, 'page_size': 2}).json() for n in (1, 2, 3, 4)]
+        pages = [client.get('/api/data-assets/browse', params={'page': n, 'page_size': 2}).json() for n in (1, 2, 3, 2**63)]
         assert [p['total'] for p in pages] == [6]*4
         assert [len(p['items']) + len(p['datasets']) for p in pages] == [2, 2, 2, 0]
         ids = [v['latest_version']['id'] for p in pages for v in p['items']]
@@ -47,6 +47,8 @@ def test_browse_paginates_versions_and_unbound_metadata_without_arrays(dataset_a
         assert all('episodes' not in d for p in pages for d in p['datasets'])
         assert client.get('/api/data-assets/browse?query=page-4').json()['total'] == 1
         assert client.get('/api/data-assets/browse?dataset_id=page-5').json()['total'] == 1
+        beyond = client.get('/api/data-assets', params={'page': 2**63}).json()
+        assert beyond['page'] == 2**63 and beyond['total'] == 5 and beyond['items'] == []
     assert assets.repository.db.total_changes == changes
 
 
