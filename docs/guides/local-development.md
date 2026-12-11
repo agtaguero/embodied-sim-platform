@@ -44,6 +44,8 @@ PASSW、CREDENTIAL、PRIVATE、API_KEY、ACCESS_KEY、AUTH、COOKIE 的变量即
 
 ## 软件检查
 
+按[交付标准](../../AGENTS.md#测试验证与交付标准)选择适用检查。前端改动执行下列全部 npm 命令，测试覆盖完整前端套件。纯文档改动可用 `python3 -B scripts/dev/check_doc_links.py` 检查仓库链接，另核对差异与命令适用性。
+
 ```bash
 ./scripts/dev/static_checks.sh
 SIM_PLATFORM_DATA=/tmp/sim-platform-check-data .venv/bin/python -m pytest -q tests \
@@ -52,6 +54,7 @@ npm --prefix apps/web run build
 npm --prefix apps/web test
 npm --prefix apps/web run lint
 npm --prefix apps/web run format:check
+npm --prefix apps/web run smoke
 ```
 
 示例中的两个临时路径须为本次独占目录，不能指向正式数据。完成后按[清理规则](../project-layout.md)删除。
@@ -62,18 +65,12 @@ npm --prefix apps/web run format:check
 前端组件测试的加载器只把列入 `SHALLOW` 的子组件替换为同名占位，未映射的导入直接失败。
 
 页面冒烟用构建产物、临时数据根和随机令牌启动服务，经登录页进入后逐个打开导航中的全部工作区，
-页面异常、控制台错误（含资源加载失败）、API 5xx 或标题不符即失败：
-
-```bash
-npm --prefix apps/web run build && npm --prefix apps/web run smoke
-```
+页面异常、控制台错误（含资源加载失败）、API 5xx 或标题不符即失败。
+涉及操作流程时，另在浏览器中从实际入口完成受影响的操作并核对结果。例如修改任务提交时，检查表单、入队响应、历史记录及后续状态能否衔接。
 
 首次运行页面冒烟前，执行 `./scripts/setup/setup_local.sh --only browser` 安装锁定的 Playwright 浏览器。
 `--profile ci` 包含此步骤。要复用现有浏览器，可用 `PLAYWRIGHT_CHROMIUM` 指定可执行文件。
 控制面解释器默认 `.venv/bin/python`，可用 `PYTHON` 指定。
-
-后端修改运行相关 pytest，跨模块/主线集成运行完整回归；前端修改执行完整测试及构建。
-纯文档修改检查差异、链接和命令适用性。不要为低影响改动添加只复述实现的测试。
 
 软件回归使用固定主机形态：资源池 8 个 CPU 槽位，`tests/fixtures/bin/nvidia-smi` 提供两张健康的
 假 GPU，并清除宿主的 `CUDA_VISIBLE_DEVICES`/`NVIDIA_VISIBLE_DEVICES`，结果不随开发机或 CI 的
