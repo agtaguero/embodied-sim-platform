@@ -11,6 +11,12 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: fd1f9b8f11a35466fbd9cec533cf9db4f5a6ee92
+reviewed-through: c10b90b640c529c9202d8f41b70ac8fb83b3a037
 
 专项复核已处理 R-306 至 R-325。修复和本机验证见[联合评审验收](../validation/platform-review-fixes-20261210.md)。
+
+## 数据集清单读取
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-326 | 次要 | 代码核对 | `local_platform/data_assets/dataset.py:231` `read_manifest`；`local_platform/generation/native_validation.py:145` `inspect_evidence`；`local_platform/data_assets/browse.py:66` 未绑定数据集列表 | 本范围把“清单被改成 JSON 数组会中断整个目录”修在调用处：`inspect_evidence` 单独捕获 `AttributeError`。根因在 `read_manifest` 直接对 `read_json` 的结果调用 `.get`，清单为数组、标量或 `null` 时抛 `AttributeError` 而不是 `ValueError`（临时目录写入 `[]` 已复现）。数据浏览的未绑定数据集列表只捕获 `(OSError, ValueError)`，同样的清单损坏会让整个数据集列表返回 500，而其他类型的清单损坏只跳过该数据集。`read_manifest` 共有 57 处调用。应在 `read_manifest` 中对非对象清单抛 `ValueError`，再去掉调用处的 `AttributeError` 捕获。 | `fd1f9b8f..c10b90b6` |
