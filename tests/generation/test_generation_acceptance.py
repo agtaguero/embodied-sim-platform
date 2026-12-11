@@ -3,7 +3,7 @@ import copy
 import pytest
 
 from local_platform.generation.acceptance import (
-    ADMISSION_POLICY, admission_display_fields, admission_evidence_fields,
+    ADMISSION_POLICY, FORMAL_POLICY, admission_display_fields, admission_evidence_fields,
     evidence_meets_minimum,
 )
 
@@ -45,7 +45,7 @@ def test_partial_requires_real_shortfall_and_formal_request():
     {'accepted_episodes': 0}, {'accepted_episodes': True}, {'target_reached': True},
     {'formal_target_episodes': 1}, {'minimum_successful_episodes': True},
     {'status': 'passed'}, {'validation_scope': 'diagnostic'},
-    {'acceptance_policy': 'unknown'}, {'quantity_shortfall': None},
+    {'acceptance_policy': 'unknown'}, {'acceptance_policy': []}, {'quantity_shortfall': None},
     {'quantity_shortfall': {'actual': 5, 'target': 10, 'reason': 'candidate_budget'}},
     {'quantity_shortfall': {'actual': 6, 'target': 10, 'reason': ''}},
 ])
@@ -59,6 +59,13 @@ def test_inconsistent_or_diagnostic_partial_evidence_stays_blocked(changes):
 def test_legacy_quantity_is_not_relabelled_as_new_policy():
     assert admission_display_fields({'status': 'passed', 'accepted_episodes': 1}) == {}
     assert not evidence_meets_minimum({'status': 'accepted_partial', 'accepted_episodes': 1})
+
+
+def test_formal_evidence_keeps_the_historical_default_and_requires_an_integer_minimum():
+    evidence = dict(status='passed', accepted_episodes=10, acceptance_policy=FORMAL_POLICY)
+    assert evidence_meets_minimum(evidence)
+    assert evidence_meets_minimum(dict(evidence, minimum_successful_episodes=10))
+    assert not evidence_meets_minimum(dict(evidence, minimum_successful_episodes=10.0))
 
 
 def offline_evidence(count=2, original_target=2, original_status='passed'):

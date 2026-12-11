@@ -125,15 +125,17 @@ def evidence_meets_minimum(evidence, *, official_mimicgen=False):
         return False
     if evidence.get("status") != "passed":
         return False
-    if policy is not None and evidence.get("minimum_successful_episodes", MIN_FORMAL_EPISODES) != MIN_FORMAL_EPISODES:
-        return False
+    if policy == FORMAL_POLICY:
+        minimum = evidence.get("minimum_successful_episodes", MIN_FORMAL_EPISODES)
+        if type(minimum) is not int or minimum != MIN_FORMAL_EPISODES:
+            return False
     minimum = MIN_FORMAL_EPISODES if official_mimicgen or policy is not None else 1
     return type(count) is int and count >= minimum
 
 
 def admission_display_fields(evidence):
     """Expose only scalar presentation facts, without relabelling old evidence."""
-    if evidence.get("acceptance_policy") not in {ADMISSION_POLICY, NATIVE_POLICY} or not evidence_meets_minimum(evidence):
+    if evidence.get("acceptance_policy") not in (ADMISSION_POLICY, NATIVE_POLICY) or not evidence_meets_minimum(evidence):
         return {}
     actual = evidence["accepted_episodes"]
     target = evidence["target_episodes"] if evidence["acceptance_policy"] == NATIVE_POLICY else evidence["formal_target_episodes"]
