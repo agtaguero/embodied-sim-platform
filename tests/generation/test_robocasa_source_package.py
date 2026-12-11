@@ -117,6 +117,26 @@ def test_registered_source_relocates_only_verified_bytes_and_preserves_its_pinne
         robocasa_assets.identity(new_root, expected_manifest_sha256=sha, registered_root=original)
 
 
+@pytest.mark.parametrize('field', ['manifest_sha256', 'asset_bindings_sha256'])
+def test_catalog_explains_source_drift_without_claiming_the_installation_moved(tmp_path, field):
+    from local_platform.generation import catalog_reads
+
+    path = tmp_path / 'input/provenance.json'
+    path.parent.mkdir()
+    source = {'source': {'id': 'unit'}, 'directory': str(tmp_path / '.local-data/source-replay/unit'),
+              'manifest_sha256': 'a' * 64, 'asset_bindings_sha256': 'b' * 64}
+    path.write_text(json.dumps({'source_identity': source, 'provenance_path': str(path),
+                                'hdf5_path': str(path.with_name('source.hdf5'))}))
+    task = {'input_provenance': 'input/provenance.json', 'input_provenance_sha256': sha256(path.read_bytes()).hexdigest()}
+    step = {'read': 'generation.robocasa_shared.prepared_input:prepared_input', 'merge': True,
+            'arguments': ['runtime_root', 'recipe.task', 'recipe.source']}
+    declaration = {'groups': [{'steps': [step], 'error': '输入不可用：'}]}
+    recipe = {'task': task, 'source': {**source, field: 'c' * 64}}
+    reason = catalog_reads.CatalogReads(tmp_path).apply(declaration, recipe, {}, {'available': True})
+    assert reason.startswith('输入不可用：官方源身份与准备记录不一致')
+    assert 'different registered installation roots' not in reason
+
+
 def test_relocated_preparation_requires_the_same_bootstrap_assets_and_source_identity(tmp_path):
     original, new_root = tmp_path / "original", tmp_path / "worker"
     source = {"id": "registered-drawer"}

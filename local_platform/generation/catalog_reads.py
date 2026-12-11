@@ -135,7 +135,13 @@ class CatalogReads:
                     else:
                         execution[step["field"]] = self._read(step, recipe, execution, runtime_binding)
             except ERRORS as exc:
-                reason = group.get("error", "") + str(exc)
+                detail = str(exc)
+                if detail == "Official source and HDF5 have different registered installation roots":
+                    # This provider error also covers an in-place source change.
+                    # Only the identity mismatch is common to both failures.
+                    detail = ("官方源身份与准备记录不一致，请核对源示范和资产。"
+                              "若已迁移，请确认官方源与 HDF5 来自同一登记目录。")
+                reason = group.get("error", "") + detail
         return reason
 
     def robots(self, declaration, recipe, execution):
