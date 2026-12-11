@@ -1,5 +1,6 @@
 """Dataset publication verifies sealed remote inspection without controller NPZ work."""
 from dataclasses import replace
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -38,14 +39,16 @@ def cloud_dataset(services, remote, monkeypatch):  # noqa: F811 - imported pytes
         identity = {key: attempt[key] for key in ('scope', 'run_id', 'attempt_id', 'fencing_token', 'pod_uid')}
         output = Path(runner.configuration.controller_output_root) / 'attempts' / attempt['attempt_id']
         output = output.joinpath(*(str(identity[key]) for key in ('scope', 'run_id', 'attempt_id', 'pod_uid')))
-        (output / 'inspection.json').write_bytes(canonical({'ok': True, 'result': checked}))
+        report = dict(checked, implementation_sha256=invocation['request']['implementation_sha256'])
+        (output / 'inspection.json').write_bytes(canonical({'ok': True, 'result': report}))
         (output / 'artifact-manifest.json').unlink()
         sealed = seal_outputs(output, identity, max_bytes=1024**2)
         (output / 'artifact-manifest.json').write_bytes(canonical(sealed))
         attempt['result']['artifacts'] = {'schema': 'sim-platform-artifact-reference.v1', 'path': 'artifact-manifest.json',
             **file_identity(output / 'artifact-manifest.json'), 'manifest_sha256': sealed['sha256'], 'file_count': len(sealed['files'])}
         attempt['result_sha256'] = digest(attempt['result'])
-        attempt['envelope'].update(profile_id=profile.id, profile_sha256=profile.sha256, image_digest=profile.image)
+        current = runner.configuration.profiles[profile.id]
+        attempt['envelope'].update(profile_id=current.id, profile_sha256=current.sha256, image_digest=current.image)
         return attempt
 
     executor.submit = worker
@@ -74,22 +77,43 @@ def test_cloud_publication_and_refresh_reuse_verified_metadata_without_npz_work(
     assert generation.dataset_directory(manifest['id']).exists()
 
 
-@pytest.mark.parametrize('change', ['profile', 'bytes', 'receipt'])
-def test_cloud_inspection_fails_closed_on_changed_profile_data_or_receipt(cloud_dataset, change):
+@pytest.mark.parametrize('change', ['profile', 'code', 'bytes', 'receipt'])
+def test_cloud_inspection_fails_closed_on_changed_profile_data_or_receipt(cloud_dataset, monkeypatch, change):
+    from fastapi import HTTPException
+
     generation, assets, bridge, manifest, calls, runner = cloud_dataset
     linked = bridge.ensure_published(manifest)
+    version = linked['version_id']
+    previous = assets.version(version)['last_integrity_check']
     if change == 'profile':
         profile = runner.configuration.profiles['dataset-cpu']
         runner.configuration.profiles[profile.id] = replace(profile, resources=Resources(2, 512, 0, 1024))
+    elif change == 'code':
+        monkeypatch.setattr(dataset_inspection, 'code_identity', lambda: 'd' * 64)
     elif change == 'bytes':
         (generation.dataset_directory(manifest['id']) / 'episodes/episode-one.npz').write_bytes(b'tampered')
     else:
         runner.executor.store.rows[0]['envelope']['profile_sha256'] = 'b' * 64
     with assets.repository.transaction() as db:
-        bridge.refresh(db, version_id=linked['version_id'])
-        state = db.execute('SELECT current_state FROM managed_bindings WHERE version_id=?', (linked['version_id'],)).fetchone()[0]
-    assert 'FAILED' in state
+        bridge.refresh(db, version_id=version)
+        state = json.loads(db.execute('SELECT current_state FROM managed_bindings WHERE version_id=?', (version,)).fetchone()[0])
+        with pytest.raises(HTTPException) as blocked:
+            bridge.require_available(db, version)
+        assert blocked.value.status_code == 409
     assert len(calls) == 1
+    assert assets.version(version)['last_integrity_check'] == previous
+    if change in ('profile', 'code'):
+        assert state['availability'] == 'UNKNOWN'
+        assert state['integrity'] == state['readability'] == 'NOT_CHECKED'
+        assert state['remote_inspection'] == previous['remote_inspection']
+        assert '重新核验' in blocked.value.detail
+        assert bridge.check(version)['availability'] == 'AVAILABLE'
+        with assets.repository.transaction() as db:
+            bridge.require_available(db, version)
+        assert len(calls) == 2
+    else:
+        assert state['availability'] == 'CORRUPT'
+        assert state['integrity'] == state['readability'] == 'FAILED'
 
 
 def test_remote_inspection_is_rejected_inside_metadata_transaction(cloud_dataset):
@@ -98,6 +122,26 @@ def test_remote_inspection_is_rejected_inside_metadata_transaction(cloud_dataset
         with pytest.raises(RuntimeError, match='metadata transaction'):
             bridge._remote_inspect(manifest['id'], manifest['sha256'])
     assert not calls
+
+
+def test_transient_read_error_preserves_the_last_managed_check(cloud_dataset, monkeypatch):
+    from local_platform.execution_errors import VersionReadUnavailable
+
+    _, assets, bridge, manifest, calls, _ = cloud_dataset
+    version = bridge.ensure_published(manifest)['version_id']
+    previous = assets.version(version)
+
+    def unavailable(*_):
+        raise VersionReadUnavailable('Object store temporarily unavailable')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(bridge, '_sealed_inspection', unavailable)
+        with pytest.raises(VersionReadUnavailable), assets.repository.transaction() as db:
+            bridge.require_available(db, version)
+    assert assets.version(version) == previous
+    with assets.repository.transaction() as db:
+        bridge.require_available(db, version)
+    assert len(calls) == 1
 
 
 def test_import_inspection_reuses_only_the_fenced_sealed_report(services, remote, monkeypatch):  # noqa: F811

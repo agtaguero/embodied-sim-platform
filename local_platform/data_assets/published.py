@@ -16,7 +16,12 @@ from local_platform.data_assets.models import PublishedDataset
 from local_platform.data_assets.registry import canonical
 from local_platform.data_assets.service import identifier, now
 from local_platform.data_assets.manifest import read_manifest
+from local_platform.execution_errors import VersionReadUnavailable
 from local_platform.native.content import safe_path
+
+
+class _InspectionRequired(ValueError):
+    """The current cluster inspector has no applicable receipt for this binding."""
 
 
 class PublishedDatasetAssets:
@@ -110,7 +115,6 @@ class PublishedDatasetAssets:
             names.add(entry['path'])
 
     def validation_inspection(self, dataset_id, manifest_sha256, registration_id):
-        from .dataset_inspection import code_identity
         with self.data_assets.repository.lock:
             row = self.data_assets.repository.db.execute(
                 "SELECT manifest_sha256,current_state FROM managed_bindings WHERE dataset_id=?", (dataset_id,)
@@ -118,9 +122,8 @@ class PublishedDatasetAssets:
         if row and row["manifest_sha256"] != manifest_sha256:
             raise ValueError("Published dataset is bound to a different manifest")
         receipt = json.loads(row["current_state"]).get("remote_inspection") if row else None
-        profile = self._cluster().profile_for('dataset.inspect', route='dataset_inspection')
-        if receipt and (receipt.get('profile_sha256'), receipt.get('implementation_sha256')) == (profile.sha256, code_identity()):
-            from local_platform.execution_errors import AttemptFenced, VersionReadUnavailable
+        if receipt is not None:
+            from local_platform.execution_errors import AttemptFenced
             try:
                 return self._sealed_inspection(dataset_id, manifest_sha256, receipt), receipt
             except VersionReadUnavailable:
@@ -183,16 +186,24 @@ class PublishedDatasetAssets:
         from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
         from .dataset_inspection import code_identity
         cluster = self._cluster()
-        profile = cluster.profile_for('dataset.inspect', route='dataset_inspection')
-        if (receipt.get('profile_id') != profile.id or receipt.get('profile_sha256') != profile.sha256
-                or receipt.get('image_digest') != profile.image or receipt.get('implementation_sha256') != code_identity()):
-            raise ValueError('Dataset inspection profile or code changed; run a new check')
-        runner = RemoteWorkerRunner(cluster)
+        if not isinstance(receipt, dict):
+            raise ValueError('Invalid dataset inspection receipt')
         attempt = cluster.executor.store.get(receipt['attempt_id'])
         if (attempt.get('result_sha256') != receipt['result_sha256'] or
                 any(attempt['envelope'].get(key) != receipt[key]
                     for key in ('profile_id', 'profile_sha256', 'image_digest'))):
             raise ValueError('Dataset inspection receipt changed')
+        code_field = {'dataset_inspection': 'implementation_sha256', 'dataset_import': 'inspection_sha256'}.get(attempt['scope'])
+        if code_field is None:
+            raise ValueError('Attempt was not an enrolled dataset inspection')
+        request = attempt['envelope']['payload']['invocation']['request']
+        if request[code_field] != receipt['implementation_sha256']:
+            raise ValueError('Dataset inspection receipt differs from its frozen request')
+        profile = cluster.profile_for('dataset.inspect', route='dataset_inspection')
+        if (receipt['profile_id'] != profile.id or receipt['profile_sha256'] != profile.sha256
+                or receipt['image_digest'] != profile.image or receipt['implementation_sha256'] != code_identity()):
+            raise _InspectionRequired('托管检查器或执行配置已变化，请重新核验托管文件')
+        runner = RemoteWorkerRunner(cluster)
         handle = RemoteHandle(runner, attempt)
         with runner.verify(handle, attempt) as verified:
             if attempt['scope'] == 'dataset_import':
@@ -201,10 +212,8 @@ class PublishedDatasetAssets:
                         or self.import_inspection_receipt(verified, manifest) != receipt):
                     raise ValueError('Inspection belongs to another dataset import')
                 report = 'data/inspection.json'
-            elif attempt['scope'] == 'dataset_inspection':
-                report = 'inspection.json'
             else:
-                raise ValueError('Attempt was not an enrolled dataset inspection')
+                report = 'inspection.json'
             response = verified.json(report, 32 * 1024**2)
             value = response['result']
             if not response.get('ok') or value.get('implementation_sha256') != receipt['implementation_sha256']:
@@ -219,9 +228,7 @@ class PublishedDatasetAssets:
                 if self._cluster() is not None:
                     if metadata_only:
                         if receipt is None:
-                            return ({"availability": "UNKNOWN", "current_availability": "UNKNOWN",
-                                "integrity": "NOT_CHECKED", "readability": "NOT_CHECKED", "observed_at": now(),
-                                "file_count": 0, "errors": ["当前目标镜像尚无托管文件检查，请执行检查"]}, None)
+                            raise _InspectionRequired("当前目标镜像尚无托管文件检查，请重新核验托管文件")
                         inspection = self._sealed_inspection(dataset_id, manifest_sha256, receipt)
                     else:
                         inspection, receipt = self._remote_inspect(dataset_id, manifest_sha256)
@@ -234,6 +241,13 @@ class PublishedDatasetAssets:
                      "readability": "PASSED", "observed_at": now(), "file_count": len(files), "errors": [],
                      **({"remote_inspection": receipt} if receipt is not None else {})},
                     (manifest, files, metadata, families))
+        except VersionReadUnavailable:
+            raise
+        except _InspectionRequired as exc:
+            return ({"availability": "UNKNOWN", "current_availability": "UNKNOWN",
+                     "integrity": "NOT_CHECKED", "readability": "NOT_CHECKED", "observed_at": now(),
+                     "file_count": 0, "errors": [str(exc)],
+                     **({"remote_inspection": receipt} if receipt is not None else {})}, None)
         except (OSError, ValueError, KeyError, TypeError, EOFError, RuntimeError, zipfile.BadZipFile, HTTPException) as exc:
             missing = isinstance(exc, FileNotFoundError) or isinstance(exc, HTTPException) and exc.status_code == 404
             state = "MISSING" if missing else "CORRUPT"
@@ -266,8 +280,10 @@ class PublishedDatasetAssets:
         version = self.data_assets._version(db, version_id)
         self.refresh(db, version_id=version_id)
         row = db.execute("SELECT current_state FROM managed_bindings WHERE version_id=?", (version_id,)).fetchone()
-        if row is not None and json.loads(row[0])["availability"] != "AVAILABLE":
-            raise HTTPException(409, "托管数据当前不可用，不能增加消费者或派生版本")
+        if row is not None:
+            state = json.loads(row[0])
+            if state["availability"] != "AVAILABLE":
+                raise HTTPException(409, "托管数据当前不可用，不能增加消费者或派生版本。" + "；".join(state["errors"]))
         for parent in version["descriptor"]["process"]["parent_version_ids"]:
             self.require_available(db, parent, visited)
 

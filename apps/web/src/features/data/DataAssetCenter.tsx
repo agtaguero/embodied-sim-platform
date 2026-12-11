@@ -134,7 +134,7 @@ const statusNames: Record<string, string> = {
   AVAILABLE: '文件可用',
   MISSING: '文件缺失',
   CORRUPT: '文件损坏',
-  UNKNOWN: '未连接存储',
+  UNKNOWN: '待核验',
   PASSED: '已通过',
   FAILED: '未通过',
   NATIVE_SUCCESS_VERIFIED: '原生成功已验证',

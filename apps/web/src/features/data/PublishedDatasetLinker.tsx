@@ -122,6 +122,7 @@ export type ManagedVersion = {
   managed_binding?: { dataset_id: string; manifest_sha256: string }
   last_integrity_check?: unknown
   current_availability?: string
+  errors?: string[]
   last_checked_at?: string | null
 }
 
@@ -149,6 +150,9 @@ export function ManagedDatasetStatus({
       <p className="registry-section-note">
         显示上次检查结果；本次查询不重新读取全部文件。执行与导出另行检查，可按需重新核验。
       </p>
+      {version.errors?.map((reason) => (
+        <p key={reason}>{reason}</p>
+      ))}
       {error && (
         <p className="registry-error" role="alert">
           {error}
