@@ -62,37 +62,45 @@ def _offline_admission_matches_original(evidence):
             and (original_status != "partial" or not reached))
 
 
+def _positive_result_matches(evidence, target, minimum_target):
+    """Check exact integer counts and the recorded outcome against the policy's target."""
+    count = evidence.get("accepted_episodes")
+    minimum = evidence.get("minimum_successful_episodes")
+    if (type(count) is not int or count < 1 or type(target) is not int or target < minimum_target
+            or type(minimum) is not int or minimum != 1):
+        return False
+    reached = count >= target
+    if evidence.get("target_reached") is not reached:
+        return False
+    shortfall = evidence.get("quantity_shortfall")
+    if reached:
+        return evidence.get("status") == "passed" and shortfall is None
+    return (evidence.get("status") == "accepted_partial" and isinstance(shortfall, dict)
+            and type(shortfall.get("actual")) is int and shortfall["actual"] == count
+            and type(shortfall.get("target")) is int and shortfall["target"] == target
+            and isinstance(shortfall.get("reason"), str) and bool(shortfall["reason"].strip()))
+
+
 def native_result_verified(evidence):
     """Check the recorded outcome and readback, independent of the exporter version."""
-    if evidence.get("acceptance_policy") != NATIVE_POLICY:
+    if (evidence.get("acceptance_policy") != NATIVE_POLICY or evidence.get("validation_scope") != "native_workbench"
+            or evidence.get("native_execution_performed") is not True
+            or not _positive_result_matches(evidence, evidence.get("target_episodes"), 1)):
         return False
-    count, target = evidence.get("accepted_episodes"), evidence.get("target_episodes")
+    count = evidence["accepted_episodes"]
     exported = evidence.get("export")
     if not isinstance(exported, dict) or not isinstance(exported.get("verification"), dict):
         return False
     report = exported["verification"]
+    if (report.get("verified") is not True or report.get("lerobot_version") != "0.4.4"
+            or type(report.get("episodes")) is not int or report["episodes"] != count
+            or type(report.get("frames")) is not int or report["frames"] < count):
+        return False
     cameras = report.get("camera_keys")
     if evidence.get("state_observation") == "obs__policy_state":
-        observations_verified = cameras == []
-    else:
-        observations_verified = isinstance(cameras, list) and bool(cameras)
-    if (evidence.get("validation_scope") != "native_workbench" or evidence.get("native_execution_performed") is not True
-            or type(count) is not int or count < 1 or type(target) is not int or target < 1
-            or evidence.get("minimum_successful_episodes") != 1
-            or type(evidence.get("target_reached")) is not bool
-            or report.get("verified") is not True or report.get("lerobot_version") != "0.4.4"
-            or report.get("episodes") != count or type(report.get("frames")) is not int
-            or report["frames"] < count or not observations_verified):
-        return False
-    reached = count >= target
-    shortfall = evidence.get("quantity_shortfall")
-    if evidence["target_reached"] != reached:
-        return False
-    if reached:
-        return evidence.get("status") == "passed" and shortfall is None
-    return (evidence.get("status") == "accepted_partial" and isinstance(shortfall, dict)
-            and shortfall.get("actual") == count and shortfall.get("target") == target
-            and isinstance(shortfall.get("reason"), str) and bool(shortfall["reason"].strip()))
+        return cameras == []
+    return (isinstance(cameras, list) and bool(cameras)
+            and all(isinstance(key, str) and key.strip() for key in cameras))
 
 
 def evidence_meets_minimum(evidence, *, official_mimicgen=False):
@@ -110,24 +118,9 @@ def evidence_meets_minimum(evidence, *, official_mimicgen=False):
         "assessment_target_episodes", "original_validation_scope", "target_basis"))
     if offline and not _offline_admission_matches_original(evidence):
         return False
-    count = evidence.get("accepted_episodes", 0)
     if policy == ADMISSION_POLICY:
-        target = evidence.get("formal_target_episodes")
-        shortfall = evidence.get("quantity_shortfall")
-        if (type(count) is not int or count < 1 or type(target) is not int
-                or target < MIN_FORMAL_EPISODES or type(evidence.get("minimum_successful_episodes")) is not int
-                or evidence["minimum_successful_episodes"] != 1
-                or type(evidence.get("target_reached")) is not bool):
-            return False
-        reached = count >= target
-        if evidence["target_reached"] != reached:
-            return False
-        if reached:
-            return evidence.get("status") == "passed" and shortfall is None
-        return (evidence.get("status") == "accepted_partial" and isinstance(shortfall, dict)
-                and type(shortfall.get("actual")) is int and shortfall["actual"] == count
-                and type(shortfall.get("target")) is int and shortfall["target"] == target
-                and isinstance(shortfall.get("reason"), str) and bool(shortfall["reason"].strip()))
+        return _positive_result_matches(evidence, evidence.get("formal_target_episodes"), MIN_FORMAL_EPISODES)
+    count = evidence.get("accepted_episodes", 0)
     if policy is not None and policy != FORMAL_POLICY:
         return False
     if evidence.get("status") != "passed":

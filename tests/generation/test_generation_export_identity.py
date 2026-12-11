@@ -13,6 +13,7 @@ from tests.generation.test_generation_dataops import dataset
 from tests.generation import test_generation_native_validation as native_validation_tests
 
 validation = native_validation_tests.validation
+fake_export = native_validation_tests.fake_export
 
 
 @pytest.fixture
@@ -108,19 +109,6 @@ def test_export_controller_rejects_missing_stale_or_changed_worker_identity(
     assert result.status_code == 422, result.text
     assert not list((service.root / 'exports').iterdir())
     assert service._export_leases == {}
-
-
-def fake_export(service, dataset_id, code_sha256):
-    export_id = 'export-' + '1' * 32
-    value = {'id': export_id, 'dataset_id': dataset_id, 'dataset_sha256': service.dataset(dataset_id)['sha256'],
-             'format': 'lerobot_v3', 'extension': '.zip',
-             'verification': {'verified': True, 'lerobot_version': '0.4.4', 'episodes': 1, 'frames': 2,
-                              'camera_keys': ['rgb'], 'export_code_sha256': code_sha256}}
-    directory = service.root / 'exports'
-    directory.mkdir(exist_ok=True)
-    (directory / (export_id + '.zip')).write_bytes(b'bounded-software-export-fixture')
-    atomic_json(directory / (export_id + '.json'), value)
-    return value
 
 
 @pytest.mark.parametrize('damage', ['missing', 'different', 'changed_during_export'])

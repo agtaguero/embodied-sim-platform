@@ -149,19 +149,24 @@ def test_official_export_failure_does_not_publish_admission(validation, monkeypa
     assert not service.catalog()['items'][0]['available']
 
 
+def fake_export(service, dataset_id, code_sha256):
+    export_id = 'export-' + '1' * 32
+    value = {'id': export_id, 'dataset_id': dataset_id, 'dataset_sha256': service.dataset(dataset_id)['sha256'],
+             'format': 'lerobot_v3', 'extension': '.zip',
+             'verification': {'verified': True, 'lerobot_version': '0.4.4', 'episodes': 1, 'frames': 2,
+                              'camera_keys': ['rgb'], 'export_code_sha256': code_sha256}}
+    directory = service.root / 'exports'
+    directory.mkdir(exist_ok=True)
+    (directory / (export_id + '.zip')).write_bytes(b'bounded-software-export-fixture')
+    atomic_json(directory / (export_id + '.json'), value)
+    return value
+
+
 def test_identity_change_during_official_export_cannot_publish_current_admission(validation, monkeypatch):
     service, client, _ = validation
     p, job = completed(validation)
     def change_identity(dataset_id, request):
-        # A bounded export fixture exercises the post-export identity gate only.
-        export_id = 'export-' + '1'*32
-        value = {'id':export_id,'dataset_id':dataset_id,'dataset_sha256':service.dataset(dataset_id)['sha256'],
-                 'format':'lerobot_v3','extension':'.zip',
-                 'verification':{'verified':True,'lerobot_version':'0.4.4','episodes':1,'frames':2,
-                                 'camera_keys':['rgb'],'export_code_sha256':export_code_identity()}}
-        directory=service.root/'exports';directory.mkdir(exist_ok=True)
-        (directory/(export_id+'.zip')).write_bytes(b'test-export')
-        atomic_json(directory/(export_id+'.json'),value)
+        value = fake_export(service, dataset_id, export_code_identity())
         monkeypatch.setattr(catalog,'code_identity',lambda provider:'changed-during-export')
         return value
     monkeypatch.setattr(service,'export_training_dataset',change_identity)
@@ -171,21 +176,47 @@ def test_identity_change_during_official_export_cannot_publish_current_admission
     assert service._export_leases == {} and service._validation_jobs == set()
 
 
+@pytest.fixture
+def native_record():
+    return dict(acceptance_policy=NATIVE_POLICY, validation_scope='native_workbench',
+                native_execution_performed=True, minimum_successful_episodes=1,
+                accepted_episodes=1, target_episodes=1, target_reached=True,
+                quantity_shortfall=None, status='passed',
+                export={'verification': dict(verified=True, lerobot_version='0.4.4', episodes=1,
+                                             frames=2, camera_keys=['rgb'], export_code_sha256='a'*64)})
+
+
 @pytest.mark.parametrize('change', [
-    {'accepted_episodes':0}, {'target_episodes':0}, {'target_reached':False},
-    {'validation_scope':'diagnostic'}, {'native_execution_performed':False},
-    {'export':{}}, {'export':[]},
-    {'export':{'verification':{'verified':True,'lerobot_version':'0.4.4','episodes':1,'frames':2,'camera_keys':['rgb']}}},
-    {'export':{'verification':{'verified':False,'lerobot_version':'0.4.4','episodes':1,'frames':2,'camera_keys':['rgb']}}},
+    {'accepted_episodes': 0}, {'target_episodes': 0}, {'target_reached': False}, {'target_reached': 1},
+    {'validation_scope': 'diagnostic'}, {'native_execution_performed': False},
+    {'minimum_successful_episodes': True}, {'minimum_successful_episodes': 1.0},
+    {'export': {}}, {'export': []},
 ])
-def test_native_policy_requires_positive_success_and_official_readback(change):
-    original = {'acceptance_policy':NATIVE_POLICY,'validation_scope':'native_workbench',
-        'native_execution_performed':True,'minimum_successful_episodes':1,
-        'accepted_episodes':1,'target_episodes':1,'target_reached':True,'quantity_shortfall':None,'status':'passed',
-        'export':{'verification':{'verified':True,'lerobot_version':'0.4.4','episodes':1,'frames':2,
-                                 'camera_keys':['rgb'],'export_code_sha256':'a'*64}}}
-    assert evidence_meets_minimum(original, official_mimicgen=True)
-    assert not evidence_meets_minimum({**original,**change}, official_mimicgen=True)
+def test_native_policy_requires_positive_success_and_official_readback(native_record, change):
+    assert evidence_meets_minimum(native_record, official_mimicgen=True)
+    assert not evidence_meets_minimum({**native_record, **change}, official_mimicgen=True)
+
+
+@pytest.mark.parametrize(('field', 'value'), [
+    ('verified', False), ('episodes', True), ('episodes', 1.0), ('frames', True),
+    ('frames', 0), ('lerobot_version', '0.4.3'), ('export_code_sha256', None),
+])
+def test_native_readback_rejects_each_invalid_field(native_record, field, value):
+    report = native_record['export']['verification']
+    if value is None:
+        del report[field]
+    else:
+        report[field] = value
+    assert not evidence_meets_minimum(native_record)
+
+
+@pytest.mark.parametrize(('field', 'value'), [('actual', True), ('actual', 1.0), ('target', 2.0)])
+def test_native_partial_counts_must_be_integers(native_record, field, value):
+    native_record.update(status='accepted_partial', target_episodes=2, target_reached=False,
+                         quantity_shortfall=dict(actual=1, target=2, reason='candidate_budget'))
+    assert evidence_meets_minimum(native_record)
+    native_record['quantity_shortfall'][field] = value
+    assert not evidence_meets_minimum(native_record)
 
 
 def test_invalid_record_shape_blocks_instead_of_reopening_legacy_evidence(tmp_path):
@@ -201,15 +232,13 @@ def test_invalid_record_shape_blocks_instead_of_reopening_legacy_evidence(tmp_pa
     ('obs__policy_state', None, False),
     (None, [], False),
     (None, ['rgb'], True),
+    (None, [None], False),
+    (None, ['rgb', '  '], False),
 ])
-def test_native_observation_evidence_matches_the_recorded_modality(state_observation, cameras, accepted):
-    record = dict(acceptance_policy=NATIVE_POLICY, validation_scope='native_workbench',
-                  native_execution_performed=True, minimum_successful_episodes=1,
-                  accepted_episodes=1, target_episodes=1, target_reached=True,
-                  quantity_shortfall=None, status='passed', state_observation=state_observation,
-                  export={'verification': dict(verified=True, lerobot_version='0.4.4', episodes=1,
-                                               frames=2, camera_keys=cameras, export_code_sha256='a'*64)})
-    assert evidence_meets_minimum(record) is accepted
+def test_native_observation_evidence_matches_the_recorded_modality(native_record, state_observation, cameras, accepted):
+    native_record['state_observation'] = state_observation
+    native_record['export']['verification']['camera_keys'] = cameras
+    assert evidence_meets_minimum(native_record) is accepted
 
 
 @pytest.mark.native
