@@ -60,6 +60,16 @@ def test_different_roots_are_verified_independently(pinned, tmp_path):
     assert [root for root, _ in pinned.calls] == [pinned.root, other]
 
 
+def test_advisory_asset_reuse_preserves_the_registered_location_policy(pinned, tmp_path):
+    with display._advisory_mimicgen_assets():
+        assert read(pinned, registered_root=pinned.root) == pinned.expected
+        assert read(pinned, portable=True) == pinned.expected
+        with pytest.raises(ValueError, match='relocated|Relocated|binding'):
+            read(pinned, registered_root=tmp_path / 'wrong')
+        assert read(pinned, registered_root=pinned.root) == pinned.expected
+    assert len(pinned.calls) == 3
+
+
 def test_different_manifest_cannot_reuse_first_success(pinned):
     manifest = pinned.root / assets.MANIFEST
     with pytest.raises(ValueError, match='tree changed'):

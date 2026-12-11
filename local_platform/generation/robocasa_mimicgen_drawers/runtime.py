@@ -6,6 +6,7 @@ import importlib.metadata
 import os
 from pathlib import Path
 from ..robocasa_shared.source_repositories import frozen_sources
+from ..robocasa_shared.prepared_input import prepared_input
 import re
 import sys
 
@@ -108,10 +109,7 @@ def execution_binding(runtime_root, task_id, *, fresh=False):
         dataset_meta_sha256=task['dataset_meta_sha256'])
     if any(source.get(key) != value for key, value in expected_source.items()):
         raise ValueError('Official drawer source/task binding differs')
-    provenance_path = _inside(root, task['input_provenance'])
-    if file_hash(provenance_path) != task['input_provenance_sha256']:
-        raise ValueError('Drawer adapted source provenance file differs')
-    input_record = read_json(provenance_path)
+    input_record, original_root = prepared_input(root, task, official)
     if (input_record.get('schema_version') != 'robocasa-mimicgen-input.v1'
             or input_record.get('task_id') != task_id
             or input_record.get('source_id') != task['source_id']
@@ -131,7 +129,7 @@ def execution_binding(runtime_root, task_id, *, fresh=False):
         raise ValueError('Official drawer prepared source identity differs')
     _prepared_annotations(prepared, task_id)
     runtime['assets'] = robocasa_mimicgen_assets.identity(root,
-        expected_manifest_sha256=definition['assets_manifest_sha256'], fresh=True)
+        expected_manifest_sha256=definition['assets_manifest_sha256'], fresh=True, registered_root=original_root)
     return dict(software_renderer=software_egl.identity(fresh=fresh), official_source=official, mimicgen_input=input_record,
                 mimicgen_prepared=prepared, mimicgen_runtime=runtime)
 

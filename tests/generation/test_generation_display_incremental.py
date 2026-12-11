@@ -1,6 +1,7 @@
 """Receipt changes recheck the affected public rows while execution stays fresh."""
 from copy import deepcopy
 from contextvars import ContextVar
+import errno
 import hashlib
 import json
 import os
@@ -313,6 +314,34 @@ def test_scan_hashes_shared_bytes_once_and_detects_changes_before_publication(tm
         path.write_bytes(b'new')
         os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
     assert retained_alias(path) == hashlib.sha256(b'new').hexdigest() and len(calls) == 2
+
+
+def test_source_scan_shares_directory_watches_and_never_caches_unwatched_files(tmp_path, monkeypatch):
+    from local_platform.data_assets import source_integrity
+    paths = [tmp_path / name for name in ('a', 'b', 'other/c')]
+    paths[-1].parent.mkdir()
+    for path in paths:
+        path.write_bytes(b'old')
+    watched, reads = [], []
+    original = source_integrity.file_hash
+
+    def watch(self, path):
+        watched.append(path)
+        if path == paths[-1].parent:
+            raise OSError(errno.ENOSPC, 'watch quota exhausted')
+
+    def counted(path):
+        reads.append(path)
+        return original(path)
+
+    monkeypatch.setattr(display.FileChanges, 'watch', watch)
+    monkeypatch.setattr(source_integrity, 'file_hash', counted)
+    with display._advisory_file_hashes():
+        for path in paths:
+            for _ in range(2):
+                assert source_integrity.file_hash(path) == hashlib.sha256(b'old').hexdigest()
+    assert watched.count(tmp_path) == 1
+    assert reads == [*paths, paths[-1]]
 
 
 def test_partial_scan_after_restart_keeps_the_restored_snapshot_age(recipes):

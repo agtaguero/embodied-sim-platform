@@ -96,5 +96,6 @@ def execution_binding(runtime_root, task_id, *, fresh=False):
                    pretrain_compat=dict(path=str(compat_path), kwargs=compat['kwargs'], sha256=compat['sha256']),
                    interface_name=task['prepared']['interface_name'],
                    expected_gripper=task.get('resolved_gripper_binding'),
-                   assets=robocasa_assets.identity(root, expected_manifest_sha256=task['assets_manifest_sha256'], fresh=True))
+                   assets=robocasa_assets.identity(root, expected_manifest_sha256=task['assets_manifest_sha256'],
+                                                   fresh=True, portable=True))
     return dict(**pool, mimicgen_runtime=runtime, software_renderer=software_egl.identity(fresh=fresh))

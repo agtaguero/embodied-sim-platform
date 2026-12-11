@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime, timezone
+import errno
 import hashlib
 import json
 import os
@@ -139,6 +140,14 @@ def _gate_bindings(raw, checksum):
     return checksum, {}
 
 
+def _renderer_binding():
+    # Mesa selection and the loader path are part of the frozen execution.
+    # Bind their settings without probing a renderer or persisting host paths.
+    return digest({key: os.environ.get(key) for key in (
+        'LD_LIBRARY_PATH', 'SIM_PLATFORM_MESA_VENDOR_JSON', 'SIM_PLATFORM_EGL_LIBRARY',
+        'SIM_PLATFORM_MESA_EGL_LIBRARY', 'SIM_PLATFORM_MESA_DRI_LIBRARY')})
+
+
 def display_context(config, data_root, *, root=ROOT):
     """Hash bounded repository metadata, never native assets/HDF5/interpreters.
 
@@ -159,7 +168,7 @@ def display_context(config, data_root, *, root=ROOT):
         for source in (*providers.COMMON_SOURCES, *registration['sources']):
             paths.update(providers._files(providers._source(root, source)))
         paths.update(providers._files(providers._module_source(registration['module'], root)))
-    hashes, size = {}, 0
+    hashes, size = {'<software-renderer>': _renderer_binding()}, 0
     gate = root / 'config/generation/capability-gate.json'
     for path in sorted(paths):
         if path.is_symlink() or not path.is_file():
@@ -425,13 +434,15 @@ def _advisory_mimicgen_assets():
     original, entries = assets.identity, {}
     changes = FileChanges()
 
-    def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):
+    def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4,
+                 registered_root=None, portable=False):
+        options = dict(expected_manifest_sha256=expected_manifest_sha256, fresh=fresh, workers=workers,
+                       registered_root=registered_root, portable=portable)
         if (fresh is not True or not isinstance(expected_manifest_sha256, str)
                 or type(workers) is not int or not 1 <= workers <= 4):
-            return original(runtime_root, expected_manifest_sha256=expected_manifest_sha256,
-                            fresh=fresh, workers=workers)
+            return original(runtime_root, **options)
         root = Path(runtime_root).resolve(strict=True)
-        key = (root, expected_manifest_sha256)
+        key = (root, expected_manifest_sha256, registered_root, portable)
         if key not in entries:
             snapshot = assets._snapshot(root)
             before = (snapshot, file_stamp(root / assets.MANIFEST))
@@ -439,15 +450,14 @@ def _advisory_mimicgen_assets():
             # The local inventory has many files per directory, including linked trees.
             for parent in {Path(row['resolved_path']).parent for row in snapshot[0]['files']}:
                 changes.watch(parent)
-            value = original(root, expected_manifest_sha256=expected_manifest_sha256,
-                             fresh=True, workers=workers)
-            entries[key] = (before, deepcopy(value), workers)
+            value = original(root, **options)
+            entries[key] = (before, deepcopy(value))
         return deepcopy(entries[key][1])
 
     assets.identity = identity
     try:
         yield
-        for (root, _), (before, _, _) in entries.items():
+        for (root, *_), (before, _) in entries.items():
             if (assets._snapshot(root), file_stamp(root / assets.MANIFEST)) != before or changes.changed():
                 raise ValueError('Advisory MimicGen asset tree changed during scanning')
     finally:
@@ -463,6 +473,7 @@ def _advisory_file_hashes():
     original, replay_original = source_integrity.file_hash, source_replay.file_hash
     checksums = ReadCache(max_entries=65536, max_loaders=None)
     observed = {}
+    watched = set()
     changes = FileChanges()
     active = True
 
@@ -477,8 +488,20 @@ def _advisory_file_hashes():
         if observed.setdefault(path, before) != before:
             raise ValueError(f'Official file changed during catalog scan: {path}')
 
+        # Watch sibling files together. A large source pool can exceed the
+        # user's inotify quota well before it reaches the cache entry limit.
+        parent = path.resolve(strict=True).parent
+        if parent not in watched:
+            try:
+                changes.watch(parent)
+            except OSError as exc:
+                if exc.errno != errno.ENOSPC:
+                    raise
+                # An unwatched result must never enter the shared digest cache.
+                return original(path)
+            watched.add(parent)
+
         def read():
-            changes.watch(path.resolve(strict=True))
             value = original(path)
             if file_stamp(path) != before:
                 raise ValueError(f'Official file changed during catalog scan: {path}')
@@ -1105,7 +1128,8 @@ class DisplayGenerationService(GenerationService):
             from local_platform.generation.catalog import runtime_root
             root = Path(manager.directory)
             dirs = (root / 'generation/native-validations', root / 'generation/native-validation-records')
-            return (digest(manager.config()), str(runtime_root()), *(file_stamp(p) if p.is_dir() else None for p in dirs))
+            return (digest(manager.config()), str(runtime_root()), _renderer_binding(),
+                    *(file_stamp(p) if p.is_dir() else None for p in dirs))
         self.display = DurableCatalogDisplay(loader, context, context_hint=hint,
             directory=Path(manager.directory) / 'catalog-display',
             invalidated=self._strict_reads.invalidate if native else None)

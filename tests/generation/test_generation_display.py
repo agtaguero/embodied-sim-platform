@@ -299,6 +299,11 @@ def test_display_context_checks_small_code_gate_config_and_root_without_native(t
         path.write_text('{}')
     assert display.display_context({'x': 1}, tmp_path/'data', root=tmp_path) != before
     assert display.display_context({}, tmp_path/'other-data', root=tmp_path) != before
+    for variable in ('LD_LIBRARY_PATH', 'SIM_PLATFORM_MESA_DRI_LIBRARY'):
+        with monkeypatch.context() as environment:
+            environment.setenv(variable, '/isolated/other-renderer')
+            changed = display.display_context({}, tmp_path/'data', root=tmp_path)
+            assert changed != before and '/isolated/other-renderer' not in str(changed)
     monkeypatch.setattr(catalog, 'runtime_root', lambda: tmp_path/'other-runtime')
     assert display.display_context({}, tmp_path/'data', root=tmp_path) != before
 

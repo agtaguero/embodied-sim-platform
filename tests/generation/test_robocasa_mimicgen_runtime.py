@@ -36,6 +36,7 @@ def bound_input(tmp_path, monkeypatch):
         'selected_episodes': [{'hdf5_demo': key} for key in definition['prepared']['demo_keys']]}
     provenance_path = tmp_path/definition['input_provenance']
     provenance_path.parent.mkdir(parents=True); provenance_path.write_text(json.dumps(provenance))
+    definition['input_provenance_sha256'] = file_hash(provenance_path)
     config = tmp_path/'binding.json'; config.write_text(json.dumps(definition))
     monkeypatch.setattr(runtime, 'DEFINITION', config)
     monkeypatch.setattr(runtime.software_egl, 'identity', lambda **kwargs: {'renderer': 'test-software'})

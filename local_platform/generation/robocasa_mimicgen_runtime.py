@@ -6,6 +6,7 @@ import importlib.metadata
 import os
 from pathlib import Path
 from .robocasa_shared.source_repositories import frozen_sources
+from .robocasa_shared.prepared_input import prepared_input
 import sys
 
 from . import software_egl
@@ -31,10 +32,10 @@ def execution_binding(runtime_root, *, fresh=False):
         raise ValueError('Official pretrain configuration identity differs')
     runtime = dict(sources=sources, template=dict(path=str(template), sha256=file_hash(template)),
         pretrain_compat=dict(path=str(official_pretrain), sha256=compat['sha256'], kwargs=compat['kwargs']))
-    runtime['assets'] = robocasa_mimicgen_assets.identity(root,
-        expected_manifest_sha256=definition['assets_manifest_sha256'], fresh=True)
     official = source_identity(definition['source_id'], root, fresh=fresh)
-    input_record = read_json(root/definition['input_provenance'])
+    input_record, original_root = prepared_input(root, definition, official)
+    runtime['assets'] = robocasa_mimicgen_assets.identity(root,
+        expected_manifest_sha256=definition['assets_manifest_sha256'], fresh=True, registered_root=original_root)
     if (input_record.get('schema_version') != 'robocasa-mimicgen-input.v1' or
             input_record.get('source_identity') != official or
             input_record.get('sha256') != definition['input_sha256'] or

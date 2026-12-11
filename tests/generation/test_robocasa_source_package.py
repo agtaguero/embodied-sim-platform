@@ -9,7 +9,7 @@ from local_platform.cluster_execution.artifact_store import source_layout
 from local_platform.native.content import digest
 from local_platform import robocasa_assets
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
-from local_platform.generation import robocasa_mimicgen_tasks_source as demonstrations
+from local_platform.generation.robocasa_shared.prepared_input import prepared_input
 
 
 def miniature_source(tmp_path, monkeypatch):
@@ -117,7 +117,7 @@ def test_registered_source_relocates_only_verified_bytes_and_preserves_its_pinne
         robocasa_assets.identity(new_root, expected_manifest_sha256=sha, registered_root=original)
 
 
-def test_relocated_preparation_requires_the_same_bootstrap_assets_and_source_identity(tmp_path, monkeypatch):
+def test_relocated_preparation_requires_the_same_bootstrap_assets_and_source_identity(tmp_path):
     original, new_root = tmp_path / "original", tmp_path / "worker"
     source = {"id": "registered-drawer"}
     relative = ".local-data/generation-inputs/registered-drawer/input/provenance.json"
@@ -129,25 +129,45 @@ def test_relocated_preparation_requires_the_same_bootstrap_assets_and_source_ide
     local.write_bytes(b"v 1 2 3")
     checksum = sha256(local.read_bytes()).hexdigest()
     entry = {"path": manifest_name, "sha256": checksum, "size_bytes": local.stat().st_size}
-    monkeypatch.setattr(demonstrations, "bootstrap_assets", lambda source, root: [entry])
+    index = {"assets": [entry]}
+    source["source_index_sha256"] = digest(index)
+    manifest = new_root / ".local-data/source-replay" / source["id"] / "manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"index": index}))
+    provenance = new_root / relative
+    provenance.parent.mkdir(parents=True)
+
+    def pin(value):
+        provenance.write_text(json.dumps(value))
+        task["input_provenance_sha256"] = sha256(provenance.read_bytes()).hexdigest()
 
     def identity(root):
-        return {"directory": str(root / ".local-data/source-replay" / source["id"]),
+        return {"source": source, "directory": str(root / ".local-data/source-replay" / source["id"]),
                 "manifest_sha256": "5" * 64, "episodes": [{"key": "one", "steps": 3}],
                 "asset_bindings_sha256": digest([{"path": manifest_name, "sha256": checksum,
                                                   "resolved_path": str(root / asset_path)}])}
 
     record = {"source_identity": identity(original), "hdf5_path": str((original / relative).with_name("source.hdf5")),
               "provenance_path": str(original / relative)}
-    localized, registered = runtime._localized_input(new_root, task, source, record, identity(new_root))
+    pin(record)
+    localized, registered = prepared_input(new_root, task, identity(new_root))
     assert registered == original and localized["source_identity"] == identity(new_root)
     assert localized["hdf5_path"] == str((new_root / relative).with_name("source.hdf5"))
-    assert record["source_identity"] == identity(original)
+    assert json.loads(provenance.read_text()) == record
+    provenance.write_bytes(provenance.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="provenance file"):
+        prepared_input(new_root, task, identity(new_root))
+    pin({**record, "hdf5_path": str(tmp_path / "unrelated/source.hdf5")})
+    with pytest.raises(ValueError, match="installation roots"):
+        prepared_input(new_root, task, identity(new_root))
     for changed in ({"manifest_sha256": "4" * 64}, {"episodes": []}, {"asset_bindings_sha256": "6" * 64}):
+        pin({**record, "source_identity": {**record["source_identity"], **changed}})
         with pytest.raises(ValueError, match="original source identity"):
-            runtime._localized_input(new_root, task, source,
-                                     {**record, "source_identity": {**record["source_identity"], **changed}},
-                                     identity(new_root))
+            prepared_input(new_root, task, identity(new_root))
+    pin(record)
+    manifest.write_text(json.dumps({"index": {"assets": []}}))
+    with pytest.raises(ValueError, match="pinned source index"):
+        prepared_input(new_root, task, identity(new_root))
 
 
 @pytest.mark.parametrize("change", ["budget", "extra", "modified"])
