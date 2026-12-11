@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { usePolledResource } from '../../shared/usePolledResource'
 import Pagination from '../../shared/Pagination'
 import { useWorkspaceRoute, workspaceHref, navigateWorkspace } from '../../shared/workspace-navigation'
@@ -101,13 +101,10 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
   const query = route.params.get('q') || ''
   const status = route.params.get('status') || ''
   const [search, setSearch] = useState(query)
-  const searchTimer = useRef(0)
   useEffect(() => {
     setSearch(query)
-    return () => window.clearTimeout(searchTimer.current)
-  }, [query, route])
+  }, [query])
   const changeFilters = (value: string, nextStatus: string) => {
-    window.clearTimeout(searchTimer.current)
     navigateWorkspace(
       'data',
       'tasks',
@@ -115,6 +112,12 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
       true,
     )
   }
+  const applySearch = useEffectEvent(() => changeFilters(search, status))
+  useEffect(() => {
+    if (search === query) return
+    const timer = window.setTimeout(() => applySearch(), 250)
+    return () => window.clearTimeout(timer)
+  }, [query, search])
   const requestedPage = Math.max(1, Math.trunc(Number(route.params.get('list_page'))) || 1)
   const pageSize = 20
   const params = new URLSearchParams({ kind, q: query, page: String(requestedPage), page_size: String(pageSize) })
@@ -162,14 +165,10 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
             type="search"
             maxLength={200}
             value={search}
-            onChange={(event) => {
-              const value = event.target.value
-              setSearch(value)
-              window.clearTimeout(searchTimer.current)
-              searchTimer.current = window.setTimeout(() => changeFilters(value, status), 250)
-            }}
+            onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) changeFilters(search, status)
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+                changeFilters(event.currentTarget.value, status)
             }}
           />
           <select aria-label="任务状态" value={status} onChange={(event) => changeFilters(search, event.target.value)}>

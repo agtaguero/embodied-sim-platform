@@ -97,6 +97,7 @@ test('task search is URL-backed, resets pagination and survives detail return wi
  nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.onPageChange(2);await h.flush()
  control(h,'搜索生成任务').props.onChange({target:{value:'Ke'}})
  control(h,'搜索生成任务').props.onChange({target:{value:'Keep'}})
+ await h.flush()
  await h.advance(250);assert.equal(find(h,history('generation',1,'Ke')).length,0)
  find(h,history('generation',1,'Keep'))[0].resolve(jobPage(jobs.slice(0,20),23));await h.flush()
  let params=new URLSearchParams(h.hash.split('?')[1]);assert.equal(params.get('q'),'Keep');assert.equal(params.get('list_page'),'1');assert.equal(params.get('kind'),'generation')
@@ -113,6 +114,21 @@ test('task search is URL-backed, resets pagination and survives detail return wi
  const back=detail.hash;params=new URLSearchParams(back.split('?')[1]);assert.equal(params.get('q'),'Keep');assert.equal(params.get('list_page'),'2');assert.equal(params.has('job_id'),false);detail.unmount()
  const restored=harness('GenerationTasksPanel.tsx',{routeHash:back,refreshToken:0});find(restored,history('generation',2,'Keep'))[0].resolve(jobPage(jobs.slice(20,23),23,2));await restored.flush()
  assert.equal(control(restored,'搜索生成任务').props.value,'Keep');const paging=nodes(restored.tree).find(n=>n?.type?.name==='Pagination');assert.equal(paging.props.page,2);assert.equal(paging.props.total,23);restored.unmount()
+})
+
+test('typing during a task type switch uses the new type and keeps the fresh input',async()=>{
+ const h=tasks()
+ control(h,'搜索生成任务').props.onChange({target:{value:'fresh'}})
+ h.route('#/data/tasks?kind=generation')
+ assert.equal(control(h,'搜索生成任务').props.value,'fresh')
+ await h.advance(250)
+ assert.equal(find(h,history('generation',1,'fresh')).length,1)
+ assert.equal(find(h,history('all',1,'fresh')).length,0)
+ h.route('#/data/tasks?kind=generation&q=restored')
+ assert.equal(control(h,'搜索生成任务').props.value,'restored')
+ await h.advance(250)
+ assert.equal(find(h,history('generation',1,'fresh')).length,1)
+ h.unmount()
 })
 
 test('the single job return link restores the all-kinds status filter',async()=>{
