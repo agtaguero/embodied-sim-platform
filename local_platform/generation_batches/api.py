@@ -9,8 +9,10 @@ from .models import BatchRequest
 def mount_generation_batches_api(app, service):
     @app.get("/api/generation-tasks")
     def tasks(kind: Literal["all", "generation", "batch"] = "all", q: str = Query("", max_length=200),
-              page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
-        return service.task_page(kind, q, page, page_size)
+              page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+              status: Literal["queued", "running", "succeeded", "partial", "failed", "cancelled", "interrupted",
+                              "ready", "cancelling", "blocked", "budget_exhausted"] | None = None):
+        return service.task_page(kind, q, page, page_size, status)
 
     @app.get("/api/generation-batches/options")
     def options(page: int = Query(default=1, ge=1), page_size: int = Query(default=50, ge=1, le=100),

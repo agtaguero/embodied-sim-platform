@@ -162,6 +162,27 @@ def test_option_listing_preserves_unavailable_rows_when_job_ledger_is_corrupt(en
         broken.unlink()
 
 
+def test_option_search_and_paging_only_inspect_visible_plans(env, monkeypatch):
+    plans = sorted((plan(env, seed=index)["id"] for index in range(9)))
+    inspected = []
+    inspect = env.service.adapters.inspect
+
+    def track(kind, identifier, **kwargs):
+        inspected.append(identifier)
+        return inspect(kind, identifier, **kwargs)
+
+    monkeypatch.setattr(env.service.adapters, "inspect", track)
+    for query in ("", "UNIT-TASK", "expert"):
+        inspected.clear()
+        result = env.client.get("/api/generation-batches/options", params={
+            "page": 2, "page_size": 3, "q": query}).json()
+        assert result["total"] == 9 and inspected == plans[3:6]
+        assert [row["plan_id"] for row in result["items"]] == inspected
+    env.gen.archive_plan(plans[3])
+    assert not env.service.options(page=2, page_size=3, q="unit-task")["items"][0]["available"]
+    assert env.service.options(q="missing")["total"] == 0
+
+
 def test_create_claim_and_duplicate_start_are_idempotent_under_concurrency(env):
     p = plan(env)
     request = {"name": "one", "members": [ref(p)]}
@@ -616,3 +637,21 @@ def test_unified_history_applies_search_and_paging_before_hydration(env, monkeyp
     filtered = env.client.get(path + '&kind=batch&q=mixed&page=900').json()
     assert (filtered['page'], filtered['total']) == (1, 1)
     assert filtered['items'][0]['units'][0]['target'] == first['totals']['by_unit'][0]['target']
+
+
+def test_unified_history_filters_status_before_paging_across_kinds(env):
+    frozen = batch(env, [ref(plan(env))])
+    job = env.gen.submit(plan(env, seed=501)["id"])
+    env.gen._update(job["id"], status="running")
+    endpoint = "/api/generation-tasks"
+    def rows(**params):
+        return env.client.get(endpoint, params=params).json()
+    assert [item["id"] for item in rows(status="running")["items"]] == [job["id"]]
+    assert rows(kind="batch", status="running")["total"] == 0
+    assert rows(status="ready")["items"][0]["id"] == frozen["id"]
+    env.service.action(frozen["id"], "start")
+    assert rows(status="running", page=2, page_size=1)["total"] == 2
+    assert rows(status="running", q=job["id"])["total"] == 1
+    env.gen._update(job["id"], status="failed")
+    assert rows(status="failed")["items"][0]["id"] == job["id"]
+    assert env.client.get(endpoint, params={"status": "unknown"}).status_code == 422

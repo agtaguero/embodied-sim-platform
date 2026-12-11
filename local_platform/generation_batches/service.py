@@ -214,7 +214,11 @@ class BatchService:
                 existing_job_plans = {job["plan_id"] for job in self.adapters.generation.list_jobs()["items"]}
             except (HTTPException, ValueError, KeyError, OSError) as exc:
                 job_error = exc
-            for member_kind, identifier in self.adapters.options(kind):
+            # Only immutable identity fields participate in search. Read live
+            # claims, asset bindings and availability for the requested page.
+            result = self._page(self.adapters.options(q, ids_only=job_error is not None), page, page_size)
+            member_kind = "generation"
+            for identifier in result["items"]:
                 try:
                     if job_error is not None:
                         raise job_error
@@ -228,9 +232,8 @@ class BatchService:
                 except (HTTPException, ValueError, KeyError, OSError) as exc:
                     value = {"kind": member_kind, "plan_id": identifier, "name": identifier,
                              "available": False, "reasons": [error_text(exc)], "claimed_by": self.claimed_by(member_kind, identifier)}
-                if q.casefold() in " ".join(str(value.get(key) or "") for key in ("name", "plan_id", "task_id", "route")).casefold():
-                    items.append(value)
-            return self._page(items, page, page_size)
+                items.append(value)
+            return dict(result, items=items)
 
     def _preview(self, request):
         request = BatchRequest.model_validate(request).model_dump(mode="json")
@@ -395,22 +398,29 @@ class BatchService:
                                (*args, page_size, (page - 1) * page_size)).fetchall()
         return dict(items=rows, total=total, pages=pages, page=page, page_size=page_size)
 
-    def task_page(self, kind, q, page, page_size):
+    def task_page(self, kind, q, page, page_size, status=None):
         sources, args = [], []
         if kind != 'batch':
             jobs = {row['id']: row for row in self.adapters.generation.job_summaries()}
             sources.append("""SELECT json_extract(value,'$.id') id, json_extract(value,'$.recipe_id') name,
                 json_extract(value,'$.created_at') created_at,'generation' kind,
-                json_extract(value,'$.folded_name') folded_name FROM json_each(?)""")
+                json_extract(value,'$.status') task_status,json_extract(value,'$.folded_name') folded_name FROM json_each(?)""")
             args.append(json.dumps([dict(row, folded_name=(row["recipe_id"] + " " + row["id"]).casefold())
                                     for row in jobs.values()]))
         if kind != 'generation':
-            sources.append("SELECT b.id,json_extract(b.frozen,'$.name') name,b.created_at,'batch' kind,s.folded_name "
+            sources.append("SELECT b.id,json_extract(b.frozen,'$.name') name,b.created_at,'batch' kind, "
+                           "json_extract(b.state,'$.status') task_status,s.folded_name "
                            "FROM batches b JOIN batch_search s ON s.batch_id=b.id")
         query = 'SELECT id,name,created_at,kind FROM (' + ' UNION ALL '.join(sources) + ') AS search_items'
+        conditions = []
         if q.strip():
-            query += " WHERE instr(folded_name,?)>0"
+            conditions.append("instr(folded_name,?)>0")
             args.append(q.strip().casefold())
+        if status:
+            conditions.append("task_status IN (?,?)")
+            args.extend((status, "COMPLETE" if status == "succeeded" else status.upper()))
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
         with self.gate.lock:
             result = self._history_page(query, args, page, page_size)
             items = []

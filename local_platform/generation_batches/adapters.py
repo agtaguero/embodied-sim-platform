@@ -8,28 +8,45 @@ from local_platform.native.content import digest
 from local_platform.generation_control.outcomes import OUTCOMES, candidate_outcome
 from local_platform.generation_control.service import TERMINAL as GENERATION_TERMINAL
 from local_platform.generation_control.workbench import scope_decisions
+from local_platform.read_cache import ReadCache
 
 
 def error_text(exc):
     return str(exc.detail if isinstance(exc, HTTPException) else exc)[-1000:]
 
 
+def option_identity(plan):
+    recipe = plan.get("recipe", {})
+    task = recipe.get("task_id", plan.get("task_id"))
+    instances = (plan.get("resource_binding") or {}).get("instances", [])
+    if task is None and instances:
+        task = instances[0].get("task", {}).get("resource_id")
+    route = {"DEMO_AUGMENT": "augmentation", "SOURCE_REPLAY": "replay"}.get(recipe.get("method"), "expert")
+    name = plan["request"].get("name") or recipe.get("name") or recipe.get("id") or plan["id"]
+    return {"name": name, "task_id": task, "route": route}
+
+
 class MemberAdapters:
     def __init__(self, generation, manager, assets, published, resource_repo):
         self.generation, self.manager = generation, manager
         self.assets, self.published, self.resources = assets, published, resource_repo
+        self._search_text = ReadCache(max_entries=10000, weight=len)
 
     @staticmethod
     def native_kind(kind):
         if kind != "generation":
             raise HTTPException(409, "通用模型采集已退役，旧批次只保留审计记录")
 
+    def _frozen_plan(self, identifier):
+        plan = self.generation.plan(identifier)
+        if plan.get("sha256") != digest({k: v for k, v in plan.items() if k != "sha256"}):
+            raise HTTPException(409, "冻结生成计划摘要无效")
+        return plan
+
     def plan(self, kind, identifier):
         self.native_kind(kind)
         with self.generation.lock:
-            plan = self.generation.plan(identifier)
-            if plan.get("sha256") != digest({k: v for k, v in plan.items() if k != "sha256"}):
-                raise HTTPException(409, "冻结生成计划摘要无效")
+            plan = self._frozen_plan(identifier)
             archive = self.generation.root / "archived-plans.json"
             archived = identifier in self.generation.records.read(archive) if self.generation.records.exists(archive) else False
             return deepcopy(plan), {"status": plan["status"], "archived": archived}
@@ -38,9 +55,8 @@ class MemberAdapters:
         plan, state = self.plan(kind, identifier)
         recipe, request = plan.get("recipe", {}), plan["request"]
         checksum = plan["sha256"]
-        method = recipe.get("method")
-        route = {"DEMO_AUGMENT": "augmentation", "SOURCE_REPLAY": "replay"}.get(method, "expert")
-        unit = "replayed_episodes" if route == "replay" else "successful_demonstrations"
+        identity = option_identity(plan)
+        unit = "replayed_episodes" if identity["route"] == "replay" else "successful_demonstrations"
         binding = plan.get("resource_binding") or {}
         instances = binding.get("instances", [])
         refs = [item["instance"] for item in instances]
@@ -82,26 +98,34 @@ class MemberAdapters:
                     reasons.append("源数据资产版本已归档或摘要改变")
                 else:
                     source_version = row["version_id"]
-        task = recipe.get("task_id", plan.get("task_id"))
-        if task is None and instances:
-            task = instances[0].get("task", {}).get("resource_id")
-        return {"kind": kind, "plan_id": identifier, "expected_sha256": checksum,
-            "name": request.get("name") or recipe.get("name") or recipe.get("id") or identifier,
-            "task_id": task, "route": route, "target_unit": unit, "target_episodes": request["target_episodes"],
+        return {"kind": kind, "plan_id": identifier, "expected_sha256": checksum, **identity,
+            "target_unit": unit, "target_episodes": request["target_episodes"],
             "initial_output_bytes": request["max_bytes"],
             "initial_wall_seconds": request["max_wall_seconds"],
             "inputs": inputs, "archived": bool(state.get("archived")), "available": not reasons, "reasons": reasons,
             "_plan": plan, "_resource_refs": refs, "_source_version": source_version,
             "_source_families": [item["source_family_id"] for item in instances]}
 
-    def options(self, kind=None):
-        refs = []
-        if kind in {None, "generation"}:
-            paths = self.generation.records.paths("plans")
-            if len(paths) > 10000:
-                raise HTTPException(413, "生成计划目录超过当前索引上限")
-            refs.extend(("generation", path.stem) for path in paths)
-        return refs
+    def options(self, query, *, ids_only=False):
+        records = self.generation.records
+        paths = records.paths("plans")
+        if len(paths) > 10000:
+            raise HTTPException(413, "生成计划目录超过当前索引上限")
+        needle = query.casefold()
+        def matches(path):
+            identifier = path.stem
+            if needle in identifier.casefold():
+                return True
+            if ids_only:
+                return False
+            def search_text():
+                row = option_identity(self._frozen_plan(identifier))
+                return " ".join((row["name"], identifier, row["task_id"] or "", row["route"])).casefold()
+            try:
+                return needle in self._search_text.get((path, records.stamp(path)), search_text)
+            except (HTTPException, ValueError, KeyError, OSError):
+                return False  # An unreadable plan can still be found by its ID.
+        return [path.stem for path in paths if not needle or matches(path)]
 
     def pin(self, owner, member):
         with self.resources.transaction():
