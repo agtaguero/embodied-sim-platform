@@ -1419,6 +1419,7 @@ export default function DataAssetCenter({
   const [asset, setAsset] = useState<DataAsset | null>(null),
     [detailLoading, setDetailLoading] = useState(false),
     [detailError, setDetailError] = useState('')
+  const [derivationConflict, setDerivationConflict] = useState(false)
   const keys = useRef(new Map<string, string>())
   const version = asset?.versions?.find((item) => item.id === versionId),
     descriptor = version?.descriptor
@@ -1450,6 +1451,12 @@ export default function DataAssetCenter({
     })
   const selectTab = (value: string) =>
     navigateWorkspace('data', mode, { ...Object.fromEntries(route.params), tab: value, action: undefined })
+  useEffect(() => {
+    // Admission may update a parent check. Keep the error visible until the user leaves the form.
+    if (action === 'derive' || !derivationConflict) return
+    setDerivationConflict(false)
+    setRevision((value) => value + 1)
+  }, [action, derivationConflict])
   useEffect(() => {
     if (action !== 'register') return
     const controller = new AbortController()
@@ -1559,9 +1566,13 @@ export default function DataAssetCenter({
     setBusy(true)
     try {
       const created = await post<Version>(`/data-assets/${encodeURIComponent(asset.id)}/versions`, body)
+      setDerivationConflict(false)
       openVersion(asset.id, created.id)
       reload()
       showNotice('已登记派生说明；尚未执行数据处理')
+    } catch (error) {
+      if (error instanceof Error && 'status' in error && error.status === 409) setDerivationConflict(true)
+      throw error
     } finally {
       setBusy(false)
     }

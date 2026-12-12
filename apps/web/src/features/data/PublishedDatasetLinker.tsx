@@ -27,14 +27,14 @@ type Props = {
 const failure = (error: unknown) => (error instanceof Error ? error.message : '请求失败')
 
 export default function PublishedDatasetLinker({ busy, onBusy, onLinked, showNotice, revision }: Props) {
-  const [items, setItems] = useState<Dataset[]>([])
+  const [items, setItems] = useState<Dataset[] | null>(null)
   const [invalidIds, setInvalidIds] = useState<string[]>([])
   const [selected, setSelected] = useDataDraft('link-dataset:selected', '')
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
+    setItems(null)
     setInvalidIds([])
     setError('')
     void api<{ items: Dataset[]; invalid_dataset_ids: string[] }>('/datasets', { signal: controller.signal })
@@ -50,11 +50,8 @@ export default function PublishedDatasetLinker({ busy, onBusy, onLinked, showNot
       .catch((err) => {
         if (!controller.signal.aborted) setError(failure(err))
       })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
     return () => controller.abort()
-  }, [revision, setSelected])
+  }, [revision, attempt, setSelected])
   return (
     <section className="registry-panel" aria-label="关联已发布数据集">
       <div className="registry-panel-header">
@@ -68,7 +65,11 @@ export default function PublishedDatasetLinker({ busy, onBusy, onLinked, showNot
           </p>
         )}
         <InvalidDatasetNotice ids={invalidIds} />
-        {loading ? (
+        {items === null && error ? (
+          <button className="button secondary" disabled={busy} onClick={() => setAttempt((value) => value + 1)}>
+            重新读取数据集
+          </button>
+        ) : items === null ? (
           <p role="status">正在读取已发布数据集…</p>
         ) : items.length ? (
           <form

@@ -2,14 +2,8 @@ const assert = require('node:assert/strict'), {test} = require('node:test')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
 let source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8')
 source = source.slice(0, source.indexOf("test('"))
-source = source.replace("if (dependency === './api')", `if (dependency === './data-asset-browser') return load('data-asset-browser.ts')
-        if (dependency === './DatasetOperations') return {DatasetRetention: function DatasetRetention(){}}
-        if (dependency === './DatasetDetail') return {DatasetDetail: function DatasetDetail(){}}
-        if (dependency === './RolloutStatus') return {RolloutStatus: function RolloutStatus(){}}
-        if (dependency === './PublishedDatasetLinker') return {default: function PublishedDatasetLinker(){}, ManagedDatasetStatus: function ManagedDatasetStatus(){}}
-        if (dependency === './api')`)
 const mod = {exports: {}}
-vm.runInNewContext(source + '\nmodule.exports={harness,nodes,text,find}', {require,module:mod,__dirname,setImmediate,AbortController,URLSearchParams,console})
+vm.runInNewContext(source + '\nmodule.exports={harness,nodes,text,find}', {require,module:mod,__dirname,setImmediate,AbortController,URLSearchParams,Error,console})
 const {harness,nodes,text,find} = mod.exports
 const v = (id, extra={}) => ({id,asset_id:'asset',version:1,created_at:'2026-11-04',availability:'AVAILABLE',integrity:'PASSED',readability:'PASSED',task_result:'NOT_CHECKED',descriptor_sha256:'sha',archived:false,
   descriptor:{scope:{kind:'CUSTOM',benchmark_id:'mujoco',task_ids:['push_cube'],robot_ids:['panda'],control_modes:['joint']},publication:{kind:'CUSTOM_SOURCE',publisher:'user'},process:{kind:'REGISTRATION',method_id:'',parent_version_ids:[]},usage:{declared_purposes:[],platform_purposes:[],declared_split:null,platform_split:null},lineage:{family_ids:[],assurance:'DECLARED'},files:[]},...extra})
@@ -22,6 +16,29 @@ const open = (h,id='v1') => {
   find(h,`/data-asset-versions/${id}`)[0].resolve(version)
   return version
 }
+
+test('linking requires a successful listing after refresh and allows retry', async () => {
+  const h = harness('PublishedDatasetLinker.tsx', {busy: false, revision: 0})
+  const select = () => nodes(h.tree).find(n => n?.type === 'select')
+  const listing = {items: [{id: 'old', status: 'READY', accepted_episodes: 1, task_id: 'push'}]}
+  h.requests[0].resolve(listing)
+  await h.flush()
+  select().props.onChange({target: {value: 'old'}})
+  h.update({revision: 1})
+  assert.match(text(h.tree), /正在读取/)
+  h.requests[1].reject(new Error('列表暂时不可用'))
+  await h.flush()
+  assert.match(text(h.tree), /列表暂时不可用/)
+  assert.doesNotMatch(text(h.tree), /暂无含轨迹/)
+  assert.equal(select(), undefined)
+  nodes(h.tree).find(n => n?.type === 'button' && text(n) === '重新读取数据集').props.onClick()
+  await h.flush()
+  h.requests[2].resolve({items: []})
+  await h.flush()
+  assert.match(text(h.tree), /暂无含轨迹/)
+  assert.doesNotMatch(text(h.tree), /列表暂时不可用/)
+  h.unmount()
+})
 
 test('dataset browser reads one server page including older versions and unbound datasets', async () => {
   const h=harness('DataAssetCenter.tsx',props)
@@ -122,5 +139,31 @@ test('derivation keeps the existing task return chain without submitting', async
   assert.ok(child(h,'DerivationForm'))
   assert.equal(cards(h),undefined)
   assert.ok(h.requests.every(request=>!request.init.method))
+  h.unmount()
+})
+
+test('leaving a rejected derivation reads the updated check without losing the form on failure', async () => {
+  const h = harness('DataAssetCenter.tsx', {...props, routeHash: '#/data/datasets?asset_id=asset&version_id=v1&action=derive'})
+  const version = open(h)
+  await h.flush()
+  find(h, '/data-assets/asset')[0].resolve(asset(version, {versions: [version]}))
+  await h.flush()
+  const save = child(h, 'DerivationForm').props.onSave({parent_version_ids: ['v1']})
+  find(h, '/data-assets/asset/versions')[0].reject(Object.assign(new Error('请重新核验'), {status: 409}))
+  await assert.rejects(save, /请重新核验/)
+  await h.flush()
+  assert.ok(child(h, 'DerivationForm'))
+  assert.equal(h.requests.length, 3)
+  nodes(h.tree).find(n => n?.type === 'button' && text(n) === '校验记录').props.onClick()
+  await h.flush()
+  const requests = find(h, '/data-asset-versions/v1')
+  assert.equal(requests.length, 2)
+  requests[1].resolve(v('v1', {availability: 'UNKNOWN', integrity: 'NOT_CHECKED', readability: 'NOT_CHECKED'}))
+  await h.flush()
+  find(h, '/data-assets/asset').filter(r => !r.init.method)[1].resolve(asset(version, {versions: [version]}))
+  await h.flush()
+  assert.match(text(h.tree), /待核验/)
+  assert.doesNotMatch(text(h.tree), /文件可用/)
+  assert.equal(h.requests.length, 5)
   h.unmount()
 })
