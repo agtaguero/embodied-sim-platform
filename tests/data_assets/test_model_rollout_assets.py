@@ -47,7 +47,7 @@ def published(tmp_path):
     storage.close();generation.close();assets.close();manager.compute_lock.close();manager.store.db.close()
 
 
-def test_task_failure_is_independent_publish_and_stream_checks(published):
+def test_task_failure_is_independent_publish_and_stream_checks(published, monkeypatch):
     storage,assets,bound,expected,source=published
     version=assets.version(bound['version_id'])
     assert version['task_result']=='TASK_FAILURE' and version['readability']=='PASSED'
@@ -62,6 +62,12 @@ def test_task_failure_is_independent_publish_and_stream_checks(published):
     (source/name).unlink()
     assert storage.check(bound['version_id'])['readability']=='PASSED'
     assert assets.archive(bound['version_id'],{'archived':True})['archived']
+    with monkeypatch.context() as patch:
+        patch.setattr(assets, 'rollouts', None)
+        with pytest.raises(HTTPException) as unavailable:
+            assets.archive(bound['version_id'], {'archived': False})
+        assert unavailable.value.status_code == 503
+        assert assets.version(bound['version_id'])['archived']
     with pytest.raises(HTTPException):storage.open_file(bound['version_id'],name)
 
 
@@ -182,7 +188,7 @@ def test_preview_cache_and_selected_frame_scope(published, monkeypatch):
     storage, assets, bound, *_ = published
     version_id = bound['version_id']
     changes = assets.repository.db.total_changes
-    with patch.object(storage, 'require_available', side_effect=AssertionError('full refresh')):
+    with patch.object(storage, 'require_binding', side_effect=AssertionError('full refresh')):
         first = storage.preview(version_id, 0)
         with patch.object(storage, '_delivery_process', side_effect=AssertionError('repeat decode')):
             assert storage.preview(version_id, 0) == first

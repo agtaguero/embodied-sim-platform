@@ -58,7 +58,7 @@ def acquire(bundle,**extra):
                             'minimum_free_bytes':0,'max_seconds':60,**extra},'first')
 
 
-def test_cached_original_binding_readback_and_separate_states(bundle):
+def test_cached_original_binding_readback_and_separate_states(bundle, monkeypatch):
     assets,service,version,source,payload,cached,client=bundle
     initial=cached.stat()
     operation=acquire(bundle)
@@ -78,6 +78,12 @@ def test_cached_original_binding_readback_and_separate_states(bundle):
     assert cached.read_bytes()==payload and cached.stat().st_mtime_ns==initial.st_mtime_ns
     assert not list(service.root.glob('*/inspect-*'))
     assets.archive(version['id'],{'archived':True})
+    with monkeypatch.context() as patch:
+        patch.setattr(assets, 'acquisitions', None)
+        with pytest.raises(HTTPException) as unavailable:
+            assets.archive(version['id'], {'archived': False})
+        assert unavailable.value.status_code == 503
+        assert assets.version(version['id'])['last_official_check'] == current['last_official_check']
     assert client.get(f"/api/data-asset-versions/{version['id']}/official-file").status_code==409
     assert client.post(f"/api/data-asset-versions/{version['id']}/check-official").status_code==409
 

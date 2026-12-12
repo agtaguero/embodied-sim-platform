@@ -315,18 +315,13 @@ class RolloutAssets:
         for row in rows:
             db.execute('UPDATE rollout_bindings SET current_state=? WHERE version_id=?',(canonical(self._state(row)),row['version_id']))
 
-    def require_available(self,db,version_id,visited=None):
-        visited=set() if visited is None else visited
-        if version_id in visited: return
-        visited.add(version_id)
+    def require_binding(self, db, version_id):
         self.refresh(db,version_id=version_id)
         row=db.execute('SELECT current_state FROM rollout_bindings WHERE version_id=?',(version_id,)).fetchone()
         if row:
             state=json.loads(row[0])
             if state['availability']!='AVAILABLE' or state['integrity']!='PASSED' or state['readability']!='PASSED':
                 raise BindingUnavailable('rollout_bindings', version_id, '模型 rollout 当前未通过完整性和格式检查')
-        for parent in self.assets._version(db,version_id)['descriptor']['process']['parent_version_ids']:
-            self.require_available(db,parent,visited)
 
     def check(self,version_id):
         with self.lease(version_id) as row, self._execution('rollout_check') as lease:
@@ -470,7 +465,7 @@ class RolloutAssets:
         lease=self.lease(version_id); entered=False; tmp=None
         try:
             row=lease.__enter__();entered=True
-            with self.assets._admission_transaction() as db: self.require_available(db,version_id)
+            with self.assets._admission_transaction() as db: self.assets.require_available(db, version_id)
             report=json.loads(row['report'])
             required=sum(item['size_bytes'] for item in report['files'])+1024**2
             if shutil.disk_usage(self.root).free<required+1024**3:

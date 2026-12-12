@@ -69,16 +69,21 @@ def cloud_dataset(services, remote, monkeypatch):  # noqa: F811 - imported pytes
     return generation, assets, bridge, manifest, calls, runner
 
 
-def test_cloud_publication_and_refresh_reuse_verified_metadata_without_npz_work(cloud_dataset):
+def test_cloud_publication_and_refresh_reuse_verified_metadata_without_npz_work(cloud_dataset, monkeypatch):
     generation, assets, bridge, manifest, calls, runner = cloud_dataset
     linked = bridge.ensure_published(manifest)
     assert len(calls) == 1
     checked, receipt = bridge.validation_inspection(manifest['id'], manifest['sha256'], 'registration-1')
     assert checked[0] == manifest and receipt['attempt_id']
     assert len(calls) == 1
+    with monkeypatch.context() as patch:
+        patch.setattr(assets, 'dataset_assets', None)
+        archived = assets.archive(linked['version_id'], {'archived': True})
+        assert archived['remote_inspection'] == receipt
+    assert not assets.archive(linked['version_id'], {'archived': False})['archived']
     assert not list((Path(runner.configuration.controller_input_root) / 'bundles').iterdir())
     with assets.repository.transaction() as db:
-        bridge.require_available(db, linked['version_id'])
+        assets.require_available(db, linked['version_id'])
     assert len(calls) == 1
     assert bridge.check(linked['version_id'])['integrity'] == 'PASSED'
     assert len(calls) == 2
@@ -189,7 +194,7 @@ def test_rejected_child_pin_keeps_only_the_failed_parent_observation(cloud_datas
     monkeypatch.setattr(dataset_inspection, 'code_identity', lambda: 'b' * 64)
     with pytest.raises(HTTPException, match='重新核验'), assets._admission_transaction() as db:
         db.execute('INSERT INTO external_references VALUES (?,?,?)', (child['id'], 'GENERATION_BATCH', 'batch'))
-        bridge.require_available(db, child['id'])
+        assets.require_available(db, child['id'])
     assert not assets.references(child['id'])['items']
     assert assets.version(parent)['availability'] == 'UNKNOWN'
     assert assets.version(child['id'])['availability'] == 'REGISTERED'
@@ -216,10 +221,10 @@ def test_transient_read_error_preserves_the_last_managed_check(cloud_dataset, mo
     with monkeypatch.context() as patch:
         patch.setattr(bridge, '_sealed_inspection', unavailable)
         with pytest.raises(VersionReadUnavailable), assets.repository.transaction() as db:
-            bridge.require_available(db, version)
+            assets.require_available(db, version)
     assert assets.version(version) == previous
     with assets.repository.transaction() as db:
-        bridge.require_available(db, version)
+        assets.require_available(db, version)
     assert len(calls) == 1
 
 
@@ -288,7 +293,7 @@ def test_import_inspection_reuses_only_the_fenced_sealed_report(services, remote
         artifact = verified.path('data/inspection.json')
     binding = bridge.ensure_published(manifest, receipt=receipt)
     with assets.repository.transaction() as db:
-        bridge.require_available(db, binding['version_id'])
+        assets.require_available(db, binding['version_id'])
     assert len(store.rows) == 1
     attempt['envelope']['payload']['invocation']['request']['import_id'] = 'different-import'
     with pytest.raises(HTTPException, match='409'):

@@ -281,9 +281,12 @@ def test_legacy_registration_reservations_are_adopted_by_shared_ledger(tmp_path,
     assets.close()
 
 
-def test_disconnected_storage_does_not_report_cached_current_success(services):
+def test_disconnected_storage_preserves_evidence_and_blocks_new_consumers(services):
     generation, assets, bridge = services
     _, original = linked(services)
+    _, other = linked(services, identifier='other')
+    child = assets.derive(original['asset_id'], {'parent_version_ids': [original['id']], 'process_kind': 'CONVERSION'})
+    reference = {'owner_kind': 'EXTERNAL_CONSUMER', 'owner_id': 'training'}
     assets.dataset_assets = None
     try:
         unknown = assets.version(original["id"])
@@ -291,6 +294,21 @@ def test_disconnected_storage_does_not_report_cached_current_success(services):
         assert unknown["verification_scope"] == "LAST_RECORDED_CHECK"
         assert unknown["integrity"] == unknown["readability"] == "PASSED"
         assert unknown["last_integrity_check"]["integrity"] == "PASSED"
+        previous_other = assets.version(other['id'])
+        assets.archive(child['id'], {'archived': True})
+        assert assets.version(other['id']) == previous_other
+        for operation in (
+            lambda: assets.add_reference(original['id'], reference),
+            lambda: assets.derive(original['asset_id'], {'parent_version_ids': [original['id']], 'process_kind': 'CONVERSION'}),
+            lambda: assets.archive(child['id'], {'archived': False}),
+        ):
+            with pytest.raises(HTTPException, match='存储服务') as unavailable:
+                operation()
+            assert unavailable.value.status_code == 503
+        assert assets.version(child['id'])['archived']
+        assert not assets.references(original['id'])['items']
+        assert len(assets.asset(original['asset_id'])['versions']) == 2
+        assert assets.version(original['id'])['last_integrity_check'] == original['last_integrity_check']
     finally:
         assets.dataset_assets = bridge
     assert assets.version(original["id"])["availability"] == "AVAILABLE"

@@ -303,21 +303,13 @@ class PublishedDatasetAssets:
             db.execute("UPDATE managed_bindings SET current_state=? WHERE version_id=?",
                        (canonical(state), row["version_id"]))
 
-    def require_available(self, db, version_id, _visited=None):
-        # Registered-only versions retain their existing registration semantics.
-        visited = set() if _visited is None else _visited
-        if version_id in visited:
-            return
-        visited.add(version_id)
-        version = self.data_assets._version(db, version_id)
+    def require_binding(self, db, version_id):
         self.refresh(db, version_id=version_id)
         row = db.execute("SELECT current_state FROM managed_bindings WHERE version_id=?", (version_id,)).fetchone()
         if row is not None:
             state = json.loads(row[0])
             if state["availability"] != "AVAILABLE":
                 raise BindingUnavailable("managed_bindings", version_id, "托管数据当前不可用，不能增加消费者或派生版本。" + "；".join(state["errors"]))
-        for parent in version["descriptor"]["process"]["parent_version_ids"]:
-            self.require_available(db, parent, visited)
 
     @staticmethod
     def _record_check(db, version_id, state):

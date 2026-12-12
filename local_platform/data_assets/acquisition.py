@@ -374,20 +374,15 @@ class OfficialAcquisitionService:
                     format_notice='历史格式报告缺少当前检查器身份或身份已变化；请重新核验原文件。原文件可用性和完整性单独保留。')
                 db.execute('UPDATE official_bindings SET current_state=? WHERE version_id=?',(canonical(state),row['version_id']))
 
-    def require_available(self, db, version_id, visited=None):
-        visited = set() if visited is None else visited
-        if version_id in visited: return
-        visited.add(version_id)
+    def require_binding(self, db, version_id):
         self.refresh(db,version_id=version_id)
-        version = self.assets._version(db,version_id)
-        if version.get('official_binding') and version['availability']!='AVAILABLE':
+        row = db.execute('SELECT current_state FROM official_bindings WHERE version_id=?', (version_id,)).fetchone()
+        if json.loads(row[0])['availability'] != 'AVAILABLE':
             raise BindingUnavailable('official_bindings', version_id, '官方原文件当前不可用，不能新增消费者或派生版本')
-        for parent in version['descriptor']['process']['parent_version_ids']:
-            self.require_available(db,parent,visited)
 
     def open_file(self, version_id):
         with self.assets._admission_transaction() as db:
-            self.require_available(db,version_id)
+            self.assets.require_available(db, version_id)
             version = self.assets._version(db,version_id)
             if version['archived']: raise HTTPException(409,'已归档版本不可读回')
             row = db.execute('SELECT * FROM official_bindings WHERE version_id=?',(version_id,)).fetchone()

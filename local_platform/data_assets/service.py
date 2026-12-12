@@ -41,28 +41,28 @@ class DataAssetService:
     def _guard(self):
         return self.dataset_assets.lock if self.dataset_assets is not None else nullcontext()
 
-    def _refresh_managed(self, db, **selection):
-        if self.rollouts is not None:
-            self.rollouts.refresh(db, **selection)
-        else:
-            db.execute("UPDATE rollout_bindings SET current_state=?", (canonical({
-                "availability":"UNKNOWN", "integrity":"NOT_CHECKED", "readability":"NOT_CHECKED",
-                "task_result":"NOT_CHECKED", "errors":["模型 rollout 存储服务尚未连接"]}),))
-        if self.acquisitions is not None:
-            self.acquisitions.refresh(db, **selection)
-        else:
-            db.execute("UPDATE official_bindings SET current_state=?", (canonical({
-                "availability":"UNKNOWN", "integrity":"NOT_CHECKED", "readability":"NOT_CHECKED",
-                "task_result":"NOT_CHECKED", "errors":["官方原文件存储服务尚未连接"]}),))
-        if self.dataset_assets is not None:
-            self.dataset_assets.refresh(db, **selection)
-        else:
-            # Reopening metadata without its storage resolver cannot preserve a
-            # previous process's claim that files are still available now.
-            state = {"availability": "UNKNOWN", "current_availability": "UNKNOWN",
-                     "integrity": "NOT_CHECKED", "readability": "NOT_CHECKED", "observed_at": now(),
-                     "file_count": 0, "errors": ["托管存储服务尚未连接"]}
-            db.execute("UPDATE managed_bindings SET current_state=?", (canonical(state),))
+    def _binding_services(self, version, *, required):
+        for binding, service, name in (
+            ("managed_binding", self.dataset_assets, "托管"),
+            ("official_binding", self.acquisitions, "官方原文件"),
+            ("rollout_binding", self.rollouts, "模型 rollout"),
+        ):
+            if binding in version:
+                if service is not None:
+                    yield service
+                elif required:
+                    raise HTTPException(503, f"{name}存储服务尚未连接，无法核验数据资产版本")
+
+    def require_available(self, db, version_id, visited=None):
+        visited = set() if visited is None else visited
+        if version_id in visited:
+            return
+        visited.add(version_id)
+        version = self._version(db, version_id)
+        for service in self._binding_services(version, required=True):
+            service.require_binding(db, version_id)
+        for parent in version["descriptor"]["process"]["parent_version_ids"]:
+            self.require_available(db, parent, visited)
 
     @contextmanager
     def _transaction(self):
@@ -324,16 +324,10 @@ class DataAssetService:
             if previous is not None:
                 return self._present_version(db, previous)
             self._asset(db, asset_id, detailed=False)
-            if self.dataset_assets is not None:
-                for parent_id in spec["parent_version_ids"]:
-                    self.dataset_assets.require_available(db, parent_id)
-            if self.rollouts is not None:
-                for parent_id in spec["parent_version_ids"]:
-                    self.rollouts.require_available(db, parent_id)
+            visited = set()
+            for parent_id in spec["parent_version_ids"]:
+                self.require_available(db, parent_id, visited)
             parents = [self._version(db, parent_id) for parent_id in spec["parent_version_ids"]]
-            if self.acquisitions is not None:
-                for parent_id in spec["parent_version_ids"]:
-                    self.acquisitions.require_available(db, parent_id)
             if any(parent["archived"] for parent in parents):
                 raise HTTPException(409, "不能从已归档版本登记派生版本")
             descriptors = [parent["descriptor"] for parent in parents]
@@ -382,12 +376,7 @@ class DataAssetService:
     def add_reference(self, version_id, request):
         spec = Reference.model_validate(request).model_dump()
         with self._admission_transaction() as db:
-            if self.rollouts is not None:
-                self.rollouts.require_available(db, version_id)
-            if self.acquisitions is not None:
-                self.acquisitions.require_available(db, version_id)
-            if self.dataset_assets is not None:
-                self.dataset_assets.require_available(db, version_id)
+            self.require_available(db, version_id)
             if self._version(db, version_id)["archived"]:
                 raise HTTPException(409, "不能引用已归档版本")
             db.execute("INSERT INTO external_references VALUES (?,?,?) ON CONFLICT DO NOTHING",
@@ -405,24 +394,21 @@ class DataAssetService:
     def archive(self, version_id, request):
         spec = ArchiveVersion.model_validate(request).model_dump()
         with self._admission_transaction() as db:
-            self._refresh_managed(db, version_id=version_id)
             version = self._version(db, version_id)
             if self.rollouts is not None:
                 self.rollouts.require_idle(version_id)
-                if not spec["archived"]:
-                    self.rollouts.require_available(db, version_id)
-            if spec["archived"] and self._references(db, version_id):
-                raise HTTPException(409, "该版本仍被派生版本或外部操作引用")
-            if not spec["archived"]:
-                if self.acquisitions is not None:
-                    self.acquisitions.require_available(db, version_id)
+            if spec["archived"]:
+                if self._references(db, version_id):
+                    raise HTTPException(409, "该版本仍被派生版本或外部操作引用")
+                for service in self._binding_services(version, required=False):
+                    service.refresh(db, version_id=version_id)
+            else:
                 from local_platform.data_assets.relations import DataAssetRelations
                 parents = set(version["descriptor"]["process"]["parent_version_ids"])
                 parents.update(item["version_id"] for item in DataAssetRelations(self, db).parents(version)
                                if item.get("identity_verified"))
                 if any(self._version(db, parent)["archived"] for parent in parents):
                     raise HTTPException(409, "请先恢复父版本")
-                if self.dataset_assets is not None:
-                    self.dataset_assets.require_available(db, version_id)
+                self.require_available(db, version_id)
             db.execute("UPDATE versions SET archived=? WHERE id=?", (int(spec["archived"]), version_id))
             return self._present_version(db, self._version(db, version_id))
