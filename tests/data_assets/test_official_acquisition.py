@@ -170,6 +170,9 @@ def test_cancel_retry_and_tampered_file_current_state(bundle):
     assert current['current_availability']=='UNKNOWN'
     assert current['verification_scope']=='LAST_RECORDED_CHECK'
     assert client.get(f"/api/data-asset-versions/{version['id']}/official-file").status_code==409
+    refused = assets.version(version['id'])
+    assert refused['availability'] == 'MISSING_OR_CHANGED'
+    assert refused['last_official_check'] == current['last_official_check']
     assert client.post(f"/api/data-asset-versions/{version['id']}/references",json={'owner_kind':'EXTERNAL_CONSUMER','owner_id':'test'}).status_code==409
     previous=service.operation(operation['id'])['elapsed_seconds']
     service.check(version['id']);service._execute(operation['id'])

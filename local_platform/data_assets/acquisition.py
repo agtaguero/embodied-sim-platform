@@ -16,7 +16,7 @@ from .acquisition_io import stamp
 from .checker_identity import checker_identity
 from .models import OfficialAcquisition
 from .registry import canonical, digest
-from .service import identifier, now
+from .service import BindingUnavailable, identifier, now
 from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
 from local_platform.native.environment import allowed_environment
@@ -381,12 +381,12 @@ class OfficialAcquisitionService:
         self.refresh(db,version_id=version_id)
         version = self.assets._version(db,version_id)
         if version.get('official_binding') and version['availability']!='AVAILABLE':
-            raise HTTPException(409,'官方原文件当前不可用，不能新增消费者或派生版本')
+            raise BindingUnavailable('official_bindings', version_id, '官方原文件当前不可用，不能新增消费者或派生版本')
         for parent in version['descriptor']['process']['parent_version_ids']:
             self.require_available(db,parent,visited)
 
     def open_file(self, version_id):
-        with self.assets._transaction() as db:
+        with self.assets._admission_transaction() as db:
             self.require_available(db,version_id)
             version = self.assets._version(db,version_id)
             if version['archived']: raise HTTPException(409,'已归档版本不可读回')

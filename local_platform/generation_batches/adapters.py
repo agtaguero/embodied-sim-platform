@@ -138,7 +138,7 @@ class MemberAdapters:
         if version:
             # Match generation lifecycle's deletion order. A dataset cannot be
             # moved to trash between availability verification and the system pin.
-            with self.generation.lock, self.published.lock, self.assets._transaction() as db:
+            with self.generation.lock, self.published.lock, self.assets._admission_transaction() as db:
                 self.published.require_available(db, version)
                 if self.assets._version(db, version)["archived"]:
                     raise HTTPException(409, "源数据资产版本已归档")

@@ -14,7 +14,7 @@ from fastapi import HTTPException
 
 from local_platform.data_assets.models import PublishedDataset
 from local_platform.data_assets.registry import canonical
-from local_platform.data_assets.service import identifier, now
+from local_platform.data_assets.service import BindingUnavailable, identifier, now
 from local_platform.data_assets.manifest import read_manifest
 from local_platform.execution_errors import VersionReadUnavailable
 from local_platform.native.content import safe_path
@@ -283,7 +283,7 @@ class PublishedDatasetAssets:
         if row is not None:
             state = json.loads(row[0])
             if state["availability"] != "AVAILABLE":
-                raise HTTPException(409, "托管数据当前不可用，不能增加消费者或派生版本。" + "；".join(state["errors"]))
+                raise BindingUnavailable("managed_bindings", version_id, "托管数据当前不可用，不能增加消费者或派生版本。" + "；".join(state["errors"]))
         for parent in version["descriptor"]["process"]["parent_version_ids"]:
             self.require_available(db, parent, visited)
 

@@ -75,6 +75,11 @@ def test_check_history_and_checker_drift(published,monkeypatch):
     assert current['current_availability']=='UNKNOWN'
     assert current['verification_scope']=='LAST_RECORDED_CHECK'
     assert current['last_rollout_check']==old
+    with pytest.raises(HTTPException, match='409'):
+        storage.open_archive(version_id)
+    refused = assets.version(version_id)
+    assert refused['readability'] == 'NOT_CHECKED' and refused['last_rollout_check'] == old
+    assert not storage.active
     assert storage.check(version_id)['readability']=='PASSED'
     with assets.repository.lock:
         assert assets.repository.db.execute('SELECT COUNT(*) FROM rollout_checks').fetchone()[0]==2

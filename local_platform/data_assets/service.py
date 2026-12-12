@@ -21,6 +21,15 @@ def identifier(prefix):
     return prefix + "-" + uuid.uuid4().hex
 
 
+class BindingUnavailable(HTTPException):
+    """An admission refusal with a fresh observation for one bound version."""
+
+    def __init__(self, table, version_id, detail):
+        super().__init__(409, detail)
+        self.table = table
+        self.version_id = version_id
+
+
 class DataAssetService:
     def __init__(self, directory, *, registry=None):
         self.registry = registry if registry is not None else OfficialSourceRegistry()
@@ -62,6 +71,23 @@ class DataAssetService:
         with self._guard():
             with self.repository.transaction() as db:
                 yield db
+
+    @contextmanager
+    def _admission_transaction(self):
+        blocked = None
+        with self._transaction() as db:
+            # Retain the domain writer lock while undoing the refused operation.
+            db.execute("SAVEPOINT asset_admission")
+            try:
+                yield db
+            except BindingUnavailable as exc:
+                state = db.execute(f"SELECT current_state FROM {exc.table} WHERE version_id=?",
+                                   (exc.version_id,)).fetchone()[0]
+                db.execute("ROLLBACK TO SAVEPOINT asset_admission")
+                db.execute(f"UPDATE {exc.table} SET current_state=? WHERE version_id=?", (state, exc.version_id))
+                blocked = exc
+        if blocked is not None:
+            raise blocked
 
     @contextmanager
     def _read(self):
@@ -293,7 +319,7 @@ class DataAssetService:
     def derive(self, asset_id, request, key=None):
         spec = DeriveVersion.model_validate(request).model_dump()
         operation = "derive:" + asset_id
-        with self._transaction() as db:
+        with self._admission_transaction() as db:
             previous = self._idempotent(db, operation, key, spec)
             if previous is not None:
                 return self._present_version(db, previous)
@@ -355,7 +381,7 @@ class DataAssetService:
 
     def add_reference(self, version_id, request):
         spec = Reference.model_validate(request).model_dump()
-        with self._transaction() as db:
+        with self._admission_transaction() as db:
             if self.rollouts is not None:
                 self.rollouts.require_available(db, version_id)
             if self.acquisitions is not None:
@@ -378,7 +404,7 @@ class DataAssetService:
 
     def archive(self, version_id, request):
         spec = ArchiveVersion.model_validate(request).model_dump()
-        with self._transaction() as db:
+        with self._admission_transaction() as db:
             self._refresh_managed(db, version_id=version_id)
             version = self._version(db, version_id)
             if self.rollouts is not None:

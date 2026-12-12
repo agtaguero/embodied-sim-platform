@@ -1,6 +1,5 @@
 """Dataset publication verifies sealed remote inspection without controller NPZ work."""
 from dataclasses import replace
-import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -77,7 +76,7 @@ def test_cloud_publication_and_refresh_reuse_verified_metadata_without_npz_work(
     assert generation.dataset_directory(manifest['id']).exists()
 
 
-@pytest.mark.parametrize('change', ['profile', 'code', 'bytes', 'receipt'])
+@pytest.mark.parametrize('change', ['profile', 'image', 'code', 'bytes', 'receipt'])
 def test_cloud_inspection_fails_closed_on_changed_profile_data_or_receipt(cloud_dataset, monkeypatch, change):
     from fastapi import HTTPException
 
@@ -85,35 +84,56 @@ def test_cloud_inspection_fails_closed_on_changed_profile_data_or_receipt(cloud_
     linked = bridge.ensure_published(manifest)
     version = linked['version_id']
     previous = assets.version(version)['last_integrity_check']
-    if change == 'profile':
+    if change in ('profile', 'image'):
         profile = runner.configuration.profiles['dataset-cpu']
-        runner.configuration.profiles[profile.id] = replace(profile, resources=Resources(2, 512, 0, 1024))
+        if change == 'profile':
+            runner.configuration.profiles[profile.id] = replace(profile, resources=Resources(2, 512, 0, 1024))
+        else:
+            runner.configuration.profiles[profile.id] = replace(profile, image='image@sha256:' + 'c' * 64)
     elif change == 'code':
         monkeypatch.setattr(dataset_inspection, 'code_identity', lambda: 'd' * 64)
     elif change == 'bytes':
         (generation.dataset_directory(manifest['id']) / 'episodes/episode-one.npz').write_bytes(b'tampered')
     else:
         runner.executor.store.rows[0]['envelope']['profile_sha256'] = 'b' * 64
-    with assets.repository.transaction() as db:
-        bridge.refresh(db, version_id=version)
-        state = json.loads(db.execute('SELECT current_state FROM managed_bindings WHERE version_id=?', (version,)).fetchone()[0])
-        with pytest.raises(HTTPException) as blocked:
-            bridge.require_available(db, version)
-        assert blocked.value.status_code == 409
+    reference = {'owner_kind': 'EXTERNAL_CONSUMER', 'owner_id': 'training'}
+    with pytest.raises(HTTPException) as blocked:
+        assets.add_reference(version, reference)
+    assert blocked.value.status_code == 409
+    assert not assets.references(version)['items']
+    state = assets.version(version)
+    with pytest.raises(HTTPException, match='409'):
+        assets.derive(linked['asset_id'], {'parent_version_ids': [version], 'process_kind': 'CONVERSION'})
+    assert len(assets.asset(linked['asset_id'])['versions']) == 1
     assert len(calls) == 1
     assert assets.version(version)['last_integrity_check'] == previous
-    if change in ('profile', 'code'):
+    if change in ('profile', 'image', 'code'):
         assert state['availability'] == 'UNKNOWN'
         assert state['integrity'] == state['readability'] == 'NOT_CHECKED'
         assert state['remote_inspection'] == previous['remote_inspection']
         assert '重新核验' in blocked.value.detail
         assert bridge.check(version)['availability'] == 'AVAILABLE'
-        with assets.repository.transaction() as db:
-            bridge.require_available(db, version)
+        assert assets.add_reference(version, reference)['items']
         assert len(calls) == 2
     else:
         assert state['availability'] == 'CORRUPT'
         assert state['integrity'] == state['readability'] == 'FAILED'
+
+
+def test_rejected_child_pin_keeps_only_the_failed_parent_observation(cloud_dataset, monkeypatch):
+    from fastapi import HTTPException
+
+    _, assets, bridge, manifest, _, _ = cloud_dataset
+    linked = bridge.ensure_published(manifest)
+    parent = linked['version_id']
+    child = assets.derive(linked['asset_id'], {'parent_version_ids': [parent], 'process_kind': 'CONVERSION'})
+    monkeypatch.setattr(dataset_inspection, 'code_identity', lambda: 'b' * 64)
+    with pytest.raises(HTTPException, match='重新核验'), assets._admission_transaction() as db:
+        db.execute('INSERT INTO external_references VALUES (?,?,?)', (child['id'], 'GENERATION_BATCH', 'batch'))
+        bridge.require_available(db, child['id'])
+    assert not assets.references(child['id'])['items']
+    assert assets.version(parent)['availability'] == 'UNKNOWN'
+    assert assets.version(child['id'])['availability'] == 'REGISTERED'
 
 
 def test_remote_inspection_is_rejected_inside_metadata_transaction(cloud_dataset):

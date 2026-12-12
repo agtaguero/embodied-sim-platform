@@ -19,7 +19,7 @@ from fastapi import HTTPException
 from local_platform.native.serde import atomic_json, bounded_json
 from .acquisition_io import stamp
 from .registry import canonical, digest
-from .service import identifier, now
+from .service import BindingUnavailable, identifier, now
 from ..read_cache import ReadCache
 from ..worker_resources import cpu_lease, reap_process
 from local_platform.native.environment import allowed_environment
@@ -324,7 +324,7 @@ class RolloutAssets:
         if row:
             state=json.loads(row[0])
             if state['availability']!='AVAILABLE' or state['integrity']!='PASSED' or state['readability']!='PASSED':
-                raise HTTPException(409,'模型 rollout 当前未通过完整性和格式检查')
+                raise BindingUnavailable('rollout_bindings', version_id, '模型 rollout 当前未通过完整性和格式检查')
         for parent in self.assets._version(db,version_id)['descriptor']['process']['parent_version_ids']:
             self.require_available(db,parent,visited)
 
@@ -470,7 +470,7 @@ class RolloutAssets:
         lease=self.lease(version_id); entered=False; tmp=None
         try:
             row=lease.__enter__();entered=True
-            with self.assets._transaction() as db: self.require_available(db,version_id)
+            with self.assets._admission_transaction() as db: self.require_available(db,version_id)
             report=json.loads(row['report'])
             required=sum(item['size_bytes'] for item in report['files'])+1024**2
             if shutil.disk_usage(self.root).free<required+1024**3:
