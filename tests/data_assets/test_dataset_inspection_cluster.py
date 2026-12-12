@@ -1,14 +1,20 @@
 """Dataset publication verifies sealed remote inspection without controller NPZ work."""
 from dataclasses import replace
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 
 from local_platform.cluster_execution.artifacts import canonical, digest, file_identity, seal_outputs
 from local_platform.cluster_execution.configuration import ClusterProfile
 from local_platform.data_assets import dataset_inspection
+from local_platform.data_assets.api import mount_data_assets_api
 from local_platform.execution_capacity.resources import Resources
+from local_platform.execution_errors import AdmissionPaused, QueueFull, UploadTooLarge
 from tests.control_plane.test_cluster_remote_runner import remote  # noqa: F401
 from tests.data_assets.test_dataset_assets_bridge import published, services  # noqa: F401
 
@@ -78,8 +84,6 @@ def test_cloud_publication_and_refresh_reuse_verified_metadata_without_npz_work(
 
 @pytest.mark.parametrize('change', ['profile', 'image', 'code', 'bytes', 'receipt'])
 def test_cloud_inspection_fails_closed_on_changed_profile_data_or_receipt(cloud_dataset, monkeypatch, change):
-    from fastapi import HTTPException
-
     generation, assets, bridge, manifest, calls, runner = cloud_dataset
     linked = bridge.ensure_published(manifest)
     version = linked['version_id']
@@ -121,8 +125,6 @@ def test_cloud_inspection_fails_closed_on_changed_profile_data_or_receipt(cloud_
 
 
 def test_rejected_child_pin_keeps_only_the_failed_parent_observation(cloud_dataset, monkeypatch):
-    from fastapi import HTTPException
-
     _, assets, bridge, manifest, _, _ = cloud_dataset
     linked = bridge.ensure_published(manifest)
     parent = linked['version_id']
@@ -164,9 +166,41 @@ def test_transient_read_error_preserves_the_last_managed_check(cloud_dataset, mo
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize(('error', 'status'), [
+    (QueueFull(), 429), (AdmissionPaused(), 503), (UploadTooLarge(), 413),
+    (HTTPException(429, 'queue full'), 429), (HTTPException(503, 'paused'), 503),
+    (None, 503), (RuntimeError('pool stopping'), 503), (TimeoutError(), 503),
+], ids=['full', 'paused', 'over-budget', 'http-full', 'http-paused', 'cancel', 'stopping', 'timeout'])
+def test_interrupted_managed_recheck_keeps_receipt_and_history(cloud_dataset, monkeypatch, error, status):
+    generation, assets, bridge, manifest, _, runner = cloud_dataset
+    version = bridge.ensure_published(manifest)['version_id']
+    previous = assets.version(version)
+    app = FastAPI()
+    mount_data_assets_api(app, assets)
+    path = f'/api/data-asset-versions/{version}/check-managed'
+    with TestClient(app) as client:
+        with monkeypatch.context() as patch:
+            if error is None:
+                cancelled = Event()
+                cancelled.set()
+                patch.setattr(generation, 'stop', cancelled)
+            else:
+                patch.setattr(runner.executor, 'submit', Mock(side_effect=error))
+            response = client.post(path)
+            assert response.status_code == status
+            if status != 413:
+                assert 'Retry-After' in response.headers
+        assert not bridge.active_checks
+        assert assets.version(version) == previous
+        with assets._read() as db:
+            assert db.execute('SELECT count(*) FROM managed_checks WHERE version_id=?', (version,)).fetchone()[0] == 1
+        result = client.post(path)
+        assert result.status_code == 200 and result.json()['integrity'] == 'PASSED'
+        assert assets.version(version)['remote_inspection'] != previous['remote_inspection']
+
+
 def test_import_inspection_reuses_only_the_fenced_sealed_report(services, remote, monkeypatch):  # noqa: F811
     from hashlib import sha256
-    from fastapi import HTTPException
     from local_platform.cluster_execution.runner import RemoteHandle
     from tests.cluster_execution.sealed_result import sealed_probe_result
 

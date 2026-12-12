@@ -16,7 +16,7 @@ from local_platform.data_assets.models import PublishedDataset
 from local_platform.data_assets.registry import canonical
 from local_platform.data_assets.service import BindingUnavailable, identifier, now
 from local_platform.data_assets.manifest import read_manifest
-from local_platform.execution_errors import VersionReadUnavailable
+from local_platform.execution_errors import AdmissionPaused, QueueFull, UploadTooLarge, VersionReadUnavailable
 from local_platform.native.content import safe_path
 
 
@@ -223,9 +223,10 @@ class PublishedDatasetAssets:
             return inspection
 
     def _state(self, dataset_id, manifest_sha256, expected_files=None, *, receipt=None, metadata_only=False):
+        remote = self._cluster() is not None
         try:
             with self._checking(dataset_id):
-                if self._cluster() is not None:
+                if remote:
                     if metadata_only:
                         if receipt is None:
                             raise _InspectionRequired("当前目标镜像尚无托管文件检查，请重新核验托管文件")
@@ -243,12 +244,28 @@ class PublishedDatasetAssets:
                     (manifest, files, metadata, families))
         except VersionReadUnavailable:
             raise
+        except (QueueFull, AdmissionPaused) as exc:
+            reason = "托管核验队列已满" if isinstance(exc, QueueFull) else "集群已暂停接收托管核验"
+            raise HTTPException(exc.http_status, reason + "，请稍后重试", headers={"Retry-After": "2"}) from exc
+        except UploadTooLarge as exc:
+            raise HTTPException(exc.http_status, "托管核验输入超出项目上传限额") from exc
         except _InspectionRequired as exc:
             return ({"availability": "UNKNOWN", "current_availability": "UNKNOWN",
                      "integrity": "NOT_CHECKED", "readability": "NOT_CHECKED", "observed_at": now(),
                      "file_count": 0, "errors": [str(exc)],
                      **({"remote_inspection": receipt} if receipt is not None else {})}, None)
         except (OSError, ValueError, KeyError, TypeError, EOFError, RuntimeError, zipfile.BadZipFile, HTTPException) as exc:
+            # The durable queue may have already translated its admission error.
+            if isinstance(exc, HTTPException) and exc.status_code in (429, 503):
+                headers = {"Retry-After": "2", **(exc.headers or {})}
+                raise HTTPException(exc.status_code, exc.detail, headers=headers) from exc
+            if isinstance(exc, HTTPException) and exc.status_code == 413:
+                raise
+            # Fencing an existing receipt invalidates it. A stopped worker
+            # attempting a new inspection supplied no verdict about the bytes.
+            if isinstance(exc, (InterruptedError, TimeoutError)) or (
+                    remote and not metadata_only and isinstance(exc, RuntimeError)):
+                raise HTTPException(503, "托管核验未能完成，请稍后重试", headers={"Retry-After": "2"}) from exc
             missing = isinstance(exc, FileNotFoundError) or isinstance(exc, HTTPException) and exc.status_code == 404
             state = "MISSING" if missing else "CORRUPT"
             # Never expose runtime paths or arbitrary parser messages in business objects.
