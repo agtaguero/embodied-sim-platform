@@ -98,8 +98,11 @@ class ResourceRepository:
                 "(SELECT MAX(w.revision) FROM versions w WHERE w.resource_id=r.id)" + condition)
         with self.lock:
             total = self.db.execute("SELECT COUNT(*)" + base, args).fetchone()[0]
+            offset = (page - 1) * page_size
+            if offset >= total:
+                return [], total
             rows = self.db.execute("SELECT v.document" + base + " ORDER BY json_extract(v.document,'$.created_at') DESC, r.id LIMIT ? OFFSET ?",
-                                   [*args, page_size, (page - 1) * page_size])
+                                   [*args, page_size, offset])
             return [json.loads(row[0]) for row in rows], total
 
     def deleted_content(self, resource_id, content_sha256):

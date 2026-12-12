@@ -194,6 +194,10 @@ def test_search_tags_and_pagination(api):
     filtered = client.get("/api/resources", params={"kind": "asset", "tag": "red", "query": "ALPHA"}).json()
     assert filtered["total"] == 1 and filtered["items"][0]["tags"] == ["demo", "red"]
     assert client.get("/api/resources", params={"page_size": 1}).json()["total_pages"] == 2
+    for page in (2, 2**63):
+        empty = client.get("/api/resources", params={"tag": "red", "page": page}).json()
+        assert empty["items"] == [] and empty["page"] == page
+        assert empty["total"] == empty["total_pages"] == 1
     assert client.get("/api/resources", params={"page_size": 101}).status_code == 422
 
 
