@@ -255,6 +255,7 @@ function DatasetComposition({
     const controller = new AbortController()
     setLoading(true)
     setListError('')
+    setItems([])
     const read = async () => {
       const result = await api<Page>(
         `/data-assets/browse?mode=datasets&kind=managed&usable=true&page_size=20&page=${listPage}&query=${encodeURIComponent(listQuery)}`,
@@ -296,7 +297,7 @@ function DatasetComposition({
         if (!controller.signal.aborted) setDatasetLoading(false)
       })
     return () => controller.abort()
-  }, [datasetId, versionId, listRevision])
+  }, [datasetId, versionId])
 
   const operationId = operation?.id
   const pollComposition = compositionActive(operation) && !compositionNeedsRecovery(operation)
@@ -451,7 +452,7 @@ function DatasetComposition({
                 <select
                   aria-label="组合托管批次"
                   value={versionId}
-                  disabled={locked || loading}
+                  disabled={locked || loading || Boolean(listError)}
                   onChange={(event) => {
                     setVersionId(event.target.value)
                     setEpisodeIds([])
