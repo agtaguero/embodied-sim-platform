@@ -281,8 +281,11 @@ class ResourceExecutionService:
     def list(self, page, page_size):
         with self.repo.lock:
             total = self.repo.db.execute("SELECT COUNT(*) FROM native_resource_trials").fetchone()[0]
+            offset = (page - 1) * page_size
+            if offset >= total:
+                return {"items": [], "total": total, "page": page, "page_size": page_size}
             rows = self.repo.db.execute("SELECT document FROM native_resource_trials ORDER BY rowid DESC LIMIT ? OFFSET ?",
-                                       (page_size, (page - 1) * page_size)).fetchall()
+                                       (page_size, offset)).fetchall()
             items = []
             for row in rows:
                 item = json.loads(row[0])

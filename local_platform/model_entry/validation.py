@@ -59,8 +59,11 @@ class ExternalValidations:
             # JSON fields are inspected by SQLite so pagination does not load all reports.
             clause, args = ('WHERE json_extract(payload,\'$.version_id\')=?', [version_id]) if version_id else ('', [])
             total = self.db.execute('SELECT count(*) FROM jobs ' + clause, args).fetchone()[0]
-            rows = self.db.execute('SELECT payload FROM jobs ' + clause + ' ORDER BY rowid DESC LIMIT ? OFFSET ?',
-                                   [*args, page_size, (page - 1) * page_size]).fetchall()
+            offset = (page - 1) * page_size
+            rows = []
+            if offset < total:
+                rows = self.db.execute('SELECT payload FROM jobs ' + clause + ' ORDER BY rowid DESC LIMIT ? OFFSET ?',
+                                       [*args, page_size, offset]).fetchall()
         return {'items': [self.get(json.loads(row[0])['id']) for row in rows], 'total': total, 'page': page, 'page_size': page_size,
                 'pages': (total + page_size - 1) // page_size}
 

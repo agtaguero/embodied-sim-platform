@@ -267,8 +267,11 @@ class ComposedTaskService(SceneCompositionService):
         with self.repo.lock:
             condition = "json_extract(document,'$.inspection_type')=? AND json_extract(document,'$.operation')='trial'"
             total = self.repo.db.execute('SELECT COUNT(*) FROM asset_inspections WHERE '+condition, (self.inspection_type,)).fetchone()[0]
+            offset = (page - 1) * page_size
+            if offset >= total:
+                return {'items': [], 'total': total, 'page': page, 'page_size': page_size}
             rows = self.repo.db.execute('SELECT document FROM asset_inspections WHERE '+condition+' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?',
-                (self.inspection_type, page_size, (page-1)*page_size)).fetchall()
+                (self.inspection_type, page_size, offset)).fetchall()
         fields = ('id', 'status', 'created_at', 'finished_at', 'resource', 'instance', 'task', 'purpose', 'error')
         items = []
         for row in rows:

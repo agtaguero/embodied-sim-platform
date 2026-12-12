@@ -429,6 +429,8 @@ def test_discovery_returns_only_declaration_and_jobs_api_is_observable(harness, 
         assert client.get("/api/external-model-validations/" + done["id"]).json() == done
         page = client.get("/api/external-model-validations", params={"version_id": h.version["id"], "page_size": 1}).json()
         assert page["total"] == 1 and page["items"][0]["id"] == done["id"]
+        far = client.get("/api/external-model-validations", params={"version_id": h.version["id"], "page": 2**62}).json()
+        assert far == {"items": [], "total": 1, "pages": 1, "page": 2**62, "page_size": 20}
         assert client.post("/api/external-model-validations/" + done["id"] + "/cancel").json() == done
         assert client.get("/api/external-model-validations", params={"page_size": 101}).status_code == 422
         assert client.post("/api/external-model-services/describe", json={

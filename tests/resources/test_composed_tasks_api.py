@@ -278,6 +278,8 @@ def test_running_and_finished_trials_pin_inputs_until_explicit_deletion(api, wor
     pins = resources.incoming(instance["resource_id"])["external_items"]
     assert [pin["owner_kind"] for pin in pins] == ["composed_task_trial"]
     assert client.get("/api/composed-tasks/trials").json()["total"] == 1
+    page = client.get("/api/composed-tasks/trials", params={"page": 2**62}).json()
+    assert page == {"items": [], "total": 1, "page": 2**62, "page_size": 20}
     assert client.get("/api/composed-tasks/trials/" + report["id"]).json() == report
     assert client.delete("/api/resources/" + instance["resource_id"]).status_code == 409
     assert client.delete("/api/composed-tasks/trials/" + report["id"]).status_code == 200

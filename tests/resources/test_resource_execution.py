@@ -136,6 +136,8 @@ def test_native_api_restore_persistence_and_reference_protection(system, tmp_pat
     assert short["status"] == "completed" and short["result"]["quality"]["native_success"] is False
     assert short["result"]["termination"] == "time_limit"
     assert client.get("/api/resource-execution/trials", params={"page_size": 1}).json()["total"] == 3
+    page = client.get("/api/resource-execution/trials", params={"page": 2**62}).json()
+    assert page == {"items": [], "total": 3, "page": 2**62, "page_size": 20}
     for item in (first, second, short):
         assert client.delete("/api/resource-execution/trials/" + item["trial_id"]).status_code == 200
     assert client.delete(path).status_code == 200
