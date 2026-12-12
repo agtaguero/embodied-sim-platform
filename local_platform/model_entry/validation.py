@@ -68,8 +68,11 @@ class ExternalValidations:
                 'pages': (total + page_size - 1) // page_size}
 
     def submit(self, version_id, deployment_id, idempotency_key=None):
-        if not self.thread or not self.thread.is_alive() or self.stop.is_set():
+        public = getattr(self.capacity, 'public_admission', False) is True
+        if self.stop.is_set() or (not public and (not self.thread or not self.thread.is_alive())):
             raise HTTPException(503, '模型检查服务尚未启动或正在停止')
+        if public:
+            self.capacity.check_writable()
         model = self.registry.get_version(version_id)
         deployment = self.registry.get_deployment(deployment_id)
         if deployment['version_id'] != version_id or model['archived']:

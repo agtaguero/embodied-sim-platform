@@ -129,6 +129,42 @@ def test_runtime_display_request_survives_replica_changes_and_coalesces(public_e
         assert retried.status_code == 202 and retried.json()["runtime_inspection"]["task_id"] != task
 
 
+def test_public_external_validation_queues_once_and_pages_across_replicas(public_replicas, postgres_credentials):
+    from local_platform.persistence.postgres import connect
+    from tests.models.test_model_entry import descriptor
+
+    first, second = public_replicas
+    registry = "/api/model-registry"
+    family = first.post(registry + "/families", json={"name": "External queue test"}).json()
+    version = first.post(f"{registry}/families/{family['id']}/versions", json={
+        "name": "v1", "descriptor": descriptor(), "expected_revision": 1}).json()
+    version_route = f"{registry}/versions/{version['id']}"
+    deployment = first.post(version_route + "/deployments", json={"endpoint_url": "http://127.0.0.1:8100",
+        "auth_env_var": "SYNTHETIC_PROVIDER_TOKEN", "expected_revision": 0}).json()
+    request = {"deployment_id": deployment["id"]}
+    key = {"Idempotency-Key": "shared-external-validation"}
+
+    queued = first.post(version_route + "/validate", json=request, headers=key)
+    assert queued.status_code == 202, queued.text
+    assert queued.json()["status"] == "QUEUED"
+    assert second.post(version_route + "/validate", json=request, headers=key).json() == queued.json()
+    job_id = queued.json()["id"]
+    history = "/api/external-model-validations"
+    assert second.get(history, params={"version_id": version["id"]}).json()["items"] == [queued.json()]
+    assert second.get(history, params={"version_id": version["id"], "page": 2**62}).json() == {
+        "items": [], "total": 1, "pages": 1, "page": 2**62, "page_size": 20}
+    work = second.get("/api/v2/business-work/external-validation/" + job_id).json()["rounds"]
+    assert len(work) == 1 and work[0]["state"] == "QUEUED" and work[0]["tasks"] == []
+    assert first.post(f"{history}/{job_id}/cancel").json()["status"] == "CANCELLED"
+    assert second.get(f"{history}/{job_id}").json()["status"] == "CANCELLED"
+    assert all(api.app.state.external_validations.thread is None for api in public_replicas)
+    with connect(postgres_credentials[0]) as db:
+        db.execute("UPDATE domain_authority SET state='FROZEN' WHERE singleton")
+        blocked = first.post(version_route + "/validate", json=request)
+        assert blocked.status_code == 503, blocked.text
+        assert db.execute("SELECT count(*) FROM sim_external_validations.jobs").fetchone()[0] == 1
+
+
 def test_native_comparison_lists_an_empty_postgres_workspace(public_replicas):
     first, second = public_replicas
     for api in (first, second):
