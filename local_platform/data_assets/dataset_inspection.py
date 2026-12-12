@@ -40,7 +40,12 @@ def inspect_dataset(directory, dataset_id, manifest_sha256):
     for entry in manifest["episodes"]:
         if not safe_path(directory, entry["path"]).is_file():
             raise FileNotFoundError("Missing episode metadata")
-        metadata, arrays = read_episode(directory, entry["path"])
+        try:
+            metadata, arrays = read_episode(directory, entry["path"])
+        except AttributeError as exc:
+            if exc.name != "get" or type(exc.obj) not in (list, str, int, float, bool, type(None)):
+                raise
+            raise ValueError("Episode metadata must be a JSON object") from exc
         family = entry.get("source_family_id")
         if (not isinstance(family, str) or not family or metadata.get("source_family_id") != family
                 or metadata["sha256"] != entry["sha256"] or metadata["candidate_id"] != entry["candidate_id"]
@@ -71,17 +76,27 @@ def inspect_dataset(directory, dataset_id, manifest_sha256):
 
 
 
-def run(request):
+def run(request, *, report_invalid=False):
     if set(request) != {'directory', 'dataset_id', 'manifest_sha256', 'implementation_sha256'}:
         raise ValueError('Dataset inspection requires its fixed content request')
     before = code_identity()
     if request['implementation_sha256'] != before:
         raise ValueError('Dataset inspection code differs from its frozen request')
-    manifest, files, metadata, families = inspect_dataset(request['directory'], request['dataset_id'], request['manifest_sha256'])
+    try:
+        manifest, files, metadata, families = inspect_dataset(request['directory'], request['dataset_id'], request['manifest_sha256'])
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError, ValueError, KeyError, TypeError,
+            IndexError, EOFError, zipfile.BadZipFile) as exc:
+        if not report_invalid:
+            raise
+        # A completed inspection can reject its input. Startup, I/O service and
+        # identity failures must still fail the worker without issuing a verdict.
+        result = {'failure': 'MISSING' if isinstance(exc, FileNotFoundError) else 'CORRUPT',
+                  'dataset_id': request['dataset_id'], 'manifest_sha256': request['manifest_sha256']}
+    else:
+        result = {'manifest': manifest, 'files': files, 'metadata': metadata, 'families': families}
     if code_identity() != before:
         raise ValueError('Dataset inspection code changed during execution')
-    return {'manifest': manifest, 'files': files, 'metadata': metadata, 'families': families,
-            'implementation_sha256': before}
+    return dict(result, implementation_sha256=before)
 
 
 def main():
@@ -91,7 +106,7 @@ def main():
     if request.stat().st_size > 65536:
         raise ValueError('Dataset inspection request exceeds its byte budget')
     try:
-        value = {'ok': True, 'result': run(json.loads(request.read_bytes()))}
+        value = {'ok': True, 'result': run(json.loads(request.read_bytes()), report_invalid=True)}
     except (OSError, ValueError, KeyError, TypeError, EOFError, zipfile.BadZipFile) as exc:
         value = {'ok': False, 'error': str(exc)[:1000]}
     atomic_json(response, value)

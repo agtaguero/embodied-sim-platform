@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from local_platform.cluster_execution.artifacts import canonical, digest, file_identity, seal_outputs
 from local_platform.cluster_execution.configuration import ClusterProfile
+from local_platform.cluster_pod.handlers import run_cli
 from local_platform.data_assets import dataset_inspection
 from local_platform.data_assets.api import mount_data_assets_api
 from local_platform.execution_capacity.resources import Resources
@@ -23,10 +24,6 @@ from tests.data_assets.test_dataset_assets_bridge import published, services  # 
 def cloud_dataset(services, remote, monkeypatch):  # noqa: F811 - imported pytest fixtures are injected by name
     generation, assets, bridge = services
     manifest = published(generation)
-    directory = generation.dataset_directory(manifest['id'])
-    request = dict(directory=str(directory), dataset_id=manifest['id'], manifest_sha256=manifest['sha256'],
-                   implementation_sha256=dataset_inspection.code_identity())
-    checked = dataset_inspection.run(request)
     runner, store = remote
     profile = ClusterProfile('dataset-cpu', 'image@sha256:' + 'a' * 64, ('dataset.inspect',), Resources(1, 512, 0, 1024))
     runner.configuration.profiles = {profile.id: profile}
@@ -44,8 +41,15 @@ def cloud_dataset(services, remote, monkeypatch):  # noqa: F811 - imported pytes
         identity = {key: attempt[key] for key in ('scope', 'run_id', 'attempt_id', 'fencing_token', 'pod_uid')}
         output = Path(runner.configuration.controller_output_root) / 'attempts' / attempt['attempt_id']
         output = output.joinpath(*(str(identity[key]) for key in ('scope', 'run_id', 'attempt_id', 'pod_uid')))
-        report = dict(checked, implementation_sha256=invocation['request']['implementation_sha256'])
-        (output / 'inspection.json').write_bytes(canonical({'ok': True, 'result': report}))
+        staged = Path(runner.configuration.controller_input_root) / kwargs['payload']['input_subdirectory'] / 'files/dataset'
+        context = SimpleNamespace(output=output, environment={}, runtime_root=Path(__file__).resolve().parents[2],
+                                  log_bytes=1024**2, check=lambda: None)
+        try:
+            run_cli('dataset.inspect', {'request': dict(invocation['request'], directory=str(staged)),
+                                        'result_path': str(output / 'inspection.json')}, context)
+        except RuntimeError as exc:
+            attempt.update(state='failed', last_error=str(exc))
+            return attempt
         (output / 'artifact-manifest.json').unlink()
         sealed = seal_outputs(output, identity, max_bytes=1024**2)
         (output / 'artifact-manifest.json').write_bytes(canonical(sealed))
@@ -88,6 +92,7 @@ def test_cloud_inspection_fails_closed_on_changed_profile_data_or_receipt(cloud_
     linked = bridge.ensure_published(manifest)
     version = linked['version_id']
     previous = assets.version(version)['last_integrity_check']
+    current_identity = dataset_inspection.code_identity
     if change in ('profile', 'image'):
         profile = runner.configuration.profiles['dataset-cpu']
         if change == 'profile':
@@ -116,12 +121,64 @@ def test_cloud_inspection_fails_closed_on_changed_profile_data_or_receipt(cloud_
         assert state['integrity'] == state['readability'] == 'NOT_CHECKED'
         assert state['remote_inspection'] == previous['remote_inspection']
         assert '重新核验' in blocked.value.detail
+        if change == 'code':
+            with pytest.raises(HTTPException) as outdated_worker:
+                bridge.check(version)
+            assert outdated_worker.value.status_code == 503
+            assert assets.version(version)['last_integrity_check'] == previous
+            monkeypatch.setattr(dataset_inspection, 'code_identity', current_identity)
         assert bridge.check(version)['availability'] == 'AVAILABLE'
         assert assets.add_reference(version, reference)['items']
-        assert len(calls) == 2
+        assert len(calls) == (3 if change == 'code' else 2)
     else:
         assert state['availability'] == 'CORRUPT'
         assert state['integrity'] == state['readability'] == 'FAILED'
+
+
+@pytest.mark.parametrize(('name', 'contents', 'expected'), [
+    ('episodes/episode-one.npz', b'corrupt', 'CORRUPT'),
+    ('episodes/episode-one.npz', None, 'MISSING'),
+    ('episodes/episode-one.json', b'null', 'CORRUPT'),
+    ('manifest.json', b'{}', 'CORRUPT'),
+])
+def test_remote_inspector_records_byte_failures_and_rechecks_repaired_files(cloud_dataset, name, contents, expected):
+    generation, assets, bridge, manifest, calls, _ = cloud_dataset
+    path = generation.dataset_directory(manifest['id']) / name
+    original = path.read_bytes()
+    def damage():
+        if contents is None:
+            path.unlink()
+        else:
+            path.write_bytes(contents)
+    damage()
+    with pytest.raises(HTTPException) as refused:
+        bridge.ensure_published(manifest)
+    assert refused.value.status_code == 409
+    assert assets.list_assets()['total'] == 0
+    path.write_bytes(original)
+    version = bridge.ensure_published(manifest)['version_id']
+    damage()
+    app = FastAPI()
+    mount_data_assets_api(app, assets)
+    with TestClient(app) as client:
+        endpoint = f'/api/data-asset-versions/{version}/check-managed'
+        response = client.post(endpoint)
+        assert response.status_code == 200
+        report = response.json()
+        assert report['availability'] == expected
+        assert report['integrity'] == report['readability'] == 'FAILED'
+        reference = {'owner_kind': 'EXTERNAL_CONSUMER', 'owner_id': 'training'}
+        with pytest.raises(HTTPException) as blocked:
+            assets.add_reference(version, reference)
+        assert blocked.value.status_code == 409
+        assert assets.version(version)['availability'] == expected
+        assert assets.version(version)['last_integrity_check']['remote_inspection'] == report['remote_inspection']
+        assert len(calls) == 3
+        path.write_bytes(original)
+        assert client.post(endpoint).json()['integrity'] == 'PASSED'
+        assert assets.add_reference(version, reference)['items']
+        with assets._read() as db:
+            assert db.execute('SELECT count(*) FROM managed_checks WHERE version_id=?', (version,)).fetchone()[0] == 3
 
 
 def test_rejected_child_pin_keeps_only_the_failed_parent_observation(cloud_dataset, monkeypatch):

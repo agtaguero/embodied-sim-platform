@@ -24,6 +24,15 @@ class _InspectionRequired(ValueError):
     """The current cluster inspector has no applicable receipt for this binding."""
 
 
+class _RejectedInspection(ValueError):
+    """A completed worker inspection rejected the named dataset."""
+
+    def __init__(self, availability, receipt):
+        super().__init__("托管文件缺失" if availability == "MISSING" else "托管文件、摘要、格式或来源家族不一致")
+        self.availability = availability
+        self.receipt = receipt
+
+
 class PublishedDatasetAssets:
     def __init__(self, data_assets, generation, resources=None):
         self.data_assets, self.generation, self.resources = data_assets, generation, resources
@@ -148,18 +157,27 @@ class PublishedDatasetAssets:
             with lease.run('dataset.inspect', {'request': {'directory': {'$input': 'dataset'},
                 'dataset_id': dataset_id, 'manifest_sha256': manifest_sha256, 'implementation_sha256': identity},
                 'result_path': {'$output': 'inspection.json'}}, inputs=stage_tree(directory, 'dataset'), route='dataset_inspection') as result:
-                response = result.json('inspection.json', 32 * 1024**2)
-                if not response.get('ok') or response['result'].get('implementation_sha256') != identity:
-                    raise ValueError('Remote dataset inspection did not validate its frozen code')
-                value = response['result']
-                inspection = tuple(value[key] for key in ('manifest', 'files', 'metadata', 'families'))
-                self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
-                result.assert_current()
                 envelope = result.attempt['envelope']
                 receipt = {'attempt_id': result.attempt['attempt_id'], 'result_sha256': result.attempt['result_sha256'],
                     'profile_id': envelope['profile_id'], 'profile_sha256': envelope['profile_sha256'],
                     'image_digest': envelope['image_digest'], 'implementation_sha256': identity}
-                return inspection, receipt
+                return self._read_inspection(result, 'inspection.json', dataset_id, manifest_sha256, receipt), receipt
+
+    def _read_inspection(self, verified, report, dataset_id, manifest_sha256, receipt):
+        response = verified.json(report, 32 * 1024**2)
+        value = response['result']
+        if response.get('ok') is not True or value.get('implementation_sha256') != receipt['implementation_sha256']:
+            raise ValueError('Dataset inspection report differs from its frozen implementation')
+        if 'failure' in value:
+            if (value['failure'] not in ('MISSING', 'CORRUPT') or value.get('dataset_id') != dataset_id
+                    or value.get('manifest_sha256') != manifest_sha256):
+                raise ValueError('Dataset rejection differs from its binding')
+            verified.assert_current()
+            raise _RejectedInspection(value['failure'], receipt)
+        inspection = tuple(value[key] for key in ('manifest', 'files', 'metadata', 'families'))
+        self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
+        verified.assert_current()
+        return inspection
 
     def import_inspection_receipt(self, verified, manifest):
         from .dataset_inspection import code_identity
@@ -214,13 +232,7 @@ class PublishedDatasetAssets:
                 report = 'data/inspection.json'
             else:
                 report = 'inspection.json'
-            response = verified.json(report, 32 * 1024**2)
-            value = response['result']
-            if not response.get('ok') or value.get('implementation_sha256') != receipt['implementation_sha256']:
-                raise ValueError('Dataset inspection report changed')
-            inspection = tuple(value[key] for key in ('manifest', 'files', 'metadata', 'families'))
-            self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
-            return inspection
+            return self._read_inspection(verified, report, dataset_id, manifest_sha256, receipt)
 
     def _state(self, dataset_id, manifest_sha256, expected_files=None, *, receipt=None, metadata_only=False):
         remote = self._cluster() is not None
@@ -267,6 +279,9 @@ class PublishedDatasetAssets:
                     remote and not metadata_only and isinstance(exc, RuntimeError)):
                 raise HTTPException(503, "托管核验未能完成，请稍后重试", headers={"Retry-After": "2"}) from exc
             missing = isinstance(exc, FileNotFoundError) or isinstance(exc, HTTPException) and exc.status_code == 404
+            if isinstance(exc, _RejectedInspection):
+                receipt = exc.receipt
+                missing = exc.availability == "MISSING"
             state = "MISSING" if missing else "CORRUPT"
             # Never expose runtime paths or arbitrary parser messages in business objects.
             return ({"availability": state, "current_availability": state, "integrity": "FAILED",
