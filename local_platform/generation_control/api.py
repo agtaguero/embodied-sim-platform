@@ -182,12 +182,29 @@ def mount_generation_api(app, service):
     def delete_dataset(dataset_id: str, spec: DatasetDeleteRequest):
         return service.delete_dataset(dataset_id, spec.model_dump())
 
+    def export_unavailable():
+        cluster = getattr(service.manager, "cluster_execution", None)
+        if cluster is not None:
+            try:
+                cluster.profile_for("cli.dataset_export", route="dataset_export")
+            except ValueError:
+                return "当前集群没有可用的数据导出配置。请先启用专用导出镜像并核对任务路由。"
+        return None
+
     @app.get("/api/datasets/{dataset_id}/export-options")
     def export_options(dataset_id: str):
-        return service.dataset_export_options(dataset_id)
+        options = service.dataset_export_options(dataset_id)
+        if reason := export_unavailable():
+            return {**options, "unavailable_reason": reason, "hdf5_available": False,
+                    "lerobot_v3": {**options["lerobot_v3"], "available": False, "reason": reason}}
+        return options
 
     @app.post("/api/datasets/{dataset_id}/exports", status_code=201)
     def training_export(dataset_id: str, spec: ExportRequest):
+        # Resolve the route again before acquiring a dataset lease and hydrating the entire tree.
+        # The display probe can be stale or busy, and only describes the LeRobot reader.
+        if reason := export_unavailable():
+            raise HTTPException(409, reason)
         return service.export_training_dataset(dataset_id, spec.model_dump())
 
     @app.get("/api/dataset-exports/{export_id}")

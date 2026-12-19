@@ -33,6 +33,20 @@ const create = async value => {
 }
 const exportButton=h=>nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('生成导出文件'))
 
+test('a data-only cluster explains disabled exports and preserves download access', async () => {
+  const h = dataset()
+  await toggle(h, true)
+  const reason = '请先启用专用导出镜像并核对任务路由。'
+  h.requests[0].resolve({...options(), unavailable_reason: reason})
+  await h.flush()
+  assert.ok(text(training(h)).includes(reason))
+  assert.equal(exportButton(h), undefined)
+  assert.ok(nodes(training(h)).some(node => node?.type?.name === 'TrainingExportDownload'))
+  await h.advance(2400)
+  assert.equal(h.requests.length, 1)
+  h.unmount()
+})
+
 test('browsing a dataset does not probe training exports until the disclosure opens', async () => {
   const h = dataset()
   await h.advance(2400)

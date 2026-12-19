@@ -227,6 +227,12 @@
   display: grid;
   gap: 18px;
   margin-top: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.generation-data-operations .button {
+  max-width: 100%;
+  white-space: normal;
 }
 .generation-data-operations summary {
   cursor: pointer;

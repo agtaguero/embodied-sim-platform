@@ -5,6 +5,7 @@ import TrainingExportDownload, { trainingExportReceipt, type TrainingExportRecei
 
 type ExportOptions = {
   hdf5_available: boolean
+  unavailable_reason?: string
   lerobot_v3: {
     supported: boolean
     available: boolean
@@ -70,6 +71,11 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
       try {
         const value = await api<ExportOptions>(`${base}/export-options`, { signal: controller.signal })
         if (controller.signal.aborted) return
+        if (value.unavailable_reason) {
+          setOptions(null)
+          setOptionsError(value.unavailable_reason)
+          return
+        }
         setOptions(value)
         if (initial) {
           const keys = value.robomimic_hdf5.action_keys
@@ -204,7 +210,7 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
               </label>
             </div>
             {!options.hdf5_available && (
-              <p className="generation-error">本机未安装 HDF5 导出依赖，请按控制面依赖锁安装 h5py。</p>
+              <p className="generation-error">HDF5 导出暂不可用，请核对导出环境中的 h5py 依赖。</p>
             )}
             {!options.robomimic_hdf5.supported && <p>{options.robomimic_hdf5.reasons.join('；')}</p>}
             {!options.lerobot_v3.supported && <p>LeRobot v3：{options.lerobot_v3.reasons.join('；')}</p>}

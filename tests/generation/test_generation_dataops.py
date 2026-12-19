@@ -28,6 +28,62 @@ def store(tmp_path, execution_capacity):
         yield service, client
 
 
+@pytest.mark.parametrize("mode", ["no-worker", "ambiguous", "denied"])
+def test_export_requires_an_execution_route_before_loading_the_dataset(store, monkeypatch, mode):
+    from types import SimpleNamespace
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.cluster_execution.service import ClusterService
+
+    service, client = store
+    dataset(service)
+    profiles = {"data": SimpleNamespace(handlers=["cli.dataset_transfer"])}
+    routes = {}
+    if mode == "ambiguous":
+        for name in ("a", "b"):
+            profiles[name] = SimpleNamespace(handlers=["cli.dataset_export"])
+    if mode == "denied":
+        profiles["export"] = SimpleNamespace(handlers=["cli.dataset_export"])
+        routes["dataset_export"] = "data"
+    executor = AttemptProtocol(None, SimpleNamespace(routes=routes, profiles=profiles))
+    monkeypatch.setattr(service.manager, "cluster_execution", ClusterService(executor), raising=False)
+    reply = client.get("/api/datasets/example/export-options")
+    assert reply.status_code == 200
+    options = reply.json()
+    assert not options["hdf5_available"] and not options["lerobot_v3"]["available"]
+    assert "任务路由" in options["unavailable_reason"]
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("A disabled export must not read the dataset tree or start a worker")
+
+    monkeypatch.setattr(service, "dataset_directory", unexpected)
+    for payload in ({}, {"format": "robomimic_hdf5"}, {"format": "lerobot_v3"}):
+        response = client.post("/api/datasets/example/exports", json=payload)
+        assert response.status_code == 409
+        assert response.json()["detail"] == options["unavailable_reason"]
+    assert not (service.root / "exports").exists()
+
+
+def test_unique_export_worker_needs_no_explicit_route_and_submit_rechecks_it(store, monkeypatch):
+    from types import SimpleNamespace
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.cluster_execution.service import ClusterService
+
+    service, client = store
+    dataset(service)
+    # The dedicated worker can run HDF5 even without the LeRobot capability probe.
+    profile = SimpleNamespace(handlers=["cli.dataset_export"], sha256="a" * 64)
+    profiles = {"export": profile}
+    executor = AttemptProtocol(None, SimpleNamespace(routes={}, profiles=profiles))
+    monkeypatch.setattr(service.manager, "cluster_execution", ClusterService(executor), raising=False)
+    options = client.get("/api/datasets/example/export-options").json()
+    assert options["hdf5_available"] and not options["lerobot_v3"]["available"]
+    assert "unavailable_reason" not in options
+    monkeypatch.setattr(service, "export_training_dataset", lambda *_: {"created": True})
+    assert client.post("/api/datasets/example/exports", json={}).status_code == 201
+    profiles.clear()
+    assert client.post("/api/datasets/example/exports", json={}).status_code == 409
+
+
 @pytest.mark.parametrize("fault", ["http-busy", "storage", "queue", "worker", "forbidden",
                                    "kube-busy", "kube-forbidden", "attempt-fenced"])
 def test_hdf5_choices_are_independent_of_reader_capacity(store, monkeypatch, fault):
