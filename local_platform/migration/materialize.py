@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .files import hydrate
 from .snapshot import read_manifest, verify_snapshot, write_document
 
 BINDING = "migration-file-source.json"
@@ -38,16 +37,15 @@ def materialize(vault, destination):
     ):
         raise ValueError("Materialization requires a separate ordinary directory")
     manifest = read_manifest(vault)
-    verify_snapshot(vault, manifest)
     if destination.exists():
+        verify_snapshot(vault, manifest)
         require_files(destination, manifest)
         # Once active, local bytes can be legitimately replaced or deleted.
         # Preserve them; only the original offline handoff can create this binding.
         return binding(manifest)
     with TemporaryDirectory(dir=destination.parent, prefix=".migration-files-") as scratch:
         staged = Path(scratch) / "root"
-        staged.mkdir(mode=0o700)
-        hydrate(vault, staged, (r for r in manifest["files"] if r["kind"] == "artifact"))
+        verify_snapshot(vault, manifest, stage_artifacts=staged)
         write_document(staged / BINDING, binding(manifest))
         staged.rename(destination)
     return binding(manifest)

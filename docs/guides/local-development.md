@@ -129,6 +129,8 @@ py=.venv/bin/python
 
 `VERIFIED_SOURCE_ID` 取自快照与导入的相同输出。已知旧版提交时可在 `snapshot` 传入 `--source-commit` 和完整 SHA。导入逐表提交，重试会重新核对已经提交的行数与摘要。文件按相对路径、字节数与 SHA-256 建立映射，数据集实际读取 manifest、episode 元数据与数组。可用 `activate --empty` 初始化明确为空的新测试库。
 
+同一次快照预检按内容核验本地对象，逐条检查登记大小。首次 `hydrate` 先核对库、历史、文档及工件类型与大小，再在私有临时目录边复制边校验每份工件。全部通过后才写绑定并整体发布。重试已有文件根时重新核验快照及绑定，保留激活后的本地修改。不同命令之间不复用上一次的内存校验结果。
+
 导入和回退回执中的 `verified_tables` 统计双端核对的表。旧 RoboCasa、RoboTwin 服务在运行库中留下的 14 种历史表，只有在定义匹配、封存行数和摘要均对应空表、实际查询为空且 PostgreSQL 没有同名关系时，才单列为 `retained_empty_tables`。这些表保留在原始 SQLite 快照和回退库中。遇到未识别的表或含数据的退役表须先核实迁移方式，保留原始快照。
 
 启动目标应用时设置 `SIM_PLATFORM_DOMAIN_BACKEND=postgresql`、`SIM_PLATFORM_DATABASE_CREDENTIAL_FILE` 和 `SIM_PLATFORM_DATA="$NEW_TEST_ROOT"`。切换前原有模型的资格、镜像和 profile 身份保留在历史证据中。远程历史 attempt 可用原 ID 查询，原 worker token 不进入新账本。

@@ -9,6 +9,7 @@ import os
 import re
 from pathlib import Path
 import sqlite3
+import stat
 import tempfile
 
 from local_platform.version import VERSION
@@ -170,8 +171,9 @@ def capture(root, vault, *, source_commit=None):
         return value
 
 
-def verify_snapshot(vault, manifest):
-    from .files import object_path
+def verify_snapshot(vault, manifest, *, stage_artifacts=None):
+    """Check the frozen inputs. An optional fresh scratch root receives verified artifact copies."""
+    from .files import hydrate, object_path
 
     for domain, record in manifest["databases"].items():
         if domain not in DOMAIN_FILES or record["snapshot"] != "databases/" + domain + ".sqlite3":
@@ -185,6 +187,23 @@ def verify_snapshot(vault, manifest):
             or stream_digest(vault / record["snapshot"]) != (record["sha256"], record["bytes"])
         ):
             raise ValueError("Historical snapshot bytes changed")
+    sizes, checked, copies = {}, set(), []
     for record in manifest["files"]:
-        if stream_digest(object_path(vault, record["sha256"])) != (record["sha256"], record["bytes"]):
-            raise ValueError("Snapshot object bytes changed: " + record["path"])
+        checksum, size = record["sha256"], record["bytes"]
+        path = object_path(vault, checksum)
+        if type(size) is not int or size < 0 or sizes.setdefault(checksum, size) != size:
+            raise ValueError("Inconsistent snapshot object size: " + record["path"])
+        if stage_artifacts is not None and record["kind"] == "artifact":
+            # Fail early on missing or truncated payloads before expanding the rest of the vault.
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size != size:
+                raise ValueError("Snapshot object changed before restore: " + record["path"])
+            copies.append(record)
+        elif checksum not in checked:
+            if stream_digest(path) != (checksum, size):
+                raise ValueError("Snapshot object bytes changed: " + record["path"])
+            checked.add(checksum)
+    if stage_artifacts is not None:
+        # hydrate verifies the stream of every new copy, including aliases of the same object.
+        stage_artifacts.mkdir(mode=0o700)
+        hydrate(vault, stage_artifacts, copies)

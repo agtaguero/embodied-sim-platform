@@ -241,3 +241,76 @@ def test_change_on_committed_replay_never_discards_a_revision(committed, tmp_pat
         import_snapshot(committed, tmp_path)
     discard.assert_not_called()
     assert not rows
+
+
+@pytest.fixture
+def restore_batch(tmp_path):
+    vault, target = tmp_path / "vault", tmp_path / "target"
+    records = []
+    for kind, names, payload in (
+        ("document", ["generation/jobs/a.json", "generation/jobs/b.json"], b"{}"),
+        ("artifact", ["runs/a", "runs/b"], b"recording"),
+        ("artifact", ["runs/z"], b""),
+    ):
+        checksum = sha256(payload).hexdigest()
+        path = object_path(vault, checksum)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+        records.extend(dict(path=n, kind=kind, sha256=checksum, bytes=len(payload)) for n in names)
+    manifest = dict(schema="sim-platform-domain-snapshot.v1", source_id=str(uuid4()),
+                    databases={}, history={}, files=records)
+    manifest["sha256"] = digest(manifest)
+    write_document(vault / "snapshot.json", manifest)
+    return vault, target, manifest
+
+
+def test_restore_checks_each_copy_once_and_rechecks_the_vault_on_retry(restore_batch, reads):
+    from local_platform.migration.materialize import materialize
+
+    vault, target, manifest = restore_batch
+    doc, recording, empty = (object_path(vault, manifest["files"][i]["sha256"]) for i in (0, 2, 4))
+    binding = materialize(vault, target)
+    assert [reads.count(path) for path in (doc, recording, empty)] == [1, 2, 1]
+    assert not (target / "generation").exists() and (target / "runs/z").read_bytes() == b""
+    assert not (target / "runs/a").samefile(target / "runs/b")
+    (target / "runs/a").write_bytes(b"later")
+    reads.clear()
+    assert materialize(vault, target) == binding
+    assert [reads.count(path) for path in (doc, recording, empty)] == [1, 1, 1]
+    assert (target / "runs/a").read_bytes() == b"later" and (target / "runs/b").read_bytes() == b"recording"
+    recording.write_bytes(b"different")
+    with pytest.raises(ValueError, match="Snapshot object"):
+        materialize(vault, target)
+    assert (target / "runs/a").read_bytes() == b"later"
+
+
+@pytest.mark.parametrize("failure", ["document", "artifact", "later", "conflict", "missing"])
+def test_failed_restore_never_publishes_a_partial_root(restore_batch, failure, monkeypatch):
+    from local_platform.migration import files
+    from local_platform.migration.materialize import materialize
+
+    vault, target, manifest = restore_batch
+    row = manifest["files"][0 if failure == "document" else 2]
+    path = object_path(vault, row["sha256"])
+    if failure == "later":
+        measure = files.stream_digest
+
+        def swap(blob, sink=None):
+            data = measure(blob, sink)
+            if blob == path and sink is not None:
+                path.write_bytes(b"different")
+            return data
+
+        monkeypatch.setattr(files, "stream_digest", swap)
+    elif failure == "conflict":
+        manifest["files"][3]["bytes"] += 1
+        del manifest["sha256"]
+        manifest["sha256"] = digest(manifest)
+        write_document(vault / "snapshot.json", manifest)
+    elif failure == "missing":
+        path.unlink()
+    else:
+        path.write_bytes(b"[]" if failure == "document" else b"different")
+    with pytest.raises((ValueError, FileNotFoundError)):
+        materialize(vault, target)
+    assert not target.exists() and not list(target.parent.glob(".migration-files-*"))
