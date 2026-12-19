@@ -36,6 +36,7 @@ class ClusterService:
         self.durable_dispatch = False
         self.diagnostic_thread = None
         self.last_counter_reconcile = None
+        self.queue_failed = False
         self.inspection_services = ()
         self.retry_deadlines = {}
         self.rate_limited = 0
@@ -103,6 +104,7 @@ class ClusterService:
     def reconcile_once(self, *, claim_new=True, attempt_ids=None):
         store = self.executor.store
         observed = True
+        queue_failed = False
         retrying = getattr(self,"rate_limit_reconciliation",False) is True
         now = time.monotonic()
         if attempt_ids is not None:
@@ -126,11 +128,13 @@ class ClusterService:
                                 logging.getLogger(__name__).exception('Inspection staging recovery remains pending')
                 except Exception:
                     observed = False
+                    queue_failed = True
                     logging.getLogger(__name__).exception('Business queue maintenance failed')
             try:
                 store.enforce_deadlines()
             except Exception:
                 observed = False
+                queue_failed = True
                 logging.getLogger(__name__).exception('Could not enforce queued or running task deadlines')
             if claim_new:
                 try:
@@ -144,7 +148,11 @@ class ClusterService:
                             attempt_ids.add(admitted["attempt_id"])
                 except Exception:
                     observed = False
+                    queue_failed = True
                     logging.getLogger(__name__).exception('Queued task could not be bound to an attempt')
+        # An individual attempt can still be retrying on an otherwise usable queue.
+        if claim_new:
+            self.queue_failed = queue_failed
         if attempt_ids is None:
             attempts = store.list(unreclaimed_only=True)
         else:

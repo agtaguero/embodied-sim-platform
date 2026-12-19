@@ -31,10 +31,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
 
 @contextmanager
-def run_domain_controller(directory, cluster_service):
+def run_domain_controller(directory, cluster_service, ownership):
     """Start the same business consumers without constructing an HTTP app or a second reconciler."""
-    with ExitStack() as resources:
-        resources.enter_context(claim_application_root(directory))
+    # Transfer the pre-election root lock to the consumers. Retain it on
+    # incomplete shutdown, just like create_app's domain resources.
+    with ownership.pop_all() as resources:
         with application_connections(resources) as sessions:
             services = _compose(directory, external_controller=cluster_service)
         cluster_service.domain_sessions = sessions

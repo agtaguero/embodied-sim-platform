@@ -15,6 +15,10 @@
 {{- fail "generationPublicationReadClaim must name the control namespace's read-only PVC" }}
 {{- end }}
 {{- $readClaim := $v.generationPublicationReadClaim | default $publication.claim }}
+{{- $persistent := and (eq $role "orchestrator") $v.controllerDataClaim }}
+{{- if and $persistent (eq $v.controllerDataClaim $readClaim) }}
+{{- fail "controllerDataClaim must be separate from the generation input cache" }}
+{{- end }}
 {{- $cache := 0 }}
 {{- $state := 0 }}
 {{- $scratch := "32Mi" }}
@@ -54,7 +58,7 @@ spec:
       serviceAccountName: {{ $.Release.Name }}-{{ $role }}
       automountServiceAccountToken: {{ eq $role "orchestrator" }}
       terminationGracePeriodSeconds: 120
-      securityContext: {runAsNonRoot: true, runAsUser: {{ $v.runtimeUser }}, runAsGroup: {{ $v.runtimeGroup }}, fsGroup: {{ $v.runtimeGroup }}, {{ if and $readClaim (not $web) }}fsGroupChangePolicy: OnRootMismatch, {{ end }}seccompProfile: {type: RuntimeDefault}}
+      securityContext: {runAsNonRoot: true, runAsUser: {{ $v.runtimeUser }}, runAsGroup: {{ $v.runtimeGroup }}, fsGroup: {{ $v.runtimeGroup }}, {{ if and (or $readClaim $persistent) (not $web) }}fsGroupChangePolicy: OnRootMismatch, {{ end }}seccompProfile: {type: RuntimeDefault}}
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -93,6 +97,9 @@ spec:
             {{- end }}
             {{- if not $web }}
             - {name: state, mountPath: /state}
+            {{- if $persistent }}
+            - {name: controller-data, mountPath: /var/lib/sim-platform, subPath: platform}
+            {{- end }}
             - {name: object-cache, mountPath: /var/cache/sim-platform}
             - {name: config, mountPath: /etc/sim-platform, readOnly: true}
             {{- if $readClaim }}
@@ -109,7 +116,7 @@ spec:
           env:
             - {name: SIM_PLATFORM_EXECUTION_BACKEND, value: kubernetes}
             - {name: SIM_PLATFORM_DOMAIN_BACKEND, value: postgresql}
-            - {name: SIM_PLATFORM_DATA, value: /state/platform}
+            - {name: SIM_PLATFORM_DATA, value: {{ if $persistent }}/var/lib/sim-platform{{ else }}/state/platform{{ end }}}
             - {name: SIM_PLATFORM_RUNTIME_HOME, value: /state/home}
             - {name: XDG_CACHE_HOME, value: /state/cache}
             - name: SIM_PLATFORM_OBJECT_CACHE_LIMIT_BYTES
@@ -147,6 +154,9 @@ spec:
         {{- end }}
         {{- if not $web }}
         - {name: state, emptyDir: {sizeLimit: {{ $state | quote }}}}
+        {{- if $persistent }}
+        - {name: controller-data, persistentVolumeClaim: {claimName: {{ $v.controllerDataClaim | quote }}}}
+        {{- end }}
         - {name: object-cache, emptyDir: {sizeLimit: {{ $cache | quote }}}}
         - {name: config, configMap: {name: {{ $v.clusterConfigMap }}}}
         {{- if $readClaim }}

@@ -124,7 +124,7 @@ capture；这些单阶段 handler 便于同镜像调用，不产生完整模型�
 VLA 登记为 `REJECTED`，RoboTwin 和 RoboCasa 登记为 `BLOCKED`。运维可按登记的发布 attempt
 查询编排器日志，检查对应副本的缓存目录和索引。
 
-拆分部署使用业务 schema 25，其中包含模型资格登记、共享比较报告，以及能读取含 NUL 的运行与批次投影。升级顺序见本页“副本缓存和观测”前的数据库迁移说明。
+拆分部署使用与控制面同一提交的[业务迁移序列](../../local_platform/persistence/migrations/)，其中包含模型资格登记、共享比较报告，以及能读取含 NUL 的运行与批次投影。升级顺序见本页“副本缓存和观测”前的数据库迁移说明。
 
 ## 独立 API 与编排器
 
@@ -149,6 +149,10 @@ schema 10 为编排器提供数据库时钟驱动的租约。同库可启动多�
 换主后先对账已有的创建、停止、清理和发布意图，再领取新任务。数据库对旧 epoch 的写入返回
 `P0410`，失去租约的进程退出，由 Deployment 重启。worker 仍使用原 attempt、fence 和 Pod UID 续租。
 设置 `SIM_PLATFORM_ORCHESTRATOR_PROBE_PORT` 后可读取编排器的 `/livez` 与 `/readyz`。
+使用 PostgreSQL 业务库时，每个编排器在选主前取得共享文件锁，校验数据库状态及文件根的
+来源、快照与实例绑定。主实例恢复在途任务并完成第一次常规对账后才就绪。队列维护、
+到期处理或领取失败时暂停报告就绪，单个任务重试不会阻止其他任务接单。健康的备实例
+可在等待租约时就绪。检查发布效果还需确认有一个就绪的主实例，并提交独立的 CPU 探针任务。
 
 原生资产检查把写者所有权登记在 PostgreSQL。副本更替后，编排器确认原写者退出、
 关联的远端任务终止且 attempt 已回收，才把遗留报告标为中断并释放版本引用。
@@ -599,6 +603,18 @@ Web Service 提供静态页面并将同源的 `/api/` 转到 API Service。启�
 worker 使用 `https://<release>-callbacks.<namespace>.svc/internal/v1` 回调。
 每个副本的暂存及缓存目录使用独立 emptyDir。
 
+导入历史业务库时，按[迁移与联合恢复顺序](local-development.md#在隔离实例演练领域数据切换)
+将 `hydrate` 或 `restore-postgres` 的目标设为控制命名空间独立 PVC 上的全新 `platform/`
+子目录。按原快照核对文件来源，保留激活后的同一份数据。将 `controllerDataClaim` 设为此 PVC
+的名称。只有编排器挂载该子目录，容器内路径为 `/var/lib/sim-platform`。运行用户需有读写权。
+空库试点可留空。不要将生成输入缓存、开发数据根或前一次恢复的旧副本挂给编排器。
+同机多副本可使用 ReadWriteOnce，跨节点滚动更新须让新旧副本同时访问同一卷，并验证共享文件锁。
+参见 [Kubernetes 卷访问模式](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes)。
+
+API 使用独立临时目录。开放流量前完成 `import-snapshot`，核对历史路径到精确对象版本的映射。
+用全新 API 副本冷读数据集、录像和导出，再重建主编排器核对同一实例的绑定、任务恢复与文件读回。
+仍依赖宿主原始路径的功能须单独验收。
+
 启用 `networkPolicy.enabled` 时，指定实际 DNS、PostgreSQL、对象存储和 Kubernetes
 端点的 peer 与端口。公共 Ingress 控制器和监控采集器分别列入对应 peer。
 worker 的工作负载标签需含本 release 的 `app.kubernetes.io/instance`。策略允许
@@ -606,7 +622,7 @@ worker 访问存储与 TLS 回调服务，也允许编排器按当前 Pod 身份
 
 升级 API 和编排器前，由离线管理角色执行
 `python -m local_platform.persistence.postgres --scope business --credential-file "$SIM_MIGRATION_DSN"`，
-将项目数据库升级到 schema 25。比较报告默认保留 24 小时。数据库暂时不可达时，副本最多可在上次确认后的 30 秒内读回已有报告，每次读取仍核对有效期、文件大小和摘要。首次读取需要数据库在线。邀请目录使用独立凭据和 identity schema 26。
+将项目数据库升级至该提交要求的完整版本。启动检查逐项核对迁移版本和 SHA-256。比较报告默认保留 24 小时。数据库暂时不可达时，副本最多可在上次确认后的 30 秒内读回已有报告，每次读取仍核对有效期、文件大小和摘要。首次读取需要数据库在线。启用邀请目录时，使用独立凭据和[身份库迁移序列](../../local_platform/persistence/identity_migrations/)。
 为两个独立的应用登录角色分别重新执行
 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --api-role "$SIM_API_ROLE"`
 和 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --controller-role "$SIM_CONTROLLER_ROLE"`。

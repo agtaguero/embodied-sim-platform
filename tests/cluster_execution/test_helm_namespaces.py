@@ -14,7 +14,7 @@ CONTROL = "sim-control"
 RELEASE = "platform"
 
 
-def render(tmp_path, worker_namespace, configuration_namespace):
+def render(tmp_path, worker_namespace, configuration_namespace, **overrides):
     helm = shutil.which("helm")
     if helm is None:
         pytest.skip("Rendering Kubernetes deployment resources requires Helm")
@@ -37,6 +37,7 @@ def render(tmp_path, worker_namespace, configuration_namespace):
             "callback_url": f"https://{RELEASE}-callbacks.{CONTROL}.svc/internal/v1",
         },
     }
+    values.update(overrides)
     path = tmp_path / "values.json"
     path.write_text(json.dumps(values))
     return subprocess.run([helm, "template", RELEASE, str(CHART), "-n", CONTROL, "-f", str(path)],
@@ -85,6 +86,34 @@ def test_render_refuses_worker_namespace_disagreement(tmp_path):
     assert "configured workload namespace" in result.stderr
 
 
+def test_migrated_root_is_persistent_only_for_controllers(tmp_path):
+    claim = "restored-domain"
+    result = render(tmp_path, "sim-workers", "sim-workers", controllerDataClaim=claim)
+    assert result.returncode == 0, result.stderr
+    deployments = {obj["metadata"]["name"]: obj["spec"]["template"]["spec"]
+                   for obj in yaml.safe_load_all(result.stdout) if obj["kind"] == "Deployment"}
+    for role in ("api", "web", "orchestrator"):
+        pod = deployments["platform-" + role]
+        container, = pod["containers"]
+        volumes = {v["name"]: v for v in pod["volumes"]}
+        mounts = {m["name"]: m for m in container["volumeMounts"]}
+        env = {e["name"]: e.get("value") for e in container.get("env", [])}
+        if role == "orchestrator":
+            assert volumes["controller-data"]["persistentVolumeClaim"] == {"claimName": claim}
+            assert mounts["controller-data"] == {
+                "name": "controller-data", "mountPath": env["SIM_PLATFORM_DATA"], "subPath": "platform"
+            }
+            assert pod["securityContext"]["fsGroupChangePolicy"] == "OnRootMismatch"
+            assert env["SIM_PLATFORM_RUNTIME_HOME"] == "/state/home" and "emptyDir" in volumes["state"]
+        else:
+            assert "controller-data" not in mounts and "controller-data" not in volumes
+            if role == "api":
+                assert env["SIM_PLATFORM_DATA"] == "/state/platform"
+    invalid = render(tmp_path, "sim-workers", "sim-workers", controllerDataClaim=claim,
+                     generationPublicationReadClaim=claim)
+    assert invalid.returncode != 0 and "controllerDataClaim" in invalid.stderr
+
+
 def test_control_cache_state_and_scratch_share_the_pod_limit(tmp_path):
     from local_platform.cluster_execution.models import resource_quantity
 
@@ -100,4 +129,5 @@ def test_control_cache_state_and_scratch_share_the_pod_limit(tmp_path):
         assert 0 < sum(volumes.values()) < limit
         assert set(volumes) == {"state", "scratch", "object-cache"}
         env = {v["name"]:v for v in container["env"]}
+        assert env["SIM_PLATFORM_DATA"]["value"] == "/state/platform"
         assert resource_quantity(env["SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE"]["value"]) == volumes["object-cache"]

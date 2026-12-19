@@ -70,3 +70,6 @@ networkPolicy:
 clusterConfiguration: {}
 # When control and worker namespaces differ, bind this claim to the same input cache.
 generationPublicationReadClaim: ""
+# Existing control-namespace PVC containing platform/ from migration hydrate or restore-postgres.
+# Only the orchestrators mount it. Leave empty for an isolated empty-database pilot.
+controllerDataClaim: ""

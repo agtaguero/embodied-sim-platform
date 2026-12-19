@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import closing, nullcontext
+from contextlib import ExitStack, closing, nullcontext
 import logging
 import os
 from pathlib import Path
@@ -24,6 +24,8 @@ from local_platform.persistence.controller_lease import (
     check_write,
     domain_term,
 )
+from local_platform.persistence.domain import selected_backend
+from local_platform.persistence.freeze import claim_application_root
 from local_platform.persistence.postgres import credential_path
 
 
@@ -42,17 +44,26 @@ class Orchestrator:
         self.renewal = None
         self.term = None
         self.recovered = False
+        self.dispatch_ready = False
+        self.domain_ownership = None
         self.last_db_contact = 0.0
         self.watch = None
         self.next_scan = 0.0
-        ControllerTerm(self.lease.holder, 0).bind(executor.store.db)
         self.executor.client.before_mutation = self._check_external
         self.service.durable_dispatch = True
         self.service.rate_limit_reconciliation = True
         self.next_inventory = 0.0
         try:
+            ControllerTerm(self.lease.holder, 0).bind(executor.store.db)
+            if selected_backend() == "postgresql":
+                # A standby must be able to take over with this exact file root.
+                # Recovery can already mutate Jobs before business consumers start.
+                self.domain_ownership = ExitStack()
+                self.domain_ownership.enter_context(claim_application_root(executor.store.directory))
             self.campaign()
         except BaseException:
+            if self.domain_ownership is not None:
+                self.domain_ownership.close()
             self.lease.close()
             raise
 
@@ -91,10 +102,11 @@ class Orchestrator:
         ready = live and self.lease.authority_open and time.monotonic() - self.last_db_contact < self.lease.seconds
         if self.term and self.term.revoked.is_set():
             ready = False
+        primary = self.term is not None and ready
         value = {
             "live": live,
-            "ready": ready,
-            "role": "primary" if self.term and ready else "standby",
+            "ready": ready and (self.term is None or self.dispatch_ready),
+            "role": "primary" if primary else "standby",
             "epoch": self.term.epoch if self.term else None,
         }
         if self.watch:
@@ -174,10 +186,10 @@ class Orchestrator:
         if not self.recover():
             return False
         self._reconcile(claim_new=True, attempt_ids=attempt_ids)
+        self.dispatch_ready = not self.service.queue_failed
         return True
 
     def run(self, stop):
-        from local_platform.persistence.domain import selected_backend
         from .factory import run_domain_controller
 
         while not stop.is_set() and (not self.campaign() or not self.recover()):
@@ -187,7 +199,8 @@ class Orchestrator:
         if stop.is_set():
             return
         root = self.executor.store.directory
-        domains = run_domain_controller(root, self.service) if selected_backend() == "postgresql" else nullcontext()
+        domains = (run_domain_controller(root, self.service, self.domain_ownership)
+                   if self.domain_ownership is not None else nullcontext())
         self.watch = ObjectWatch(self.executor.client)
         self.watch.start()
         self.service.start_diagnostic_retention()
@@ -203,6 +216,7 @@ class Orchestrator:
                     self.reconcile_once(attempt_ids=keys)
                     self.watch.changed.wait(self.service.interval)
         finally:
+            self.dispatch_ready = False
             self.watch.close()
 
     def close(self):
@@ -215,6 +229,8 @@ class Orchestrator:
             self.lease.close()
         finally:
             self.service.close()
+            if self.domain_ownership is not None:
+                self.domain_ownership.close()
 
 
 def main():
