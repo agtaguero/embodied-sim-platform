@@ -14,7 +14,7 @@ if __package__:
     from .build_capability_image import (
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
-    from . import plan_image_release, release_inventory as inventory
+    from . import plan_image_release, release_oci, release_inventory as inventory
     from . import release_helm, release_workloads
     from .collect_image_references import collect
     from .release_gc import compact
@@ -28,6 +28,7 @@ else:
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
     import plan_image_release
+    import release_oci
     import release_inventory as inventory
     import release_workloads
     import release_helm
@@ -110,7 +111,9 @@ def check_receipt(receipt, catalog):
             raise ValueError("Archived source differs from its registered Dockerfile")
         return role, digest, path + "#" + target
     if "upstream" in recipe:
-        if digest != recipe.get("digest") or receipt.get("upstream") != recipe["upstream"] + "@" + digest:
+        if "upstream_index" in receipt or "platform" in receipt:
+            release_oci.checked_receipt(receipt, recipe)
+        elif digest != recipe.get("digest") or receipt.get("upstream") != recipe["upstream"] + "@" + digest:
             raise ValueError(f"Unregistered upstream source for {role}")
         return role, digest, None
     commit, path, target = receipt["source_commit"], receipt["dockerfile"], receipt.get("target")
@@ -165,7 +168,8 @@ def stage_record(site, args, catalog):
         if (revision_number(planned) <= current
                 or plan["images"].get(receipt["role"]) != receipt["manifest_digest"]):
             raise ValueError("The future release plan must select this exact role and digest")
-    ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None))
+    ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None),
+                oci_archive=getattr(args, "oci_archive", None))
     path = Path(site["candidateDirectory"]) / receipt["role"] / (receipt["manifest_digest"][7:] + ".json")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     existing = inventory.read(path) if path.exists() else None
@@ -190,8 +194,12 @@ def verify_archive_revision(registry, repo, digest, recipe):
         raise ValueError("Archived image differs from its recorded build revision")
 
 
-def stage(site, receipt, catalog, *, archive_registry=None):
+def stage(site, receipt, catalog, *, archive_registry=None, oci_archive=None):
     role, digest, recipe = check_receipt(receipt, catalog)
+    if "upstream" in catalog[role]:
+        release_oci.check_site(site, receipt)
+    if ("upstream_index" in receipt) != (oci_archive is not None) or (oci_archive and archive_registry):
+        raise ValueError("Use --oci-archive only with the matching offline platform receipt")
     cfg = site["candidate"]
     dest = client(cfg)
     authority = urlsplit(dest.url).netloc
@@ -200,7 +208,10 @@ def stage(site, receipt, catalog, *, archive_registry=None):
     old = dest.manifest(repo, tag, missing=True)
     if old and old[0] != digest:
         raise ValueError("This candidate tag already identifies another build")
-    if "archive" in receipt:
+    if oci_archive:
+        with release_oci.open_archive(oci_archive, receipt, catalog[role]) as origin:
+            dest.copy(origin.source, digest, repo, tag, origin=origin)
+    elif "archive" in receipt:
         archived = catalog[role]
         if not old:
             if not archive_registry or urlsplit(archive_registry).hostname not in {"127.0.0.1", "::1"}:
@@ -297,6 +308,8 @@ def qualify(site, receipt, catalog, job):
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", job):
         raise ValueError("Expected a qualification Job name")
     role, digest, recipe = check_receipt(receipt, catalog)
+    if "upstream" in catalog[role]:
+        release_oci.check_site(site, receipt)
     cfg = site["candidate"]
     repo = "sim-platform-build/" + role
     ref = cfg["pull"] + "/" + repo + "@" + digest
@@ -571,6 +584,8 @@ def operate(args, catalog, site, *, requested_bindings=None):
             rec = result["receipt"]
             if check_receipt(rec, catalog) != (role, sha, result["recipe"]):
                 raise ValueError(f"Qualified receipt does not match the planned image for {role}")
+            if "upstream" in catalog[role]:
+                release_oci.check_site(site, rec)
             if "source_commit" in rec:
                 subprocess.run(["git", "-C", str(inventory.ROOT), "merge-base", "--is-ancestor",
                                 rec["source_commit"], "main"], check=True, env=local_git_env())
@@ -905,7 +920,9 @@ def configure(commands):
         parser = commands.add_parser(name)
         parser.add_argument("--site", type=Path, required=True)
         if name == "stage":
-            parser.add_argument("--archive-registry", help="Loopback Distribution restored from the registered OCI archive")
+            source = parser.add_mutually_exclusive_group()
+            source.add_argument("--archive-registry", help="Loopback Distribution restored from the registered OCI archive")
+            source.add_argument("--oci-archive", type=Path, help="Verified upstream OCI tar for one platform")
             parser.add_argument("--for-plan", type=Path, help="Keep this candidate until the revision in this release plan")
         if name in {"stage", "qualify"}:
             parser.add_argument("receipt", type=Path)

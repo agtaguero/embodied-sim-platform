@@ -1,6 +1,7 @@
 """Copy and retire content-addressed manifests between OCI Distribution registries."""
 
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import re
@@ -142,6 +143,13 @@ class Registry:
                     yield from self.retirement_order(repo, child["digest"])
             yield digest
 
+    @contextmanager
+    def open_blob(self, repo, digest, size):
+        with self.open("GET", f"/v2/{repo}/blobs/{digest}") as stream:
+            if stream.headers.get("Docker-Content-Digest") != digest or int(stream.headers["Content-Length"]) != size:
+                raise ValueError(f"Source blob differs: {repo}@{digest}")
+            yield stream
+
     def upload_blob(self, origin, source, dest, blob):
         sha, size = blob["digest"], blob["size"]
         status, headers, _ = self.request("POST", f"/v2/{dest}/blobs/uploads/", b"")
@@ -151,17 +159,21 @@ class Registry:
                 or not where.path.startswith(f"/v2/{dest}/blobs/uploads/")):
             raise ValueError("Invalid registry upload location")
         path = where.path + "?" + (where.query + "&" if where.query else "") + urlencode({"digest": sha})
-        with origin.open("GET", f"/v2/{source}/blobs/{sha}") as stream:
-            if stream.headers.get("Docker-Content-Digest") != sha or int(stream.headers["Content-Length"]) != size:
-                raise ValueError(f"Source blob differs: {source}@{sha}")
-            # Distribution computes the submitted digest before committing the upload.
+        with origin.open_blob(source, sha, size) as stream:
+            # The local archive may have changed since the approval inventory. Check while streaming.
             def blocks():
                 start, sent = time.monotonic(), 0
+                hasher = hashlib.sha256()
                 for block in iter(lambda: stream.read(256 * 1024), b""):
                     sent += len(block)
+                    hasher.update(block)
+                    if sent > size or (sent == size and "sha256:" + hasher.hexdigest() != sha):
+                        raise ValueError(f"Source blob digest changed: {source}@{sha}")
                     if self.upload_limit:
                         time.sleep(max(0, sent / self.upload_limit - (time.monotonic() - start)))
                     yield block
+                if sent != size or (not sent and "sha256:" + hasher.hexdigest() != sha):
+                    raise ValueError(f"Incomplete source blob: {source}@{sha}")
             with self.open("PUT", path, blocks(), "application/octet-stream", size) as result:
                 if result.status != 201:
                     raise ValueError(f"Registry rejected {dest}@{sha}")

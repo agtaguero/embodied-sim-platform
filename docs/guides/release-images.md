@@ -93,6 +93,21 @@ python3 scripts/dev/plan_image_release.py --commit "$COMMIT" --state "$SITE/rele
 此步骤只读已提交的配方、依赖锁和构件目录，不扫描大文件，也不访问网络。仍须在[构建前核验材料](kubernetes-execution.md)
 并单独核对基础镜像与实际执行资格。
 
+### 准备单平台上游镜像
+
+离线站点可保存登记的[原始上游索引](https://github.com/opencontainers/image-spec/blob/main/image-index.md)及对应的[单平台 OCI 布局](https://github.com/opencontainers/image-spec/blob/main/image-layout.md)普通 tar。索引文件必须保留原始字节。归档只放 `oci-layout`、`index.json` 和唯一平台的 manifest、配置及层对象。平台名包含上游明确标注的变体。
+
+```bash
+python3 scripts/dev/release_oci.py --role postgres --platform linux/amd64 \
+  --upstream-index "$INDEX" --oci-archive "$OCI_TAR" --receipt "$UPSTREAM_RECEIPT"
+```
+
+该命令按项目登记的完整摘要检查原始索引，核对平台、镜像配置和各层字节，只写一份新回执。回执保留上游索引，`manifest_digest` 指向选中的平台清单。对 SeaweedFS 用 `--role seaweedfs` 单独核对。检查不授予安装、发布或原生验收资格。
+
+站点选择按目录摘要离线发布时，在该站点的发布器配置中显式设置 `offlineUpstreamPlatforms`，例如 `{"postgres":"linux/amd64","seaweedfs":"linux/amd64"}`。启用前确认节点平台和站点信任要求。这种核验仅覆盖固定内容摘要，不能代替签名策略。已有 `upstreamPolicy` 的站点沿用原策略，两种配置同时存在时拒绝暂存。
+
+站点就绪且允许发布后，使用 `python3 scripts/dev/manage_release_images.py stage --site "$site" --oci-archive "$OCI_TAR" "$UPSTREAM_RECEIPT"` 暂存。已存在的层按目标库摘要与长度核对，缺失层从本地文件流式传入候选库并核对，随后按标签与平台摘要分别读回清单。不会回退到公网。后续验收、部署、回退都使用同一平台摘要。原多架构索引不作为已完整导入的镜像。
+
 ## 发布一个新构建
 
 应用发布层和 Web 发布层将所选 Git 提交写入镜像的 `org.opencontainers.image.revision` 标签。构建器从实际加载的镜像读回标签，再生成构建回执。
