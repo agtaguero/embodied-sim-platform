@@ -1,4 +1,5 @@
 """Current artifact bytes and setup/preflight exclusion; synthetic tiny assets."""
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import hashlib
 import json
@@ -9,6 +10,15 @@ import pytest
 
 from local_platform.robodojo import artifacts
 from local_platform.robodojo.contracts import verify_seal
+
+
+@pytest.fixture(scope="module", autouse=True)
+def artifact_readers():
+    # Keep the shared reader budget, but join our threads before the next
+    # benchmark's single-threaded native boundary tests use this process.
+    with ThreadPoolExecutor(max_workers=artifacts._READERS) as pool, pytest.MonkeyPatch.context() as patch:
+        patch.setattr(artifacts, "_POOL", pool)
+        yield
 
 
 @pytest.fixture
@@ -126,7 +136,6 @@ def test_mixed_inventory_keeps_pinned_order_and_rechecks_every_shard(tmp_path):
 
 
 def test_simultaneous_checks_share_the_single_allocated_reader(installation, monkeypatch):
-    from concurrent.futures import ThreadPoolExecutor
     from threading import get_ident
 
     root, report = installation
