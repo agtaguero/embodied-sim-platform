@@ -769,6 +769,18 @@ python -m scripts.dev.configure_cluster_pools --node-inventory "$SIM_POOL_NODES"
 `--apply-to <运维数据库连接文件>` 更新专属池。离线输入禁止写库。增减节点或调整配额、
 profile 后重算。此估算适用于专属任务池，实际 Pod 落点由 Kubernetes 调度。
 
+单独查看 `gpu_profiles`。每个配置按冻结摘要列出一项任务需要的整卡数、能同时满足
+设备、CPU、内存和临时盘要求的单节点，以及受限原因。两台各一张卡的机器可以提供两个
+单卡名额，双卡 Pod 要求两张卡能落在同一台机器上。静态可分配上限不表示当前空闲。
+
+业务迁移 030 后，首次现场校准前沿用原池的总量限制。现场校准将上限与能派发的 GPU
+配置摘要在同一事务写入，空列表暂停所有 GPU 派发。先在派发暂停期间校准，发布或回退
+改变 GPU profile、镜像摘要、节点或配额后再次核算。若新旧配置同名且摘要不同，先排空旧队列再切换。
+调度器选取任务和加锁领取时各检查一次，未匹配的任务继续排队，排队截止时间保持有效。
+任务详情的 `dispatch_blocker` 会提示需要重新校准（`GPU_PROFILE_NOT_SIZED`）、总量不足
+（`POOL_CAPACITY_INSUFFICIENT`）、名额正被占用（`ACTIVE_POOL_FULL`）或存储暂停。
+真实放置和容器设备检查仍然执行。该流程只允许整卡执行，不授予分时共享资格。
+
 ### 受邀项目入口
 
 每个项目前端使用独立 HTTPS origin，对应一份相同 Chart、专属数据库、Worker

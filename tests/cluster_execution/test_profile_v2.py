@@ -313,6 +313,34 @@ def test_exclusive_pair_needs_both_allocatable_gpus_on_the_same_node(rig):
     assert capacity_plan(nodes.values(), [profile], 0, 0)["active_capacity"]["gpu"] == 0
     single = replace(rig.profile, resources=cluster.Resources(1, 512, 4096, 1024), gpu_class=profile.gpu_class)
     assert capacity_plan(nodes.values(), [profile, single], 0, 0)["active_capacity"]["gpu"] == 2
+    mixed = capacity_plan(nodes.values(), [profile, single], 0, 0)
+    paired = mixed["gpu_profiles"][profile.id]
+    assert paired == {"profile_sha256": profile.sha256, "required_slots": 2, "fitting_nodes": [],
+                      "blocked_by": "no-fitting-node"}
+    assert mixed["gpu_profiles"][single.id]["fitting_nodes"] == ["a", "b"]
+    assert not mixed["gpu_profiles"][single.id]["blocked_by"]
+    # A large, impossible profile cannot suppress the small one at the node or quota boundary.
+    for node in nodes.values():
+        node["status"]["allocatable"]["memory"] = "4Gi"
+    small = capacity_plan(nodes.values(), [single, profile], 0, 0, values={"namespaceQuota": {"limits.memory": "4Gi"}})
+    assert small["active_capacity"] == {"cpu": 0, "gpu": 2}
+    assert small["gpu_profiles"][profile.id]["blocked_by"] == "site-or-quota-limit"
+    for node in nodes.values():
+        node["status"]["allocatable"]["memory"] = "64Gi"
+    nodes["b"]["status"]["allocatable"][resource] = "2"
+    sized = capacity_plan(reversed(list(nodes.values())), [profile, single], 0, 0)
+    assert sized["gpu_profiles"][profile.id]["fitting_nodes"] == ["b"]
+    assert not sized["gpu_profiles"][profile.id]["blocked_by"]
+    assert sized["active_capacity"] == {"cpu": 0, "gpu": 3}
+    for key, limit in [("cpu", "5"), ("memory", "23Gi"), ("ephemeral-storage", "7Gi")]:
+        resources = nodes["b"]["status"]["allocatable"]
+        nominal = resources[key]
+        resources[key] = limit
+        reduced = capacity_plan(nodes.values(), [profile, single], 0, 0)
+        assert reduced["gpu_profiles"][profile.id]["blocked_by"] == "no-fitting-node"
+        assert not reduced["gpu_profiles"][single.id]["blocked_by"]
+        resources[key] = nominal
+    nodes["b"]["status"]["allocatable"][resource] = "1"
     rig.executor._validate_gpu_nodes(single)
     with pytest.raises(ClusterUnavailable, match="same node"):
         rig.executor._validate_gpu_nodes(profile)

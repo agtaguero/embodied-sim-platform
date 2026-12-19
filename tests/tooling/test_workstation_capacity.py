@@ -188,6 +188,80 @@ def test_offline_preview_cannot_change_dispatch_capacity(tmp_path, monkeypatch, 
             tool.main()
 
 
+def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_path, monkeypatch, capsys):
+    from scripts.dev import configure_cluster_pools as tool
+
+    spec = GPUClass("render", "Test-GPU", 8192, {"nvidia.com/gpu.product": "Test-GPU",
+                                                   "execution.sim-platform.io/gpu-sharing": "exclusive"})
+    first = ClusterProfile("small", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(1, 512, 4096, 1024),
+                           gpu_class=spec)
+    large = replace(first, id="large", resources=Resources(10, 65536, 4096, 2048))
+    with pytest.raises(ValueError, match="Duplicate profile"):
+        capacity_plan([], [first, first], 0, 0)
+    config = tmp_path / "gpu-values.json"
+    config.write_text(json.dumps({"profiles": [first.snapshot(), large.snapshot()]}))
+    args = ["sizing", "--kubeconfig", "test-only", "--node-selector", "gpu=test", "--config", str(config),
+            "--reserve-cpu", "1", "--reserve-memory-mib", "1024", "--apply-to", "no-such-credential"]
+    monkeypatch.setattr(sys, "argv", args)
+    db = Mock(transaction=nullcontext)
+    old = ["f" * 64]
+    db.execute.return_value.fetchall.return_value = [("cpu", 1, None), ("gpu", 2, old)]
+    monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
+    inventory = {"kind": "NodeList", "items": [pool_node("one", 1)]}
+    kube = Mock()
+    monkeypatch.setattr(tool.subprocess, "check_output", kube)
+    for incomplete in ({"continue": "next"}, {"remainingItemCount": 1}):
+        kube.return_value = json.dumps({**inventory, "metadata": incomplete})
+        with pytest.raises(SystemExit):
+            tool.main()
+        db.execute.assert_not_called()
+    kube.return_value = json.dumps(inventory)
+    tool.main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["gpu_profiles"]["small"]["fitting_nodes"] == ["one"]
+    assert result["gpu_profiles"]["large"]["blocked_by"] == "no-fitting-node"
+    assert result["previous_gpu_profile_digests"] == old
+    assert db.execute.call_args.args[1] == (1, [first.sha256], "gpu")
+
+
+@pytest.mark.parametrize("allowed,capacity,active,expected", [
+    ([], 3, 0, "GPU_PROFILE_NOT_SIZED"),
+    (["other"], 2, 1, "GPU_PROFILE_NOT_SIZED"),
+    (["frozen"], 1, 0, "POOL_CAPACITY_INSUFFICIENT"),
+    (["frozen"], 2, 1, "ACTIVE_POOL_FULL"),
+    (["frozen"], 3, 1, None),
+    (None, 2, 0, None),
+])
+def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, capacity, active, expected):
+    from local_platform.cluster_execution.ledger.scheduling import SchedulingRepository, ActivePoolFull
+
+    request = {"pool_id": "gpu", "spec": "request", "profile_digest": "frozen"}
+    pool = {"demand": 2, "active_capacity": capacity, "gpu_profile_digests": allowed, "storage_ok": True}
+    db = Mock()
+    scheduler = SchedulingRepository(db)
+
+    def execute(sql, params):
+        cursor = Mock()
+        if "execution_pools" in sql:
+            assert params == ("request", "gpu")
+            cursor.fetchone.return_value = pool
+        else:
+            assert params == ("gpu",)
+            cursor.fetchone.return_value = (active,)
+        return cursor
+
+    db.execute.side_effect = execute
+    assert scheduler.pool_blocker(request) == expected
+    assert "FOR UPDATE" not in db.execute.call_args_list[0].args[0]
+    db.reset_mock()
+    if expected:
+        with pytest.raises(ActivePoolFull, match=expected):
+            scheduler.reserve_active(request)
+    else:
+        scheduler.reserve_active(request)
+    assert "FOR UPDATE" in db.execute.call_args_list[0].args[0]
+
+
 def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsys):
     from scripts.dev import configure_cluster_pools as tool
 
@@ -198,7 +272,7 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     kube = Mock(return_value=json.dumps({"items": [pool_node("one"), pool_node("two")]}))
     monkeypatch.setattr(tool.subprocess, "check_output", kube)
     db = Mock(transaction=nullcontext)
-    db.execute.return_value.fetchall.return_value = [("cpu", 16), ("gpu", 8)]
+    db.execute.return_value.fetchall.return_value = [("cpu", 16, None), ("gpu", 8, None)]
     monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
     args = ["sizing", "--kubeconfig", "test-only", "--config", str(config), "--max-cpu-jobs", "1",
             "--reserve-cpu", "2", "--reserve-memory-mib", "2048", "--apply-to", "no-such-credential"]
@@ -213,5 +287,6 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     report = json.loads(capsys.readouterr().out)
     assert report["previous_capacity"] == {"cpu": 16, "gpu": 8}
     assert report["active_capacity"] == {"cpu": 1, "gpu": 0}
-    update = "UPDATE execution_pools SET active_capacity=%s WHERE id=%s"
-    assert db.execute.call_args_list[1:] == [call(update, (1, "cpu")), call(update, (0, "gpu"))]
+    assert report["previous_gpu_profile_digests"] is None
+    update = "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s WHERE id=%s"
+    assert db.execute.call_args_list[1:] == [call(update, (1, None, "cpu")), call(update, (0, [], "gpu"))]

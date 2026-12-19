@@ -165,6 +165,27 @@ def test_dispatch_claims_a_bounded_batch_without_waiting_for_another_tick(contro
     assert len(first.kube.objects["jobs"]) == 4
 
 
+def test_gpu_sizing_skips_unserved_frozen_profiles_without_losing_their_queue_position(controllers):
+    first, second = controllers
+    store = first.store
+    base = first.executor.frozen_request(handler="cpu.probe", payload={}, profile_id=first.profile.id)
+    # Queue policy only. These synthetic v1 requests never reach a Kubernetes Job.
+    gpu = {**base, "requirements": {**base["requirements"], "gpu_memory_mib": 2048}}
+    old, current = "b" * 64, "f" * 64
+    update = "UPDATE execution_pools SET active_capacity=2,gpu_profile_digests=%s WHERE id='gpu'"
+    store.db.execute(update, ([current],))
+    with store.unit_of_work() as work:
+        blocked = work.tasks.accept("default", "team", "old", "test", "old", {**gpu, "profile_sha256": old})
+        fresh = work.tasks.accept("default", "team", "new", "test", "new", {**gpu, "profile_sha256": current})
+    assert store.task_detail(blocked["id"], project="default")["dispatch_blocker"] == "GPU_PROFILE_NOT_SIZED"
+    assert second.store.prepare_queued(first.config.namespace)["task_id"] == fresh["id"]
+    assert not store.prepare_queued(first.config.namespace)
+    assert store.db.execute("SELECT count(*) FROM execution_intents").fetchone()[0] == 1
+    store.db.execute(update, ([old, current],))
+    assert "dispatch_blocker" not in store.task_detail(blocked["id"], project="default")
+    assert store.prepare_queued(first.config.namespace)["task_id"] == blocked["id"]
+
+
 def test_weighted_projects_and_independent_active_pools(controllers):
     first, second = controllers
     store = first.store

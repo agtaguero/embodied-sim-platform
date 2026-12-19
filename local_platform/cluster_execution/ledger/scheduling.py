@@ -22,6 +22,7 @@ class SchedulingRepository:
             JOIN execution_pools p ON p.id=t.pool_id
             WHERE t.status='QUEUED' AND t.desired_state='RUN' AND t.queue_deadline_at>clock_timestamp()
             AND storage_admission_open()
+            AND (p.gpu_profile_digests IS NULL OR t.profile_digest=ANY(p.gpu_profile_digests))
             AND p.active_capacity>=execution_pool_slots(t.spec) +
                 (SELECT coalesce(sum(execution_pool_slots(b.spec)),0)
                  FROM task_attempts a JOIN tasks b ON b.id=a.task_id WHERE NOT a.reclaimed AND b.pool_id=p.id)
@@ -29,15 +30,22 @@ class SchedulingRepository:
                 t.priority+least(32,floor(extract(epoch FROM clock_timestamp()-coalesce(t.enqueued_at,t.created_at))/60)) DESC,
                 coalesce(t.enqueued_at,t.created_at), t.id LIMIT 1 FOR UPDATE OF r SKIP LOCKED""").fetchone()
 
-    def reserve_active(self, task):
+    def pool_blocker(self, task, *, lock=False):
+        """Check a frozen request against the sizing snapshot, then current reservations."""
         pool = self.db.execute(
-            "SELECT active_capacity,storage_admission_open() AS storage_ok,execution_pool_slots(%s) AS demand "
-            "FROM execution_pools WHERE id=%s FOR UPDATE", (task["spec"], task["pool_id"]),
+            "SELECT active_capacity,gpu_profile_digests,storage_admission_open() AS storage_ok,"
+            "execution_pool_slots(%s) AS demand FROM execution_pools WHERE id=%s"
+            + (" FOR UPDATE" if lock else ""), (task["spec"], task["pool_id"]),
         ).fetchone()
         if pool is None:
             raise AttemptConflict("Execution pool is not configured")
         if not pool["storage_ok"]:
-            raise AdmissionPaused("STORAGE_ADMISSION_PAUSED")
+            return "STORAGE_ADMISSION_PAUSED"
+        allowed = pool["gpu_profile_digests"]
+        if allowed is not None and task["profile_digest"] not in allowed:
+            return "GPU_PROFILE_NOT_SIZED"
+        if task["pool_id"] == "gpu" and pool["demand"] > pool["active_capacity"]:
+            return "POOL_CAPACITY_INSUFFICIENT"
         active = self.db.execute(
             """SELECT coalesce(sum(execution_pool_slots(t.spec)),0)
             FROM task_attempts a JOIN tasks t ON t.id=a.task_id
@@ -45,7 +53,15 @@ class SchedulingRepository:
             (task["pool_id"],),
         ).fetchone()[0]
         if active + pool["demand"] > pool["active_capacity"]:
-            raise ActivePoolFull("ACTIVE_POOL_FULL")
+            return "ACTIVE_POOL_FULL"
+        return None
+
+    def reserve_active(self, task):
+        blocker = self.pool_blocker(task, lock=True)
+        if blocker == "STORAGE_ADMISSION_PAUSED":
+            raise AdmissionPaused(blocker)
+        if blocker:
+            raise ActivePoolFull(blocker)
 
     def charged(self, task):
         self.db.execute(
@@ -91,4 +107,4 @@ class SchedulingRepository:
 
 
 class ActivePoolFull(QueueFull):
-    """The admitted task can remain queued while all active slots are held."""
+    """Keep the task queued while the pool cannot serve its frozen profile."""

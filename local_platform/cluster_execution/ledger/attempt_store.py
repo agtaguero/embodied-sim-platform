@@ -147,6 +147,10 @@ class PostgresAttemptStore(AttemptStore):
                 (task_id,),
             ).fetchall()
             detail = {**work.tasks.public(task), "attempts": attempts}
+            if task["status"] == "QUEUED" and task["pool_id"] == "gpu":
+                blocker = work.scheduler.pool_blocker(task)
+                if blocker:
+                    detail["dispatch_blocker"] = blocker
             if task["status"] == "FAILED" and task["current_attempt_id"]:
                 diagnostic = self.failure_diagnostic(task["current_attempt_id"])
                 if diagnostic:
