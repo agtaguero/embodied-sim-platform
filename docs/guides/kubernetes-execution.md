@@ -575,6 +575,12 @@ python3 scripts/dev/prepare_mimicgen_sdists.py --recipe robocasa-mimicgen --chec
 若用普通目录，可传 `--cache` 指定源包目录，`--output` 指定已有 wheel 目录。
 检查模式逐项列出已校验的 wheel、已校验的源包和缺失项。缺件返回 2。
 只有源包时仍需准备指定 Python、编译器和构建依赖。产物须命中对应角色的 wheel 锁。
+构件库模式从[共用构建锁](../../config/requirements/native-builder.lock.txt)选择
+[packaging](https://pypi.org/project/packaging/26.3/)、[setuptools](https://pypi.org/project/setuptools/80.9.0/)
+和 [wheel](https://pypi.org/project/wheel/0.45.1/)。也可用 `--build-wheelhouse` 提供对应的原包目录。
+这两种路径都只向隔离构建提供已核实的三份文件，不使用共享 uv 缓存或在线索引。
+`missing_build_wheels` 单列缺失的构建依赖。直接命中全部输出时无需这些依赖。
+`builder_checked: false` 表示尚未执行解释器、编译器和构建后端。
 构建时使用 `--offline`、`SIM_BUILD_OFFLINE=1` 或上述构件库时，缺件会中止，uv 不切换在线索引。
 源码构建后端可以执行第三方代码，实际构建需在禁止出网的隔离环境运行。
 普通目录模式未选离线时会尝试下载缺件，应先核对所需来源和流量。
@@ -586,7 +592,7 @@ Linux amd64 用固定构建依赖编译 `gym` 和 `evdev`，再补齐登记的 1
 ```bash
 python3 scripts/dev/prepare_mimicgen_sdists.py --offline \
   --uv "$SIM_UV" --python "$SIM_TARGET_PYTHON" --cache "$SIM_SDIST_CACHE" \
-  --uv-cache "$SIM_UV_CACHE" --output "$SIM_MIMICGEN_WHEEL_DIR"
+  --build-wheelhouse "$SIM_BUILD_WHEELS" --output "$SIM_MIMICGEN_WHEEL_DIR"
 "$SIM_TARGET_PYTHON" scripts/dev/prepare_worker_wheels.py \
   --lock config/runtime-specs/robocasa/mimicgen-linux-amd64-cp311-cu126.lock.txt \
   --cache "$SIM_PACKAGE_CACHE" --output "$SIM_MIMICGEN_WHEEL_DIR"

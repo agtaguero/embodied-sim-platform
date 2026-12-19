@@ -278,6 +278,7 @@ def test_auxiliary_profiles_staging_and_independent_containers_share_the_same_ch
 @pytest.mark.parametrize("path,roles", [
     ("config/runtime-specs/robocasa/mimicgen-build-sdists.json", {"gen-robocasa-mimicgen"}),
     ("config/runtime-specs/libero/generation-build-sdists.json", {"replay-libero-cpu"}),
+    ("config/requirements/native-builder.lock.txt", {"gen-robocasa-mimicgen", "replay-libero-cpu"}),
     ("scripts/dev/prepare_mimicgen_sdists.py", {"gen-robocasa-mimicgen", "replay-libero-cpu"}),
 ])
 def test_source_build_changes_only_select_the_consuming_native_roles(repo, path, roles):

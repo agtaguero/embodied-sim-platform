@@ -146,7 +146,7 @@ def compare(root, base, target, catalog, roles):
             return {"web"}
         if path == IMAGES + "install_native.py":
             return native | {"worker-resource"}
-        if path == "scripts/dev/prepare_mimicgen_sdists.py":
+        if path in {"scripts/dev/prepare_mimicgen_sdists.py", LOCKS + "native-builder.lock.txt"}:
             return {role for role, _ in SOURCE_BUILDS.values()}
         if path == "scripts/dev/prepare_worker_wheels.py":
             return native | (python & STANDARD.keys())

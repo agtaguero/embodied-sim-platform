@@ -162,3 +162,89 @@ def test_broken_source_mapping_fails_before_reading_the_cache(tmp_path, monkeypa
     monkeypatch.setattr(prep, "ROOT", tmp_path)
     with pytest.raises(ValueError):
         prep.registered("robocasa-mimicgen")
+
+
+@pytest.mark.parametrize("recipe", prep.SPECS)
+def test_backend_lock_complete_even_with_an_empty_verified_store(tmp_path, recipe):
+    spec = prep.registered(recipe)
+    wheels = prep.backend_inputs(spec, tmp_path, None)
+    assert {name.split("-")[0] for name in wheels} == {"setuptools", "packaging", "wheel"}
+    assert all(source is None for source, _ in wheels.values())
+    spec["build_constraints"]["packaging"] = "0.0"
+    with pytest.raises(ValueError, match="conflicts"):
+        prep.backend_inputs(spec, tmp_path, None)
+
+
+def offline_backend(tmp_path, monkeypatch):
+    lock = tmp_path / "native-builder.lock.txt"
+    monkeypatch.setattr(prep, "BACKEND_LOCK", lock)
+    wheels = tmp_path / "links"
+    wheels.mkdir()
+    lines = []
+    for name, version in (("setuptools", "80.9.0"), ("packaging", "26.3"), ("wheel", "0.45.1")):
+        body = name.encode()
+        lines.append(f"{name}=={version} --hash=sha256:{sha256(body).hexdigest()}")
+        (wheels / f"{name}-{version}-py3-none-any.whl").write_bytes(body)
+    lock.write_text("\n".join(lines))
+    return wheels
+
+
+def test_offline_build_has_only_pinned_wheels_and_no_shared_uv_cache(tmp_path, monkeypatch, source, capsys):
+    (tmp_path / source["source"]).write_bytes(DATA)
+    wheels = offline_backend(tmp_path, monkeypatch)
+    names = sorted(p.name for p in wheels.iterdir())
+    (wheels / "packaging-99-py3-none-any.whl").write_bytes(b"not an input")
+    args = build_args(tmp_path)
+    del args[args.index("--uv-cache"):args.index("--uv-cache") + 2]
+    args.extend(["--build-wheelhouse", wheels])
+    monkeypatch.setenv("UV_NO_BUILD_ISOLATION", "1")
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "other"))
+    monkeypatch.setenv("PIP_FIND_LINKS", "https://invalid.example")
+    assert arguments(monkeypatch, *args, "--check-materials") == 0
+    check = json.loads(capsys.readouterr().out)
+    assert not check["builder_checked"] and check["missing_build_wheels"] == []
+    assert sorted(check["build_wheels"]) == names
+    assert not (tmp_path / "output").exists()
+    calls = []
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: "3.10.12")
+    def build(cmd, env, **kw):
+        calls.append(cmd)
+        links = Path(cmd[cmd.index("--find-links") + 1])
+        assert sorted(p.name for p in links.iterdir()) == names and links != wheels
+        assert (links / names[0]).read_bytes() == b"packaging"
+        assert {"--offline", "--no-index", "--no-cache", "--no-python-downloads"} <= set(cmd)
+        assert "--cache-dir" not in cmd and "--default-index" not in cmd
+        assert {"UV_NO_BUILD_ISOLATION", "PIP_FIND_LINKS", "UV_CACHE_DIR"}.isdisjoint(env)
+        stage = Path(cmd[cmd.index("--out-dir") + 1])
+        (stage / source["wheel"]).write_bytes(WHEEL)
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(subprocess, "run", build)
+    assert arguments(monkeypatch, *args) == 0
+    assert len(calls) == 1
+    assert (tmp_path / "output" / source["wheel"]).read_bytes() == WHEEL
+
+
+@pytest.mark.parametrize("case", ["missing", "changed", "symlink", "substituted"])
+def test_source_never_builds_with_missing_or_changed_backend(tmp_path, monkeypatch, source, capsys, case):
+    (tmp_path / source["source"]).write_bytes(DATA)
+    wheels = offline_backend(tmp_path, monkeypatch)
+    args = [*build_args(tmp_path), "--build-wheelhouse", wheels]
+    body = wheels / "wheel-0.45.1-py3-none-any.whl"
+    if case == "missing":
+        body.unlink()
+        assert arguments(monkeypatch, *args, "--check-materials") == 2
+        check = json.loads(capsys.readouterr().out)
+        assert check["missing"] == [] and check["missing_build_wheels"] == [body.name]
+    elif case == "symlink":
+        body.rename(tmp_path / "other")
+        body.symlink_to(tmp_path / "other")
+    elif case == "changed":
+        body.write_bytes(b"other")
+    else:
+        def swap(*a, **kw):
+            body.write_bytes(b"swap!")
+            return "3.10.12"
+        monkeypatch.setattr(subprocess, "check_output", swap)
+    with pytest.raises(SystemExit):
+        arguments(monkeypatch, *args)
+    assert not (tmp_path / "output" / source["wheel"]).exists()

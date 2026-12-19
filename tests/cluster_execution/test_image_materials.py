@@ -382,8 +382,9 @@ def test_sealed_source_preflight_and_wheel_restaging_without_execution(tmp_path,
     args = ["prepare", "--recipe", "libero-replay", "--material-catalog", str(manifest),
             "--catalog-sha256", digest, "--output", str(tmp_path / "wheelhouse")]
     monkeypatch.setattr(sys, "argv", [*args, "--check-materials"])
-    assert prep.main() == 0
+    assert prep.main() == (2 if kind == "source" else 0)
     report = json.loads(capsys.readouterr().out)
+    assert len(report["missing_build_wheels"]) == (3 if kind == "source" else 0)
     assert report["catalog"] == {"objects": [checksum], "sha256": digest}
     assert report["inputs"][0]["verified"] == ("source" if kind == "source" else "catalog-wheel")
     assert not (tmp_path / "wheelhouse").exists()
@@ -408,3 +409,24 @@ def test_reject_unlocked_unsafe_or_provisional_source_archives(tmp_path):
         raw.write_text(json.dumps({**doc, "items": {"0": item}}))
         with pytest.raises(ValueError):
             MaterialCatalog(raw, sha256(raw.read_bytes()).hexdigest(), None)
+
+
+def test_build_wheel_pins_skip_candidates_and_detect_changed_catalog_bytes(tmp_path, monkeypatch):
+    from scripts.dev import prepare_mimicgen_sdists as prep
+
+    manifest, digest = catalog(tmp_path, wheel("wheel", b"first"), wheel("packaging", b"held", state="candidate"))
+    lock = tmp_path / "native-builder.lock.txt"
+    lock.write_text(pin("wheel", b"first") + "\n" + pin("packaging", b"held"))
+    monkeypatch.setattr(prep, "BACKEND_LOCK", lock)
+    spec = {"build_constraints": {"wheel": "1.0", "packaging": "1.0"}}
+    store = MaterialCatalog(manifest, digest, None)
+    files = prep.backend_inputs(spec, tmp_path, store)
+    held = "packaging-1.0-py3-none-any.whl"
+    assert files[held][0] is None
+    (tmp_path / held).write_bytes(b"held")
+    assert prep.backend_inputs(spec, tmp_path, store)[held][0] == tmp_path / held
+    path, _ = files["wheel-1.0-py3-none-any.whl"]
+    path.write_bytes(b"other")
+    (tmp_path / "wheel-1.0-py3-none-any.whl").write_bytes(b"first")
+    with pytest.raises(ValueError, match="different bytes"):
+        prep.backend_inputs(spec, tmp_path, store)

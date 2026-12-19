@@ -22,6 +22,7 @@ else:
 
 
 ROOT = Path(__file__).resolve().parents[2] / "config/runtime-specs"
+BACKEND_LOCK = ROOT.parent / "requirements/native-builder.lock.txt"
 SPECS = {"robocasa-mimicgen": ("gen-robocasa-mimicgen", "robocasa/mimicgen"),
          "libero-replay": ("replay-libero-cpu", "libero/generation")}
 MIRROR = "https://pypi.tuna.tsinghua.edu.cn"
@@ -98,13 +99,51 @@ def verified_source(row, data):
     return data
 
 
-def build_wheel(args, spec, row, data):
+def backend_inputs(spec, directory, store):
+    """Pin the build environment independently of the target wheel and the user's uv cache."""
+    lines = build.locked_wheel_requirements(BACKEND_LOCK.read_bytes())
+    pins = {}
+    for line in lines:
+        requirement, checksum = line.split()
+        name, version = requirement.split("==")
+        if not re.fullmatch("[a-z0-9_]+", name) or name in pins or spec["build_constraints"].get(name) != version:
+            raise ValueError("Build wheel lock conflicts with the enrolled constraints")
+        pins[name] = (f"{name}-{version}-py3-none-any.whl", checksum.removeprefix("--hash=sha256:"))
+    if pins.keys() != spec["build_constraints"].keys():
+        raise ValueError("Incomplete build wheel lock")
+    result = {}
+    for filename, checksum in pins.values():
+        source = None
+        if store and store.wheels.get(filename) == checksum:
+            source = store.blob(checksum)
+        elif directory is not None and os.path.lexists(directory / filename):
+            source = directory / filename
+        if source is not None:
+            if source.resolve() != source.absolute():
+                raise ValueError("Build wheel must be an ordinary file: " + filename)
+            build.verify_existing_wheel(source, checksum)
+        result[filename] = (source, checksum)
+    return result
+
+
+def stage_backend(stage, wheels):
+    links = stage / "backend"
+    links.mkdir()
+    for filename, (source, checksum) in wheels.items():
+        if build.stage_local_wheel(source, links / filename, {checksum}) != checksum:
+            raise ValueError("Build wheel changed during staging: " + filename)
+    return ["--no-index", "--find-links", links.absolute(), "--no-cache"]
+
+
+def build_wheel(args, spec, row, data, backend):
     environment = {**os.environ, "PYTHONHASHSEED": "0", "CFLAGS": "-g0", "SOURCE_DATE_EPOCH": str(spec["source_date_epoch"]),
                    "LC_ALL": "C.UTF-8", "TZ": "UTC", "PYTHONDONTWRITEBYTECODE": "1"}
     for option in ("UV_DEFAULT_INDEX", "UV_INDEX", "UV_INDEX_URL", "UV_EXTRA_INDEX_URL",
                    "PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "UV_FIND_LINKS", "PIP_FIND_LINKS"):
         environment.pop(option, None)
     origins = [["--offline"]]
+    if backend:
+        environment = {k: v for k, v in environment.items() if not k.startswith(("UV_", "PIP_"))}
     if args.offline:
         environment.update(UV_OFFLINE="1", UV_PYTHON_DOWNLOADS="never", PIP_NO_INDEX="1",
                            PIP_CONFIG_FILE=os.devnull, PIP_DISABLE_PIP_VERSION_CHECK="1")
@@ -117,8 +156,8 @@ def build_wheel(args, spec, row, data):
         source = stage / row["source"]
         source.write_bytes(data)
         command = [args.uv, "build", source, "--wheel", "--no-sources", "--no-config", "--no-python-downloads",
-                   "--python", args.python, "--build-constraints", constraints, "--cache-dir", args.uv_cache,
-                   "--out-dir", stage]
+                   "--python", args.python, "--build-constraints", constraints, "--out-dir", stage]
+        command.extend(stage_backend(stage, backend) if backend else ["--cache-dir", args.uv_cache])
         for origin in origins:
             result = subprocess.run([*command, *origin], env=environment,
                                     umask=int(spec["wheel_umask"], 8) if "wheel_umask" in spec else -1)
@@ -139,17 +178,26 @@ def prepare(args):
     rows = spec["sdists"]
     inputs = [resolve(row, args.cache, args.output, store) for row in rows]
     missing = [row["source"] for row, (state, _) in zip(rows, inputs) if state == "missing"]
+    backend = {}
+    needs_build = any(state in {"source", "missing"} for state, _ in inputs)
+    if needs_build and (store or args.build_wheelhouse is not None):
+        backend = backend_inputs(spec, args.build_wheelhouse, store)
+    absent = sorted(name for name, (path, _) in backend.items() if path is None)
     if args.check_materials:
         print(json.dumps({
+            "build_wheels": {name: checksum for name, (_, checksum) in backend.items()},
+            "missing_build_wheels": absent,
             "role": SPECS[args.recipe][0], "python": spec["python_version"],
             "build_constraints": spec["build_constraints"], "builder_checked": False, "missing": missing,
             "catalog": store.receipt() if store else None,
             "inputs": [{**row, "verified": state} for row, (state, _) in zip(rows, inputs)],
         }, sort_keys=True))
-        return 2 if missing else 0
+        return 2 if missing or absent else 0
     if missing and args.offline:
         raise ValueError("Missing offline source archives: " + ", ".join(missing))
-    if any(state in {"source", "missing"} for state, _ in inputs):
+    if absent:
+        raise ValueError("Missing locked build wheels: " + ", ".join(absent))
+    if needs_build:
         version = subprocess.check_output([args.python, "-I", "-c", "import platform;print(platform.python_version())"],
                                           text=True).strip()
         if version != spec["python_version"]:
@@ -157,9 +205,9 @@ def prepare(args):
     args.output.mkdir(parents=True, exist_ok=True)
     for row, (state, source) in zip(rows, inputs):
         if state == "source":
-            build_wheel(args, spec, row, source)
+            build_wheel(args, spec, row, source, backend)
         elif state == "missing":
-            build_wheel(args, spec, row, verified_source(row, download(row)))
+            build_wheel(args, spec, row, verified_source(row, download(row)), backend)
         elif state == "catalog-wheel":
             if not build.stage_local_wheel(source, args.output / row["wheel"], {row["wheel_sha256"]}):
                 raise ValueError("Catalog wheel changed during staging")
@@ -173,6 +221,7 @@ def main():
     parser.add_argument("--check-materials", action="store_true", help="Check inputs only. Missing files return status 2")
     parser.add_argument("--material-catalog", type=Path, help="Use sealed wheels and sdists offline")
     parser.add_argument("--catalog-sha256")
+    parser.add_argument("--build-wheelhouse", type=Path, help="Offline directory of pinned build dependency wheels")
     parser.add_argument("--offline", action="store_true", help="Disable source fetch and all online uv retries")
     for option in ("uv", "python", "cache", "uv-cache", "output"):
         parser.add_argument("--" + option, type=Path)
@@ -181,9 +230,10 @@ def main():
         parser.error("Use --material-catalog and --catalog-sha256 together")
     if not args.cache and not args.material_catalog:
         parser.error("Choose a source cache or a sealed material catalog")
-    if not args.check_materials and not (args.uv and args.python and args.uv_cache and args.output):
-        parser.error("Preparing wheels needs --uv, --python, --uv-cache and --output")
-    args.offline = (args.offline or args.check_materials or args.material_catalog is not None
+    sealed = args.material_catalog is not None or args.build_wheelhouse is not None
+    if not args.check_materials and not (args.uv and args.python and args.output and (sealed or args.uv_cache)):
+        parser.error("Use --uv, --python, --output and a catalog, --build-wheelhouse or --uv-cache")
+    args.offline = (args.offline or args.check_materials or sealed
                     or os.environ.get("SIM_BUILD_OFFLINE") == "1"
                     or any(os.environ.get(key, "").lower() in {"1", "true", "yes", "on"}
                            for key in ("UV_OFFLINE", "PIP_NO_INDEX")))
