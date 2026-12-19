@@ -9,7 +9,6 @@ from psycopg import sql
 
 from local_platform.cluster_execution.artifacts import file_identity, ordinary
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
-from local_platform.cluster_execution.artifact_store.materialize import ImportSource
 from local_platform.resources.models import VersionRecord
 from local_platform.resources.service import content, digest, reference, references
 from .tables import SQLITE_TABLES, measure, quote, source_tables
@@ -74,13 +73,10 @@ def inventory(source, root):
                 raise ValueError("Retained native trial ownership differs from its source")
         else:
             raise ValueError(f"Owner {kind} needs its originating domain in a joint migration")
-    verified = {}
     for checksum, size in blobs.items():
-        item = ImportSource(ordinary(root, "blobs/" + checksum))
-        if item.identity != {"sha256": checksum, "size_bytes": size}:
+        if file_identity(ordinary(root, "blobs/" + checksum)) != {"sha256": checksum, "size_bytes": size}:
             raise ValueError(f"Resource file content differs from its frozen declaration: {checksum}")
-        verified[checksum] = item
-    return verified
+    return blobs
 
 
 def merge_rows(source, target, table):
@@ -162,7 +158,7 @@ def import_catalog(root, expected_sha256, schema_db, store, destination, *, insp
         report = {
             "source_sha256": expected_sha256,
             "files": len(blobs),
-            "bytes": sum(item.identity["size_bytes"] for item in blobs.values()),
+            "bytes": sum(blobs.values()),
             "records": {
                 name: source.execute("SELECT COUNT(*) FROM " + quote(name)).fetchone()[0] for name in definitions
             },
@@ -175,9 +171,8 @@ def import_catalog(root, expected_sha256, schema_db, store, destination, *, insp
         }
         bindings = DomainFiles(store, destination)
         exact = {}
-        for checksum, item in sorted(blobs.items()):
-            size = item.identity["size_bytes"]
-            ref = bindings.stage_blob(item, checksum, size)
+        for checksum, size in sorted(blobs.items()):
+            ref = bindings.stage_blob(ordinary(root, "blobs/" + checksum), checksum, size)
             (member,) = store.resolve("default", ref)["files"]
             if (member["path"], member["sha256"], member["size_bytes"]) != ("content", checksum, size):
                 raise ValueError("Published revision differs from the resource declaration")

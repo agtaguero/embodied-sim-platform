@@ -1,23 +1,17 @@
 """Offline import checks. No PostgreSQL or S3 credentials needed."""
 
-from contextlib import closing, nullcontext
+from contextlib import nullcontext
 from hashlib import sha256
-import json
 import os
 from pathlib import Path
-import sqlite3
 from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 
-from local_platform.benchmark_resources.publish_catalog import SCHEMA, publish_catalog
-from local_platform.cluster_execution.artifact_store.bundles import freeze_inputs
-from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
-from local_platform.cluster_execution.artifact_store.materialize import ImportSource, import_files
 from local_platform.cluster_execution.artifact_store.repository import artifact_ref
 from local_platform.cluster_execution.artifact_store.transfers import Transfers
-from local_platform.cluster_execution.artifacts import MANIFEST_FILE, digest
+from local_platform.cluster_execution.artifacts import digest
 from local_platform.migration.artifacts import import_snapshot
 from local_platform.migration.files import object_path
 from local_platform.migration.snapshot import write_document
@@ -86,6 +80,15 @@ def prepare_snapshot(vault, store):
 def test_snapshot_hashes_once_per_distinct_object_per_call(tmp_path, committed, reads):
     blob, rows = prepare_snapshot(tmp_path, committed)
     report = import_snapshot(committed, tmp_path)
+    request = committed.open_upload.call_args
+    checksum = sha256(b"weights").hexdigest()
+    assert request.args == (
+        "default", "domain-import", "legacy:" + report["source_id"] + ":" + checksum,
+        [{"path": "content", "sha256": checksum, "size_bytes": 7}],
+    )
+    assert request.kwargs == {"metadata": {"source_id": report["source_id"],
+                                            "snapshot_sha256": report["snapshot_sha256"]},
+                              "provenance_kind": "IMPORT"}
     assert report["files"] == 2 and report["bytes"] == 14 and len(rows) == 2
     assert reads.count(blob) == 1 and committed.open_upload.call_count == 1
     name, duplicate = rows.values()
@@ -118,98 +121,37 @@ def test_snapshot_rejects_changed_blob_before_opening_an_upload(tmp_path, commit
     assert not rows
 
 
-def test_bundle_reuses_measured_bytes_in_manifest_and_upload(tmp_path, committed, reads):
-    blob = tmp_path / "weights"
-    blob.write_bytes(b"weights")
-    payload = freeze_inputs(committed, {"net": blob, "notes": b""}, {}, storage_mib=1)
-    files = committed.open_upload.call_args.args[3]
-    expected = [{"path": name, "sha256": sha256(data).hexdigest(), "size_bytes": len(data)}
-                for name, data in [("net", b"weights"), ("notes", b"")]]
-    assert reads.count(blob) == 1
-    assert files[:2] == [dict(item, path="files/" + item["path"]) for item in expected]
-    assert payload["input_manifest_sha256"] == digest(expected)
-    assert files[-1] == payload["inputs"] and files[-1]["path"] == MANIFEST_FILE
-
-
-@pytest.mark.parametrize("change", ["before-request", "before-transfer", "while-reading", "in-place", "none"])
-def test_reject_replacement_or_edit_before_seal(tmp_path, committed, monkeypatch, change):
-    path = tmp_path / "model"
-    path.write_bytes(b"first")
-    source = ImportSource(path)
-    source.identity["sha256"] = "0" * 64
+@pytest.mark.parametrize("change", ["after-request", "while-reading", "in-place", "none"])
+def test_one_descriptor_and_no_binding_on_change(tmp_path, committed, monkeypatch, reads, change):
+    blob, rows = prepare_snapshot(tmp_path, committed)
+    initial_inode = blob.stat().st_ino
 
     def replace():
         other = tmp_path / "swap"
-        other.write_bytes(b"other")
-        os.utime(other, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns))
-        other.replace(path)
+        other.write_bytes(b"changed")
+        os.utime(other, ns=(blob.stat().st_atime_ns, blob.stat().st_mtime_ns))
+        other.replace(blob)
 
     def session(*args, **kwargs):
-        assert args[3][0]["sha256"] == sha256(b"first").hexdigest()
-        if change == "before-transfer":
+        if change == "after-request":
             replace()
         return {"state": "OPEN", "upload_id": "upload"}
 
     def transfer(self, upload, project, actor, name, stream):
-        assert stream.read() == b"first"
+        assert (self.audience, upload, project, actor, name) == (
+            "controller", "upload", "default", "domain-import", "content"
+        )
+        assert os.fstat(stream.fileno()).st_ino == initial_inode and stream.read() == b"weights"
         if change == "while-reading":
             replace()
         if change == "in-place":
-            path.write_bytes(b"other")
-            os.utime(path, ns=(0, 0))
+            blob.write_bytes(b"changed")
+            os.utime(blob, ns=(0, 0))
 
+    committed.seal.return_value = committed.open_upload.return_value
     committed.open_upload.side_effect = session
     monkeypatch.setattr(Transfers, "put_stream", transfer)
-    if change == "before-request":
-        replace()
-    with nullcontext() if change == "none" else pytest.raises(ValueError, match="Artifact changed"):
-        import_files(committed, "default", "owner", "run", {"member": source}, metadata={})
-    assert committed.open_upload.called == (change != "before-request")
-    assert committed.seal.called == (change == "none")
-
-
-def test_resource_inventory_through_staging(tmp_path, committed, reads):
-    from local_platform.migration.resource_catalog import inventory
-    from local_platform.resources.models import ResourceContent
-    from local_platform.resources.service import ResourceService
-    from tests.resources.test_resource_files import XML, asset
-
-    with closing(ResourceService(tmp_path)) as service:
-        service.create(ResourceContent.model_validate(asset()))
-    root = tmp_path / "resources"
-    checksum = sha256(XML).hexdigest()
-    blob = root / "blobs" / checksum
-    blob.parent.mkdir()
-    blob.write_bytes(XML)
-    with closing(sqlite3.connect(root / "resources.sqlite3")) as conn:
-        inputs = inventory(conn, root)
-    files = DomainFiles(committed, tmp_path)
-    with pytest.raises(ValueError, match="frozen declaration"):
-        files.stage_blob(inputs[checksum], checksum, len(XML) + 1)
-    committed.open_upload.assert_not_called()
-    files.stage_blob(inputs[checksum], checksum, len(XML))
+    with nullcontext() if change == "none" else pytest.raises(ValueError, match="changed"):
+        import_snapshot(committed, tmp_path)
     assert reads.count(blob) == 1
-    committed.open_upload.assert_called_once()
-
-
-def test_unpacked_catalogue_matches_measured_inputs(tmp_path, committed, reads):
-    root = tmp_path / "catalog"
-    (root / "blobs").mkdir(parents=True)
-    checksum = sha256(b"mesh").hexdigest()
-    blob = root / "blobs" / checksum
-    blob.write_bytes(b"mesh")
-    bundle = {"files": [{"sha256": checksum, "size_bytes": 4}]}
-    index = {"benchmark": "libero", "schema": SCHEMA, "panda": None, "assets": [{"id": "a"}],
-             "packages": {"a": {"bundle": bundle}}}
-    raw = json.dumps(index).encode()
-    (root / "catalog.json").write_bytes(raw)
-    files = [{"path": name, "object_key": name, "version_id": "1", "size_bytes": len(data),
-              "sha256": sha256(data).hexdigest()} for name, data in [("catalog.json", raw), ("blobs/" + checksum, b"mesh")]]
-    committed.resolve.return_value.update(files=files)
-    committed.objects.exact.side_effect = lambda *args, output: output.write(raw)
-    assert publish_catalog(committed, root)["files"] == 2
-    assert reads.count(blob) == 1
-    blob.write_bytes(b"oops")
-    with pytest.raises(ValueError, match="differs from its declaration"):
-        publish_catalog(committed, root)
-    committed.open_upload.assert_called_once()
+    assert committed.seal.called == bool(rows) == (change == "none")

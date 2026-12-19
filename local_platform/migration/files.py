@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -63,7 +64,13 @@ def walk_sources(root):
             yield path, "document"
 
 
-def stream_digest(path, sink=None):
+def _stamp(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+@contextmanager
+def measured_stream(path, sink=None):
+    """Hash a regular file, optionally copying it. Keep the same descriptor for transfer."""
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         before = os.fstat(fd)
@@ -76,10 +83,18 @@ def stream_digest(path, sink=None):
             count += len(chunk)
             if sink is not None:
                 sink.write(chunk)
-        after = os.fstat(fd)
-        if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (count, after.st_mtime_ns, after.st_ctime_ns):
+        if count != before.st_size or _stamp(before) != _stamp(os.fstat(fd)):
             raise ValueError("A file changed during migration")
-        return digest.hexdigest(), count
+        if _stamp(before) != _stamp(os.lstat(path)):
+            raise ValueError("A path changed during migration")
+        yield stream, (digest.hexdigest(), count)
+        if _stamp(before) != _stamp(os.fstat(fd)) or _stamp(before) != _stamp(os.lstat(path)):
+            raise ValueError("A file changed before migration completed")
+
+
+def stream_digest(path, sink=None):
+    with measured_stream(path, sink) as (_, identity):
+        return identity
 
 
 def inventory(root, vault):

@@ -7,9 +7,9 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from ..cluster_execution.artifact_store.materialize import ImportSource, import_files
+from ..cluster_execution.artifact_store.materialize import import_files
 from ..cluster_execution.artifact_store.sealed_files import SealedFiles
-from ..cluster_execution.artifacts import ordinary
+from ..cluster_execution.artifacts import file_identity, ordinary
 from .catalog import BENCHMARKS, KITCHEN_SCENE, SCENE_YAML_BYTES
 from .files import MAX_FILE
 from .geometry_pack import PACK, PACKAGE_METADATA_BYTES, GeometryPack, write_pack
@@ -101,10 +101,10 @@ def publish_catalog(store, directory, *, previous_ref=None):
         else:
             for sha, size in sizes.items():
                 name = "blobs/" + sha
-                blob = ImportSource(ordinary(directory, name))
-                if blob.identity != {"sha256": sha, "size_bytes": size}:
+                path = ordinary(directory, name)
+                if file_identity(path) != {"sha256": sha, "size_bytes": size}:
                     raise ValueError("Catalogue blob differs from its declaration")
-                inputs[name] = blob
+                inputs[name] = path
         inputs["catalog.json"] = raw
         checksum = hashlib.sha256(raw).hexdigest()
         receipt = import_files(store, "default", "catalog-maintainer", "catalog:" + checksum, inputs,
