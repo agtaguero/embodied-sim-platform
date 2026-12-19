@@ -1,6 +1,6 @@
 """Boot, failover and file ownership without connecting to a database or cluster."""
 
-from contextlib import closing, contextmanager, nullcontext
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
@@ -10,6 +10,7 @@ import threading
 import pytest
 
 from local_platform.app import orchestrator
+from local_platform.migration.handoff import prepare_activation
 from local_platform.migration.materialize import materialize
 from local_platform.migration.snapshot import capture
 from local_platform.persistence import postgres
@@ -33,6 +34,8 @@ def migrated(tmp_path, monkeypatch):
     credential = tmp_path / "credential"
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(credential))
     authority = ["ACTIVE", str(uuid4()), manifest["source_id"], manifest["sha256"]]
+    with ExitStack() as roots:
+        prepare_activation(roots, source, files, manifest["source_id"], manifest["sha256"], authority[1])
     db = Mock(broken=False)
     db.execute.return_value.fetchone.side_effect = lambda: tuple(authority)
     monkeypatch.setattr(postgres, "connect", lambda _: nullcontext(db))
@@ -47,11 +50,15 @@ def migrated(tmp_path, monkeypatch):
     return SimpleNamespace(lease=lease, executor=worker, root=files, authority=authority, old=old)
 
 
-@pytest.mark.parametrize("mismatch", ["no-volume", "source", "snapshot", "instance", "inactive"])
+@pytest.mark.parametrize("mismatch", ["no-volume", "source", "snapshot", "instance", "inactive", "spare"])
 def test_incorrect_import_cannot_campaign_or_recover(migrated, tmp_path, mismatch):
     rig = migrated
     if mismatch == "no-volume":
         rig.executor.store.directory = tmp_path / "ephemeral"
+    elif mismatch == "spare":
+        spare = tmp_path / "spare"
+        materialize(tmp_path / "vault", spare)
+        rig.executor.store.directory = spare
     elif mismatch == "instance":
         with closing(orchestrator.Orchestrator(rig.executor)):
             pass
@@ -64,6 +71,8 @@ def test_incorrect_import_cannot_campaign_or_recover(migrated, tmp_path, mismatc
     with pytest.raises(RuntimeError, match="Hydrate|authority"):
         with closing(orchestrator.Orchestrator(rig.executor)):
             pass
+    if mismatch == "spare":
+        assert not (spare / "database-authority.json").exists()
     rig.lease.campaign.assert_not_called()
     rig.executor.store.pending_stops.assert_not_called()
     rig.lease.close.assert_called()

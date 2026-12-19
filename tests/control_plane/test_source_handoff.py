@@ -1,0 +1,220 @@
+"""Exercise the offline source lock against independent target transactions."""
+
+from contextlib import closing, contextmanager, nullcontext
+import json
+from pathlib import Path
+import sqlite3
+from types import SimpleNamespace
+from unittest.mock import Mock
+from uuid import uuid4
+
+import pytest
+
+from local_platform.migration import __main__ as cli, handoff, importer
+from local_platform.migration.materialize import materialize, require_instance
+from local_platform.migration.snapshot import capture
+from local_platform.persistence import freeze, postgres
+
+
+class Target:
+    def __init__(self, manifest):
+        self.state = "VERIFIED"
+        self.source = manifest["source_id"]
+        self.digest = manifest["sha256"]
+        self.instance = str(uuid4())
+        self.before_commit = None
+
+    @contextmanager
+    def transaction(self):
+        before = self.state
+        try:
+            yield
+            if self.before_commit:
+                self.before_commit()
+        except BaseException:
+            self.state = before
+            raise
+
+    def execute(self, statement):
+        if "pg_advisory_xact_lock" in statement:
+            return
+        if "FOR UPDATE" in statement:
+            assert "SELECT state,source_id::text,snapshot_sha256,instance_id::text" in statement
+            return Mock(fetchone=lambda: (self.state, self.source, self.digest, self.instance))
+        if statement.startswith("SELECT state,instance_id::text"):
+            return Mock(fetchone=lambda: (self.state, self.instance, self.source, self.digest))
+        assert statement.startswith("UPDATE domain_authority SET state=")
+        self.state = statement.split("'")[1]
+
+
+@pytest.fixture
+def pair(tmp_path, monkeypatch):
+    source, vault, live, spare = [tmp_path / k for k in ("source", "vault", "live", "spare")]
+    source.mkdir()
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
+        db.execute("PRAGMA user_version=1")
+    manifest = capture(source, vault)
+    for files in (live, spare):
+        materialize(vault, files)
+    a, b = Target(manifest), Target(manifest)
+    for module in (postgres, importer):
+        monkeypatch.setattr(module, "connect", lambda target: nullcontext(target))
+        monkeypatch.setattr(module, "require_schema", lambda *args, **kwargs: None)
+    monkeypatch.setattr(postgres, "credential_path", lambda: a)
+    monkeypatch.delenv("SIM_PLATFORM_DOMAIN_BACKEND", raising=False)
+    return SimpleNamespace(a=a, b=b, source=source, vault=vault, live=live, spare=spare,
+                           marker=source / freeze.MARKER, selection={"source": source, "source_id": a.source})
+
+
+def test_abort_of_another_verified_target_cannot_release_sqlite(pair, monkeypatch):
+    def check_lock():
+        for root in (pair.source, pair.live):
+            with pytest.raises(BlockingIOError), freeze.legacy_ownership(root):
+                pytest.fail("commit requires both root locks")
+
+    pair.a.before_commit = check_lock
+    importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    marker = pair.marker.read_bytes()
+    with pytest.raises(ValueError, match="another target"):
+        importer.abort_before_activation(pair.b, pair.source, pair.vault)
+    with pytest.raises(ValueError, match="another target"):
+        importer.activate(pair.b, current_files=pair.spare, **pair.selection)
+    with pytest.raises(RuntimeError, match="no matching"):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.marker.read_bytes() == marker and (pair.a.state, pair.b.state) == ("ACTIVE", "VERIFIED")
+    with pytest.raises(RuntimeError, match="frozen"), freeze.claim_application_root(pair.source):
+        pytest.fail("legacy writes must stay closed")
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(pair.source.parent / "mock-credential"))
+    with freeze.claim_application_root(pair.live):
+        require_instance(pair.live, pair.a.instance)
+    with pytest.raises(RuntimeError, match="authority binding"), freeze.claim_application_root(pair.spare):
+        pytest.fail("an unselected root was opened")
+    assert not (pair.spare / "database-authority.json").exists()
+
+
+def test_aborted_or_stale_sources_cannot_activate_another_copy(pair):
+    report = importer.abort_before_activation(pair.b, pair.source, pair.vault)
+    assert pair.b.state == "ABORTED" and not pair.marker.exists()
+    assert importer.abort_before_activation(pair.b, pair.source, pair.vault) == report
+    with pytest.raises(ValueError, match="ordinary migration"):
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    with freeze.claim_application_root(pair.source):
+        assert not (pair.live / "database-authority.json").exists()
+    capture(pair.source, pair.source.parent / "fresh")
+    with pytest.raises(ValueError, match="identities differ"):
+        importer.abort_before_activation(pair.b, pair.source, pair.vault)
+    assert pair.marker.exists()
+
+
+@pytest.mark.parametrize("step", ["migration-handoff.json", freeze.MARKER, "database-authority.json", "commit"])
+@pytest.mark.parametrize("abort", [False, True])
+def test_pending_cutover_can_resume_or_abort_after_each_durable_write(pair, monkeypatch, step, abort):
+    write = handoff.publish
+
+    def interrupt(path, value):
+        write(path, value)
+        if path.name == step:
+            raise OSError("interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(handoff, "publish", interrupt)
+        if step == "commit":
+            patch.setattr(pair.a, "before_commit", Mock(side_effect=OSError("interrupted")))
+        with pytest.raises(OSError, match="interrupted"):
+            importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "VERIFIED" and pair.marker.is_file()
+    if step != "migration-handoff.json":
+        with pytest.raises(ValueError, match="originally selected"):
+            importer.activate(pair.a, current_files=pair.spare, **pair.selection)
+        with pytest.raises(ValueError, match="another target"):
+            importer.abort_before_activation(pair.b, pair.source, pair.vault)
+        assert not (pair.spare / "database-authority.json").exists()
+    if abort:
+        importer.abort_before_activation(pair.a, pair.source, pair.vault)
+        assert pair.a.state == "ABORTED" and not pair.marker.exists()
+        with freeze.claim_application_root(pair.source):
+            pass
+    else:
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+        assert pair.marker.is_file() and pair.a.state == "ACTIVE"
+        require_instance(pair.live, pair.a.instance)
+
+
+@pytest.mark.parametrize("invalid", ["first", "legacy", "linked", "target", "digest", "ticket"])
+def test_uncertain_or_mismatched_selection_cannot_open_either_writer(pair, invalid):
+    if invalid == "first":
+        pair.marker.write_text("[]")
+    if invalid == "legacy":
+        pair.marker.write_text(json.dumps({"schema": "sim-platform-frozen-source.v1", "source_id": pair.a.source}))
+    if invalid == "linked":
+        saved = pair.marker.rename(pair.marker.with_suffix(".bak"))
+        pair.marker.symlink_to(saved)
+    if invalid == "target":
+        (pair.live / "database-authority.json").write_text("{}")
+    if invalid == "digest":
+        pair.a.digest = "f" * 64
+    if invalid == "ticket":
+        (pair.live / "migration-handoff.json").write_text("{}")
+    with pytest.raises(ValueError):
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    if invalid in {"first", "legacy", "linked"}:
+        with pytest.raises(ValueError):
+            importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.marker.exists() and pair.a.state == "VERIFIED"
+
+
+def test_aborted_database_commit_does_not_unfreeze_before_success(pair):
+    pair.a.before_commit = Mock(side_effect=OSError("disconnect"))
+    with pytest.raises(OSError, match="disconnect"):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.marker.is_file() and pair.a.state == "VERIFIED"
+
+
+def test_interrupted_abort_after_commit_rechecks_the_target_before_releasing(pair, monkeypatch):
+    unlink = Path.unlink
+
+    def interrupt(path, **kwargs):
+        if path == pair.marker:
+            raise OSError("marker still retained")
+        return unlink(path, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", interrupt)
+        with pytest.raises(OSError, match="retained"):
+            importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.a.state == "ABORTED" and pair.marker.exists()
+    importer.activate(pair.b, current_files=pair.spare, **pair.selection)
+    with pytest.raises(ValueError, match="another target"):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.marker.is_file() and pair.b.state == "ACTIVE"
+
+
+def test_empty_pilot_still_starts_without_a_migrated_root(pair, tmp_path, monkeypatch):
+    pair.a.state, pair.a.source, pair.a.digest = "EMPTY", None, None
+    with pytest.raises(RuntimeError, match="initialized empty"):
+        importer.activate(pair.a, empty=True, current_files=pair.live)
+    importer.activate(pair.a, empty=True)
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(tmp_path / "mock-credential"))
+    root = tmp_path / "pilot"
+    with freeze.claim_application_root(root):
+        require_instance(root, pair.a.instance)
+    with pytest.raises(RuntimeError, match="empty PostgreSQL"), freeze.claim_application_root(pair.spare):
+        pytest.fail("empty database adopted a migrated file root")
+
+
+def test_cli_requires_explicit_cutover_paths_and_empty_has_no_source(monkeypatch):
+    monkeypatch.setattr(importer, "activate", activate := Mock())
+    base = ["activate", "--credential-file", "credential"]
+    for args in (["--empty", "--source", "old"], ["--source-id", "abc"],
+                 ["--source-id", "abc", "--current-files", "live"]):
+        with pytest.raises(SystemExit):
+            cli.main([*base, *args])
+    activate.assert_not_called()
+    cli.main([*base, "--source-id", "abc", "--source", "old", "--current-files", "live"])
+    activate.assert_called_once_with(Path("credential"), source_id="abc", empty=False, scope="business",
+                                     source=Path("old"), current_files=Path("live"))
+    cli.main([*base, "--empty"])
+    activate.assert_called_with(Path("credential"), source_id=None, empty=True, scope="business",
+                                source=None, current_files=None)

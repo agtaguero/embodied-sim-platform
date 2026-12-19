@@ -12,6 +12,7 @@ from uuid import uuid4
 
 
 MARKER = "migration-frozen.json"
+FROZEN_SCHEMA = "sim-platform-frozen-source.v2"
 OWNER = "domain-authority.lock"
 
 
@@ -22,7 +23,7 @@ def ownership(root, *, exclusive):
     handle = os.fdopen(fd, "r+b")
     try:
         fcntl.flock(handle, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
-        if not exclusive and (root / MARKER).exists():
+        if not exclusive and os.path.lexists(root / MARKER):
             raise RuntimeError("This data root is frozen for migration")
     except BaseException:
         handle.close()
@@ -156,9 +157,11 @@ def freeze(root):
         if pending := unclosed_work(root):
             raise RuntimeError("Legacy work has not drained: " + json.dumps(pending, sort_keys=True))
         marker = root / MARKER
-        if marker.exists():
+        if os.path.lexists(marker):
+            if marker.is_symlink() or not marker.is_file():
+                raise ValueError("Expected an ordinary freeze marker")
             return json.loads(marker.read_bytes())["source_id"]
-        value = {"schema": "sim-platform-frozen-source.v1", "source_id": str(uuid4())}
+        value = {"schema": FROZEN_SCHEMA, "source_id": str(uuid4())}
         fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "w") as stream:
             json.dump(value, stream)
@@ -177,7 +180,7 @@ def claim_application_root(root):
         file_binding = root / "migration-file-source.json"
         target_binding = root / "database-authority.json"
         if selected_backend() == "sqlite":
-            if file_binding.exists() or target_binding.exists():
+            if os.path.lexists(file_binding) or os.path.lexists(target_binding):
                 raise RuntimeError("This file root belongs to a PostgreSQL authority")
             return handle
 
@@ -198,10 +201,14 @@ def claim_application_root(root):
                 or json.loads(file_binding.read_bytes()) != expected
             ):
                 raise RuntimeError("Hydrate the checked file source before opening the migrated database")
-        elif file_binding.exists() or (root / "platform.sqlite3").exists():
+            # A freshly hydrated copy has no post-cutover writes. Only explicit
+            # activation or a joint restore can establish its instance binding.
+            if target_binding.is_symlink() or not target_binding.is_file():
+                raise RuntimeError("Missing migrated database authority binding on the selected file root")
+        elif os.path.lexists(file_binding) or os.path.lexists(root / "platform.sqlite3"):
             raise RuntimeError("An empty PostgreSQL authority cannot adopt a legacy file root")
         expected = {"schema": "sim-platform-database-root.v1", "instance_id": instance}
-        if not target_binding.exists():
+        if not source and not os.path.lexists(target_binding):
             import tempfile
 
             with tempfile.NamedTemporaryFile(dir=root, mode="w", delete=False) as stream:
@@ -216,7 +223,8 @@ def claim_application_root(root):
                         pass
                 finally:
                     temporary.unlink(missing_ok=True)
-        if target_binding.is_symlink() or json.loads(target_binding.read_bytes()) != expected:
+        if (target_binding.is_symlink() or not target_binding.is_file()
+                or json.loads(target_binding.read_bytes()) != expected):
             raise RuntimeError("Another PostgreSQL authority owns the selected file root")
     except BaseException:
         handle.close()

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import ExitStack, closing
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 
 from local_platform.persistence.freeze import snapshot_connection
 from local_platform.persistence.postgres import connect, require_schema
 from .files import generation_document, object_path
+from .handoff import frozen_source, prepare_activation, sync_directory
 from .readback import verify_datasets, verify_documents
 from .snapshot import encoded, read_manifest, verify_snapshot
 from .tables import domain_tables, import_table
@@ -174,44 +176,49 @@ def verify_relations(db):
         raise ValueError("Historical generation job refers to a missing plan")
 
 
-def activate(credential, *, source_id=None, empty=False, scope="business"):
-    with connect(credential) as db, db.transaction():
+def activate(credential, *, source_id=None, empty=False, scope="business", source=None, current_files=None):
+    # Hold both roots until transaction exit. A disconnect leaves durable selection markers.
+    with ExitStack() as roots, connect(credential) as db, db.transaction():
         require_schema(db, scope=scope)
         db.execute("SELECT pg_advisory_xact_lock(184923151,3)")
-        state, current = db.execute(
-            "SELECT state,source_id::text FROM domain_authority WHERE singleton FOR UPDATE"
+        state, current, digest, instance = db.execute(
+            "SELECT state,source_id::text,snapshot_sha256,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE"
         ).fetchone()
         if empty:
-            if source_id or state != "EMPTY":
+            if any(v is not None for v in (source_id, source, current_files)) or state != "EMPTY":
                 raise RuntimeError("Only a new PostgreSQL domain database can be initialized empty")
         elif state != "VERIFIED" or not source_id or current != source_id:
             raise RuntimeError("Activation requires the verified source identity")
+        else:
+            prepare_activation(roots, source, current_files, source_id, digest, instance)
         db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
 
 
 def abort_before_activation(credential, source, vault):
-    """Release the frozen legacy writer only if this target never became authoritative."""
+    """Release the legacy writer only after its matching target can no longer activate."""
     from local_platform.persistence.freeze import MARKER, legacy_ownership
 
     source = Path(source).resolve(strict=True)
     manifest = read_manifest(Path(vault).resolve(strict=True))
     with legacy_ownership(source), connect(credential) as db:
         marker = source / MARKER
-        if marker.exists() and (
-            marker.is_symlink() or json.loads(marker.read_bytes())["source_id"] != manifest["source_id"]
-        ):
-            raise ValueError("Frozen source and vault identities differ")
         with db.transaction():
             require_schema(db)
             db.execute("SELECT pg_advisory_xact_lock(184923151,3)")
-            state, source_id, digest = db.execute(
-                "SELECT state,source_id::text,snapshot_sha256 FROM domain_authority WHERE singleton FOR UPDATE"
+            state, source_id, digest, instance = db.execute(
+                "SELECT state,source_id::text,snapshot_sha256,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE"
             ).fetchone()
             if state not in {"IMPORTING", "VERIFIED", "ABORTED"} or (source_id, digest) != (
                 manifest["source_id"],
                 manifest["sha256"],
             ):
                 raise RuntimeError("Target has no matching pre-activation handoff to abort")
-            db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
+            if os.path.lexists(marker):
+                frozen_source(source, source_id, digest, instance)
+            elif state != "ABORTED":
+                raise RuntimeError("The matching frozen source marker is missing")
+            if state != "ABORTED":
+                db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
         marker.unlink(missing_ok=True)
+        sync_directory(source)
     return {"source_id": source_id, "target_state": "ABORTED"}

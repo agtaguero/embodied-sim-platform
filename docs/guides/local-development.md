@@ -124,10 +124,13 @@ py=.venv/bin/python
 "$py" -m local_platform.migration snapshot --source "$OLD_TEST_ROOT" --vault "$PRIVATE_VAULT"
 "$py" -m local_platform.migration import --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT"
 "$py" -m local_platform.migration hydrate --vault "$PRIVATE_VAULT" --destination "$NEW_TEST_ROOT"
-"$py" -m local_platform.migration activate --credential-file "$TEST_DB_CREDENTIAL" --source-id "$VERIFIED_SOURCE_ID"
+"$py" -m local_platform.migration activate --credential-file "$TEST_DB_CREDENTIAL" --source-id "$VERIFIED_SOURCE_ID" \
+  --source "$OLD_TEST_ROOT" --current-files "$NEW_TEST_ROOT"
 ```
 
 `VERIFIED_SOURCE_ID` 取自快照与导入的相同输出。已知旧版提交时可在 `snapshot` 传入 `--source-commit` 和完整 SHA。导入逐表提交，重试会重新核对已经提交的行数与摘要。文件按相对路径、字节数与 SHA-256 建立映射，数据集实际读取 manifest、episode 元数据与数组。可用 `activate --empty` 初始化明确为空的新测试库。
+
+激活迁入库时，在能够独占原冻结目录、目标文件根并连接目标数据库的维护环境中操作。目标文件根指向日后实际提供给编排器的目录。原冻结标记在提交前记录目标实例、快照摘要与选中目录的随机标识。若中断，先核实数据库状态。仍为 `VERIFIED` 时只用原目录和同一实例重试，已经 `ACTIVE` 时保持旧站停写并检查新站。未选中的同源副本无法凭启动工作台或备用编排器取得绑定。已绑定文件根的完整克隆会复制标记，须另核卷身份与恢复时间。禁止复制标记到其他根。
 
 同一次快照预检按内容核验本地对象，逐条检查登记大小。首次 `hydrate` 先核对库、历史、文档及工件类型与大小，再在私有临时目录边复制边校验每份工件。全部通过后才写绑定并整体发布。重试已有文件根时重新核验快照及绑定，保留激活后的本地修改。不同命令之间不复用上一次的内存校验结果。
 
@@ -135,7 +138,9 @@ py=.venv/bin/python
 
 启动目标应用时设置 `SIM_PLATFORM_DOMAIN_BACKEND=postgresql`、`SIM_PLATFORM_DATABASE_CREDENTIAL_FILE` 和 `SIM_PLATFORM_DATA="$NEW_TEST_ROOT"`。切换前原有模型的资格、镜像和 profile 身份保留在历史证据中。远程历史 attempt 可用原 ID 查询，原 worker token 不进入新账本。
 
-目标尚未激活时，可用 `abort-before-activation --credential-file "$TEST_DB_CREDENTIAL" --source "$OLD_TEST_ROOT" --vault "$PRIVATE_VAULT"` 关闭该次导入并重新开放原根。目标已经接单时，先排空并停止目标服务，再冻结当前状态。可表达为旧格式的领域数据可回迁到一个新根。两条命令使用同一份当前文件根。回迁时核对冻结数据库的实例 ID、来源 ID 和快照摘要。另从同一快照初始化的未启用目录缺少切换以来的增删记录，会被拒绝。带有相同实例标记的历史副本仍可能过期，操作时需核对挂载和冻结时间。恢复目标须位于当前文件根和快照目录之外。
+新版冻结使用 `sim-platform-frozen-source.v2`。旧版冻结没有记录切换对象，保留源端停写，先离线核实全部目标和权威状态。不能用新版工具直接激活旧冻结或自动解冻。已经启用且具有合法文件根和实例绑定的数据库照常运行。
+
+目标尚未激活时，可用 `abort-before-activation --credential-file "$TEST_DB_CREDENTIAL" --source "$OLD_TEST_ROOT" --vault "$PRIVATE_VAULT"` 关闭该次导入并重新开放原根。已标记目标的源只能由同一实例中止。提交中止前不能移除冻结标记，提交后中断则使用相同参数重试。目标已经接单时，先排空并停止目标服务，再冻结当前状态。可表达为旧格式的领域数据可回迁到一个新根。两条命令使用同一份当前文件根。回迁时核对冻结数据库的实例 ID、来源 ID 和快照摘要。另从同一快照初始化的未启用目录缺少切换以来的增删记录，会被拒绝。带有相同实例标记的历史副本仍可能过期，操作时需核对挂载和冻结时间。恢复目标须位于当前文件根和快照目录之外。
 
 ```bash
 "$py" -m local_platform.migration freeze --credential-file "$TEST_DB_CREDENTIAL" --current-files "$NEW_TEST_ROOT"
