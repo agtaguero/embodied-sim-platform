@@ -14,11 +14,13 @@ import subprocess
 if __package__:
     from . import build_capability_image as build, release_inventory as inventory
     from .image_materials import MaterialCatalog
+    from .prepare_mimicgen_sdists import SPECS as SOURCE_BUILDS
     from . import release_site
 else:
     import build_capability_image as build
     import release_inventory as inventory
     from image_materials import MaterialCatalog
+    from prepare_mimicgen_sdists import SPECS as SOURCE_BUILDS
     import release_site
 
 
@@ -122,7 +124,7 @@ def compare(root, base, target, catalog, roles):
         return build.platform_groups(lambda name: read(commit, LOCKS + name), cap)
 
     before = json.loads(read(base, CATALOG)) if CATALOG in paths else catalog
-    locks = {}
+    locks = {SPECS + prefix + "-build-sdists.json": {role} for role, prefix in SOURCE_BUILDS.values()}
     if any(path.startswith(SPECS) for path in paths):
         # A batch can contain only the control plane. Classify other roles' locks too,
         # otherwise each of those locks would look like an unknown shared dependency.
@@ -144,6 +146,8 @@ def compare(root, base, target, catalog, roles):
             return {"web"}
         if path == IMAGES + "install_native.py":
             return native | {"worker-resource"}
+        if path == "scripts/dev/prepare_mimicgen_sdists.py":
+            return {role for role, _ in SOURCE_BUILDS.values()}
         if path == "scripts/dev/prepare_worker_wheels.py":
             return native | (python & STANDARD.keys())
         if path.startswith(LOCKS):

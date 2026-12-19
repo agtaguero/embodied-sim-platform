@@ -1,4 +1,4 @@
-"""Build source-only public wheels for the selected, enrolled native image lock."""
+"""Check or prepare native source-only packages, with an explicitly offline path."""
 from __future__ import annotations
 
 import argparse
@@ -6,88 +6,192 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
+if __package__:
+    from . import build_capability_image as build
+    from .image_materials import MaterialCatalog
+else:
+    import build_capability_image as build
+    from image_materials import MaterialCatalog
+
 
 ROOT = Path(__file__).resolve().parents[2] / "config/runtime-specs"
-SPECS = {"robocasa-mimicgen": ROOT / "robocasa/mimicgen-build-sdists.json",
-         "libero-replay": ROOT / "libero/generation-build-sdists.json"}
+SPECS = {"robocasa-mimicgen": ("gen-robocasa-mimicgen", "robocasa/mimicgen"),
+         "libero-replay": ("replay-libero-cpu", "libero/generation")}
 MIRROR = "https://pypi.tuna.tsinghua.edu.cn"
 
 
-def archive(row, cache, stage):
-    cached = cache / row["source"]
-    if cached.is_file():
-        data = cached.read_bytes()
+def registered(recipe):
+    """Verify the output wheel against the consumer's actual pinned runtime, before any build."""
+    role, prefix = SPECS[recipe]
+    spec = json.loads((ROOT / (prefix + "-build-sdists.json")).read_bytes())
+    descriptor = ROOT / (prefix + "-image-build.json")
+    runtime, = json.loads(descriptor.read_bytes())["runtimes"]
+    lock = (descriptor.parent / runtime["lock"]).read_bytes()
+    if (sha256(lock).hexdigest() != runtime["lock_sha256"]
+            or not spec["python_version"].startswith(runtime["version"] + ".")):
+        raise ValueError("Inconsistent native lock or interpreter for " + role)
+    rows = spec["sdists"]
+    lines = build.locked_wheel_requirements(lock)
+    wheels = [r["wheel"] for r in rows]
+    targets = {name: (hashes, names) for name, hashes, names in build.wheel_matches(lines, wheels, runtime["version"])}
+    if not rows or len(set(wheels)) != len(rows) or len({r["source"] for r in rows}) != len(rows):
+        raise ValueError("Expected unique source and wheel mappings")
+    for row in rows:
+        hashes, names = targets.get(row["name"] + "==" + row["version"], (set(), []))
+        if (not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*\.tar\.gz", row["source"])
+                or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*\.whl", row["wheel"])
+                or type(row["source_bytes"]) is not int or row["source_bytes"] <= 0
+                or not re.fullmatch("[a-f0-9]{64}", row["source_sha256"])
+                or row["wheel"] not in names or row["wheel_sha256"] not in hashes):
+            raise ValueError("Invalid source mapping or unregistered wheel for " + row["name"])
+    return spec
+
+
+def download(row):
+    official = urlsplit(row["url"])
+    if official.scheme != "https" or official.netloc != "files.pythonhosted.org":
+        raise ValueError("Unexpected registered sdist host")
+    for url in (MIRROR + official.path, row["url"]):
+        try:
+            with urlopen(url, timeout=20) as response:
+                if urlsplit(response.url).scheme != "https":
+                    raise ValueError("Source archive must use HTTPS")
+                return response.read(row["source_bytes"] + 1)
+        except (URLError, TimeoutError):
+            if url == row["url"]:
+                raise
+
+
+def resolve(row, cache, output, store):
+    """Prefer an enrolled wheel, then sealed or supplied source bytes. Reject present corruption."""
+    target = output / row["wheel"] if output is not None else None
+    if target is not None and os.path.lexists(target):
+        build.verify_existing_wheel(target, row["wheel_sha256"])
+        return "wheel", target
+    if store and store.wheels.get(row["wheel"]) == row["wheel_sha256"]:
+        source = store.blob(row["wheel_sha256"])
+        build.verify_existing_wheel(source, row["wheel_sha256"])
+        return "catalog-wheel", source
+    path = cache / row["source"] if cache is not None else None
+    if store and store.sdists.get(row["source"]) == row["source_sha256"]:
+        path = store.blob(row["source_sha256"])
+    if path is not None and os.path.lexists(path):
+        if not path.is_file() or path.resolve() != path.absolute():
+            raise ValueError("Source archive must be an ordinary file")
+        with path.open("rb") as stream:
+            data = stream.read(row["source_bytes"] + 1)
     else:
-        official = urlsplit(row["url"])
-        if official.scheme != "https" or official.netloc != "files.pythonhosted.org":
-            raise ValueError("Unexpected registered sdist host")
-        for url in (MIRROR + official.path, row["url"]):
-            try:
-                with urlopen(url, timeout=20) as response:
-                    if urlsplit(response.url).scheme != "https":
-                        raise ValueError("Source archive must use HTTPS")
-                    data = response.read(row["source_bytes"] + 1)
-                break
-            except (URLError, TimeoutError):
-                if url == row["url"]:
-                    raise
+        return "missing", None
+    return "source", verified_source(row, data)
+
+
+def verified_source(row, data):
     if len(data) != row["source_bytes"] or sha256(data).hexdigest() != row["source_sha256"]:
-        raise ValueError("Source archive differs from its registered checksum")
-    target = stage / row["source"]
-    target.write_bytes(data)
-    return target
+        raise ValueError("Source archive differs from its registered checksum: " + row["source"])
+    return data
 
 
-def prepare(args):
-    spec = json.loads(SPECS[args.recipe].read_bytes())
-    version = subprocess.check_output([args.python, "-I", "-c", "import platform;print(platform.python_version())"],
-                                      text=True).strip()
-    if version != spec["python_version"]:
-        raise ValueError("Use the registered CPython version for these native wheels")
+def build_wheel(args, spec, row, data):
     environment = {**os.environ, "PYTHONHASHSEED": "0", "CFLAGS": "-g0", "SOURCE_DATE_EPOCH": str(spec["source_date_epoch"]),
                    "LC_ALL": "C.UTF-8", "TZ": "UTC", "PYTHONDONTWRITEBYTECODE": "1"}
     for option in ("UV_DEFAULT_INDEX", "UV_INDEX", "UV_INDEX_URL", "UV_EXTRA_INDEX_URL",
-                   "PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL"):
+                   "PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "UV_FIND_LINKS", "PIP_FIND_LINKS"):
         environment.pop(option, None)
-    args.output.mkdir(parents=True, exist_ok=True)
+    origins = [["--offline"]]
+    if args.offline:
+        environment.update(UV_OFFLINE="1", UV_PYTHON_DOWNLOADS="never", PIP_NO_INDEX="1",
+                           PIP_CONFIG_FILE=os.devnull, PIP_DISABLE_PIP_VERSION_CHECK="1")
+    else:
+        origins.extend([["--default-index", MIRROR + "/simple"], ["--default-index", "https://pypi.org/simple"]])
     with tempfile.TemporaryDirectory(dir=args.output) as temp:
         stage = Path(temp)
         constraints = stage / "constraints.txt"
         constraints.write_text("".join(f"{k}=={v}\n" for k, v in sorted(spec["build_constraints"].items())))
-        for row in spec["sdists"]:
-            wheel = args.output / row["wheel"]
-            if not wheel.is_file():
-                source = archive(row, args.cache, stage)
-                command = [args.uv, "build", source, "--wheel", "--no-sources", "--no-config", "--no-python-downloads",
-                           "--python", args.python, "--build-constraints", constraints, "--cache-dir", args.uv_cache,
-                           "--out-dir", stage]
-                for origin in (["--offline"], ["--default-index", MIRROR + "/simple"], ["--default-index", "https://pypi.org/simple"]):
-                    build = subprocess.run([*command, *origin], env=environment,
-                                           umask=int(spec["wheel_umask"], 8) if "wheel_umask" in spec else -1)
-                    if build.returncode == 0:
-                        break
-                build.check_returncode()
-                built = stage / row["wheel"]
-                if sha256(built.read_bytes()).hexdigest() != row["wheel_sha256"]:
-                    raise ValueError("Rebuilt wheel differs from the enrolled image lock: " + row["name"])
-                try:
-                    os.link(built, wheel)
-                except FileExistsError:
-                    pass
-            if sha256(wheel.read_bytes()).hexdigest() != row["wheel_sha256"]:
-                raise ValueError("Existing wheel differs from the enrolled image lock: " + row["name"])
-            print(wheel.name, row["wheel_sha256"], flush=True)
+        source = stage / row["source"]
+        source.write_bytes(data)
+        command = [args.uv, "build", source, "--wheel", "--no-sources", "--no-config", "--no-python-downloads",
+                   "--python", args.python, "--build-constraints", constraints, "--cache-dir", args.uv_cache,
+                   "--out-dir", stage]
+        for origin in origins:
+            result = subprocess.run([*command, *origin], env=environment,
+                                    umask=int(spec["wheel_umask"], 8) if "wheel_umask" in spec else -1)
+            if result.returncode == 0:
+                break
+        result.check_returncode()
+        built = stage / row["wheel"]
+        build.verify_existing_wheel(built, row["wheel_sha256"])
+        try:
+            os.link(built, args.output / row["wheel"])
+        except FileExistsError:
+            build.verify_existing_wheel(args.output / row["wheel"], row["wheel_sha256"])
+
+
+def prepare(args):
+    spec = registered(args.recipe)
+    store = MaterialCatalog(args.material_catalog, args.catalog_sha256, None) if args.material_catalog else None
+    rows = spec["sdists"]
+    inputs = [resolve(row, args.cache, args.output, store) for row in rows]
+    missing = [row["source"] for row, (state, _) in zip(rows, inputs) if state == "missing"]
+    if args.check_materials:
+        print(json.dumps({
+            "role": SPECS[args.recipe][0], "python": spec["python_version"],
+            "build_constraints": spec["build_constraints"], "builder_checked": False, "missing": missing,
+            "catalog": store.receipt() if store else None,
+            "inputs": [{**row, "verified": state} for row, (state, _) in zip(rows, inputs)],
+        }, sort_keys=True))
+        return 2 if missing else 0
+    if missing and args.offline:
+        raise ValueError("Missing offline source archives: " + ", ".join(missing))
+    if any(state in {"source", "missing"} for state, _ in inputs):
+        version = subprocess.check_output([args.python, "-I", "-c", "import platform;print(platform.python_version())"],
+                                          text=True).strip()
+        if version != spec["python_version"]:
+            raise ValueError("Use the registered CPython version for these native wheels")
+    args.output.mkdir(parents=True, exist_ok=True)
+    for row, (state, source) in zip(rows, inputs):
+        if state == "source":
+            build_wheel(args, spec, row, source)
+        elif state == "missing":
+            build_wheel(args, spec, row, verified_source(row, download(row)))
+        elif state == "catalog-wheel":
+            if not build.stage_local_wheel(source, args.output / row["wheel"], {row["wheel_sha256"]}):
+                raise ValueError("Catalog wheel changed during staging")
+        print(row["wheel"], row["wheel_sha256"], flush=True)
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--recipe", choices=SPECS, default="robocasa-mimicgen")
+    parser.add_argument("--check-materials", action="store_true", help="Check inputs only. Missing files return status 2")
+    parser.add_argument("--material-catalog", type=Path, help="Use sealed wheels and sdists offline")
+    parser.add_argument("--catalog-sha256")
+    parser.add_argument("--offline", action="store_true", help="Disable source fetch and all online uv retries")
+    for option in ("uv", "python", "cache", "uv-cache", "output"):
+        parser.add_argument("--" + option, type=Path)
+    args = parser.parse_args()
+    if (args.material_catalog is None) != (args.catalog_sha256 is None):
+        parser.error("Use --material-catalog and --catalog-sha256 together")
+    if not args.cache and not args.material_catalog:
+        parser.error("Choose a source cache or a sealed material catalog")
+    if not args.check_materials and not (args.uv and args.python and args.uv_cache and args.output):
+        parser.error("Preparing wheels needs --uv, --python, --uv-cache and --output")
+    args.offline = (args.offline or args.check_materials or args.material_catalog is not None
+                    or os.environ.get("SIM_BUILD_OFFLINE") == "1"
+                    or any(os.environ.get(key, "").lower() in {"1", "true", "yes", "on"}
+                           for key in ("UV_OFFLINE", "PIP_NO_INDEX")))
+    try:
+        return prepare(args)
+    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--recipe", choices=SPECS, default="robocasa-mimicgen")
-    for option in ("uv", "python", "cache", "uv-cache", "output"):
-        parser.add_argument("--" + option, type=Path, required=True)
-    prepare(parser.parse_args())
+    raise SystemExit(main())

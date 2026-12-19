@@ -363,3 +363,48 @@ def test_catalog_source_cannot_be_redirected_or_masked_by_the_host(tmp_path, mon
     store.blob(sha256(pack).hexdigest()).write_bytes(b"z" * len(pack))
     with pytest.raises(ValueError, match="Git pack differs"):
         build.source_repository("native-src", sha, tmp_path, MaterialCatalog(*catalog_args, tmp_path))
+
+
+@pytest.mark.parametrize("kind", ["source", "wheel"])
+def test_sealed_source_preflight_and_wheel_restaging_without_execution(tmp_path, monkeypatch, capsys, kind):
+    from scripts.dev import prepare_mimicgen_sdists as prep
+
+    spec = prep.registered("libero-replay")
+    row = spec["sdists"][0]
+    data = b"sealed"
+    checksum = sha256(data).hexdigest()
+    row.update(source_sha256=checksum, source_bytes=len(data), wheel_sha256=checksum)
+    monkeypatch.setattr(prep, "registered", lambda recipe: {**spec, "sdists": [row]})
+    monkeypatch.setattr(prep, "urlopen", lambda *a, **kw: pytest.fail("network access"))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: pytest.fail("unexpected external command"))
+    manifest, digest = catalog(tmp_path, (data, {"kind": "sdist" if kind == "source" else "wheel",
+                                                "filename": row[kind]}))
+    args = ["prepare", "--recipe", "libero-replay", "--material-catalog", str(manifest),
+            "--catalog-sha256", digest, "--output", str(tmp_path / "wheelhouse")]
+    monkeypatch.setattr(sys, "argv", [*args, "--check-materials"])
+    assert prep.main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["catalog"] == {"objects": [checksum], "sha256": digest}
+    assert report["inputs"][0]["verified"] == ("source" if kind == "source" else "catalog-wheel")
+    assert not (tmp_path / "wheelhouse").exists()
+    blob = MaterialCatalog(manifest, digest, None).blob(checksum)
+    if kind == "wheel":
+        monkeypatch.setattr(sys, "argv", [*args, "--python", "target", "--uv", "uv", "--uv-cache", "cache"])
+        assert prep.main() == 0
+        output = tmp_path / "wheelhouse" / row[kind]
+        assert output.read_bytes() == data and not output.samefile(blob)
+    blob.write_bytes(b"broken")
+    monkeypatch.setattr(sys, "argv", [*args[:-2], "--check-materials"])
+    with pytest.raises(SystemExit):
+        prep.main()
+
+
+def test_reject_unlocked_unsafe_or_provisional_source_archives(tmp_path):
+    raw, checksum = catalog(tmp_path, (b"x", {"kind": "sdist", "filename": "sample-1.tar.gz", "state": "missing"}))
+    assert MaterialCatalog(raw, checksum, None).sdists == {}
+    doc = json.loads(raw.read_bytes())
+    for update in ({"expected_sha256": "0" * 64}, {"filename": "../sample-1.tar.gz"}):
+        item = dict(doc["items"]["0"], state="cached", **update)
+        raw.write_text(json.dumps({**doc, "items": {"0": item}}))
+        with pytest.raises(ValueError):
+            MaterialCatalog(raw, sha256(raw.read_bytes()).hexdigest(), None)

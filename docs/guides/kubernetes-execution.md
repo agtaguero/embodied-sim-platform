@@ -564,12 +564,27 @@ python3 scripts/dev/build_capability_image.py native --commit HEAD \
   --wheelhouse "$SIM_PLANNER_WHEEL_DIR" --receipt /tmp/maniskill-planner-receipt.json
 ```
 
+LIBERO 回放和 RoboCasa 示范扩增都有从源码制备 wheel 的独立步骤。准备时在对应代码版本中执行。
+可以先只读检查原件，无需启动 uv、目标解释器或构建后端。下例另可选用 `--recipe libero-replay`。
+
+```bash
+python3 scripts/dev/prepare_mimicgen_sdists.py --recipe robocasa-mimicgen --check-materials \
+  --material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256"
+```
+
+若用普通目录，可传 `--cache` 指定源包目录，`--output` 指定已有 wheel 目录。
+检查模式逐项列出已校验的 wheel、已校验的源包和缺失项。缺件返回 2。
+只有源包时仍需准备指定 Python、编译器和构建依赖。产物须命中对应角色的 wheel 锁。
+构建时使用 `--offline`、`SIM_BUILD_OFFLINE=1` 或上述构件库时，缺件会中止，uv 不切换在线索引。
+源码构建后端可以执行第三方代码，实际构建需在禁止出网的隔离环境运行。
+普通目录模式未选离线时会尝试下载缺件，应先核对所需来源和流量。
+
 RoboCasa 的 `OpenFridgeDrawer` 示范扩增使用独立 CPython 3.11.16 环境。先在
 Linux amd64 用固定构建依赖编译 `gym` 和 `evdev`，再补齐登记的 157 个 wheel。
 两个步骤都会核对 wheel 摘要。源码目录沿用任务清单中的四个 Git checkout。
 
 ```bash
-python3 scripts/dev/prepare_mimicgen_sdists.py \
+python3 scripts/dev/prepare_mimicgen_sdists.py --offline \
   --uv "$SIM_UV" --python "$SIM_TARGET_PYTHON" --cache "$SIM_SDIST_CACHE" \
   --uv-cache "$SIM_UV_CACHE" --output "$SIM_MIMICGEN_WHEEL_DIR"
 "$SIM_TARGET_PYTHON" scripts/dev/prepare_worker_wheels.py \

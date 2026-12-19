@@ -30,6 +30,7 @@ class MaterialCatalog:
         self.scratch = scratch
         self._objects = doc["objects"]
         self.wheels = {}
+        self.sdists = {}
         self.debs = {}
         self.npm = {}
         self.packs = {}
@@ -40,17 +41,21 @@ class MaterialCatalog:
             if row["state"] != "cached":
                 continue
             kind = row["kind"]
-            if kind not in {"wheel", "deb", "npm", "git-pack"}:
+            if kind not in {"wheel", "sdist", "deb", "npm", "git-pack"}:
                 continue
             digest = row["blob_sha256"]
             if not re.fullmatch("[0-9a-f]{64}", digest) or digest not in self._objects:
                 raise ValueError("Unknown material object")
-            if kind in {"wheel", "deb"} and row.get("expected_sha256") != digest:
+            if kind in {"wheel", "sdist", "deb"} and row.get("expected_sha256") != digest:
                 raise ValueError("Cached release does not match its catalog pin")
             if kind == "wheel":
                 key, targets = row["filename"], self.wheels
                 if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*\.whl", key):
                     raise ValueError("Invalid catalog wheel filename")
+            elif kind == "sdist":
+                key, targets = row["filename"], self.sdists
+                if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*\.tar\.gz", key):
+                    raise ValueError("Invalid catalog sdist filename")
             elif kind == "deb":
                 key, targets = digest, self.debs
             elif kind == "npm":
