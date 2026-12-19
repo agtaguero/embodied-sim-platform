@@ -124,7 +124,11 @@ def test_snapshot_rejects_changed_blob_before_opening_an_upload(tmp_path, commit
 @pytest.mark.parametrize("change", ["after-request", "while-reading", "in-place", "none"])
 def test_one_descriptor_and_no_binding_on_change(tmp_path, committed, monkeypatch, reads, change):
     blob, rows = prepare_snapshot(tmp_path, committed)
+    from local_platform.migration import artifacts
+
     initial_inode = blob.stat().st_ino
+    discard = Mock()
+    monkeypatch.setattr(artifacts, "discard_upload", discard)
 
     def replace():
         other = tmp_path / "swap"
@@ -155,3 +159,85 @@ def test_one_descriptor_and_no_binding_on_change(tmp_path, committed, monkeypatc
         import_snapshot(committed, tmp_path)
     assert reads.count(blob) == 1
     assert committed.seal.called == bool(rows) == (change == "none")
+    assert discard.call_count == int(change != "none")
+
+
+@pytest.mark.parametrize("failure", [
+    "overwrite", "overwrite-and-interrupt", "disappeared", "interrupted", "missing-version",
+    "unreadable", "wrong-part", "coarse-clock",
+])
+def test_retry_invalidates_only_confirmed_dirty_uploads(committed, tmp_path, monkeypatch, failure):
+    from local_platform.cluster_execution.artifact_store.storage import ObjectVersionMissing
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.migration import artifacts, files
+
+    blob, rows = prepare_snapshot(tmp_path, committed)
+    if failure == "coarse-clock":
+        monkeypatch.setattr(files, "_stamp", lambda st: (st.st_ino, st.st_size))
+    receipt = committed.open_upload.return_value
+    active = {"state": "OPEN", "upload_id": "first"}
+    stored, attempts, discarded = {}, [], []
+    committed.open_upload.side_effect = lambda *args, **kwargs: dict(active)
+
+    def discard(store, upload, project, actor):
+        assert (store, upload, project, actor) == (committed, "first", "default", "domain-import")
+        discarded.append(upload)
+        active["upload_id"] = "next"
+
+    def transfer(self, upload, project, actor, name, stream):
+        attempts.append(upload)
+        if len(attempts) == 1:
+            if failure.startswith("overwrite") or failure == "coarse-clock":
+                blob.write_bytes(b"changed")
+                if failure != "coarse-clock":
+                    os.utime(blob, ns=(0, 0))
+            if failure == "disappeared":
+                blob.unlink()
+            stored[upload] = b"changed" if failure == "wrong-part" else stream.read()
+            if failure in {"overwrite-and-interrupt", "interrupted"}:
+                raise OSError("offline")
+        elif upload not in stored:
+            stored[upload] = stream.read()
+
+    def seal(upload, project, actor):
+        if failure == "missing-version" and upload == "first":
+            raise ObjectVersionMissing("absent")
+        if failure == "unreadable" and len(attempts) == 1:
+            raise VersionReadUnavailable("temporary")
+        if stored[upload] != b"weights":
+            raise ValueError("Stored artifact checksum differs")
+        return receipt
+
+    committed.seal.side_effect = seal
+    monkeypatch.setattr(artifacts, "discard_upload", discard)
+    monkeypatch.setattr(Transfers, "put_stream", transfer)
+    resumable = failure in {"interrupted", "unreadable"}
+    error = {"interrupted": OSError, "unreadable": VersionReadUnavailable,
+             "missing-version": ObjectVersionMissing}.get(failure, ValueError)
+    with pytest.raises(error):
+        import_snapshot(committed, tmp_path)
+    assert not rows
+    if failure.startswith("overwrite") or failure in {"disappeared", "coarse-clock"}:
+        blob.write_bytes(b"weights")
+    assert import_snapshot(committed, tmp_path)["files"] == 2 and len(rows) == 2
+    assert discarded == ([] if resumable else ["first"])
+    assert attempts == ["first", "first" if resumable else "next"]
+
+
+def test_change_on_committed_replay_never_discards_a_revision(committed, tmp_path, monkeypatch):
+    from local_platform.migration import artifacts
+
+    blob, rows = prepare_snapshot(tmp_path, committed)
+    discard = Mock()
+    monkeypatch.setattr(artifacts, "discard_upload", discard)
+
+    def resume(*args, **kwargs):
+        blob.write_bytes(b"changed")
+        os.utime(blob, ns=(0, 0))
+        return committed.open_upload.return_value
+
+    committed.open_upload.side_effect = resume
+    with pytest.raises(ValueError, match="changed"):
+        import_snapshot(committed, tmp_path)
+    discard.assert_not_called()
+    assert not rows

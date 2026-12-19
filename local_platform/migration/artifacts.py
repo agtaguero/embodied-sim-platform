@@ -5,8 +5,9 @@ from pathlib import Path
 import re
 
 from local_platform.cluster_execution.artifacts import digest, ordinary, relative
+from local_platform.cluster_execution.artifact_store.garbage import discard_upload
 from local_platform.cluster_execution.artifact_store.storage import version_identity
-from local_platform.migration.files import measured_stream, object_path
+from local_platform.migration.files import SourceChanged, measured_stream, object_path
 from local_platform.migration.snapshot import read_manifest
 from local_platform.cluster_execution.artifact_store.transfers import Transfers
 from local_platform.cluster_execution.artifact_store.repository import parse_ref, artifact_ref
@@ -116,21 +117,35 @@ def _import_object(store, project, vault, manifest, row):
     checksum = row["sha256"]
     path = object_path(vault, checksum).relative_to(vault).as_posix()
     actor = "domain-import"
-    with measured_stream(ordinary(vault, path)) as (stream, identity):
-        if identity != (checksum, row["bytes"]):
-            raise ValueError("Snapshot content differs from its frozen inventory")
-        session = store.open_upload(
-            project, actor, "legacy:" + manifest["source_id"] + ":" + checksum,
-            [{"path": "content", "size_bytes": row["bytes"], "sha256": checksum}],
-            provenance_kind="IMPORT",
-            metadata={"source_id": manifest["source_id"], "snapshot_sha256": manifest["sha256"]},
-        )
-        if session["state"] == "COMMITTED":
-            return session
-        upload = session["upload_id"]
-        stream.seek(0)
-        Transfers(store, controller=True).put_stream(upload, project, actor, "content", stream)
-    return store.seal(upload, project, actor)
+    upload = None
+    try:
+        with measured_stream(ordinary(vault, path)) as (stream, identity):
+            if identity != (checksum, row["bytes"]):
+                raise ValueError("Snapshot content differs from its frozen inventory")
+            session = store.open_upload(
+                project, actor, "legacy:" + manifest["source_id"] + ":" + checksum,
+                [{"path": "content", "size_bytes": row["bytes"], "sha256": checksum}],
+                provenance_kind="IMPORT",
+                metadata={"source_id": manifest["source_id"], "snapshot_sha256": manifest["sha256"]},
+            )
+            if session["state"] == "COMMITTED":
+                return session
+            upload = session["upload_id"]
+            stream.seek(0)
+            Transfers(store, controller=True).put_stream(upload, project, actor, "content", stream)
+    except SourceChanged:
+        # Completed parts or a version binding would otherwise survive and poison every retry.
+        # Only this open import can be retired. Keep ordinary I/O interruptions resumable.
+        if upload is not None:
+            discard_upload(store, upload, project, actor)
+        raise
+    try:
+        return store.seal(upload, project, actor)
+    except ValueError:
+        # Immutable version/size/checksum validation failed. Interruptions (including
+        # VersionReadUnavailable) and database conflicts leave the upload available.
+        discard_upload(store, upload, project, actor)
+        raise
 
 
 def import_snapshot(store, vault, *, project="default"):

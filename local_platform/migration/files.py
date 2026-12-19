@@ -64,6 +64,10 @@ def walk_sources(root):
             yield path, "document"
 
 
+class SourceChanged(ValueError):
+    """An in-flight transfer cannot rely on this measured input anymore."""
+
+
 def _stamp(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
@@ -87,9 +91,17 @@ def measured_stream(path, sink=None):
             raise ValueError("A file changed during migration")
         if _stamp(before) != _stamp(os.lstat(path)):
             raise ValueError("A path changed during migration")
-        yield stream, (digest.hexdigest(), count)
-        if _stamp(before) != _stamp(os.fstat(fd)) or _stamp(before) != _stamp(os.lstat(path)):
-            raise ValueError("A file changed before migration completed")
+        try:
+            yield stream, (digest.hexdigest(), count)
+        finally:
+            # A failed transfer may already have persisted a part. Check the same descriptor
+            # even when the caller exits on an interrupted upload.
+            try:
+                current = os.lstat(path)
+            except (FileNotFoundError, NotADirectoryError) as exc:
+                raise SourceChanged("A path changed before migration completed") from exc
+            if _stamp(before) != _stamp(os.fstat(fd)) or _stamp(before) != _stamp(current):
+                raise SourceChanged("A file changed before migration completed")
 
 
 def stream_digest(path, sink=None):
