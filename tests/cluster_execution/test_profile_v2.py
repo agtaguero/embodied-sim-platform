@@ -297,6 +297,56 @@ def simpler_profile_document(rig, checkpoint):
     return doc
 
 
+def test_paired_capacity_charges_one_odd_request_once_and_preserves_pairs_under_a_site_cap(rig):
+    from scripts.dev.configure_cluster_pools import capacity_plan
+
+    doc = simpler_profile_document(rig, "octo-small")
+    doc["placement"] = {"nodeSelector": {"pool": "pair"}, "priorityClassName": "batch"}
+    doc["resources"].update(cpu_slots=5, memory_mib=24577, ephemeral_storage_mib=8193)
+    pair = ClusterProfile.from_dict(doc)
+    gpu = replace(pair.gpu_class, node_selector={**pair.gpu_class.node_selector, "pool": "single"})
+    single = replace(rig.profile, resources=cluster.Resources(1, 512, 4096, 1024), gpu_class=gpu)
+
+    def host(name, profile, devices):
+        return {
+            "metadata": {"name": name, "uid": name, "labels": {
+                **profile.gpu_class.node_selector, "nvidia.com/gpu.memory": "24576",
+                "nvidia.com/gpu.count": str(devices)}},
+            "status": {"capacity": {"nvidia.com/gpu": str(devices)}, "conditions": [
+                {"type": "Ready", "status": "True"}], "allocatable": {"nvidia.com/gpu": str(devices),
+                "cpu": "5", "memory": "24577Mi", "ephemeral-storage": "8193Mi"}},
+        }
+
+    assert capacity_plan([host("pair", pair, 2)], [pair], 0, 0)["active_capacity"]["gpu"] == 2
+    for first, second in [("a", "b"), ("b", "a")]:
+        nodes = [host(first, single, 1), host(second, pair, 2)]
+        for limit in (1, 2, 3):
+            result = capacity_plan(nodes, [single, pair], 0, 0, max_gpu_slots=limit)
+            assert result["active_capacity"] == {"cpu": 0, "gpu": limit}
+            assert bool(result["gpu_profiles"][pair.id]["blocked_by"]) == (limit < 2)
+            assert result["gpu_profiles"][single.id]["blocked_by"] is None
+        budget = nodes[1]["status"]["allocatable"]
+        budget.update(cpu="8", memory="32Gi", **{"ephemeral-storage": "12Gi"})
+        assert capacity_plan(nodes, [single, pair], 0, 0, max_gpu_slots=2)["active_capacity"]["gpu"] == 2
+
+
+def test_exact_mixed_node_capacity_does_not_round_a_third_slot_into_another_half_pair(rig):
+    from scripts.dev.configure_cluster_pools import capacity_plan
+
+    doc = simpler_profile_document(rig, "octo-small")
+    doc["placement"] = {"nodeSelector": {"pool": "mixed"}, "priorityClassName": "batch"}
+    pair = ClusterProfile.from_dict(doc)
+    single = replace(rig.profile, resources=cluster.Resources(1, 512, 4096, 1024), gpu_class=pair.gpu_class)
+    host = {"metadata": {"name": "mix", "uid": "mix", "labels": {
+        **pair.gpu_class.node_selector, "nvidia.com/gpu.memory": "24576", "nvidia.com/gpu.count": "3"}},
+        "status": {"capacity": {"nvidia.com/gpu": "3"}, "conditions": [{"type": "Ready", "status": "True"}],
+                   "allocatable": {"nvidia.com/gpu": "3", "cpu": "7", "memory": "25088Mi",
+                                   "ephemeral-storage": "9Gi"}}}
+    assert capacity_plan([host], [single, pair], 0, 0)["active_capacity"]["gpu"] == 3
+    host["status"]["allocatable"]["cpu"] = "6"
+    assert capacity_plan([host], [single, pair], 0, 0)["active_capacity"]["gpu"] == 2
+
+
 def test_exclusive_pair_needs_both_allocatable_gpus_on_the_same_node(rig):
     from scripts.dev.configure_cluster_pools import capacity_plan
 

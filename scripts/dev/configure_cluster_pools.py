@@ -185,6 +185,36 @@ def gpu_candidates(nodes, profiles, values, max_gpu_slots, keep_cpu):
     return results, eligible
 
 
+def node_gpu_reservation(profiles, devices, available):
+    """Bound a whole number of one- and two-device jobs, without rounding per device."""
+    singles, pairs = [0, 0, 0], [0, 0, 0]
+    for profile in profiles:
+        size = exclusive_gpu_slots(profile)
+        if size not in (1, 2):
+            raise ValueError("Expected one or two whole devices per GPU Pod")
+        cost = singles if size == 1 else pairs
+        request = profile.resources
+        for i, quantity in enumerate((request.cpu_slots, request.memory_mib, request.ephemeral_storage_mib)):
+            cost[i] = max(cost[i], quantity)
+
+    def peak(slots):
+        # For each resource the worst mix is all singles, or as many pairs
+        # as fit with at most one remaining single. Pods cannot be split.
+        count, tail = divmod(slots, 2)
+        return tuple(max(a * slots, b * count + a * tail) for a, b in zip(singles, pairs))
+
+    step = 1 if singles[0] else 2
+    low, high = 0, devices // step
+    while low < high:
+        middle = (low + high + 1) // 2
+        if all(cost <= budget for cost, budget in zip(peak(middle * step), available)):
+            low = middle
+        else:
+            high = middle - 1
+    slots = low * step
+    return slots, peak(slots)
+
+
 def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib=0, *,
                   values=None, max_cpu_jobs=None, max_gpu_slots=None):
     if min(reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib) < 0:
@@ -225,45 +255,38 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     # or crowd out cheaper, independently runnable profiles in the same pool.
     bounds = quota_bounds(values, profiles, gpu_ids=viable)
     gpu_limit = bounded(max_gpu_slots, bounds, "gpu", keep_cpu)
+    sized = []
+    for node, cpus, candidates, free, cost in eligible:
+        name = node["metadata"]["name"]
+        gpus = [p for key, p in candidates.items() if name in gpu_profile_status[key]["fitting_nodes"]]
+        step = min((exclusive_gpu_slots(p) for p in gpus), default=0)
+        sized.append((step, name, node, cpus, gpus, free, cost))
     if gpu_limit is not None:
-        eligible.sort(key=lambda entry: entry[0]["metadata"]["name"])
+        # Assign even-only nodes first. Leave a possible last odd slot to a
+        # node that can run a single, regardless of inventory order or labels.
+        sized.sort(key=lambda entry: (-entry[0], entry[1]))
     counts = {"cpu": 0, "gpu": 0}
     details = []
-    for node, cpu_profiles, candidates, free, cost in eligible:
+    for _, name, node, cpu_profiles, gpu_profiles, free, cost in sized:
         allocated = node["status"]["allocatable"]
         cpu, ram, disk = free
         cpu_cost, cpu_ram, cpu_disk = cost
-        gpu_profiles = [p for key, p in candidates.items()
-                        if node["metadata"]["name"] in gpu_profile_status[key]["fitting_nodes"]]
         gpu_slots = 0
         if gpu_profiles:
             devices = min(allocatable_gpus(node, p.gpu_class) for p in gpu_profiles)
             if gpu_limit is not None:
                 devices = min(devices, gpu_limit - counts["gpu"])
-            costs = [(p.resources, exclusive_gpu_slots(p)) for p in gpu_profiles]
-            gpu_cost = max((r.cpu_slots + units - 1) // units for r, units in costs)
-            gpu_ram = max((r.memory_mib + units - 1) // units for r, units in costs)
-            gpu_disk = max((r.ephemeral_storage_mib + units - 1) // units for r, units in costs)
-            gpu_slots = max(
-                0,
-                min(
-                    devices,
-                    int((cpu - cpu_cost) // gpu_cost),
-                    (ram - cpu_ram) // gpu_ram,
-                    (disk - cpu_disk) // gpu_disk,
-                ),
-            )
-            # Do not pool two unusable single devices on separate pair-only nodes.
-            gpu_slots -= gpu_slots % min(units for _, units in costs)
-            cpu -= gpu_slots * gpu_cost
-            ram -= gpu_slots * gpu_ram
-            disk -= gpu_slots * gpu_disk
+            available = cpu - cpu_cost, ram - cpu_ram, disk - cpu_disk
+            gpu_slots, (gpu_cpu, gpu_ram, gpu_disk) = node_gpu_reservation(gpu_profiles, devices, available)
+            cpu -= gpu_cpu
+            ram -= gpu_ram
+            disk -= gpu_disk
         cpu_slots = min(int(cpu // cpu_cost), ram // cpu_ram, disk // cpu_disk) if cpu_profiles else 0
         counts["gpu"] += gpu_slots
         counts["cpu"] += cpu_slots
         details.append(
             {
-                "node": node["metadata"]["name"],
+                "node": name,
                 "uid": node["metadata"]["uid"],
                 "allocatable": {
                     k: allocated.get(k, "0") for k in ("cpu", "memory", "ephemeral-storage", "nvidia.com/gpu")
