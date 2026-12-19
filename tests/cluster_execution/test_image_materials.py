@@ -1,0 +1,262 @@
+"""Build straight from the pinned material store, without a host checkout or Docker."""
+
+import base64
+from hashlib import sha256, sha512
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from scripts.dev import build_capability_image as build
+from scripts.dev.image_materials import MaterialCatalog
+
+BASE = "test.invalid/python@sha256:" + "b" * 64
+
+
+def catalog(tmp_path, *records):
+    root = tmp_path / "materials"
+    output = root / "manifests/offline/catalog.json"
+    output.parent.mkdir(parents=True)
+    doc = {"schema": "sim-local.materials-catalog.v1", "batch": "offline", "objects": {}, "items": {}}
+    for index, (data, fields) in enumerate(records):
+        digest = sha256(data).hexdigest()
+        path = root / "blobs/sha256" / digest[:2] / digest
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes(data)
+        doc["objects"][digest] = {"bytes": len(data), "path": str(path.relative_to(root))}
+        doc["items"][str(index)] = {"state": "cached", "blob_sha256": digest, "expected_sha256": digest, **fields}
+    output.write_text(json.dumps(doc))
+    return output, sha256(output.read_bytes()).hexdigest()
+
+
+def wheel(name, body, state="cached"):
+    return body, {"kind": "wheel", "filename": name + "-1.0-py3-none-any.whl", "state": state}
+
+
+def pin(name, raw):
+    return name + "==1.0 --hash=sha256:" + sha256(raw).hexdigest()
+
+
+def test_catalog_cli_reads_only_needed_releases_and_emits_no_host_paths(tmp_path, monkeypatch):
+    manifest, digest = catalog(tmp_path, wheel("selected", b"local"), wheel("unused", b"other"))
+    receipt = tmp_path / "receipt.json"
+
+    scratch = tmp_path / "scratch"
+
+    def archive(root, commit, paths, context):
+        assert context.parent.parent == scratch
+        locks = context / "config/requirements"
+        locks.mkdir(parents=True)
+        (locks / "platform-roles.json").write_text(json.dumps({
+            "runtime": ["selected"], "resource": ["extra"], "development": ["tools"],
+        }))
+        (locks / "local.lock.txt").write_text("\n".join(pin(k, b"local") for k in ("selected", "extra", "tools")))
+        recipe = Path("config/kubernetes/images/Dockerfile.platform")
+        (context / recipe.parent).mkdir(parents=True)
+        shutil.copyfile(root / recipe, context / recipe)
+
+    monkeypatch.setattr(build, "offline_builder", lambda *args: pytest.fail("unexpected Docker call"))
+    monkeypatch.setattr(build, "archive", archive)
+    args = ["builder", "cpu-data", "--python-image", BASE, "--receipt", str(receipt), "--check-materials",
+            "--material-catalog", str(manifest)]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit):
+        build.main()
+    assert not receipt.exists()
+    args.extend(["--catalog-sha256", digest, "--scratch-directory", str(scratch)])
+    with pytest.raises(SystemExit):
+        build.main()
+    assert not receipt.exists()
+    scratch.mkdir()
+    build.main()
+    assert not list(scratch.iterdir())
+    row = json.loads(receipt.read_bytes())
+    sha = sha256(b"local").hexdigest()
+    assert row["material_catalog"] == {"sha256": digest, "objects": [sha]}
+    assert row["local_wheels"] == {"runtime": {"selected-1.0-py3-none-any.whl": sha}}
+    assert not row["base_images_checked"] and row["offline_materials"]["run_network"] == "none"
+    assert str(tmp_path) not in receipt.read_text()
+
+
+def test_only_approved_wheels_are_eligible_and_present_corruption_is_fatal(tmp_path):
+    manifest, digest = catalog(tmp_path, wheel("sample", b"release"), wheel("maybe", b"other", "candidate"))
+    store = MaterialCatalog(manifest, digest, tmp_path)
+    with pytest.raises(ValueError, match="Missing hash-verified wheel"):
+        build.stage_wheels(None, [pin("maybe", b"other")], tmp_path, store=store)
+    assert not store.receipt()["objects"]
+    local, target = tmp_path / "external", tmp_path / "target"
+    local.mkdir()
+    target.mkdir()
+    name = "sample-1.0-py3-none-any.whl"
+    extra = "extra-1.0-py3-none-any.whl"
+    (local / extra).write_bytes(b"operator")
+    pins = [pin("sample", b"release"), pin("extra", b"operator")]
+    assert set(build.stage_wheels(local, pins, target, store=store)) == {name, extra}
+    blob = store.blob(sha256(b"release").hexdigest())
+    assert blob.stat().st_ino != (target / name).stat().st_ino
+    blob.write_bytes(b"corrupt")
+    (local / name).write_bytes(b"release")
+    with pytest.raises(ValueError, match="Catalog wheel"):
+        build.stage_wheels(local, pins, target, store=store)
+    assert (target / name).read_bytes() == b"release"
+
+
+@pytest.mark.parametrize("change", ["seal", "batch", "schema", "unsafe", "conflict", "blob", "link", "size"])
+def test_catalog_rejects_changed_or_noncanonical_references(tmp_path, change):
+    manifest, digest = catalog(tmp_path, wheel("sample", b"one"), wheel("alt", b"two"))
+    doc = json.loads(manifest.read_bytes())
+    first = doc["items"]["0"]
+    obj = doc["objects"][first["blob_sha256"]]
+    if change == "seal":
+        digest = "0" * 64
+    elif change in {"batch", "schema"}:
+        doc[change] = "incorrect"
+    elif change == "unsafe":
+        first["filename"] = "../sample.whl"
+    elif change == "conflict":
+        first["filename"] = doc["items"]["1"]["filename"]
+    elif change == "blob":
+        obj["path"] = "manifests/offline/catalog.json"
+    elif change == "link":
+        path = tmp_path / "materials" / obj["path"]
+        original = path.rename(tmp_path / "unrelated")
+        path.symlink_to(original)
+    else:
+        obj["bytes"] += 1
+    manifest.write_text(json.dumps(doc))
+    if change != "seal":
+        digest = sha256(manifest.read_bytes()).hexdigest()
+    with pytest.raises(ValueError):
+        store = MaterialCatalog(manifest, digest, tmp_path)
+        build.stage_wheels(None, [pin("sample", b"one")], tmp_path, store=store)
+
+
+def test_npm_and_debian_are_selected_by_lock_and_rehashed(tmp_path):
+    npm = sha512(b"npm")
+    deb = sha256(b"debian").hexdigest()
+    sealed = catalog(tmp_path, (b"npm", {"kind": "npm", "expected_sha512": npm.hexdigest()}),
+                     (b"debian", {"kind": "deb"}))
+    store = MaterialCatalog(*sealed, tmp_path)
+    raw = {"packages": {"node_modules/test": {
+        "resolved": "https://registry.npmjs.org/test/-/test.tgz",
+        "integrity": "sha512-" + base64.b64encode(npm.digest()).decode(),
+    }}}
+    for example in ("ok", "broken"):
+        ctx = tmp_path / example
+        lock = ctx / "apps/web/package-lock.json"
+        lock.parent.mkdir(parents=True)
+        lock.write_text(json.dumps(raw))
+        (ctx / "system.json").write_text(json.dumps({
+            "packages": [{"url": "https://deb.debian.org/name.deb", "sha256": deb, "size": 6}],
+        }))
+        if example == "ok":
+            assert build.web_packages(ctx, None, offline=True, store=store) == [npm.hexdigest()]
+            assert build.debian_packages(ctx, None, offline=True, store=store) == [deb]
+            assert (ctx / "debs" / (deb + ".deb")).read_bytes() == b"debian"
+        else:
+            store.blob(deb).write_bytes(b"baddeb")
+            store.blob(sha256(b"npm").hexdigest()).write_bytes(b"bad")
+            for stage in (build.web_packages, build.debian_packages):
+                with pytest.raises(ValueError, match="digest"):
+                    stage(ctx, None, offline=True, store=store)
+
+
+def sparse_pack(tmp_path):
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    build.git(upstream, "init", "--quiet", "--template=")
+    (upstream / "entry.py").write_bytes(b"# upstream\n")
+    (upstream / "dataset.h5").write_bytes(b"large")
+    build.git(upstream, "add", "--all")
+    build.git(upstream, "-c", "user.email=test@example.invalid", "-c", "user.name=test",
+              "-c", "commit.gpgSign=false", "commit", "-qm", "upstream")
+    commit = build.git(upstream, "rev-parse", "HEAD")
+    tree = build.git(upstream, "rev-parse", "HEAD^{tree}")
+    code = build.git(upstream, "rev-parse", "HEAD:entry.py")
+    pack = subprocess.check_output(["git", "-C", str(upstream), "pack-objects", "--stdout"],
+                                   input=f"{commit}\n{tree}\n{code}\n".encode(), env=build.local_git_env())
+    info = {"kind": "git-pack", "name": "native-src", "format": "git-pack-v2-sparse",
+            "root_tree": tree, "version": commit}
+    return pack, info
+
+
+@pytest.mark.parametrize("change", [None, "tree", "commit", "corruption"])
+def test_native_stages_only_selected_files_from_a_verified_pack(tmp_path, change):
+    pack, info = sparse_pack(tmp_path)
+    if change == "tree":
+        info["root_tree"] = "f" * 40
+    store = MaterialCatalog(*catalog(tmp_path, (pack, info), wheel("sample", b"release")), tmp_path)
+    if change == "corruption":
+        store.blob(sha256(pack).hexdigest()).write_bytes(b"z" * len(pack))
+    ctx = tmp_path / "build"
+    directory = ctx / "config/runtime-specs/example"
+    directory.mkdir(parents=True)
+    revision = "f" * 40 if change == "commit" else info["version"]
+    (directory / "source.json").write_text(json.dumps({
+        "revision": revision, "repository": "https://example.invalid/native.git",
+    }))
+    lock = directory / "lock.txt"
+    lock.write_text(pin("sample", b"release"))
+    recipe = directory / "image-build.json"
+    recipe.write_text(json.dumps({
+        "schema": "sim-platform-runtime-build.v1", "base_image": BASE,
+        "runtimes": [{"name": "sample", "version": "3.10", "python": "/python", "imports": ["sample"],
+                      "lock": lock.name, "lock_sha256": sha256(lock.read_bytes()).hexdigest()}],
+        "sources": [{"family": "example", "name": "native-src", "checkout": "native-src", "paths": ["entry.py"]}],
+    }))
+    if change:
+        with pytest.raises(ValueError, match="pack|tree"):
+            build.native_materials(recipe, ctx, offline=True, store=store)
+        assert not (ctx / "native-materials/sources").exists()
+        return
+    _, result = build.native_materials(recipe, ctx, offline=True, store=store)
+    assert result["sources"][0]["commit"] == revision
+    checkout = ctx / "native-materials/sources/native-src"
+    assert (checkout / "entry.py").read_bytes() == b"# upstream\n"
+    assert not (checkout / "dataset.h5").exists()
+    assert build.git(checkout, "rev-parse", "HEAD") == revision
+    assert not build.git(checkout, "status", "--porcelain", "--untracked-files=no")
+    assert not build.git(checkout, "remote")
+    assert store.repository("native-src", revision) == store.repository("native-src", revision)
+
+
+def test_explicit_checkout_fills_only_missing_packs_and_must_be_the_root(tmp_path):
+    _, info = sparse_pack(tmp_path)
+    checkout = tmp_path / "upstream"
+    store = MaterialCatalog(*catalog(tmp_path), tmp_path)
+    selected = build.source_repository("upstream", info["version"], tmp_path, store)
+    assert selected == checkout
+    assert store.receipt()["sources"] == [
+        {"checkout": "upstream", "commit": info["version"], "origin": "directory"}
+    ]
+    (checkout / "nested").mkdir()
+    with pytest.raises(ValueError, match="repository root"):
+        build.source_repository("nested", info["version"], checkout, store)
+    (tmp_path / "alias").symlink_to(checkout)
+    with pytest.raises(ValueError, match="indirect"):
+        build.source_repository("alias", info["version"], tmp_path, store)
+
+
+def test_catalog_source_cannot_be_redirected_or_masked_by_the_host(tmp_path, monkeypatch):
+    pack, info = sparse_pack(tmp_path)
+    catalog_args = catalog(tmp_path, (pack, info))
+    store = MaterialCatalog(*catalog_args, tmp_path)
+    sha = info["version"]
+    checkout = tmp_path / "upstream"
+    checkout.rename(tmp_path / "native-src")
+    mock_index = tmp_path / "unrelated"
+    mock_index.write_bytes(b"unrelated")
+    for variable in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_GLOBAL"):
+        monkeypatch.setenv(variable, str(mock_index))
+    repo = build.source_repository("native-src", sha, tmp_path, store)
+    work = tmp_path / "checkout"
+    build.sparse_source(repo, sha, ["entry.py"], work)
+    assert mock_index.read_bytes() == b"unrelated"
+    assert build.git(work, "rev-parse", "HEAD") == sha
+    assert store.receipt()["sources"] == [{"checkout": "native-src", "commit": sha, "origin": "git-pack"}]
+    store.blob(sha256(pack).hexdigest()).write_bytes(b"z" * len(pack))
+    with pytest.raises(ValueError, match="Git pack differs"):
+        build.source_repository("native-src", sha, tmp_path, MaterialCatalog(*catalog_args, tmp_path))

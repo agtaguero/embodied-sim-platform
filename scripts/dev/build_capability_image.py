@@ -29,7 +29,12 @@ STANDARD_ROLES = {
 
 def local_git_env():
     # Build inputs must be local. Partial clones must not fetch unselected benchmark data.
-    return {**os.environ, "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1", "GIT_LFS_SKIP_SMUDGE": "1"}
+    return {
+        **{key: os.environ[key] for key in ("PATH", "GIT_TRACE2_EVENT") if key in os.environ},
+        "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1", "GIT_LFS_SKIP_SMUDGE": "1",
+        "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0",
+    }
 
 
 def git(root, *args):
@@ -140,8 +145,8 @@ def sparse_source(checkout, commit, paths, target):
         raise ValueError("A registered native source selection is empty")
     objects.add(git(checkout, "rev-parse", commit + "^{tree}"))
     target.mkdir(parents=True)
-    subprocess.run(["git", "init", "--quiet", "--template=", str(target)], check=True)
-    with tempfile.TemporaryFile() as pack:
+    subprocess.run(["git", "init", "--quiet", "--template=", str(target)], env=env, check=True)
+    with tempfile.TemporaryFile(dir=target.parent) as pack:
         subprocess.run(
             ["git", "-C", str(checkout), "pack-objects", "--stdout"],
             input=("\n".join(sorted(objects)) + "\n").encode(),
@@ -288,29 +293,46 @@ def stage_local_wheel(source, target, hashes):
     return checksum
 
 
-def stage_wheels(wheelhouse, requirements, destination, *, require_all=True, linux_python=None):
-    """Copy only pinned Linux runtime distributions from an operator's wheelhouse."""
-    if not wheelhouse.is_dir():
+def wheel_files(wheelhouse, store):
+    if wheelhouse is not None and not wheelhouse.is_dir():
         raise ValueError("Missing operator wheelhouse directory")
+    local = {} if wheelhouse is None else {
+        p.name: p for p in wheelhouse.glob("*.whl") if not p.is_symlink() and p.is_file()
+    }
+    return local, store.wheels if store is not None else {}
+
+
+def stage_wheels(wheelhouse, requirements, destination, *, require_all=True, linux_python=None, store=None):
+    """Select from sealed releases and any additional operator-provided wheelhouse."""
+    local, sealed = wheel_files(wheelhouse, store)
     wheels = {}
     selected = {}
-    for path in sorted(wheelhouse.glob("*.whl")):
-        if linux_python and not linux_wheel_candidate(path.name, linux_python):
+    for filename in sorted(local.keys() | sealed.keys()):
+        if linux_python and not linux_wheel_candidate(filename, linux_python):
             continue
-        fields = path.name.split("-")
-        if len(fields) >= 5 and path.is_file() and not path.is_symlink():
+        fields = filename.split("-")
+        if len(fields) >= 5:
             name = re.sub(r"[-_.]+", "-", fields[0]).lower()
-            wheels.setdefault((name, fields[1]), []).append(path)
+            wheels.setdefault((name, fields[1]), []).append(filename)
     for line in requirements:
         spec, *hashes = line.split()
         name, version = spec.split("==", 1)
         key = (re.sub(r"[-_.]+", "-", name.partition("[")[0]).lower(), version)
         accepted = {item.removeprefix("--hash=sha256:") for item in hashes}
         found = False
-        for path in wheels.get(key, []):
-            digest = stage_local_wheel(path, destination / path.name, accepted)
+        for filename in wheels.get(key, []):
+            checksum = sealed.get(filename)
+            if checksum in accepted:
+                path = store.blob(checksum)
+                digest = stage_local_wheel(path, destination / filename, {checksum})
+                if digest is None:
+                    raise ValueError("Catalog wheel differs from its pinned bytes: " + filename)
+            elif filename in local:
+                digest = stage_local_wheel(local[filename], destination / filename, accepted)
+            else:
+                continue
             if digest is not None:
-                selected[path.name] = digest
+                selected[filename] = digest
                 found = True
         if require_all and not found:
             suffix = f" (Linux amd64, CPython {linux_python})" if linux_python else ""
@@ -383,9 +405,9 @@ def group_lock(lines):
     return ("\n".join(lines) + "\n").encode()
 
 
-def platform_wheels(context, capability, wheelhouse, *, offline=False):
+def platform_wheels(context, capability, wheelhouse, *, offline=False, store=None):
     """Stage each role's locked wheels and the exact inputs to the standard image stages."""
-    if offline and wheelhouse is None:
+    if offline and wheelhouse is None and store is None:
         raise ValueError("Offline Python builds require --wheelhouse")
     groups = platform_requirements(context / "config/requirements", capability)
     staged = {}
@@ -394,24 +416,28 @@ def platform_wheels(context, capability, wheelhouse, *, offline=False):
         directory.mkdir(parents=True)
         (directory.parent / (group + ".lock.txt")).write_bytes(group_lock(lines))
         version = "3.11" if group == "export" else "3.10"
-        staged[group] = {} if wheelhouse is None else stage_wheels(
-            wheelhouse, lines, directory, require_all=offline, linux_python=version if offline else None
+        staged[group] = {} if wheelhouse is None and store is None else stage_wheels(
+            wheelhouse, lines, directory, require_all=offline, linux_python=version if offline else None, store=store
         )
     return staged
 
 
-def stage_cached_package(source, destination, checksum, digest, size=None):
+def stage_cached_package(source, destination, checksum, digest, size=None, *, object_sha256=None):
     """Copy an ordinary local release once, verifying the bytes actually staged."""
     if not source.is_file():
         return False
     if source.absolute() != source.resolve() or (size is not None and source.stat().st_size != size):
         raise ValueError("Invalid local release file: " + source.name)
     destination.parent.mkdir(parents=True, exist_ok=True)
+    content = sha256() if object_sha256 else None
     with source.open("rb") as reader, destination.open("xb") as writer:
         for block in iter(lambda: reader.read(1024 * 1024), b""):
             digest.update(block)
+            if content:
+                content.update(block)
             writer.write(block)
-    if digest.hexdigest() != checksum or (size is not None and destination.stat().st_size != size):
+    if (digest.hexdigest() != checksum or (size is not None and destination.stat().st_size != size)
+            or (content and content.hexdigest() != object_sha256)):
         raise ValueError("Local release differs from its locked digest: " + source.name)
     return True
 
@@ -428,14 +454,14 @@ def npm_linux_amd64(row):
     return True
 
 
-def web_packages(context, cache, *, offline=False):
+def web_packages(context, cache, *, offline=False, store=None):
     destination = context / "config/kubernetes/images/locked-npm"
     destination.mkdir(parents=True)
-    if cache is None:
+    if cache is None and store is None:
         if offline:
             raise ValueError("Offline Web builds require --npm-cache")
         return []
-    if not cache.is_dir():
+    if cache is not None and not cache.is_dir():
         raise ValueError("Missing operator npm cache directory")
     lock = json.loads((context / "apps/web/package-lock.json").read_bytes())
     kept = set()
@@ -452,23 +478,26 @@ def web_packages(context, cache, *, offline=False):
             raise ValueError("A staged npm release needs a public registry URL and pinned SHA-512")
         checksum = base64.b64decode(value[1], validate=True).hex()
         relative = Path("sha512", checksum[:2], checksum[2:4], checksum[4:])
-        if checksum not in kept and stage_cached_package(cache / "_cacache/content-v2" / relative,
-                                                         destination / relative, checksum, sha512()):
+        if checksum in kept:
+            continue
+        obj = store.npm.get(checksum) if store else None
+        source = store.blob(obj) if obj else (cache / "_cacache/content-v2" / relative if cache else None)
+        if source and stage_cached_package(source, destination / relative, checksum, sha512(), object_sha256=obj):
             kept.add(checksum)
         if offline and checksum not in kept:
             raise ValueError("Missing hash-verified npm tarball for " + key)
     return sorted(kept)
 
 
-def debian_packages(materials, cache, *, offline=False):
+def debian_packages(materials, cache, *, offline=False, store=None):
     destination = materials / "debs"
     destination.mkdir()
     system = json.loads((materials / "system.json").read_bytes())
-    if cache is None:
+    if cache is None and store is None:
         if offline and system.get("packages"):
             raise ValueError("Offline system dependencies require --deb-cache")
         return []
-    if not cache.is_dir():
+    if cache is not None and not cache.is_dir():
         raise ValueError("Missing operator Debian archive directory")
     kept = []
     for row in system.get("packages", []):
@@ -476,9 +505,12 @@ def debian_packages(materials, cache, *, offline=False):
         name = unquote(PurePosixPath(urlparse(row["url"]).path).name)
         if not re.fullmatch(r"[A-Za-z0-9.+_~%-]+\.deb", name):
             raise ValueError("Invalid Debian archive basename")
-        for filename in (checksum + ".deb", name):
-            if stage_cached_package(cache / filename, destination / (checksum + ".deb"),
-                                    checksum, sha256(), row["size"]):
+        if store and checksum in store.debs:
+            sources = [store.blob(checksum)]
+        else:
+            sources = [cache / (checksum + ".deb"), cache / name] if cache else []
+        for source in sources:
+            if stage_cached_package(source, destination / (checksum + ".deb"), checksum, sha256(), row["size"]):
                 kept.append(checksum)
                 break
         else:
@@ -521,14 +553,31 @@ def mimicgen_contract(context, runtime, locked):
     }
 
 
-def stage_mimicgen_sources(contract, directory, materials):
+def source_repository(name, revision, directory, store):
+    if store and (name, revision) in store.packs:
+        return store.repository(name, revision)
     if directory is None:
+        raise ValueError(f"Missing catalog source pack for {name}@{revision}")
+    checkout = directory.resolve(strict=True) / name
+    if checkout != checkout.resolve() or not checkout.is_dir():
+        raise ValueError("Missing or indirect native repository: " + name)
+    bare = git(checkout, "rev-parse", "--is-bare-repository") == "true"
+    root = git(checkout, "rev-parse", "--absolute-git-dir" if bare else "--show-toplevel")
+    if Path(root).resolve() != checkout:
+        raise ValueError("Expected the exact native repository root: " + name)
+    if store:
+        store.external.add((name, revision))
+    return checkout
+
+
+def stage_mimicgen_sources(contract, directory, materials, *, store=None):
+    if directory is None and store is None:
         raise ValueError("MimicGen needs the registered native source directory")
     rows = []
     for module, source in sorted(contract["sources"].items()):
         name = source_path(source["directory"])
-        checkout = directory / name
         revision = source["revision"]
+        checkout = source_repository(name, revision, directory, store)
         if git(checkout, "rev-parse", "--verify", revision + "^{commit}") != revision:
             raise ValueError("MimicGen source commit differs")
         names = git(checkout, "ls-tree", "-r", "--name-only", revision).splitlines()
@@ -604,22 +653,24 @@ def verify_vendor_metadata(path, entry):
         raise ValueError("Vendor wheel metadata differs from its registered name, version or ABI")
 
 
-def stage_vendor_wheels(descriptor, runtime, lines, wheelhouse, destination):
+def stage_vendor_wheels(descriptor, runtime, lines, wheelhouse, destination, *, store=None):
     entry = runtime["vendor_wheels"]
     content = recipe_lock(descriptor, entry["lock"])
     if set(entry) != {"lock", "lock_sha256"} or sha256(content).hexdigest() != entry["lock_sha256"]:
         raise ValueError("Vendor wheel inventory differs from its declared digest")
     registered = vendor_inventory(content, lines, runtime["version"])
-    if wheelhouse is None:
+    if wheelhouse is None and store is None:
         raise ValueError("Vendor binaries require the original pinned files in --wheelhouse")
     # Install names exist only in a private staging area. No new archive is built.
+    local, sealed = wheel_files(wheelhouse, store)
     with tempfile.TemporaryDirectory(dir=destination) as directory:
         for pin in registered.values():
-            path = wheelhouse / pin["filename"]
+            name, digest = pin["filename"], pin["sha256"]
+            path = store.blob(digest) if sealed.get(name) == digest else local.get(name)
             staged = Path(directory) / pin["install_as"]
-            if (not path.is_file() or path.stat().st_size != pin["size_bytes"]
-                    or not stage_local_wheel(path, staged, {pin["sha256"]})):
-                raise ValueError("Missing or altered pinned vendor wheel: " + path.name)
+            if (not path or path.stat().st_size != pin["size_bytes"]
+                    or not stage_local_wheel(path, staged, {digest})):
+                raise ValueError("Missing or altered pinned vendor wheel: " + name)
             verify_vendor_metadata(staged, pin)
         for pin in registered.values():
             name = pin["install_as"]
@@ -672,7 +723,7 @@ def native_source_record(source, read):
     }, files
 
 
-def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None, offline=False):
+def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None, offline=False, store=None):
     spec = json.loads(descriptor.read_text())
     if (
         not {"schema", "base_image", "runtimes", "sources"}
@@ -722,14 +773,14 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         # Only ordinary exact pins and their approved hashes enter the dependency layer.
         # Source packages and CUDA runtimes can also be built upstream into a pinned base.
         lines = locked_wheel_requirements(content)
-        if offline and wheelhouse is None:
+        if offline and wheelhouse is None and store is None:
             raise ValueError("Offline native builds require --wheelhouse")
         vendor = {}
         if "vendor_wheels" in runtime:
-            vendor = stage_vendor_wheels(descriptor, runtime, lines, wheelhouse, materials / "wheels")
-        staged = {} if wheelhouse is None else stage_wheels(
+            vendor = stage_vendor_wheels(descriptor, runtime, lines, wheelhouse, materials / "wheels", store=store)
+        staged = {} if wheelhouse is None and store is None else stage_wheels(
             wheelhouse, [line for line in lines if line.partition("==")[0] not in vendor],
-            materials / "wheels", linux_python=runtime["version"] if offline else None
+            materials / "wheels", linux_python=runtime["version"] if offline else None, store=store
         )
         staged.update({row["install_as"]: row["sha256"] for row in vendor.values()})
         if "pytorch_channel" in runtime and not re.fullmatch(r"cu[0-9]{3}|cpu", runtime["pytorch_channel"]):
@@ -761,14 +812,15 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             if len(spec["runtimes"]) != 1 or spec["sources"]:
                 raise ValueError("MimicGen compatibility applies only to its isolated four-source image")
             contract = mimicgen_contract(context, runtime, lines)
-            inventory["sources"].extend(stage_mimicgen_sources(contract, source_directory, materials))
+            inventory["sources"].extend(stage_mimicgen_sources(contract, source_directory, materials, store=store))
             entry["compatibility"] = contract
         inventory["runtimes"].append(entry)
     for source in spec["sources"]:
         record, expected_files = native_source_record(source, lambda name: (context / name).read_bytes())
         commit, paths = record["commit"], record["paths"]
-        checkout = ((source_directory / source_path(source["checkout"])) if source_directory
-                    else (descriptor.parent / source["checkout"])).resolve()
+        name = source_path(source["checkout"])
+        directory = source_directory if store else source_directory or descriptor.parent
+        checkout = source_repository(name, commit, directory, store)
         if git(checkout, "rev-parse", "--verify", commit + "^{commit}") != commit:
             raise ValueError("Native source commit is absent")
         destination = record["destination"]
@@ -882,6 +934,10 @@ def main():
     parser.add_argument("--node-image")
     parser.add_argument("--web-image")
     parser.add_argument("--native-build", type=Path, help="Recipe path in the selected Git commit")
+    parser.add_argument("--material-catalog", type=Path, help="Read sealed releases and source packs offline")
+    parser.add_argument("--catalog-sha256", help="Independent digest of the offline catalog")
+    parser.add_argument("--scratch-directory", type=Path,
+                        help="Existing absolute directory for checked-out sources and staged packages")
     parser.add_argument("--source-directory", type=Path, help="Directory containing the recipe's registered native source checkouts")
     parser.add_argument("--wheelhouse", type=Path, help="Local locked wheels (complete for native runtimes, partial for standard Python roles)")
     parser.add_argument("--npm-cache", type=Path, help="Optional npm cache for packages in the committed Web lock")
@@ -900,7 +956,11 @@ def main():
         if args.cache_check or args.cold:
             parser.error("--check-materials does not run a build or a cache check")
         args.offline = True
-    if args.offline and args.capability != "web" and args.wheelhouse is None:
+    if (args.material_catalog is None) != (args.catalog_sha256 is None):
+        parser.error("--material-catalog and --catalog-sha256 must be supplied together")
+    if args.material_catalog:
+        args.offline = True
+    if args.offline and args.capability != "web" and args.wheelhouse is None and not args.material_catalog:
         parser.error("Offline Python builds require --wheelhouse")
     if args.capability != "native" and (args.native_build or args.source_directory):
         parser.error("--native-build and --source-directory require a native target")
@@ -917,11 +977,22 @@ def main():
     if args.cache_check is not None and not NAME.fullmatch(args.cache_check):
         parser.error("Use a lowercase alphanumeric cache name with optional hyphens")
     commit = git(ROOT, "rev-parse", "--verify", "--end-of-options", args.commit + "^{commit}")
+    scratch = args.scratch_directory
+    if scratch is not None and (not scratch.is_dir() or scratch != scratch.resolve()):
+        parser.error("Select an existing absolute scratch directory without symlinks")
     if args.receipt.exists():
         parser.error("Choose a new local receipt path")
     args.receipt.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="sim-image-") as directory:
+    with tempfile.TemporaryDirectory(prefix="sim-image-", dir=scratch) as directory:
         tmp = Path(directory)
+        store = None
+        if args.material_catalog:
+            # The build host alone needs the catalog reader. Do not inject it into the interpreter layer.
+            if __package__:
+                from .image_materials import MaterialCatalog
+            else:
+                from image_materials import MaterialCatalog
+            store = MaterialCatalog(args.material_catalog, args.catalog_sha256, tmp)
         context = tmp / "context"
         web = args.capability == "web"
         archive(
@@ -937,7 +1008,7 @@ def main():
             filename = "Dockerfile.web"
             arguments = {"NODE_IMAGE": pinned(args.node_image), "WEB_IMAGE": pinned(args.web_image)}
             build_sources["NPM_MIRROR"] = args.npm_mirror
-            release_hashes["npm_sha512"] = web_packages(context, args.npm_cache, offline=args.offline)
+            release_hashes["npm_sha512"] = web_packages(context, args.npm_cache, offline=args.offline, store=store)
             target = []
         elif args.capability == "native":
             if not args.native_build:
@@ -945,10 +1016,10 @@ def main():
             filename = "Dockerfile.native"
             descriptor, role, native_target = native_recipe(args, context)
             base, materials = native_materials(descriptor, context, source_directory=args.source_directory,
-                                               wheelhouse=args.wheelhouse, offline=args.offline)
-            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline)
+                                               wheelhouse=args.wheelhouse, offline=args.offline, store=store)
+            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline, store=store)
             build_sources["DEBIAN_MIRROR"] = args.debian_mirror
-            release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache, offline=args.offline)
+            release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache, offline=args.offline, store=store)
             arguments = {"PYTHON_IMAGE": base}
             if "runtime_python_image" in materials:
                 arguments["NATIVE_PYTHON_IMAGE"] = materials["runtime_python_image"]
@@ -965,8 +1036,8 @@ def main():
                 directory.mkdir()
                 system_lock(descriptor, system, directory)
                 build_sources["DEBIAN_MIRROR"] = args.debian_mirror
-                release_hashes["debian_sha256"] = debian_packages(directory, args.deb_cache, offline=args.offline)
-            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline)
+                release_hashes["debian_sha256"] = debian_packages(directory, args.deb_cache, offline=args.offline, store=store)
+            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline, store=store)
             target = ["--target", args.capability]
         definition = context / "config/kubernetes/images" / filename
         inputs = {
@@ -976,6 +1047,8 @@ def main():
             "native": materials,
             "dockerfile_sha256": sha256(definition.read_bytes()).hexdigest(),
         }
+        if store:
+            inputs["material_catalog"] = store.receipt()
         if args.capability == "native":
             inputs["native_recipe"] = {"path": descriptor.relative_to(context).as_posix(),
                                        "sha256": sha256(descriptor.read_bytes()).hexdigest()}

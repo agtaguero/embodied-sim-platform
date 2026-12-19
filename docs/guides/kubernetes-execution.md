@@ -426,16 +426,40 @@ Web 构建可传 `--npm-cache "$SIM_NPM_CACHE"`。构建器只带入与该提交
 登记的 PyTorch 变体使用其专用渠道。安装阶段只从通过校验的 wheel 目录读取。
 回执的 `local_releases` 列出实际带入的摘要，`build_mirrors` 记录构建使用的源。
 
-本机从构件库构建时，在同一条构建命令中追加 `--check-materials` 并选择全新的 `--receipt` 路径。该命令仅暂存并核对 linux/amd64 目标需要的本地包和源码，不调用 Docker。Python 角色需提供 `--wheelhouse`，Web 需提供 `--npm-cache`，有系统包锁时需提供 `--deb-cache`。按解释器和平台标签初筛 wheel，同一个哈希集合中的 CPython 3.10 专用包不能满足 3.11。原生锁的暂存包单列在每个运行时的 `staged_wheels`。检查清单不授予发布资格，不能证明基础镜像已经导入或 wheel 与镜像内的 Python ABI 兼容。
+### 从已封存的构件离线构建
+
+构建机可用 `--material-catalog` 选择不可变批次，并用 `--catalog-sha256` 传入
+独立验收回执中的摘要。目录为 `manifests/<批次>/catalog.json`，格式是
+`sim-local.materials-catalog.v1`。对应的对象位于同一库的 `blobs/sha256/<前两位>/<摘要>`。
+只选 `cached` 状态。项目的依赖锁、Git 提交和配方仍以本次 `--commit` 为准。
+
+```bash
+python3 scripts/dev/build_capability_image.py cpu-data --commit HEAD \
+  --material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256" \
+  --python-image "$SIM_PYTHON_IMAGE" --check-materials --receipt "$SIM_NEW_RECEIPT"
+```
+
+临时空间紧张时可追加 `--scratch-directory`，指向已做容量预留的绝对目录，路径不能含符号链接。
+构建端在该目录创建私有子目录并在完成后清除。Docker 的镜像及层缓存需要单独预算。
+提供构件库时自动启用离线模式。先按锁定位库内包，缺件可由显式指定的包目录补充。
+被选中的库内对象损坏时直接停止。暂存 wheel 或系统包时同步核对 SHA-256，npm 还核对
+package-lock 中的 SHA-512。只向镜像构建目录写入所需的文件，不复制整库。
+原生配方默认使用该批次的稀疏 Git 包，在私有临时目录中核对包、提交和根树，
+再仅展开配方选择的源码。只有目录未收录的提交才从显式指定的 `--source-directory` 补充。
+回执的 `material_catalog` 记录索引、实际使用的对象摘要及源码取得方式，不含宿主路径。
+
+检查材料时，在构建命令中追加 `--check-materials` 并选择全新的 `--receipt` 路径。该命令仅暂存并核对 linux/amd64 目标需要的本地包和源码，不调用 Docker。不用构件库时，Python 角色需提供 `--wheelhouse`，Web 需提供 `--npm-cache`，有系统包锁时需提供 `--deb-cache`。按解释器和平台标签初筛 wheel，同一个哈希集合中的 CPython 3.10 专用包不能满足 3.11。原生锁的暂存包单列在每个运行时的 `staged_wheels`。检查清单不授予发布资格，不能证明基础镜像已经导入或 wheel 与镜像内的 Python ABI 兼容。
 
 正式离线构建时将该选项换成 `--offline`，另存构建回执。先将按摘要固定的基础镜像导入隔离的 Docker 主机，选用共享本地镜像库的 [Docker 驱动](https://docs.docker.com/build/builders/drivers/docker/)。构建器检查本地基础镜像、禁用 RUN 网络与包管理器的下载回退，并在目标解释器中复查 wheel 兼容性。Web 使用 [npm 离线模式](https://docs.npmjs.com/cli/v11/using-npm/config#offline)。[构建的网络参数](https://docs.docker.com/reference/cli/docker/buildx/build/#network)只限制 RUN 指令。验证完全断网时还需在宿主或网络层隔离构建器，防止解析 FROM 时访问上游。
 
 冷热构建使用同一个提交和基础镜像。第一次选择未使用的 `--cache-check <名称> --cold`，第二次保留同名 `--cache-check`，两个 `--receipt` 分别指向新文件。构建器为此组创建独立本地镜像标签和缓存挂载命名空间。回执给出构建时间和产物摘要，BuildKit 的 plain 输出给出命中的层。节点首次按摘要拉取另行计时。[Dockerfile 构建参数](https://docs.docker.com/reference/dockerfile/#buildkit-built-in-build-args)
 
+### 原生镜像构建
+
 原生镜像使用 `native --native-build <材料清单> --receipt <新文件>`。从仓库根目录给出
 `config/runtime-specs/<系列>/<文件>.json`。构建器从 `--commit` 提取角色目录、Dockerfile、
 材料清单和平台锁，系统包及运行时锁也须在该提交的 `config/runtime-specs/` 内。
-可以引用相邻系列的锁。外部源码由 `--source-directory` 单独提供。构建回执记录原生清单的
+可以引用相邻系列的锁。外部源码由构件库或 `--source-directory` 提供。构建回执记录原生清单的
 路径和摘要，候选登记按同一源码提交复核角色、目标、基础镜像和锁。
 
 清单的 `schema` 为
@@ -475,12 +499,12 @@ LIBERO 策略评测用 `python -m local_platform.libero_execution.source_package
 工作台的单任务小样仍按所选协议的初态顺序、预热、seed 和时域运行，子集结果单列。
 
 GR00T N1.7 使用 [policy-groot 配方](../../config/runtime-specs/policy-groot17/image-build.json)
-和 \`groot-policy\` 目标。构建时指定 \`native --native-build config/runtime-specs/policy-groot17/image-build.json\`。
-\`--source-directory\` 下提供已登记提交的 \`groot17-source\`，\`--wheelhouse\` 提供
+和 `groot-policy` 目标。构建时指定 `native --native-build config/runtime-specs/policy-groot17/image-build.json`。
+`--source-directory` 下提供已登记提交的 `groot17-source`，`--wheelhouse` 提供
 [厂商原包](../../config/runtime-specs/policy-groot17/pinned-wheels.json)及其余锁定 wheel。
 构建器在复制时检查厂商原件的长度与摘要，再比对包内分发名、版本和 ABI。
 发布前按构建提交核对源码清单。镜像内还会对照官方源码的 `uv.lock` 检查三份厂商锁。
-FlashAttention 发布文件名带 CUDA 和 Torch 变体，包内版本为 \`2.8.3\`。暂存时按内部版本
+FlashAttention 发布文件名带 CUDA 和 Torch 变体，包内版本为 `2.8.3`。暂存时按内部版本
 命名同一份字节，回执保留两个名字和原摘要。选用 [PyPI 的 filelock 4.2.4 原件](https://pypi.org/project/filelock/4.2.4/)。
 旧环境中其他来源的同名文件不参与复用。镜像仅做离线导入和 CUDA 构建版本检查。
 GR00T 权重与单独授权的 Cosmos 输入按版本挂载，须另验 BF16 前向、双容器通信和完整评测。
