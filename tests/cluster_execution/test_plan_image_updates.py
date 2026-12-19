@@ -221,3 +221,55 @@ def test_partial_promotions_missing_commits_and_paired_profiles(repo, monkeypatc
     profile["image"] += "0"
     with pytest.raises(ValueError, match="stale"):
         updates.plan(repo, third, state=state, values=values)
+
+
+def test_auxiliary_profiles_staging_and_independent_containers_share_the_same_change_plan(repo):
+    from copy import deepcopy
+
+    catalog = inventory.read(repo / updates.CATALOG)
+    roles = ["control", "web", "worker-resource", "worker-mujoco", "worker-data"]
+    digest = "sha256:" + "a" * 64
+    images = {role: "build/" + role + "@" + digest for role in roles}
+    state = inventory.advance(None, {"revision": "r3", "images": images}, "none", catalog)
+    pins = {role: "registry:5000/sim-platform/" + role + "@" + digest for role in roles}
+    base = {"images": {role: pins[role] for role in ("control", "web")}, "clusterConfiguration": {"profiles": []}}
+    secondary = deepcopy(base)
+    secondary["clusterConfiguration"] = {
+        "input_staging_images": {"probe": pins["worker-resource"]},
+        "profiles": [{"id": "pair", "image": pins["worker-mujoco"],
+                      "topology": {"simulator_image": pins["worker-resource"]}}]}
+    release, workload = "0/lab/capture", "0/lab/Deployment/download/containers/server"
+    values = {**base, "releaseHelmValues": {release: secondary}, "releaseWorkloadImages": {workload: pins["worker-data"]}}
+    site = {"formal": {"pull": "registry:5000"}, "consumers": [["kubectl"]],
+            "releaseHelm": [{"cluster": 0, "namespace": "lab", "release": "capture", "helm": ["helm"], "chart": "/chart"}],
+            "releaseWorkloads": [{"cluster": 0, "namespace": "lab", "name": "download", "kind": "Deployment",
+                "container": "server", "group": "containers", "role": "worker-data"}]}
+
+    def check(selected, entries=values, settings=site):
+        return updates.plan(repo, "HEAD", state=state, roles=selected, values=entries, site=settings)["review_bindings"]
+
+    assert check(roles[2:]) == ["helm/0/lab/capture/profile/pair", "helm/0/lab/capture/profile/pair/simulator_image",
+                               "helm/0/lab/capture/staging/probe", "workload/" + workload]
+    assert check(["control"]) == ["helm/0/lab/capture/images/control", "images/control"]
+    assert check(["worker-data"], settings=None) == ["workload/" + workload]
+    assert check(["worker-mujoco"]) == ["helm/0/lab/capture/profile/pair"]
+    with pytest.raises(ValueError, match="requires.*values"):
+        updates.plan(repo, "HEAD", state=state, site=site)
+    with pytest.raises(ValueError, match="unregistered"):
+        check(["control"], settings={**site, "releaseHelm": []})
+    with pytest.raises(ValueError, match="bindings differ"):
+        check(["control"], {**values, "releaseWorkloadImages": {workload: pins["worker-resource"]}})
+    bad = deepcopy(values)
+    bad["releaseHelmValues"][release]["images"]["control"] = pins["web"]
+    with pytest.raises(ValueError, match="images/control"):
+        check(["worker-data"], bad, settings=None)
+    with pytest.raises(ValueError, match="releaseImageBindings"):
+        check(["worker-data"], {**values, "releaseImageBindings": {"images/web": pins["control"]}})
+    for field, target in (("releaseHelmValues", release), ("releaseWorkloadImages", workload)):
+        bad = deepcopy(values)
+        if field == "releaseHelmValues":
+            bad[field][target]["clusterConfiguration"]["profiles"][0]["topology"]["simulator_image"] += "0"
+        else:
+            bad[field][target] += "0"
+        with pytest.raises(ValueError, match="stale"):
+            check(["web"], bad, settings=None)

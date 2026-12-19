@@ -14,12 +14,12 @@ import subprocess
 if __package__:
     from . import build_capability_image as build, release_inventory as inventory
     from .image_materials import MaterialCatalog
-    from .release_site import image_bindings, records
+    from . import release_site
 else:
     import build_capability_image as build
     import release_inventory as inventory
     from image_materials import MaterialCatalog
-    from release_site import image_bindings, records
+    import release_site
 
 
 IMAGES = "config/kubernetes/images/"
@@ -197,25 +197,49 @@ def compare(root, base, target, catalog, roles):
     return changed, deployment
 
 
-def profile_checks(state, values, roles):
+def profile_checks(state, values, roles, site=None):
     """Resolve every active binding by its registered role AND digest, including peers."""
-    known = records(state)
+    known = release_site.records(state)
+    pins = {key.partition("/")[0] + "@" + digest for key, digest in known.items()}
     affected = set()
-    for key, ref in image_bindings(values).items():
-        matches = {r.partition("/")[0] for r, digest in known.items()
-                   if ref.endswith("/" + inventory.NAMESPACE + "/" + r.partition("/")[0] + "@" + digest)}
-        if len(matches) != 1:
-            raise ValueError("Unknown or stale release binding: " + key)
-        if matches & roles:
-            affected.add(key)
+
+    def check(prefix, positions):
+        for name, ref in positions.items():
+            key = prefix + name
+            registry, _, pin = ref.rpartition("/" + inventory.NAMESPACE + "/") if isinstance(ref, str) else ("", "", "")
+            if not registry or "@" in registry or pin not in pins:
+                raise ValueError("Unknown or stale release binding: " + key)
+            role, _, digest = pin.partition("@")
+            if name in {"images/control", "images/web"} and (name != "images/" + role or known.get(role) != digest):
+                raise ValueError("Incorrect release role: " + key)
+            if role in roles:
+                affected.add(key)
+
+    main = release_site.image_bindings(values)
+    if values.get("releaseImageBindings") and values["releaseImageBindings"] != main:
+        raise ValueError("Stale releaseImageBindings for main release")
+    check("", main)
+    auxiliary = values.get("releaseHelmValues", {})
+    workloads = values.get("releaseWorkloadImages", {})
+    if not isinstance(auxiliary, dict) or not isinstance(workloads, dict):
+        raise ValueError("Expected auxiliary image bindings by target")
+    for key, selection in auxiliary.items():
+        if not isinstance(selection, dict) or set(selection) != {"images", "clusterConfiguration"}:
+            raise ValueError("Incomplete auxiliary Helm selection: " + key)
+        check("helm/" + key + "/", release_site.image_bindings(selection))
+    check("workload/", workloads)
+    if site is not None:
+        release_site.check_values(release_site.site_for_revision(site, values), state, values)
     return sorted(affected)
 
 
-def plan(root, commit, *, initial=False, base=None, state=None, roles=(), values=None):
+def plan(root, commit, *, initial=False, base=None, state=None, roles=(), values=None, site=None):
     if sum((initial, base is not None, state is not None)) != 1:
         raise ValueError("Select an initial build, a base, or an accepted inventory")
     if values is not None and state is None:
         raise ValueError("Checking active bindings requires --state")
+    if site is not None and values is None:
+        raise ValueError("Checking a deployment site requires --values")
     target = revision(root, commit)
     catalog = json.loads(git(root, "cat-file", "blob", target + ":" + CATALOG))
     project = {k for k, v in catalog.items() if "dockerfile" in v and "archive" not in v}
@@ -272,7 +296,7 @@ def plan(root, commit, *, initial=False, base=None, state=None, roles=(), values
     return {
         "schema": "sim-platform-image-changes.v1", "source_commit": target, "roles": output,
         "deployment_paths": sorted(deployment),
-        "review_bindings": profile_checks(state, values, changes) if values is not None else None,
+        "review_bindings": profile_checks(state, values, changes, site) if values is not None else None,
     }
 
 
@@ -371,6 +395,7 @@ def main():
     mode.add_argument("--state", type=Path, help="Accepted site releases.json, never pending.json")
     parser.add_argument("--role", action="append", default=[], help="Restrict to a role, repeatable")
     parser.add_argument("--values", type=Path, help="Check current site JSON image bindings against --state")
+    parser.add_argument("--site", type=Path, help="Also check enrolled consumers and formal image pins offline")
     parser.add_argument("--material-catalog", type=Path, help="List all build requirements against a local catalog")
     parser.add_argument("--catalog-sha256", help="Independent SHA-256 for --material-catalog")
     args = parser.parse_args()
@@ -381,7 +406,8 @@ def main():
     try:
         result = plan(build.ROOT, args.commit, initial=args.initial, base=args.base, roles=args.role,
                       state=inventory.read(args.state) if args.state else None,
-                      values=inventory.read(args.values) if args.values else None)
+                      values=inventory.read(args.values) if args.values else None,
+                      site=inventory.read(args.site) if args.site else None)
         if args.material_catalog:
             store = MaterialCatalog(args.material_catalog, args.catalog_sha256, None)
             result["materials"] = material_review(build.ROOT, result, store)

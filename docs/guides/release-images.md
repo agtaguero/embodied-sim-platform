@@ -70,7 +70,8 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - `build` 表示应按所列目标进行材料检查，再用选定提交完整构建，交给 BuildKit 复用相同的依赖层。删除和改名也按完整目标处理，避免覆盖层遗留旧文件。
 - `hold` 表示仍缺独立构建配方或存在多份现役摘要。解决后重算。构建计划不会复制主机环境、下载、构建、运行任务或更改集群。
 - `unchanged` 仅表示比较范围内的代码和锁没有相关变化。更换外部基础镜像、构建参数或非 Git 输入要显式选中相应角色执行 `--initial`。部署配置另行核对，`deployment_paths` 是比较区间内的提示，不能证明线上配置一致。
-- 可用 `--values` 检查当前站点的 JSON 镜像绑定。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。计划不授予发布或执行资格。
+- 可用 `--values` 检查当前站点的 JSON 镜像绑定。主发布保留原键，附属 Helm 发布使用 `helm/<集群>/<命名空间>/<发布名>/…`，独立容器使用 `workload/<登记键>`。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。
+- 追加 `--site "$site"` 可离线核对当前修订记录的消费者、正式仓库地址及角色。只给 values 时只能根据其中列出的角色和摘要规划，无法证明工作负载与站点登记一致。计划不授予发布或执行资格。
 
 可在计划命令上追加 `--material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256"`。
 `materials.requirements` 汇总此次 `build` 角色的 wheel、npm、Debian 包和外部 Git 提交，列出各自的使用角色。
