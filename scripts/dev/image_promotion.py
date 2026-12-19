@@ -282,6 +282,10 @@ def proposed(state, plan, expected, catalog, evidence):
         rows[key] = {"source": "sim-platform-build/" + key + "@" + digest}
         if proof["recipe"]:
             rows[key]["recipe"] = proof["recipe"]
+            # A release overlay only binds the Dockerfile, not the supplied layer's contents.
+            receipt = proof["receipt"]
+            if "source_commit" in receipt and receipt["dockerfile"] != inventory.LAYER:
+                rows[key]["source_commit"] = receipt["source_commit"]
     return inventory.advance(state, {"revision": plan["revision"], "images": rows}, expected, catalog)
 
 
@@ -474,10 +478,11 @@ def operate(args, catalog, site):
         def proof(role, sha):
             result = inventory.read(proof_path(directory, role, sha))
             rec = result["receipt"]
-            check_receipt(rec, catalog)
+            if check_receipt(rec, catalog) != (role, sha, result["recipe"]):
+                raise ValueError(f"Qualified receipt does not match the planned image for {role}")
             if "source_commit" in rec:
                 subprocess.run(["git", "-C", str(inventory.ROOT), "merge-base", "--is-ancestor",
-                                rec["source_commit"], "main"], check=True)
+                                rec["source_commit"], "main"], check=True, env=local_git_env())
             return result
         legacy_path = directory / "legacy-bindings.json"
         legacy = inventory.read(legacy_path) if legacy_path.exists() else {}

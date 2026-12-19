@@ -93,6 +93,12 @@ def validate(state, catalog):
                 path, _, target = row["recipe"].partition("#")
                 if (path, target) not in recipes and (role, path, target) != ("bench-robotwin", LAYER, "robotwin-installation"):
                     raise ValueError(f"Unknown Dockerfile or build target for {key}")
+            if "source_commit" in row:
+                commit = row["source_commit"]
+                if (not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)
+                        or "archive" in source or "upstream" in source or not row.get("recipe")
+                        or row["recipe"].partition("#")[0] == LAYER):
+                    raise ValueError(f"Invalid source commit for {key}")
             tag = row["tag"]
             if not RELEASE_TAG.fullmatch(tag) or len(tag) > 128 or tag.partition("-")[2] != variant:
                 raise ValueError(f"Invalid release tag for {key}: {tag}")
@@ -110,8 +116,9 @@ def advance(state, accepted, expected, catalog):
     if not REVISION.fullmatch(rev) or not sources:
         raise ValueError("An accepted release needs a revision and image references")
     inputs = {k: ({"source": v} if isinstance(v, str) else v) for k, v in sources.items()}
-    if any(not isinstance(row, dict) or "source" not in row or set(row) - {"source", "recipe"} for row in inputs.values()):
-        raise ValueError("Each release entry needs a source and an optional recipe")
+    fields = {"source", "recipe", "source_commit"}
+    if any(not isinstance(row, dict) or "source" not in row or set(row) - fields for row in inputs.values()):
+        raise ValueError("Each release entry needs a source and optional recipe and source commit")
     if previous and rev == previous["revision"]:
         if inputs.keys() == previous["images"].keys() and all(
             all(previous["images"][k].get(field) == value for field, value in row.items()) for k, row in inputs.items()
@@ -124,6 +131,7 @@ def advance(state, accepted, expected, catalog):
     for key, row in inputs.items():
         source = row["source"]
         recipe = row.get("recipe")
+        metadata = {"source_commit": row["source_commit"]} if "source_commit" in row else {}
         _, variant = image_key(key, catalog)
         _, digest = split_ref(source)
         tag = rev + ("-" + variant if variant else "")
@@ -133,8 +141,14 @@ def advance(state, accepted, expected, catalog):
             if item and split_ref(item["source"])[1] == digest:
                 tag = item["tag"]
                 recipe = recipe or item.get("recipe")
+                if metadata and metadata["source_commit"] != item.get("source_commit"):
+                    raise ValueError(f"Cannot change the source commit of an accepted digest for {key}")
+                if "source_commit" in item:
+                    if recipe != item["recipe"]:
+                        raise ValueError(f"Cannot change the build recipe of an accepted digest for {key}")
+                    metadata["source_commit"] = item["source_commit"]
                 break
-        rows[key] = {"tag": tag, "source": source}
+        rows[key] = {"tag": tag, "source": source, **metadata}
         if recipe:
             rows[key]["recipe"] = recipe
     result = {"current": {"revision": rev, "images": rows}, "rollback": previous}

@@ -41,6 +41,58 @@ def test_complete_plan_rejects_unqualified_builds_new_variants_and_incomplete_ro
         flow.proposed(state, plan, "r2", catalog, lambda key, sha: dict(role=key, digest=sha))
 
 
+def test_qualified_commit_survives_partial_promotion_and_digest_reuse():
+    catalog = inv.read(inv.CATALOG)
+    role = "control"
+    path = catalog[role]["dockerfile"]
+    first, second = digest(b"full"), digest(b"overlay")
+    commit = "a" * 40
+
+    def proof(key, sha):
+        recipe = path + "#control" if sha == first else inv.LAYER + "#application"
+        return {"role": key, "digest": sha, "podUID": "pod", "recipe": recipe,
+                "receipt": {"source_commit": commit, "dockerfile": recipe.partition("#")[0]}}
+
+    original = flow.proposed(None, {"revision": "r1", "images": {role: first}}, "none", catalog, proof)
+    row = original["current"]["images"][role]
+    assert row["source_commit"] == commit
+    patched = flow.proposed(original, {"revision": "r2", "images": {role: second}}, "r1", catalog, proof)
+    assert "source_commit" not in patched["current"]["images"][role]
+    assert patched["rollback"] == original["current"]
+    reused = flow.proposed(patched, {"revision": "r3", "images": {role: first}}, "r2", catalog, None)
+    assert reused["current"]["images"][role] == row
+    # Repeating a release without supplying metadata cannot erase a known commit.
+    carried = inv.advance(reused, {"revision": "r4", "images": {role: row["source"]}}, "r3", catalog)
+    assert carried["current"]["images"][role] == row
+    for bad in ("1" * 40, "HEAD", None):
+        changed = {"source": row["source"], "source_commit": bad}
+        with pytest.raises(ValueError, match="source commit"):
+            inv.advance(reused, {"revision": "r4", "images": {role: changed}}, "r3", catalog)
+    for bad in (None, "HEAD", "0123", "F" * 40):
+        initial = {"source": row["source"], "source_commit": bad, "recipe": row["recipe"]}
+        with pytest.raises(ValueError, match="source commit"):
+            inv.advance(None, {"revision": "r1", "images": {role: initial}}, "none", catalog)
+
+
+def test_qualified_receipt_for_a_different_digest_cannot_seed_release(tmp_path):
+    site = {"formal": {"url": "http://localhost:1", "pull": "formal"},
+            "candidate": {"url": "http://localhost:2", "pull": "candidate"},
+            "stateDirectory": str(tmp_path)}
+    sha = digest(b"planned")
+    other = digest(b"other")
+    catalog = {"postgres": {"upstream": "example.invalid/db", "digest": other}}
+    qualified = flow.proof_path(tmp_path, "postgres", sha)
+    qualified.parent.mkdir(parents=True)
+    inv.write(qualified, {"recipe": None, "role": "postgres", "digest": sha, "podUID": "pod",
+                          "receipt": {"role": "postgres", "manifest_digest": other,
+                                      "upstream": "example.invalid/db@" + other}})
+    plan = tmp_path / "plan"
+    inv.write(plan, {"revision": "r1", "images": {"postgres": sha}})
+    with pytest.raises(ValueError, match="does not match"):
+        flow.operate(Namespace(command="prepare", plan=plan, expected="none"), catalog, site)
+    assert not (tmp_path / "pending.json").exists()
+
+
 def test_only_the_original_consumer_can_keep_an_enrolled_legacy_ref():
     sha = digest(b"x")
     roles = ["control", "web", "worker"]
