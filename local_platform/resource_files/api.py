@@ -2,21 +2,14 @@
 from contextlib import ExitStack
 import hashlib
 
-from anyio import CancelScope
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from local_platform.downloads import attachment
+from local_platform.downloads import attachment, close_transfer
 
 from .service import CHUNK_BYTES
-
-
-async def close_transfer(handle):
-    # Disconnects can cancel the request while its storage reservation still needs releasing.
-    with CancelScope(shield=True):
-        await run_in_threadpool(handle.close)
 
 
 class VerifiedFileResponse(StreamingResponse):

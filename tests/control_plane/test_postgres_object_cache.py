@@ -151,3 +151,56 @@ def test_only_abandoned_index_records_of_known_layout_are_recovered(tmp_path):
     with index_lock(tmp_path):
         recover_index(tmp_path, entries)
     assert not incomplete.exists() and (other / "foreign-file").read_bytes() == b"keep"
+
+
+def test_imported_export_download_uses_the_retained_version(
+    postgres_credentials, controllers, objects, tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+    from local_platform.generation_control.api import mount_generation_api
+    from local_platform.generation_control.records import GenerationRecords
+    from local_platform.migration import artifacts as migration, importer
+    from local_platform.migration.snapshot import capture, write_document
+    from local_platform.runs.repository import Store
+
+    store = ArtifactStore(controllers[0].store, objects[1])
+    source, vault, cache = tmp_path / "old", tmp_path / "vault", tmp_path / "cache"
+    Store(source).db.close()
+    identifier = "export-" + uuid4().hex
+    body = b"historical archive"
+    directory = source / "generation" / "exports"
+    directory.mkdir(parents=True)
+    (directory / (identifier + ".zip")).write_bytes(body)
+    write_document(directory / (identifier + ".json"), {
+        "id": identifier, "dataset_id": "past", "format": "lerobot_v3",
+        "extension": ".zip", "size_bytes": len(body), "dataset_sha256": "a" * 64,
+    })
+    snapshot = capture(source, vault)
+    importer.import_snapshot(postgres_credentials[0], vault)
+    importer.activate(postgres_credentials[0], source_id=snapshot["source_id"])
+    migration.import_snapshot(store, vault)
+
+    monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(cache))
+    root = store.domain_files.root / "generation"
+    app = FastAPI()
+    service = SimpleNamespace(root=root, domain_files=store.domain_files, records=GenerationRecords(root))
+    mount_generation_api(app, service)
+    path = root / "exports" / (identifier + ".zip")
+    url = "/api/dataset-exports/" + identifier
+    with TestClient(app) as client:
+        response = client.get(url, headers={"Range": "bytes=1-4"})
+        assert response.status_code == 206 and response.content == body[1:5]
+        row, = store.domain_files.lookup(store.domain_files.name(path))
+        member = store.domain_files._entry(row)
+        storage = store.objects
+        storage.client.put_object(Bucket=storage.bucket, Key=member["object_key"], Body=b"later")
+        assert client.get(url).content == body
+        storage.client.delete_object(Bucket=storage.bucket, Key=member["object_key"], VersionId=member["version_id"])
+        assert client.get(url).status_code == 409
+    assert not path.exists() and not path.with_suffix(".json").exists()

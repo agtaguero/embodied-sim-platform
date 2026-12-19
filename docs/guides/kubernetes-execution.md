@@ -698,6 +698,13 @@ worker 访问存储与 TLS 回调服务，也允许编排器按当前 Pod 身份
 
 ## 副本缓存和观测
 
+对象模式的训练导出下载沿用 `/api/dataset-exports/{export_id}` 的登录和范围请求。
+API 按数据库索引或迁移进来的小型 JSON 找到已提交的精确对象，核对长度及对象版本后，
+将整份不可变 revision 校验到有水位的对象缓存。下载期间保持读锁，传输结束或断开时释放。
+只返回绑定的成员，ETag 为该成员的 SHA-256。即使热缓存命中也要核实原始版本仍存在。
+容量不足返回 507，已提交索引与工件冲突返回 409。先核对整份 revision、活动读者和卷水位，
+不要将过大的文件写入 API 状态卷。单机本地文件下载和原生验收路径不变。
+
 对象模式从已封存版本重建编排器的本地文件。在读取或发布期间持有对应 revision 的读锁。达到高水位时，优先回收最久未使用且没有读者的 revision。默认高、低水位分别为 85% 和 70%，可用 `SIM_PLATFORM_OBJECT_CACHE_HIGH_PERCENT`、`SIM_PLATFORM_OBJECT_CACHE_LOW_PERCENT` 调整。chart 将 Pod 的 ephemeral-storage limit 和缓存卷上限传入进程，使用两者及文件系统容量的最小值。固定版本超过高水位或读者占满容量时，回收该副本的空间后再试。
 
 API 与主备编排器分别在集群内的 `/metrics` 提供 Prometheus 文本。API 记录路由类别、状态码、返回响应头的耗时。编排器记录选主 epoch 与租约余量、排队和执行阶段年龄、watch 重列、限流和回收、封存发布、数据库连接和缓存水位。抓取目标为各 Pod，监控来源通过 `networkPolicy.monitoringPeers` 配置。任务级定位从公开任务事件和 attempt 详情进入。联合恢复步骤见[本地开发指南](local-development.md)。

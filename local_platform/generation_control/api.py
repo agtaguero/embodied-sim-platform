@@ -12,6 +12,7 @@ from local_platform.data_assets.dataset import MAX_BYTES
 from local_platform.persistence.business_queue import with_dispatch_receipt
 from local_platform.generation.contracts import GenerationRequest, GenerationSubmit
 from local_platform.generation.exports import ExportRequest
+from local_platform.generation_control.export_download import export_response
 from local_platform.generation_control.dataset_lifecycle import DatasetDeleteRequest, DatasetPinRequest, RetentionRequest
 
 UPLOAD_WRITE_BYTES = 4 * 1024**2
@@ -209,10 +210,7 @@ def mount_generation_api(app, service):
 
     @app.get("/api/dataset-exports/{export_id}")
     def download_training_export(export_id: str):
-        path, metadata = service.training_export(export_id)
-        extension = ".zip" if metadata["format"] == "lerobot_v3" else ".hdf5"
-        return FileResponse(path, media_type="application/zip" if extension == ".zip" else "application/x-hdf5",
-                            filename=metadata["dataset_id"] + "." + metadata["format"] + extension)
+        return export_response(service, export_id)
 
     @app.get("/api/datasets/{dataset_id}/download")
     def download(dataset_id: str):

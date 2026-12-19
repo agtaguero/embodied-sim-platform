@@ -87,6 +87,17 @@ def test_scope_uses_committed_blobs_and_both_sides_of_a_rename(repo):
         updates.plan(repo, end, base="--help")
 
 
+def test_export_file_response_paths_rebuild_only_control(repo):
+    paths = {"local_platform/" + key + ".py" for key in (
+        "generation_control/api", "generation_control/export_download", "generation_control/retained",
+        "resource_files/api", "downloads",
+    )}
+    commit(repo, **{path: "HTTP" for path in paths})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result) == {"control"} and not scope(result, "hold")
+    assert set(result["roles"]["control"]["paths"]) == paths
+
+
 def test_chart_and_receipts_do_not_trigger_image_loops(repo):
     chart = "config/kubernetes/chart/values.yaml"
     commit(repo, **{chart: "new: true", "docs/guide.md": "notes", "tests/new.py": "test",
