@@ -160,3 +160,34 @@ def test_private_json_replaces_readable_file_owner_only_without_leftovers(tmp_pa
         atomic_private_json(path, {"token": "u" * 32})
     assert sorted(item.name for item in tmp_path.iterdir()) == ["policy-private.json"]
     assert json.loads(path.read_text()) == {"token": "t" * 32}
+
+
+def test_migrated_local_checkpoint_requires_current_cluster_metadata_without_changing_history(
+        registered, monkeypatch):
+    from types import SimpleNamespace
+    from local_platform.libero_execution.versions import model_versions
+    from local_platform.models import control
+
+    models, original, *_ = registered
+    profile = SimpleNamespace(id="worker", image="image@sha256:" + "a" * 64, sha256="b" * 64)
+    configuration = SimpleNamespace(profiles={profile.id: profile})
+    cluster = SimpleNamespace(executor=SimpleNamespace(configuration=configuration))
+    manager = SimpleNamespace(cluster_execution=cluster, models=models)
+    service = SimpleNamespace(manager=manager, profile="libero")
+    ready = dict(original, cluster_profile_id=profile.id, cluster_image_digest=profile.image,
+                 cluster_profile_sha256=profile.sha256, cluster_qualification_sha256="c" * 64, cluster_model_kind="vla")
+    with monkeypatch.context() as patch:
+        patch.setattr(models, "compute_lock", SimpleNamespace(cluster_execution=cluster))
+        patch.setattr(control, "_checkpoint_binding", lambda *a, **kw: pytest.fail("host installation check"))
+        cases = [original, dict(ready, cluster_profile_id="retired"), dict(ready, cluster_image_digest="old"),
+                 dict(ready, cluster_profile_sha256="old"), dict(ready, cluster_qualification_sha256=None)]
+        for saved in [*cases, ready, dict(original, status="VALIDATING"), original]:
+            models._save("models", saved)
+            current = models.current_checkpoint_view(models.model(saved["id"]))
+            status = "BLOCKED" if saved in cases else saved["status"]
+            assert current["status"] == models.list()[0]["status"] == status
+            assert models.libero_checkpoints()[0]["status"] == model_versions(service)[0]["status"] == status
+            assert models._get("models", saved["id"]) == saved
+            if status == "BLOCKED":
+                assert current["qualified_status"] == "READY" and not current["model_ready"] and "集群" in current["error"]
+    assert models.list()[0]["status"] == "READY"

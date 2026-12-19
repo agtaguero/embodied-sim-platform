@@ -739,8 +739,10 @@ class ClusterModelQualifications:
                 raise AttemptFenced("Model qualification was cancelled before publication")
             verified.assert_current()
             folder = self.directory / identifier
-            if model.get("previous_qualification_attempt") is not None:
-                folder = folder / "qualifications" / verified.attempt["attempt_id"]
+            # A retained ID survives failed attempts even before the first qualification is recorded.
+            if model.get("retained_model_artifact") or model.get("previous_qualification_attempt") is not None:
+                from local_platform.cluster_execution.models import identifier as attempt_identifier
+                folder = folder / "qualifications" / attempt_identifier(verified.attempt["attempt_id"])
             source = None
             if proof["manifest"] is not None:
                 source = "qualification/models/" + identifier + "/manifest.json"

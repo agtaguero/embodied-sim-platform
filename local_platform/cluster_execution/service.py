@@ -238,10 +238,9 @@ class ClusterService:
             model = models._get('models', model_id)
             if model_id in getattr(self.executor.configuration, "release_model_qualifications", {}):
                 model = self.model_qualifications.project_registered(model)
-            profile = self.executor.configuration.profiles.get(model.get('cluster_profile_id'))
-            if (model.get('status') != 'READY' or profile is None
-                    or model.get('cluster_profile_sha256') != profile.sha256
-                    or model.get('cluster_image_digest') != profile.image):
+            from .model_profile import registered_profile
+            profile = registered_profile(self.executor.configuration, model)
+            if profile is None:
                 raise AttemptFenced('Model requires a current target-image profile qualification')
             proof = self.model_qualifications.binding(model_id, profile)
             if model.get('cluster_qualification_sha256') != proof['qualification_sha256']:

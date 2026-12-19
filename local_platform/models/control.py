@@ -165,11 +165,21 @@ class ModelControl:
 
     def current_checkpoint_view(self, model):
         from local_platform.vla.catalog import owns_model
-        if getattr(self.compute_lock, "cluster_execution", None) is None and model["status"] == "READY" and owns_model(model):
-            try:
-                _checkpoint_binding(self.directory, model, display_inputs=self.display_inputs, manifests=self.display_manifests)
-            except HTTPException as exc:
-                return dict(model, status="BLOCKED", qualified_status="READY", model_ready=False, error=exc.detail)
+        if model["status"] != "READY" or not owns_model(model):
+            return model
+        cluster = getattr(self.compute_lock, "cluster_execution", None)
+        if cluster is not None:
+            from local_platform.cluster_execution.model_profile import registered_profile
+            # Lists and details only need current metadata. Execution still verifies the proof.
+            if (model.get("cluster_model_kind") != "vla" or not model.get("cluster_qualification_sha256")
+                    or registered_profile(cluster.executor.configuration, model) is None):
+                return dict(model, status="BLOCKED", qualified_status="READY", model_ready=False,
+                            error="此模型尚无匹配当前集群配置和镜像的资格记录，请在目标集群重新验证。")
+            return model
+        try:
+            _checkpoint_binding(self.directory, model, display_inputs=self.display_inputs, manifests=self.display_manifests)
+        except HTTPException as exc:
+            return dict(model, status="BLOCKED", qualified_status="READY", model_ready=False, error=exc.detail)
         return model
 
     def model(self, identifier):

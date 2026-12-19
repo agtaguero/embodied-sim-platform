@@ -23,15 +23,20 @@ def test_model_list_keeps_other_registrations_while_one_proof_is_unreadable(tmp_
     from local_platform.robotwin_execution.model_registry import PROFILE, RoboTwinModelRegistry
 
     models = ModelControl(tmp_path, None, SimpleNamespace())
-    facade = qualification.ClusterModelQualifications(SimpleNamespace(executor=SimpleNamespace(
-        store=SimpleNamespace(directory=tmp_path))))
+    profile = SimpleNamespace(id="deployed", image="image@sha256:" + "a" * 64, sha256="b" * 64)
+    cluster = SimpleNamespace(executor=SimpleNamespace(store=SimpleNamespace(directory=tmp_path),
+                              configuration=SimpleNamespace(profiles={profile.id: profile})))
+    facade = qualification.ClusterModelQualifications(cluster)
+    cluster.model_qualifications = facade
     manager = SimpleNamespace(models=models, directory=tmp_path, compute_lock=models.compute_lock)
-    manager.compute_lock.cluster_execution = SimpleNamespace(model_qualifications=facade)
+    manager.compute_lock.cluster_execution = cluster
     registry = RoboTwinModelRegistry(manager)
     models.attach_native_registry(registry)
     native = dict(id="0123456789abcdef", model_kind="vision_language_action", algorithm="pi05-libero",
                   execution_profile=PROFILE, status="READY", model_ready=True)
-    other = dict(native, id="fedcba9876543210", execution_profile=None)
+    other = dict(native, id="fedcba9876543210", execution_profile=None, cluster_model_kind="vla",
+                 cluster_profile_id=profile.id, cluster_profile_sha256=profile.sha256,
+                 cluster_image_digest=profile.image, cluster_qualification_sha256="c" * 64)
     models._save("models", native)
     models._save("models", other)
     monkeypatch.setattr(facade, "_profile", lambda *args, **kwargs: "target")
@@ -161,6 +166,92 @@ def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fix
         "status": {"phase": "Succeeded", "containerStatuses": [{"state": {"terminated": {"exitCode": 0}}}]}})
     store.mark_reclaimed(value["attempt_id"])
     return value
+
+
+@pytest.mark.parametrize("interrupt_at", ["cluster-qualification.json", "record"])
+def test_first_retained_qualification_can_retry_after_partial_publication(tmp_path, monkeypatch, interrupt_at):
+    from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, VerifiedRemoteResult
+    from local_platform.integration.native_profile import IO_PROFILE
+
+    sample = tmp_path / "input"
+    sample.write_bytes(b"offline fixture")
+    proof = proof_for(sample)
+    identifier = proof["model_id"]
+    retained = {"ref": "artifact://default/80000000-0000-4000-8000-000000000078@1", "sha256": "c" * 64}
+    profile = SimpleNamespace(id="test", sha256=proof["profile_sha256"], image=proof["image_digest"],
+        model_artifact=retained, qualification={"vla": {"algorithms": ["pi05-libero"]}},
+        handlers=(qualification.HANDLER,), resources=SimpleNamespace(gpu_memory_mib=24576),
+        gpu_class=SimpleNamespace(memory_mib=24576))
+    models = qualification._MemoryModels(tmp_path / "catalog")
+    control = SimpleNamespace(models=models, _owned=models.model, stop=threading.Event(), queue=queue.Queue(),
+                              compute_lock=SimpleNamespace())
+    models._save("models", {"id": identifier, "status": "BLOCKED", "name": "retained", "created_at": "old",
+                            "algorithm": "pi05-libero", "benchmark_id": "libero", "execution_profile": IO_PROFILE,
+                            "retained_model_artifact": retained})
+    store = AttemptStore(tmp_path / "ledger")
+    config = SimpleNamespace(routes={}, profiles={profile.id: profile}, controller_input_root=tmp_path / "inputs",
+                             controller_output_root=tmp_path / "outputs")
+    executor = SimpleNamespace(store=store, configuration=config, resolve_profile=lambda *_: profile)
+    facade = qualification.ClusterModelQualifications(SimpleNamespace(executor=executor))
+    attempts = []
+
+    def run(runner, scope, run_id, handler, invocation, *, route, profile, cancelled):
+        assert not cancelled() and handler == qualification.HANDLER
+        number = len(attempts) + 1
+        assert run_id == "qualification-" + identifier + ("" if number == 1 else "-round-2")
+        current = models.model(identifier)
+        manifest = {"id": identifier, "created_at": "worker-" + str(number)}
+        row = dict(current, status="READY", manifest_sha256=qualification._digest(manifest))
+        value = dict(proof, kind="vla", model=row, manifest=manifest)
+        value["qualification_sha256"] = qualification._digest({k: v for k, v in value.items() if k != "qualification_sha256"})
+        attempt = recorded_attempt(store, value, scope=scope, run_id=run_id)
+        attempts.append(attempt["attempt_id"])
+        output = tmp_path / ("worker-" + str(number))
+        original = output / "qualification" / "models" / identifier / "manifest.json"
+        original.parent.mkdir(parents=True)
+        original.write_text(json.dumps(manifest))
+        member = output / "cluster-qualification.json"
+        member.write_text(json.dumps(value))
+        listing = {"files": [{"path": str(p.relative_to(output)), **qualification._file_identity(p)}
+                             for p in (original, member)]}
+        return VerifiedRemoteResult(RemoteHandle(runner, attempt), store.get(attempt["attempt_id"]),
+                                    {"qualification": value}, output, listing)
+
+    def failed(*args, **kwargs):
+        raise ValueError("publication interrupted")
+
+    copy = VerifiedRemoteResult.copy_file
+    def partial(self, name, destination, **kwargs):
+        if name == interrupt_at:
+            failed()
+        return copy(self, name, destination, **kwargs)
+
+    monkeypatch.setattr(RemoteWorkerRunner, "run", run)
+    try:
+        initial = facade.submit(control, "vla", algorithm="pi05-libero")
+        assert initial["id"] == identifier and initial["qualification_round"] == 1
+        with monkeypatch.context() as fault:
+            if interrupt_at == "record":
+                fault.setattr(store, "record_qualification", failed)
+            else:
+                fault.setattr(VerifiedRemoteResult, "copy_file", partial)
+            with pytest.raises(ValueError, match="publication interrupted"):
+                facade.execute(control, identifier, "vla")
+        assert store.qualification_record(identifier) is None and models.model(identifier)["status"] == "REJECTED"
+        retry = facade.submit(control, "vla", algorithm="pi05-libero")
+        assert retry["id"] == identifier and retry["qualification_round"] == 2
+        assert "previous_qualification_attempt" not in retry
+        current = facade.execute(control, identifier, "vla")
+        assert current["status"] == "READY" and current["created_at"] == "old"
+        root = facade.directory / identifier
+        folders = [root / "qualifications" / aid for aid in attempts]
+        assert [(json.loads((folder / "manifest.json").read_bytes()))["created_at"]
+                for folder in folders] == ["worker-1", "worker-2"]
+        assert not (root / "manifest.json").exists()
+        assert store.qualification_record(identifier)["attempt_id"] == attempts[1]
+        assert facade.binding(identifier, profile)["manifest"]["created_at"] == "worker-2"
+    finally:
+        store.close()
 
 
 def test_model_admission_requires_registered_completed_attempt_and_current_content(tmp_path):
