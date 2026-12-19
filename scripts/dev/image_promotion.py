@@ -14,7 +14,7 @@ if __package__:
     from .build_capability_image import (
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
-    from . import release_inventory as inventory
+    from . import plan_image_release, release_inventory as inventory
     from . import release_helm, release_workloads
     from .collect_image_references import collect
     from .release_gc import compact
@@ -27,6 +27,7 @@ else:
     from build_capability_image import (
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
+    import plan_image_release
     import release_inventory as inventory
     import release_workloads
     import release_helm
@@ -156,7 +157,11 @@ def stage_record(site, args, catalog):
         plan = inventory.read(plan_path)
         planned = plan["revision"]
         state_file = Path(site["stateDirectory"]) / "releases.json"
-        current = revision_number(inventory.read(state_file)["current"]["revision"]) if state_file.exists() else 0
+        state = inventory.read(state_file) if state_file.exists() else None
+        current = revision_number(state["current"]["revision"]) if state else 0
+        if "rebuild" in plan:
+            changes = plan_image_release.verify_plan(inventory.ROOT, state, plan)
+            plan_image_release.verify_receipt(inventory.ROOT, plan, receipt, changes)
         if (revision_number(planned) <= current
                 or plan["images"].get(receipt["role"]) != receipt["manifest_digest"]):
             raise ValueError("The future release plan must select this exact role and digest")
@@ -280,6 +285,7 @@ def accepted_builds(state):
 
 
 def proposed(state, plan, expected, catalog, evidence):
+    changes = plan_image_release.verify_plan(inventory.ROOT, state, plan) if "rebuild" in plan else {}
     existing = records(state) if state else {}
     accepted = accepted_builds(state)
     images = plan["images"]
@@ -299,12 +305,15 @@ def proposed(state, plan, expected, catalog, evidence):
             raise ValueError(f"New and replaced builds need one qualified digest per role: {key}")
         if not prior or existing[key] != digest:
             prior = accepted.get((role, digest))
+        if not prior or key in changes:
+            proof = evidence(key, digest)
+            if (proof["role"], proof["digest"]) != (key, digest) or not proof.get("podUID"):
+                raise ValueError(f"Missing qualified candidate for {key}")
+            if key in changes:
+                plan_image_release.verify_receipt(inventory.ROOT, plan, proof["receipt"], changes)
         if prior:
             rows[key] = {k: v for k, v in prior.items() if k != "tag"}
             continue
-        proof = evidence(key, digest)
-        if (proof["role"], proof["digest"]) != (key, digest) or not proof.get("podUID"):
-            raise ValueError(f"Missing qualified candidate for {key}")
         rows[key] = {"source": "sim-platform-build/" + key + "@" + digest}
         if proof["recipe"]:
             rows[key]["recipe"] = proof["recipe"]

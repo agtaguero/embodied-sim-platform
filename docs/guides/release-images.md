@@ -73,6 +73,19 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - 可用 `--values` 检查当前站点的 JSON 镜像绑定。主发布保留原键，附属 Helm 发布使用 `helm/<集群>/<命名空间>/<发布名>/…`，独立容器使用 `workload/<登记键>`。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。
 - 追加 `--site "$site"` 可离线核对当前修订记录的消费者、正式仓库地址及角色。只给 values 时只能根据其中列出的角色和摘要规划，无法证明工作负载与站点登记一致。计划不授予发布或执行资格。
 
+### 从离线构建生成发布计划
+
+对每个需要重建的角色，用同一提交、基础镜像摘要和本地材料，先执行构建器的 `--check-materials`，再执行 `--offline`。两次使用不同的回执路径。假设本次只有 worker-data 发生变化，可按下面的命令生成待验计划。
+
+```bash
+python3 scripts/dev/plan_image_release.py --commit "$COMMIT" --state "$SITE/releases.json" \
+  --revision "$NEXT_REVISION" --pair "$STAGED_RECEIPT" "$BUILD_RECEIPT" > plan.json
+```
+
+每个重建角色各给一组 `--pair`。首次准备镜像可将 `--state …` 换为 `--initial`，用多个 `--role` 列全本次启动角色。生成计划不会安装首个 Helm 发布。增量计划覆盖已登记的整套镜像，保持无变化的摘要。存在阻塞角色、缺少构建、材料不同、缓存性能测试或无变化时停止，不能将空文件用于后续发布。
+
+后续 `stage --for-plan plan.json` 和 `prepare` 或 `promote` 使用同一份含 `rebuild` 的计划。暂存前与准备发布时都按已确认版本重算变更范围，核对完整提交、构建输入和回执摘要。验收 Job 仍需使用实际候选摘要。人工复用已有版本、上游镜像和历史回退继续用原发布入口，不用材料检查代替构建或验收。
+
 可在计划命令上追加 `--material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256"`。
 `materials.requirements` 汇总此次 `build` 角色的 wheel、npm、Debian 包和外部 Git 提交，列出各自的使用角色。
 相同要求只列一行。Python 版本、允许的哈希集合或专用文件名不同会分行，一份通用 wheel 可能满足多行。
