@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 from pathlib import PurePosixPath
 import threading
 import time
@@ -11,7 +12,7 @@ from local_platform.execution_capacity.resources import Resources
 from .gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready
 from .kubernetes import KubernetesClient, KubernetesTransportUnavailable, temporary_api_failure
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
-                     ClusterUnavailable, canonical_json, internal_callbacks, resource_quantity)
+                     ClusterUnavailable, canonical_json, dns_label, internal_callbacks, resource_quantity)
 from .store import AttemptStore
 from .protocol import AttemptProtocol
 from .profile_v2 import container_resources, paired_topology, peer_role
@@ -59,12 +60,15 @@ def _mount_published_input(pod, claim, area, subpath, input_root):
 
 
 class ClusterExecutor(AttemptProtocol):
-    def __init__(self, store: AttemptStore, client: KubernetesClient, configuration, *, lookup_recipe=None):
+    def __init__(self, store: AttemptStore, client: KubernetesClient, configuration, *, lookup_recipe=None,
+                 object_ca_config_map=None):
         if client.namespace != configuration.namespace:
             raise ValueError("Kubernetes client and execution configuration namespaces differ")
         if internal_callbacks(configuration.callback_url) and not hasattr(store, "invalidate_absent_pods"):
             raise ValueError("The internal worker protocol requires the PostgreSQL authority")
         super().__init__(store, configuration, lookup_recipe=lookup_recipe)
+        self.object_ca_config_map = (dns_label(object_ca_config_map, "object CA ConfigMap")
+                                     if object_ca_config_map is not None else None)
         if configuration.artifact_backend == "s3":
             from .artifact_store.api import configured_artifacts
             self.artifacts = configured_artifacts(store)
@@ -77,11 +81,17 @@ class ClusterExecutor(AttemptProtocol):
     def from_configuration(cls, directory, configuration, *, lookup_recipe=None):
         store = AttemptStore.from_environment(directory, startup_seconds=configuration.startup_seconds,
             lease_seconds=configuration.lease_seconds,exit_seconds=configuration.exit_seconds,finalize_seconds=configuration.finalize_seconds)
+        client = None
         try:
             client = KubernetesClient.from_configuration(configuration)
-            return cls(store, client, configuration, lookup_recipe=lookup_recipe)
+            return cls(store, client, configuration, lookup_recipe=lookup_recipe,
+                       object_ca_config_map=os.environ.get("SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP"))
         except BaseException:
-            store.close()
+            try:
+                if client is not None:
+                    client.close()
+            finally:
+                store.close()
             raise
 
     def close(self):
@@ -241,6 +251,13 @@ class ClusterExecutor(AttemptProtocol):
                                  "items": [{"key": "ca.crt", "path": "ca.crt"}]}})
             mounts.append({"name": "callback-ca", "mountPath": "/var/run/sim-platform-trust", "readOnly": True})
             environment.append({"name": "SIM_PLATFORM_CONTROLLER_CA", "value": "/var/run/sim-platform-trust/ca.crt"})
+        if objects and self.object_ca_config_map:
+            # Staging and the fenced worker use urllib for signed object transfers.
+            # Neither the peer nor the Job needs an S3 access key.
+            volume_specs.append({"name": "object-ca", "configMap": {"name": self.object_ca_config_map,
+                                 "items": [{"key": "ca.crt", "path": "ca.crt"}]}})
+            mounts.append({"name": "object-ca", "mountPath": "/run/sim-object-ca", "readOnly": True})
+            environment.append({"name": "SSL_CERT_FILE", "value": "/run/sim-object-ca/ca.crt"})
         if requirements.gpu_count:
             environment.append({"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT", "value": str(requirements.gpu_count)})
             environment.append({"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility,graphics,display"})
@@ -270,7 +287,8 @@ class ClusterExecutor(AttemptProtocol):
             staging_rate = config.input_staging_mib_per_second.get(profile.id)
             if staging_rate is not None:
                 init_env.append({"name": "SIM_PLATFORM_STAGE_MIB_PER_SECOND", "value": str(staging_rate)})
-            init_mounts = [dict(v) for v in mounts if v["name"] in {"execution-request","execution-scratch","callback-ca"}]
+            init_mounts = [dict(v) for v in mounts if v["name"] in {
+                "execution-request", "execution-scratch", "callback-ca", "object-ca"}]
             init_mounts.append({"name": "execution-inputs", "mountPath": config.input_root, "readOnly": False})
             if prepared:
                 cache_mount = {"name": "generation-cache", "mountPath": CACHE_MOUNT, "readOnly": not publisher}

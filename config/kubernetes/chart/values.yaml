@@ -28,6 +28,8 @@ workerQuota:
 namespaceQuota: {}
 allowedHosts: ""
 allowHttpObjectStore: false
+# Optional immutable CA bundle (ca.crt) provisioned in both control and worker namespaces.
+objectCAConfigMap: ""
 runtimeUser: 1000
 runtimeGroup: 1000
 cacheSize: 4Gi

@@ -151,7 +151,8 @@ def test_paired_profile_reserves_and_fences_each_container(rig, adapter):
                               "simulator_resources": simulator})
     profile = ClusterProfile.from_dict(document)
     rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(),
-        artifact_backend="s3", callback_url="https://api/internal/v1")
+        artifact_backend="s3", callback_url="https://api/internal/v1", callback_ca_config_map="callback-ca")
+    rig.executor.object_ca_config_map = "private-object-ca"
     payload = {"schema": OBJECT_SCHEMA, "source_inputs": {"layout": document["source_artifact"]["layout"]}}
     env = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256, "requirements": resource,
            "callback_url": "https://api/internal/v1", "payload": payload, "image_digest": profile.image}
@@ -162,6 +163,17 @@ def test_paired_profile_reserves_and_fences_each_container(rig, adapter):
         pod = rig.executor._manifest(attempt)["spec"]["template"]
         rig.executor._validate_pod_spec(attempt, pod)
         primary, companion = pod["spec"]["containers"]
+        assert not {"SSL_CERT_FILE", "SIM_PLATFORM_CONTROLLER_CA"} & {v["name"] for v in companion["env"]}
+        assert not {"object-ca", "callback-ca"} & {m["name"] for m in companion["volumeMounts"]}
+        for transfer in (primary, pod["spec"]["initContainers"][0]):
+            paths = {m["name"]: m["mountPath"] for m in transfer["volumeMounts"] if m.get("readOnly")}
+            env = {item["name"]: item.get("value") for item in transfer["env"]}
+            assert env["SSL_CERT_FILE"] == paths["object-ca"] + "/ca.crt"
+            assert env["SIM_PLATFORM_CONTROLLER_CA"] == paths["callback-ca"] + "/ca.crt"
+            assert paths["object-ca"] != paths["callback-ca"]
+            assert "SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE" not in env
+        trust = next(v for v in pod["spec"]["volumes"] if v["name"] == "object-ca")
+        assert trust["configMap"] == {"name": "private-object-ca", "items": [{"key": "ca.crt", "path": "ca.crt"}]}
         assert primary["resources"]["requests"] == {"cpu": "4", "memory": "24576Mi", "nvidia.com/gpu": "1",
                                                     "ephemeral-storage": "27648Mi"}
         assert companion["resources"]["limits"] == {"cpu": "2", "memory": "4096Mi", "ephemeral-storage": "5120Mi"}

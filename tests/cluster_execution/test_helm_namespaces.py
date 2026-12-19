@@ -95,6 +95,37 @@ def test_render_rejects_a_nested_namespace_quota(tmp_path):
     assert result.returncode != 0 and "flat resource map" in result.stderr
 
 
+def test_private_object_ca_is_projected_into_the_control_plane(tmp_path):
+    result = render(tmp_path, "sim-workers", "sim-workers", objectCAConfigMap="private-ca-v1")
+    assert result.returncode == 0, result.stderr
+    pods = {obj["metadata"]["name"]: obj["spec"]["template"]["spec"]
+            for obj in yaml.safe_load_all(result.stdout) if obj["kind"] == "Deployment"}
+    for role in ("api", "orchestrator", "web"):
+        pod = pods["platform-" + role]
+        container, = pod["containers"]
+        env = {item["name"]: item.get("value") for item in container.get("env", [])}
+        volumes = {v["name"]: v for v in pod["volumes"]}
+        mounts = {m["name"]: m for m in container["volumeMounts"]}
+        if role == "web":
+            assert "object-ca" not in volumes and "object-ca" not in mounts and "AWS_CA_BUNDLE" not in env
+            continue
+        assert volumes["object-ca"]["configMap"] == {
+            "name": "private-ca-v1", "items": [{"key": "ca.crt", "path": "ca.crt"}]}
+        assert mounts["object-ca"]["readOnly"] is True
+        assert env["SSL_CERT_FILE"] == env["AWS_CA_BUNDLE"] == mounts["object-ca"]["mountPath"] + "/ca.crt"
+        assert env.get("SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP") == (
+            "private-ca-v1" if role == "orchestrator" else None)
+
+
+@pytest.mark.parametrize("overrides,error", [
+    ({"objectCAConfigMap": "private-v1", "allowHttpObjectStore": True}, "requires HTTPS"),
+    ({"objectCAConfigMap": "../wrong"}, "must be a DNS label"),
+])
+def test_rejects_invalid_object_trust(tmp_path, overrides, error):
+    result = render(tmp_path, "sim-workers", "sim-workers", **overrides)
+    assert result.returncode != 0 and error in result.stderr
+
+
 def test_migrated_root_is_persistent_only_for_controllers(tmp_path):
     claim = "restored-domain"
     result = render(tmp_path, "sim-workers", "sim-workers", controllerDataClaim=claim)

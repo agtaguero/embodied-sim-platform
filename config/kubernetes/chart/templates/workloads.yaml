@@ -1,4 +1,12 @@
 {{- include "sim.checkReleaseBindings" . -}}
+{{- if .Values.objectCAConfigMap }}
+{{- if .Values.allowHttpObjectStore }}
+{{- fail "objectCAConfigMap requires HTTPS object storage" }}
+{{- end }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" .Values.objectCAConfigMap) }}
+{{- fail "objectCAConfigMap must be a DNS label" }}
+{{- end }}
+{{- end }}
 {{- $config := .Values.clusterConfiguration -}}
 {{- if not $config }}
 {{- $existing := lookup "v1" "ConfigMap" .Release.Namespace .Values.clusterConfigMap }}
@@ -110,6 +118,9 @@ spec:
             {{- end }}
             - {name: database, mountPath: /run/sim-db, readOnly: true}
             - {name: objects, mountPath: /run/sim-objects, readOnly: true}
+            {{- if $v.objectCAConfigMap }}
+            - {name: object-ca, mountPath: /run/sim-object-ca, readOnly: true}
+            {{- end }}
             {{- if not $api }}
             - {name: signing, mountPath: /run/sim-signing, readOnly: true}
             {{- end }}
@@ -130,6 +141,13 @@ spec:
             {{- end }}
             - {name: SIM_PLATFORM_DATABASE_CREDENTIAL_FILE, value: /run/sim-db/connection}
             - {name: SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE, value: /run/sim-objects/storage.json}
+            {{- if $v.objectCAConfigMap }}
+            - {name: AWS_CA_BUNDLE, value: /run/sim-object-ca/ca.crt}
+            - {name: SSL_CERT_FILE, value: /run/sim-object-ca/ca.crt}
+            {{- if not $api }}
+            - {name: SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP, value: {{ $v.objectCAConfigMap | quote }}}
+            {{- end }}
+            {{- end }}
             {{- if $v.allowHttpObjectStore }}
             - {name: SIM_PLATFORM_ARTIFACT_ALLOW_HTTP, value: "1"}
             {{- end }}
@@ -167,6 +185,9 @@ spec:
         {{- end }}
         - {name: database, secret: {secretName: {{ ternary $v.secrets.apiDatabase $v.secrets.controllerDatabase $api }}, defaultMode: 288}}
         - {name: objects, secret: {secretName: {{ ternary $v.secrets.apiObjects $v.secrets.controllerObjects $api }}, defaultMode: 288}}
+        {{- if $v.objectCAConfigMap }}
+        - {name: object-ca, configMap: {name: {{ $v.objectCAConfigMap | quote }}, items: [{key: ca.crt, path: ca.crt}]}}
+        {{- end }}
         {{- if not $api }}
         - {name: signing, secret: {secretName: {{ $v.secrets.signing }}, defaultMode: 288}}
         {{- end }}

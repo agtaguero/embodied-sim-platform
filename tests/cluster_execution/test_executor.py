@@ -1014,6 +1014,24 @@ def test_published_model_claim_only_mounts_the_bound_model(rig, monkeypatch):
     assert nested["name"] == "published-model" and nested["subPath"] == binding["sha256"] + "/checkpoints"
 
 
+def test_only_site_configuration_can_supply_object_trust(rig, tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    client, store = Mock(namespace=rig.config.namespace), Mock()
+    monkeypatch.setattr(AttemptStore, "from_environment", lambda *a, **kw: store)
+    monkeypatch.setattr(KubernetesClient, "from_configuration", lambda config: client)
+    name = "SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP"
+    monkeypatch.setenv(name, "../wrong")
+    with pytest.raises(ValueError, match="object CA ConfigMap"):
+        ClusterExecutor.from_configuration(tmp_path, rig.config)
+    client.close.assert_called_once()
+    store.close.assert_called_once()
+    monkeypatch.setenv(name, "private-ca-v1")
+    assert ClusterExecutor.from_configuration(tmp_path, rig.config).object_ca_config_map == "private-ca-v1"
+    monkeypatch.delenv(name)
+    assert ClusterExecutor.from_configuration(tmp_path, rig.config).object_ca_config_map is None
+
+
 def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
     from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
 
@@ -1044,6 +1062,9 @@ def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
     monkeypatch.setattr(rig.store, "manifest", lambda _: None)
     rig.executor.configuration = cfg
     original = rig.executor._manifest(attempt)["spec"]["template"]["spec"]
+    assert not any(v["name"] == "object-ca" for v in original["volumes"])
+    assert not any(entry["name"] == "SSL_CERT_FILE"
+                   for c in original["containers"] + original["initContainers"] for entry in c["env"])
     assert original["volumes"][0] == {"name": "execution-inputs", "emptyDir": {"sizeLimit": "1024Mi"}}
     assert original["initContainers"][0]["image"] == profile.image
     assert original["initContainers"][0]["command"][0] == profile.command[0]

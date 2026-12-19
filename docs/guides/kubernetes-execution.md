@@ -142,6 +142,22 @@ python -m uvicorn local_platform.app.split_api:create_api --factory --host 0.0.0
 
 API 的配置使用 `SIM_PLATFORM_DATABASE_CREDENTIAL_FILE`、`SIM_PLATFORM_AUTH_TOKEN`、`SIM_PLATFORM_CLUSTER_CONFIG`、`SIM_PLATFORM_DATA`。`/livez` 检查进程，`/readyz` 检查数据库及其接单状态。编排器另外需要 `SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE`。对象模式通过 `SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE` 访问版本化 S3，并为每个副本配置可写缓存。PVC 模式需要预先挂载输入及输出卷。
 
+对象端点使用私有 CA 时，在控制和任务命名空间分别预置同名、同内容、带版本号的只读
+[ConfigMap](https://kubernetes.io/docs/concepts/configuration/configmap/)。`ca.crt` 保存 PEM 信任链，
+不含私钥。Chart 的 `objectCAConfigMap` 填该名称，`allowHttpObjectStore` 保持关闭。
+API、编排器和独立迁移进程的 [Boto3](https://docs.aws.amazon.com/boto3/latest/guide/configuration.html)
+使用 `AWS_CA_BUNDLE`。通过 Python 标准库传输的进程由
+[OpenSSL](https://docs.openssl.org/3.0/man3/SSL_CTX_load_verify_locations/) 读取 `SSL_CERT_FILE`。
+Chart 给控制服务设置两项，独立迁移时两项均须指向迁移环境中的受信文件。该设置影响进程的默认
+信任链，若进程还访问其他受信 HTTPS 服务，需提供完整的合并证书包。
+
+编排器通过 `SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP` 将任务命名空间的公开证书挂给暂存容器
+和主 worker，回调的 `callback_ca_config_map` 单独配置。分别核对
+[管理、浏览器和 worker 端点](local-development.md#隔离环境的版本化对象存储)的名称、证书和端口。
+先试读桶版本状态，再用最小任务验证签名 GET、PUT 和错误证书拒绝。轮换时新旧 CA 需有重叠期。
+发布包含两套证书的新名称，滚动重建控制进程并验证新 Job。现有进程可能缓存 TLS 上下文，
+不要仅替换原文件。待使用旧配置的 Job 全部回收后再移除旧 ConfigMap。
+
 ```bash
 python -m local_platform.app.orchestrator
 ```
@@ -609,7 +625,8 @@ worker 使用 `https://<release>-callbacks.<namespace>.svc/internal/v1` 回调�
 
 导入历史业务库时，按[迁移与联合恢复顺序](local-development.md#在隔离实例演练领域数据切换)
 将 `hydrate` 或 `restore-postgres` 的目标设为控制命名空间独立 PVC 上的全新 `platform/`
-子目录。按原快照核对文件来源，保留激活后的同一份数据。将 `controllerDataClaim` 设为此 PVC
+子目录。先在隔离迁移进程挂载 PVC 根目录，由恢复命令创建此前不存在的 `platform/`。
+在安装或重启编排器之前核对原快照来源、实例绑定和目录属主。将 `controllerDataClaim` 设为此 PVC
 的名称。只有编排器挂载该子目录，容器内路径为 `/var/lib/sim-platform`。运行用户需有读写权。
 空库试点可留空。不要将生成输入缓存、开发数据根或前一次恢复的旧副本挂给编排器。
 同机多副本可使用 ReadWriteOnce，跨节点滚动更新须让新旧副本同时访问同一卷，并验证共享文件锁。
