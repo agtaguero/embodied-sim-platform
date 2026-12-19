@@ -170,13 +170,16 @@ class AttemptStore:
 
     def manifest(self, attempt_id):
         with self.lock:
-            row = self._row(attempt_id)
-            if row["job_manifest"] is None:
-                return None
-            value = json.loads(row["job_manifest"])
-            if document_digest(value) != row["job_manifest_sha256"]:
-                raise AttemptFenced("Persisted Kubernetes manifest digest changed")
-            return value
+            return self._stored_manifest(self._row(attempt_id))
+
+    @staticmethod
+    def _stored_manifest(row):
+        if row["job_manifest"] is None:
+            return None
+        value = json.loads(row["job_manifest"])
+        if document_digest(value) != row["job_manifest_sha256"]:
+            raise AttemptFenced("Persisted Kubernetes manifest digest changed")
+        return value
 
     def bind_job(self, attempt_id, uid):
         if not isinstance(uid, str) or not uid:
@@ -300,44 +303,57 @@ class AttemptStore:
             self.database.execute("UPDATE remote_attempts SET pending_reason=?,last_error=COALESCE(?,last_error) WHERE attempt_id=?",
                             ((pending_reason or "")[:2000] or None, (error or "")[:4096] or None, attempt_id))
 
+    def _confirmed_exit(self, row, previous, pod):
+        metadata, status, spec = pod["metadata"], pod.get("status", {}), pod.get("spec", {})
+        phase = status.get("phase")
+        if phase not in {"Failed", "Succeeded"}:
+            return False
+        containers = status.get("containerStatuses", [])
+        initializers = status.get("initContainerStatuses", [])
+        unknown = {"ContainerStatusUnknown", "NodeLost"}
+        reason = status.get("reason", "")
+        if reason in unknown or any(item.get("state", {}).get("terminated", {}).get("reason") in unknown
+                                    or "running" in item.get("state", {}) for item in (*initializers, *containers)):
+            return False
+        if containers and all(type(c.get("state", {}).get("terminated", {}).get("exitCode")) is int
+                              for c in containers):
+            # A partial observation must never shrink the frozen job's container set.
+            expected = {c["name"] for c in spec.get("containers", [])}
+            manifest = self._stored_manifest(row)
+            if manifest:
+                expected.update(c["name"] for c in manifest["spec"]["template"]["spec"]["containers"])
+            if len(expected) > 1:
+                return len(containers) == len(expected) and {c.get("name") for c in containers} == expected
+            return len(containers) == 1 and (not expected or containers[0].get("name") in {None, *expected})
+
+        # Only unstarted Pods may be reclaimed without observing every exit.
+        if (phase != "Failed" or row["pod_uid"] == metadata["uid"]
+                or (previous and previous["phase"] == "Running")):
+            return False
+        if initializers:
+            failed = any(type(c.get("state", {}).get("terminated", {}).get("exitCode")) is int
+                         and c["state"]["terminated"]["exitCode"] != 0 for c in initializers)
+            return (spec.get("restartPolicy") == "Never" and failed
+                    and all(not c.get("containerID") and c.get("started") is not True
+                            and not c.get("lastState") and not c.get("restartCount")
+                            and c.get("state", {}).get("waiting", {}).get("reason") == "PodInitializing"
+                            for c in containers))
+        if containers:
+            return False
+        if spec.get("nodeName"):
+            return reason == "UnexpectedAdmissionError" or reason.startswith("OutOf")
+        return bool(metadata.get("deletionTimestamp") and not status.get("startTime")
+                    and any(c.get("type") == "PodScheduled" and c.get("status") == "False"
+                            and c.get("reason") == "Unschedulable" for c in status.get("conditions", [])))
+
     def observe_pod(self, attempt_id, pod, *, eligible=False):
         metadata, status = pod["metadata"], pod.get("status", {})
         uid, name, phase = metadata["uid"], metadata["name"], status.get("phase", "Unknown")
-        # The final Pod phase plus container termination is evidence. A mere
-        # deletionTimestamp, missing object or NodeNotReady condition is not.
-        containers = status.get("containerStatuses", [])
-        init_failed = any(type(item.get("state", {}).get("terminated", {}).get("exitCode")) is int
-                          and item["state"]["terminated"]["exitCode"] != 0
-                          for item in status.get("initContainerStatuses", []))
-        never_started = all(not item.get("containerID") and item.get("started") is not True
-                            and "running" not in item.get("state", {}) for item in containers)
-        terminal = (phase in {"Succeeded", "Failed"}
-                    and (all("terminated" in item.get("state", {}) for item in containers)
-                         if containers else phase == "Failed"))
-        expected_names = {c["name"] for c in pod.get("spec", {}).get("containers", [])}
-        if len(expected_names) > 1 and expected_names != {c.get("name") for c in containers}:
-            # A bound Pod rejected by kubelet admission never started a process.
-            reason = status.get("reason", "")
-            terminal = (phase == "Failed" and bool(pod["spec"].get("nodeName"))
-                        and not containers and not status.get("initContainerStatuses")
-                        and (reason == "UnexpectedAdmissionError" or reason.startswith("OutOf")))
-            # An unschedulable Pod deleted before binding never reached a kubelet.
-            if (phase == "Failed" and metadata.get("deletionTimestamp") and not pod["spec"].get("nodeName")
-                    and not status.get("startTime") and not containers and not status.get("initContainerStatuses")):
-                terminal = any(c.get("type") == "PodScheduled" and c.get("status") == "False"
-                               and c.get("reason") == "Unschedulable" for c in status.get("conditions", []))
-        if (phase == "Failed" and init_failed and never_started
-                and pod.get("spec", {}).get("restartPolicy") == "Never"):
-            terminal = True
-        if (status.get("reason") == "NodeLost" or any(item.get("state", {}).get("terminated", {}).get("reason")
-                in {"ContainerStatusUnknown", "NodeLost"} for item in containers)):
-            terminal = False
         with self.transaction(attempt_id=attempt_id):
             row = self._row(attempt_id)
-            if row["pod_uid"] == uid and not containers:
-                terminal = False
             previous = self.database.execute("SELECT * FROM remote_pods WHERE attempt_id=? AND uid=?",
                                        (attempt_id, uid)).fetchone()
+            terminal = self._confirmed_exit(row, previous, pod)
             if previous and previous["terminal"] and not terminal:
                 raise AttemptConflict("Observed terminal Pod regressed to a live phase")
             self.database.execute("""INSERT INTO remote_pods(attempt_id,uid,name,node,phase,terminal,last_seen)

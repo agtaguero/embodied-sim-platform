@@ -487,6 +487,80 @@ def test_failed_initializer_proves_main_worker_never_started(rig):
     assert "Permission denied" in value["last_error"]
 
 
+@pytest.mark.parametrize("observed", ["single-waiting", "both-waiting", "missing-exit", "unknown-exit", "duplicate"])
+def test_cancelled_owner_needs_both_container_exits_even_after_reported_init_failure(rig, observed):
+    attempt = submit(rig)
+    key = attempt["attempt_id"]
+    _, _, pod = start(rig, attempt)
+    pod["spec"]["containers"].append({"name": "simulator"})
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    assert rig.executor.cancel(key)["state"] == "cancelling"
+    job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    waiting = {"state": {"waiting": {"reason": "PodInitializing"}}}
+    worker = {"name": "worker", "state": {"terminated": {"exitCode": 1}}}
+    peer = {"name": "simulator", "state": {"terminated": {"exitCode": 0}}}
+    statuses = {
+        "single-waiting": [{"name": "worker", **waiting}],
+        "both-waiting": [{"name": "worker", **waiting}, {"name": "simulator", **waiting}],
+        "missing-exit": [worker, {"name": "simulator", "state": {"terminated": {}}}],
+        "unknown-exit": [worker, {"name": "simulator", "state": {"terminated": {
+            "exitCode": 137, "reason": "ContainerStatusUnknown"}}}],
+        "duplicate": [worker, worker, peer],
+    }
+    pod["status"] = {"phase": "Failed", "initContainerStatuses": [
+        {"state": {"terminated": {"exitCode": 1, "reason": "Error"}}}], "containerStatuses": statuses[observed]}
+    held = rig.executor.reconcile(key)
+    assert held["state"] == "cancelling" and not held["cleanup_complete"]
+    assert POD_FINALIZER in pod["metadata"]["finalizers"]
+    with pytest.raises(AttemptConflict, match="cleanup"):
+        submit(rig, retry=True)
+    pod["status"] = {"phase": "Failed", "containerStatuses": [peer, worker]}
+    released = rig.executor.reconcile(key)
+    assert released["state"] == "cancelled" and released["cleanup_complete"]
+    assert POD_FINALIZER not in rig.kube.objects["pods"][pod["metadata"]["name"]]["metadata"]["finalizers"]
+
+
+@pytest.mark.parametrize("reason", ["ContainerStatusUnknown", "NodeLost"])
+def test_unknown_initializer_exit_cannot_prove_containers_never_ran(rig, reason):
+    attempt = submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    pod["spec"]["containers"].append({"name": "simulator"})
+    pod["status"] = {"phase": "Failed", "initContainerStatuses": [
+        {"state": {"terminated": {"exitCode": 137, "reason": reason}}}],
+        "containerStatuses": [{"name": "worker", "state": {"waiting": {"reason": "PodInitializing"}}}]}
+    assert not rig.store.observe_pod(attempt["attempt_id"], pod)
+
+
+def test_frozen_companion_still_counts_when_missing_from_the_observed_spec(rig, monkeypatch):
+    manifest = rig.executor._manifest
+
+    def paired(attempt):
+        document = manifest(attempt)
+        containers = document["spec"]["template"]["spec"]["containers"]
+        if len(containers) == 1:
+            containers.append({"name": "simulator"})
+        return document
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.executor, "_manifest", paired)
+        attempt = submit(rig)
+    key = attempt["attempt_id"]
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    assert pod["spec"]["containers"].pop()["name"] == "simulator"
+    pod["status"] = {"phase": "Succeeded", "containerStatuses": [
+        {"name": "worker", "state": {"terminated": {"exitCode": 0}}}]}
+    assert not rig.store.observe_pod(key, pod)
+    pod["status"]["containerStatuses"].append({"name": "simulator", "state": {"terminated": {"exitCode": 0}}})
+    assert rig.store.observe_pod(key, pod)
+
+
+def test_unexplained_failure_is_not_an_exit_even_before_worker_start(rig):
+    attempt = submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    pod["status"] = {"phase": "Failed"}
+    assert not rig.store.observe_pod(attempt["attempt_id"], pod)
+
+
 def test_profile_uid_gid_are_shared_by_initializer_and_worker(rig):
     from dataclasses import replace
     profile = replace(rig.profile, run_as_user=1000, run_as_group=1000, fs_group=1000)
