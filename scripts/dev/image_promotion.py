@@ -553,6 +553,26 @@ def _prepared_overlay(path, revision, expected):
     return overlay
 
 
+def _check_committed_rollback(site, directory, state, formal, legacy, target, target_digest):
+    """Check both revision-bound fingerprints before retiring an already committed journal."""
+    revision = state["current"]["revision"]
+    saved = inventory.read(directory / ("observed-" + revision + ".json"))
+    bindings = inventory.read(directory / ("bindings-" + revision + ".json"))
+    previous = _observed_bindings(directory, target)
+    if (saved.get("revision") != revision or saved.get("legacyBindings") != legacy or bindings != legacy
+            or (previous is not None and previous != target_digest)):
+        raise ValueError("Rollback snapshots differ from the committed release")
+    helm = [*site["helm"], "-n", site["namespace"]]
+    values = command_json([*helm, "get", "values", site["release"], "--revision", revision[1:], "--all", "-o", "json"])
+    overlay = image_overlay(values)
+    digest = bindings_digest(revision, overlay)
+    if target_digest != bindings_digest(target, overlay) or saved.get("imageBindingsDigest") != digest:
+        raise ValueError("Recorded rollback bindings differ from the journal or verified observation")
+    observed = live_readback(site, state, formal, legacy)
+    if observed["imageBindingsDigest"] != digest or observed["legacyBindings"] != legacy:
+        raise ValueError("The deployed rollback differs from its verified bindings")
+
+
 def operate(args, catalog, site, *, requested_bindings=None):
     if (site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
             or site["formal"]["pull"] == site["candidate"]["pull"]):
@@ -599,6 +619,23 @@ def operate(args, catalog, site, *, requested_bindings=None):
         legacy_path = directory / "legacy-bindings.json"
         legacy = inventory.read(legacy_path) if legacy_path.exists() else {}
         if args.command == "rollback":
+            retry_from = None
+            if pending and "rollbackRetryFrom" in pending:
+                retry_from = pending.pop("rollbackRetryFrom")
+                if (not rollback_target or not rollback_digest or not pending.get("rollback")
+                        or revision_number(retry_from) <= revision_number(pending["rollback"]["revision"])
+                        or revision_number(pending["current"]["revision"]) != revision_number(retry_from) + 1):
+                    raise ValueError("Invalid failed revision in the rollback journal")
+            if rollback_target and pending == state:
+                # The ledger was committed before the last journal unlink. Never roll back a second time.
+                inventory.validate(state, catalog)
+                if (qualification_only or prepared_digest or not rollback_digest or not legacy_path.is_file()
+                        or not state["rollback"] or args.expected != state["rollback"]["revision"]
+                        or revision_number(rollback_target) >= revision_number(args.expected)):
+                    raise ValueError("The recorded rollback does not match this request")
+                _check_committed_rollback(site, directory, state, formal, legacy, rollback_target, rollback_digest)
+                pending_file.unlink()
+                return
             if not state or not state["rollback"] or state["current"]["revision"] != args.expected:
                 raise ValueError("Rollback needs the current accepted revision and a complete previous release")
             target = state["rollback"]
@@ -626,18 +663,27 @@ def operate(args, catalog, site, *, requested_bindings=None):
                     if formal.manifest(repo, tag)[0] != digest:
                         raise ValueError("Rollback artifact differs from its verified digest")
             actual = "r" + str(current["version"])
-            if actual not in {args.expected, rev}:
+            phase = current["info"]["status"]
+            # A matching image set alone cannot distinguish a rollback from an unrelated Helm upgrade.
+            if actual == rev and rollback_target != target["revision"]:
+                raise ValueError("An existing Helm revision requires an explicit journaled rollback target")
+            # A retry can stop after recording its next revision, before Helm creates it.
+            predecessor = retry_from or args.expected
+            if actual != rev and (actual != predecessor or revision_number(actual) + 1 != revision_number(rev)):
                 raise ValueError("Live Helm release changed before rollback")
-            failed_retry = (actual == rev and current["info"]["status"] == "failed"
-                            and rollback_target == target["revision"])
-            if failed_retry:
+            if actual == retry_from and phase != "failed":
+                raise ValueError("Journaled rollback predecessor is no longer failed")
+            failed_retry = actual in {rev, retry_from} and phase == "failed"
+            if failed_retry or (actual == rev and phase == "deployed"):
                 applied = command_json([*helm, "get", "values", site["release"], "--revision", actual[1:], "--all", "-o", "json"])
                 if applied != target_values:
-                    raise ValueError("Failed rollback values differ from the journaled target")
+                    raise ValueError("Rollback values differ from the journaled target")
+            if failed_retry:
+                retry_from = actual
                 rev = "r" + str(current["version"] + 1)
                 restored = {"current": {**target, "revision": rev}, "rollback": state["current"]}
                 inventory.validate(restored, catalog)
-            elif current["info"]["status"] != "deployed":
+            elif phase != "deployed":
                 raise ValueError("The primary Helm release must finish recovery before rollback can resume")
             current_values = command_json([*helm, "get", "values", site["release"], "--revision", args.expected[1:],
                                            "--all", "-o", "json"]) if site.get("releaseWorkloads") or site.get("releaseHelm") else {}
@@ -650,8 +696,15 @@ def operate(args, catalog, site, *, requested_bindings=None):
             desired_helm = {key: row["values"] for key, row in previous_helm.items()}
             if desired_helm:
                 check_auxiliary_models(site, desired_helm)
-            inventory.write(pending_file, dict(restored, rollbackTarget=target["revision"],
-                                               rollbackBindingsDigest=expected_digest))
+            journal = dict(restored, rollbackTarget=target["revision"], rollbackBindingsDigest=expected_digest)
+            if retry_from or actual == rev:
+                # Registry and model checks can outlast a Helm transition. Recheck before advancing the journal.
+                latest = command_json([*helm, "status", site["release"], "-o", "json"])
+                if latest["version"] != current["version"] or latest["info"]["status"] != phase:
+                    raise ValueError("Live Helm release changed during rollback retry")
+            if retry_from:
+                journal["rollbackRetryFrom"] = retry_from
+            inventory.write(pending_file, journal)
             if actual != rev:
                 def deploy_auxiliaries():
                     release_workloads.restore(site, directory, target["revision"], external, desired_external)

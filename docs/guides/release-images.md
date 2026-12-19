@@ -139,6 +139,8 @@ python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 
 分步部署可用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。若 Helm 已原子回退并产生新修订号，发布器逐项比较原修订和新修订的 Helm 值，验证运行副本后同步修订号，并保留原回退组合。主动执行 `rollback` 成功后，切换前的现役组合进入唯一回退槽。
 
+回退中断且仍有待办日志时，使用最初的 `rollback --from` 修订重试。主发布失败后，日志将失败修订与下次目标修订一起保留。若重试先在辅助服务处中断，发布器会重新核对 Helm 状态和完整的目标值，再继续相邻修订。若主发布已经进入目标修订，须有明确的回退目标且 Helm 值与该目标一致。若发布账本已写完且日志尚未移除，重试只核实目标和当前修订各自的镜像绑定、现场与回读记录，然后结束待办。遇到未知修订、缺少必要的记录或现场不一致时，保留日志和受保护的镜像，先按修订核对实际发布历史。
+
 [发布器配置模板](../../config/kubernetes/images/workstation/publisher.json)记录正式端点、候选端点、凭据文件路径和消费者集群。本站运行时读取 data2 的 `site/conf/image-release.json`。已迁移的站点和新部署可省略 `previousDockerAuthority`。现有站点清理旧标签时，保留这个字段到宿主引用复核结束。集群节点使用读账号。宿主标签可用 `host` 核对。每日 04:15 起，[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定发布程序 `RELEASE_TOOL`、站点配置 `RELEASE_SITE`、Distribution 程序 `REGISTRY_BINARY` 和配置目录 `REGISTRY_CONFIG_DIR` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。
 
 RoboTwin Easy / Hard 的仿真器另有 `--target robotwin-installation`。把官方安装目录中的 `runtime-assets.json` 和 `background_texture.zip.revision` 原样放入 `layer/`。此目标只复制两个文件，保留镜像内 Git 源码目录的所有者。使用原生解释器、正式只读素材挂载验收镜像时，给 `scripts/validation/verify_evaluation_scene_coverage.py` 同时传入布局、解包目录和 `--robotwin-simulator` 指定的仿真器源码目录。检查会逐项运行固定协议的原生身份预检。

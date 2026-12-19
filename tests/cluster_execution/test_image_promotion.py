@@ -978,7 +978,7 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
     monkeypatch.setattr(flow, "command_json", helm)
     def readback(site, state, *args):
         revision = state["current"]["revision"]
-        config = saved["1"] if revision == "r5" else saved["2"]
+        config = saved[revision[1:]]
         return {"legacyBindings": {}, "imageBindingsDigest": flow.bindings_digest(revision, flow.image_overlay(config))}
     monkeypatch.setattr(flow, "live_readback", readback)
     withdraw = SimpleNamespace(command="withdraw", revision="r3")
@@ -1009,6 +1009,7 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
     def rollback(command, check):
         assert "rollback" in command and command[command.index("rollback") + 2] == "1"
         current_rev[0] = 5
+        saved["5"] = saved["1"]
     monkeypatch.setattr(subprocess, "run", rollback)
     monkeypatch.setattr(flow, "live_readback", lambda *a: {"imageBindingsDigest": "changed"})
     with pytest.raises(ValueError, match="Rollback did not restore"):
