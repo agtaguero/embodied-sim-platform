@@ -140,6 +140,13 @@ py=.venv/bin/python
 "$py" -m local_platform.migration restore-legacy --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERED_SQLITE_ROOT"
 ```
 
+运行联合备份与恢复的维护环境须能调用匹配数据库版本的 `pg_dump` 和 `pg_restore`，可通过
+`PG_BINDIR` 指定客户端目录。请用独立的空目标库，先核对端点和库名，保持原写端冻结。
+`restore-postgres` 先核对归档摘要和目标库。空目标再用
+[`pg_restore --list`](https://www.postgresql.org/docs/16/app-pgrestore.html) 检查客户端和目录能否读取，
+随后才校验对象并展开文件，真正写库前加锁复查空库。已提交过数据库的重试只接受匹配的冻结实例，
+跳过客户端调用，仍须复核表、序列、版本清单和文件。恢复点记录的业务实例标识无法区分内容完全相同的源库和副本。
+
 已产生 v2 任务的实例使用 PostgreSQL 联合恢复点。先暂停接单，排空执行、回收和开放上传，停止编排器，执行上面的 `freeze`。对象存储环境还要在同一冻结窗口取得能保留 S3 version ID 的独立提供方快照。恢复清单逐项绑定表、序列、旧文件、artifact revision、对象键、version ID、长度和 SHA-256。以下变量指向本次隔离演练提供的凭据文件。
 
 ```bash

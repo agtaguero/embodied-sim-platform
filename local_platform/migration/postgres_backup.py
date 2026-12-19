@@ -113,12 +113,17 @@ def read_recovery(vault):
     return report, expected
 
 
-def check_database(db, report, *, lock=False):
+def require_frozen_identity(db, report, *, lock=False):
     query = "SELECT state,instance_id::text,source_id::text,snapshot_sha256 FROM domain_authority WHERE singleton"
     row = db.execute(query + (" FOR UPDATE" if lock else "")).fetchone()
     expected = ("FROZEN", report["instance_id"], report["source_id"], report["snapshot_sha256"])
-    if (row != expected or table_evidence(db) != report["tables"]
-            or sequence_evidence(db) != report["sequences"]):
+    if row != expected:
+        raise RuntimeError("Database differs from the frozen recovery point")
+
+
+def check_database(db, report, *, lock=False):
+    require_frozen_identity(db, report, lock=lock)
+    if table_evidence(db) != report["tables"] or sequence_evidence(db) != report["sequences"]:
         raise RuntimeError("Database differs from the frozen recovery point")
 
 
@@ -203,6 +208,14 @@ def backup(credential, current_files, destination, *, object_credential=None, re
             "object_revisions": len(report["object_revisions"]), "replica_checked": recovery_object_credential is not None}
 
 
+def require_empty_target(db):
+    occupied = db.execute("""SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
+        WHERE substr(n.nspname,1,3)<>'pg_' AND n.nspname<>'information_schema'
+          AND c.relkind IN ('r','p','v','m','S','f') LIMIT 1""").fetchone()
+    if occupied:
+        raise RuntimeError("Restore requires a new empty target database")
+
+
 def restore(credential, vault, destination, *, object_credential=None):
     vault = Path(vault).resolve(strict=True)
     destination = Path(destination).absolute()
@@ -212,22 +225,30 @@ def restore(credential, vault, destination, *, object_credential=None):
     dump = vault / "control.dump"
     if stream_digest(dump) != (report["database"]["sha256"], report["database"]["bytes"]):
         raise ValueError("PostgreSQL backup bytes have changed")
-    verify_versions(report.get("object_revisions", []), object_credential)
     with TemporaryDirectory(dir=destination.parent, prefix=".pg-restore-") as staging, connect(credential) as db:
+        # Fail cheaply before reading object bodies or copying the file vault. Keep the migration
+        # lock out of that I/O, then recheck emptiness under the lock before writing to the database.
+        present = db.execute("SELECT to_regclass('sim_platform.domain_authority')").fetchone()[0]
+        if present:
+            require_frozen_identity(db, report)
+        else:
+            require_empty_target(db)
+            tool = pg_tool("pg_restore")
+            subprocess.run(
+                [tool, "--list", str(dump)], check=True, stdout=subprocess.DEVNULL,
+                env={key: os.environ[key] for key in ("PATH", "LD_LIBRARY_PATH") if key in os.environ},
+            )
+        verify_versions(report.get("object_revisions", []), object_credential)
         files = Path(staging) / "files"
         files.mkdir(mode=0o700)
         hydrate(vault, files, (r for r in report["files"] if r["kind"] == "artifact"))
         db.execute("SELECT pg_advisory_lock(184923151,3)")
-        present = db.execute("SELECT to_regclass('sim_platform.domain_authority')").fetchone()[0]
         if not present:
-            occupied = db.execute("""SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
-                WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname<>'information_schema' AND c.relkind IN ('r','p','v','m','S','f') LIMIT 1""").fetchone()
-            if occupied:
-                raise RuntimeError("Restore requires a new empty target database")
+            require_empty_target(db)
             with tool_environment(credential) as env:
                 subprocess.run(
                     [
-                        pg_tool("pg_restore"),
+                        tool,
                         "--no-password",
                         "--single-transaction",
                         "--exit-on-error",

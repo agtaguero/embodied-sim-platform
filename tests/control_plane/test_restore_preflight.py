@@ -1,0 +1,150 @@
+"""Recover only into a fresh database or an exact frozen retry, without touching a real store."""
+from contextlib import closing, nullcontext
+from hashlib import sha256
+from pathlib import Path
+import sqlite3
+import subprocess
+from unittest.mock import Mock
+from uuid import uuid4
+
+import pytest
+
+from local_platform.migration import postgres_backup as backup
+from local_platform.migration.snapshot import encoded, write_document
+
+
+def test_empty_check_excludes_only_system_prefixes():
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.executescript("""
+            CREATE TABLE pg_namespace (oid INTEGER, nspname TEXT);
+            CREATE TABLE pg_class (relnamespace INTEGER, relkind TEXT);
+            INSERT INTO pg_namespace VALUES (1,'pg_catalog'), (2,'pg_toast'), (3,'information_schema');
+            INSERT INTO pg_class VALUES (1,'r'), (2,'r'), (3,'v');
+        """)
+        backup.require_empty_target(db)
+        db.execute("INSERT INTO pg_namespace VALUES (4,'pgdata')")
+        for kind in ("r", "p", "v", "m", "S", "f"):
+            db.execute("INSERT INTO pg_class VALUES (4,?)", (kind,))
+            with pytest.raises(RuntimeError, match="empty target"):
+                backup.require_empty_target(db)
+            db.execute("DELETE FROM pg_class WHERE relnamespace=4")
+
+
+def test_pgdata_is_a_user_schema_in_postgres(empty_postgres_target):
+    with backup.connect(empty_postgres_target) as db:
+        backup.require_empty_target(db)
+        db.execute("CREATE SCHEMA pgdata")
+        db.execute("CREATE TABLE pgdata.keep_this(value text)")
+        with pytest.raises(RuntimeError, match="empty target"):
+            backup.require_empty_target(db)
+
+
+@pytest.mark.parametrize("case", [
+    "fresh", "retry", "damaged", "missing", "bad-client", "occupied", "active", "wrong-instance",
+    "target-filled", "target-changed", "object-failure", "file-failure", "restore-failure",
+])
+def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
+    events = []
+    vault = tmp_path / "recovery"
+    vault.mkdir()
+    dump = vault / "control.dump"
+    payload = b"test-only-backup"
+    dump.write_bytes(payload + (b"changed" if case == "damaged" else b""))
+    report = {
+        "schema": "sim-platform-pg-backup.v2", "instance_id": str(uuid4()),
+        "source_id": None, "snapshot_sha256": None,
+        "database": {"bytes": len(payload), "sha256": sha256(payload).hexdigest()},
+        "files": [], "object_revisions": [], "tables": {}, "sequences": {},
+    }
+    write_document(vault / "recovery.json", {**report, "sha256": sha256(encoded(report)).hexdigest()})
+    destination = tmp_path / "restored"
+    retry = case in {"retry", "active", "wrong-instance", "target-changed"}
+    db = Mock()
+
+    def execute(query):
+        if "to_regclass" in query:
+            value = ("sim_platform.domain_authority" if retry else None,)
+        elif "pg_class" in query:
+            events.append("empty-check")
+            value = (1,) if case == "occupied" or (case == "target-filled" and "lock" in events) else None
+        elif "pg_advisory_lock" in query:
+            events.append("lock")
+            value = None
+        elif query.startswith("SELECT state,"):
+            active = case == "active" or (case == "target-changed" and "lock" in events)
+            value = ("ACTIVE" if active else "FROZEN",
+                     "different" if case == "wrong-instance" else report["instance_id"], None, None)
+        else:
+            assert query.startswith("SET TRANSACTION")
+            value = None
+        return Mock(fetchone=lambda: value)
+
+    db.execute.side_effect = execute
+    db.transaction.return_value = nullcontext()
+    monkeypatch.setattr(backup, "connect", lambda *_: nullcontext(db))
+    monkeypatch.setattr(backup, "require_schema", lambda *_: events.append("schema"))
+    monkeypatch.setattr(backup, "table_evidence", lambda *_: events.append("tables") or {})
+    monkeypatch.setattr(backup, "sequence_evidence", lambda *_: events.append("sequences") or {})
+    monkeypatch.setattr(backup, "frozen_revisions", lambda *_: events.append("catalogue") or [])
+    monkeypatch.setattr(backup, "tool_environment", lambda *_: nullcontext({"PGSERVICE": "test"}))
+    monkeypatch.setenv("PG_BINDIR", str(tmp_path / "clients"))
+    monkeypatch.setenv("PGPASSWORD", "fixture-only")
+
+    def verify(*args):
+        events.append("objects")
+        if case == "object-failure":
+            raise ValueError("objects")
+
+    def hydrate(*args):
+        events.append("files")
+        if case == "file-failure":
+            raise ValueError("files")
+
+    def run(argv, *, check, env, **kwargs):
+        assert check and Path(argv[0]) == tmp_path / "clients" / "pg_restore"
+        assert argv[-1] == str(dump) and not retry
+        if "--list" in argv:
+            events.append("list")
+            assert argv[1:-1] == ["--list"] and kwargs["stdout"] == subprocess.DEVNULL
+            assert not any(k.startswith("PG") for k in env)
+            if case == "missing":
+                raise FileNotFoundError("pg_restore")
+            if case == "bad-client":
+                raise subprocess.CalledProcessError(1, argv)
+        else:
+            events.append("restore")
+            assert "--single-transaction" in argv and "--exit-on-error" in argv
+            assert env["PGSERVICE"] == "test"
+            if case == "restore-failure":
+                raise subprocess.CalledProcessError(1, argv)
+
+    monkeypatch.setattr(backup, "verify_versions", verify)
+    monkeypatch.setattr(backup, "hydrate", hydrate)
+    monkeypatch.setattr(backup.subprocess, "run", run)
+    if case in {"fresh", "retry"}:
+        assert backup.restore("isolated", vault, destination)["state"] == "FROZEN"
+        assert (destination / "database-authority.json").is_file()
+        assert events.count("objects") == events.count("files") == events.count("tables") == 1
+        assert events.index("files") < events.index("lock") < events.index("catalogue")
+        if retry:
+            assert {"list", "restore"}.isdisjoint(events)
+        else:
+            assert events[:7] == ["empty-check", "list", "objects", "files", "lock", "empty-check", "restore"]
+    else:
+        errors = {
+            "damaged": ValueError, "bad-client": subprocess.CalledProcessError, "missing": FileNotFoundError,
+            "object-failure": ValueError, "file-failure": ValueError, "restore-failure": subprocess.CalledProcessError,
+        }
+        with pytest.raises(errors.get(case, RuntimeError)):
+            backup.restore("isolated", vault, destination)
+        assert not destination.exists()
+        if case in {"damaged", "occupied", "active", "wrong-instance", "missing", "bad-client"}:
+            assert {"objects", "files", "lock"}.isdisjoint(events)
+        if case == "target-filled":
+            assert events.count("empty-check") == 2 and events.index("lock") < len(events) - 1
+        if case == "target-changed":
+            assert "lock" in events
+        if case == "object-failure":
+            assert "files" not in events
+        assert ("restore" in events) == (case == "restore-failure")
+    assert not list(tmp_path.glob(".pg-restore-*"))
