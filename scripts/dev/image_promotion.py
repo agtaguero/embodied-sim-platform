@@ -245,34 +245,70 @@ def stage(site, receipt, catalog, *, archive_registry=None):
     return cfg["pull"] + "/" + repo + "@" + digest
 
 
+def acceptance_pods(actual, pods, namespace, name, role, ref, ids):
+    """Match the Job's intended test container against every successful completion."""
+    meta = actual["metadata"]
+    status = actual.get("status", {})
+    conditions = {c["type"] for c in status.get("conditions", []) if c["status"] == "True"}
+    count = status.get("succeeded")
+    if (actual.get("kind") != "Job" or meta.get("name") != name or meta.get("namespace") != namespace
+            or not meta.get("uid") or meta.get("deletionTimestamp")
+            or meta.get("labels", {}).get("sim-platform.io/qualification-role") != role
+            or "Complete" not in conditions or conditions & {"Failed", "FailureTarget"} or status.get("active")
+            or type(count) is not int or count < 1):
+        raise ValueError("Candidate qualification Job has not completed for this role")
+    intended = meta.get("annotations", {}).get("sim-platform.io/qualification-container")
+    template = actual["spec"]["template"]["spec"]["containers"]
+    targets = [c for c in template if c["image"] == ref and (intended is None or c["name"] == intended)]
+    if len(targets) != 1:
+        raise ValueError("Identify a unique candidate container in the qualification Job template")
+    target = targets[0]
+    verified = {}
+    for pod in pods:
+        info = pod["metadata"]
+        state = pod.get("status", {})
+        if state.get("phase") != "Succeeded":
+            continue
+        owners = [o for o in info.get("ownerReferences", []) if o.get("controller") is True]
+        uid = info.get("uid")
+        if (len(owners) != 1 or owners[0].get("kind") != "Job" or owners[0].get("name") != name
+                or owners[0].get("uid") != meta["uid"] or info.get("namespace") != namespace
+                or not uid or uid in verified or info.get("deletionTimestamp")):
+            raise ValueError("Qualification Pod identity differs from the completed Job")
+        matches = [c for c in pod["spec"]["containers"] if c["name"] == target["name"]]
+        statuses = [c for c in state.get("containerStatuses", []) if c["name"] == target["name"]]
+        if (len(matches) != 1 or len(statuses) != 1
+                or any(matches[0].get(key) != target.get(key) for key in ("image", "command", "args"))):
+            raise ValueError("Qualification Pod did not run the selected test container")
+        result = statuses[0]
+        exit_code = result.get("state", {}).get("terminated", {}).get("exitCode")
+        if type(exit_code) is not int or exit_code != 0 or observed_digest(result) not in ids:
+            raise ValueError("Qualification needs the supplied candidate digest and a successful exit")
+        verified[uid] = result["imageID"]
+    if len(verified) != count:
+        raise ValueError("Missing successful acceptance Pods for the completed Job")
+    first = min(verified)
+    return {"job": name, "namespace": namespace, "jobUID": meta["uid"], "container": target["name"],
+            "podUID": first, "imageID": verified[first], "podImages": verified}
+
+
 def qualify(site, receipt, catalog, job):
-    """Bind a completed Kubernetes acceptance Job to its actual candidate Pod image."""
+    """Bind a completed Kubernetes acceptance Job to its actual candidate Pod images."""
+    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", job):
+        raise ValueError("Expected a qualification Job name")
     role, digest, recipe = check_receipt(receipt, catalog)
     cfg = site["candidate"]
-    ref = cfg["pull"] + "/sim-platform-build/" + role + "@" + digest
-    registry = client(cfg)
     repo = "sim-platform-build/" + role
-    manifest_digests = registry.closure(repo, digest)
-    ids = runtime_ids(registry, repo, manifest_digests)
-    kubectl = [*site["kubectl"], "-n", site["qualificationNamespace"]]
+    ref = cfg["pull"] + "/" + repo + "@" + digest
+    registry = client(cfg)
+    ids = runtime_ids(registry, repo, registry.closure(repo, digest))
+    namespace = site["qualificationNamespace"]
+    kubectl = [*site["kubectl"], "-n", namespace]
     actual = command_json([*kubectl, "get", "job", job, "-o", "json"])
-    uid = actual["metadata"]["uid"]
-    if (actual["metadata"].get("labels", {}).get("sim-platform.io/qualification-role") != role
-            or not any(c["type"] == "Complete" and c["status"] == "True" for c in actual["status"]["conditions"])):
-        raise ValueError("Candidate qualification Job has not completed for this role")
-    pods = command_json([*kubectl, "get", "pods", "-l", "job-name=" + job, "-o", "json"])["items"]
-    for pod in pods:
-        if (pod["status"].get("phase") != "Succeeded"
-                or not any(o["uid"] == uid and o.get("controller") for o in pod["metadata"].get("ownerReferences", []))):
-            continue
-        statuses = {c["name"]: c for c in pod["status"]["containerStatuses"]}
-        for container in pod["spec"]["containers"]:
-            result = statuses.get(container["name"], {})
-            if (container["image"] == ref and result.get("state", {}).get("terminated", {}).get("exitCode") == 0
-                    and observed_digest(result) in ids):
-                return {"role": role, "digest": digest, "recipe": recipe, "job": job, "jobUID": uid,
-                        "podUID": pod["metadata"]["uid"], "imageID": result["imageID"], "receipt": receipt}
-    raise ValueError("No successful acceptance Pod ran the supplied candidate digest")
+    selector = "batch.kubernetes.io/controller-uid=" + actual["metadata"]["uid"]
+    pods = command_json([*kubectl, "get", "pods", "-l", selector, "-o", "json"])["items"]
+    verified = acceptance_pods(actual, pods, namespace, job, role, ref, ids)
+    return {"role": role, "digest": digest, "recipe": recipe, "receipt": receipt, **verified}
 
 
 def accepted_builds(state):
@@ -310,6 +346,9 @@ def proposed(state, plan, expected, catalog, evidence):
             if (proof["role"], proof["digest"]) != (key, digest) or not proof.get("podUID"):
                 raise ValueError(f"Missing qualified candidate for {key}")
             if key in changes:
+                if (not proof.get("jobUID") or not proof.get("container") or not proof.get("imageID")
+                        or proof.get("podImages", {}).get(proof["podUID"]) != proof["imageID"]):
+                    raise ValueError("Automatic release requires a verified Job and container for " + key)
                 plan_image_release.verify_receipt(inventory.ROOT, plan, proof["receipt"], changes)
         if prior:
             rows[key] = {k: v for k, v in prior.items() if k != "tag"}

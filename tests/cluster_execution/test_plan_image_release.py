@@ -113,7 +113,8 @@ def initial(repo, *pairs, roles=(DATA,)):
 def proof(pair):
     receipt = pair[1]
     role, digest, recipe = flow.check_receipt(receipt, inventory.read(build.ROOT / updates.CATALOG))
-    return {"role": role, "digest": digest, "recipe": recipe, "podUID": "pod", "receipt": receipt}
+    return {"role": role, "digest": digest, "recipe": recipe, "podUID": "pod", "receipt": receipt,
+            "jobUID": "job", "container": "test", "imageID": digest, "podImages": {"pod": digest}}
 
 
 def test_two_builds_then_web_only_change_uses_confirmed_baseline(repo, builder, monkeypatch, capsys):
@@ -121,6 +122,8 @@ def test_two_builds_then_web_only_change_uses_confirmed_baseline(repo, builder, 
     catalog = inventory.read(repo / updates.CATALOG)
     plan = initial(repo, data, web, roles=(DATA, "web"))
     proofs = {DATA: proof(data), "web": proof(web)}
+    with pytest.raises(ValueError, match="verified Job"):
+        flow.proposed(None, plan, "none", catalog, lambda key, digest: {**proofs[key], "podImages": {}})
     state = flow.proposed(None, plan, "none", catalog, lambda key, digest: proofs[key])
     old = deepcopy(state)
     with pytest.raises(ValueError, match="No image"):
