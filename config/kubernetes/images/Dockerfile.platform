@@ -4,13 +4,15 @@ FROM ${PYTHON_IMAGE} AS runtime
 ARG PYTHON_IMAGE
 WORKDIR /app
 COPY scripts/dev/build_capability_image.py scripts/dev/prepare_worker_wheels.py /opt/build-tools/scripts/dev/
-COPY config/requirements/local.lock.txt /opt/requirements/local.lock.txt
+COPY platform-materials/runtime.lock.txt /opt/requirements/runtime.lock.txt
 RUN python -c 'import os,re; assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["PYTHON_IMAGE"])' \
+ && python -c 'import sys; assert sys.version_info[:2] == (3, 10)' \
  && python -m venv /app/.venv
 RUN --mount=type=bind,source=platform-materials/runtime,target=/opt/host-wheels,ro \
     --mount=type=cache,id=sim-platform-locked-cp310,target=/var/cache/platform-wheels,sharing=locked \
-    /app/.venv/bin/python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --lock /opt/requirements/local.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
- && /app/.venv/bin/python -m pip install --no-index --find-links /var/cache/platform-wheels --no-cache-dir --only-binary=:all: --require-hashes -r /opt/requirements/local.lock.txt
+    /app/.venv/bin/python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --lock /opt/requirements/runtime.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
+ && /app/.venv/bin/python -m pip install --no-index --find-links /var/cache/platform-wheels --no-cache-dir --only-binary=:all: --require-hashes -r /opt/requirements/runtime.lock.txt \
+ && /app/.venv/bin/python -m pip check
 ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SIM_PLATFORM_RUNTIME_ROOT=/app
 
 FROM scratch AS source
@@ -21,12 +23,12 @@ COPY scripts /app/scripts
 COPY docs/validation /app/docs/validation
 
 FROM runtime AS control
-COPY config/requirements/postgres.lock.txt config/requirements/artifacts.lock.txt /opt/requirements/
+COPY platform-materials/control.lock.txt /opt/requirements/control.lock.txt
 RUN --mount=type=bind,source=platform-materials/control,target=/opt/host-wheels,ro \
     --mount=type=cache,id=sim-platform-locked-cp310,target=/var/cache/platform-wheels,sharing=locked \
-    python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --lock /opt/requirements/postgres.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
- && python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --lock /opt/requirements/artifacts.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
- && python -m pip install --no-index --find-links /var/cache/platform-wheels --no-cache-dir --only-binary=:all: --require-hashes -r /opt/requirements/postgres.lock.txt -r /opt/requirements/artifacts.lock.txt
+    python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --lock /opt/requirements/control.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
+ && python -m pip install --no-index --find-links /var/cache/platform-wheels --no-cache-dir --only-binary=:all: --require-hashes -r /opt/requirements/control.lock.txt \
+ && python -m pip check
 COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
@@ -41,6 +43,12 @@ ARG DEBIAN_MIRROR
 RUN --mount=type=bind,source=platform-materials/debs,target=/opt/locked-debs,ro \
     --mount=type=cache,id=sim-platform-debian,target=/var/cache/sim-packages,sharing=locked \
     python /opt/native-build/install_native.py --system
+COPY platform-materials/resource.lock.txt /opt/requirements/resource.lock.txt
+RUN --mount=type=bind,source=platform-materials/resource,target=/opt/host-wheels,ro \
+    --mount=type=cache,id=sim-platform-locked-cp310,target=/var/cache/platform-wheels,sharing=locked \
+    python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --lock /opt/requirements/resource.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
+ && python -m pip install --no-index --find-links /var/cache/platform-wheels --no-cache-dir --only-binary=:all: --require-hashes -r /opt/requirements/resource.lock.txt \
+ && python -m pip check
 COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
@@ -59,7 +67,7 @@ ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 FROM ${EXPORT_PYTHON_IMAGE} AS export-reader
 ARG EXPORT_PYTHON_IMAGE
 COPY scripts/dev/build_capability_image.py scripts/dev/prepare_worker_wheels.py /opt/build-tools/scripts/dev/
-COPY config/requirements/lerobot-export.lock.txt /opt/export.lock
+COPY platform-materials/export.lock.txt /opt/export.lock
 RUN --mount=type=bind,source=platform-materials/export,target=/opt/host-wheels,ro \
     --mount=type=cache,id=sim-platform-locked-cp311-cpu,target=/var/cache/platform-wheels,sharing=locked \
     python -c 'import os,re,sys; assert sys.version_info[:2]==(3,11); assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["EXPORT_PYTHON_IMAGE"])' \

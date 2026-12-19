@@ -340,7 +340,7 @@ def test_libero_demo_image_locks_source_builds_cpu_torch_and_the_native_reader()
 
 @pytest.mark.parametrize("role,groups", [
     ("control", {"runtime", "control"}),
-    ("cpu-resource", {"runtime"}),
+    ("cpu-resource", {"runtime", "resource"}),
     ("cpu-data", {"runtime"}),
     ("cpu-export", {"runtime", "export"}),
     ("native", {"runtime"}),
@@ -356,20 +356,92 @@ def test_standard_role_stages_only_applicable_locked_wheels(tmp_path, role, grou
     for lock, name in (("local", "common"), ("postgres", "postgres"), ("artifacts", "objects"),
                        ("lerobot-export", "reader")):
         (requirements / (lock + ".lock.txt")).write_text(name + "==1.0 --hash=sha256:" + checksum + "\n")
+    with (requirements / "local.lock.txt").open("a") as stream:
+        for name in ("simulator", "test-dep"):
+            stream.write(name + "==1.0 --hash=sha256:" + checksum + "\n")
+    (requirements / "platform-roles.json").write_text(json.dumps({
+        "runtime": ["common"], "resource": ["simulator"], "development": ["test-dep"],
+    }))
+    simulation = wheelhouse / "simulator-1.0-py3-none-any.whl"
+    simulation.write_bytes(retained.read_bytes())
     reader = wheelhouse / "reader-1.0-py3-none-any.whl"
     reader.write_bytes(retained.read_bytes())
     (wheelhouse / "reader-1.0-cp311-cp311-linux_x86_64.whl").write_bytes(b"different bytes")
     (wheelhouse / "extra-3.0-py3-none-any.whl").write_bytes(b"unrelated")
     result = build["platform_wheels"](tmp_path, role, wheelhouse)
-    assert result.keys() == groups and result["runtime"] == {retained.name: checksum}
+    assert result.keys() == groups and result["runtime"][retained.name] == checksum
     material = tmp_path / "platform-materials"
     assert (material / "runtime" / retained.name).read_bytes() == retained.read_bytes()
     expected = {material / "runtime" / retained.name}
+    if role == "native":
+        expected.add(material / "runtime" / simulation.name)
+        assert not list(material.glob("*.lock.txt"))
+    else:
+        assert build["locked_wheel_requirements"]((material / "runtime.lock.txt").read_bytes()) == [
+            "common==1.0 --hash=sha256:" + checksum
+        ]
+        assert {path.name for path in material.glob("*.lock.txt")} == {group + ".lock.txt" for group in groups}
+    if role == "cpu-resource":
+        assert result["resource"] == {simulation.name: checksum}
+        expected.add(material / "resource" / simulation.name)
     if role == "cpu-export":
         assert result["export"] == {reader.name: checksum}
         expected.add(material / "export" / reader.name)
     assert set(material.rglob("*.whl")) == expected
     assert all((material / group).is_dir() for group in groups)
+
+
+def test_standard_roles_share_runtime_locks_and_isolate_simulation_and_development():
+    locks = ROOT / "config/requirements"
+    groups = {role: build["platform_requirements"](locks, role)
+              for role in ("control", "cpu-data", "cpu-export", "cpu-resource", "native")}
+
+    def names(lines):
+        return {line.split("==")[0] for line in lines}
+
+    runtime = groups["cpu-data"]["runtime"]
+    for role, layers in groups.items():
+        if role != "native":
+            assert layers["runtime"] == runtime
+            assert {"pytest", "grpcio-tools", "ruff"}.isdisjoint(names([line for part in layers.values() for line in part]))
+    simulation = {"mujoco", "gymnasium", "glfw", "pyopengl", "pygame"}
+    for role in ("control", "cpu-data", "cpu-export"):
+        assert simulation.isdisjoint(names([line for part in groups[role].values() for line in part]))
+    assert simulation <= names(groups["cpu-resource"]["resource"])
+    assert {"fastapi", "h5py", "pyarrow", "numpy", "grpcio"} <= names(runtime)
+    assert {"psycopg", "boto3"} <= names(groups["control"]["control"])
+    assert names(groups["control"]["control"]).isdisjoint(names(runtime))
+    assert "lerobot" in names(groups["cpu-export"]["export"])
+    assert groups["native"]["runtime"] == build["locked_wheel_requirements"]((locks / "local.lock.txt").read_bytes())
+
+
+@pytest.mark.parametrize("change", ["missing", "duplicate", "collision", "new", "bad-hash", "conflict"])
+def test_platform_locks_reject_incomplete_partition_or_control_drift(tmp_path, change):
+    import shutil
+
+    locks = tmp_path / "locks"
+    shutil.copytree(ROOT / "config/requirements", locks)
+    roles = locks / "platform-roles.json"
+    partition = json.loads(roles.read_bytes())
+    local = locks / "local.lock.txt"
+    if change == "missing":
+        partition["runtime"].remove("numpy")
+    elif change == "duplicate":
+        partition["resource"].append("numpy")
+    elif change == "collision":
+        with local.open("a") as stream:
+            stream.write("\nTyping_Extensions==1 --hash=sha256:" + "a" * 64 + "\n")
+    elif change == "new":
+        with local.open("a") as stream:
+            stream.write("\nnew-package==1 --hash=sha256:" + "b" * 64 + "\n")
+    elif change == "bad-hash":
+        local.write_text(local.read_text().replace("--hash=sha256:", "--hash=sha512:", 1))
+    else:
+        extra = locks / "postgres.lock.txt"
+        extra.write_text(extra.read_text().replace("typing-extensions==", "typing-extensions==9."))
+    roles.write_text(json.dumps(partition))
+    with pytest.raises(ValueError, match="platform group|platform requirement|SHA-256 locked|Conflicting control"):
+        build["platform_requirements"](locks, "control")
 
 
 def test_export_probe_and_writer_share_a_dedicated_cpu_profile():

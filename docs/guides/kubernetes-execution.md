@@ -383,6 +383,11 @@ python3 scripts/dev/build_capability_image.py web --commit HEAD \
 标准角色 `control`、`cpu-resource`、`cpu-data` 和 `cpu-export` 可传 `--wheelhouse "$SIM_WHEEL_DIR"`。
 升级已有集群时先准备两个独立摘要，按示例为导出分配独立 profile，再一起切换三个 handler 和 `dataset_export` 路由。
 普通数据镜像验收导入、预览、传输和发布。导出镜像验收能力探针、HDF5 读回及官方 LeRobot 全帧读回。回退时同时恢复原路由与原镜像。
+[分组清单](../../config/requirements/platform-roles.json)将 `local.lock.txt` 中每个规范包名分到一组。
+控制面和这三个 CPU 角色共享公共组。只有资源检查追加仿真依赖，开发工具留在本地。
+控制面追加 PostgreSQL 和对象存储依赖，共用包必须与公共组的版本、散列一致。
+导出读取器使用独立解释器和锁。原生镜像仍沿用完整平台锁。
+变更本地锁时同步调整分组。构建前会拒绝遗漏、重复或冲突，回执的 `platform_lock_sha256` 记录各安装组的实际锁摘要。
 构建器按源提交中的锁文件筛选宿主 wheel，在回执的 `local_wheels` 中记录文件名和 SHA-256。
 镜像里的目标 Python 从只读材料和 BuildKit 缓存选取兼容发行包，缺项依次查询清华 PyPI 镜像和 PyPI。
 LeRobot 导出解释器按 CPython 3.11 和官方 CPU PyTorch 渠道选择 wheel。安装只读取已核对散列的本地包。

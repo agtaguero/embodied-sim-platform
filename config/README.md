@@ -6,7 +6,8 @@
 
 | 位置 | 内容 | 主要读取方 |
 |---|---|---|
-| `requirements/local.in`、`requirements/local.lock.txt` | 控制面 Python 依赖声明及安装时使用的固定版本 | `scripts/setup/setup_local.sh` |
+| `requirements/local.in`、`requirements/local.lock.txt` | 本地开发与原生 worker 平台层的 Python 依赖及固定版本 | `scripts/setup/setup_local.sh` |
+| `requirements/platform-roles.json` | 从本地锁选择控制面与 CPU worker 的公共依赖和资源检查增量，单列开发工具 | `scripts/dev/build_capability_image.py` |
 | `requirements/lerobot-export.lock.txt` | 独立 LeRobot 导出环境的固定版本 | [LeRobot 导出](../docs/lerobot-export.md) |
 | `version.json` | 平台发布版本的唯一来源 | `local_platform/version.py`、`apps/web/vite.config.ts` |
 | `runtime-specs/<名称>/` | 各基准与模型环境的源码 revision、依赖锁、任务清单（`tasks.json`）、协议元数据及少量安装辅助程序 | `scripts/setup/`、各执行包的 preflight 与身份核验 |
@@ -19,7 +20,7 @@
 
 ## Python 依赖锁
 
-两份锁均为精确版本加全部发布文件的 SHA-256，安装使用 `--require-hashes`。保持版本只更新摘要时，
+各锁记录精确版本和准许的文件 SHA-256，安装使用 `--require-hashes`。保持版本只更新摘要时，
 以现有锁为输入重新生成（命令中的 `<输出>` 写到临时文件，核对版本无变化后替换）：
 
 ```bash

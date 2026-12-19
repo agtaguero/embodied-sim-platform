@@ -252,23 +252,60 @@ def locked_wheel_requirements(content):
     return lines
 
 
-def platform_wheels(context, capability, wheelhouse):
-    """Stage only the selected role's locked wheels; its image resolves missing target ABIs."""
-    groups = {"runtime": ["local.lock.txt"]}
+def platform_requirements(locks, capability):
+    """Derive install groups from the committed locks, without inspecting installed packages."""
+    def load(filename):
+        return locked_wheel_requirements((locks / filename).read_bytes())
+
+    def keyed(lines):
+        result = {}
+        for line in lines:
+            name = re.sub(r"[-_.]+", "-", line.split("==", 1)[0].partition("[")[0]).lower()
+            if name in result:
+                raise ValueError("Duplicate platform requirement: " + name)
+            result[name] = " ".join(line.split())
+        return result
+
+    local = load("local.lock.txt")
+    if capability == "native":
+        return {"runtime": local}
+    if capability not in {"control", "cpu-resource", "cpu-data", "cpu-export"}:
+        raise ValueError("Unknown Python platform capability")
+    packages = keyed(local)
+    roles = json.loads((locks / "platform-roles.json").read_bytes())
+    if (
+        not isinstance(roles, dict) or set(roles) != {"runtime", "resource", "development"}
+        or any(not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names)
+               for names in roles.values())
+        or sorted(n for names in roles.values() for n in names) != sorted(packages)
+    ):
+        raise ValueError("Assign every local.lock.txt package to exactly one platform group")
+    groups = {"runtime": [packages[name] for name in sorted(roles["runtime"])]}
     if capability == "control":
-        groups["control"] = ["postgres.lock.txt", "artifacts.lock.txt"]
-    if capability == "cpu-export":
-        groups["export"] = ["lerobot-export.lock.txt"]
+        extra = keyed(load("postgres.lock.txt") + load("artifacts.lock.txt"))
+        for name in packages.keys() & extra.keys():
+            if name not in roles["runtime"] or packages[name] != extra[name]:
+                raise ValueError("Conflicting control requirement: " + name)
+            del extra[name]
+        groups["control"] = [extra[name] for name in sorted(extra)]
+    elif capability == "cpu-resource":
+        groups["resource"] = [packages[name] for name in sorted(roles["resource"])]
+    elif capability == "cpu-export":
+        # The reader has its own interpreter and may pin different versions.
+        groups["export"] = load("lerobot-export.lock.txt")
+    return groups
+
+
+def platform_wheels(context, capability, wheelhouse):
+    """Stage each role's locked wheels and the exact inputs to the standard image stages."""
+    groups = platform_requirements(context / "config/requirements", capability)
     staged = {}
-    for group, filenames in groups.items():
+    for group, lines in groups.items():
         directory = context / "platform-materials" / group
         directory.mkdir(parents=True)
-        staged[group] = {}
-        if wheelhouse is not None:
-            for name in filenames:
-                lock = context / "config/requirements" / name
-                staged[group].update(stage_wheels(wheelhouse, locked_wheel_requirements(lock.read_bytes()),
-                                                 directory, require_all=False))
+        if capability != "native":
+            (directory.parent / (group + ".lock.txt")).write_text("\n".join(lines) + "\n")
+        staged[group] = {} if wheelhouse is None else stage_wheels(wheelhouse, lines, directory, require_all=False)
     return staged
 
 
@@ -639,14 +676,15 @@ def main():
             arguments = {"PYTHON_IMAGE": pinned(args.python_image)}
             if args.capability == "cpu-export":
                 arguments["EXPORT_PYTHON_IMAGE"] = pinned(args.export_python_image)
-            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse)
             if args.capability == "cpu-resource":
                 descriptor = context / "config/runtime-specs/capture-mujoco/image-build.json"
                 system = json.loads(descriptor.read_bytes())["system_packages"]
                 directory = context / "platform-materials"
+                directory.mkdir()
                 system_lock(descriptor, system, directory)
                 build_sources["DEBIAN_MIRROR"] = args.debian_mirror
                 release_hashes["debian_sha256"] = debian_packages(directory, args.deb_cache)
+            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse)
             target = ["--target", args.capability]
         definition = context / "config/kubernetes/images" / filename
         inputs = {
@@ -658,6 +696,11 @@ def main():
         }
         if staged_wheels is not None:
             inputs["local_wheels"] = staged_wheels
+            if args.capability != "native":
+                inputs["platform_lock_sha256"] = {
+                    group: sha256((context / "platform-materials" / (group + ".lock.txt")).read_bytes()).hexdigest()
+                    for group in staged_wheels
+                }
         if build_sources:
             for mirror in build_sources.values():
                 uri = urlparse(mirror)
