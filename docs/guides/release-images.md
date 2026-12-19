@@ -55,6 +55,23 @@ python3 scripts/dev/resolve_recovery_oidc.py "$slot_manifest" --issuer "$registe
 )
 ```
 
+## 比较已提交的构建输入
+
+在工程根目录用本地 Git 对象生成 JSON 计划。首次部署可多次传 `--role`。未指定角色时，`--initial` 和 `--base` 取工作站现役的 22 个自研角色，`--state` 取本站已验收的角色。厂商镜像与归档恢复镜像单独核对。指定的 `$SITE` 是本站私有目录。
+
+```bash
+python3 scripts/dev/plan_image_updates.py --initial --role web --role control --role worker-data
+python3 scripts/dev/plan_image_updates.py --base HEAD^ --commit HEAD
+python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values "$SITE/values.json"
+```
+
+`--base` 仅比较两个提交。部分发布、失败重试或回退后，按 `--state` 中每个角色实际通过验收的 `source_commit` 分别计算。新完整构建由发布器核对回执中的角色、摘要与配方，随现役和回退记录保存该提交。旧账、外部覆盖层或本地没有对应 Git 对象时按首次构建处理。保留旧账原样，不凭标签推断。仅传已确认的站点记录，待发布计划不能作为基线。
+
+- `build` 表示应按所列目标进行材料检查，再用选定提交完整构建，交给 BuildKit 复用相同的依赖层。删除和改名也按完整目标处理，避免覆盖层遗留旧文件。
+- `hold` 表示仍缺独立构建配方或存在多份现役摘要。解决后重算。构建计划不会复制主机环境、下载、构建、运行任务或更改集群。
+- `unchanged` 仅表示比较范围内的代码和锁没有相关变化。更换外部基础镜像、构建参数或非 Git 输入要显式选中相应角色执行 `--initial`。部署配置另行核对，`deployment_paths` 是比较区间内的提示，不能证明线上配置一致。
+- 可用 `--values` 检查当前站点的 JSON 镜像绑定。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。计划不授予发布或执行资格。
+
 ## 发布一个新构建
 
 应用发布层和 Web 发布层将所选 Git 提交写入镜像的 `org.opencontainers.image.revision` 标签。构建器从实际加载的镜像读回标签，再生成构建回执。

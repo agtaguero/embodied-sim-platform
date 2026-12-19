@@ -289,8 +289,13 @@ def locked_wheel_requirements(content):
 
 def platform_requirements(locks, capability):
     """Derive install groups from the committed locks, without inspecting installed packages."""
+    return platform_groups(lambda name: (locks / name).read_bytes(), capability)
+
+
+def platform_groups(read, capability):
+    """Apply the same grouping to Git blobs and to the archived build context."""
     def load(filename):
-        return locked_wheel_requirements((locks / filename).read_bytes())
+        return locked_wheel_requirements(read(filename))
 
     def keyed(lines):
         result = {}
@@ -307,7 +312,7 @@ def platform_requirements(locks, capability):
     if capability not in {"control", "cpu-resource", "cpu-data", "cpu-export"}:
         raise ValueError("Unknown Python platform capability")
     packages = keyed(local)
-    roles = json.loads((locks / "platform-roles.json").read_bytes())
+    roles = json.loads(read("platform-roles.json"))
     if (
         not isinstance(roles, dict) or set(roles) != {"runtime", "resource", "development"}
         or any(not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names)

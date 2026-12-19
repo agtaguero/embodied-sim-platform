@@ -1,0 +1,197 @@
+"""Committed inputs, per-image baselines and conservative update scope."""
+
+import json
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from scripts.dev import build_capability_image as build, plan_image_updates as updates
+from scripts.dev import release_inventory as inventory
+
+
+def commit(repo, **files):
+    for name, data in files.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data)
+    build.git(repo, "add", "--all")
+    build.git(repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+              "-c", "commit.gpgSign=false", "commit", "-qm", "committed inputs")
+    return build.git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repo(tmp_path):
+    build.git(tmp_path, "init", "--quiet", "--template=")
+    catalog = inventory.read(inventory.CATALOG)
+    files = {updates.CATALOG, updates.WORKSTATION, updates.CAPTURE}
+    files.update(entry["materials"] for entry in catalog.values() if "materials" in entry)
+    for name in files:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(build.ROOT / name, tmp_path / name)
+    shutil.copytree(build.ROOT / updates.LOCKS, tmp_path / updates.LOCKS)
+    commit(tmp_path)
+    return tmp_path
+
+
+def scope(result, action="build"):
+    return {k for k, v in result["roles"].items() if v["action"] == action}
+
+
+def test_initial_does_not_turn_vendor_or_overlay_images_into_automatic_builds(repo, capsys, monkeypatch):
+    job = updates.plan(repo, "HEAD", initial=True)
+    assert len(job["roles"]) == 22
+    assert len(scope(job)) == len(scope(job, "hold")) == 11
+    assert not scope(job, "unchanged")
+    assert {"control", "web", "worker-data", "bench-maniskill", "policy-maniskill-torch"} <= scope(job)
+    assert {"policy-openpi", "bench-libero"} <= scope(job, "hold")
+    for role in ("oidc-recovery", "postgres", "unknown"):
+        with pytest.raises(ValueError, match="registered"):
+            updates.plan(repo, "HEAD", initial=True, roles=[role])
+    monkeypatch.setattr(build, "ROOT", repo)
+    monkeypatch.setattr(sys, "argv", ["plan", "--initial", "--role", "control", "--role", "worker-data"])
+    updates.main()
+    assert scope(json.loads(capsys.readouterr().out)) == {"control", "worker-data"}
+
+
+def test_historical_export_alias_and_multiple_digests_require_review(repo):
+    catalog = inventory.read(repo / updates.CATALOG)
+    catalog["worker-lerobot-export"]["target"] = "cpu-data"
+    commit(repo, **{updates.CATALOG: json.dumps(catalog)})
+    result = updates.plan(repo, "HEAD", initial=True, roles=["worker-lerobot-export"])
+    assert scope(result, "hold") == {"worker-lerobot-export"}
+    images = {"worker-data": "site/data@sha256:" + "1" * 64, "worker-data/warm": "site/data@sha256:" + "2" * 64}
+    state = inventory.advance(None, {"revision": "r1", "images": images}, "none", catalog)
+    result = updates.plan(repo, "HEAD", state=state)
+    assert result["roles"]["worker-data"]["reason"] == "multiple-active-digests"
+    assert scope(result, "hold") == {"worker-data"}
+
+
+def test_scope_uses_committed_blobs_and_both_sides_of_a_rename(repo):
+    old = "local_platform/cluster_execution/executor.py"
+    name = "apps/web/src/a file\nwith separators.ts"
+    before = commit(repo, **{old: "logic"})
+    (repo / name).parent.mkdir(parents=True)
+    (repo / old).rename(repo / name)
+    end = commit(repo)
+    (repo / updates.CATALOG).write_text("not part of this commit")
+    result = updates.plan(repo, end, base=before)
+    assert scope(result) == {"control", "web"}
+    assert result["roles"]["web"]["paths"] == [name]
+    assert result["roles"]["control"]["paths"] == [old]
+    assert not scope(result, "hold")
+    assert not scope(updates.plan(repo, end, base=end))
+    with pytest.raises(ValueError, match="unavailable locally"):
+        updates.plan(repo, end, base="--help")
+
+
+def test_chart_and_receipts_do_not_trigger_image_loops(repo):
+    chart = "config/kubernetes/chart/values.yaml"
+    commit(repo, **{chart: "new: true", "docs/guide.md": "notes", "tests/new.py": "test",
+                    "scripts/dev/plan_image_updates.py": "tools", "apps/web/tests/smoke.test.cjs": "unit",
+                    updates.WORKSTATION: (repo / updates.WORKSTATION).read_text() + "\n"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert len(scope(result, "unchanged")) == 22
+    assert result["deployment_paths"] == [chart]
+    commit(repo, **{"config/version.json": "{}"})
+    assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == {"control", "web"}
+
+
+def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(repo):
+    catalog = inventory.read(repo / updates.CATALOG)
+    catalog["bench-libero"]["target"] = "new"
+    commit(repo, **{updates.CATALOG: json.dumps(catalog)})
+    changed = updates.plan(repo, "HEAD", base="HEAD^")
+    assert not scope(changed)
+    assert scope(changed, "hold") == {"bench-libero"}
+    shared = updates.SPECS + "maniskill/debian-bookworm-amd64.lock.json"
+    commit(repo, **{shared: "shared"})
+    consumers = {"bench-maniskill", "policy-maniskill-torch", "gen-maniskill",
+                 "replay-libero-cpu", "gen-robocasa-mimicgen"}
+    assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == consumers
+    (repo / shared).unlink()
+    commit(repo)
+    assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == consumers
+    descriptor = inventory.read(repo / updates.CAPTURE)
+    for key, expected in [
+        ("system_packages", {"worker-mujoco", "worker-resource"}),
+        ("runtimes", {"worker-mujoco"}),
+    ]:
+        entry = descriptor[key] if key == "system_packages" else descriptor[key][0]
+        commit(repo, **{updates.SPECS + "capture-mujoco/" + entry["lock"]: "changed"})
+        assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == expected
+
+
+def test_compare_effective_requirement_groups_instead_of_installing_them(repo):
+    local = updates.LOCKS + "local.lock.txt"
+    for name, extra in [("pytest", set()), ("mujoco", {"worker-resource"}),
+                        ("h5py", {"worker-resource", "worker-data", "control", "worker-lerobot-export"})]:
+        text = (repo / local).read_text()
+        assert text.count("\n" + name + "==") == 1
+        commit(repo, **{local: text.replace("\n" + name + "==", "\n" + name + "==0.")})
+        result = updates.plan(repo, "HEAD", base="HEAD^")
+        # The native layer still installs the full local.lock.txt.
+        assert {k for k in scope(result) if k in updates.STANDARD} == extra
+        assert "bench-maniskill" in scope(result) and "policy-openpi" in scope(result, "hold")
+    export = updates.LOCKS + "lerobot-export.lock.txt"
+    content = (repo / export).read_text()
+    commit(repo, **{export: content.replace("==", "==0.", 1)})
+    assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == {"worker-lerobot-export"}
+
+
+def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
+    from local_platform.cluster_pod.handlers import source_files
+    worker = set(source_files(build.ROOT))
+    assert not {path for path in worker if updates.control_only(path)}
+    files = {"local_platform/cluster_execution/configuration.py", "local_platform/generation_control/service.py",
+             "docs/validation/validation-capture-capabilities.json", "scripts/validation/validate_libero_registry.py",
+             "contracts/policy.proto", "local_platform/future.py"}
+    commit(repo, **{p: "shared" for p in files})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result, "unchanged") == {"web"}
+    assert all(set(row["paths"]) == files for role, row in result["roles"].items() if role != "web")
+
+
+def test_partial_promotions_missing_commits_and_paired_profiles(repo, monkeypatch):
+    control = "local_platform/app/orchestrator.py"
+    first = build.git(repo, "rev-parse", "HEAD")
+    second = commit(repo, **{control: "orchestration"})
+    third = commit(repo, **{updates.SPECS + "maniskill/linux-amd64-cp312-cu128.lock.txt": "new"})
+    catalog = inventory.read(repo / updates.CATALOG)
+    images = {}
+    for i, (role, base) in enumerate({
+        "control": second, "web": first, "worker-resource": "a" * 40,
+        "worker-data": None, "bench-maniskill": third, "policy-maniskill-torch": first,
+    }.items()):
+        item = catalog[role]
+        recipe = item["dockerfile"] + ("#" + item["target"] if "target" in item else "")
+        row = images[role] = {"recipe": recipe, "source": "example/" + role + "@sha256:" + str(i) * 64}
+        if base:
+            row["source_commit"] = base
+    state = inventory.advance(None, {"revision": "r3", "images": images}, "none", catalog)
+
+    def pinned(name):
+        return "registry/sim-platform/" + name + "@" + images[name]["source"].partition("@")[2]
+
+    profile = {"id": "paired", "image": pinned("bench-maniskill"),
+               "topology": {"policy_image": pinned("policy-maniskill-torch")}}
+    values = {"images": {"control": pinned("control")}, "clusterConfiguration": {"profiles": [profile]}}
+    original = subprocess.check_output
+
+    def local_only(command, **kw):
+        assert command[0] == "git" and "fetch" not in command
+        assert kw["env"]["GIT_ALLOW_PROTOCOL"] == "" and kw["env"]["GIT_NO_LAZY_FETCH"] == "1"
+        return original(command, **kw)
+
+    monkeypatch.setattr(subprocess, "check_output", local_only)
+    job = updates.plan(repo, third, state=state, values=values)
+    assert scope(job) == {"worker-data", "worker-resource", "policy-maniskill-torch"}
+    assert job["roles"]["worker-resource"]["unavailable_base"] == "a" * 40
+    assert job["roles"]["worker-data"]["reason"] == "unknown-build-commit"
+    assert job["review_bindings"] == ["profile/paired/policy_image"]
+    assert "worker-lerobot-export" in scope(updates.plan(repo, third, state=state, roles=["worker-lerobot-export"]))
+    profile["image"] += "0"
+    with pytest.raises(ValueError, match="stale"):
+        updates.plan(repo, third, state=state, values=values)
