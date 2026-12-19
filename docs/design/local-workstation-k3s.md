@@ -22,10 +22,10 @@
 ```mermaid
 flowchart LR
     U["本机浏览器"] --> E["回环入口"]
-    E --> W["Web ×2"]
-    W --> A["API ×2"]
+    E --> W["Web ×1"]
+    W --> A["API ×1"]
     A --> D[("PostgreSQL")]
-    C["编排器 ×2，数据库选主"] --> D
+    C["编排器 ×1，数据库选主"] --> D
     C --> K["Kubernetes API"]
     K --> J["按 attempt 创建 Job / Pod"]
     J -->|"内部 HTTPS 回调"| W
@@ -38,13 +38,15 @@ flowchart LR
 
 | 放置位置（拟用名） | 常驻或按需 | 职责与部署边界 |
 | --- | --- | --- |
-| 宿主、`kube-system` | 单 K3s server，含可调度 agent、内置 etcd、containerd、CNI、CoreDNS。设备插件及节点特征发现 | 原生 K3s 减少一层 Docker 节点文件系统，便于观察 etcd 写入和工作盘。Docker 继续用于构建，节点按 digest 从私库拉取 |
-| `sim-local-system` | Helm release `sim-local`。Web、API、orchestrator 各 2 副本 | Web 代理同源 API。API 受理请求、查询历史和处理回调。编排器用 PostgreSQL epoch 选出一个主实例派发和对账。双副本覆盖进程重启和滚动升级 |
+| 宿主、`kube-system` | 单 K3s server，含可调度 agent、内置 etcd、containerd、CNI、CoreDNS。GPU 阶段再启用设备插件及节点特征发现 | Docker 用于本地构建，节点按 digest 从私库拉取 |
+| `sim-local-system` | Helm release `sim-local`。Web、API、编排器各一份 | Web 代理同源 API。API 接收请求、查询历史和处理回调。编排器沿用 PostgreSQL epoch 选主和对账。单副本重启时允许短暂中断 |
 | `sim-local-data` | PostgreSQL 16 单实例、SeaweedFS 单机 S3 服务，各自独立持久卷和 ClusterIP | 数据库保存权威业务记录、队列、权限和发布索引。对象保存模型、场景、轨迹、录像及导出。SeaweedFS 的 filer 元数据、卷数据与配置均纳入备份。启用人员身份时单建身份库和账号 |
 | `sim-local-jobs` | 每个 attempt 创建 Job，业务容器按 profile 组合 | CPU 作业通常单容器。成对评测在同一 Pod 内运行仿真与策略。输入初始化、双侧退出、回收和封存属于同一次 attempt |
 | `sim-local-qual`、宿主私库 | 隔离验收 Job。候选库和正式库独立运行 | 验收者可建资格 Job，普通工作负载无此权限。私库持久化到机械盘，节点仅获拉取权限。构建、发布账号分开 |
 
-现有 Chart 交付三种 Deployment、两个业务 Service、可选回调 Service、RBAC、PDB、配额及网络策略。PostgreSQL、版本桶、持久卷、命名空间、PriorityClass、GPU 插件、证书、私库和登录网关由站点另行配置。编排器是执行命名空间的写者，API 不需要 Kubernetes 令牌，worker 只持有本次 attempt 的授权。[Chart 默认值](../../config/kubernetes/chart/values.yaml) · [工作负载模板](../../config/kubernetes/chart/templates/workloads.yaml) · [授权清单](../../config/kubernetes/chart/templates/rbac.yaml)
+**本站先运行五个常驻业务 Pod**，含三个应用和两个数据服务。API 和编排器共用 control 镜像。K3s、私库、存储监测及临时 Job 另计。首批只在隔离空库接入 CPU 数据任务，使用 web、control、worker-data 三个自研镜像和两个数据服务镜像。多人登录和审批另行验收。
+
+现有 Chart 交付三种 Deployment、两个业务 Service、可选回调 Service、RBAC、配额及网络策略。Chart 默认每种应用两个副本，本站在 values 覆盖。模板只为副本数大于 1 的应用创建 PDB。PostgreSQL、版本桶、持久卷、命名空间、PriorityClass、GPU 插件、证书、私库和登录网关由站点另行配置。编排器是执行命名空间的写者，API 不需要 Kubernetes 令牌，worker 只持有本次 attempt 的授权。[Chart 默认值](../../config/kubernetes/chart/values.yaml) · [工作负载模板](../../config/kubernetes/chart/templates/workloads.yaml) · [授权清单](../../config/kubernetes/chart/templates/rbac.yaml)
 
 ## 计算预算与单卡能力
 
@@ -53,33 +55,36 @@ flowchart LR
 | 层级 | 建议起步预算 | 核对方法 |
 | --- | --- | --- |
 | 宿主和 Kubernetes 守护进程 | 合计预留 4 CPU、12 GiB RAM，例如 system-reserved 3 CPU / 8 GiB，kube-reserved 1 CPU / 4 GiB | 对照启动后的 Allocatable。节点驱逐余量、桌面及活跃开发负载另行观察 |
-| 应用常驻 | Chart 默认 2 API＋2 编排器合计 4 CPU、4 GiB RAM、16 GiB 临时存储。2 Web 合计 0.2 CPU、256 MiB、64 MiB 临时存储 | 滚动升级每种 Deployment 允许多起 1 Pod。预留升级时重叠、日志和临时缓存 |
+| 应用常驻 | Web、API、编排器总计 2.1 CPU、2,176 MiB 内存、8,224 MiB 临时存储 | 首批在作业排空后升级，核算新旧 Pod 并存。将来增加副本时重算峰值及存储访问模式 |
 | 数据服务及系统插件 | PostgreSQL、SeaweedFS 起步各请求 2 CPU / 4 GiB，另计 DNS、设备插件、监测及实测工作集 | 测导入、冷读模型和备份时的 RSS、数据库连接数、I/O 延迟，再定各自 limits |
-| 作业命名空间 | 先以 12 CPU、48 GiB RAM、40 GiB 临时盘、8 个批处理 Pod 为上界，整卡配额先 0、通过设备验收后 1 | 初期试运行 1 项 GPU 加 1 项轻 CPU。两者的资源向量、磁盘峰值与数据库队列均须容纳。按任务类别限制派发 |
+| 作业命名空间 | CPU 数据任务每次 2 CPU、4 GiB 内存、8 GiB 临时盘。限制同时一个作业，两种 GPU 配额均为零 | 第二批加入资源检查和专用导出，后者需要 2 CPU、8 GiB 内存、16 GiB 临时盘。按最大任务重算配额，继续串行 |
 
 worker 的 CPU、RAM、ephemeral-storage 均设置相等的 requests 和 limits。v2 profile 指定不可抢占的批处理 PriorityClass（`preemptionPolicy: Never`）、工作账号、镜像、handler、超时及必要的 RuntimeClass。批处理 CPU、内存和 Pod 数可以用 `workerQuota`。整卡用 `namespaceQuota["requests.nvidia.com/gpu"]`，临时存储用命名空间级 requests/limits 配额。临时 PVC 的容量、数量另计。用 `configure_cluster_pools` 先输出 CPU/GPU 池计算结果，检查最大 profile 后才给专属数据库使用 `--apply-to`。传给工具的 reserve 从 **Allocatable** 中扣除，计入常驻、升级和开发余量，避免重复扣除 kubelet 已预留资源。[配额模板](../../config/kubernetes/chart/templates/quota.yaml) · [池容量核算](../../scripts/dev/configure_cluster_pools.py)
 
-下列 Helm values 片段对应 CPU 试点。先在资格命名空间验证设备，再把作业命名空间的整卡数和业务库的 GPU 派发容量都调到 1。
+下列 Helm values 片段对应首批试点。12 CPU 和 48 GiB 是批处理配额上限，实际用量由 profile 及资源池限制。专用作业命名空间额外限制非终态 Pod 数。此片段需与本站真实的镜像、配置、网络规则及凭据合用。数据导出阶段把两项临时盘配额调至 16 GiB。启用独占 GPU 任务前先在隔离命名空间验收设备、复核每个任务的 CPU、内存和临时盘上限，再按集群资源设置整卡配额和调度池。
 
 ```yaml
+replicas: {web: 1, api: 1, orchestrator: 1}
 workloadNamespace: sim-local-jobs
 workerQuota:
   priorityClasses: [sim-local-batch]
   hard:
-    pods: "8"
+    pods: "1"
     requests.cpu: "12"
     limits.cpu: "12"
     requests.memory: 48Gi
     limits.memory: 48Gi
 namespaceQuota:
-  requests.ephemeral-storage: 40Gi
-  limits.ephemeral-storage: 40Gi
+  pods: "1"
+  requests.ephemeral-storage: 8Gi
+  limits.ephemeral-storage: 8Gi
   requests.nvidia.com/gpu: "0"
+  requests.nvidia.com/gpu.shared: "0"
 ```
 
 | 业务组合 | 仿真 / 策略的 GPU 需求 | 本机处置及通过条件 |
 | --- | --- | --- |
-| 导入、小数据下载、静态资产检查、LeRobot 导出、LIBERO CPU 回放 | 0 | 优先开通。原始 ZIP、轨迹和导出分别用真实读取器重开，核对版本与字节。原生场景检查走具备对应引擎的 worker |
+| CPU 数据任务 | 0 | 首批从已有文件导入、查询、预览和下载，按[离线试点](../guides/kubernetes-execution.md)关闭联网采集。第二批增加专用导出及能力检查，使用真实读取器重开 HDF5、LeRobot 和对应轨迹。CPU 回放和原生场景检查分别验收 |
 | LIBERO＋π0.5 | CPU Mesa / 1 卡 | 首个 GPU 试点。旧站起点是仿真 2 CPU / 4 GiB / 5 GiB 临时盘，推理 4 CPU / 24 GiB / 27 GiB，合计 6 CPU / 28 GiB / 32 GiB。新节点须重做目标镜像前向、llvmpipe 双相机、真实回合、录像和取消。[成对任务回执](../validation/single-node-paired-libero-20261128.md) |
 | ManiSkill 的已登记 PPO、兼容 RGB 策略 | 1 卡 / CPU | 第二批。先取 LiftPegUpright 的一种固定控制模式。旧站示例为仿真 4 CPU / 12 GiB，策略 1 CPU / 2 GiB。逐步核对动作和原生得分，RGB 另验真图像。[PPO 回执](../validation/single-node-maniskill-peg-joint-20261129.md) |
 | LIBERO-10＋OFT、GR00T | CPU Mesa / 1 卡 | 每个模型独立登记、校验适配器、权重和实际峰值。GR00T 模型最低值 16,384 MiB。还要用本机 24,564 MiB 整卡完成实际前向和原生任务。[历史资格与分配](../validation/single-node-deployment-gaps-20261129.md) |
@@ -129,6 +134,11 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 参见 [Kubernetes API 列表分页](https://kubernetes.io/docs/reference/using-api/api-concepts/#retrieving-large-results-sets-in-chunks)
 和 [Pod 状态字段](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/)。
 
+不同任务不在同一张卡上分时。多卡集群先沿用整卡池，把同一双卡 Pod 放在有足够设备的节点。
+保留 [Kubernetes DRA](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/)
+和 [NVIDIA GPU 驱动适配](https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu)的独立试验。
+在本机 RTX 4090 验证同一任务两侧共享、不同任务互斥、取消回收和协议支持后才考虑切换。不要在同一设备上同时开放两种分配方式。
+
 ### 复核隔离试验的双容器记录
 
 [试验读回](../../scripts/dev/audit_gpu_pair.py)仅供独立试验。当前业务执行器仍要求整卡互斥，同卡证据不能提交为业务资格。
@@ -172,9 +182,11 @@ python -m scripts.dev.plan_workstation_storage --vault "$MIGRATION_VAULT" \
   --layout "$SITE_STORAGE_JSON" --values "$SITE_VALUES_JSON"
 ```
 
-[预算工具](../../scripts/dev/plan_workstation_storage.py)验证快照清单摘要、文件标识和实际挂载，不重读载荷。控制卷按工件路径求和，S3 按所有文件摘要去重，联合备份估算包含控制卷去重工件、保留原版本号的对象副本和一份数据库预算。示例的 64 GiB 控制卷、48 GiB 对象桶与 16 GiB 节点新增量只用于首批 CPU 试算。要另核对实际目录上限、文件系统开销、版本增长、卷预分配、数据库导出、共享输入、解包与构建峰值。将预期增量写入对应分区，必要时在 `growth` 中添加独立项目。全量模型和官方源须另算。
+[预算工具](../../scripts/dev/plan_workstation_storage.py)验证快照清单摘要、文件标识和实际挂载，不重读载荷。控制卷按工件路径求和，S3 按所有文件摘要去重，联合备份估算包含控制卷去重工件、保留原版本号的对象副本和一份数据库预算。示例的 64 GiB 控制卷、48 GiB 对象桶与 16 GiB 节点新增量用于历史数据恢复试算。独立空库只做小样本时，控制卷和对象桶各试算 8 GiB，须在底层验证空间上限和对象服务卷预分配。要另核对实际目录上限、文件系统开销、版本增长、卷预分配、数据库导出、共享输入、解包与构建峰值。将预期增量写入对应分区，必要时在 `growth` 中添加独立项目。全量模型和官方源须另算。
 
 比较常驻、作业、排空后滚动升级和作业与升级重叠四种状态。按一次升级中所有旧副本仍在退出、所有新副本已启动估算。试算假定升级串行，已结束作业的残留、系统组件和数据服务临时写入另计入节点预算。相同文件系统只登记一次。备份与权威数据共用物理盘、任一分区低于估算下限或峰值侵入告警线时返回 1，参数和挂载核验失败返回 2。通过只代表当前假设下的静态预算，不授予派发资格或更改生产水位。
+
+本站按 400 GiB 告警余量、16 GiB 节点新增、8 GiB 数据库、8 GiB 单独的数据服务临时盘与误差、上述两套卷预算试算。三种应用各一份，排空后串行更新。首批空库数据任务建议至少 465 GiB 空闲，加入导出后 473 GiB。历史恢复分别为 561 和 569 GiB。它们是不同阶段的独占预算，若保留两套就要按实际新增量再算。调整上限前要检查实际镜像解包与卷增长。
 
 NVMe 初始水位建议告警 400 GiB、停止 350 GiB，机械盘分别 1 TiB 和 512 GiB。停止线须高于实际 kubelet 驱逐线加在途任务剩余写入峰值。部署后用 [check_workstation_disk](../../scripts/dev/check_workstation_disk.py) 检查目录权限和实际水位。通过专用监测角色定期写入已登记的 `workstation_storage_guard`，验证心跳过期、挂错盘或低于停止线时停止新派发。控制副本默认 4 GiB 临时盘中仅 40% 给对象缓存，须测最大实际物化对象和并发读者。[存储守卫和缓存水位](../guides/kubernetes-execution.md#工作站持久盘和接单水位)
 
@@ -219,11 +231,13 @@ kubelet-arg:
 
 原站角色目录有 **28** 项，已登记的 r45 现役与 r44 回退各启用 **26** 项。本站独立建账，优先准备 `web`、`control`、`postgres`、`seaweedfs`、`worker-data`，按首批用例加入 `worker-lerobot-export`、`worker-resource`、`replay-libero-cpu`，再加 `bench-libero` 和 `policy-openpi`。基础服务按登记的上游 digest，应用按选定主线提交和依赖锁构建。旧站镜像如能取得，先核对源码身份、入口及目标能力。每个角色记录所用 Dockerfile 或上游来源、Git SHA、manifest digest、实拉 imageID 和验收 Job UID。[角色与构建来源](../../config/kubernetes/images/catalog.json) · [旧站发布清单](../../config/kubernetes/images/workstation-release.json)
 
+旧站 26 项中有 22 个自研角色。用[增量计划](../guides/release-images.md#比较已提交的构建输入)核对当前提交的 `build` 和 `hold`。首次只选三种自研镜像。独立构建配方、已备齐材料、生成镜像、实机验收及正式启用分别记账。不能将旧站缺少源码提交的镜像登记成本机增量基线。首批验收后按角色各自通过的提交重算。任务保留已冻结的镜像组合及确切输入版本，新组合重新验收。
+
 ### 3. 带起控制面，建立本机第一版
 
 1. 为隔离试点创建空业务数据库和版本桶。离线迁移角色按本次 `control` 提交运行 `python -m local_platform.persistence.postgres --scope business --credential-file "$MIGRATION_DSN"`，授予 API、controller 分立的最小数据库角色。在确认为空的试点库用 `local_platform.migration activate --empty`（需同时指定 `--credential-file`）。正式迁移的目标库走下一节的导入，保留独立身份。[数据库初始化与迁移](../guides/local-development.md#在隔离实例演练领域数据切换)
 2. 编写本站私有 `values.json`，其中 `images.control/web` 填确切摘要，`workloadNamespace` 与 `clusterConfiguration.namespace` 同为 `sim-local-jobs`。`clusterConfiguration` 用 `schema: sim-platform-cluster.v1`、`artifact_backend: s3`，显式填路由、profile、资源、回调、CA 和工作账号。worker 标签 `app.kubernetes.io/instance` 与 release 名相同。开启有完整 peers 的 NetworkPolicy，关闭公共 Ingress。仓库 `cluster.example.json` 是 PVC 示范，含占位值。以 Chart 对象模式及已核对的 profile 填写本站值。[Chart 配置约束](../../config/kubernetes/chart/templates/config.yaml) · [对象模式与 profile v2](../guides/kubernetes-execution.md#固定能力镜像与-profile-v2)
-3. 空集群需要一个种子 release。先在隔离命名空间对首批候选执行 `stage` 与 `qualify`。用这些不可变摘要和完整站点配置 `helm install` 一份仅回环可达、空项目的控制面。检查 Web、API、编排器 ready、主备 epoch、CPU 试单及候选模型登记状态。当前发布器在 `promote` 中读取已有的 `helm status`、执行 `helm upgrade`，还会在当前 API 容器内检查模型绑定，空命名空间须先满足这三个条件。[发布器实现](../../scripts/dev/image_promotion.py) · [模型绑定检查入口](../../scripts/dev/release_site.py)
+3. 空集群需要一个种子 release。先在隔离命名空间对首批候选执行 `stage` 与 `qualify`。用这些不可变摘要和完整站点配置 `helm install` 一份仅回环可达、空项目的控制面。检查 Web、API、编排器 ready、编排器 epoch、CPU 试单及候选模型登记状态。当前发布器在 `promote` 中读取已有的 `helm status`、执行 `helm upgrade`，还会在当前 API 容器内检查模型绑定，空命名空间须先满足这三个条件。[发布器实现](../../scripts/dev/image_promotion.py) · [模型绑定检查入口](../../scripts/dev/release_site.py)
 4. 以实际 Helm 修订规划首个正式版本。主应用首次可从只含 Chart 消费者的计划开始，独立基础服务先按固定摘要启动并保存回执，后续按已部署的辅助服务流程登记。举例，种子修订为 1、本站尚无已接受清单时，首个主应用正式计划为 `r2`，发布账本前态为 `none`。用已验的 digest、本站正式库引用和完整 values 调用 `promote`。涉及新模型时先用 `reserve` 取得正式引用，在该引用上取得新资格。发布器回读 Helm 修订、实际 Pod、配置及绑定后才接入日常流量。首版没有已验证的 K3s 回退槽，保有原 8080 恢复点。第二个正式版本通过后演练槽间回退。[发布及辅助服务登记](../guides/release-images.md#发布一个新构建)
 
 本站 publisher 配置要指向本地候选库和正式库、各自的写入凭据文件、本站 `stateDirectory`、`candidateDirectory`、隔离资格命名空间，以及带本站 kubeconfig 的 `kubectl`、`helm` 和全部实际 `consumers`。旧站示例中有三个上下文和 `docker exec k3d-…`，新站的 consumers 只填实际使用本站私库的环境。种子部署和回退点若仍引用候选摘要，回收时保留相应内容。[发布站点配置示例](../../config/kubernetes/images/workstation/publisher.json)
@@ -242,10 +256,10 @@ kubectl apply --dry-run=server -f "$SITE/rendered.yaml"
 "$SITE_PY" -m scripts.dev.configure_cluster_pools --kubeconfig "$KUBECONFIG" \
   --node-selector execution.sim-platform.io/pool=local --config "$SITE/values.json" \
   --reserve-cpu "$POOL_RESERVE_CPU" --reserve-memory-mib "$POOL_RESERVE_RAM_MIB" \
-  --reserve-ephemeral-mib "$POOL_RESERVE_DISK_MIB"
+  --reserve-ephemeral-mib "$POOL_RESERVE_DISK_MIB" --max-cpu-jobs 1 --max-gpu-slots 0
 ```
 
-安装后检查一次升级及 Pod 重新就绪，再从本机打开转发端口。用节点侧 CRI 读回 digest，API 侧核对领域权威身份、已装 schema 和接单状态，编排器侧核对主备与实际工作命名空间。就绪探针要求业务库已激活，可用外部入口关闭、项目接单开关或试点账号隔离真实流量。
+确认以上预检符合预期后，用本站专用的业务库凭据单独配置池上限，实际读回派发容量。安装后检查一次升级及 Pod 重新就绪，再从本机打开转发端口。用节点侧 CRI 读回 digest，API 侧核对领域权威身份、已装 schema 和接单状态，编排器侧核对选主结果与实际工作命名空间。就绪探针要求业务库已激活，可用外部入口关闭、项目接单开关或试点账号隔离真实流量。
 
 ```bash
 kubectl -n sim-local-system rollout status deployment/sim-local-api
@@ -265,7 +279,9 @@ kubectl -n sim-local-system port-forward --address 127.0.0.1 svc/sim-local-web 1
 | 输入与资格 | 将试点的模型、资产、官方源封存为版本化输入，记录 object key、VersionId、大小、SHA-256 和包内清单。设置 `model_artifact`、`source_artifact`，重新执行目标镜像资格、原生 preflight 和方案冻结 | 新 Pod 在空缓存下只读取得固定输入。旧 READY 与历史结果可追溯。新执行身份需独立取得资格。每个启用组合有镜像、适配器、相机、动作、seed、预算和回收回执 |
 | 大输入与发布 | 初期按 attempt 下载并验散列。热测后有需要再为固定输入发布只读 PVC，并配置跨命名空间的 `generationPublicationReadClaim` 指到同一发布内容。输出先进入 attempt 私有暂存区 | 内容不符拒绝执行。控制面核对 run、attempt、Pod UID、版本、长度和 SHA 后只发布一次。删除缓存或重建 API 后通过确切版本读回。[输入发布与读回](../guides/kubernetes-execution.md#发布数据合成配方和固定输入) |
 
-迁移工具按已登记的 SQLite 域、文件根和生成记录建快照。逐项对照本机的 `settings.json`、`.local-data/model-bindings/`、`.local-data/source-replay/`、`.runtimes/assets/` 和 `.models/`，将仍被日常工作引用的内容映射到新站点设置、模型对象或基准资产。登记清单至少包含原引用、目标 revision、字节、SHA-256 和一次业务读回。原生解释器留在开发布局，集群从镜像提供对应版本。[快照文件范围](../../local_platform/persistence/file_paths.py) · [领域数据库清单](../../local_platform/persistence/domain.py)
+迁移工具按已登记的 SQLite 域、文件根和生成记录建快照。逐项对照本机的 `settings.json`、`.local-data/model-bindings/`、`.local-data/source-replay/`、`.runtimes/assets/` 和 `.models/`，将仍被日常工作引用的内容映射到新站点设置、模型对象或基准资产。登记清单至少包含原引用、目标 revision、字节、SHA-256 和一次业务读回。迁移期保留本地解释器，集群从镜像提供对应版本。[快照文件范围](../../local_platform/persistence/file_paths.py) · [领域数据库清单](../../local_platform/persistence/domain.py)
+
+**本地环境何时可以移除。** 按解释器和虚拟环境列出仍在用它的角色、验收脚本、重建工具与回退入口。每个依赖方都要在无宿主虚拟环境、无个人缓存的隔离环境中，从固定源码和构件库完成离线重建，按相同输入通过实际读回或适用的原生验收，并演练切换到已验证的回退版。确认工具链也能独立运行、旧服务已停用、没有遗漏的任务和恢复点引用后，才逐项退役。未验证的角色继续保留所需环境。先分离仍在使用的资产、模型和官方回放源，禁止将整个 `.runtimes/` 当作可删除缓存。
 
 正式切换用最后一次冻结所得版本，空试点库的 `activate --empty` 与 `import` 目标分开。保留必要的原格式文件根和源端恢复点，逐项核实新增前端页面、运行比较、批次、场景编辑、采集和数据导出在分离式 API 也能操作。真实业务 Pod 的挂载清单应只含该任务的输入、输出与运行配置，确保没有宿主工程根、开发 SQLite、权重目录或 Docker socket。业务子路径或模型输入尚未满足时，在站点开放清单注明对应范围。
 
@@ -276,7 +292,7 @@ kubectl -n sim-local-system port-forward --address 127.0.0.1 svc/sim-local-web 1
 | 阶段 | 预估 | 准入或交付证据 |
 | --- | --- | --- |
 | A 盘点及节点 | 0.5–1 人日 | UUID、备份余量、GPU 所有权、路由、版本和端口清单。一次节点重启后 Ready，外部不可访问私有端点 |
-| B 数据与首版控制面 | 1–2 人日 | 独立两版对象读回、PG 重启、回调 TLS 及网络正反例通过。两副本各自冷读。种子安装和首次正式发布可复现 |
+| B 数据与首版控制面 | 1–2 人日 | 独立两版对象读回、PG 重启、回调 TLS 及网络正反例通过。逐个重启并验证冷读，增加副本后另测换主。种子安装和首次正式发布可复现 |
 | C CPU 业务 | 0.5–1 人日 | 浏览器导入一个已知数据集，查询轨迹、预览、下载并用官方库重开导出。静态资产可浏览。若开放 MuJoCo 场景短步执行，加入 `worker-mujoco` 并验证其原生渲染。记录原始任务 ID、Job/Pod UID、镜像和对象版本 |
 | D 单卡闭环 | 1–2 人日 | 从工作台执行 LIBERO＋π0.5 选定初态。保存首帧、动作、原生终态、可播放录像和结果散列。在运行中取消另一任务，两侧退出并有回收证明，随后新任务获同卡。补测 CPU 伴随 GPU 的 ManiSkill |
 | E 迁移、恢复与日常入口 | 1–2 人日加实测停写窗口 | 干净目标恢复并冷读。二次提交与编排换主无重复发布。切回演练成功。核验最后冻结点后才将日常入口接入本站，先仅开放已验 profile |
@@ -309,4 +325,4 @@ kubectl -n sim-local-system port-forward --address 127.0.0.1 svc/sim-local-web 1
 | 新库已激活，准备切流或刚切流 | 关闭入口写入、排空目标，核对从冻结点起的写入和开放上传。确认零新增时才可用已验证的原格式恢复点恢复旧入口。有新增则先保全它们，并按下一行处理 |
 | 目标已经受理新工作 | 首选在同一业务权威库上回退兼容的应用与镜像。先核对 schema 和当前冻结的模型/profile 兼容性。数据库或对象格式不兼容时，在空目标恢复联合点、核对新增写入的处置与可接受的恢复点，再切回。旧 SQLite 无法承接 v2 账本。禁止原库和恢复库同时接单 |
 
-**日常运维。** 私库只保留现役和最近一个已验证回退组合，按发布账本、活跃消费者和离线恢复引用处理候选。持续记录盘水位、备份完成与恢复时长、失败回收和 GPU 等待。若 48 GiB 试点桶或 84 GiB 镜像预算不足，先按真实数据量扩盘或迁移存储，并给权威对象保留独立物理备份。每次迁移后从空缓存按原版本读回。新增单卡节点可提高独立任务吞吐。独占池要运行现有双卡成对任务，需在**同一可调度节点**提供两张合格 GPU。节点、镜像、资源类或模型身份变化后重新计算池容量并验证受影响组合。[镜像退役规则](../guides/release-images.md) · [放置检查](../../local_platform/cluster_execution/executor.py)
+**日常运维。** 私库只保留现役和最近一个已验证回退组合，按发布账本、活跃消费者和离线恢复引用处理候选。持续记录盘水位、备份完成与恢复时长、失败回收和 GPU 等待。若对象桶或镜像预算不足，先按真实数据量扩盘或迁移存储，并给权威对象保留独立物理备份。每次迁移后从空缓存按原版本读回。新增单卡节点可提高独立任务吞吐。独占池要运行现有双卡成对任务，需在**同一可调度节点**提供两张合格 GPU。节点、镜像、资源类或模型身份变化后重新计算池容量并验证受影响组合。[镜像退役规则](../guides/release-images.md) · [放置检查](../../local_platform/cluster_execution/executor.py)
