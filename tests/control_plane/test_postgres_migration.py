@@ -14,6 +14,12 @@ from tests.control_plane import test_postgres_split as split
 api_db = split.api_db
 
 
+# A real v2 ledger definition removed in c9a5a02c. Keep it in the SQLite
+# rollback template and out of the count of tables copied to PostgreSQL.
+RETIRED_DDL = """CREATE TABLE robocasa_execution_keys (
+    key TEXT PRIMARY KEY, request_sha256 TEXT NOT NULL, execution_id TEXT NOT NULL)"""
+
+
 def test_import_preserves_qualification_receipts_and_fences_ordinary_writes(
         postgres_credentials, api_db, tmp_path, monkeypatch):
     from psycopg.errors import ObjectInUse
@@ -141,10 +147,14 @@ def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres
         resource_before = legacy.get(resource_url).json()
         with pytest.raises((RuntimeError, BlockingIOError)):
             capture(source, vault)
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
+        db.execute(RETIRED_DDL)
     manifest = capture(source, vault)
     with pytest.raises(RuntimeError, match="frozen"):
         create_app(source)
     result = import_snapshot(credential, vault)
+    assert result["retained_empty_tables"] == ["runs.robocasa_execution_keys"]
+    assert result["verified_tables"] == sum(len(db["tables"]) for db in manifest["databases"].values()) - 1
     assert result == import_snapshot(credential, vault)
     assert result["readback"]["managed_model_versions"] == 1
     assert result["readback"]["episodes"] == result["readback"]["datasets"] == 1
@@ -181,6 +191,9 @@ def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres
     freeze_target(credential, files)
     report = reverse(credential, vault, files, recovered)
     assert report["verified_tables"] == result["verified_tables"]
+    assert report["retained_empty_tables"] == result["retained_empty_tables"]
+    with closing(sqlite3.connect(recovered / "platform.sqlite3")) as db:
+        assert db.execute("SELECT * FROM robocasa_execution_keys").fetchall() == []
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "sqlite")
     with TestClient(create_app(recovered), headers=headers) as restored:
         assert (
@@ -502,3 +515,80 @@ def test_only_mount_recovery_directory_is_excluded_from_snapshot(tmp_path, monke
     assert [path for path, _ in walk_sources(tmp_path)] == paths[1:]
     monkeypatch.setattr(Path, "is_mount", lambda path: False)
     assert {path for path, _ in walk_sources(tmp_path)} == set(paths)
+
+
+@pytest.fixture
+def retired_template(tmp_path):
+    from local_platform.migration.snapshot import database_snapshot
+
+    with closing(sqlite3.connect(tmp_path / "platform.sqlite3")) as db:
+        db.execute(RETIRED_DDL)
+    vault = tmp_path / "vault"
+    vault.mkdir(mode=0o700)
+    record = database_snapshot(tmp_path, vault, "runs", "platform.sqlite3")
+    with closing(sqlite3.connect(vault / record["snapshot"])) as db:
+        yield db, record
+
+
+def test_retired_table_survives_with_its_sealed_empty_digest(retired_template):
+    from unittest.mock import Mock
+    from local_platform.migration.tables import domain_tables, measure, verify_retained_tables
+
+    db, record = retired_template
+    target = Mock()
+    target.execute.return_value.fetchone.return_value = (True,)
+    assert record["tables"] == {"robocasa_execution_keys": measure(())}
+    tables, retained = domain_tables(db, target, "sim_runs", snapshot=record)
+    assert not tables and retained == ["robocasa_execution_keys"]
+    assert target.execute.call_args.args[1] == ("sim_runs", "robocasa_execution_keys")
+    db.executescript("""
+        CREATE TEMP TABLE restored (id TEXT PRIMARY KEY);
+        CREATE TEMP TRIGGER on_restore AFTER INSERT ON restored
+        BEGIN INSERT INTO robocasa_execution_keys VALUES (NEW.id, 'digest', 'execution'); END;
+        INSERT INTO restored VALUES ('id');
+    """)
+    with pytest.raises(ValueError, match="contains data"):
+        domain_tables(db, target, "sim_runs", snapshot=record)
+    with pytest.raises(ValueError, match="contains data"):
+        verify_retained_tables(db, retained)
+
+
+@pytest.mark.parametrize("change", ["unlisted", "extra", "count", "digest", "definition"])
+def test_retired_table_rejects_unverified_inventory(retired_template, change):
+    from unittest.mock import Mock
+    from local_platform.migration.tables import domain_tables
+
+    db, record = retired_template
+    target = Mock()
+    target.execute.return_value.fetchone.return_value = (True,)
+    entry = record["tables"]["robocasa_execution_keys"]
+    if change == "unlisted":
+        record["tables"].clear()
+    elif change == "extra":
+        record["tables"]["unknown"] = entry
+    elif change == "count":
+        entry["count"] = 1
+    elif change == "digest":
+        entry["sha256"] = "a" * 64
+    else:
+        db.execute("ALTER TABLE robocasa_execution_keys ADD COLUMN payload TEXT")
+    with pytest.raises(ValueError, match="inventory|retired table"):
+        domain_tables(db, target, "sim_runs", snapshot=record)
+
+
+@pytest.mark.parametrize("change", ["unknown", "active", "other-domain", "no-snapshot", "target-exists"])
+def test_no_exception_for_unregistered_or_existing_tables(retired_template, change):
+    from unittest.mock import Mock
+    from local_platform.migration.tables import domain_tables
+
+    db, record = retired_template
+    target = Mock()
+    target.execute.return_value.fetchone.return_value = (change != "target-exists",)
+    target.execute.return_value.fetchall.return_value = []
+    schema = "sim_resources" if change == "other-domain" else "sim_runs"
+    if change in {"unknown", "active"}:
+        name = "robocasa_other" if change == "unknown" else "robocasa_serial_execution_keys"
+        db.execute("ALTER TABLE robocasa_execution_keys RENAME TO " + name)
+        record["tables"][name] = record["tables"].pop("robocasa_execution_keys")
+    with pytest.raises(ValueError, match="No versioned domain table"):
+        domain_tables(db, target, schema, snapshot=None if change == "no-snapshot" else record)

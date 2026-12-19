@@ -12,7 +12,7 @@ from local_platform.persistence.postgres import connect, require_schema
 from .files import generation_document, object_path
 from .readback import verify_datasets, verify_documents
 from .snapshot import encoded, read_manifest, verify_snapshot
-from .tables import import_table, source_tables
+from .tables import domain_tables, import_table
 
 
 def sql_identity(relative):
@@ -109,11 +109,11 @@ def import_snapshot(credential, vault):
             }:
                 raise RuntimeError("The target is active, frozen, or belongs to another source")
         parts = 0
+        retained = []
         for domain, record in manifest["databases"].items():
             with closing(snapshot_connection(vault / record["snapshot"])) as original:
-                definitions = list(source_tables(original, db, "sim_" + domain))
-                if {t.name for t in definitions} != set(record["tables"]):
-                    raise ValueError("The domain inventory differs from the sealed source")
+                definitions, archived = domain_tables(original, db, "sim_" + domain, snapshot=record)
+                retained.extend(f"{domain}.{name}" for name in archived)
                 for table in definitions:
                     import_table(db, original, table, manifest["source_id"], record["tables"][table.name])
                     parts += 1
@@ -133,6 +133,7 @@ def import_snapshot(credential, vault):
         "source_id": manifest["source_id"],
         "snapshot_sha256": manifest["sha256"],
         "verified_tables": parts,
+        "retained_empty_tables": sorted(retained),
         "files": len(manifest["files"]),
         "readback": readback,
         "historical_rows": sum(r["count"] for r in manifest["history"].values()),

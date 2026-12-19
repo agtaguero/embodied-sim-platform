@@ -16,7 +16,7 @@ from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, sn
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, generation_document
 from .snapshot import read_manifest, verify_snapshot
-from .tables import measure, measure_target, quote, source_tables
+from .tables import domain_tables, measure, measure_target, quote, verify_retained_tables
 
 
 def require_idle_controller(db):
@@ -158,6 +158,7 @@ def reverse(credential, vault, current_files, destination):
         tmp = Path(tempfile.mkdtemp(dir=destination.parent, prefix=".domain-restore-"))
         try:
             count = 0
+            retained = []
             for domain, relative in DOMAIN_FILES.items():
                 input_record = manifest["databases"].get(domain)
                 if input_record is None:
@@ -170,7 +171,8 @@ def reverse(credential, vault, current_files, destination):
                     closing(sqlite3.connect(path)) as target,
                 ):
                     base.backup(target)
-                    tables = list(source_tables(target, db, "sim_" + domain))
+                    tables, archived = domain_tables(target, db, "sim_" + domain, snapshot=input_record)
+                    retained.extend(f"{domain}.{name}" for name in archived)
                     require_template_tables(db, domain, {table.name for table in tables})
                     target.execute("PRAGMA foreign_keys=ON")
                     with target:
@@ -183,6 +185,7 @@ def reverse(credential, vault, current_files, destination):
                         for table in tables:
                             if measure(target.execute(table.source_query())) != measure_target(db, table):
                                 raise ValueError("Reverse readback differs for " + table.identity)
+                        verify_retained_tables(target, archived)
                         count += len(tables)
             # The active file source supplies new artifacts and deliberate deletions after cutover.
             with tempfile.TemporaryDirectory(dir=tmp.parent, prefix=".domain-files-") as new_vault:
@@ -208,4 +211,9 @@ def reverse(credential, vault, current_files, destination):
         except BaseException:
             shutil.rmtree(tmp)
             raise
-    return {"verified_tables": count, "source_id": source, "historical_evidence_retained": historical}
+    return {
+        "verified_tables": count,
+        "retained_empty_tables": sorted(retained),
+        "source_id": source,
+        "historical_evidence_retained": historical,
+    }
