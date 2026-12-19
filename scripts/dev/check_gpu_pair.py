@@ -72,7 +72,99 @@ def check_node(node, profile):
     return int(memory)
 
 
-def inspect_pair(node, plugin, document, reserve_vram_mib):
+def device_resource(key):
+    return key in {GPU, SHARED} or key.startswith("nvidia.com/mig-")
+
+
+def has_device(mapping):
+    if not isinstance(mapping, dict):
+        raise ValueError("Expected a Pod resource map")
+    return any(device_resource(k) and resource_quantity(v) != 0 for k, v in mapping.items())
+
+
+def claims_devices(resources):
+    if not isinstance(resources, dict):
+        raise ValueError("Expected Pod or container resource requirements")
+    return (bool(resources.get("claims")) or has_device(resources.get("requests", {}))
+            or has_device(resources.get("limits", {})))
+
+
+def pod_device_state(pod):
+    """Conservatively count declared device use, including init, restart and resize state."""
+    spec = pod["spec"]
+    status = pod.get("status", {})
+    requested = (bool(spec.get("resourceClaims") or status.get("resourceClaimStatuses"))
+                 or claims_devices(spec.get("resources", {})) or has_device(spec.get("overhead", {})))
+    finished = (status.get("phase") in {"Succeeded", "Failed"}
+                and status.get("reason") not in {"NodeLost", "ContainerStatusUnknown"})
+    if not spec.get("containers"):
+        raise ValueError("Incomplete Pod container inventory")
+    for group, records in (("initContainers", "initContainerStatuses"), ("containers", "containerStatuses"),
+                           ("ephemeralContainers", "ephemeralContainerStatuses")):
+        targets = spec.get(group, [])
+        actual = status.get(records, [])
+        names = {container["name"] for container in targets}
+        if len(names) != len(targets) or not all(names):
+            raise ValueError("Incomplete or duplicate Pod container names")
+        if len(actual) != len(names) or {item["name"] for item in actual} != names:
+            finished = False
+        for item in targets:
+            requested |= claims_devices(item.get("resources", {}))
+        for item in actual:
+            requested |= has_device(item.get("allocatedResources", {})) or claims_devices(item.get("resources", {}))
+            state = item.get("state", {})
+            exit_state = state.get("terminated", {})
+            if (set(state) != {"terminated"} or type(exit_state.get("exitCode")) is not int
+                    or exit_state.get("reason") in {"NodeLost", "ContainerStatusUnknown"}):
+                finished = False
+    if not requested:
+        return None
+    if pod["metadata"].get("deletionTimestamp"):
+        return "deleting"
+    if finished:
+        return "completed"
+    return "unconfirmed" if status.get("phase") in {"Failed", "Succeeded", "Unknown"} else "active"
+
+
+def inspect_pods(node, pods):
+    """Use one whole all-namespace snapshot. It cannot prove availability or reserve a device."""
+    if pods is None:
+        return {"state": "not-checked"}
+    host = node["metadata"].get("name")
+    meta = pods.get("metadata", {})
+    revision = meta.get("resourceVersion")
+    if (not isinstance(host, str) or not host or pods.get("kind") != "PodList" or pods.get("apiVersion") != "v1"
+            or not isinstance(pods.get("items"), list) or not isinstance(revision, str) or not revision
+            or meta.get("namespace") or meta.get("continue") or meta.get("remainingItemCount", 0)):
+        raise ValueError("Expected a named node and a complete all-namespace v1 PodList with resourceVersion")
+    counts = dict(active=0, deleting=0, unconfirmed=0, completed=0, unassigned=0)
+    uids, names = set(), set()
+    for pod in pods["items"]:
+        identity = pod.get("metadata", {})
+        uid = identity.get("uid")
+        key = identity.get("namespace"), identity.get("name")
+        if (pod.get("kind", "Pod") != "Pod" or not uid or not all(key) or uid in uids or key in names):
+            raise ValueError("Incomplete or duplicate Pod identity")
+        uids.add(uid)
+        names.add(key)
+        placement = pod["spec"].get("nodeName", "")
+        if not isinstance(placement, str):
+            raise ValueError("Invalid Pod placement")
+        if placement and placement != host:
+            continue
+        state = pod_device_state(pod)
+        if not state:
+            continue
+        if placement:
+            counts[state] += 1
+        elif state != "completed":
+            counts["unassigned"] += 1
+    occupied = counts["active"] + counts["deleting"] + counts["unconfirmed"]
+    return {"state": "device-requests-observed" if occupied else "no-bound-device-requests-observed",
+            "pod_list_version": revision, "bound_blockers": occupied, "pods": counts}
+
+
+def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None):
     """Project only dual-GPU profiles. A single GPU consumer would leave a replica free."""
     profile = ClusterProfile.from_dict(document)
     topology = (profile.policy or {}).get("topology")
@@ -92,7 +184,8 @@ def inspect_pair(node, plugin, document, reserve_vram_mib):
     if remainder < 0:
         raise ValueError(f"Combined VRAM demand with reserve exceeds the class budget by {-remainder} MiB")
     return {
-        "check": "offline-capacity-only",
+        "check": "offline-capacity-only" if pod_inventory is None else "offline-capacity-and-pod-requests",
+        "occupancy": inspect_pods(node, pod_inventory),
         "admission": False,
         "node_uid": node["metadata"]["uid"],
         "profile": profile.id,
@@ -110,10 +203,14 @@ def main():
     parser.add_argument("--plugin", type=Path, required=True, help="NVIDIA device plugin v1 JSON configuration")
     parser.add_argument("--profile", type=Path, required=True, help="Existing exclusive paired profile v2 JSON")
     parser.add_argument("--reserve-vram-mib", type=int, required=True)
+    parser.add_argument("--pod-inventory", type=Path, help="Optional complete v1 PodList from all namespaces")
     args = parser.parse_args()
     try:
         node, plugin, profile = (json.loads(path.read_bytes()) for path in (args.node, args.plugin, args.profile))
-        report = inspect_pair(node, plugin, profile, args.reserve_vram_mib)
+        pods = json.loads(args.pod_inventory.read_bytes()) if args.pod_inventory else None
+        if args.pod_inventory and not isinstance(pods, dict):
+            raise ValueError("Expected a v1 PodList document")
+        report = inspect_pair(node, plugin, profile, args.reserve_vram_mib, pod_inventory=pods)
     except (OSError, ValueError, KeyError, AttributeError, TypeError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, sort_keys=True))

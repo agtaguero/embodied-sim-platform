@@ -101,6 +101,18 @@ namespaceQuota:
 
 预检核对单节点 Allocatable 总量、型号、整卡与副本数量、两侧显存之和及余量。只适用于简单节点选择器，输出始终为 `admission: false`。分时不隔离显存和故障。开放任务前仍须实现并实测跨命名空间准入限制、实际空闲量与池记账、同物理卡 UUID、取消或一侧失败后两侧回收、第二任务互斥及复用。预检不会改动现有 profile、集群、数据库或验收资格。
 
+可选传入 `--pod-inventory "$POD_LIST_JSON"` 检查其他 Pod 的设备声明。由有权查看全命名空间
+的运维身份取得同一集群的全量 v1 PodList（`GET /api/v1/pods`），保留资源版本，禁止过滤。
+需要分页时先合并同一快照的全部分页。Node 需要有名称。快照可能含环境变量与内部配置，
+应在本地受限目录短暂保管。占用部分仅输出汇总和列表资源版本。
+
+`occupancy.bound_blockers` 包括分配到该节点仍在申请 GPU、正在删除或退出证据不全的 Pod。
+含初始化容器、额外容器、资源变更和未解析的设备声明。未分配节点的潜在竞争者另列为
+`unassigned`。没有清单时显示 `not-checked`。工具会拒绝明确未完的分页和重复身份，但无法
+证明采集者的查询范围或快照仍然有效。零占用也不证明宿主进程、驱动或实际设备空闲。
+参见 [Kubernetes API 列表分页](https://kubernetes.io/docs/reference/using-api/api-concepts/#retrieving-large-results-sets-in-chunks)
+和 [Pod 状态字段](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/)。
+
 ## 磁盘、持久化和容量门槛
 
 首批权威数据放 NVMe，机械盘保存独立恢复点。站点路径在实施时创建于工程外的真实目录。宿主按 UUID 校验磁盘，local PV 用 `local.path` 和 `nodeAffinity` 绑定经过核对的目录与节点。业务 PV 设 `Retain`，StorageClass 使用 `WaitForFirstConsumer`。作业先用受预算约束的 `emptyDir`，需要独立大输入卷时配置可自动供应且回收策略为 `Delete` 的存储类。静态 local PV 本身不会自动供应临时卷，目录或 PVC 的声明容量也不等于文件系统硬限额。[Kubernetes 本地卷](https://kubernetes.io/docs/concepts/storage/volumes/#local) · [执行卷合同](../guides/kubernetes-execution.md#资源与隔离)

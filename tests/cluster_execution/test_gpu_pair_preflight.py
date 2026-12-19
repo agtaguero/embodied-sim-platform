@@ -108,6 +108,120 @@ def test_single_gpu_consumer_stays_exclusive(candidate):
         check.inspect_pair(*candidate, 512)
 
 
+def pod(name, *, host="workstation", namespace="validation", phase="Running"):
+    return {
+        "metadata": {"name": name, "uid": namespace + "-" + name, "namespace": namespace},
+        "spec": {"nodeName": host, "containers": [
+            {"name": "primary", "resources": {"limits": {check.SHARED: "1"}}},
+            {"name": "simulator", "resources": {"requests": {check.SHARED: 1}}},
+        ]},
+        "status": {"phase": phase},
+    }
+
+
+def inventory(*items):
+    return {"kind": "PodList", "apiVersion": "v1", "metadata": {"resourceVersion": "v10"}, "items": list(items)}
+
+
+def test_device_occupancy_never_proves_exclusive_access(candidate, capsys, monkeypatch, tmp_path):
+    node, plugin, profile = candidate
+    node["metadata"]["name"] = "workstation"
+    old = pod("job", namespace="old")
+    old["metadata"]["deletionTimestamp"] = "2026-10-01T01:02:03Z"
+    done = pod("done", phase="Failed")
+    done["status"]["containerStatuses"] = [
+        {"name": c["name"], "state": {"terminated": {"exitCode": 143}}} for c in done["spec"]["containers"]]
+    partial = pod("partial", phase="Failed")
+    partial["status"]["containerStatuses"] = done["status"]["containerStatuses"][:1]
+    current = pod("job", namespace="another-namespace")
+    current["spec"]["containers"][0]["env"] = [{"name": "TEST", "value": "redact-fixture"}]
+    data = inventory(old, current, done, partial, pod("waiting", host="", phase="Pending"),
+                     pod("elsewhere", host="different"))
+    before = deepcopy(data)
+    args = ["check", "--reserve-vram-mib", "1024"]
+    for option, document in zip(("node", "plugin", "profile", "pod-inventory"), (node, plugin, profile, data)):
+        path = tmp_path / option
+        path.write_text(json.dumps(document))
+        args.extend(["--" + option, str(path)])
+    monkeypatch.setattr(sys, "argv", args)
+    check.main()
+    text = capsys.readouterr().out
+    result = json.loads(text)
+    assert "redact-fixture" not in text and "another-namespace" not in text
+    assert not result["admission"] and result["occupancy"] == {
+        "pod_list_version": "v10", "state": "device-requests-observed", "bound_blockers": 3,
+        "pods": {"active": 1, "unconfirmed": 1, "deleting": 1, "unassigned": 1, "completed": 1},
+    }
+    assert result == check.inspect_pair(*candidate, 1024, pod_inventory=data)
+    assert before == data
+    assert check.inspect_pair(*candidate, 1024)["occupancy"] == {"state": "not-checked"}
+    clear = check.inspect_pair(*candidate, 1024, pod_inventory=inventory(done))
+    assert clear["occupancy"]["bound_blockers"] == 0 and clear["admission"] is False
+
+
+@pytest.mark.parametrize("source", [
+    "init", "resize", "claims", "request", "limit", "overhead", "pod", "ephemeral", "mig", "cpu", "done-unknown",
+])
+def test_init_and_unconfirmed_device_requests_are_included(candidate, source):
+    node, _, _ = candidate
+    node["metadata"]["name"] = "workstation"
+    row = pod("unusual", phase="Pending")
+    spec = row["spec"]
+    spec["containers"] = [{"name": "main", "resources": {"requests": {"cpu": "10m"}}}]
+    gpu_request = {"limits": {check.SHARED: 1}}
+    if source in {"init", "ephemeral"}:
+        spec[source + "Containers"] = [{"name": source, "resources": gpu_request}]
+    elif source == "resize":
+        row["status"]["containerStatuses"] = [{"name": "main", "allocatedResources": {check.GPU: 1}}]
+    elif source == "claims":
+        spec["resourceClaims"] = [{"name": "unknown-device"}]
+    elif source in {"request", "limit"}:
+        spec["containers"][0]["resources"][source + "s"] = {check.GPU: 1}
+    elif source == "overhead":
+        spec["overhead"] = {check.SHARED: "1"}
+    elif source == "pod":
+        spec["resources"] = gpu_request
+    elif source == "mig":
+        spec["resources"] = {"requests": {"nvidia.com/mig-1g.5gb": "1"}}
+    elif source == "done-unknown":
+        spec["resources"] = gpu_request
+        row["status"] = {"phase": "Failed", "containerStatuses": [{"name": "main", "state": {
+            "terminated": {"reason": "ContainerStatusUnknown", "exitCode": 137}}}]}
+    assert check.inspect_pods(node, inventory(row))["bound_blockers"] == int(source != "cpu")
+
+
+@pytest.mark.parametrize("bad", [
+    "continued", "remaining", "kind", "scoped", "version", "node", "uid", "duplicate-name", "containers", "resources",
+])
+def test_incomplete_or_ambiguous_pod_inventory_is_rejected(candidate, bad):
+    node, _, _ = candidate
+    node["metadata"]["name"] = "workstation"
+    first, second = pod("first"), pod("second")
+    listing = inventory(first, second)
+    if bad == "continued":
+        listing["metadata"]["continue"] = "next"
+    elif bad == "remaining":
+        listing["metadata"]["remainingItemCount"] = 1
+    elif bad == "kind":
+        listing["kind"] = "List"
+    elif bad == "scoped":
+        listing["metadata"]["namespace"] = "validation"
+    elif bad == "version":
+        listing["metadata"].clear()
+    elif bad == "node":
+        node["metadata"].pop("name")
+    elif bad == "uid":
+        first["metadata"]["uid"] = second["metadata"]["uid"]
+    elif bad == "duplicate-name":
+        first["metadata"]["name"] = second["metadata"]["name"]
+    elif bad == "containers":
+        first["spec"]["containers"].clear()
+    elif bad == "resources":
+        first["spec"]["containers"][0]["resources"]["limits"] = []
+    with pytest.raises(ValueError):
+        check.inspect_pair(*candidate, 256, pod_inventory=listing)
+
+
 def test_cli_only_reads_offline_inputs(candidate, tmp_path, monkeypatch, capsys):
     argv = ["check_gpu_pair", "--reserve-vram-mib", "512"]
     for key, value in zip(("node", "plugin", "profile"), candidate):
