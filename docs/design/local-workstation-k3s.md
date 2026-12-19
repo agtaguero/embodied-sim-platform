@@ -129,6 +129,32 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 参见 [Kubernetes API 列表分页](https://kubernetes.io/docs/reference/using-api/api-concepts/#retrieving-large-results-sets-in-chunks)
 和 [Pod 状态字段](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/)。
 
+### 复核隔离试验的双容器记录
+
+[试验读回](../../scripts/dev/audit_gpu_pair.py)仅供独立试验。当前业务执行器仍要求整卡互斥，同卡证据不能提交为业务资格。
+在试验两侧均运行时和结束后各保留一次同节点 Node JSON 与完整的全命名空间 PodList。
+沿用前述插件、原 profile 和预算。另在只读受限目录准备一份脱敏 JSON 对象：
+
+- `node_uid`、`namespace`、`job_uid`、`pod_uid` 取自独立核验的试验记录。
+  `exclusive_profile_sha256` 取自试验前冻结的 profile，`gpu_uuid` 是从该节点独立核实的物理卡完整 UUID。
+- `evidence` 使用该 Pod 两端启动时采集的 `sim-platform-bootstrap.v1` 结构，主容器内嵌名为
+  `simulator` 或 `policy` 的同伴证据。不复制请求令牌或凭据，也不从两端自报值倒推预期设备。
+  核对记录来自同一站点、试验、Pod 与镜像。文件本身不能证明来源或采集时间。
+
+```bash
+"$SITE_PY" -m scripts.dev.audit_gpu_pair --node "$RUNNING_NODE" --plugin "$PLUGIN_JSON" \
+  --profile "$PAIR_JSON" --reserve-vram-mib "$GPU_RESERVE_MIB" --witness "$TRIAL_WITNESS" \
+  --active-pods "$RUNNING_PODS" --final-node "$END_NODE" --finished-pods "$END_PODS"
+```
+
+工具核对每侧分时申请、声明镜像、cgroup 报告、启动时文件系统余量、CUDA 可见卡、显存总量以及同一对容器实例的
+[运行及退出状态](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/)。保留失败时的退出码。
+两次上报的运行时 `imageID` 分别比较，缺失记作不完整，仓库摘要仍需另查。节点结束后被封锁等情况单列，仍保留同一节点已确认的退出码。
+Pod 已消失、正在删除、同一 Job 下多 Pod、清单未取全或退出不明均不能用于本项复核。
+`min_free_minus_demand_mib` 取两个启动读数中的较低可用显存减去合计需求。读数不保证同时，
+负值需排查启动时已有分配，非负也不能证明峰值安全。静态余量另算。
+工具不核准准入或复用。仍需验证物理设备实际释放、宿主互斥、跨命名空间防护、渲染和峰值显存。
+
 ## 磁盘、持久化和容量门槛
 
 首批权威数据放 NVMe，机械盘保存独立恢复点。站点目录放在工程外，挂载按 UUID 校验。静态 local PV 用 `local.path` 和 `nodeAffinity` 绑定经过核对的目录与节点，业务卷设 `Retain`，StorageClass 使用 `WaitForFirstConsumer`。作业先用受预算约束的 `emptyDir`，需要独立大输入卷时另配能自动供应且回收策略为 `Delete` 的存储类并单算卷容量。目录和 PVC 声明容量都不能保证文件系统硬限额。[Kubernetes 本地卷](https://kubernetes.io/docs/concepts/storage/volumes/#local) · [执行卷合同](../guides/kubernetes-execution.md#资源与隔离)

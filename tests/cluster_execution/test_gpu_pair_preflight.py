@@ -8,7 +8,7 @@ import pytest
 
 from local_platform.cluster_execution.artifact_store.simpler_inputs import LAYOUT
 from local_platform.cluster_execution.configuration import ClusterProfile
-from scripts.dev import check_gpu_pair as check
+from scripts.dev import audit_gpu_pair, check_gpu_pair as check
 
 
 @pytest.fixture
@@ -495,3 +495,148 @@ def test_retained_completed_pod_only_spends_object_count(candidate, trial):
     assert headroom(candidate, row, trial=trial)["state"] == "fits-snapshot-requests"
     trial[1]["namespaceQuota"]["count/pods"] = 1
     assert headroom(candidate, row, trial=trial)["blocked_by"] == ["trial-namespace-pod-objects"]
+
+
+@pytest.fixture
+def pair_run(candidate):
+    node, plugin, profile = candidate
+    node["metadata"]["name"] = "workstation"
+    trial_pod = pod("pair")
+    trial_pod["metadata"]["ownerReferences"] = [{"controller": True, "kind": "Job", "uid": "trial-job"}]
+    spec, status = trial_pod["spec"], trial_pod["status"]
+    spec.update(restartPolicy="Never", initContainers=[{"name": "stage-inputs"}])
+    status.update(initContainerStatuses=[{"name": "stage-inputs", "state": {"terminated": {"exitCode": 0}}}],
+                  containerStatuses=[])
+    device = "GPU-11111111-1111-2222-3333-111111111111"
+    reports = {}
+    for item, name, image, cpu, memory, disk, free in zip(
+        spec["containers"], ("worker", "simulator"), (profile["image"], profile["topology"]["simulator_image"]),
+        (4, 2), (16, 8), (6, 2), (22528, 12288),
+    ):
+        resources = {"cpu": str(cpu), "memory": f"{memory}Gi", "ephemeral-storage": f"{disk}Gi", check.SHARED: "1"}
+        item.update(name=name, image=image, resources={"requests": resources, "limits": dict(resources)})
+        status["containerStatuses"].append({
+            "name": name, "imageID": "sha256:" + ("1" if name == "worker" else "2") * 64,
+            "state": {"running": {}}, "restartCount": 0, "containerID": "containerd://" + name,
+        })
+        reports[name] = {
+            "schema": "sim-platform-bootstrap.v1", "image_digest": image, "cpu_slots": cpu, "cpu_quota_slots": cpu,
+            "memory_limit_mib": memory * 1024, "cuda_visible_uuids": [device],
+            "ephemeral_storage_free_mib": disk * 1024, "ephemeral_storage_evidence": "filesystem_free_bytes_not_cgroup_quota",
+            "gpu_devices": [{"uuid": device, "memory_total_mib": 24576, "memory_free_mib": free}],
+        }
+    witness = {
+        "node_uid": "node-uid", "namespace": "validation", "job_uid": "trial-job", "pod_uid": "validation-pair",
+        "gpu_uuid": device, "exclusive_profile_sha256": ClusterProfile.from_dict(profile).sha256,
+        "evidence": {**reports["worker"], "simulator": reports["simulator"]},
+    }
+    active = inventory(trial_pod)
+    end = deepcopy(active)
+    end["metadata"]["resourceVersion"] = "v20"
+    status = end["items"][0]["status"]
+    status["phase"] = "Succeeded"
+    status["containerStatuses"].reverse()
+    for record in status["containerStatuses"]:
+        record["state"] = {"terminated": {"exitCode": 0, "containerID": record["containerID"]}}
+    return node, plugin, profile, 4096, witness, active, deepcopy(node), end
+
+
+def test_observed_pair_exits_do_not_clear_the_device(pair_run):
+    pair_run[5]["items"][0]["status"]["containerStatuses"][0]["allocatedResources"] = {"cpu": "4000m", check.SHARED: "1"}
+    before = deepcopy(pair_run)
+    result = audit_gpu_pair.audit(*pair_run)
+    assert not result["admission"] and not result["reuse_authorized"]
+    assert result["exit_codes"] == {"worker": 0, "simulator": 0}
+    assert result["same_physical_uuid_reported"] and result["reserved_margin_mib"] == 0
+    assert result["min_free_minus_demand_mib"] == -4096 and pair_run == before
+    assert result["runtime_image_ids"] == "stable" and result["final_node_projection"] == "matches"
+    state = pair_run[-1]["items"][0]["status"]
+    state["phase"] = "Failed"
+    state["containerStatuses"][0]["state"]["terminated"]["exitCode"] = 143
+    assert audit_gpu_pair.audit(*pair_run)["exit_codes"] == {"worker": 0, "simulator": 143}
+
+
+def test_cordon_after_trial_keeps_confirmation_of_exit_but_never_confirms_reuse(pair_run):
+    pair_run[-2]["spec"] = {"unschedulable": True}
+    pair_run[-1]["items"][0]["status"]["containerStatuses"][0].pop("imageID")
+    result = audit_gpu_pair.audit(*pair_run)
+    assert result["exit_codes"] == {"worker": 0, "simulator": 0} and not result["reuse_authorized"]
+    assert result["runtime_image_ids"] == "incomplete" and "unavailable" in result["final_node_projection"]
+
+
+@pytest.mark.parametrize("where, key, value", [
+    ("peer", "ephemeral_storage_free_mib", None), ("peer", "ephemeral_storage_evidence", "quota"),
+    ("peer", "ephemeral_storage_free_mib", 0), ("peer", "ephemeral_storage_free_mib", 2047),
+    ("end", "imageID", "sha256:" + "3" * 64), ("witness", "node_uid", "different"), ("witness", "pod_uid", "different"),
+    ("witness", "job_uid", "different"), ("witness", "namespace", "default"),
+    ("witness", "gpu_uuid", "GPU-11111111-1111-2222-3333-111111111112"),
+    ("witness", "exclusive_profile_sha256", "b" * 64), ("witness", "token", "private"),
+    ("final", "uid", "new-node"), ("peer", "cpu_quota_slots", 3),
+    ("peer", "image_digest", "wrong"), ("peer", "cuda_visible_uuids", []),
+    ("device", "memory_free_mib", 4095), ("device", "memory_free_mib", 24577),
+    ("device", "memory_total_mib", 20480), ("init", "resources", {"limits": {check.SHARED: 1}}),
+    ("pod", "resourceClaims", [{"name": "other"}]), ("pod", "ephemeralContainers", [{"name": "debug"}]),
+    ("limits", check.SHARED, 2), ("limits", check.GPU, 1), ("limits", "cpu", 5),
+    ("start", "allocatedResources", {check.GPU: 1}), ("start", "resources", {"limits": {check.SHARED: "2"}}),
+    ("pod", "resources", {"requests": {"cpu": "1"}}), ("status", "resize", "InProgress"),
+    ("end", "state", {"terminated": {"exitCode": 9}}), ("start", "containerID", ""),
+    ("start", "restartCount", 1), ("start", "state", {"waiting": {}}),
+    ("end", "containerID", "containerd://changed"), ("end", "state", {"terminated": {"exitCode": False}}),
+    ("end", "state", {"terminated": {"exitCode": 137, "reason": "ContainerStatusUnknown"}}),
+    ("end", "state", {"terminated": {"exitCode": 0, "containerID": "containerd://other"}}),
+    ("status", "reason", "NodeLost"), ("status", "phase", "Unknown"), ("status", "containerStatuses", []),
+])
+def test_trial_cannot_join_inconsistent_or_incomplete_records(pair_run, where, key, value):
+    witness, first, node, last = pair_run[4:]
+    start = first["items"][0]
+    spec = start["spec"]
+    status = last["items"][0]["status"]
+    peer = witness["evidence"]["simulator"]
+    fields = {
+        "witness": witness, "final": node["metadata"], "peer": peer, "device": peer["gpu_devices"][0],
+        "init": spec["initContainers"][0], "pod": spec, "limits": spec["containers"][0]["resources"]["limits"],
+        "start": start["status"]["containerStatuses"][0], "end": status["containerStatuses"][0], "status": status,
+    }
+    fields[where][key] = value
+    with pytest.raises(ValueError):
+        audit_gpu_pair.audit(*pair_run)
+
+
+@pytest.mark.parametrize("which", [5, 7])
+@pytest.mark.parametrize("case", ["missing", "same-job", "namespace", "pending", "elsewhere", "other-tenant", "partial"])
+def test_trial_rejects_gaps_competitors_and_replacements(pair_run, which, case):
+    data = pair_run[which]
+    if case == "missing":
+        data["items"].clear()
+    elif case == "partial":
+        data["metadata"]["continue"] = "next"
+    elif case == "same-job":
+        sibling = deepcopy(data["items"][0])
+        sibling["metadata"].update(name="sibling", uid="sibling-id")
+        data["items"].append(sibling)
+    else:
+        other = pod("other", namespace="validation" if case in ("namespace", "elsewhere") else "other",
+                    host={"pending": "", "elsewhere": "other-host"}.get(case, "workstation"))
+        if case in ("namespace", "elsewhere"):
+            other["spec"]["containers"] = [{"name": "cpu"}]
+        data["items"].append(other)
+    with pytest.raises(ValueError):
+        audit_gpu_pair.audit(*pair_run)
+
+
+def test_pair_audit_cli_omits_sensitive_input(pair_run, capsys, monkeypatch, tmp_path):
+    args = ["audit", "--reserve-vram-mib", "4096"]
+    for key, data in zip(("node", "plugin", "profile", "witness", "active-pods", "final-node", "finished-pods"),
+                         (*pair_run[:3], *pair_run[4:])):
+        path = tmp_path / key
+        path.write_text(json.dumps(data))
+        args.extend(["--" + key, str(path)])
+    monkeypatch.setattr(sys, "argv", args)
+    audit_gpu_pair.main()
+    out = capsys.readouterr().out
+    assert json.loads(out)["admission"] is False
+    assert pair_run[4]["gpu_uuid"] not in out and "containerd://" not in out
+    path.write_text("[]")
+    with pytest.raises(SystemExit):
+        audit_gpu_pair.main()
+    assert not capsys.readouterr().out
