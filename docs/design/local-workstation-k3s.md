@@ -115,17 +115,26 @@ namespaceQuota:
 
 ## 磁盘、持久化和容量门槛
 
-首批权威数据放 NVMe，机械盘保存独立恢复点。站点路径在实施时创建于工程外的真实目录。宿主按 UUID 校验磁盘，local PV 用 `local.path` 和 `nodeAffinity` 绑定经过核对的目录与节点。业务 PV 设 `Retain`，StorageClass 使用 `WaitForFirstConsumer`。作业先用受预算约束的 `emptyDir`，需要独立大输入卷时配置可自动供应且回收策略为 `Delete` 的存储类。静态 local PV 本身不会自动供应临时卷，目录或 PVC 的声明容量也不等于文件系统硬限额。[Kubernetes 本地卷](https://kubernetes.io/docs/concepts/storage/volumes/#local) · [执行卷合同](../guides/kubernetes-execution.md#资源与隔离)
+首批权威数据放 NVMe，机械盘保存独立恢复点。站点目录放在工程外，挂载按 UUID 校验。静态 local PV 用 `local.path` 和 `nodeAffinity` 绑定经过核对的目录与节点，业务卷设 `Retain`，StorageClass 使用 `WaitForFirstConsumer`。作业先用受预算约束的 `emptyDir`，需要独立大输入卷时另配能自动供应且回收策略为 `Delete` 的存储类并单算卷容量。目录和 PVC 声明容量都不能保证文件系统硬限额。[Kubernetes 本地卷](https://kubernetes.io/docs/concepts/storage/volumes/#local) · [执行卷合同](../guides/kubernetes-execution.md#资源与隔离)
 
 | 介质 | 主要内容 | 恢复或清理单位 |
 | --- | --- | --- |
-| NVMe 系统卷 | K3s 数据目录 `/var/lib/rancher/k3s`（含活动 etcd 和内部 containerd），kubelet 使用 `/var/lib/kubelet` | etcd 快照与 server token 异盘保存，镜像按摘要重拉。etcd 与模型冷拉共享 I/O，首轮串行拉取并监测写延迟 |
-| NVMe 独立业务目录 | 建议在 `/srv/sim-local/` 下分别建 `postgres/`、`seaweedfs/`、`prepared/`。前两者保存 PG 数据与 WAL、SeaweedFS 元数据和版本数据，后者用于可重建的已校验输入 | 业务与对象分别挂卷，按同一冻结时刻联合恢复。API、编排器各用私有缓存，Pod 通过数据库、对象或专用卷访问业务内容 |
-| 机械盘独立目录 | 在已核验挂载点下建 `sim-local/registry/`、`sim-local/backups/`、`sim-local/restore-tests/`，分别放候选与正式 OCI 私库、联合备份及恢复演练目标 | 核对正式版本、回退版本、其他消费者及恢复点引用后再回收。源卷和恢复卷使用不同目录及凭据，受控密钥另存 |
+| NVMe 系统卷 | K3s 的 etcd 与 containerd、kubelet、Pod 临时盘 | etcd 快照和 server token 异盘保存。首轮串行拉取，监测写延迟。计入解包、新旧镜像并存、日志、停止中的 Pod 和滞留卷 |
+| NVMe 业务目录 | PostgreSQL 及 WAL、SeaweedFS 元数据和版本数据、编排器 `controllerDataClaim` 和可重建的预备输入各自分开 | 按同一冻结时刻联合恢复。API、编排器各用私有缓存。控制器恢复卷按路径展开全部历史工件，不能抵扣对象桶的占用 |
+| 机械盘独立目录 | `sim-local/` 下的 `materials/`、`buildkit/`、`registry/`、`inputs/`、`backups/` 和 `restore-tests/` | 回收前核对现役、回退、其他消费者及恢复点引用。同盘恢复演练可检查读回，无法证明整盘丢失时能恢复 |
 
-以盘点时 NVMe 可用 **578 GiB** 为例，建议先设 **400 GiB 告警、350 GiB 停止新接单**。第一阶段约有 **228 GiB** 可分配。分账示例为节点镜像与解包 84 GiB、版本桶 48 GiB、PG 与 etcd 12 GiB、作业工作集 40 GiB、控制服务和升级临时空间 28 GiB、其余增长 16 GiB。预排最大同时下载、展开、旧新镜像重叠、对象多版本和录像写入。构建器若在根盘，还要计 BuildKit 峰值。镜像压缩大小和 `df` 可用量分别记录。若实测超过某项，先重分预算、减少首批输入或把构建移到有预算的独立目录。全量模型和官方源已超过首批对象预算。
+**首次恢复前**，从[容量示例](../../config/kubernetes/workstation-storage.example.json)复制站点私有配置。替换真实挂载点和 UUID。填写相对当前空闲空间的**新增预算**，已落盘的备份和材料不用重复扣减。单机 S3 试点需要完整的 Helm values JSON，独立作业命名空间使用临时盘，所有作业受 Pod 数或临时盘配额约束。先给试点单作业上限，按最大 profile 设置临时盘配额并用派发上限限制并发。
 
-两个水位是建议初值。停止线还须高于实际 kubelet 驱逐线加上在途任务剩余写入峰值。机械盘按最大一次完整备份、校验副本与增长另算。用 `check_workstation_disk` 在实际文件系统挂载点检查 UUID、目录、空闲字节，异盘备份增加 `--distinct-mount` 和 `--distinct-uuid`。主业务盘的结果通过专用监测角色定期写入已登记的 `workstation_storage_guard`。心跳过期、挂错盘、低于停止线时验证新派发停止。控制副本默认 4 GiB 临时盘中仅 40% 给对象缓存，验证最大的实际物化对象和并发读者。需要调大时一并重算全部副本、滚动升级及根盘水位。[存储守卫和缓存水位](../guides/kubernetes-execution.md#工作站持久盘和接单水位) · [磁盘检查工具](../../scripts/dev/check_workstation_disk.py)
+```bash
+python -m scripts.dev.plan_workstation_storage --vault "$MIGRATION_VAULT" \
+  --layout "$SITE_STORAGE_JSON" --values "$SITE_VALUES_JSON"
+```
+
+[预算工具](../../scripts/dev/plan_workstation_storage.py)验证快照清单摘要、文件标识和实际挂载，不重读载荷。控制卷按工件路径求和，S3 按所有文件摘要去重，联合备份估算包含控制卷去重工件、保留原版本号的对象副本和一份数据库预算。示例的 64 GiB 控制卷、48 GiB 对象桶与 16 GiB 节点新增量只用于首批 CPU 试算。要另核对实际目录上限、文件系统开销、版本增长、卷预分配、数据库导出、共享输入、解包与构建峰值。将预期增量写入对应分区，必要时在 `growth` 中添加独立项目。全量模型和官方源须另算。
+
+比较常驻、作业、排空后滚动升级和作业与升级重叠四种状态。按一次升级中所有旧副本仍在退出、所有新副本已启动估算。试算假定升级串行，已结束作业的残留、系统组件和数据服务临时写入另计入节点预算。相同文件系统只登记一次。备份与权威数据共用物理盘、任一分区低于估算下限或峰值侵入告警线时返回 1，参数和挂载核验失败返回 2。通过只代表当前假设下的静态预算，不授予派发资格或更改生产水位。
+
+NVMe 初始水位建议告警 400 GiB、停止 350 GiB，机械盘分别 1 TiB 和 512 GiB。停止线须高于实际 kubelet 驱逐线加在途任务剩余写入峰值。部署后用 [check_workstation_disk](../../scripts/dev/check_workstation_disk.py) 检查目录权限和实际水位。通过专用监测角色定期写入已登记的 `workstation_storage_guard`，验证心跳过期、挂错盘或低于停止线时停止新派发。控制副本默认 4 GiB 临时盘中仅 40% 给对象缓存，须测最大实际物化对象和并发读者。[存储守卫和缓存水位](../guides/kubernetes-execution.md#工作站持久盘和接单水位)
 
 ## 网络、身份和访问入口
 
@@ -250,7 +259,7 @@ kubectl -n sim-local-system port-forward --address 127.0.0.1 svc/sim-local-web 1
 
 先从提供方快照在隔离端点还原对象，再给业务库的 `backup-postgres` 同时提供 `--object-credential-file` 与 `--recovery-object-credential-file`，记录冻结时刻、表、序列、每个对象版本及其摘要。用 `restore-postgres` 恢复到新的空库和新文件根，身份库、有权限的登录角色及授权分别恢复。最后在 `resume-postgres` 指定恢复后对象端点和所有涉及的 `--cluster-config`，再次核对对象及 Job/Pod，确认只有一个业务写端。演练库保持同生产入口隔离。[联合恢复顺序](../guides/local-development.md#在隔离实例演练领域数据切换) · [K3s 备份与 token](https://docs.k3s.io/datastore/backup-restore)
 
-分别演练两块盘失效。NVMe 故障时，从机械盘取得校验过的系统安装材料、etcd 快照、私库和应用恢复点，先恢复私网与数据服务，让入口、编排器和旧 Job 保持停用，完成账本对账后再恢复接单。机械盘故障时，NVMe 上的业务数据仍可读，暂停发布，重建私库与备份链。为此要在机械盘以外保存当前及回退版本的 OCI 清单、所需镜像层和发布账本，并实际冷拉。若选 NVMe 存该恢复材料，计入上述 228 GiB 预算。尚无能容纳这些内容的独立介质时，先交付 NVMe 故障恢复，把私库整盘恢复列为未验范围。
+分别演练两块盘失效。NVMe 故障时，从机械盘取得校验过的系统安装材料、etcd 快照、私库和应用恢复点，先恢复私网与数据服务，让入口、编排器和旧 Job 保持停用，完成账本对账后再恢复接单。机械盘故障时，NVMe 上的业务数据仍可读，暂停发布，重建私库与备份链。为此要在机械盘以外保存当前及回退版本的 OCI 清单、所需镜像层和发布账本，并实际冷拉。若选 NVMe 存该恢复材料，单列新增空间并重新核算峰值。尚无能容纳这些内容的独立介质时，先交付 NVMe 故障恢复，把私库整盘恢复列为未验范围。
 
 | 需要退回的时刻 | 处置 |
 | --- | --- |

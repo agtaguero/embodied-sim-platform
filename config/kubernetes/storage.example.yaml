@@ -34,4 +34,5 @@ spec:
   storageClassName: REPLACE_WITH_RWO_STORAGE_CLASS
   resources:
     requests:
-      storage: 20Gi
+      # Size the restored controller tree by path, separately from the S3 bucket.
+      storage: 64Gi

@@ -18,7 +18,8 @@ def _authority(db, manifest):
         raise ValueError("Artifact snapshot does not belong to this database's verified migration")
 
 
-def _files(manifest):
+def snapshot_files(manifest):
+    """Validate path and content identities without reading the payloads."""
     files = {}
     sizes = {}
     for item in manifest["files"]:
@@ -53,7 +54,7 @@ _BINDINGS = """
 
 
 def _versions(rows, manifest, project):
-    remaining = _files(manifest)
+    remaining = snapshot_files(manifest)
     versions = {}
     bindings = {}
     metadata = {"source_id": manifest["source_id"], "snapshot_sha256": manifest["sha256"]}
@@ -119,7 +120,7 @@ def import_snapshot(store, vault, *, project="default"):
         _authority(store.db, manifest)
     count = size = 0
     imported = {}
-    for name, row in _files(manifest).items():
+    for name, row in snapshot_files(manifest).items():
         checksum = row["sha256"]
         if checksum not in imported:
             blob = object_path(vault, checksum)

@@ -1,0 +1,155 @@
+"""Storage planning uses the sealed inventory, never hydrated business data."""
+
+from copy import deepcopy
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+
+import pytest
+
+from local_platform.migration.snapshot import encoded
+from scripts.dev import plan_workstation_storage as plan
+
+GIB = 2**30
+LAYOUT = Path(__file__).resolve().parents[2] / "config/kubernetes/workstation-storage.example.json"
+
+
+@pytest.fixture
+def inputs(monkeypatch):
+    manifest = {
+        "schema": "sim-platform-domain-snapshot.v1",
+        "files": [
+            {"path": "d/a", "sha256": "a" * 64, "bytes": 12 * GIB, "kind": "artifact"},
+            {"path": "d/b", "sha256": "a" * 64, "bytes": 12 * GIB, "kind": "artifact"},
+            {"path": "g/c", "sha256": "b" * 64, "bytes": 14, "kind": "document"},
+        ],
+    }
+    manifest["sha256"] = sha256(encoded(manifest)).hexdigest()
+    layout = json.loads(LAYOUT.read_bytes())
+    req = {"cpu_slots": 1, "memory_mib": 1024, "ephemeral_storage_mib": 8192, "gpu_memory_mib": 0}
+    values = {
+        "controllerDataClaim": "test-pvc",
+        "workloadNamespace": "jobs",
+        "replicas": {"api": 2, "orchestrator": 1, "web": 1},
+        "resources": {name: {"limits": {"ephemeral-storage": "1Gi"}} for name in plan.ROLES},
+        "workerQuota": {"priorityClasses": ["batch"], "hard": {"pods": 2}},
+        "namespaceQuota": {"requests.ephemeral-storage": "14Gi"},
+        "clusterConfiguration": {"artifact_backend": "s3", "namespace": "jobs", "profiles": [
+            {"resources": req, "placement": {"priorityClassName": "batch"}}]},
+    }
+    stats = {"fast": 600 * GIB, "cold": 4096 * GIB}
+
+    def observation(path, uuid, stop, warn):
+        role = "fast" if path == Path("/") else "cold"
+        assert uuid == layout["volumes"][role]["uuid"] and stop < warn
+        return {"uuid": uuid, "device": role, "source": "block-" + role, "available_bytes": stats[role]}
+
+    monkeypatch.setattr(plan, "check_mount", observation)
+    monkeypatch.setattr(plan, "physical_disks", lambda device: {device})
+    return manifest, values, layout, stats
+
+
+def test_snapshot_header_only_and_distinct_usage_by_path_and_content(inputs, tmp_path, monkeypatch, capsys):
+    manifest, values, layout, stats = inputs
+    (tmp_path / "snapshot.json").write_bytes(encoded(manifest))
+    (tmp_path / "values").write_bytes(encoded(values))
+    (tmp_path / "layout").write_bytes(encoded(layout))
+    monkeypatch.setattr(sys, "argv", [
+        "plan", "--vault", str(tmp_path), "--values", str(tmp_path / "values"), "--layout", str(tmp_path / "layout")])
+    assert plan.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["within_budget"] and not result["admission"] and not result["payloads_checked"]
+    assert result["files"]["controller_bytes"] == 24 * GIB
+    assert result["files"]["object_bytes"] == 12 * GIB + 14
+    assert result["files"]["controller_unique_bytes"] == 12 * GIB
+    assert result["ephemeral_bytes"]["worker_budget"] == 14 * GIB
+    ssd = result["volumes"]["fast"]
+    idle = stats["fast"] - ssd["fixed_budget_bytes"] - 4 * GIB
+    assert ssd["free_after_budget_bytes"] == {
+        "idle": idle, "drained_rollout": idle - 4 * GIB,
+        "jobs": idle - 14 * GIB, "overlap": idle - 18 * GIB,
+    }
+    stats["fast"] = 425 * GIB
+    assert plan.main() == 1
+    ssd = json.loads(capsys.readouterr().out)["volumes"]["fast"]
+    assert ssd["needed_to_stop_bytes"] > 0
+    assert ssd["needed_to_warning_bytes"] - ssd["needed_to_stop_bytes"] == 50 * GIB
+    manifest["files"].pop()
+    (tmp_path / "snapshot.json").write_bytes(encoded(manifest))
+    with pytest.raises(SystemExit, match="2"):
+        plan.main()
+    assert "manifest digest" in capsys.readouterr().err
+
+
+def test_small_claim_and_shared_backup_disk_are_reported_even_with_enough_free_space(inputs, monkeypatch):
+    manifest, values, layout, stats = inputs
+    before = deepcopy(values)
+    layout["growth"]["controller"]["budget"] = "20Gi"
+    layout["growth"]["objects"]["budget"] = "12Gi"
+    layout["growth"]["backup"]["budget"] = "24Gi"
+    monkeypatch.setattr(plan, "physical_disks", lambda device: {device, "common"})
+    result = plan.project(manifest, values, layout)
+    assert result["zone_shortfall_bytes"] == {"controller": 4 * GIB, "objects": 14, "backup": 8 * GIB + 14}
+    assert result["backup_shares_disks_with"] == list(plan.ACTIVE)
+    assert not result["within_budget"] and values == before
+    layout["volumes"]["cold"]["mount"] = "/"
+    layout["volumes"]["cold"]["uuid"] = layout["volumes"]["fast"]["uuid"]
+    with pytest.raises(ValueError, match="each filesystem"):
+        plan.project(manifest, values, layout)
+
+
+def test_scoped_quota_cannot_silently_omit_a_worker(inputs):
+    _, values, _, _ = inputs
+    values["namespaceQuota"].clear()
+    assert plan.workspace(values)["worker_budget"] == 16 * GIB
+    values["clusterConfiguration"]["profiles"][0]["placement"]["priorityClassName"] = "unrelated"
+    with pytest.raises(ValueError, match="quota"):
+        plan.workspace(values)
+    values["namespaceQuota"]["pods"] = 1
+    assert plan.workspace(values)["worker_budget"] == 8 * GIB
+    values["namespaceQuota"]["limits.ephemeral-storage"] = "7Gi"
+    with pytest.raises(ValueError, match="largest job"):
+        plan.workspace(values)
+
+
+@pytest.mark.parametrize("fault", [
+    "mount", "negative", "missing", "kind", "size", "conflict", "duplicate", "empty", "volumes", "pods", "replicas",
+    "unsafe", "bad_worker", "classes", "scope", "mixed_rows",
+])
+def test_incomplete_or_inconsistent_plans_are_refused(inputs, fault):
+    manifest, values, layout, _ = inputs
+    if fault == "mount":
+        layout["growth"]["objects"]["volume"] = "unknown"
+    elif fault == "negative":
+        layout["growth"]["node"]["budget"] = "-1Gi"
+    elif fault == "missing":
+        layout["growth"].pop("backup")
+    elif fault == "kind":
+        manifest["files"][0]["kind"] = "external"
+    elif fault == "size":
+        manifest["files"][0]["bytes"] = True
+    elif fault == "conflict":
+        manifest["files"][0]["bytes"] = 12
+    elif fault == "duplicate":
+        manifest["files"].append(manifest["files"][0])
+    elif fault == "empty":
+        values["controllerDataClaim"] = ""
+    elif fault == "volumes":
+        values["clusterConfiguration"]["input_storage_classes"] = {"a": "fast"}
+    elif fault == "pods":
+        values["workerQuota"]["hard"]["pods"] = 0
+    elif fault == "unsafe":
+        manifest["files"][0]["path"] = "../a"
+    elif fault == "classes":
+        values["workerQuota"]["priorityClasses"] = [None]
+    elif fault == "scope":
+        values["workerQuota"].pop("priorityClasses")
+    elif fault == "bad_worker":
+        values["workerQuota"]["hard"]["pods"] = True
+    elif fault == "mixed_rows":
+        values["clusterConfiguration"]["profiles"][0]["resources"]["ephemeral_storage_mib"] = 0
+    else:
+        values["replicas"]["web"] = 0
+    with pytest.raises(ValueError):
+        plan.project(manifest, values, layout)

@@ -1,0 +1,52 @@
+{
+  "schema": "sim-platform-workstation-storage.v1",
+  "volumes": {
+    "fast": {
+      "mount": "/",
+      "uuid": "REPLACE_WITH_FAST_VOLUME_UUID",
+      "stop": "350Gi",
+      "warning": "400Gi"
+    },
+    "cold": {
+      "mount": "/mnt/REPLACE_WITH_VERIFIED_VOLUME",
+      "uuid": "REPLACE_WITH_COLD_VOLUME_UUID",
+      "stop": "512Gi",
+      "warning": "1024Gi"
+    }
+  },
+  "ephemeral": "fast",
+  "growth": {
+    "node": {
+      "volume": "fast",
+      "budget": "16Gi"
+    },
+    "postgres": {
+      "volume": "fast",
+      "budget": "8Gi"
+    },
+    "controller": {
+      "volume": "fast",
+      "budget": "64Gi"
+    },
+    "objects": {
+      "volume": "fast",
+      "budget": "48Gi"
+    },
+    "backup": {
+      "volume": "cold",
+      "budget": "128Gi"
+    },
+    "registry": {
+      "volume": "cold",
+      "budget": "64Gi"
+    },
+    "buildkit": {
+      "volume": "cold",
+      "budget": "64Gi"
+    },
+    "materials": {
+      "volume": "cold",
+      "budget": "32Gi"
+    }
+  }
+}
