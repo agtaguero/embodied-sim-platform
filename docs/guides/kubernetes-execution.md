@@ -359,6 +359,12 @@ VLA、RoboTwin、RoboCasa 的注册和完整资格流水线在同一 Pod 中执�
 fencing token 和 Pod UID 领取执行权。即使 Job 控制器创建重复/替代 Pod，也只有一个 Pod 可
 执行该 attempt。Secret 不进入公开 attempt 响应，worker 不挂载 Kubernetes ServiceAccount token。
 
+GPU 首次授权前，核对实际 Job 的并行度、完成数、重试次数和截止时间。挂起、收尾或执行策略变化
+均阻止首次授权。按同一 attempt 的 Pod UID 汇总当前清单与账本，存在多个尚未证明退出的 Pod 时，
+暂停授权并撤销可用于首次授权的旧观察。即使其中一个从列表消失，也继续等待它的退出证据。
+控制面仍处理取消和回收。该检查覆盖同一 Job 的重复 Pod，不能证明整台机器的物理卡没有其他使用者，
+也不启用分时共享。参见 [Kubernetes 对替代 Pod 的说明](https://kubernetes.io/docs/concepts/workloads/controllers/job/#delayed-creation-of-replacement-pods)。
+
 结果只在当前 attempt 下发布一次。取消先禁止发布，再请求删除；自定义 Pod finalizer 保留
 终止证据，观察到容器真实退出后才确认回收。Job/Pod 消失、心跳超时、节点失联和 DELETE 成功
 均不单独证明进程已退出；不确定状态保留为未回收，阻止自动重试和迟到结果发布。

@@ -636,6 +636,34 @@ class ClusterExecutor(AttemptProtocol):
                     resource_quantity(values[key]) != resource_quantity(value) for key, value in expected[kind].items()):
                 raise AttemptFenced("Worker Pod resources differ from its complete frozen reservation")
 
+    def _gpu_start_blocker(self, attempt, job, pods):
+        """Require one possible claimant before the first GPU grant, even across restarts."""
+        if (attempt["pod_uid"] or attempt["state"] != "submitted"
+                or not attempt["envelope"]["requirements"]["gpu_memory_mib"]):
+            return None
+        actual = job.get("spec")
+        expected = self._manifest(attempt)["spec"]
+        # The attempt annotation identifies the submission. It does not attest to mutable Job settings.
+        if (not isinstance(actual, dict) or actual.get("suspend", False) is not False
+                or actual.get("completionMode", "NonIndexed") != "NonIndexed"
+                or actual.get("podFailurePolicy") is not None
+                or any(type(actual.get(field)) is not int or actual[field] != expected[field]
+                       for field in ("parallelism", "completions", "backoffLimit", "activeDeadlineSeconds"))):
+            return "GPU Job concurrency, retry or deadline differs from its frozen submission"
+        if any(c.get("type") in {"FailureTarget", "SuccessCriteriaMet", "Failed", "Complete"}
+               and c.get("status") == "True" for c in job.get("status", {}).get("conditions", [])):
+            return "GPU Job is already finishing"
+        # A terminating or absent sibling can still own devices. Only persisted exit evidence
+        # can exclude it. A newly terminal sibling is confirmed by the observation loop first.
+        recorded = self.store.pods(attempt["attempt_id"])
+        ended = {p["uid"] for p in recorded if p["terminal"]}
+        possible = {p["uid"] for p in recorded if not p["terminal"]}
+        possible.update(p["metadata"]["uid"] for p in pods
+                        if p["metadata"]["uid"] not in ended or p.get("status", {}).get("phase") not in {"Failed", "Succeeded"})
+        if len(possible) > 1:
+            return "Waiting for exit evidence for multiple GPU Pods of this attempt"
+        return None
+
     def start_worker(self, attempt_id, *, fencing_token, pod_uid, token, evidence):
         with self.lock:
             attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, token=token)
@@ -644,9 +672,14 @@ class ClusterExecutor(AttemptProtocol):
                 raise AttemptFenced("Worker Job is missing or terminating")
             self._verify_object(attempt, job, attempt["job_name"])
             attempt = self.store.bind_job(attempt_id, job["metadata"]["uid"])
-            matches = [pod for pod in self._owned_pods(attempt) if pod["metadata"]["uid"] == pod_uid]
+            pods = self._owned_pods(attempt)
+            matches = [pod for pod in pods if pod["metadata"]["uid"] == pod_uid]
             if len(matches) != 1 or matches[0]["metadata"].get("deletionTimestamp"):
                 raise AttemptFenced("Worker Pod UID is not a live child of this attempt")
+            if blocker := self._gpu_start_blocker(attempt, job, pods):
+                for item in pods:
+                    self.store.observe_pod(attempt_id, item)
+                raise AttemptFenced(blocker)
             pod = matches[0]
             if not self._assigned(pod):
                 raise AttemptFenced("Only an assigned live Kubernetes Pod may start an execution attempt")
@@ -789,21 +822,22 @@ class ClusterExecutor(AttemptProtocol):
                     return self.dispatch_attempt(attempt_id)
                 self.store.note(attempt_id, pending_reason="Job missing; remote termination is unproven")
                 return self.store.get(attempt_id)
-            self._verify_object(attempt, job, attempt["job_name"])
-            if attempt["cleanup_complete"]:
-                if job["metadata"]["uid"] != attempt["job_uid"]:
-                    raise AttemptFenced("Reclaimed Job name now refers to a different UID")
-                self._cleanup_objects(attempt, job, defer_gc_transport_errors=defer_gc_transport_errors)
-                return self.store.get(attempt_id)
-            attempt = self.store.bind_job(attempt_id, job["metadata"]["uid"])
             try:
+                self._verify_object(attempt, job, attempt["job_name"])
+                if attempt["cleanup_complete"]:
+                    if job["metadata"]["uid"] != attempt["job_uid"]:
+                        raise AttemptFenced("Reclaimed Job name now refers to a different UID")
+                    self._cleanup_objects(attempt, job, defer_gc_transport_errors=defer_gc_transport_errors)
+                    return self.store.get(attempt_id)
+                attempt = self.store.bind_job(attempt_id, job["metadata"]["uid"])
                 pods = self._owned_pods(attempt)
             except AttemptFenced:
                 if internal_callbacks(attempt["envelope"]["callback_url"]):
                     self.store.invalidate_absent_pods(attempt_id, [])
                 raise
+            blocker = self._gpu_start_blocker(attempt, job, pods)
             if internal_callbacks(attempt["envelope"]["callback_url"]):
-                live = [] if job["metadata"].get("deletionTimestamp") else [
+                live = [] if blocker or job["metadata"].get("deletionTimestamp") else [
                     pod["metadata"]["uid"] for pod in pods if self._assigned(pod)]
                 self.store.invalidate_absent_pods(attempt_id, live)
             pending, termination_errors = [], []
@@ -818,7 +852,8 @@ class ClusterExecutor(AttemptProtocol):
                             base64.b64encode(token.encode()).decode(), "[redacted]")
                         termination_errors.append(f"{item.get('name', 'container')}: exit {exited.get('exitCode')} "
                                                   f"{exited.get('reason', '')}: {message}")
-                terminal = self._observe_for_callback(attempt, job, pod)
+                terminal = (self.store.observe_pod(attempt_id, pod) if blocker
+                            else self._observe_for_callback(attempt, job, pod))
                 if terminal:
                     self._remove_finalizer("pod", pod, POD_FINALIZER)
                 else:
@@ -852,7 +887,7 @@ class ClusterExecutor(AttemptProtocol):
                 attempt = self.store.mark_reclaimed(attempt_id, failed_reason="; ".join(termination_errors)[:4096] or None)
                 self._cleanup_objects(attempt, job, defer_gc_transport_errors=defer_gc_transport_errors)
                 return self.store.get(attempt_id)
-            self.store.note(attempt_id, pending_reason="; ".join(pending) or "Waiting for Kubernetes terminal evidence",
+            self.store.note(attempt_id, pending_reason=blocker or "; ".join(pending) or "Waiting for Kubernetes terminal evidence",
                             error="; ".join(termination_errors)[:4096] or None)
             return self.store.get(attempt_id)
 

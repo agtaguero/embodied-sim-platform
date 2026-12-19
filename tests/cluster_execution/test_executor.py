@@ -397,10 +397,7 @@ def test_gpu_replication_and_insufficient_actual_vram_are_rejected(rig):
         start(rig, attempt, evidence=evidence)
 
 
-@pytest.mark.parametrize("split", [False, True])
-def test_gpu_grant_requires_the_assigned_node_to_match_even_with_a_healthy_peer(rig, split):
-    from unittest.mock import patch
-
+def gpu_submission(rig, split=False):
     gpu = GPUClass("render", "fixture", 8192, {"nvidia.com/gpu.product": "fixture",
         "execution.sim-platform.io/gpu-sharing": "exclusive"})
     profile = replace(rig.profile, resources=Resources(1, 512, 4096, 1024), gpu_class=gpu)
@@ -415,12 +412,101 @@ def test_gpu_grant_requires_the_assigned_node_to_match_even_with_a_healthy_peer(
     attempt = submit(rig)
     job = rig.kube.objects["jobs"][attempt["job_name"]]
     pod = rig.kube.pod(job)
-    assigned = rig.kube.objects["nodes"]["worker-node"]
-    key = "execution.sim-platform.io/gpu-sharing"
-    assigned["metadata"]["labels"][key] = "shared"
     evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
                 "memory_limit_mib": 512, "image_digest": profile.image, "cuda_visible_uuids": ["GPU-test"],
                 "gpu_devices": [{"uuid": "GPU-test", "memory_total_mib": 8192, "memory_free_mib": 8192}]}
+    return attempt, job, pod, evidence
+
+
+@pytest.mark.parametrize("field,value", [
+    ("parallelism", 2), ("completions", 2), ("backoffLimit", 1), ("activeDeadlineSeconds", 99999),
+    ("parallelism", True), ("suspend", True), ("completionMode", "Indexed"), ("podFailurePolicy", {"rules": []}),
+])
+def test_gpu_job_drift_prevents_first_grant_but_preserves_cleanup(rig, field, value):
+    attempt, job, pod, evidence = gpu_submission(rig)
+    key = attempt["attempt_id"]
+    job["spec"][field] = value
+    with pytest.raises(AttemptFenced, match="GPU Job"):
+        start(rig, attempt, pod, evidence)
+    assert rig.store.get(key)["pod_uid"] is None
+    assert rig.executor.cancel(key)["state"] == "cancelling"
+    assert not rig.executor.reconcile(key)["cleanup_complete"]
+    pod["status"] = {"phase": "Failed", "containerStatuses": [
+        {"name": "worker", "state": {"terminated": {"exitCode": 143}}}]}
+    job["metadata"]["finalizers"].remove("foregroundDeletion")
+    assert rig.executor.reconcile(key)["cleanup_complete"]
+
+
+def test_unconfirmed_gpu_sibling_must_exit_before_first_grant(rig, request):
+    attempt, job, pod, evidence = gpu_submission(rig)
+    second = rig.kube.pod(job, "replacement")
+    key = attempt["attempt_id"]
+    with pytest.raises(AttemptFenced, match="multiple GPU Pods"):
+        start(rig, attempt, pod, evidence)
+    assert {p["uid"] for p in rig.store.pods(key)} == {p["metadata"]["uid"] for p in (pod, second)}
+    # Losing one child from a list across controller restarts is not proof of exit.
+    rig.store.close()
+    rig.store = AttemptStore(rig.store.directory)
+    request.addfinalizer(rig.store.close)
+    rig.executor = ClusterExecutor(rig.store, rig.client, rig.config)
+    rig.kube.objects["pods"].pop("replacement")
+    with pytest.raises(AttemptFenced, match="multiple GPU Pods"):
+        start(rig, attempt, pod, evidence)
+    rig.kube.objects["pods"]["replacement"] = second
+    second["status"] = {"phase": "Failed", "reason": "NodeLost"}
+    assert not rig.executor.reconcile(key)["cleanup_complete"]
+    with pytest.raises(AttemptFenced, match="multiple GPU Pods"):
+        start(rig, attempt, pod, evidence)
+    second["status"] = {"phase": "Failed", "containerStatuses": [
+        {"name": "worker", "state": {"terminated": {"exitCode": 1}}}]}
+    rig.executor.reconcile(key)
+    assert start(rig, attempt, pod, evidence)[0]["state"] == "running"
+
+
+@pytest.mark.parametrize("change", ["duplicate", "job", "finishing", "job_uid", "request"])
+def test_split_gpu_callback_revokes_stale_observation_before_first_grant(rig, change, monkeypatch):
+    attempt, job, pod, _ = gpu_submission(rig, split=True)
+    key = attempt["attempt_id"]
+    seen, valid = [], []
+    observe = rig.store.observe_pod
+
+    def record(identifier, item, *, eligible=False):
+        seen.append((item["metadata"]["uid"], eligible))
+        return observe(identifier, item, eligible=eligible)
+
+    monkeypatch.setattr(rig.store, "observe_pod", record)
+    monkeypatch.setattr(rig.store, "invalidate_absent_pods", lambda _, live: valid.append(live), raising=False)
+    rig.executor.reconcile(key)
+    assert valid == [[pod["metadata"]["uid"]]] and seen == [(pod["metadata"]["uid"], True)]
+    seen.clear()
+    if change in {"job_uid", "request"}:
+        if change == "job_uid":
+            job["metadata"]["uid"] = "replacement"
+        else:
+            job["metadata"]["annotations"]["execution.sim-platform.io/request-sha256"] = "bad"
+        with pytest.raises(AttemptFenced):
+            rig.executor.reconcile(key)
+        assert valid[-1] == [] and not seen
+        return
+    if change == "duplicate":
+        rig.kube.pod(job, "replacement", phase="Pending")
+    elif change == "finishing":
+        job["status"] = {"conditions": [{"type": "FailureTarget", "status": "True"}]}
+    else:
+        job["spec"]["parallelism"] = 2
+    blocked = rig.executor.reconcile(key)
+    assert valid[-1] == [] and seen and not any(active for _, active in seen)
+    assert "GPU" in blocked["pending_reason"] and blocked["pod_uid"] is None
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_gpu_grant_requires_the_assigned_node_to_match_even_with_a_healthy_peer(rig, split):
+    from unittest.mock import patch
+
+    attempt, job, pod, evidence = gpu_submission(rig, split=split)
+    assigned = rig.kube.objects["nodes"]["worker-node"]
+    key = "execution.sim-platform.io/gpu-sharing"
+    assigned["metadata"]["labels"][key] = "shared"
     with patch.object(rig.store, "observe_pod", wraps=rig.store.observe_pod) as observe:
         with pytest.raises(ClusterUnavailable, match="Assigned"):
             if split:
