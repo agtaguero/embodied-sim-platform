@@ -10,7 +10,7 @@ from local_platform.cluster_execution.configuration import ClusterProfile
 from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
 from local_platform.cluster_execution.models import dns_label, resource_quantity
 from local_platform.cluster_execution.profile_v2 import container_resources, peer_role
-from scripts.dev.cluster_quota import pod_demand, quota_limit
+from scripts.dev.cluster_quota import node_pod_capacity, pod_demand, quota_limit
 
 
 GPU = "nvidia.com/gpu"
@@ -212,17 +212,11 @@ class _RequestBalance:
             blocked.add("trial-namespace-pod-objects")
         demand = pod_demand(profile.resources, False, whole=0, shared=2)
         # Node pod slots are independent of the trial namespace quota and of CPU requests.
-        raw_slots = node["status"]["allocatable"].get("pods")
-        slots = None
-        if raw_slots is None:
+        slots = node_pod_capacity(node["status"]["allocatable"])
+        if slots is None:
             self.unknown.add("node-pod-capacity")
-        else:
-            slots = resource_quantity(raw_slots)
-            if slots != int(slots):
-                raise ValueError("Expected a whole node Pod capacity")
-            slots = int(slots)
-            if self.bound + 1 > slots:
-                blocked.add("node-pod-capacity")
+        elif self.bound + 1 > slots:
+            blocked.add("node-pod-capacity")
         values = {}
         known = "unresolved-bound-requests" not in self.unknown
         projected = known and "trial-runtime-overhead" not in self.unknown

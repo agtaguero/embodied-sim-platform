@@ -242,7 +242,7 @@ kubelet-arg:
 
 本站 publisher 配置要指向本地候选库和正式库、各自的写入凭据文件、本站 `stateDirectory`、`candidateDirectory`、隔离资格命名空间，以及带本站 kubeconfig 的 `kubectl`、`helm` 和全部实际 `consumers`。旧站示例中有三个上下文和 `docker exec k3d-…`，新站的 consumers 只填实际使用本站私库的环境。种子部署和回退点若仍引用候选摘要，回收时保留相应内容。[发布站点配置示例](../../config/kubernetes/images/workstation/publisher.json)
 
-实施时可从下面这些只读、渲染和服务端预检命令开始。`SITE` 是本站私有配置目录，`SITE_PY` 是带项目依赖的解释器，`KUBECONFIG` 指向本站专属管理上下文。其默认命名空间设为 `sim-local-system`，保留渲染清单中显式指定的工作命名空间。配额工具的三个变量来自上文核算，单位分别为 CPU、MiB、MiB。
+实施时可从下面这些只读、渲染和服务端预检命令开始。`SITE` 是本站私有配置目录，`SITE_PY` 是带项目依赖的解释器，`KUBECONFIG` 指向本站专属管理上下文。其默认命名空间设为 `sim-local-system`，保留渲染清单中显式指定的工作命名空间。配额工具的四个变量按现场核算，单位分别为 CPU、MiB、MiB 和每节点预留的 Pod 数。最后一项包含系统组件、五个常驻业务 Pod 和升级峰值。
 
 ```bash
 kubectl config current-context
@@ -256,7 +256,8 @@ kubectl apply --dry-run=server -f "$SITE/rendered.yaml"
 "$SITE_PY" -m scripts.dev.configure_cluster_pools --kubeconfig "$KUBECONFIG" \
   --node-selector execution.sim-platform.io/pool=local --config "$SITE/values.json" \
   --reserve-cpu "$POOL_RESERVE_CPU" --reserve-memory-mib "$POOL_RESERVE_RAM_MIB" \
-  --reserve-ephemeral-mib "$POOL_RESERVE_DISK_MIB" --max-cpu-jobs 1 --max-gpu-slots 0
+  --reserve-ephemeral-mib "$POOL_RESERVE_DISK_MIB" --reserve-pods "$POOL_RESERVE_PODS" \
+  --max-cpu-jobs 1 --max-gpu-slots 0
 ```
 
 确认以上预检符合预期后，用本站专用的业务库凭据单独配置池上限，实际读回派发容量。安装后检查一次升级及 Pod 重新就绪，再从本机打开转发端口。用节点侧 CRI 读回 digest，API 侧核对领域权威身份、已装 schema 和接单状态，编排器侧核对选主结果与实际工作命名空间。就绪探针要求业务库已激活，可用外部入口关闭、项目接单开关或试点账号隔离真实流量。

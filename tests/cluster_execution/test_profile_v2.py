@@ -314,10 +314,12 @@ def test_paired_capacity_charges_one_odd_request_once_and_preserves_pairs_under_
                 "nvidia.com/gpu.count": str(devices)}},
             "status": {"capacity": {"nvidia.com/gpu": str(devices)}, "conditions": [
                 {"type": "Ready", "status": "True"}], "allocatable": {"nvidia.com/gpu": str(devices),
-                "cpu": "5", "memory": "24577Mi", "ephemeral-storage": "8193Mi"}},
+                "cpu": "5", "memory": "24577Mi", "ephemeral-storage": "8193Mi", "pods": "1"}},
         }
 
-    assert capacity_plan([host("pair", pair, 2)], [pair], 0, 0)["active_capacity"]["gpu"] == 2
+    only = host("pair", pair, 2)
+    assert capacity_plan([only], [pair], 0, 0)["active_capacity"]["gpu"] == 2
+    assert capacity_plan([only], [pair], 0, 0, reserve_pods=1)["active_capacity"]["gpu"] == 0
     for first, second in [("a", "b"), ("b", "a")]:
         nodes = [host(first, single, 1), host(second, pair, 2)]
         for limit in (1, 2, 3):
@@ -340,9 +342,11 @@ def test_exact_mixed_node_capacity_does_not_round_a_third_slot_into_another_half
     host = {"metadata": {"name": "mix", "uid": "mix", "labels": {
         **pair.gpu_class.node_selector, "nvidia.com/gpu.memory": "24576", "nvidia.com/gpu.count": "3"}},
         "status": {"capacity": {"nvidia.com/gpu": "3"}, "conditions": [{"type": "Ready", "status": "True"}],
-                   "allocatable": {"nvidia.com/gpu": "3", "cpu": "7", "memory": "25088Mi",
+                   "allocatable": {"nvidia.com/gpu": "3", "cpu": "7", "memory": "25088Mi", "pods": "3",
                                    "ephemeral-storage": "9Gi"}}}
     assert capacity_plan([host], [single, pair], 0, 0)["active_capacity"]["gpu"] == 3
+    assert capacity_plan([host], [single, pair], 0, 0, reserve_pods=2)["active_capacity"]["gpu"] == 1
+    assert capacity_plan([host], [pair], 0, 0, reserve_pods=2)["active_capacity"]["gpu"] == 2
     host["status"]["allocatable"]["cpu"] = "6"
     assert capacity_plan([host], [single, pair], 0, 0)["active_capacity"]["gpu"] == 2
 
@@ -358,7 +362,8 @@ def test_exclusive_pair_needs_both_allocatable_gpus_on_the_same_node(rig):
         rig.kube.save("nodes", {"metadata": {"name": name, "labels": {
             **profile.gpu_class.node_selector, "nvidia.com/gpu.memory": "24576", "nvidia.com/gpu.count": "3"}},
             "status": {"capacity": {resource: "3"}, "conditions": [{"type": "Ready", "status": "True"}],
-                       "allocatable": {resource: "1", "cpu": "20", "memory": "64Gi", "ephemeral-storage": "32Gi"}}})
+                       "allocatable": {resource: "1", "cpu": "20", "memory": "64Gi", "pods": "4",
+                                       "ephemeral-storage": "32Gi"}}})
     nodes = rig.kube.objects["nodes"]
     assert capacity_plan(nodes.values(), [profile], 0, 0)["active_capacity"]["gpu"] == 0
     single = replace(rig.profile, resources=cluster.Resources(1, 512, 4096, 1024), gpu_class=profile.gpu_class)

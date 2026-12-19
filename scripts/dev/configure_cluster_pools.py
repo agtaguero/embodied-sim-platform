@@ -11,7 +11,7 @@ from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exc
 from local_platform.cluster_execution.models import resource_quantity
 from local_platform.cluster_execution.profile_v2 import REQUIRED
 from local_platform.persistence.postgres import connect
-from scripts.dev.cluster_quota import pod_demand, quota_limit
+from scripts.dev.cluster_quota import node_pod_capacity, pod_demand, quota_limit
 
 
 def selector_matches(term, labels):
@@ -107,19 +107,22 @@ def bounded(slots, bounds, lane, other):
     return slots
 
 
-def node_budget(node, cpu_profiles, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib):
+def job_cost(profile):
+    request = profile.resources
+    return request.cpu_slots, request.memory_mib, request.ephemeral_storage_mib, 1
+
+
+def node_budget(node, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib, reserve_pods):
     allocated = node["status"]["allocatable"]
-    available = (
+    pods = node_pod_capacity(allocated)
+    if pods is None:
+        raise ValueError(f"Missing allocatable.pods for node {node['metadata']['name']}")
+    return (
         max(0, resource_quantity(allocated["cpu"]) - reserve_cpu),
         max(0, int(resource_quantity(allocated["memory"]) // 2**20) - reserve_memory_mib),
         max(0, int(resource_quantity(allocated.get("ephemeral-storage", "0")) // 2**20) - reserve_ephemeral_mib),
+        max(0, pods - reserve_pods),
     )
-    cpu_job = (
-        max((p.resources.cpu_slots for p in cpu_profiles), default=0),
-        max((p.resources.memory_mib for p in cpu_profiles), default=0),
-        max((p.resources.ephemeral_storage_mib for p in cpu_profiles), default=0),
-    )
-    return available, cpu_job
 
 
 def gpu_candidates(nodes, profiles, values, max_gpu_slots, keep_cpu):
@@ -138,8 +141,7 @@ def gpu_candidates(nodes, profiles, values, max_gpu_slots, keep_cpu):
         if limit is not None and slots > limit:
             result["blocked_by"] = "site-or-quota-limit"
             continue
-        cost = profile.resources
-        needed = (cost.cpu_slots, cost.memory_mib, cost.ephemeral_storage_mib)
+        needed = job_cost(profile)
         reason = "no-matching-ready-node"
         for node, _, candidates, available, cpu_job in nodes:
             if name not in candidates:
@@ -158,14 +160,13 @@ def gpu_candidates(nodes, profiles, values, max_gpu_slots, keep_cpu):
 
 def node_gpu_reservation(profiles, devices, available):
     """Bound a whole number of one- and two-device jobs, without rounding per device."""
-    singles, pairs = [0, 0, 0], [0, 0, 0]
+    singles, pairs = [0] * len(available), [0] * len(available)
     for profile in profiles:
         size = exclusive_gpu_slots(profile)
         if size not in (1, 2):
             raise ValueError("Expected one or two whole devices per GPU Pod")
         cost = singles if size == 1 else pairs
-        request = profile.resources
-        for i, quantity in enumerate((request.cpu_slots, request.memory_mib, request.ephemeral_storage_mib)):
+        for i, quantity in enumerate(job_cost(profile)):
             cost[i] = max(cost[i], quantity)
 
     def peak(slots):
@@ -187,8 +188,8 @@ def node_gpu_reservation(profiles, devices, available):
 
 
 def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib=0, *,
-                  values=None, max_cpu_jobs=None, max_gpu_slots=None):
-    if min(reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib) < 0:
+                  values=None, max_cpu_jobs=None, max_gpu_slots=None, reserve_pods=0):
+    if type(reserve_pods) is not int or min(reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib, reserve_pods) < 0:
         raise ValueError("Per-node reserves must be nonnegative")
     if any(v is not None and (type(v) is not int or v < 0) for v in (max_cpu_jobs, max_gpu_slots)):
         raise ValueError("Dispatch limits must be nonnegative integers")
@@ -218,7 +219,11 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
                 else:
                     cpu_profiles.append(profile)
         if cpu_profiles or gpu_profiles:
-            free, cost = node_budget(node, cpu_profiles, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib)
+            free = node_budget(node, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib, reserve_pods)
+            cost = tuple(map(max, zip(*(job_cost(p) for p in cpu_profiles))))
+            # A CPU lane that could never open here cannot reserve resources from this GPU node.
+            if not cpu_profiles or any(required > total for required, total in zip(cost, free)):
+                cpu_profiles, cost = [], (0,) * len(free)
             eligible.append((node, cpu_profiles, gpu_profiles, free, cost))
     keep_cpu = int(any(entry[1] for entry in eligible))
     gpu_profile_status, viable = gpu_candidates(eligible, profiles, values, max_gpu_slots, keep_cpu)
@@ -240,19 +245,15 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     details = []
     for _, name, node, cpu_profiles, gpu_profiles, free, cost in sized:
         allocated = node["status"]["allocatable"]
-        cpu, ram, disk = free
-        cpu_cost, cpu_ram, cpu_disk = cost
         gpu_slots = 0
         if gpu_profiles:
             devices = min(allocatable_gpus(node, p.gpu_class) for p in gpu_profiles)
             if gpu_limit is not None:
                 devices = min(devices, gpu_limit - counts["gpu"])
-            available = cpu - cpu_cost, ram - cpu_ram, disk - cpu_disk
-            gpu_slots, (gpu_cpu, gpu_ram, gpu_disk) = node_gpu_reservation(gpu_profiles, devices, available)
-            cpu -= gpu_cpu
-            ram -= gpu_ram
-            disk -= gpu_disk
-        cpu_slots = min(int(cpu // cpu_cost), ram // cpu_ram, disk // cpu_disk) if cpu_profiles else 0
+            available = tuple(total - reserved for total, reserved in zip(free, cost))
+            gpu_slots, gpu_cost = node_gpu_reservation(gpu_profiles, devices, available)
+            free = tuple(total - used for total, used in zip(free, gpu_cost))
+        cpu_slots = min(int(total // used) for total, used in zip(free, cost)) if cpu_profiles else 0
         counts["gpu"] += gpu_slots
         counts["cpu"] += cpu_slots
         details.append(
@@ -260,7 +261,7 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
                 "node": name,
                 "uid": node["metadata"]["uid"],
                 "allocatable": {
-                    k: allocated.get(k, "0") for k in ("cpu", "memory", "ephemeral-storage", "nvidia.com/gpu")
+                    k: allocated.get(k, "0") for k in ("cpu", "memory", "ephemeral-storage", "pods", "nvidia.com/gpu")
                 },
                 "cpu_jobs": cpu_slots,
                 "gpu_jobs": gpu_slots,
@@ -288,6 +289,7 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
             "cpu": reserve_cpu,
             "memory_mib": reserve_memory_mib,
             "ephemeral_storage_mib": reserve_ephemeral_mib,
+            "pods": reserve_pods,
         },
     }
 
@@ -303,6 +305,7 @@ def main():
     parser.add_argument("--reserve-cpu", type=int, required=True)
     parser.add_argument("--reserve-memory-mib", type=int, required=True)
     parser.add_argument("--reserve-ephemeral-mib", type=int, default=0)
+    parser.add_argument("--reserve-pods", type=int, default=0, help="Pod slots for other workloads on each node")
     parser.add_argument("--max-cpu-jobs", type=int, help="Site-wide CPU dispatch limit")
     parser.add_argument("--max-gpu-slots", type=int, help="Site-wide whole GPU slot limit, zero to disable")
     parser.add_argument("--apply-to", type=Path, help="Dedicated database connection file. Omit to inspect only.")
@@ -324,7 +327,7 @@ def main():
     profiles = [ClusterProfile.from_dict(p) for p in config.get("clusterConfiguration", config)["profiles"]]
     report = capacity_plan(
         node_list["items"], profiles, args.reserve_cpu, args.reserve_memory_mib, args.reserve_ephemeral_mib,
-        values=config, max_cpu_jobs=args.max_cpu_jobs, max_gpu_slots=args.max_gpu_slots,
+        reserve_pods=args.reserve_pods, values=config, max_cpu_jobs=args.max_cpu_jobs, max_gpu_slots=args.max_gpu_slots,
     )
     report["inventory_source"] = "offline" if args.node_inventory else "kubectl"
     if args.apply_to:

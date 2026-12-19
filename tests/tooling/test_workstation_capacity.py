@@ -68,6 +68,7 @@ def pool_node(name, devices=3):
             "capacity": {"nvidia.com/gpu": str(devices)},
             "allocatable": {
                 "cpu": "14500m",
+                "pods": "110",
                 "memory": "40Gi",
                 "ephemeral-storage": "24Gi",
                 "nvidia.com/gpu": str(devices),
@@ -108,6 +109,37 @@ def test_lane_capacity_counts_each_ready_node_with_resources_for_cpu_and_gpu():
         invalid["metadata"]["labels"].update(bad)
         with pytest.raises(ValueError, match="GPU class"):
             capacity_plan([invalid], [cpu, gpu], 2, 3072, 2048)
+
+
+def test_node_pod_capacity_bounds_the_combined_lanes_independently_of_quota():
+    cpu = ClusterProfile("cpu", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(2, 1024, 0, 1024))
+    spec = GPUClass("render", "Test-GPU", 8192, {"nvidia.com/gpu.product": "Test-GPU",
+                                                   "execution.sim-platform.io/gpu-sharing": "exclusive"})
+    gpu = replace(cpu, id="gpu", resources=Resources(2, 2048, 4096, 2048), gpu_class=spec)
+    nodes = [pool_node("small"), pool_node("large")]
+    nodes[0]["status"]["allocatable"]["pods"] = "2"
+    nodes[1]["status"]["allocatable"]["pods"] = "4000m"
+
+    def size(reserve, **limits):
+        return capacity_plan(nodes, [cpu, gpu], 0, 0, reserve_pods=reserve, **limits)
+
+    plan = size(1)
+    assert plan["reserve_per_node"]["pods"] == 1
+    assert plan["active_capacity"] == {"cpu": 2, "gpu": 2}
+    assert plan["gpu_profiles"]["gpu"]["fitting_nodes"] == ["large"]
+    assert plan["nodes"][0]["allocatable"]["pods"] == "2"
+    assert size(1, max_cpu_jobs=0)["active_capacity"] == {"cpu": 0, "gpu": 4}
+    assert size(1, max_gpu_slots=0)["active_capacity"] == {"cpu": 4, "gpu": 0}
+    assert size(1, values={"namespaceQuota": {"pods": "2"}})["active_capacity"] == {"cpu": 1, "gpu": 1}
+    assert size(4)["active_capacity"] == {"cpu": 0, "gpu": 0}
+    assert size(5)["gpu_profiles"]["gpu"]["blocked_by"] == "no-fitting-node"
+    for reserve in (-1, True, 1.5):
+        with pytest.raises(ValueError, match="reserves"):
+            size(reserve)
+    # A CPU profile that cannot run here consumes neither the node budget nor the namespace allowance.
+    large = replace(cpu, resources=Resources(16, 1024, 0, 1024))
+    plan = capacity_plan(nodes, [large, gpu], 0, 0, reserve_pods=1, values={"namespaceQuota": {"pods": "4"}})
+    assert plan["active_capacity"] == {"cpu": 0, "gpu": 4}
 
 
 def test_quotas_bound_the_combined_lanes_once_across_nodes():
@@ -215,12 +247,25 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
         with pytest.raises(SystemExit):
             tool.main()
         db.execute.assert_not_called()
+    allocatable = inventory["items"][0]["status"]["allocatable"]
+    del allocatable["pods"]
+    kube.return_value = json.dumps(inventory)
+    with pytest.raises(ValueError, match="allocatable.pods"):
+        tool.main()
+    allocatable["pods"] = "1500m"
+    kube.return_value = json.dumps(inventory)
+    with pytest.raises(ValueError, match="whole node Pod"):
+        tool.main()
+    db.execute.assert_not_called()
+    allocatable["pods"] = "2"
+    monkeypatch.setattr(sys, "argv", [*args, "--reserve-pods", "1"])
     kube.return_value = json.dumps(inventory)
     tool.main()
     result = json.loads(capsys.readouterr().out)
     assert result["gpu_profiles"]["small"]["fitting_nodes"] == ["one"]
     assert result["gpu_profiles"]["large"]["blocked_by"] == "no-fitting-node"
     assert result["previous_gpu_profile_digests"] == old
+    assert result["reserve_per_node"]["pods"] == 1
     assert db.execute.call_args.args[1] == (1, [first.sha256], "gpu")
 
 

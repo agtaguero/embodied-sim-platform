@@ -847,16 +847,18 @@ Schema 11 允许管理员在 `sim_platform.workstation_storage_guard` 登记一�
 用 `--config` 传入实际 profile 配置或完整 JSON Helm values。使用 Helm 配额时传后者，
 工具从中读取 `workerQuota.hard` 和扁平的 `namespaceQuota`。裸配置只含 profile，
 工具不会自动查询集群中其他配额。先用按目标节点选择器导出的 NodeList JSON 离线估算。
-以下示例按每节点额外预留 4 CPU、8 GiB 内存与 8 GiB 临时盘，首批仅派发一项 CPU 任务。
+以下示例按每节点额外预留 4 CPU、8 GiB 内存、8 GiB 临时盘与 12 个 Pod 名额，首批仅派发一项 CPU 任务。
 
 ```bash
 python -m scripts.dev.configure_cluster_pools --node-inventory "$SIM_POOL_NODES" \
   --config "$SIM_POOL_VALUES_JSON" --reserve-cpu 4 --reserve-memory-mib 8192 \
-  --reserve-ephemeral-mib 8192 --max-cpu-jobs 1 --max-gpu-slots 0
+  --reserve-ephemeral-mib 8192 --reserve-pods 12 --max-cpu-jobs 1 --max-gpu-slots 0
 ```
 
 核算时过滤未就绪、不可调度及与放置要求不符的节点。按每类最大资源请求计算，
-优先给 CPU 留一个名额。优先级配额按匹配的 profile 计算，命名空间配额跨节点共享。
+在容纳得下的节点上优先给 CPU 留一个名额。每个匹配节点的 `status.allocatable.pods` 须为完整数量。
+`--reserve-pods` 默认为零，按现场常驻、系统组件与滚动升级峰值设置。工具不查询实时 Pod 用量。
+优先级配额按匹配的 profile 计算，命名空间配额跨节点共享。
 两个容器在同一 Pod 申请两张卡时占两个 GPU 名额和一个 Pod。临时输入 PVC 按任务申请量
 及余量核算。每个节点的明细反映扣除 GPU 预留后的容量，实际派发上限查看 `active_capacity`。
 参见 [Kubernetes 资源配额](https://kubernetes.io/docs/concepts/policy/resource-quotas/)。

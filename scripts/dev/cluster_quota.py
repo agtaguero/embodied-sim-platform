@@ -3,6 +3,16 @@
 from local_platform.cluster_execution.models import resource_quantity
 
 
+def node_pod_capacity(allocatable):
+    raw = allocatable.get("pods")
+    if raw is None:
+        return None
+    slots = resource_quantity(raw)
+    if slots != int(slots):
+        raise ValueError("Expected a whole node Pod capacity")
+    return int(slots)
+
+
 def quota_limit(group, key, quantity):
     name, storage_class = quota_resource(group, key)
     total = resource_quantity(quantity)
