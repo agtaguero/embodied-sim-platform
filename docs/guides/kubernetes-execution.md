@@ -762,7 +762,11 @@ API 与主备编排器分别在集群内的 `/metrics` 提供 Prometheus 文本�
 
 在宿主获取实际挂载 UUID。启动 PostgreSQL、对象存储或节点前，在服务的
 `ExecStartPre` 中运行挂载校验。将 `--directory` 指向预先创建的专用目录。
-独立盘联合备份同时传入 `--distinct-mount` 和 `--distinct-uuid`。
+联合备份前传入 `--distinct-mount` 和 `--distinct-uuid` 核实物理盘独立性。备份盘沿用主盘阈值时可省略额外参数。
+两盘水位不同则同时指定 `--distinct-stop-bytes` 和 `--distinct-warn-bytes`，
+备份目录用可重复的 `--distinct-directory` 指定。输出中的 `distinct_volume.below_warning` 代表备份盘告警。
+`--report-to` 仅上报主盘的 UUID 和可用字节，组合检查失败时上报不可用。
+备份盘仅在备份时需要就绪的站点，应将联合检查和日常主盘心跳分开执行。
 
 ```bash
 python -m scripts.dev.check_workstation_disk --mount "$DATA_MOUNT" --uuid "$DATA_UUID" \

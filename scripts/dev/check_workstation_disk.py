@@ -98,14 +98,27 @@ def main():
     )
     parser.add_argument("--distinct-mount", type=Path)
     parser.add_argument("--distinct-uuid", type=UUID)
+    parser.add_argument("--distinct-stop-bytes", type=int, help="Backup stop threshold, paired with --distinct-warn-bytes")
+    parser.add_argument("--distinct-warn-bytes", type=int, help="Backup warning threshold, paired with --distinct-stop-bytes")
+    parser.add_argument("--distinct-directory", type=Path, action="append", default=[],
+                        help="Required writable directory on the backup mount")
     parser.add_argument("--report-to", type=Path, help="Database credential of the enrolled storage monitor")
     args = parser.parse_args()
     if bool(args.distinct_mount) != bool(args.distinct_uuid):
         parser.error("Use both --distinct-mount and --distinct-uuid for an independent backup volume")
+    if (args.distinct_stop_bytes is None) != (args.distinct_warn_bytes is None):
+        parser.error("Specify both --distinct-stop-bytes and --distinct-warn-bytes")
+    if not args.distinct_mount and (args.distinct_directory or args.distinct_stop_bytes is not None):
+        parser.error("Backup directories or thresholds require --distinct-mount and --distinct-uuid")
     try:
         current = check_mount(args.mount, args.uuid, args.stop_bytes, args.warn_bytes, args.directory)
         if args.distinct_mount:
-            other = check_mount(args.distinct_mount, args.distinct_uuid, args.stop_bytes, args.warn_bytes)
+            other = check_mount(
+                args.distinct_mount, args.distinct_uuid,
+                args.stop_bytes if args.distinct_stop_bytes is None else args.distinct_stop_bytes,
+                args.warn_bytes if args.distinct_warn_bytes is None else args.distinct_warn_bytes,
+                args.distinct_directory,
+            )
             disks = physical_disks(current["source"])
             other_disks = physical_disks(other["source"])
             if not disks or not other_disks or not disks.isdisjoint(other_disks):
