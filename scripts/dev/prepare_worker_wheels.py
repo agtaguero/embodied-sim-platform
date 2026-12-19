@@ -122,12 +122,13 @@ def index_candidates(index, package, version, hashes, ranks, opener):
     return sorted(candidates)
 
 
-def prepare(lock, caches, output, *, mirror=MIRROR, pytorch_channel=None, opener=fetch):
+def prepare(lock, caches, output, *, mirror=MIRROR, pytorch_channel=None, opener=fetch, offline=False):
     ranks = {tag: i for i, tag in enumerate(sys_tags())}
     lines = locked_wheel_requirements(lock.read_bytes())
     output.mkdir(parents=True, exist_ok=True)
     local = {}
-    for order, directory in enumerate([output, *caches]):
+    # A warm build cache must not disguise missing operator-supplied inputs.
+    for order, directory in enumerate(caches if offline else [output, *caches]):
         if not directory.is_dir():
             raise ValueError("Missing wheel cache directory: " + str(directory))
         for path in directory.glob("*.whl"):
@@ -154,6 +155,8 @@ def prepare(lock, caches, output, *, mirror=MIRROR, pytorch_channel=None, opener
                 origin = "wheelhouse" if path == target else "cache"
                 break
         else:
+            if offline:
+                raise ValueError("Missing compatible, hash-verified local wheel for " + spec)
             sources = [("mirror", mirror.rstrip("/") + "/"), ("pypi", PYPI)]
             if pytorch_channel and package in TORCH_PACKAGES:
                 sources = [("pytorch-" + pytorch_channel, "https://download.pytorch.org/whl/" + pytorch_channel + "/")]
@@ -181,12 +184,15 @@ def main():
     parser.add_argument("--lock", type=Path, required=True)
     parser.add_argument("--cache", action="append", type=Path, default=[], help="Existing wheel directory, repeatable")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--offline", action="store_true", default=os.environ.get("SIM_BUILD_OFFLINE") == "1",
+                        help="Require compatible verified inputs from the supplied cache directories")
     parser.add_argument("--mirror", default=MIRROR, help="HTTPS simple index for ordinary PyPI wheels")
     parser.add_argument("--pytorch-channel", help="Official PyTorch channel enrolled for this lock (e.g. cu126 or cpu)")
     args = parser.parse_args()
     if args.pytorch_channel and not re.fullmatch(r"cu[0-9]{3}|cpu", args.pytorch_channel):
         parser.error("Expected cuNNN or cpu as the PyTorch channel")
-    rows = prepare(args.lock, args.cache, args.output, mirror=args.mirror, pytorch_channel=args.pytorch_channel)
+    rows = prepare(args.lock, args.cache, args.output, mirror=args.mirror,
+                   pytorch_channel=args.pytorch_channel, offline=args.offline)
     print(json.dumps({"lock_sha256": hashlib.sha256(args.lock.read_bytes()).hexdigest(), "wheels": rows}, indent=2))
 
 

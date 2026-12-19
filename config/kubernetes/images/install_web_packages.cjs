@@ -8,9 +8,10 @@ function install(cache, seed, mirror) {
   mkdirSync(contents, { recursive: true })
   if (existsSync(seed)) cpSync(seed, contents, { recursive: true, force: false })
   const official = 'https://registry.npmjs.org/'
-  const registries = [...new Set([mirror || official, official])]
+  const offline = process.env.SIM_BUILD_OFFLINE === '1'
+  const registries = offline ? [official] : [...new Set([mirror || official, official])]
   for (const registry of registries) {
-    const result = spawnSync('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund',
+    const result = spawnSync('npm', ['ci', offline ? '--offline' : '--prefer-offline', '--no-audit', '--no-fund',
       '--replace-registry-host=npmjs', '--cache', cache, '--registry', registry], { encoding: 'utf8' })
     if (result.error) throw result.error
     process.stdout.write(result.stdout)

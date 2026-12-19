@@ -401,6 +401,10 @@ Web 构建可传 `--npm-cache "$SIM_NPM_CACHE"`。构建器只带入与该提交
 登记的 PyTorch 变体使用其专用渠道。安装阶段只从通过校验的 wheel 目录读取。
 回执的 `local_releases` 列出实际带入的摘要，`build_mirrors` 记录构建使用的源。
 
+本机从构件库构建时，在同一条构建命令中追加 `--check-materials` 并选择全新的 `--receipt` 路径。该命令仅暂存并核对 linux/amd64 目标需要的本地包和源码，不调用 Docker。Python 角色需提供 `--wheelhouse`，Web 需提供 `--npm-cache`，有系统包锁时需提供 `--deb-cache`。检查清单不授予发布资格，不能证明基础镜像已经导入或 wheel 与镜像内的 Python ABI 兼容。
+
+正式离线构建时将该选项换成 `--offline`，另存构建回执。先将按摘要固定的基础镜像导入隔离的 Docker 主机，选用共享本地镜像库的 [Docker 驱动](https://docs.docker.com/build/builders/drivers/docker/)。构建器检查本地基础镜像、禁用 RUN 网络与包管理器的下载回退，并在目标解释器中复查 wheel 兼容性。Web 使用 [npm 离线模式](https://docs.npmjs.com/cli/v11/using-npm/config#offline)。[构建的网络参数](https://docs.docker.com/reference/cli/docker/buildx/build/#network)只限制 RUN 指令。验证完全断网时还需在宿主或网络层隔离构建器，防止解析 FROM 时访问上游。
+
 冷热构建使用同一个提交和基础镜像。第一次选择未使用的 `--cache-check <名称> --cold`，第二次保留同名 `--cache-check`，两个 `--receipt` 分别指向新文件。构建器为此组创建独立本地镜像标签和缓存挂载命名空间。回执给出构建时间和产物摘要，BuildKit 的 plain 输出给出命中的层。节点首次按摘要拉取另行计时。[Dockerfile 构建参数](https://docs.docker.com/reference/dockerfile/#buildkit-built-in-build-args)
 
 原生镜像使用 `native --native-build <材料清单> --receipt <新文件>`。清单的 `schema` 为

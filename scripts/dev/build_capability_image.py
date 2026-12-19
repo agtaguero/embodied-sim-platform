@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
-import shutil
 import subprocess
 import tempfile
 from time import monotonic
@@ -229,9 +228,10 @@ def stage_wheels(wheelhouse, requirements, destination, *, require_all=True):
                     checksum.update(block)
             if checksum.hexdigest() in accepted:
                 target = destination / path.name
-                if not target.exists():
-                    shutil.copyfile(path, target)
-                selected[path.name] = checksum.hexdigest()
+                digest = checksum.hexdigest()
+                if not target.exists() and not stage_cached_package(path, target, digest, sha256()):
+                    raise ValueError("Wheel disappeared while staging: " + path.name)
+                selected[path.name] = digest
                 found = True
         if require_all and not found:
             raise ValueError("Missing hash-verified wheel for " + spec)
@@ -296,8 +296,10 @@ def platform_requirements(locks, capability):
     return groups
 
 
-def platform_wheels(context, capability, wheelhouse):
+def platform_wheels(context, capability, wheelhouse, *, offline=False):
     """Stage each role's locked wheels and the exact inputs to the standard image stages."""
+    if offline and wheelhouse is None:
+        raise ValueError("Offline Python builds require --wheelhouse")
     groups = platform_requirements(context / "config/requirements", capability)
     staged = {}
     for group, lines in groups.items():
@@ -305,7 +307,7 @@ def platform_wheels(context, capability, wheelhouse):
         directory.mkdir(parents=True)
         if capability != "native":
             (directory.parent / (group + ".lock.txt")).write_text("\n".join(lines) + "\n")
-        staged[group] = {} if wheelhouse is None else stage_wheels(wheelhouse, lines, directory, require_all=False)
+        staged[group] = {} if wheelhouse is None else stage_wheels(wheelhouse, lines, directory, require_all=offline)
     return staged
 
 
@@ -325,17 +327,35 @@ def stage_cached_package(source, destination, checksum, digest, size=None):
     return True
 
 
-def web_packages(context, cache):
+def npm_linux_amd64(row):
+    """Account for npm's platform-specific optional packages in the Linux x64 lock."""
+    for field, target in (("os", "linux"), ("cpu", "x64")):
+        values = row.get(field, [])
+        if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
+            raise ValueError("Unrecognized npm platform selector: " + field)
+        allowed = {v for v in values if not v.startswith("!")}
+        if "!" + target in values or (allowed and not {target, "any"} & allowed):
+            return False
+    return True
+
+
+def web_packages(context, cache, *, offline=False):
     destination = context / "config/kubernetes/images/locked-npm"
     destination.mkdir(parents=True)
     if cache is None:
+        if offline:
+            raise ValueError("Offline Web builds require --npm-cache")
         return []
     if not cache.is_dir():
         raise ValueError("Missing operator npm cache directory")
     lock = json.loads((context / "apps/web/package-lock.json").read_bytes())
     kept = set()
-    for row in lock["packages"].values():
+    for key, row in lock["packages"].items():
+        if not key or (offline and row.get("optional") is True and not npm_linux_amd64(row)):
+            continue
         if not row.get("resolved"):
+            if offline:
+                raise ValueError("Missing pinned npm source: " + key)
             continue
         url = urlparse(row["resolved"])
         value = re.fullmatch(r"sha512-([A-Za-z0-9+/]{86}==)", row.get("integrity", ""))
@@ -346,17 +366,21 @@ def web_packages(context, cache):
         if checksum not in kept and stage_cached_package(cache / "_cacache/content-v2" / relative,
                                                          destination / relative, checksum, sha512()):
             kept.add(checksum)
+        if offline and checksum not in kept:
+            raise ValueError("Missing hash-verified npm tarball for " + key)
     return sorted(kept)
 
 
-def debian_packages(materials, cache):
+def debian_packages(materials, cache, *, offline=False):
     destination = materials / "debs"
     destination.mkdir()
+    system = json.loads((materials / "system.json").read_bytes())
     if cache is None:
+        if offline and system.get("packages"):
+            raise ValueError("Offline system dependencies require --deb-cache")
         return []
     if not cache.is_dir():
         raise ValueError("Missing operator Debian archive directory")
-    system = json.loads((materials / "system.json").read_bytes())
     kept = []
     for row in system.get("packages", []):
         checksum = row["sha256"]
@@ -368,6 +392,9 @@ def debian_packages(materials, cache):
                                     checksum, sha256(), row["size"]):
                 kept.append(checksum)
                 break
+        else:
+            if offline:
+                raise ValueError("Missing hash-verified Debian package: " + name)
     return sorted(kept)
 
 
@@ -604,6 +631,20 @@ def release_role(args, materials):
     return "bundle-" + "-".join(names)
 
 
+def offline_builder(images):
+    """Check the active Docker store. A disconnected builder is required for full network isolation."""
+    description = subprocess.check_output(["docker", "buildx", "inspect"], text=True)
+    drivers = [line.partition(":")[2].strip() for line in description.splitlines() if line.startswith("Driver:")]
+    if drivers != ["docker"]:
+        raise ValueError("Offline builds require the Docker driver sharing the local image store")
+    for image in sorted(set(images)):
+        platform = subprocess.check_output(
+            ["docker", "image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", "--", pinned(image)], text=True
+        ).strip()
+        if platform != "linux/amd64":
+            raise ValueError("Expected a locally provisioned linux/amd64 base: " + image)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capability", choices=[*STANDARD_ROLES, "native"])
@@ -620,10 +661,20 @@ def main():
     parser.add_argument("--deb-cache", type=Path, help="Optional directory of signed, hash-locked Debian release archives")
     parser.add_argument("--npm-mirror", default="https://registry.npmmirror.com", help="Build-time npm registry before the official source")
     parser.add_argument("--debian-mirror", default="https://mirrors.tuna.tsinghua.edu.cn", help="Build-time Debian mirror root")
+    parser.add_argument("--offline", action="store_true",
+                        help="Require local Linux amd64 materials and bases. Disable network for RUN instructions.")
+    parser.add_argument("--check-materials", action="store_true",
+                        help="Stage offline inputs and write an inventory only, without contacting Docker")
     parser.add_argument("--cache-check", metavar="NAME", help="Use a separate local verification tag and BuildKit cache-mount namespace")
     parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
     parser.add_argument("--receipt", type=Path, required=True)
     args = parser.parse_args()
+    if args.check_materials:
+        if args.cache_check or args.cold:
+            parser.error("--check-materials does not run a build or a cache check")
+        args.offline = True
+    if args.offline and args.capability != "web" and args.wheelhouse is None:
+        parser.error("Offline Python builds require --wheelhouse")
     if args.capability == "cpu-export" and not args.export_python_image:
         parser.error("cpu-export requires --export-python-image")
     if args.export_python_image is not None and args.capability != "cpu-export":
@@ -657,16 +708,16 @@ def main():
             filename = "Dockerfile.web"
             arguments = {"NODE_IMAGE": pinned(args.node_image), "WEB_IMAGE": pinned(args.web_image)}
             build_sources["NPM_MIRROR"] = args.npm_mirror
-            release_hashes["npm_sha512"] = web_packages(context, args.npm_cache)
+            release_hashes["npm_sha512"] = web_packages(context, args.npm_cache, offline=args.offline)
             target = []
         elif args.capability == "native":
             if not args.native_build:
                 parser.error("--native-build selects the locked native/provider environments")
             filename = "Dockerfile.native"
             base, materials = native_materials(args.native_build, context, source_directory=args.source_directory, wheelhouse=args.wheelhouse)
-            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse)
+            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline)
             build_sources["DEBIAN_MIRROR"] = args.debian_mirror
-            release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache)
+            release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache, offline=args.offline)
             arguments = {"NATIVE_IMAGE": base}
             if "runtime_python_image" in materials:
                 arguments["NATIVE_PYTHON_IMAGE"] = materials["runtime_python_image"]
@@ -683,8 +734,8 @@ def main():
                 directory.mkdir()
                 system_lock(descriptor, system, directory)
                 build_sources["DEBIAN_MIRROR"] = args.debian_mirror
-                release_hashes["debian_sha256"] = debian_packages(directory, args.deb_cache)
-            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse)
+                release_hashes["debian_sha256"] = debian_packages(directory, args.deb_cache, offline=args.offline)
+            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline)
             target = ["--target", args.capability]
         definition = context / "config/kubernetes/images" / filename
         inputs = {
@@ -701,15 +752,30 @@ def main():
                     group: sha256((context / "platform-materials" / (group + ".lock.txt")).read_bytes()).hexdigest()
                     for group in staged_wheels
                 }
+        if args.offline:
+            if "ARG SIM_BUILD_OFFLINE=0" not in definition.read_text().splitlines():
+                parser.error("Selected commit predates offline dependency handling")
+            build_sources = {}
+            inputs["offline_materials"] = {"platform": "linux/amd64", "run_network": "none"}
         if build_sources:
             for mirror in build_sources.values():
                 uri = urlparse(mirror)
                 if uri.scheme != "https" or not uri.hostname or uri.username or uri.password or uri.query or uri.fragment:
                     parser.error("A package mirror requires a credential-free HTTPS origin")
             inputs["build_mirrors"] = build_sources
+        if release_hashes:
             inputs["local_releases"] = release_hashes
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]
         role = release_role(args, materials)
+        if args.check_materials:
+            report = {"schema": "sim-platform-staged-materials.v1", **inputs, "role": role,
+                      "dockerfile": definition.relative_to(context).as_posix(),
+                      "target": target[-1] if target else None, "base_images_checked": False}
+            with args.receipt.open("x") as stream:
+                json.dump(report, stream, indent=2, sort_keys=True)
+                stream.write("\n")
+            print("Staged local packages only", role, commit)
+            return
         source_date = git(ROOT, "show", "-s", "--format=%cs", commit).replace("-", "")
         repository = f"sim-platform-build/{role}"
         purpose = "build"
@@ -731,6 +797,9 @@ def main():
             str(definition),
             *target,
         ]
+        if args.offline:
+            offline_builder(arguments.values())
+            cmd.extend(["--platform=linux/amd64", "--pull=false", "--network=none", "--build-arg", "SIM_BUILD_OFFLINE=1"])
         if "NATIVE_PYTHON_IMAGE" in arguments:
             cmd.extend(["--build-arg", "NATIVE_RUNTIME_STAGE=native-with-python"])
         if args.cache_check:

@@ -46,6 +46,8 @@ def system_packages():
             if not verify(provided):
                 raise ValueError("Local system library differs from its lock: " + package["name"])
             return str(provided)
+        if os.environ.get("SIM_BUILD_OFFLINE") == "1":
+            raise ValueError("Offline build is missing a locked system package: " + package["name"])
         if not dest.exists() or not verify(dest):
             with tempfile.TemporaryDirectory(dir=cache) as directory:
                 downloader = pwd.getpwnam("_apt")
