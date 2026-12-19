@@ -303,7 +303,29 @@ class AttemptStore:
             self.database.execute("UPDATE remote_attempts SET pending_reason=?,last_error=COALESCE(?,last_error) WHERE attempt_id=?",
                             ((pending_reason or "")[:2000] or None, (error or "")[:4096] or None, attempt_id))
 
-    def _confirmed_exit(self, row, previous, pod):
+    @staticmethod
+    def _requires_exit(row, previous, pod):
+        """Never let a later incomplete observation erase evidence for this Pod UID."""
+        if row["pod_uid"] == pod["metadata"]["uid"]:
+            return True
+        if previous:
+            # Older ledgers retained only the most recent phase. An unresolved
+            # observation from that period cannot prove a Pod never ran.
+            flag = previous["requires_exit"]
+            if flag or (flag is None and not previous["terminal"]):
+                return True
+        status = pod.get("status", {})
+        if (status.get("phase") in {"Running", "Succeeded"}
+                or status.get("reason") in {"NodeLost", "ContainerStatusUnknown"}):
+            return True
+        return any(
+            item.get("containerID") or item.get("started") is True or item.get("ready") is True
+            or item.get("lastState") or item.get("restartCount")
+            or "running" in item.get("state", {}) or "terminated" in item.get("state", {})
+            for item in status.get("containerStatuses", [])
+        )
+
+    def _confirmed_exit(self, row, requires_exit, pod):
         metadata, status, spec = pod["metadata"], pod.get("status", {}), pod.get("spec", {})
         phase = status.get("phase")
         if phase not in {"Failed", "Succeeded"}:
@@ -327,16 +349,13 @@ class AttemptStore:
             return len(containers) == 1 and (not expected or containers[0].get("name") in {None, *expected})
 
         # Only unstarted Pods may be reclaimed without observing every exit.
-        if (phase != "Failed" or row["pod_uid"] == metadata["uid"]
-                or (previous and previous["phase"] == "Running")):
+        if phase != "Failed" or requires_exit:
             return False
         if initializers:
             failed = any(type(c.get("state", {}).get("terminated", {}).get("exitCode")) is int
                          and c["state"]["terminated"]["exitCode"] != 0 for c in initializers)
             return (spec.get("restartPolicy") == "Never" and failed
-                    and all(not c.get("containerID") and c.get("started") is not True
-                            and not c.get("lastState") and not c.get("restartCount")
-                            and c.get("state", {}).get("waiting", {}).get("reason") == "PodInitializing"
+                    and all(c.get("state", {}).get("waiting", {}).get("reason") == "PodInitializing"
                             for c in containers))
         if containers:
             return False
@@ -353,13 +372,16 @@ class AttemptStore:
             row = self._row(attempt_id)
             previous = self.database.execute("SELECT * FROM remote_pods WHERE attempt_id=? AND uid=?",
                                        (attempt_id, uid)).fetchone()
-            terminal = self._confirmed_exit(row, previous, pod)
+            requires_exit = self._requires_exit(row, previous, pod)
+            terminal = self._confirmed_exit(row, requires_exit, pod)
             if previous and previous["terminal"] and not terminal:
                 raise AttemptConflict("Observed terminal Pod regressed to a live phase")
-            self.database.execute("""INSERT INTO remote_pods(attempt_id,uid,name,node,phase,terminal,last_seen)
-                VALUES(?,?,?,?,?,?,?) ON CONFLICT(attempt_id,uid) DO UPDATE SET
-                node=excluded.node,phase=excluded.phase,terminal=excluded.terminal,last_seen=excluded.last_seen""",
-                (attempt_id, uid, name, pod.get("spec", {}).get("nodeName"), phase, int(terminal), self.database.now()))
+            self.database.execute("""INSERT INTO remote_pods(attempt_id,uid,name,node,phase,terminal,requires_exit,last_seen)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(attempt_id,uid) DO UPDATE SET
+                node=excluded.node,phase=excluded.phase,terminal=excluded.terminal,
+                requires_exit=excluded.requires_exit,last_seen=excluded.last_seen""",
+                (attempt_id, uid, name, pod.get("spec", {}).get("nodeName"), phase, int(terminal),
+                 int(requires_exit), self.database.now()))
         return terminal
 
     def expire_pod_observation(self, attempt_id, pod_uid):

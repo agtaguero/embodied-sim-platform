@@ -206,6 +206,24 @@ def running(controllers, source="artifact"):
     return task, first.store.get(attempt["attempt_id"]), auth, pod
 
 
+def test_repeated_observation_on_two_controllers_keeps_duplicate_fenced(controllers):
+    first, second = controllers
+    _, attempt, _, owner = running(controllers, "duplicate")
+    key = attempt["attempt_id"]
+    job = first.kube.objects["jobs"][attempt["job_name"]]
+    duplicate = first.kube.pod(job, name="duplicate")
+    assert not first.store.observe_pod(key, duplicate)
+    duplicate["status"] = {"phase": "Failed", "reason": "OutOfcpu"}
+    for observer in (second, first, second):
+        assert not observer.store.observe_pod(key, duplicate)
+        rows = [p for p in observer.store.pods(key) if p["uid"] == duplicate["metadata"]["uid"]]
+        assert len(rows) == 1 and rows[0]["requires_exit"] == 1 and rows[0]["terminal"] == 0
+    assert owner["metadata"]["uid"] == first.store.get(key)["pod_uid"]
+    duplicate["status"] = {"phase": "Failed", "containerStatuses": [
+        {"name": "worker", "state": {"terminated": {"exitCode": 1}}}]}
+    assert second.store.observe_pod(key, duplicate)
+
+
 def worker_finished(controller, attempt, pod):
     pod["status"] = {
         "phase": "Succeeded",

@@ -554,6 +554,102 @@ def test_frozen_companion_still_counts_when_missing_from_the_observed_spec(rig, 
     assert rig.store.observe_pod(key, pod)
 
 
+@pytest.mark.parametrize("prior", [
+    {"phase": "Running"},
+    {"phase": "Pending", "containerStatuses": [{"containerID": "containerd://one"}]},
+    {"phase": "Pending", "containerStatuses": [{"started": True}]},
+    {"phase": "Pending", "containerStatuses": [{"ready": True}]},
+    {"phase": "Pending", "containerStatuses": [{"state": {"running": {}}}]},
+    {"phase": "Pending", "containerStatuses": [{"lastState": {"terminated": {"exitCode": 1}}}]},
+    {"phase": "Pending", "containerStatuses": [{"restartCount": 1}]},
+    {"phase": "Failed", "containerStatuses": [{"name": "worker", "state": {"terminated": {"exitCode": 1}}}]},
+    {"phase": "Failed", "reason": "NodeLost"},
+])
+def test_unclaimed_pair_keeps_start_evidence_across_partial_failures_and_restart(rig, prior):
+    attempt = submit(rig)
+    key = attempt["attempt_id"]
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    pod["spec"]["containers"].append({"name": "policy"})
+    pod["status"] = prior
+    assert not rig.store.observe_pod(key, pod)
+    assert rig.store.get(key)["pod_uid"] is None
+    pod["status"] = {"phase": "Failed", "reason": "OutOfcpu"}
+    assert not rig.store.observe_pod(key, pod)
+    rig.store.close()
+    reopened = AttemptStore(rig.store.directory)
+    try:
+        assert not reopened.observe_pod(key, pod)
+        assert reopened.pods(key)[0]["phase"] == "Failed"
+        pod["status"] = {"phase": "Failed", "initContainerStatuses": [
+            {"name": "prepare", "state": {"terminated": {"exitCode": 1}}}]}
+        assert not reopened.observe_pod(key, pod)
+        with pytest.raises(AttemptConflict):
+            reopened.mark_reclaimed(key)
+        pod["status"] = {"phase": "Failed", "containerStatuses": [
+            {"name": name, "state": {"terminated": {"exitCode": 2}}} for name in ("worker", "policy")]}
+        assert reopened.observe_pod(key, pod)
+        assert reopened.mark_reclaimed(key)["cleanup_complete"]
+    finally:
+        reopened.close()
+
+
+def test_repeated_admission_rejection_cannot_release_a_previously_running_duplicate(rig):
+    attempt = submit(rig)
+    key = attempt["attempt_id"]
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    _, _, owner = start(rig, attempt)
+    peer = rig.kube.pod(job, name="duplicate")
+    assert not rig.executor.reconcile(key)["cleanup_complete"]
+    assert rig.executor.cancel(key)["state"] == "cancelling"
+    job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    owner["status"] = {"phase": "Failed", "containerStatuses": [
+        {"name": "worker", "state": {"terminated": {"exitCode": 143}}}]}
+    peer["status"] = {"phase": "Failed", "reason": "OutOfcpu"}
+    for _ in range(3):
+        assert not rig.executor.reconcile(key)["cleanup_complete"]
+        assert POD_FINALIZER in rig.kube.objects["pods"]["duplicate"]["metadata"]["finalizers"]
+    with pytest.raises(AttemptConflict, match="cleanup"):
+        submit(rig, retry=True)
+    peer["status"] = owner["status"]
+    assert rig.executor.reconcile(key)["cleanup_complete"]
+    assert POD_FINALIZER not in rig.kube.objects["pods"]["duplicate"]["metadata"]["finalizers"]
+
+
+def test_another_never_started_uid_can_still_be_reclaimed(rig):
+    attempt = submit(rig)
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    key = attempt["attempt_id"]
+    assert not rig.store.observe_pod(key, rig.kube.pod(job))
+    other = rig.kube.pod(job, name="other")
+    other["status"] = {"phase": "Pending", "containerStatuses": [
+        {"started": False, "restartCount": 0, "state": {"waiting": {"reason": "PodInitializing"}}}]}
+    assert not rig.store.observe_pod(key, other)
+    other["status"] = {"phase": "Failed", "reason": "OutOfcpu"}
+    assert rig.store.observe_pod(key, other)
+    assert rig.store.observe_pod(key, other)
+    assert sum(p["terminal"] for p in rig.store.pods(key)) == 1
+
+
+def test_sqlite_upgrade_does_not_infer_a_clean_history_from_a_legacy_failed_phase(rig):
+    attempt = submit(rig)
+    key = attempt["attempt_id"]
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    pod["status"] = {"phase": "Failed"}
+    assert not rig.store.observe_pod(key, pod)
+    rig.store.db.execute("ALTER TABLE remote_pods DROP COLUMN requires_exit")
+    rig.store.close()
+    reopened = AttemptStore(rig.store.directory)
+    try:
+        pod["status"] = {"phase": "Failed", "reason": "UnexpectedAdmissionError"}
+        assert not reopened.observe_pod(key, pod)
+        pod["status"] = {"phase": "Failed", "containerStatuses": [
+            {"name": "worker", "state": {"terminated": {"exitCode": 137}}}]}
+        assert reopened.observe_pod(key, pod)
+        assert reopened.pods(key)[0]["requires_exit"] == 1
+    finally:
+        reopened.close()
+
+
 def test_unexplained_failure_is_not_an_exit_even_before_worker_start(rig):
     attempt = submit(rig)
     pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])

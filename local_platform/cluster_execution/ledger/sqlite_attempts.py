@@ -63,6 +63,7 @@ class SQLiteAttemptDatabase:
                 attempt_id TEXT NOT NULL REFERENCES remote_attempts(attempt_id),
                 uid TEXT NOT NULL, name TEXT NOT NULL, node TEXT,
                 phase TEXT NOT NULL, terminal INTEGER NOT NULL DEFAULT 0,
+                requires_exit INTEGER CHECK(requires_exit IN (0,1)),
                 last_seen TEXT NOT NULL, PRIMARY KEY(attempt_id,uid));
             CREATE TABLE IF NOT EXISTS remote_model_qualifications(
                 model_id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL REFERENCES remote_attempts(attempt_id),
@@ -75,6 +76,10 @@ class SQLiteAttemptDatabase:
                 PRIMARY KEY(model_id,deployment_id));
         """)
         columns = {row[1] for row in self.connection.execute("PRAGMA table_info(remote_attempts)")}
+        if "requires_exit" not in {row[1] for row in self.connection.execute("PRAGMA table_info(remote_pods)")}:
+            self.connection.execute(
+                "ALTER TABLE remote_pods ADD COLUMN requires_exit INTEGER CHECK(requires_exit IN (0,1))"
+            )
         if "progress" not in columns:
             self.connection.execute("ALTER TABLE remote_attempts ADD COLUMN progress TEXT")
         for column in ("job_manifest", "job_manifest_sha256"):
