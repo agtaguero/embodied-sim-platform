@@ -106,7 +106,8 @@ namespaceQuota:
 提供试验的 Chart 值和[非抢占优先级](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)。
 要求同名的 `workloadNamespace` 与 `clusterConfiguration.namespace`，检查 `workerQuota`、
 `namespaceQuota` 及选用的临时输入卷。一个 Pod 的两侧合占两份共享配额，整卡配额为零。
-`trial_quota.state` 区分静态额度满足、证据不足和已知阻塞。未检查现存使用量、实时准入或其他主体。
+试验命名空间本身还须设置 `pods` 或 `count/pods`，有效上限为 1。前者限制非终态 Pod，
+后者还计入保留对象。仅按优先级限制无法排除其他 Pod。`trial_quota.state` 只判断静态配额。
 
 可选传入 `--pod-inventory "$POD_LIST_JSON"` 检查其他 Pod 的设备声明。由有权查看全命名空间
 的运维身份取得同一集群的全量 v1 PodList（`GET /api/v1/pods`），保留资源版本，禁止过滤。
@@ -117,6 +118,14 @@ namespaceQuota:
 含初始化容器、额外容器、资源变更和未解析的设备声明。未分配节点的潜在竞争者另列为
 `unassigned`。没有清单时显示 `not-checked`。工具会拒绝明确未完的分页和重复身份，但无法
 证明采集者的查询范围或快照仍然有效。零占用也不证明宿主进程、驱动或实际设备空闲。
+
+`request_headroom` 将快照内同节点已绑定且尚未确认结束的 Pod 请求从可分配量扣除，
+再预留一个双容器 Pod。分别检查 [Pod 个数](https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/)、
+CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初始化容器和 Pod 开销。
+同时提供试验配置时会检查试验命名空间中尚未退出的 Pod 和剩余对象名额。
+`blocked` 表示已知不满足，`unknown` 表示缺清单、资源调整中或有未核实的开销等，
+`fits-snapshot-requests` 仅表示上述快照内的请求能放下。请在尝试调度之前采集，避免重复计入试验本身。
+未核实实时配额使用量、未绑定请求的最终落点、实际主机可用容量或设备分配。
 参见 [Kubernetes API 列表分页](https://kubernetes.io/docs/reference/using-api/api-concepts/#retrieving-large-results-sets-in-chunks)
 和 [Pod 状态字段](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/)。
 

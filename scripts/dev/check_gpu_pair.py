@@ -2,6 +2,8 @@
 
 import argparse
 import json
+from collections import Counter
+from math import ceil
 from pathlib import Path
 
 from local_platform.cluster_execution.configuration import ClusterProfile
@@ -14,6 +16,7 @@ from scripts.dev.cluster_quota import pod_demand, quota_limit
 GPU = "nvidia.com/gpu"
 SHARED = GPU + ".shared"
 MODE = "execution.sim-platform.io/gpu-sharing"
+METRICS = {"cpu": 1000, "memory": 1, "ephemeral-storage": 1}
 
 
 def check_plugin(plugin):
@@ -63,9 +66,9 @@ def check_node(node, profile):
                 or any(name.startswith("nvidia.com/mig-") and value != "0" for name, value in reported.items())):
             raise ValueError("Require exactly two shared units and no whole or MIG devices")
     allocatable = status["allocatable"]
-    for key, demand in (("cpu", profile.resources.cpu_slots), ("memory", profile.resources.memory_mib * 2**20),
-                        ("ephemeral-storage", profile.resources.ephemeral_storage_mib * 2**20)):
-        if resource_quantity(allocatable[key]) < demand:
+    demand = pod_demand(profile.resources, False, whole=0, shared=2)
+    for key in METRICS:
+        if resource_quantity(allocatable[key]) < demand[key]:
             raise ValueError("Paired demand exceeds total allocatable " + key)
     memory = labels[GPU + ".memory"]
     if (not isinstance(memory, str) or not memory.isascii() or not memory.isdecimal()
@@ -91,7 +94,7 @@ def claims_devices(resources):
             or has_device(resources.get("limits", {})))
 
 
-def pod_device_state(pod):
+def pod_state(pod):
     """Conservatively count declared device use, including init, restart and resize state."""
     spec = pod["spec"]
     status = pod.get("status", {})
@@ -119,16 +122,128 @@ def pod_device_state(pod):
             if (set(state) != {"terminated"} or type(exit_state.get("exitCode")) is not int
                     or exit_state.get("reason") in {"NodeLost", "ContainerStatusUnknown"}):
                 finished = False
-    if not requested:
-        return None
     if pod["metadata"].get("deletionTimestamp"):
-        return "deleting"
+        return requested, "deleting"
     if finished:
-        return "completed"
-    return "unconfirmed" if status.get("phase") in {"Failed", "Succeeded", "Unknown"} else "active"
+        return requested, "completed"
+    return requested, "unconfirmed" if status.get("phase") in {"Failed", "Succeeded", "Unknown"} else "active"
 
 
-def inspect_pods(node, pods):
+def _pod_requests(pod):
+    """Componentwise requests booked on this node. Unknown shapes never signal a fit."""
+    spec, status = pod["spec"], pod.get("status", {})
+    # Pod-level budgets, in-place resize and unexpected debug requests need scheduler evidence.
+    if (spec.get("resources") or status.get("resize") or status.get("allocatedResources")
+            or any(c.get("type") in {"PodResizePending", "PodResizeInProgress"} and c.get("status") == "True"
+                   for c in status.get("conditions", []))
+            or any(item.get("resources") for item in spec.get("ephemeralContainers", []))):
+        return None
+    running, peak = Counter(), Counter()
+    for group, records in (("initContainers", "initContainerStatuses"), ("containers", "containerStatuses")):
+        actual = {s["name"]: s for s in status.get(records, [])}
+        if len(actual) != len(status.get(records, [])):
+            return None
+        for item in spec.get(group, []):
+            resources = item.get("resources", {})
+            declared = resources.get("requests", {})
+            limits = resources.get("limits", {})
+            request = Counter({k: resource_quantity(declared.get(k, limits.get(k, 0))) for k in METRICS})
+            observed = actual.pop(item["name"], {})
+            for amounts in (observed.get("allocatedResources", {}), observed.get("resources", {}).get("requests", {})):
+                if any(k in amounts and resource_quantity(amounts[k]) != request[k] for k in METRICS):
+                    return None
+            if group == "initContainers":
+                # Restartable init containers stay resident for later init stages and regular containers.
+                peak |= running + request
+                if "restartPolicy" not in item:
+                    continue
+                if item["restartPolicy"] != "Always":
+                    return None
+            running += request
+        if actual:
+            return None
+    total = (running | peak) + Counter({k: resource_quantity(spec.get("overhead", {}).get(k, 0)) for k in METRICS})
+    return {key: ceil(total[key] * scale) for key, scale in METRICS.items()}
+
+
+class _RequestBalance:
+    """A single PodList pass, with separate node and trial-namespace accounting."""
+
+    def __init__(self, trial):
+        self.namespace = trial["namespace"] if trial else None
+        self.limits = trial["namespace_pod_limits"] if trial else {}
+        self.objects = self.live = self.bound = self.unassigned = 0
+        self.used = Counter()
+        self.unknown = set()
+
+    def observe(self, pod, placement, host, state):
+        if pod["metadata"]["namespace"] == self.namespace:
+            self.objects += 1
+            self.live += state != "completed"
+        if not placement and state != "completed":
+            self.unassigned += 1
+        if placement != host or state == "completed":
+            return
+        self.bound += 1
+        try:
+            request = _pod_requests(pod)
+        except ValueError:
+            request = None
+        if request is None:
+            self.unknown.add("unresolved-bound-requests")
+        else:
+            self.used.update(request)
+        if state == "unconfirmed":
+            self.unknown.add("unconfirmed-pod-exit")
+
+    def report(self, node, profile, occupancy):
+        if occupancy["state"] == "not-checked":
+            return {"state": "unknown", "admission": False, "unknown": ["pod-inventory"]}
+        blocked = set()
+        if occupancy["bound_blockers"]:
+            blocked.add("bound-device-requests")
+        if occupancy["pods"]["unassigned"]:
+            self.unknown.add("unassigned-device-requests")
+        if profile.policy["placement"].get("runtimeClassName"):
+            self.unknown.add("trial-runtime-overhead")
+        if self.live:
+            blocked.add("trial-namespace-live-pods")
+        if "count/pods" in self.limits and self.objects + 1 > self.limits["count/pods"]:
+            blocked.add("trial-namespace-pod-objects")
+        demand = pod_demand(profile.resources, False, whole=0, shared=2)
+        # Node pod slots are independent of the trial namespace quota and of CPU requests.
+        raw_slots = node["status"]["allocatable"].get("pods")
+        slots = None
+        if raw_slots is None:
+            self.unknown.add("node-pod-capacity")
+        else:
+            slots = resource_quantity(raw_slots)
+            if slots != int(slots):
+                raise ValueError("Expected a whole node Pod capacity")
+            slots = int(slots)
+            if self.bound + 1 > slots:
+                blocked.add("node-pod-capacity")
+        values = {}
+        known = "unresolved-bound-requests" not in self.unknown
+        projected = known and "trial-runtime-overhead" not in self.unknown
+        for key, scale in METRICS.items():
+            allocatable = int(resource_quantity(node["status"]["allocatable"][key]) * scale)
+            required = demand[key] * scale
+            if self.used[key] + required > allocatable:
+                blocked.add(key)
+            available = allocatable - self.used[key] if known else None
+            values[key] = {
+                "unit": "millicores" if key == "cpu" else "bytes", "allocatable": allocatable,
+                "requested": self.used[key] if known else None, "available": available, "trial": required,
+                "remaining_after_trial": available - required if projected else None,
+            }
+        return {"admission": False, "blocked_by": sorted(blocked), "unknown": sorted(self.unknown),
+                "state": "blocked" if blocked else "unknown" if self.unknown else "fits-snapshot-requests",
+                "allocatable_pods": slots, "bound_pods": self.bound, "unassigned_pods": self.unassigned, "resources": values,
+                "trial_namespace": {"objects": self.objects, "live": self.live} if self.namespace else None}
+
+
+def inspect_pods(node, pods, *, balance=None):
     """Use one whole all-namespace snapshot. It cannot prove availability or reserve a device."""
     if pods is None:
         return {"state": "not-checked"}
@@ -152,10 +267,13 @@ def inspect_pods(node, pods):
         placement = pod["spec"].get("nodeName", "")
         if not isinstance(placement, str):
             raise ValueError("Invalid Pod placement")
-        if placement and placement != host:
+        elsewhere = bool(placement) and placement != host
+        if elsewhere and (balance is None or key[0] != balance.namespace):
             continue
-        state = pod_device_state(pod)
-        if not state:
+        requested, state = pod_state(pod)
+        if balance is not None:
+            balance.observe(pod, placement, host, state)
+        if not requested or elsewhere:
             continue
         if placement:
             counts[state] += 1
@@ -166,7 +284,7 @@ def inspect_pods(node, pods):
             "pod_list_version": revision, "bound_blockers": occupied, "pods": counts}
 
 
-def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None):
+def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None, trial_quota=None):
     """Project only dual-GPU profiles. A single GPU consumer would leave a replica free."""
     profile = ClusterProfile.from_dict(document)
     topology = (profile.policy or {}).get("topology")
@@ -185,9 +303,14 @@ def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None
     remainder = budget - primary - other - reserve_vram_mib
     if remainder < 0:
         raise ValueError(f"Combined VRAM demand with reserve exceeds the class budget by {-remainder} MiB")
+    if trial_quota is not None and trial_quota["exclusive_profile_sha256"] != profile.sha256:
+        raise ValueError("Trial quota projection belongs to a different profile")
+    balance = _RequestBalance(trial_quota)
+    occupancy = inspect_pods(node, pod_inventory, balance=balance)
     return {
         "check": "offline-capacity-only" if pod_inventory is None else "offline-capacity-and-pod-requests",
-        "occupancy": inspect_pods(node, pod_inventory),
+        "occupancy": occupancy,
+        "request_headroom": balance.report(node, profile, occupancy),
         "admission": False,
         "node_uid": node["metadata"]["uid"],
         "profile": profile.id,
@@ -226,7 +349,8 @@ def inspect_trial_quota(document, values, priority_class, protected_namespaces):
     claim = storage.get(profile.id)
     demand = pod_demand(profile.resources, bool(claim), whole=0, shared=2)
     device_keys = {"requests." + GPU, "requests." + SHARED}
-    missing = {"cpu", "memory", "ephemeral-storage", "pods", *device_keys}
+    missing = {"cpu", "memory", "ephemeral-storage", *device_keys}
+    pod_limits = {}
     if claim:
         missing.update({"requests.storage", "persistentvolumeclaims"})
     blocked = set()
@@ -255,12 +379,20 @@ def inspect_trial_quota(document, values, priority_class, protected_namespaces):
             metric, storage_class, amount = quota_limit(group, key, raw)
             if (group == "workerQuota.hard" and priority not in classes) or storage_class not in (None, claim):
                 continue
-            missing.discard("pods" if metric == "count/pods" else metric)
+            missing.discard(metric)
+            if group == "namespaceQuota" and metric in {"pods", "count/pods"}:
+                pod_limits[metric] = int(amount)
             # No partial trial or additional device claim in the isolated namespace.
             if amount < demand[metric] or (metric in device_keys and amount != demand[metric]):
                 blocked.add(group + "." + key)
+    # A PriorityClass-scoped quota cannot isolate the namespace from other Pods.
+    if not pod_limits:
+        missing.add("namespaceQuota.pods")
+    elif min(pod_limits.values()) > 1:
+        blocked.add("namespace-pod-cap-exceeds-one")
     return {
         "check": "offline-trial-quota-only", "admission": False,
+        "namespace_pod_limits": pod_limits,
         "state": "blocked" if blocked else "insufficient-evidence" if missing else "fits-static-quota",
         "blocked_by": sorted(blocked), "missing_metrics": sorted(missing),
         "profile": profile.id, "exclusive_profile_sha256": profile.sha256,
@@ -288,12 +420,15 @@ def main():
         pods = json.loads(args.pod_inventory.read_bytes()) if args.pod_inventory else None
         if args.pod_inventory and not isinstance(pods, dict):
             raise ValueError("Expected a v1 PodList document")
-        report = inspect_pair(node, plugin, profile, args.reserve_vram_mib, pod_inventory=pods)
+        trial = None
         if args.trial_values:
-            report["trial_quota"] = inspect_trial_quota(
+            trial = inspect_trial_quota(
                 profile, json.loads(args.trial_values.read_bytes()), json.loads(args.priority_class.read_bytes()),
                 args.protect_namespace,
             )
+        report = inspect_pair(node, plugin, profile, args.reserve_vram_mib, pod_inventory=pods, trial_quota=trial)
+        if trial is not None:
+            report["trial_quota"] = trial
     except (OSError, ValueError, KeyError, AttributeError, TypeError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, sort_keys=True))

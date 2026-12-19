@@ -41,7 +41,7 @@ def candidate():
         "metadata": {"uid": "node-uid", "labels": labels},
         "status": {"conditions": [{"type": "Ready", "status": "True"}],
                    "capacity": {check.SHARED: "2"},
-                   "allocatable": {check.SHARED: "2", "cpu": "6000m", "memory": "24Gi", "ephemeral-storage": "8Gi"}},
+                   "allocatable": {check.SHARED: "2", "pods": "110", "cpu": "6000m", "memory": "24Gi", "ephemeral-storage": "8Gi"}},
     }
     plugin = {"version": "v1", "sharing": {"timeSlicing": {
         "renameByDefault": True, "failRequestsGreaterThanOne": True,
@@ -258,11 +258,112 @@ def test_incomplete_capacity_evidence_is_rejected(candidate, path):
         check.inspect_pair(*candidate, 0 if path == "empty-reserve" else 512)
 
 
+def cpu_pod(name, **options):
+    row = pod(name, **options)
+    row["spec"]["containers"] = [{"name": "cpu", "resources": {"requests": {
+        "cpu": "1", "memory": "1Gi", "ephemeral-storage": "1Mi",
+    }}}]
+    return row
+
+
+def headroom(candidate, *items, trial=None):
+    candidate[0]["metadata"]["name"] = "workstation"
+    quota = check.inspect_trial_quota(*trial) if trial else None
+    result = check.inspect_pair(*candidate, 4096, pod_inventory=inventory(*items), trial_quota=quota)
+    assert result["admission"] is result["request_headroom"]["admission"] is False
+    return result["request_headroom"]
+
+
+def test_cpu_only_pods_use_node_budget_until_exit_is_confirmed(candidate):
+    running = cpu_pod("busy", namespace="unrelated")
+    deleting = cpu_pod("old")
+    deleting["metadata"]["deletionTimestamp"] = "2026-10-01T01:02:03Z"
+    done = cpu_pod("done", phase="Succeeded")
+    done["status"]["containerStatuses"] = [{"name": "cpu", "state": {"terminated": {"exitCode": 0}}}]
+    result = headroom(candidate, running, deleting, done, cpu_pod("another", host="elsewhere"),
+                      cpu_pod("waiting", host="", phase="Pending"))
+    assert result["state"] == "blocked" and result["bound_pods"] == 2 and result["unassigned_pods"] == 1
+    assert result["blocked_by"] == ["cpu", "ephemeral-storage", "memory"]
+    assert result["resources"]["cpu"]["remaining_after_trial"] == -2000
+    assert result["resources"]["memory"]["requested"] == 2 * 2**30
+    assert result["resources"]["ephemeral-storage"]["requested"] == 2 * 2**20
+    done["status"]["containerStatuses"].clear()
+    assert "unconfirmed-pod-exit" in headroom(candidate, done)["unknown"]
+
+
+def test_node_pod_slot_capacity_applies_even_without_cpu_or_gpu_requests(candidate):
+    other = cpu_pod("best-effort")
+    del other["spec"]["containers"][0]["resources"]
+    capacity = candidate[0]["status"]["allocatable"]
+    capacity["pods"] = "1"
+    assert headroom(candidate, other)["blocked_by"] == ["node-pod-capacity"]
+    capacity["pods"] = "2"
+    result = headroom(candidate, other)
+    assert result["state"] == "fits-snapshot-requests" and result["allocatable_pods"] == 2
+    del capacity["pods"]
+    assert headroom(candidate, other)["unknown"] == ["node-pod-capacity"]
+    capacity["pods"] = "1.5"
+    with pytest.raises(ValueError, match="whole node Pod capacity"):
+        headroom(candidate)
+
+
+def test_remaining_requests_include_init_peak_sidecars_and_overhead_exactly_once(candidate):
+    def container(name, cpu, memory, ephemeral):
+        return {"name": name, "resources": {"requests": {
+            "cpu": cpu, "memory": memory, "ephemeral-storage": ephemeral}}}
+
+    row = cpu_pod("pipeline")
+    row["spec"].update(
+        initContainers=[container("early", "800m", "3Gi", "1Gi"),
+                        dict(container("sidecar", "400m", "1Gi", "256Mi"), restartPolicy="Always"),
+                        container("late", "1", "1Gi", "768Mi")],
+        containers=[container("one", "500m", "1Gi", "1Gi"), container("two", "250m", "512Mi", "1Gi")],
+        overhead={"cpu": "100m", "memory": "128Mi", "ephemeral-storage": "64Mi"},
+    )
+    capacity = candidate[0]["status"]["allocatable"]
+    capacity.update(cpu="7500m", memory="27776Mi", **{"ephemeral-storage": "10560Mi"})
+    result = headroom(candidate, row)
+    assert result["state"] == "fits-snapshot-requests"
+    assert all(item["remaining_after_trial"] == 0 for item in result["resources"].values())
+    capacity["ephemeral-storage"] = str(10560 * 2**20 - 1)
+    assert headroom(candidate, row)["blocked_by"] == ["ephemeral-storage"]
+
+
+@pytest.mark.parametrize("kind", ["allocated", "current", "unsupported", "pod-level", "resize", "pending-resize"])
+def test_unknown_bound_usage_is_not_available_capacity(candidate, kind):
+    row = cpu_pod("uncertain")
+    if kind == "allocated":
+        row["status"]["containerStatuses"] = [{"name": "cpu", "allocatedResources": {"cpu": "2"}}]
+    elif kind == "current":
+        row["status"]["containerStatuses"] = [{"name": "cpu", "resources": {"requests": {"memory": "4Gi"}}}]
+    elif kind == "unsupported":
+        row["spec"]["overhead"] = {"cpu": "invalid"}
+    elif kind == "pod-level":
+        row["spec"]["resources"] = {"requests": {"cpu": "2"}}
+    elif kind == "resize":
+        row["status"]["resize"] = "InProgress"
+    elif kind == "pending-resize":
+        row["status"]["conditions"] = [{"type": "PodResizePending", "status": "True"}]
+    result = headroom(candidate, row)
+    assert result["state"] == "unknown" and result["unknown"] == ["unresolved-bound-requests"]
+    assert all(item["remaining_after_trial"] is None for item in result["resources"].values())
+
+
+def test_active_and_unbound_device_contention_remain_distinct(candidate):
+    assert headroom(candidate, pod("running"))["blocked_by"] == ["bound-device-requests"]
+    result = headroom(candidate, pod("pending", host="", phase="Pending"))
+    assert result["state"] == "unknown" and result["unknown"] == ["unassigned-device-requests"]
+    assert result["bound_pods"] == 0
+    assert check.inspect_pair(*candidate, 4096)["request_headroom"]["unknown"] == ["pod-inventory"]
+    candidate[2]["placement"]["runtimeClassName"] = "gpu-runtime"
+    assert headroom(candidate)["unknown"] == ["trial-runtime-overhead"]
+
+
 @pytest.fixture
 def trial(candidate):
     values = {
         "workloadNamespace": "test-trial", "clusterConfiguration": {"namespace": "test-trial"},
-        "namespaceQuota": {"requests." + check.GPU: 0, "requests." + check.SHARED: "2",
+        "namespaceQuota": {"pods": 1, "requests." + check.GPU: 0, "requests." + check.SHARED: "2",
                            "requests.ephemeral-storage": "8192Mi", "limits.ephemeral-storage": "8Gi"},
         "workerQuota": {"priorityClasses": ["batch"],
                         "hard": {"pods": 1, "requests.cpu": "6000m", "limits.cpu": "6",
@@ -333,6 +434,7 @@ def test_trial_charges_only_the_effective_input_storage_class_with_headroom(tria
 
 
 def test_trial_cli_requires_all_evidence_together(candidate, trial, tmp_path, monkeypatch, capsys):
+    candidate[0]["metadata"]["name"] = "workstation"
     argv = ["trial", "--reserve-vram-mib", "4096"]
     for key, obj in zip(("node", "plugin", "profile", "trial-values", "priority-class"), (*candidate, *trial[1:3])):
         path = tmp_path / key
@@ -345,3 +447,51 @@ def test_trial_cli_requires_all_evidence_together(candidate, trial, tmp_path, mo
     check.main()
     result = json.loads(capsys.readouterr().out)
     assert not result["admission"] and result["trial_quota"]["blocked_by"] == ["protected-namespace"]
+    assert result["request_headroom"]["state"] == "unknown"
+    listing = tmp_path / "pod-inventory"
+    listing.write_text(json.dumps(inventory(cpu_pod("busy", namespace="test-trial"))))
+    argv[-2:] = ["--pod-inventory", str(listing)]
+    check.main()
+    result = json.loads(capsys.readouterr().out)
+    assert not result["admission"] and result["trial_quota"]["state"] == "fits-static-quota"
+    assert result["occupancy"]["bound_blockers"] == 0
+    assert result["request_headroom"]["blocked_by"] == [
+        "cpu", "ephemeral-storage", "memory", "trial-namespace-live-pods"]
+    assert result["request_headroom"]["resources"]["cpu"]["available"] == 5000
+
+
+def test_trial_request_projection_rejects_mismatched_profile(trial, candidate):
+    quota = check.inspect_trial_quota(*trial)
+    candidate[2]["budgets"]["startup_seconds"] += 1
+    with pytest.raises(ValueError, match="different profile"):
+        check.inspect_pair(*candidate, 4096, pod_inventory=inventory(), trial_quota=quota)
+
+
+def test_trial_requires_an_unscoped_one_pod_cap(trial):
+    _, values, _, _ = trial
+    hard = values["namespaceQuota"]
+    del hard["pods"]
+    assert check.inspect_trial_quota(*trial)["missing_metrics"] == ["namespaceQuota.pods"]
+    hard["count/pods"] = 2
+    assert check.inspect_trial_quota(*trial)["blocked_by"] == ["namespace-pod-cap-exceeds-one"]
+    hard["count/pods"] = 1
+    assert check.inspect_trial_quota(*trial)["state"] == "fits-static-quota"
+
+
+@pytest.mark.parametrize("host", ["elsewhere", ""])
+def test_trial_namespace_competitor_on_other_nodes_does_not_spend_local_requests(candidate, trial, host):
+    row = cpu_pod("competitor", host=host, namespace=trial[1]["workloadNamespace"], phase="Pending")
+    result = headroom(candidate, row, trial=trial)
+    assert result["trial_namespace"] == {"objects": 1, "live": 1}
+    assert result["blocked_by"] == ["trial-namespace-live-pods"]
+    assert result["bound_pods"] == 0
+    assert all(item["requested"] == 0 for item in result["resources"].values())
+    assert check.inspect_trial_quota(*trial)["state"] == "fits-static-quota"
+
+
+def test_retained_completed_pod_only_spends_object_count(candidate, trial):
+    row = cpu_pod("retained", namespace=trial[1]["workloadNamespace"], phase="Succeeded")
+    row["status"]["containerStatuses"] = [{"name": "cpu", "state": {"terminated": {"exitCode": 0}}}]
+    assert headroom(candidate, row, trial=trial)["state"] == "fits-snapshot-requests"
+    trial[1]["namespaceQuota"]["count/pods"] = 1
+    assert headroom(candidate, row, trial=trial)["blocked_by"] == ["trial-namespace-pod-objects"]
