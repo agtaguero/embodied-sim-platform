@@ -7,11 +7,11 @@ from pathlib import Path
 import subprocess
 
 from local_platform.cluster_execution.configuration import ClusterProfile
-from local_platform.cluster_execution.executor import input_claim_mib
 from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready
 from local_platform.cluster_execution.models import resource_quantity
 from local_platform.cluster_execution.profile_v2 import REQUIRED
 from local_platform.persistence.postgres import connect
+from scripts.dev.cluster_quota import pod_demand, quota_limit
 
 
 def selector_matches(term, labels):
@@ -62,24 +62,6 @@ def eligible_for(node, profile):
     return True
 
 
-def quota_resource(group, key):
-    """Return the metered resource and optional storage class of one quota."""
-    if key == "pods":
-        return "pods", None
-    namespace = group == "namespaceQuota"
-    names = ("cpu", "memory", "ephemeral-storage") if namespace else ("cpu", "memory")
-    for name in names:
-        if key in (name, "requests." + name, "limits." + name):
-            return name, None
-    if namespace:
-        if key in {"count/pods", "requests.nvidia.com/gpu", "requests.nvidia.com/gpu.shared"}:
-            return key, None
-        storage, sep, metric = key.rpartition(".storageclass.storage.k8s.io/")
-        if (not sep or storage) and metric in {"requests.storage", "persistentvolumeclaims"}:
-            return metric, storage or None
-    raise ValueError(f"Unsupported dispatch quota {group}.{key}")
-
-
 def quota_bounds(values, profiles, *, gpu_ids=None):
     """Bound the worst set of runnable profiles in each quota, once across all nodes."""
     worker = values.get("workerQuota", {})
@@ -101,10 +83,7 @@ def quota_bounds(values, profiles, *, gpu_ids=None):
         if not isinstance(hard, dict) or "hard" in hard:
             raise ValueError(f"Expected a flat quota map for {group}")
         for key, quantity in sorted(hard.items()):
-            name, storage_class = quota_resource(group, key)
-            total = resource_quantity(quantity)
-            if name not in {"cpu", "memory", "ephemeral-storage", "requests.storage"} and total != int(total):
-                raise ValueError(f"Expected a whole number for {key}")
+            name, storage_class, total = quota_limit(group, key, quantity)
             costs = {"cpu": Decimal(0), "gpu": Decimal(0)}
             for profile in selected:
                 if profile.gpu_class and gpu_ids is not None and profile.id not in gpu_ids:
@@ -113,15 +92,7 @@ def quota_bounds(values, profiles, *, gpu_ids=None):
                 units = exclusive_gpu_slots(profile)
                 lane = "gpu" if units else "cpu"
                 claim = profile.id in storage and storage_class in (None, storage[profile.id])
-                # The initializer uses the aggregate request without a GPU.
-                # A two-device Pod occupies two database slots but just one Pod.
-                amount = {
-                    "cpu": request.cpu_slots, "memory": request.memory_mib * 2**20,
-                    "ephemeral-storage": request.ephemeral_storage_mib * 2**20,
-                    "pods": 1, "count/pods": 1, "requests.nvidia.com/gpu": units, "requests.nvidia.com/gpu.shared": 0,
-                    "persistentvolumeclaims": int(claim),
-                    "requests.storage": input_claim_mib(request.ephemeral_storage_mib) * 2**20 if claim else 0,
-                }[name]
+                amount = pod_demand(request, claim, whole=units, shared=0)[name]
                 costs[lane] = max(costs[lane], Decimal(amount) / max(1, units))
             bounds.append((group, key, total, costs))
     return bounds

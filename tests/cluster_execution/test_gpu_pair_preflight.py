@@ -256,3 +256,92 @@ def test_incomplete_capacity_evidence_is_rejected(candidate, path):
         node["spec"] = {"unschedulable": True}
     with pytest.raises(ValueError):
         check.inspect_pair(*candidate, 0 if path == "empty-reserve" else 512)
+
+
+@pytest.fixture
+def trial(candidate):
+    values = {
+        "workloadNamespace": "test-trial", "clusterConfiguration": {"namespace": "test-trial"},
+        "namespaceQuota": {"requests." + check.GPU: 0, "requests." + check.SHARED: "2",
+                           "requests.ephemeral-storage": "8192Mi", "limits.ephemeral-storage": "8Gi"},
+        "workerQuota": {"priorityClasses": ["batch"],
+                        "hard": {"pods": 1, "requests.cpu": "6000m", "limits.cpu": "6",
+                                 "requests.memory": "24Gi", "limits.memory": "24576Mi"}},
+    }
+    priority = {"kind": "PriorityClass", "apiVersion": "scheduling.k8s.io/v1", "metadata": {"name": "batch"},
+                "value": 100, "preemptionPolicy": "Never"}
+    return candidate[2], values, priority, ["production"]
+
+
+def test_trial_uses_one_pod_and_both_gpu_shares_without_changing_the_profile(trial, candidate):
+    before = deepcopy(trial)
+    result = check.inspect_trial_quota(*trial)
+    assert result["state"] == "fits-static-quota" and result["admission"] is False
+    assert result["pods"] == 1 and result["blocked_by"] == result["missing_metrics"] == []
+    budget = check.inspect_pair(*candidate, 4096)
+    for key in ("exclusive_profile_sha256", "replicas_per_container", "shared_resource"):
+        assert result[key] == budget[key]
+    assert trial == before
+    trial[3].append("test-trial")
+    trial[1]["namespaceQuota"]["requests." + check.SHARED] = "0"
+    assert check.inspect_trial_quota(*trial)["blocked_by"] == [
+        "namespaceQuota.requests." + check.SHARED, "protected-namespace"
+    ]
+
+
+@pytest.mark.parametrize("scoped,key,value", [
+    (False, "requests." + check.SHARED, 1), (False, "requests." + check.SHARED, 3),
+    (False, "requests." + check.GPU, 1), (False, "count/pods", 0), (True, "pods", 0),
+    (False, "limits.ephemeral-storage", "8191Mi"), (False, "cpu", 5),
+    (True, "requests.cpu", "5999m"), (True, "limits.memory", "24575Mi"),
+])
+def test_trial_respects_each_scoped_and_global_limit(trial, scoped, key, value):
+    group = "workerQuota.hard" if scoped else "namespaceQuota"
+    hard = trial[1]["workerQuota"]["hard"] if scoped else trial[1]["namespaceQuota"]
+    hard[key] = value
+    assert check.inspect_trial_quota(*trial)["blocked_by"] == [group + "." + key]
+
+
+def test_trial_distinguishes_missing_quota_from_insufficient_or_invalid_quota(trial):
+    _, values, priority, protected = trial
+    del values["namespaceQuota"]["requests." + check.GPU]
+    report = check.inspect_trial_quota(*trial)
+    assert report["state"] == "insufficient-evidence" and report["missing_metrics"] == ["requests." + check.GPU]
+    priority.update(preemptionPolicy="PreemptLowerPriority")
+    values["workerQuota"]["priorityClasses"] = ["other"]
+    assert check.inspect_trial_quota(*trial)["blocked_by"] == ["priority-class", "unmatched-worker-priority"]
+    values["namespaceQuota"]["requests." + check.GPU] = "1.5"
+    with pytest.raises(ValueError, match="whole number"):
+        check.inspect_trial_quota(*trial)
+    protected.clear()
+    with pytest.raises(ValueError, match="protected"):
+        check.inspect_trial_quota(*trial)
+
+
+def test_trial_charges_only_the_effective_input_storage_class_with_headroom(trial):
+    document, values, _, _ = trial
+    values["clusterConfiguration"]["input_storage_classes"] = {document["id"]: "test-fast"}
+    quotas = values["namespaceQuota"]
+    quotas["other.storageclass.storage.k8s.io/requests.storage"] = "0"
+    quotas["persistentvolumeclaims"] = 1
+    assert check.inspect_trial_quota(*trial)["missing_metrics"] == ["requests.storage"]
+    key = "test-fast.storageclass.storage.k8s.io/requests.storage"
+    quotas[key] = "9011Mi"
+    assert check.inspect_trial_quota(*trial)["blocked_by"] == ["namespaceQuota." + key]
+    quotas[key] = "9012Mi"
+    assert check.inspect_trial_quota(*trial)["state"] == "fits-static-quota"
+
+
+def test_trial_cli_requires_all_evidence_together(candidate, trial, tmp_path, monkeypatch, capsys):
+    argv = ["trial", "--reserve-vram-mib", "4096"]
+    for key, obj in zip(("node", "plugin", "profile", "trial-values", "priority-class"), (*candidate, *trial[1:3])):
+        path = tmp_path / key
+        path.write_text(json.dumps(obj))
+        argv.extend(["--" + key, str(path)])
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit):
+        check.main()
+    argv.extend(["--protect-namespace", "production", "--protect-namespace", "test-trial"])
+    check.main()
+    result = json.loads(capsys.readouterr().out)
+    assert not result["admission"] and result["trial_quota"]["blocked_by"] == ["protected-namespace"]

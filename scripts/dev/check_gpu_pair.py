@@ -5,8 +5,10 @@ import json
 from pathlib import Path
 
 from local_platform.cluster_execution.configuration import ClusterProfile
-from local_platform.cluster_execution.models import resource_quantity
+from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
+from local_platform.cluster_execution.models import dns_label, resource_quantity
 from local_platform.cluster_execution.profile_v2 import container_resources, peer_role
+from scripts.dev.cluster_quota import pod_demand, quota_limit
 
 
 GPU = "nvidia.com/gpu"
@@ -197,6 +199,76 @@ def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None
     }
 
 
+def inspect_trial_quota(document, values, priority_class, protected_namespaces):
+    """Compare one projected Pod with trial quotas without admitting or modifying a profile."""
+    profile = ClusterProfile.from_dict(document)
+    if exclusive_gpu_slots(profile) != 2:
+        raise ValueError("Only paired v2 profiles with two GPU consumers can be projected")
+    role = peer_role(profile.policy["topology"])
+    priority = profile.policy["placement"].get("priorityClassName")
+    if not priority or not isinstance(values, dict) or not isinstance(priority_class, dict):
+        raise ValueError("Supply a named priority, Chart quota values and a PriorityClass document")
+    if not isinstance(protected_namespaces, list) or not protected_namespaces:
+        raise ValueError("Supply the protected site namespaces")
+    protected = {dns_label(name) for name in protected_namespaces}
+    namespace = dns_label(values.get("workloadNamespace"), "trial workload namespace")
+    config = values.get("clusterConfiguration")
+    if not isinstance(config, dict) or config.get("namespace") != namespace:
+        raise ValueError("The Chart and cluster configuration must name the same explicit namespace")
+    storage = config.get("input_storage_classes", {})
+    if not isinstance(storage, dict):
+        raise ValueError("Expected a mapping of input storage classes")
+    if profile.id in storage:
+        if not isinstance(storage[profile.id], str) or len(storage[profile.id]) > 253:
+            raise ValueError("Invalid storage class")
+        for part in storage[profile.id].split("."):
+            dns_label(part, "storage class")
+    claim = storage.get(profile.id)
+    demand = pod_demand(profile.resources, bool(claim), whole=0, shared=2)
+    device_keys = {"requests." + GPU, "requests." + SHARED}
+    missing = {"cpu", "memory", "ephemeral-storage", "pods", *device_keys}
+    if claim:
+        missing.update({"requests.storage", "persistentvolumeclaims"})
+    blocked = set()
+    if namespace in protected:
+        blocked.add("protected-namespace")
+    meta = priority_class.get("metadata")
+    if (priority_class.get("apiVersion") != "scheduling.k8s.io/v1"
+            or priority_class.get("kind") != "PriorityClass" or not isinstance(meta, dict)
+            or meta.get("name") != priority or meta.get("deletionTimestamp") or meta.get("namespace")
+            or type(priority_class.get("value")) is not int or not -(2**31) <= priority_class["value"] <= 10**9
+            or priority_class.get("preemptionPolicy") != "Never"
+            or priority_class.get("globalDefault", False) is not False):
+        blocked.add("priority-class")
+    worker = values.get("workerQuota")
+    if not isinstance(worker, dict) or set(worker) != {"hard", "priorityClasses"}:
+        raise ValueError("Supply workerQuota.hard and workerQuota.priorityClasses")
+    classes = worker["priorityClasses"]
+    if not isinstance(classes, list) or not all(isinstance(c, str) and c.strip() for c in classes):
+        raise ValueError("Invalid workerQuota.priorityClasses")
+    if priority not in classes:
+        blocked.add("unmatched-worker-priority")
+    for group, hard in (("namespaceQuota", values.get("namespaceQuota")), ("workerQuota.hard", worker["hard"])):
+        if not isinstance(hard, dict) or not hard:
+            raise ValueError("Supply a nonempty flat map for " + group)
+        for key, raw in hard.items():
+            metric, storage_class, amount = quota_limit(group, key, raw)
+            if (group == "workerQuota.hard" and priority not in classes) or storage_class not in (None, claim):
+                continue
+            missing.discard("pods" if metric == "count/pods" else metric)
+            # No partial trial or additional device claim in the isolated namespace.
+            if amount < demand[metric] or (metric in device_keys and amount != demand[metric]):
+                blocked.add(group + "." + key)
+    return {
+        "check": "offline-trial-quota-only", "admission": False,
+        "state": "blocked" if blocked else "insufficient-evidence" if missing else "fits-static-quota",
+        "blocked_by": sorted(blocked), "missing_metrics": sorted(missing),
+        "profile": profile.id, "exclusive_profile_sha256": profile.sha256,
+        "namespace": namespace, "priority_class": priority,
+        "pods": 1, "shared_resource": SHARED, "replicas_per_container": {"primary": 1, role: 1},
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--node", type=Path, required=True, help="Single Kubernetes Node JSON snapshot")
@@ -204,13 +276,24 @@ def main():
     parser.add_argument("--profile", type=Path, required=True, help="Existing exclusive paired profile v2 JSON")
     parser.add_argument("--reserve-vram-mib", type=int, required=True)
     parser.add_argument("--pod-inventory", type=Path, help="Optional complete v1 PodList from all namespaces")
+    parser.add_argument("--trial-values", type=Path, help="Chart JSON with the isolated namespace and quota maps")
+    parser.add_argument("--priority-class", type=Path, help="Worker PriorityClass JSON for the trial")
+    parser.add_argument("--protect-namespace", action="append", help="Existing namespace to exclude, repeat as needed")
     args = parser.parse_args()
+    evidence = (args.trial_values, args.priority_class, args.protect_namespace)
+    if any(evidence) and not all(evidence):
+        parser.error("Supply --trial-values, --priority-class and --protect-namespace together")
     try:
         node, plugin, profile = (json.loads(path.read_bytes()) for path in (args.node, args.plugin, args.profile))
         pods = json.loads(args.pod_inventory.read_bytes()) if args.pod_inventory else None
         if args.pod_inventory and not isinstance(pods, dict):
             raise ValueError("Expected a v1 PodList document")
         report = inspect_pair(node, plugin, profile, args.reserve_vram_mib, pod_inventory=pods)
+        if args.trial_values:
+            report["trial_quota"] = inspect_trial_quota(
+                profile, json.loads(args.trial_values.read_bytes()), json.loads(args.priority_class.read_bytes()),
+                args.protect_namespace,
+            )
     except (OSError, ValueError, KeyError, AttributeError, TypeError) as exc:
         parser.error(str(exc))
     print(json.dumps(report, sort_keys=True))

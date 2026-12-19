@@ -101,6 +101,13 @@ namespaceQuota:
 
 预检核对单节点 Allocatable 总量、型号、整卡与副本数量、两侧显存之和及余量。只适用于简单节点选择器，输出始终为 `admission: false`。分时不隔离显存和故障。开放任务前仍须实现并实测跨命名空间准入限制、实际空闲量与池记账、同物理卡 UUID、取消或一侧失败后两侧回收、第二任务互斥及复用。预检不会改动现有 profile、集群、数据库或验收资格。
 
+要核对隔离试验的[资源配额](https://kubernetes.io/docs/concepts/policy/resource-quotas/)，同时追加
+`--trial-values "$TRIAL_VALUES_JSON" --priority-class "$PRIORITY_JSON" --protect-namespace "$CONTROL_NS" --protect-namespace "$WORKER_NS"`。重复最后一项，列全已有站点的命名空间。
+提供试验的 Chart 值和[非抢占优先级](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)。
+要求同名的 `workloadNamespace` 与 `clusterConfiguration.namespace`，检查 `workerQuota`、
+`namespaceQuota` 及选用的临时输入卷。一个 Pod 的两侧合占两份共享配额，整卡配额为零。
+`trial_quota.state` 区分静态额度满足、证据不足和已知阻塞。未检查现存使用量、实时准入或其他主体。
+
 可选传入 `--pod-inventory "$POD_LIST_JSON"` 检查其他 Pod 的设备声明。由有权查看全命名空间
 的运维身份取得同一集群的全量 v1 PodList（`GET /api/v1/pods`），保留资源版本，禁止过滤。
 需要分页时先合并同一快照的全部分页。Node 需要有名称。快照可能含环境变量与内部配置，
