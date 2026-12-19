@@ -15,10 +15,10 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from local_platform.persistence.domain import DOMAIN_FILES
-from local_platform.persistence.freeze import legacy_ownership
+from local_platform.persistence.freeze import MARKER, legacy_ownership
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, stream_digest
-from .materialize import require_instance
+from .materialize import BINDING, binding, require_files, require_instance
 from .object_recovery import frozen_revisions, verify_versions
 from .snapshot import encoded, write_document
 
@@ -113,6 +113,29 @@ def read_recovery(vault):
     return report, expected
 
 
+def check_database(db, report, *, lock=False):
+    query = "SELECT state,instance_id::text,source_id::text,snapshot_sha256 FROM domain_authority WHERE singleton"
+    row = db.execute(query + (" FOR UPDATE" if lock else "")).fetchone()
+    expected = ("FROZEN", report["instance_id"], report["source_id"], report["snapshot_sha256"])
+    if (row != expected or table_evidence(db) != report["tables"]
+            or sequence_evidence(db) != report["sequences"]):
+        raise RuntimeError("Database differs from the frozen recovery point")
+
+
+def check_file_root(files, instance, source, digest):
+    """Check both handoff markers under the file lock, without adopting or repairing the root."""
+    require_instance(files, instance)
+    if os.path.lexists(files / MARKER):
+        raise ValueError("The PostgreSQL file root is frozen for legacy migration")
+    if source is None and digest is None:
+        if os.path.lexists(files / BINDING) or os.path.lexists(files / "platform.sqlite3"):
+            raise ValueError("An empty PostgreSQL authority cannot adopt a legacy file root")
+        return
+    if not source or not digest:
+        raise ValueError("Expected a complete migration source identity")
+    require_files(files, {"source_id": source, "sha256": digest})
+
+
 def check_catalogue(db, report):
     versions = frozen_revisions(db)
     if versions != report.get("object_revisions", []):
@@ -136,7 +159,7 @@ def backup(credential, current_files, destination, *, object_credential=None, re
             ).fetchone()
             if state != "FROZEN":
                 raise RuntimeError("Freeze the drained database before a joint recovery point")
-            require_instance(files, instance)
+            check_file_root(files, instance, source, digest)
             snapshot = db.execute("SELECT pg_export_snapshot()").fetchone()[0]
             dump_path = vault / "control.dump"
             options = [f"--schema={schema}" for schema in SCHEMAS]
@@ -221,28 +244,15 @@ def restore(credential, vault, destination, *, object_credential=None):
         with db.transaction():
             db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             require_schema(db)
-            state, instance = db.execute(
-                "SELECT state,instance_id::text FROM domain_authority WHERE singleton"
-            ).fetchone()
-            if (
-                (state, instance) != ("FROZEN", report["instance_id"])
-                or table_evidence(db) != report["tables"]
-                or sequence_evidence(db) != report["sequences"]
-            ):
-                raise RuntimeError("Restored PostgreSQL data differs from the frozen recovery point")
+            check_database(db, report)
+            instance = report["instance_id"]
             revisions = check_catalogue(db, report)
         if report["source_id"]:
-            write_document(
-                files / "migration-file-source.json",
-                {
-                    "schema": "sim-platform-file-source.v1",
-                    "source_id": report["source_id"],
-                    "snapshot_sha256": report["snapshot_sha256"],
-                },
-            )
+            write_document(files / BINDING, binding({"source_id": report["source_id"], "sha256": report["snapshot_sha256"]}))
         write_document(
             files / "database-authority.json", {"schema": "sim-platform-database-root.v1", "instance_id": instance}
         )
+        check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
         files.rename(destination)
     return {"state": "FROZEN", "sha256": expected, "tables": len(report["tables"]), "files": len(report["files"]),
             "object_revisions": len(revisions)}
@@ -255,15 +265,13 @@ def resume(credential, vault, files, *, clients=(), configurations=(), object_cr
     vault = Path(vault).resolve(strict=True)
     files = Path(files).resolve(strict=True)
     report, expected = read_recovery(vault)
-    require_instance(files, report["instance_id"])
+    instance = report["instance_id"]
     with legacy_ownership(files), connect(credential) as db:
+        check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
         with db.transaction():
             db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             require_schema(db)
-            state, instance = db.execute("SELECT state,instance_id::text FROM domain_authority WHERE singleton").fetchone()
-            if ((state, instance) != ("FROZEN", report["instance_id"]) or table_evidence(db) != report["tables"]
-                    or sequence_evidence(db) != report["sequences"]):
-                raise RuntimeError("Database differs from the frozen recovery point")
+            check_database(db, report)
             revisions = check_catalogue(db, report)
             namespaces = {row[0] for row in db.execute(
                 "SELECT namespace FROM cluster_observations UNION SELECT DISTINCT namespace FROM remote_attempts "
@@ -294,9 +302,10 @@ def resume(credential, vault, files, *, clients=(), configurations=(), object_cr
             for client in available:
                 check_remote_reclamation(client)
         with db.transaction():
-            owner = db.execute("SELECT state,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE").fetchone()
-            if owner != ("FROZEN", instance) or table_evidence(db) != report["tables"] or sequence_evidence(db) != report["sequences"]:
-                raise RuntimeError("Database changed during recovery verification")
+            check_database(db, report, lock=True)
+            # Object and cluster readback can take time. Recheck the small
+            # identity documents at the point of admission under both locks.
+            check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
             db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
     return {"state": "ACTIVE", "instance_id": instance, "recovery_sha256": expected, "object_revisions": len(revisions)}
 

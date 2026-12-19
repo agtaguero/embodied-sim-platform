@@ -148,7 +148,7 @@ py=.venv/bin/python
 "$py" -m local_platform.migration resume-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --current-files "$RECOVERED_FILE_ROOT" --object-credential-file "$RESTORED_OBJECT_CREDENTIAL" --cluster-config "$TEST_CLUSTER_CONFIG"
 ```
 
-恢复到独立空库后保持 `FROZEN`。开放接单前，CLI 再次逐项读回，并使用已认证的 Kubernetes 客户端全量列举 Job、Pod。对每个受影响的 namespace 重复提供 `--cluster-config`。缺少指定对象版本或发现遗留执行时保持冻结，可修复后重试。完成独立权限授予后切换 API 和编排器的数据库及对象端点，使用原任务 ID 复核下载，并通过新任务核对接单。原写端保持冻结。仅有旧文件和数据库的恢复点可省略对象服务参数。
+恢复到独立空库后保持 `FROZEN`。文件根保留 `database-authority.json`，从 SQLite 迁入的实例还要保留 `migration-file-source.json`。恢复时检查实例、来源及快照摘要，拒绝仍有旧冻结标记的文件根。开放接单前，CLI 再次逐项读回，并使用已认证的 Kubernetes 客户端全量列举 Job、Pod。对每个受影响的 namespace 重复提供 `--cluster-config`。开放接单的事务在文件独占锁和数据库行锁下复核身份。绑定不符、缺少指定对象版本或发现遗留执行时保持冻结。核对原恢复点并从中恢复正确文件，勿手改标记。完成独立权限授予后切换 API 和编排器的数据库及对象端点，使用原任务 ID 复核下载，并通过新任务核对接单。原写端保持冻结。仅有旧文件和数据库的恢复点可省略对象服务参数。
 
 ### PostgreSQL 业务队列
 

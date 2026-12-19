@@ -333,6 +333,14 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     with pytest.raises(RuntimeError, match="requires reconciliation"):
         resume(empty_postgres_target, archive, recovered, clients=[ctl.executor.client])
     del kube.objects["pods"][orphan["metadata"]["name"]]
+    marker = recovered / "migration-file-source.json"
+    held = marker.with_suffix(".held")
+    marker.rename(held)
+    with pytest.raises(ValueError, match="migration source"):
+        resume(empty_postgres_target, archive, recovered, clients=[ctl.executor.client])
+    with connect(empty_postgres_target) as db:
+        assert db.execute("SELECT state FROM domain_authority WHERE singleton").fetchone() == ("FROZEN",)
+    held.rename(marker)
     assert resume(empty_postgres_target, archive, recovered, clients=[ctl.executor.client])["state"] == "ACTIVE"
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(empty_postgres_target))
     with TestClient(create_app(recovered), headers=headers) as active:
