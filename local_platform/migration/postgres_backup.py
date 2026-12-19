@@ -12,7 +12,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from psycopg import sql
-from psycopg.conninfo import conninfo_to_dict, make_conninfo
+from psycopg.conninfo import make_conninfo
 
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import MARKER, legacy_ownership
@@ -26,19 +26,24 @@ SCHEMAS = ("sim_platform", *("sim_" + name for name in DOMAIN_FILES))
 
 
 @contextmanager
-def tool_environment(credential):
-    """libpq reads credentials from an owner-only file; neither argv nor the environment contains its contents."""
-    options = conninfo_to_dict(Path(credential).read_text().strip())
+def tool_environment(db):
+    """Give libpq the checked session's endpoint without putting credentials on argv or in env."""
+    info = db.info
+    options = info.get_parameters()
+    # Expand service and environment defaults once. For multiple hosts retain the selected
+    # address as well as its name, which is also needed for TLS hostname verification.
+    for name in ("service", "servicefile", "hostaddr"):
+        options.pop(name, None)
+    options.update(dbname=info.dbname, user=info.user, host=info.host, port=str(info.port))
+    if info.hostaddr:
+        options["hostaddr"] = info.hostaddr
+    if info.password:
+        options["password"] = info.password
+    if any("\n" in v or "\r" in v or v != v.rstrip() for v in options.values()):
+        raise ValueError("Connection parameters cannot be represented exactly in a libpq service file")
     names = ("PATH", "HOME", "LANG", "LC_ALL", "LC_MESSAGES", "LD_LIBRARY_PATH", "PGPASSFILE",
              "PGSSLCERT", "PGSSLKEY", "PGSSLROOTCERT", "PGSSLCRL", "PGSSLCRLDIR", "PGSYSCONFDIR")
     env = {name: os.environ[name] for name in names if name in os.environ}
-    if set(options) == {"service"}:
-        if "PGSERVICEFILE" in os.environ:
-            env["PGSERVICEFILE"] = os.environ["PGSERVICEFILE"]
-        yield dict(env, PGSERVICE=options["service"])
-        return
-    if "service" in options or any("\n" in value or "\r" in value for value in options.values()):
-        raise ValueError("Use a single libpq service name or explicit one-line libpq connection parameters")
     with TemporaryDirectory(prefix="platform-pg-service-") as directory:
         path = Path(directory) / "service.conf"
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -168,7 +173,7 @@ def backup(credential, current_files, destination, *, object_credential=None, re
             snapshot = db.execute("SELECT pg_export_snapshot()").fetchone()[0]
             dump_path = vault / "control.dump"
             options = [f"--schema={schema}" for schema in SCHEMAS]
-            with tool_environment(credential) as env:
+            with tool_environment(db) as env:
                 subprocess.run(
                     [
                         pg_tool("pg_dump"),
@@ -245,7 +250,7 @@ def restore(credential, vault, destination, *, object_credential=None):
         db.execute("SELECT pg_advisory_lock(184923151,3)")
         if not present:
             require_empty_target(db)
-            with tool_environment(credential) as env:
+            with tool_environment(db) as env:
                 subprocess.run(
                     [
                         tool,

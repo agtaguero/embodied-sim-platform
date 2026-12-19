@@ -273,11 +273,17 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     credential, _ = postgres_credentials
     source, vault, files = (tmp_path / name for name in ("seed", "vault", "active-files"))
     monkeypatch.setenv("SIM_PLATFORM_WORKER_TOKEN", secrets.token_hex(24))
-    monkeypatch.setenv("PGPASSWORD", secrets.token_hex(24))
-    with tool_environment(credential) as env:
-        assert "SIM_PLATFORM_WORKER_TOKEN" not in env and "PGPASSWORD" not in env
-        assert env["PGSERVICE"] and env["PGSERVICEFILE"]
-    monkeypatch.delenv("PGPASSWORD")
+    with connect(credential) as db, monkeypatch.context() as isolated:
+        isolated.setenv("PGPASSWORD", secrets.token_hex(24))
+        with tool_environment(db) as env:
+            assert "SIM_PLATFORM_WORKER_TOKEN" not in env and "PGPASSWORD" not in env
+            assert env["PGSERVICE"] and env["PGSERVICEFILE"]
+            import psycopg
+            isolated.delenv("PGPASSWORD")
+            isolated.setenv("PGSERVICEFILE", env["PGSERVICEFILE"])
+            isolated.setenv("PGDATABASE", "unexpected_default")
+            with psycopg.connect(service=env["PGSERVICE"]) as client:
+                assert client.info.dbname == db.info.dbname and client.info.port == db.info.port
     with TestClient(create_app(source)):
         pass
     manifest = capture(source, vault)
