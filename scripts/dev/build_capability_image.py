@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import subprocess
 import tempfile
 from time import monotonic
@@ -90,12 +91,31 @@ def registered_source(catalog, component):
     return revision, None
 
 
-def sparse_source(checkout, commit, paths, target):
+def _check_source_space(checkout, objects, selected, target, reserve):
+    """Inspect only Git object headers before writing a pack, index and worktree."""
+    ids = sorted(objects)
+    raw = subprocess.check_output(
+        ["git", "-C", str(checkout), "cat-file", "--batch-check=%(objectname) %(objectsize)"],
+        input=("\n".join(ids) + "\n").encode(), env=local_git_env(),
+    )
+    sizes = {}
+    for line, oid in zip(raw.decode().splitlines(), ids, strict=True):
+        key, size = line.split()
+        if key != oid or not size.isdecimal():
+            raise ValueError("Selected native source object is missing")
+        sizes[key] = int(size)
+    # Allow for two pack files plus checkout expansion, including repeated blob references.
+    budget = 3 * sum(sizes.values()) + sum(sizes[oid] + 4096 for oid in selected) + 1024**2
+    if shutil.disk_usage(target).free < reserve + budget:
+        raise ValueError("Insufficient capacity for the selected Git source")
+
+
+def sparse_source(checkout, commit, paths, target, *, min_free_bytes=None):
     """Keep the upstream commit and tracked index for normal native Git identity checks."""
     env = local_git_env()
     entries = subprocess.check_output(["git", "-C", str(checkout), "ls-tree", "-r", "-t", "-z", commit], env=env)
     objects = {commit}
-    selected = set()
+    selected = {}
     index, omitted = bytearray(), bytearray()
     for entry in filter(None, entries.split(b"\0")):
         header, raw_path = entry.split(b"\t", 1)
@@ -129,6 +149,16 @@ def sparse_source(checkout, commit, paths, target):
                 ".key",
                 ".zip",
                 ".tar",
+                ".tarball",
+                ".gz",
+                ".tgz",
+                ".xz",
+                ".zst",
+                ".bz2",
+                ".7z",
+                ".whl",
+                ".onnx",
+                ".gguf",
                 ".mp4",
                 ".parquet",
                 ".h5",
@@ -140,11 +170,13 @@ def sparse_source(checkout, commit, paths, target):
         ):
             raise ValueError("Select ordinary native code files and materialize datasets and weights separately")
         objects.add(oid)
-        selected.add(path)
+        selected[path] = oid
     if not selected or any(not any(p == s or s.startswith(p + "/") for s in selected) for p in paths):
         raise ValueError("A registered native source selection is empty")
     objects.add(git(checkout, "rev-parse", commit + "^{tree}"))
     target.mkdir(parents=True)
+    if min_free_bytes is not None:
+        _check_source_space(checkout, objects, selected.values(), target, min_free_bytes)
     subprocess.run(["git", "init", "--quiet", "--template=", str(target)], env=env, check=True)
     with tempfile.TemporaryFile(dir=target.parent) as pack:
         subprocess.run(
@@ -599,7 +631,7 @@ def verify_mimicgen_sources(contract, rows):
         raise ValueError("MimicGen source revisions or selected files differ from the registered inventory")
 
 
-def stage_mimicgen_sources(contract, directory, materials, *, store=None):
+def stage_mimicgen_sources(contract, directory, materials, *, store=None, min_free_bytes=None):
     if directory is None and store is None:
         raise ValueError("MimicGen needs the registered native source directory")
     rows = []
@@ -617,7 +649,7 @@ def stage_mimicgen_sources(contract, directory, materials, *, store=None):
              any(part in {"config", "configs", "templates"} for part in PurePosixPath(p).parts))))]
         if "setup.py" not in paths or module + "/__init__.py" not in paths:
             raise ValueError("MimicGen source lacks its registered package entry points")
-        sparse_source(checkout, revision, paths, materials / "sources" / name)
+        sparse_source(checkout, revision, paths, materials / "sources" / name, min_free_bytes=min_free_bytes)
         rows.append({"name": name, "destination": name, "catalog": "robocasa",
                      "component": module, "commit": revision, "paths": paths})
     verify_mimicgen_sources(contract, rows)
@@ -752,6 +784,35 @@ def native_source_record(source, read):
         "commit": commit,
         "paths": paths,
     }, files
+
+
+def stage_registered_sources(sources, read, directory, materials, *, store=None, min_free_bytes=None):
+    records = []
+    for source in sources:
+        record, expected_files = native_source_record(source, read)
+        commit, paths = record["commit"], record["paths"]
+        name = source_path(source["checkout"])
+        checkout = source_repository(name, commit, directory, store)
+        if git(checkout, "rev-parse", "--verify", commit + "^{commit}") != commit:
+            raise ValueError("Native source commit is absent")
+        destination = record["destination"]
+        target = materials / "sources" / destination
+        parent = next((p for p in target.parents
+                       if p.is_relative_to(materials / "sources") and (p / ".git").is_dir()), None)
+        if parent is not None:
+            nested = git(parent, "ls-tree", "HEAD", "--", target.relative_to(parent).as_posix()).split("\t", 1)[0]
+            if nested != "160000 commit " + commit:
+                raise ValueError("Native submodule differs from its parent's registered gitlink")
+        elif "/" in destination and "component" in source:
+            raise ValueError("Build the registered parent repository before its submodule")
+        if target.exists():
+            raise ValueError("Duplicate native source destination")
+        sparse_source(checkout, commit, paths, target, min_free_bytes=min_free_bytes)
+        if "protocol" in source and any(sha256((target / path).read_bytes()).hexdigest() != expected_files[path]
+                                        for path in paths):
+            raise ValueError("Native source content differs from the registered evaluation protocol")
+        records.append(record)
+    return records
 
 
 def editable_packages(runtime):
@@ -903,31 +964,10 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             inventory["sources"].extend(stage_mimicgen_sources(contract, source_directory, materials, store=store))
             entry["compatibility"] = contract
         inventory["runtimes"].append(entry)
-    for source in spec["sources"]:
-        record, expected_files = native_source_record(source, lambda name: (context / name).read_bytes())
-        commit, paths = record["commit"], record["paths"]
-        name = source_path(source["checkout"])
-        directory = source_directory if store else source_directory or descriptor.parent
-        checkout = source_repository(name, commit, directory, store)
-        if git(checkout, "rev-parse", "--verify", commit + "^{commit}") != commit:
-            raise ValueError("Native source commit is absent")
-        destination = record["destination"]
-        target = materials / "sources" / destination
-        parent = next((p for p in target.parents
-                       if p.is_relative_to(materials / "sources") and (p / ".git").is_dir()), None)
-        if parent is not None:
-            nested = git(parent, "ls-tree", "HEAD", "--", target.relative_to(parent).as_posix()).split("\t", 1)[0]
-            if nested != "160000 commit " + commit:
-                raise ValueError("Native submodule differs from its parent's registered gitlink")
-        elif "/" in destination and "component" in source:
-            raise ValueError("Build the registered parent repository before its submodule")
-        if target.exists():
-            raise ValueError("Duplicate native source destination")
-        sparse_source(checkout, commit, paths, target)
-        if "protocol" in source and any(sha256((target / path).read_bytes()).hexdigest() != expected_files[path]
-                                        for path in paths):
-            raise ValueError("Native source content differs from the registered evaluation protocol")
-        inventory["sources"].append(record)
+    directory = source_directory if store else source_directory or descriptor.parent
+    inventory["sources"].extend(stage_registered_sources(
+        spec["sources"], lambda name: (context / name).read_bytes(), directory, materials, store=store
+    ))
     (materials / "sources").mkdir(exist_ok=True)
     for runtime in inventory["runtimes"]:
         for package in editable_packages(runtime):

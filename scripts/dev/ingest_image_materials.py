@@ -1,4 +1,4 @@
-"""Append a reviewed batch of local archives to the offline build catalog. No downloads."""
+"""Append locked release files or local Git sources to the offline catalog. No downloads."""
 
 from __future__ import annotations
 
@@ -234,29 +234,109 @@ def ingest(root, commit, roles, manifest, checksum, incoming, min_free_bytes, *,
             raise ValueError("Superseded digest must identify a changed, same-name wheel or source archive")
         for digest in replaced - {item["blob_sha256"] for item in items.values()}:
             del objects[digest]
-        doc = {"schema": "sim-local.materials-catalog.v1", "purpose": "build-inputs", "commit": revision,
-               "roles": sorted(set(roles)), "parent_sha256": checksum, "items": items, "objects": objects,
-               "intake": sorted(staged), "superseded": sorted(replaced)}
-        batch = "build-" + sha256(encode(doc)).hexdigest()
-        preview = temp / "manifests" / batch / "catalog.json"
-        preview.parent.mkdir(parents=True)
-        data = encode({**doc, "batch": batch})
-        result = sha256(data).hexdigest()
-        with preview.open("xb") as file:
-            file.write(data)
-            file.flush()
-            os.fchmod(file.fileno(), 0o400)
-            os.fsync(file.fileno())
-        # The real reader must accept this combination before any new object becomes visible.
-        MaterialCatalog(preview, result, None)
-        if shutil.disk_usage(catalog.root).free < min_free_bytes:
-            raise ValueError("Insufficient free space to publish")
-        added = 0
-        for digest, source in staged.items():
-            if publish(source, catalog.root / objects[digest]["path"], digest):
-                added += objects[digest]["bytes"]
-        target = catalog.root / preview.relative_to(temp)
-        publish(preview, target, result)
+        return publish_batch(catalog, temp, revision, roles, items, objects, staged, replaced, min_free_bytes)
+
+
+def _stage_sources(read, descriptor, directory, work, catalog, reserve):
+    spec = json.loads(read(descriptor))
+    compat = [runtime for runtime in spec["runtimes"] if "compatibility" in runtime]
+    if compat:
+        if len(spec["runtimes"]) != 1 or spec["sources"]:
+            raise ValueError("MimicGen requires its isolated four-source recipe")
+        runtime, = compat
+        lines = build.locked_wheel_requirements(read(updates.native_lock_path(descriptor, runtime)))
+        contract = build.mimicgen_inputs(read, runtime, lines)
+        records = build.stage_mimicgen_sources(contract, directory, work, store=catalog, min_free_bytes=reserve)
+        return [(item["name"], item) for item in records]
+    records = build.stage_registered_sources(
+        spec["sources"], read, directory, work, store=catalog, min_free_bytes=reserve
+    )
+    return [(source["checkout"], item) for source, item in zip(spec["sources"], records, strict=True)]
+
+
+def ingest_sources(root, commit, roles, manifest, checksum, directory, min_free_bytes):
+    """Exercise the builder's source checks, retaining only missing sparse Git packs."""
+    directory = Path(directory).absolute()
+    if not roles or directory != directory.resolve() or not directory.is_dir() or min_free_bytes < 0:
+        raise ValueError("Select roles, an ordinary checkout directory and a nonnegative free space reserve")
+    result = updates.plan(root, commit, initial=True, roles=roles)
+    if any(row["action"] != "build" or row["capability"] != "native" for row in result["roles"].values()):
+        raise ValueError("Only independent native image recipes can import Git sources")
+    revision = result["source_commit"]
+
+    def read(path):
+        return updates.git(root, "cat-file", "blob", revision + ":" + path)
+
+    base = MaterialCatalog(manifest, checksum, None)
+    requirements = updates.material_review(root, result, base)["requirements"]
+    expected = {(r["name"], r["revision"]) for r in requirements if r["kind"] == "git-pack"}
+    if {role for r in requirements if r["kind"] == "git-pack" for role in r["roles"]} != set(roles):
+        raise ValueError("Every selected role must have registered Git inputs")
+    descriptors = sorted({row["recipe"]["materials"] for row in result["roles"].values()})
+    items, objects = prior_inputs(base)
+    # Each already indexed pack may need a sealed copy and a temporary bare repository.
+    cached = sum(objects[base.packs[key][0]]["bytes"] for key in expected if key in base.packs)
+    if shutil.disk_usage(base.root).free < min_free_bytes + 3 * cached:
+        raise ValueError("Insufficient capacity to open the source catalogs")
+    with tempfile.TemporaryDirectory(dir=base.root, prefix=".incoming-") as scratch:
+        temp = Path(scratch)
+        catalog = MaterialCatalog(manifest, checksum, temp)
+        staged, seen = {}, set()
+        for i, descriptor in enumerate(descriptors):
+            work = temp / str(i)
+            records = _stage_sources(read, descriptor, directory, work, catalog, min_free_bytes)
+            for name, record in records:
+                key = name, record["commit"]
+                if key not in expected:
+                    raise ValueError("Source checkout differs from the reviewed plan")
+                seen.add(key)
+                if key in catalog.packs:
+                    continue
+                repo = work / "sources" / record["destination"]
+                tree = build.git(repo, "rev-parse", "HEAD^{tree}")
+                pack, = (repo / ".git/objects/pack").glob("*.pack")
+                with pack.open("rb") as stream:
+                    digest = build.copy_digest(stream)
+                    os.fchmod(stream.fileno(), 0o400)
+                    os.fsync(stream.fileno())
+                row = {"kind": "git-pack", "state": "cached", "blob_sha256": digest, "name": name,
+                       "version": key[1], "format": "git-pack-v2-sparse", "root_tree": tree}
+                if items.setdefault("git-pack:sha256:" + digest, row) != row:
+                    raise ValueError("A Git pack has conflicting checkout names")
+                obj = {"bytes": pack.stat().st_size, "path": f"blobs/sha256/{digest[:2]}/{digest}"}
+                if objects.setdefault(digest, obj) != obj:
+                    raise ValueError("Existing Git pack has a different object identity")
+                staged[digest] = pack
+        if seen != expected or catalog.external != expected - catalog.packs.keys():
+            raise ValueError("Incomplete native source inventory")
+        return publish_batch(catalog, temp, revision, roles, items, objects, staged, set(), min_free_bytes)
+
+
+def publish_batch(catalog, temp, revision, roles, items, objects, staged, replaced, min_free_bytes):
+    checksum = catalog.checksum
+    doc = {"schema": "sim-local.materials-catalog.v1", "purpose": "build-inputs", "commit": revision,
+           "roles": sorted(set(roles)), "parent_sha256": checksum, "items": items, "objects": objects,
+           "intake": sorted(staged), "superseded": sorted(replaced)}
+    batch = "build-" + sha256(encode(doc)).hexdigest()
+    preview = temp / "manifests" / batch / "catalog.json"
+    preview.parent.mkdir(parents=True)
+    data = encode({**doc, "batch": batch})
+    result = sha256(data).hexdigest()
+    with preview.open("xb") as file:
+        file.write(data)
+        file.flush()
+        os.fchmod(file.fileno(), 0o400)
+        os.fsync(file.fileno())
+    # The real reader must accept this combination before any new object becomes visible.
+    MaterialCatalog(preview, result, None)
+    if shutil.disk_usage(catalog.root).free < min_free_bytes:
+        raise ValueError("Insufficient free space to publish")
+    added = 0
+    for digest, source in staged.items():
+        if publish(source, catalog.root / objects[digest]["path"], digest):
+            added += objects[digest]["bytes"]
+    target = catalog.root / preview.relative_to(temp)
+    publish(preview, target, result)
     MaterialCatalog(target, result, None)
     return {"batch": batch, "catalog_sha256": result, "source_commit": revision, "inputs": len(staged),
             "new_blob_bytes": added, "parent_sha256": checksum, "superseded": sorted(replaced)}
@@ -268,14 +348,21 @@ def main():
     parser.add_argument("--role", action="append", required=True)
     parser.add_argument("--material-catalog", type=Path, required=True)
     parser.add_argument("--catalog-sha256", required=True)
-    parser.add_argument("--incoming", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--incoming", type=Path)
+    mode.add_argument("--source-directory", type=Path, help="Parent of registered local Git checkouts")
     parser.add_argument("--min-free-bytes", type=int, required=True)
     parser.add_argument("--supersede-sha256", action="append", default=[],
                         help="Prior digest to replace in this new view for a changed, same-name wheel or sdist")
     args = parser.parse_args()
     try:
-        receipt = ingest(build.ROOT, args.commit, args.role, args.material_catalog, args.catalog_sha256,
-                         args.incoming, args.min_free_bytes, supersede=args.supersede_sha256)
+        selected = build.ROOT, args.commit, args.role, args.material_catalog, args.catalog_sha256
+        if args.source_directory is not None:
+            if args.supersede_sha256:
+                raise ValueError("Git intake cannot supersede release files")
+            receipt = ingest_sources(*selected, args.source_directory, args.min_free_bytes)
+        else:
+            receipt = ingest(*selected, args.incoming, args.min_free_bytes, supersede=args.supersede_sha256)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
     print(json.dumps(receipt, sort_keys=True, indent=2))

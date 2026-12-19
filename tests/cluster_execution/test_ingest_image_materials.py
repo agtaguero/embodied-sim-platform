@@ -340,3 +340,108 @@ def test_same_filename_revision_needs_explicit_prior_digest_and_new_lock(batch):
     updated = MaterialCatalog(later, second["catalog_sha256"], None)
     assert updated.wheels[WHEEL] == current and updated.blob(current).read_bytes() == replacement
     assert prior.wheels[WHEEL] == old and prior.blob(old).read_bytes() == data
+
+
+def commit_source(repo, *names):
+    def git(*args):
+        return subprocess.check_output(["git", "-C", repo, *args], env=build.local_git_env()).decode().strip()
+
+    if not (repo / ".git").is_dir():
+        git("init", "--quiet", "--template=")
+    git("add", "--", *names)
+    git("-c", "user.name=fixture", "-c", "user.email=test@example.invalid", "commit", "-qm", "source identity")
+    return git("rev-parse", "HEAD")
+
+
+def native_inputs(repo, upstream, revision, *, paths=None, digest=None, nested=None):
+    images = json.loads((repo / plan.CATALOG).read_bytes())
+    recipe = repo / images["bench-maniskill"]["materials"]
+    recipe.parent.mkdir(parents=True, exist_ok=True)
+    files = paths or ["policy.py"]
+    catalog = repo / "config/evaluation-protocols/pinned.json"
+    catalog.parent.mkdir(parents=True, exist_ok=True)
+    selected = [{"path": f, "sha256": digest or sha256((upstream / f).read_bytes()).hexdigest()} for f in files]
+    catalog.write_text(json.dumps({"sources": [{"id": "test", "repository": "https://example.invalid/policy",
+                                                "revision": revision, "files": selected}]}))
+    sources = [{"name": "policy", "family": "test", "checkout": "upstream", "protocol": "pinned", "paths": files}]
+    if nested:
+        record = repo / "config/runtime-specs/test/source.json"
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps({"submodules": {"native": {"revision": nested}}}))
+        sources.append({"name": "child", "family": "test", "checkout": "upstream/child", "component": "native",
+                        "destination": "policy/child", "paths": ["entry.py"]})
+    recipe.write_text(json.dumps({"sources": sources, "runtimes": [], "base_image": "image@sha256:" + "1" * 64}))
+    return commit_source(repo, "config")
+
+
+def test_git_intake_packs_only_selected_committed_code_and_registered_gitlinks(batch, tmp_path):
+    _, repo, checkouts, prior, checksum, *_ = batch
+    root = checkouts / "upstream"
+    nested = root / "child"
+    nested.mkdir(parents=True)
+    (nested / "entry.py").write_text("code")
+    sub = commit_source(nested, "entry.py")
+    (root / "policy.py").write_text("original")
+    (root / "unselected.bin").write_bytes(b"model")
+    commit_source(root, "policy.py", "unselected.bin")
+    build.git(root, "update-index", "--add", "--cacheinfo", "160000," + sub + ",child")
+    (root / "about").write_text("docs")
+    revision = commit_source(root, "about")
+    head = native_inputs(repo, root, revision, nested=sub)
+    (root / "policy.py").write_text("worktree edit")
+    roles = ["bench-maniskill", "policy-maniskill-torch"]
+
+    def insert(base, pin):
+        return intake.ingest_sources(repo, head, roles, base, pin, checkouts, 0)
+
+    first = insert(prior, checksum)
+    assert first["inputs"] == 2 and first["new_blob_bytes"] > 0
+    assert insert(prior, checksum) == {**first, "new_blob_bytes": 0}
+    manifest = prior.parent.parent / first["batch"] / "catalog.json"
+    assert str(tmp_path) not in manifest.read_text()
+    store = MaterialCatalog(manifest, first["catalog_sha256"], tmp_path)
+    assert set(store.packs) == {("upstream", revision), ("upstream/child", sub)}
+    bare = store.repository("upstream", revision)
+    assert build.git(bare, "show", "HEAD:policy.py") == "original"
+    assert build.git(bare, "rev-list", "--count", "HEAD") == "1"
+    assert build.git(store.repository("upstream/child", sub), "show", "HEAD:entry.py") == "code"
+    unselected = build.git(root, "rev-parse", revision + ":unselected.bin")
+    assert unselected not in build.git(bare, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").splitlines()
+    assert (root / "policy.py").read_text() == "worktree edit"
+    root.rename(tmp_path / "unavailable")
+    assert insert(manifest, first["catalog_sha256"])["new_blob_bytes"] == 0
+    assert not MaterialCatalog(prior, checksum, None).packs
+
+
+@pytest.mark.parametrize(("failure", "reason"), [
+    ("digest", "evaluation protocol"), ("capacity", "Insufficient capacity"), ("wrong-gitlink", "gitlink"),
+    ("pointer", "Git LFS pointer"), ("weights.hdf5", "datasets"), ("dataset.tar.gz", "datasets"),
+    ("non-native", "native image recipes"), ("alias", "indirect native repository"),
+])
+def test_git_intake_rejects_unverified_source_before_publishing(batch, tmp_path, monkeypatch, failure, reason):
+    _, repo, checkouts, prior, checksum, *_ = batch
+    root = checkouts / "upstream"
+    root.mkdir()
+    selected = failure if reason == "datasets" else "policy.py"
+    (root / selected).write_text("version https://git-lfs.github.com/spec/v1\n" if failure == "pointer" else "original")
+    revision = commit_source(root, selected)
+    pin = "0" * 64 if failure == "digest" else None
+    bad = None
+    if failure == "wrong-gitlink":
+        child = root / "child"
+        child.mkdir()
+        (child / "entry.py").write_text("code")
+        bad = commit_source(child, "entry.py")
+    if failure == "capacity":
+        from types import SimpleNamespace
+        monkeypatch.setattr(intake.shutil, "disk_usage", lambda _: SimpleNamespace(free=65536))
+    head = native_inputs(repo, root, revision, digest=pin, paths=[selected], nested=bad)
+    if failure == "alias":
+        new = root.rename(tmp_path / "moved")
+        root.symlink_to(new, target_is_directory=True)
+    role = "control" if failure == "non-native" else "bench-maniskill"
+    with pytest.raises(ValueError, match=reason):
+        intake.ingest_sources(repo, head, [role], prior, checksum, checkouts, 0)
+    assert list(prior.parent.parent.iterdir()) == [prior.parent]
+    assert not (prior.parents[2] / "blobs").exists()
+    assert not list(prior.parents[2].glob(".incoming-*"))
