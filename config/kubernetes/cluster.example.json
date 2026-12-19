@@ -15,19 +15,19 @@
   "routes": {
     "system.resource_probe": "cpu-data",
     "cli.dataset_import": "cpu-data",
-    "cli.dataset_export": "cpu-data",
+    "cli.dataset_export": "cpu-export",
     "cli.dataset_transfer": "cpu-data",
     "cli.data_composition": "cpu-data",
     "cli.data_acquisition": "cpu-data",
     "cli.rollout_check": "cpu-data",
     "cli.rollout_delivery": "cpu-data",
-    "cli.lerobot_export": "cpu-data",
+    "cli.lerobot_export": "cpu-export",
     "generation.publish": "cpu-data",
     "capture.publish": "cpu-data",
     "dataset.inspect": "cpu-data",
     "dataset.import_inspected": "cpu-data",
     "dataset.preview": "cpu-data",
-    "dataset.export_capabilities": "cpu-data",
+    "dataset.export_capabilities": "cpu-export",
     "cli.resource_inspection": "cpu-inspection",
     "cli.scene_composition": "cpu-inspection",
     "runtime.probe": "cpu-inspection",
@@ -40,6 +40,7 @@
     "dataset_publication": "cpu-data",
     "capture_publication": "cpu-data",
     "dataset_import": "cpu-data",
+    "dataset_export": "cpu-export",
     "dataset_download": "cpu-data",
     "dataset_inspection": "cpu-data",
     "dataset_preview": "cpu-data",
@@ -193,25 +194,42 @@
       "handlers": [
         "system.resource_probe",
         "cli.dataset_import",
-        "cli.dataset_export",
         "cli.dataset_transfer",
         "cli.data_composition",
         "cli.data_acquisition",
         "cli.rollout_check",
         "cli.rollout_delivery",
-        "cli.lerobot_export",
         "generation.publish",
         "capture.publish",
         "dataset.inspect",
         "dataset.import_inspected",
-        "dataset.preview",
-        "dataset.export_capabilities"
+        "dataset.preview"
       ],
       "resources": {
         "cpu_slots": 2,
         "memory_mib": 4096,
         "gpu_memory_mib": 0,
         "ephemeral_storage_mib": 8192
+      },
+      "wall_seconds": 3600
+    },
+    {
+      "id": "cpu-export",
+      "image": "REPLACE_WITH_CPU_EXPORT_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "cli.dataset_export",
+        "cli.lerobot_export",
+        "dataset.export_capabilities"
+      ],
+      "resources": {
+        "cpu_slots": 2,
+        "memory_mib": 8192,
+        "gpu_memory_mib": 0,
+        "ephemeral_storage_mib": 16384
       },
       "wall_seconds": 3600
     },

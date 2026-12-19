@@ -327,7 +327,8 @@ def test_libero_demo_image_locks_source_builds_cpu_torch_and_the_native_reader()
 @pytest.mark.parametrize("role,groups", [
     ("control", {"runtime", "control"}),
     ("cpu-resource", {"runtime"}),
-    ("cpu-data", {"runtime", "export"}),
+    ("cpu-data", {"runtime"}),
+    ("cpu-export", {"runtime", "export"}),
     ("native", {"runtime"}),
 ])
 def test_standard_role_stages_only_applicable_locked_wheels(tmp_path, role, groups):
@@ -341,14 +342,57 @@ def test_standard_role_stages_only_applicable_locked_wheels(tmp_path, role, grou
     for lock, name in (("local", "common"), ("postgres", "postgres"), ("artifacts", "objects"),
                        ("lerobot-export", "reader")):
         (requirements / (lock + ".lock.txt")).write_text(name + "==1.0 --hash=sha256:" + checksum + "\n")
-    (wheelhouse / "reader-1.0-py3-none-any.whl").write_bytes(b"different bytes")
+    reader = wheelhouse / "reader-1.0-py3-none-any.whl"
+    reader.write_bytes(retained.read_bytes())
+    (wheelhouse / "reader-1.0-cp311-cp311-linux_x86_64.whl").write_bytes(b"different bytes")
     (wheelhouse / "extra-3.0-py3-none-any.whl").write_bytes(b"unrelated")
     result = build["platform_wheels"](tmp_path, role, wheelhouse)
     assert result.keys() == groups and result["runtime"] == {retained.name: checksum}
     material = tmp_path / "platform-materials"
     assert (material / "runtime" / retained.name).read_bytes() == retained.read_bytes()
-    assert list(material.rglob("*.whl")) == [material / "runtime" / retained.name]
+    expected = {material / "runtime" / retained.name}
+    if role == "cpu-export":
+        assert result["export"] == {reader.name: checksum}
+        expected.add(material / "export" / reader.name)
+    assert set(material.rglob("*.whl")) == expected
     assert all((material / group).is_dir() for group in groups)
+
+
+def test_export_probe_and_writer_share_a_dedicated_cpu_profile():
+    from local_platform.cluster_execution.configuration import ClusterProfile
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+
+    example = json.loads((ROOT / "config/kubernetes/cluster.example.json").read_bytes())
+    profiles = {}
+    for row in example["profiles"]:
+        if row["id"] in {"cpu-data", "cpu-export"}:
+            digest = sha256(row["image"].encode()).hexdigest()
+            profiles[row["id"]] = ClusterProfile.from_dict({**row, "image": "repo/worker@sha256:" + digest})
+    protocol = AttemptProtocol(None, SimpleNamespace(profiles=profiles, routes=example["routes"]))
+    writer = protocol.resolve_profile("dataset_export", "cli.dataset_export")
+    reader = protocol.resolve_profile("dataset_export", "dataset.export_capabilities")
+    assert reader.sha256 == writer.sha256 and writer.gpu_class is None
+    assert reader.image != profiles["cpu-data"].image
+    for handler in ("cli.dataset_export", "cli.lerobot_export", "dataset.export_capabilities"):
+        assert protocol.resolve_profile(handler, handler) == writer
+        with pytest.raises(ValueError, match="authorize"):
+            protocol.resolve_profile("dataset_import", handler)
+    assert protocol.resolve_profile("dataset_import", "cli.dataset_transfer") == profiles["cpu-data"]
+    with pytest.raises(ValueError, match="authorize"):
+        protocol.resolve_profile("dataset_export", "cli.dataset_transfer")
+
+
+@pytest.mark.parametrize("target,extra", [
+    ("cpu-data", ["--export-python-image", "repo/reader@sha256:" + "a" * 64]),
+    ("cpu-export", []),
+])
+def test_only_export_requires_the_second_python_image(tmp_path, monkeypatch, capsys, target, extra):
+    from scripts.dev import build_capability_image
+
+    monkeypatch.setattr(sys, "argv", ["build", target, "--receipt", str(tmp_path / "receipt"), *extra])
+    with pytest.raises(SystemExit) as exc:
+        build_capability_image.main()
+    assert exc.value.code == 2 and "--export-python-image" in capsys.readouterr().err
 
 
 def test_build_cache_selects_only_locked_npm_release_bytes(tmp_path):

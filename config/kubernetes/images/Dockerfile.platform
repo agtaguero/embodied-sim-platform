@@ -48,6 +48,14 @@ USER 1000:1000
 RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.asset_inspection.service; from local_platform.native.software_egl_driver import driver_configuration; driver_configuration()'
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
+FROM runtime AS cpu-data
+COPY --from=source /app /app
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+USER 1000:1000
+RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.cluster_pod.dataset_transfer'
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
 FROM ${EXPORT_PYTHON_IMAGE} AS export-reader
 ARG EXPORT_PYTHON_IMAGE
 COPY scripts/dev/build_capability_image.py scripts/dev/prepare_worker_wheels.py /opt/build-tools/scripts/dev/
@@ -59,7 +67,7 @@ RUN --mount=type=bind,source=platform-materials/export,target=/opt/host-wheels,r
  && python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --lock /opt/export.lock --cache /opt/host-wheels --output /var/cache/platform-wheels --pytorch-channel cpu \
  && /app/.runtimes/envs/lerobot-export/bin/python -m pip install --no-index --find-links /var/cache/platform-wheels --no-cache-dir --only-binary=:all: --no-deps --require-hashes -r /opt/export.lock
 
-FROM runtime AS cpu-data
+FROM runtime AS cpu-export
 COPY --from=export-reader /usr/local/lib/libpython3.11.so.1.0 /usr/local/lib/
 COPY --from=export-reader /usr/local/lib/python3.11 /usr/local/lib/python3.11
 COPY --from=export-reader /app/.runtimes/envs/lerobot-export /app/.runtimes/envs/lerobot-export
@@ -69,5 +77,5 @@ COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
-RUN python -c 'import local_platform.cluster_pod.handlers'
+RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.generation.export_worker'
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

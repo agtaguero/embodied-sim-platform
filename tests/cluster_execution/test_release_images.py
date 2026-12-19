@@ -56,12 +56,18 @@ def test_catalog_points_at_real_stages_and_materials():
     release.validate(state, CAT)
 
 
-def test_builder_assigns_shared_and_native_roles():
-    args = SimpleNamespace(capability="cpu-data", role="worker-lerobot-export")
-    assert build.release_role(args, {}) == args.role
-    args.role = "web"
-    with pytest.raises(ValueError):
-        build.release_role(args, {})
+def test_builder_assigns_distinct_data_export_and_native_roles():
+    for target, role, other in [("cpu-data", "worker-data", "worker-lerobot-export"),
+                                ("cpu-export", "worker-lerobot-export", "worker-data")]:
+        args = SimpleNamespace(capability=target, role=None)
+        assert build.release_role(args, {}) == role
+        assert CAT[role]["target"] == target
+        args.role = other
+        with pytest.raises(ValueError, match="does not use"):
+            build.release_role(args, {})
+        args.capability = "native"
+        with pytest.raises(ValueError, match="native image role"):
+            build.release_role(args, {"runtimes": [{"name": "custom"}]})
     args.capability, args.role = "native", None
     assert build.release_role(args, {"runtimes": [{"name": "capture-mujoco"}]}) == "worker-mujoco"
 

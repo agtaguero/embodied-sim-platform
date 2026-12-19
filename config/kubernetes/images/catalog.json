@@ -29,7 +29,7 @@
     "dockerfileSha256": "f0969d54bd29d1e72fe623af30acfc088537503d84c4e340123a9075b87aa551"
   },
   "worker-data": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-data"},
-  "worker-lerobot-export": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-data"},
+  "worker-lerobot-export": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-export"},
   "worker-resource": {"dockerfile": "config/kubernetes/images/Dockerfile.platform", "target": "cpu-resource"},
   "worker-mujoco": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "native", "materials": "config/runtime-specs/capture-mujoco/image-build.json"},
   "postgres": {"upstream": "docker.io/library/postgres", "version": "16.16-bookworm", "digest": "sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37"},

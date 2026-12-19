@@ -19,6 +19,13 @@ ROOT = Path(__file__).resolve().parents[2]
 DIGEST = re.compile(r"[^\s@]+@sha256:[a-f0-9]{64}\Z")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\Z")
 COMMON = ["local_platform", "config", "contracts", "scripts", "docs/validation"]
+STANDARD_ROLES = {
+    "web": "web",
+    "control": "control",
+    "cpu-resource": "worker-resource",
+    "cpu-data": "worker-data",
+    "cpu-export": "worker-lerobot-export",
+}
 
 
 def git(root, *args):
@@ -232,7 +239,7 @@ def platform_wheels(context, capability, wheelhouse):
     groups = {"runtime": ["local.lock.txt"]}
     if capability == "control":
         groups["control"] = ["postgres.lock.txt", "artifacts.lock.txt"]
-    if capability == "cpu-data":
+    if capability == "cpu-export":
         groups["export"] = ["lerobot-export.lock.txt"]
     staged = {}
     for group, filenames in groups.items():
@@ -520,21 +527,18 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
 
 
 def release_role(args, materials):
-    standard = {"web": "web", "control": "control", "cpu-resource": "worker-resource",
-                "cpu-data": "worker-data"}
-    if args.capability in standard:
-        default = standard[args.capability]
-        allowed = {default, "worker-lerobot-export"} if args.capability == "cpu-data" else {default}
-        if args.role is not None and args.role not in allowed:
+    if args.capability in STANDARD_ROLES:
+        default = STANDARD_ROLES[args.capability]
+        if args.role is not None and args.role != default:
             raise ValueError(f"{args.role} does not use the {args.capability} target")
-        return args.role or default
+        return default
     catalog = json.loads((ROOT / "config/kubernetes/images/catalog.json").read_bytes())
     known = {"generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
              "generation-libero": "replay-libero-cpu", "capture-mujoco": "worker-mujoco",
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])
     if args.role:
-        if (args.role not in catalog or args.role in standard.values() or args.role == "worker-lerobot-export"
+        if (args.role not in catalog or args.role in STANDARD_ROLES.values()
                 or {"upstream", "archive"}.intersection(catalog[args.role])):
             raise ValueError("Choose an applicable native image role from the catalog")
         if len(names) == 1 and names[0] in known and args.role != known[names[0]]:
@@ -547,9 +551,9 @@ def release_role(args, materials):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("capability", choices=["control", "cpu-resource", "cpu-data", "web", "native"])
+    parser.add_argument("capability", choices=[*STANDARD_ROLES, "native"])
     parser.add_argument("--commit", default="HEAD")
-    parser.add_argument("--role", help="Release role for a shared Dockerfile target or a custom native recipe")
+    parser.add_argument("--role", help="Confirm the standard role or choose a custom native recipe's release role")
     parser.add_argument("--python-image")
     parser.add_argument("--export-python-image")
     parser.add_argument("--node-image")
@@ -565,6 +569,10 @@ def main():
     parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
     parser.add_argument("--receipt", type=Path, required=True)
     args = parser.parse_args()
+    if args.capability == "cpu-export" and not args.export_python_image:
+        parser.error("cpu-export requires --export-python-image")
+    if args.export_python_image is not None and args.capability != "cpu-export":
+        parser.error("--export-python-image requires the cpu-export capability")
     if args.npm_cache is not None and args.capability != "web":
         parser.error("--npm-cache requires the web capability")
     if args.deb_cache is not None and args.capability not in {"cpu-resource", "native"}:
@@ -611,7 +619,7 @@ def main():
         else:
             filename = "Dockerfile.platform"
             arguments = {"PYTHON_IMAGE": pinned(args.python_image)}
-            if args.capability == "cpu-data":
+            if args.capability == "cpu-export":
                 arguments["EXPORT_PYTHON_IMAGE"] = pinned(args.export_python_image)
             staged_wheels = platform_wheels(context, args.capability, args.wheelhouse)
             if args.capability == "cpu-resource":

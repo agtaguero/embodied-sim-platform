@@ -50,15 +50,17 @@ profile 的 `routes` 为可信业务
 入口选择资源池；同一 handler 有多个 profile 时必须明确路由，不由客户端调低预算。
 
 示例完整列出各入口，镜像摘要、GPU 产品/容量、环境路径和资源数值均须按目标部署替换。
-`cpu-data` 需要数据格式、归档和导出依赖；`cpu-inspection` 需要其检查器依赖；渲染、模拟器、
-模型和托管外部策略分别配置运行镜像。JSON 中的资源数值仅是格式示例，不是实测最低需求。
+`cpu-data` 处理普通数据任务。`cpu-export` 独立安装官方 LeRobot 读写器，统一处理 HDF5 和 LeRobot v3 导出。
+能力检查与导出必须使用同一 profile 和镜像摘要。`cpu-inspection` 需要其检查器依赖。渲染、模拟器、
+模型和托管外部策略分别配置运行镜像。JSON 中的资源数值仅是示例，实际预算按集群验证。
 `dispatch_workers` 配置控制面的并发协调线程。生成批次省略 `max_inflight` 时沿用这项预算。
 显式设置的批次上限仍然生效，Pod 的实际资源准入由 Kubernetes 完成。
 
 | 业务入口/route | 固定 handler | 示例 profile 与选择规则 |
 | --- | --- | --- |
 | `official_acquisition`、`composition_preview`、`dataset_composition` | `cli.data_acquisition`、`cli.data_composition` | `cpu-data` |
-| `rollout_check`、`rollout_delivery`、`dataset_inspection`、`dataset_preview` | `cli.rollout_check`、`cli.rollout_delivery`、`cli.lerobot_export`、`dataset.inspect`、`dataset.preview` | `cpu-data`；导出 profile 仍须具备官方读写器 |
+| `rollout_check`、`rollout_delivery`、`dataset_inspection`、`dataset_preview` | `cli.rollout_check`、`cli.rollout_delivery`、`dataset.inspect`、`dataset.preview` | `cpu-data` |
+| `dataset_export` 和导出能力检查 | `cli.dataset_export`、`cli.lerobot_export`、`dataset.export_capabilities` | `cpu-export`，使用 `worker-lerobot-export` |
 | `dataset_import`、`dataset_download`、`dataset_publication` | `cli.dataset_transfer`、`generation.publish` | `cpu-data` |
 | `asset_inspection`、`scene_inspection`、`runtime_inspection`、`resource_evaluation_inspection` | `cli.resource_inspection`、`cli.scene_composition`、`runtime.probe`、`runtime.resource_evaluation` | `cpu-inspection` |
 | `resource_trial`、`composed_task_inspection` | `cli.resource_execution`、`cli.composed_tasks` | `mujoco-resource-rendering`，预算包含原生渲染 |
@@ -363,7 +365,7 @@ Kubernetes 允许 Job 程序重复启动，且 GPU requests/limits 有独立约�
 
 角色名、构建标签、逐角色 Dockerfile、工作站现役清单和唯一回退版本统一见[镜像发布与退役](release-images.md)。
 
-从已提交源码构建镜像。构建器从指定 Git 提交提取源码、配置和依赖锁，写出包含源提交、基础镜像及 OCI manifest digest 的本地回执。Web 使用锁定的 npm 依赖，数据镜像另装 Python 3.11 与官方 LeRobot 0.4.4 导出环境。控制面和 CPU 资源镜像使用 Python 3.10。以下命令需要将环境变量设为部署方实际读回的固定镜像引用。
+从已提交源码构建镜像。构建器从指定 Git 提交提取源码、配置和依赖锁，写出包含源提交、基础镜像及 OCI manifest digest 的本地回执。Web 使用锁定的 npm 依赖。控制面和 CPU 任务使用 Python 3.10，仅 `cpu-export` 另装 Python 3.11 与官方 LeRobot 0.4.4 导出环境。以下命令需要将环境变量设为部署方实际读回的固定镜像引用。
 
 ```bash
 python3 scripts/dev/build_capability_image.py control --commit HEAD \
@@ -371,12 +373,16 @@ python3 scripts/dev/build_capability_image.py control --commit HEAD \
 python3 scripts/dev/build_capability_image.py cpu-resource --commit HEAD \
   --python-image "$SIM_PYTHON_BASE" --receipt /tmp/resource-image-receipt.json
 python3 scripts/dev/build_capability_image.py cpu-data --commit HEAD \
-  --python-image "$SIM_PYTHON_BASE" --export-python-image "$SIM_EXPORT_BASE" --receipt /tmp/data-image-receipt.json
+  --python-image "$SIM_PYTHON_BASE" --receipt /tmp/data-image-receipt.json
+python3 scripts/dev/build_capability_image.py cpu-export --commit HEAD \
+  --python-image "$SIM_PYTHON_BASE" --export-python-image "$SIM_EXPORT_BASE" --receipt /tmp/export-image-receipt.json
 python3 scripts/dev/build_capability_image.py web --commit HEAD \
   --node-image "$SIM_NODE_BASE" --web-image "$SIM_NGINX_BASE" --receipt /tmp/web-image-receipt.json
 ```
 
-标准角色 `control`、`cpu-resource` 和 `cpu-data` 可传 `--wheelhouse "$SIM_WHEEL_DIR"`。
+标准角色 `control`、`cpu-resource`、`cpu-data` 和 `cpu-export` 可传 `--wheelhouse "$SIM_WHEEL_DIR"`。
+升级已有集群时先准备两个独立摘要，按示例为导出分配独立 profile，再一起切换三个 handler 和 `dataset_export` 路由。
+普通数据镜像验收导入、预览、传输和发布。导出镜像验收能力探针、HDF5 读回及官方 LeRobot 全帧读回。回退时同时恢复原路由与原镜像。
 构建器按源提交中的锁文件筛选宿主 wheel，在回执的 `local_wheels` 中记录文件名和 SHA-256。
 镜像里的目标 Python 从只读材料和 BuildKit 缓存选取兼容发行包，缺项依次查询清华 PyPI 镜像和 PyPI。
 LeRobot 导出解释器按 CPython 3.11 和官方 CPU PyTorch 渠道选择 wheel。安装只读取已核对散列的本地包。
