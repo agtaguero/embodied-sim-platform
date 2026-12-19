@@ -42,6 +42,7 @@ def test_pgdata_is_a_user_schema_in_postgres(empty_postgres_target):
 @pytest.mark.parametrize("case", [
     "fresh", "retry", "damaged", "missing", "bad-client", "occupied", "active", "wrong-instance",
     "target-filled", "target-changed", "object-failure", "file-failure", "restore-failure",
+    "dump-replaced", "dump-overwritten", "same-length-corruption", "no-scratch",
 ])
 def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
     events = []
@@ -57,6 +58,10 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
         "files": [], "object_revisions": [], "tables": {}, "sequences": {},
     }
     write_document(vault / "recovery.json", {**report, "sha256": sha256(encoded(report)).hexdigest()})
+    if case == "same-length-corruption":
+        dump.write_bytes(b"!" * len(payload))
+    if case == "no-scratch":
+        monkeypatch.setattr(backup, "TemporaryFile", Mock(side_effect=OSError("storage full")))
     destination = tmp_path / "restored"
     retry = case in {"retry", "active", "wrong-instance", "target-changed"}
     db = Mock()
@@ -99,13 +104,33 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
         events.append("files")
         if case == "file-failure":
             raise ValueError("files")
+        if case == "dump-replaced":
+            other = tmp_path / "other.dump"
+            other.write_bytes(b"x" * len(payload))
+            other.replace(dump)
+        if case == "dump-overwritten":
+            dump.write_bytes(b"y" * len(payload))
+
+    inputs = []
+    real_run = subprocess.run
 
     def run(argv, *, check, env, **kwargs):
         assert check and Path(argv[0]) == tmp_path / "clients" / "pg_restore"
-        assert argv[-1] == str(dump) and not retry
+        assert str(dump) not in argv and not retry
+        archive = kwargs["stdin"]
+        assert not inputs or inputs[0] is archive
+        inputs.append(archive)
+        if case in {"dump-replaced", "dump-overwritten"}:
+            # Exercise an actual child reading fd 0. It leaves the stream at EOF.
+            import sys
+            echoed = real_run([sys.executable, "-IBS", "-c", "import sys; print(sys.stdin.buffer.read().hex())"],
+                              stdin=archive, check=True, capture_output=True).stdout
+            assert bytes.fromhex(echoed.decode()) == payload
+        else:
+            assert archive.read() == payload
         if "--list" in argv:
             events.append("list")
-            assert argv[1:-1] == ["--list"] and kwargs["stdout"] == subprocess.DEVNULL
+            assert argv[1:] == ["--list"] and kwargs["stdout"] == subprocess.DEVNULL
             assert not any(k.startswith("PG") for k in env)
             if case == "missing":
                 raise FileNotFoundError("pg_restore")
@@ -121,7 +146,7 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
     monkeypatch.setattr(backup, "verify_versions", verify)
     monkeypatch.setattr(backup, "hydrate", hydrate)
     monkeypatch.setattr(backup.subprocess, "run", run)
-    if case in {"fresh", "retry"}:
+    if case in {"fresh", "retry", "dump-replaced", "dump-overwritten"}:
         assert backup.restore("isolated", vault, destination)["state"] == "FROZEN"
         assert (destination / "database-authority.json").is_file()
         assert events.count("objects") == events.count("files") == events.count("tables") == 1
@@ -132,12 +157,15 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
             assert events[:7] == ["empty-check", "list", "objects", "files", "lock", "empty-check", "restore"]
     else:
         errors = {
+            "same-length-corruption": ValueError, "no-scratch": OSError,
             "damaged": ValueError, "bad-client": subprocess.CalledProcessError, "missing": FileNotFoundError,
             "object-failure": ValueError, "file-failure": ValueError, "restore-failure": subprocess.CalledProcessError,
         }
         with pytest.raises(errors.get(case, RuntimeError)):
             backup.restore("isolated", vault, destination)
         assert not destination.exists()
+        if case in {"same-length-corruption", "no-scratch"}:
+            assert not inputs and events == ["empty-check"]
         if case in {"damaged", "occupied", "active", "wrong-instance", "missing", "bad-client"}:
             assert {"objects", "files", "lock"}.isdisjoint(events)
         if case == "target-filled":
@@ -147,4 +175,5 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
         if case == "object-failure":
             assert "files" not in events
         assert ("restore" in events) == (case == "restore-failure")
+    assert all(stream.closed for stream in inputs)
     assert not list(tmp_path.glob(".pg-restore-*"))

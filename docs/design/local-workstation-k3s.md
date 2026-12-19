@@ -316,7 +316,7 @@ kubectl -n sim-local-system port-forward --address 127.0.0.1 svc/sim-local-web 1
 
 **联合恢复点。** 排空并冻结应用写端，停止编排器，保存业务库、已启用的身份库、原格式文件、保留 S3 VersionId 的 SeaweedFS 提供方一致性快照，以及发布账本/镜像、values、证书、签名及恢复凭据。用 K3s 的 etcd 快照另存集群状态，并在受控位置保管与快照匹配的 server token。etcd 快照范围为集群状态，业务 PV 随应用恢复点另行保存。普通 S3 重传会产生新 VersionId。
 
-先从提供方快照在隔离端点还原对象，再给业务库的 `backup-postgres` 同时提供 `--object-credential-file` 与 `--recovery-object-credential-file`，记录冻结时刻、表、序列、每个对象版本及其摘要。用 `restore-postgres` 恢复到新的空库和新文件根，身份库、有权限的登录角色及授权分别恢复。最后在 `resume-postgres` 指定恢复后对象端点和所有涉及的 `--cluster-config`，再次核对对象及 Job/Pod，确认只有一个业务写端。演练库保持同生产入口隔离。[联合恢复顺序](../guides/local-development.md#在隔离实例演练领域数据切换) · [K3s 备份与 token](https://docs.k3s.io/datastore/backup-restore)
+先从提供方快照在隔离端点还原对象，再给业务库的 `backup-postgres` 同时提供 `--object-credential-file` 与 `--recovery-object-credential-file`，记录冻结时刻、表、序列、每个对象版本及其摘要。首次恢复前在新文件根所在盘额外预留一份 `control.dump`，按归档实际长度单列峰值。用 `restore-postgres` 恢复到新的空库和新文件根，身份库、有权限的登录角色及授权分别恢复。最后在 `resume-postgres` 指定恢复后对象端点和所有涉及的 `--cluster-config`，再次核对对象及 Job/Pod，确认只有一个业务写端。演练库保持同生产入口隔离。[联合恢复顺序](../guides/local-development.md#在隔离实例演练领域数据切换) · [K3s 备份与 token](https://docs.k3s.io/datastore/backup-restore)
 
 分别演练两块盘失效。NVMe 故障时，从机械盘取得校验过的系统安装材料、etcd 快照、私库和应用恢复点，先恢复私网与数据服务，让入口、编排器和旧 Job 保持停用，完成账本对账后再恢复接单。机械盘故障时，NVMe 上的业务数据仍可读，暂停发布，重建私库与备份链。为此要在机械盘以外保存当前及回退版本的 OCI 清单、所需镜像层和发布账本，并实际冷拉。若选 NVMe 存该恢复材料，单列新增空间并重新核算峰值。尚无能容纳这些内容的独立介质时，先交付 NVMe 故障恢复，把私库整盘恢复列为未验范围。
 

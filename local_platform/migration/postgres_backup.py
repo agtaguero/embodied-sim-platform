@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
@@ -228,19 +228,31 @@ def restore(credential, vault, destination, *, object_credential=None):
         raise ValueError("PostgreSQL recovery requires a new separate file root")
     report, expected = read_recovery(vault)
     dump = vault / "control.dump"
-    if stream_digest(dump) != (report["database"]["sha256"], report["database"]["bytes"]):
+    size = report["database"]["bytes"]
+    if type(size) is not int or size <= 0 or dump.lstat().st_size != size:
         raise ValueError("PostgreSQL backup bytes have changed")
-    with TemporaryDirectory(dir=destination.parent, prefix=".pg-restore-") as staging, connect(credential) as db:
+    with (TemporaryDirectory(dir=destination.parent, prefix=".pg-restore-") as staging,
+          connect(credential) as db, ExitStack() as scratch):
         # Fail cheaply before reading object bodies or copying the file vault. Keep the migration
         # lock out of that I/O, then recheck emptiness under the lock before writing to the database.
         present = db.execute("SELECT to_regclass('sim_platform.domain_authority')").fetchone()[0]
+        archive = None
+        if not present:
+            require_empty_target(db)
+            archive = scratch.enter_context(TemporaryFile(dir=staging))
+        # Both commands consume the same private copy. The vault path can change
+        # during object verification or file hydration and must not be reopened.
+        if stream_digest(dump, archive) != (report["database"]["sha256"], size):
+            raise ValueError("PostgreSQL backup bytes have changed")
         if present:
             require_frozen_identity(db, report)
         else:
-            require_empty_target(db)
+            archive.flush()
+            os.fsync(archive.fileno())
+            archive.seek(0)
             tool = pg_tool("pg_restore")
             subprocess.run(
-                [tool, "--list", str(dump)], check=True, stdout=subprocess.DEVNULL,
+                [tool, "--list"], check=True, stdin=archive, stdout=subprocess.DEVNULL,
                 env={key: os.environ[key] for key in ("PATH", "LD_LIBRARY_PATH") if key in os.environ},
             )
         verify_versions(report.get("object_revisions", []), object_credential)
@@ -250,6 +262,7 @@ def restore(credential, vault, destination, *, object_credential=None):
         db.execute("SELECT pg_advisory_lock(184923151,3)")
         if not present:
             require_empty_target(db)
+            archive.seek(0)
             with tool_environment(db) as env:
                 subprocess.run(
                     [
@@ -261,8 +274,8 @@ def restore(credential, vault, destination, *, object_credential=None):
                         "--no-privileges",
                         "--dbname",
                         make_conninfo(service=env["PGSERVICE"]),
-                        str(dump),
                     ],
+                    stdin=archive,
                     env=env,
                     check=True,
                 )
