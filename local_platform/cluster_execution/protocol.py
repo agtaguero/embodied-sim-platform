@@ -113,11 +113,13 @@ class AttemptProtocol:
         topology = paired_topology(envelope)
         primary = container_resources(envelope["requirements"], topology)
         AttemptProtocol._validate_container(primary, envelope["image_digest"], evidence)
-        if topology:
-            role = peer_role(topology)
+        role = peer_role(topology) if topology else None
+        if set(evidence) & {"policy", "simulator"} != ({role} if role else set()):
+            raise AttemptFenced("Worker bootstrap differs from the paired topology")
+        if role:
             peer = evidence.get(role)
             AttemptProtocol._validate_container(topology[role + "_resources"], topology[role + "_image"], peer)
-            if set(evidence["cuda_visible_uuids"]) & set(peer["cuda_visible_uuids"]):
+            if {x.lower() for x in evidence["cuda_visible_uuids"]} & {x.lower() for x in peer["cuda_visible_uuids"]}:
                 raise AttemptFenced("Paired containers must receive disjoint exclusive GPUs")
 
     @staticmethod

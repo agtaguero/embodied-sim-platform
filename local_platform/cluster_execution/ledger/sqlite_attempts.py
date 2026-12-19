@@ -111,6 +111,11 @@ class SQLiteAttemptDatabase:
                 self.connection.execute("ROLLBACK")
                 raise
 
+    def lock_gpu_grants(self, devices):
+        # BEGIN IMMEDIATE already excludes a second writer across all devices.
+        if not self.connection.in_transaction:
+            raise RuntimeError("GPU grants require a write transaction")
+
     def execute(self, statement, parameters=()):
         return self.connection.execute(statement, parameters)
 

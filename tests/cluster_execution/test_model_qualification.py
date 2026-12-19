@@ -150,10 +150,13 @@ def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fix
     value = store.create(scope=scope, run_id=run_id, namespace="test", request=frozen or request, retry=retry)
     store.bind_job(value["attempt_id"], "job-uid")
     auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
-    store.start_worker(value["attempt_id"], evidence={}, **auth)
+    gpu = value["envelope"]["requirements"]["gpu_memory_mib"]
+    evidence = {"cuda_visible_uuids": ["GPU-abc1"] if gpu else []}
+    store.start_worker(value["attempt_id"], evidence=evidence, **auth)
     if callable(result):
         result = result(store.get(value["attempt_id"]))
-    store.publish(value["attempt_id"], result={"status": "succeeded", "cleanup_complete": True, **(result or {})}, **auth)
+    store.publish(value["attempt_id"], result={"status": "succeeded", "cleanup_complete": True,
+                                               "bootstrap": evidence, **(result or {})}, **auth)
     store.observe_pod(value["attempt_id"], {"metadata": {"uid": "pod-uid", "name": "pod"},
         "status": {"phase": "Succeeded", "containerStatuses": [{"state": {"terminated": {"exitCode": 0}}}]}})
     store.mark_reclaimed(value["attempt_id"])

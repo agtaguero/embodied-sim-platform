@@ -215,8 +215,42 @@ class AttemptStore:
         if latest != row["fencing_token"]:
             raise AttemptFenced("Worker belongs to a superseded execution attempt")
 
+    @staticmethod
+    def _gpu_ids(bootstrap):
+        # Both paired directions send their companion's attestation in the
+        # same immutable bootstrap. Compare UUIDs across all nodes and roles.
+        if not isinstance(bootstrap, dict):
+            raise AttemptFenced("Missing worker GPU bootstrap")
+        devices = set()
+        parts = [bootstrap] + [bootstrap[key] for key in ("policy", "simulator") if key in bootstrap]
+        for part in parts:
+            visible = part.get("cuda_visible_uuids") if isinstance(part, dict) else None
+            if not isinstance(visible, list):
+                raise AttemptFenced("Invalid GPU bootstrap")
+            for device in visible:
+                if (not isinstance(device, str) or not device.startswith("GPU-") or len(device) <= 4
+                        or not device.isascii() or not device.isprintable() or " " in device):
+                    raise AttemptFenced("Invalid GPU identity")
+                devices.add(device.lower())
+        return devices
+
+    def _reserve_devices(self, row, evidence):
+        devices = self._gpu_ids(evidence)
+        if bool(devices) != bool(json.loads(row["envelope"])["requirements"]["gpu_memory_mib"]):
+            raise AttemptFenced("GPU bootstrap differs from the reservation")
+        if not devices:
+            return
+        self.database.lock_gpu_grants(devices)
+        # Query after acquiring all locks. Publication, cancellation and
+        # lease expiry are not proof that the process left the device.
+        active = self.database.execute("""SELECT bootstrap FROM remote_attempts
+            WHERE cleanup_complete=0 AND pod_uid IS NOT NULL AND attempt_id<>?""", (row["attempt_id"],))
+        for other in active:
+            if not other["bootstrap"] or devices & self._gpu_ids(json.loads(other["bootstrap"])):
+                raise AttemptFenced("GPU reservation conflicts with an unreclaimed attempt")
+
     def start_worker(self, attempt_id, *, fencing_token, pod_uid, token, evidence):
-        canonical_json(evidence)
+        encoded = canonical_json(evidence).decode()
         if not isinstance(pod_uid, str) or not pod_uid:
             raise ValueError("Worker Pod UID is required")
         with self.transaction(attempt_id=attempt_id):
@@ -229,12 +263,13 @@ class AttemptStore:
             if row["pod_uid"] not in {None, pod_uid}:
                 raise AttemptFenced("Another Pod already owns this attempt; replacement execution is forbidden")
             if row["pod_uid"] == pod_uid:
-                if row["bootstrap"] != canonical_json(evidence).decode():
+                if row["bootstrap"] != encoded:
                     raise AttemptFenced("Worker replay changed its bootstrap evidence")
                 return self._public(row)
+            self._reserve_devices(row, json.loads(encoded))
             self.database.execute("""UPDATE remote_attempts SET pod_uid=?,state='running',started_at=?,
                 heartbeat_at=?,bootstrap=?,pending_reason=NULL WHERE attempt_id=?""",
-                (pod_uid, self.database.now(), self.database.now(), canonical_json(evidence).decode(), attempt_id))
+                (pod_uid, self.database.now(), self.database.now(), encoded, attempt_id))
             return self._public(self._row(attempt_id))
 
     def heartbeat(self, attempt_id, *, fencing_token, pod_uid, token, evidence=None):
@@ -274,6 +309,9 @@ class AttemptStore:
                 return self._public(row)
             if row["state"] != "running" or row["cleanup_complete"]:
                 raise AttemptFenced("Attempt no longer owns result publication")
+            if "bootstrap" in result or self._gpu_ids(json.loads(row["bootstrap"])):
+                if canonical_json(result.get("bootstrap")).decode() != row["bootstrap"]:
+                    raise AttemptFenced("Result bootstrap differs from the granted worker evidence")
             self.database.execute("""UPDATE remote_attempts SET state=?,result=?,result_sha256=?,finished_at=?
                 WHERE attempt_id=?""", (state, encoded, digest, self.database.now(), attempt_id))
             return self._public(self._row(attempt_id))

@@ -111,6 +111,16 @@ class PostgresAttemptDatabase:
                     raise QueueFull("PROJECT_STORAGE_LIMIT") from exc
                 raise
 
+    def lock_gpu_grants(self, devices):
+        # The next SELECT must see commits made while waiting for a device.
+        # Savepoint locks are held until the enclosing grant transaction ends.
+        if self.connection.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
+            raise AttemptFenced("GPU grants require READ COMMITTED isolation")
+        for device in sorted(devices):
+            self.connection.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 7825))", (device,)
+            )
+
     def execute(self, statement, parameters=()):
         # Only static ledger SQL uses these positional placeholders. Parameter
         # values remain bound by the PostgreSQL driver.
