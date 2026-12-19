@@ -684,13 +684,27 @@ Schema 11 允许管理员在 `sim_platform.workstation_storage_guard` 登记一�
 
 ### 从节点可分配资源校准执行池
 
-`python -m scripts.dev.configure_cluster_pools` 需要独立的 `--kubeconfig`、
-`--node-selector`、`--config`（实际 profile 配置或 JSON Helm values）及
-`--reserve-cpu`、`--reserve-memory-mib`、`--reserve-ephemeral-mib`。
-先读取结果，再以 `--apply-to <运维数据库连接文件>` 更新专属 CPU/GPU 池。
-工具按 Ready、可调度、污点、节点亲和性、整卡和能力档最大请求量核算，并给可用
-CPU 档预留一个同时派发的名额。它适用于独占的任务资源池；额外驻留负载应计入
-每节点预留量。新增、下线或调整节点后，重新核算。Pod 落点由 Kubernetes 调度。
+用 `--config` 传入实际 profile 配置或完整 JSON Helm values。使用 Helm 配额时传后者，
+工具从中读取 `workerQuota.hard` 和扁平的 `namespaceQuota`。裸配置只含 profile，
+工具不会自动查询集群中其他配额。先用按目标节点选择器导出的 NodeList JSON 离线估算。
+以下示例按每节点额外预留 4 CPU、8 GiB 内存与 8 GiB 临时盘，首批仅派发一项 CPU 任务。
+
+```bash
+python -m scripts.dev.configure_cluster_pools --node-inventory "$SIM_POOL_NODES" \
+  --config "$SIM_POOL_VALUES_JSON" --reserve-cpu 4 --reserve-memory-mib 8192 \
+  --reserve-ephemeral-mib 8192 --max-cpu-jobs 1 --max-gpu-slots 0
+```
+
+核算时过滤未就绪、不可调度及与放置要求不符的节点。按每类最大资源请求计算，
+优先给 CPU 留一个名额。优先级配额按匹配的 profile 计算，命名空间配额跨节点共享。
+两个容器在同一 Pod 申请两张卡时占两个 GPU 名额和一个 Pod。临时输入 PVC 按任务申请量
+及余量核算。每个节点的明细反映扣除 GPU 预留后的容量，实际派发上限查看 `active_capacity`。
+参见 [Kubernetes 资源配额](https://kubernetes.io/docs/concepts/policy/resource-quotas/)。
+
+现场将 `--node-inventory` 及其文件名替换为 `--kubeconfig "$SIM_KUBECONFIG" --node-selector "$SIM_POOL_SELECTOR"`。
+核对命名空间剩余配额、常驻与升级负载、实际节点和两个池的上限，再用相同参数追加
+`--apply-to <运维数据库连接文件>` 更新专属池。离线输入禁止写库。增减节点或调整配额、
+profile 后重算。此估算适用于专属任务池，实际 Pod 落点由 Kubernetes 调度。
 
 ### 受邀项目入口
 

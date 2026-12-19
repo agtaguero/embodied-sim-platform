@@ -28,6 +28,11 @@ def _contains(actual, expected):
     return actual == expected
 
 
+def input_claim_mib(size):
+    """Request headroom for a worker's generic ephemeral input volume."""
+    return size + max(16, (size + 9) // 10)
+
+
 def _resources(requirements):
     request = Resources.from_dict(requirements)
     value = {"cpu": str(request.cpu_slots), "memory": f"{request.memory_mib}Mi",
@@ -147,7 +152,7 @@ class ClusterExecutor(AttemptProtocol):
                 size = requirements.ephemeral_storage_mib
                 input_volume = {"ephemeral": {"volumeClaimTemplate": {"metadata": {"labels": self._labels(attempt)}, "spec": {
                     "accessModes": ["ReadWriteOnce"], "storageClassName": storage_class,
-                    "resources": {"requests": {"storage": f"{size + max(16, (size + 9) // 10)}Mi"}},
+                    "resources": {"requests": {"storage": f"{input_claim_mib(size)}Mi"}},
                 }}}}
             else:
                 input_volume = {"emptyDir": dict(bound)}

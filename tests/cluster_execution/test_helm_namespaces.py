@@ -26,7 +26,7 @@ def render(tmp_path, worker_namespace, configuration_namespace, **overrides):
         "workloadNamespace": worker_namespace,
         "workerServiceAccount": "worker",
         "workerQuota": {"priorityClasses": ["batch"], "hard": {"pods": "3"}},
-        "namespaceQuota": {"hard": {"requests.ephemeral-storage": "3Gi"}},
+        "namespaceQuota": {"requests.ephemeral-storage": "3Gi", "requests.nvidia.com/gpu": "0"},
         "callbackTLS": {"secretName": "internal-tls"},
         "networkPolicy": {"enabled": True, "objectPeers": [peer], "databasePeers": [peer], "kubernetesPeers": [peer]},
         "clusterConfiguration": {
@@ -57,6 +57,10 @@ def test_render_worker_authority_and_network_peers(tmp_path, configured):
     binding = resources["RoleBinding", "platform-execution"]
     assert binding["subjects"] == [{"kind": "ServiceAccount", "name": "platform-orchestrator", "namespace": CONTROL}]
     assert resources["ServiceAccount", "worker"]["automountServiceAccountToken"] is False
+    assert resources["ResourceQuota", "platform-namespace"]["spec"] == {
+        "hard": {"requests.ephemeral-storage": "3Gi", "requests.nvidia.com/gpu": "0"}
+    }
+    assert resources["ResourceQuota", "platform-batch"]["spec"]["hard"] == {"pods": "3"}
     # Browser Origin carries the explicit port for a non-default HTTP(S) endpoint.
     proxy = resources["ConfigMap", "platform-web-proxy"]["data"]["api.location"]
     assert "proxy_set_header Host $http_host;" in proxy
@@ -84,6 +88,11 @@ def test_render_refuses_worker_namespace_disagreement(tmp_path):
     result = render(tmp_path, "sim-workers", CONTROL)
     assert result.returncode != 0
     assert "configured workload namespace" in result.stderr
+
+
+def test_render_rejects_a_nested_namespace_quota(tmp_path):
+    result = render(tmp_path, "", CONTROL, namespaceQuota={"hard": {"pods": "2"}})
+    assert result.returncode != 0 and "flat resource map" in result.stderr
 
 
 def test_migrated_root_is_persistent_only_for_controllers(tmp_path):

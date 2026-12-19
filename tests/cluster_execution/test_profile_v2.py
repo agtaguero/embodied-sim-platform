@@ -306,6 +306,13 @@ def test_exclusive_pair_needs_both_allocatable_gpus_on_the_same_node(rig):
         rig.executor._validate_gpu_nodes(profile)
     nodes["b"]["status"]["allocatable"][resource] = "3"
     assert capacity_plan(nodes.values(), [profile], 0, 0)["active_capacity"]["gpu"] == 2
+    # The pair costs two GPU slots in the database, one Pod in the batch quota.
+    values = {"workerQuota": {"priorityClasses": ["batch"], "hard": {"pods": "1", "limits.cpu": "6"}},
+              "namespaceQuota": {"requests.nvidia.com/gpu": "2", "requests.memory": "24Gi"}}
+    assert capacity_plan(nodes.values(), [profile], 0, 0, values=values)["active_capacity"]["gpu"] == 2
+    for resource_name, hard in [("requests.nvidia.com/gpu", "1"), ("requests.memory", "23Gi")]:
+        limited = {**values, "namespaceQuota": {resource_name: hard}}
+        assert capacity_plan(nodes.values(), [profile], 0, 0, values=limited)["active_capacity"]["gpu"] == 0
     rig.executor._validate_gpu_nodes(profile)
     rig.executor._validate_gpu_nodes(profile, assigned_node="b")
     with pytest.raises(ClusterUnavailable, match="Assigned"):

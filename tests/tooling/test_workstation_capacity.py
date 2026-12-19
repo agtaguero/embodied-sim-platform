@@ -1,9 +1,12 @@
+from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
 from uuid import uuid4
+from unittest.mock import Mock, call
 import json
 import os
+import sys
 
 import pytest
 
@@ -105,3 +108,110 @@ def test_lane_capacity_counts_each_ready_node_with_resources_for_cpu_and_gpu():
         invalid["metadata"]["labels"].update(bad)
         with pytest.raises(ValueError, match="GPU class"):
             capacity_plan([invalid], [cpu, gpu], 2, 3072, 2048)
+
+
+def test_quotas_bound_the_combined_lanes_once_across_nodes():
+    cpu = ClusterProfile("data", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(2, 2048, 0, 1024))
+    spec = GPUClass("render", "Test-GPU", 8192, {"nvidia.com/gpu.product": "Test-GPU",
+                                                   "execution.sim-platform.io/gpu-sharing": "exclusive"})
+    gpu = replace(cpu, id="inference", resources=Resources(4, 4096, 4096, 2048), gpu_class=spec)
+    nodes = [pool_node("one"), pool_node("two")]
+
+    def size(**limits):
+        return capacity_plan(nodes, [cpu, gpu], 0, 0, values={"namespaceQuota": {
+            "requests.cpu": "10500m", "limits.cpu": "8", "limits.memory": "9Gi", "pods": "4",
+            "requests.nvidia.com/gpu": "2", "requests.nvidia.com/gpu.shared": "0"
+        }}, **limits)["active_capacity"]
+
+    assert size() == {"cpu": 2, "gpu": 1}
+    assert size(max_cpu_jobs=0) == {"cpu": 0, "gpu": 2}
+    assert size(max_gpu_slots=0) == {"cpu": 4, "gpu": 0}
+    assert size(max_cpu_jobs=1, max_gpu_slots=0) == {"cpu": 1, "gpu": 0}
+    assert size(max_cpu_jobs=0, max_gpu_slots=0) == {"cpu": 0, "gpu": 0}
+    zero = {"namespaceQuota": {"requests.nvidia.com/gpu": 0, "limits.ephemeral-storage": "1536Mi"}}
+    assert capacity_plan(nodes, [cpu, gpu], 0, 0, values=zero)["active_capacity"] == {"cpu": 1, "gpu": 0}
+    with pytest.raises(ValueError, match="Duplicate node"):
+        capacity_plan([nodes[0], nodes[0]], [cpu], 0, 0)
+    for invalid in (True, -1, 2.5):
+        with pytest.raises(ValueError, match="Dispatch limits"):
+            size(max_cpu_jobs=invalid)
+
+
+@pytest.mark.parametrize("values", [
+    {"namespaceQuota": {"hard": {"requests.nvidia.com/gpu": "0"}}},
+    {"namespaceQuota": {"requests.nvidia.com/gpu": "0.5"}},
+    {"namespaceQuota": {"requests.cpu": "unlimited"}},
+    {"namespaceQuota": {"limits.nvidia.com/gpu": 0}},
+    {"workerQuota": {"hard": {"pods": "1"}}},
+    {"workerQuota": {"priorityClasses": ["another-pool"], "hard": {"pods": "1"}}},
+])
+def test_invalid_or_unmatched_quota_is_not_ignored(values):
+    profile = ClusterProfile("cpu", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(1, 512, 0, 1024))
+    with pytest.raises(ValueError):
+        capacity_plan([pool_node("only")], [profile], 0, 0, values=values)
+
+
+@pytest.mark.parametrize("quota,expected", [
+    ({"requests.storage": "2Gi"}, 1),
+    ({"requests.storage": "2254Mi"}, 2),
+    ({"fast.storageclass.storage.k8s.io/requests.storage": "1Gi"}, 0),
+    ({"slow.storageclass.storage.k8s.io/persistentvolumeclaims": "0"}, 7),
+    ({"persistentvolumeclaims": "3"}, 3),
+])
+def test_worker_ephemeral_claim_uses_the_job_request_including_headroom(quota, expected):
+    profile = ClusterProfile("cpu", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(2, 512, 0, 1024))
+    site = {"clusterConfiguration": {"input_storage_classes": {"cpu": "fast"}}, "namespaceQuota": quota}
+    assert capacity_plan([pool_node("only")], [profile], 0, 0, values=site)["active_capacity"]["cpu"] == expected
+
+
+def test_offline_preview_cannot_change_dispatch_capacity(tmp_path, monkeypatch, capsys):
+    from scripts.dev import configure_cluster_pools as tool
+
+    node_list, config = tmp_path / "nodes.json", tmp_path / "values.json"
+    node_list.write_text(json.dumps({"items": [pool_node("one"), pool_node("two")]}))
+    profile = ClusterProfile("cpu", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(2, 1024, 0, 1024))
+    config.write_text(json.dumps({"clusterConfiguration": {"profiles": [profile.snapshot()]},
+                                  "namespaceQuota": {"pods": "3"}}))
+    monkeypatch.setattr(tool.subprocess, "check_output", lambda *a: pytest.fail("unexpected kubectl call"))
+    monkeypatch.setattr(tool, "connect", lambda *a: pytest.fail("unexpected database connection"))
+    base = ["sizing", "--node-inventory", str(node_list), "--config", str(config),
+            "--reserve-cpu", "2", "--reserve-memory-mib", "2048", "--max-gpu-slots", "0"]
+    for limit in (None, 1):
+        monkeypatch.setattr(sys, "argv", base if limit is None else [*base, "--max-cpu-jobs", str(limit)])
+        tool.main()
+        report = json.loads(capsys.readouterr().out)
+        assert report["active_capacity"] == {"cpu": limit or 3, "gpu": 0}
+        assert report["inventory_source"] == "offline"
+    for flag in ("--apply-to", "--node-selector"):
+        monkeypatch.setattr(sys, "argv", [*base, flag, "unused"])
+        with pytest.raises(SystemExit, match="2"):
+            tool.main()
+
+
+def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsys):
+    from scripts.dev import configure_cluster_pools as tool
+
+    config = tmp_path / "values.json"
+    profile = ClusterProfile("cpu", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(1, 512, 0, 1024))
+    config.write_text(json.dumps({"clusterConfiguration": {"profiles": [profile.snapshot()]},
+                                  "namespaceQuota": {"pods": "2"}}))
+    kube = Mock(return_value=json.dumps({"items": [pool_node("one"), pool_node("two")]}))
+    monkeypatch.setattr(tool.subprocess, "check_output", kube)
+    db = Mock(transaction=nullcontext)
+    db.execute.return_value.fetchall.return_value = [("cpu", 16), ("gpu", 8)]
+    monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
+    args = ["sizing", "--kubeconfig", "test-only", "--config", str(config), "--max-cpu-jobs", "1",
+            "--reserve-cpu", "2", "--reserve-memory-mib", "2048", "--apply-to", "no-such-credential"]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit, match="2"):
+        tool.main()
+    kube.assert_not_called()
+    db.execute.assert_not_called()
+    monkeypatch.setattr(sys, "argv", [*args, "--node-selector", "pool=batch"])
+    tool.main()
+    kube.assert_called_once_with(["kubectl", "--kubeconfig", "test-only", "get", "nodes", "-l", "pool=batch", "-o", "json"])
+    report = json.loads(capsys.readouterr().out)
+    assert report["previous_capacity"] == {"cpu": 16, "gpu": 8}
+    assert report["active_capacity"] == {"cpu": 1, "gpu": 0}
+    update = "UPDATE execution_pools SET active_capacity=%s WHERE id=%s"
+    assert db.execute.call_args_list[1:] == [call(update, (1, "cpu")), call(update, (0, "gpu"))]

@@ -1,12 +1,13 @@
 """Size PostgreSQL dispatch lanes from a dedicated K8s pool and operator reserves."""
 
 import argparse
-import math
+from decimal import Decimal
 import json
 from pathlib import Path
 import subprocess
 
 from local_platform.cluster_execution.configuration import ClusterProfile
+from local_platform.cluster_execution.executor import input_claim_mib
 from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready
 from local_platform.cluster_execution.models import resource_quantity
 from local_platform.cluster_execution.profile_v2 import REQUIRED
@@ -61,22 +62,117 @@ def eligible_for(node, profile):
     return True
 
 
-def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib=0):
+def quota_resource(group, key):
+    """Return the metered resource and optional storage class of one quota."""
+    if key == "pods":
+        return "pods", None
+    namespace = group == "namespaceQuota"
+    names = ("cpu", "memory", "ephemeral-storage") if namespace else ("cpu", "memory")
+    for name in names:
+        if key in (name, "requests." + name, "limits." + name):
+            return name, None
+    if namespace:
+        if key in {"count/pods", "requests.nvidia.com/gpu", "requests.nvidia.com/gpu.shared"}:
+            return key, None
+        storage, sep, metric = key.rpartition(".storageclass.storage.k8s.io/")
+        if (not sep or storage) and metric in {"requests.storage", "persistentvolumeclaims"}:
+            return metric, storage or None
+    raise ValueError(f"Unsupported dispatch quota {group}.{key}")
+
+
+def quota_bounds(values, profiles):
+    """Bound the worst set of runnable profiles in each quota, once across all nodes."""
+    worker = values.get("workerQuota", {})
+    if not isinstance(worker, dict) or set(worker) - {"hard", "priorityClasses"}:
+        raise ValueError("Expected workerQuota.priorityClasses and workerQuota.hard")
+    classes = worker.get("priorityClasses", [])
+    if (not isinstance(classes, list) or not all(isinstance(v, str) and v for v in classes)
+            or (worker.get("hard") and not classes)):
+        raise ValueError("Set workerQuota.priorityClasses before using a scoped quota")
+    storage = values.get("clusterConfiguration", values).get("input_storage_classes", {})
+    matched = [p for p in profiles if (p.policy or {}).get("placement", {}).get("priorityClassName") in classes]
+    if worker.get("hard") and not matched:
+        raise ValueError("No worker profile belongs to the configured quota PriorityClasses")
+    bounds = []
+    for group, hard, selected in (
+        ("workerQuota.hard", worker.get("hard", {}), matched),
+        ("namespaceQuota", values.get("namespaceQuota", {}), profiles),
+    ):
+        if not isinstance(hard, dict) or "hard" in hard:
+            raise ValueError(f"Expected a flat quota map for {group}")
+        for key, quantity in sorted(hard.items()):
+            name, storage_class = quota_resource(group, key)
+            total = resource_quantity(quantity)
+            if name not in {"cpu", "memory", "ephemeral-storage", "requests.storage"} and total != int(total):
+                raise ValueError(f"Expected a whole number for {key}")
+            costs = {"cpu": Decimal(0), "gpu": Decimal(0)}
+            for profile in selected:
+                request = profile.resources
+                units = exclusive_gpu_slots(profile)
+                lane = "gpu" if units else "cpu"
+                claim = profile.id in storage and storage_class in (None, storage[profile.id])
+                # The initializer uses the aggregate request without a GPU.
+                # A two-device Pod occupies two database slots but just one Pod.
+                amount = {
+                    "cpu": request.cpu_slots, "memory": request.memory_mib * 2**20,
+                    "ephemeral-storage": request.ephemeral_storage_mib * 2**20,
+                    "pods": 1, "count/pods": 1, "requests.nvidia.com/gpu": units, "requests.nvidia.com/gpu.shared": 0,
+                    "persistentvolumeclaims": int(claim),
+                    "requests.storage": input_claim_mib(request.ephemeral_storage_mib) * 2**20 if claim else 0,
+                }[name]
+                costs[lane] = max(costs[lane], Decimal(amount) / max(1, units))
+            bounds.append((group, key, total, costs))
+    return bounds
+
+
+def bounded(slots, bounds, lane, other):
+    opposite = "gpu" if lane == "cpu" else "cpu"
+    for _, _, total, cost in bounds:
+        if cost[lane]:
+            allowed = int(max(0, total - other * cost[opposite]) // cost[lane])
+            slots = min(slots, allowed) if slots is not None else allowed
+    return slots
+
+
+def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib=0, *,
+                  values=None, max_cpu_jobs=None, max_gpu_slots=None):
     if min(reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib) < 0:
         raise ValueError("Per-node reserves must be nonnegative")
-    counts = {"cpu": 0, "gpu": 0}
-    details = []
+    if any(v is not None and (type(v) is not int or v < 0) for v in (max_cpu_jobs, max_gpu_slots)):
+        raise ValueError("Dispatch limits must be nonnegative integers")
+    profiles = list(profiles)
+    bounds = quota_bounds(values or {}, profiles)
+    cpu_limit = bounded(max_cpu_jobs, bounds, "cpu", 0)
+    gpu_limit = bounded(max_gpu_slots, bounds, "gpu", 0)
+    eligible = []
+    seen = set()
+    uids = set()
     for node in nodes:
-        status = node["status"]
         if node.get("spec", {}).get("unschedulable") or not node_ready(node):
             continue
+        name, uid = node["metadata"]["name"], node["metadata"]["uid"]
+        if not name or not uid or name in seen or uid in uids:
+            raise ValueError("Duplicate node in the selected inventory")
+        seen.add(name)
+        uids.add(uid)
         cpu_profiles, gpu_profiles = [], []
         for profile in profiles:
+            if (gpu_limit if profile.gpu_class else cpu_limit) == 0:
+                continue
             if eligible_for(node, profile):
                 (gpu_profiles if profile.gpu_class else cpu_profiles).append(profile)
-        if not cpu_profiles and not gpu_profiles:
-            continue
-        allocated = status["allocatable"]
+        if cpu_profiles or gpu_profiles:
+            eligible.append((node, cpu_profiles, gpu_profiles))
+    # Keep room for one CPU job when both lanes and the shared quota permit it.
+    if any(cpus for _, cpus, _ in eligible):
+        gpu_limit = bounded(gpu_limit, bounds, "gpu", 1)
+    if gpu_limit is not None:
+        # Allocate the shared GPU budget consistently across NodeList orderings.
+        eligible.sort(key=lambda entry: entry[0]["metadata"]["name"])
+    counts = {"cpu": 0, "gpu": 0}
+    details = []
+    for node, cpu_profiles, gpu_profiles in eligible:
+        allocated = node["status"]["allocatable"]
         cpu = max(0, resource_quantity(allocated["cpu"]) - reserve_cpu)
         ram = max(0, int(resource_quantity(allocated["memory"]) // (1024**2)) - reserve_memory_mib)
         disk = max(
@@ -88,10 +184,12 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
         gpu_slots = 0
         if gpu_profiles:
             devices = min(allocatable_gpus(node, p.gpu_class) for p in gpu_profiles)
+            if gpu_limit is not None:
+                devices = min(devices, gpu_limit - counts["gpu"])
             costs = [(p.resources, exclusive_gpu_slots(p)) for p in gpu_profiles]
-            gpu_cost = max(math.ceil(r.cpu_slots / units) for r, units in costs)
-            gpu_ram = max(math.ceil(r.memory_mib / units) for r, units in costs)
-            gpu_disk = max(math.ceil(r.ephemeral_storage_mib / units) for r, units in costs)
+            gpu_cost = max((r.cpu_slots + units - 1) // units for r, units in costs)
+            gpu_ram = max((r.memory_mib + units - 1) // units for r, units in costs)
+            gpu_disk = max((r.ephemeral_storage_mib + units - 1) // units for r, units in costs)
             gpu_slots = max(
                 0,
                 min(
@@ -120,8 +218,19 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
                 "gpu_jobs": gpu_slots,
             }
         )
+    available = counts.copy()
+    cpu_limit = bounded(cpu_limit, bounds, "cpu", counts["gpu"])
+    if cpu_limit is not None:
+        counts["cpu"] = min(cpu_limit, counts["cpu"])
     return {
         "active_capacity": counts,
+        "site_limits": {"cpu_jobs": max_cpu_jobs, "gpu_slots": max_gpu_slots},
+        "node_capacity_after_gpu_reserve": available,
+        "quotas": [
+            {"scope": scope, "key": key, "capacity": str(total),
+             "per_cpu_job": str(cost["cpu"]), "per_gpu_slot": str(cost["gpu"])}
+            for scope, key, total, cost in bounds
+        ],
         "nodes": details,
         "reserve_per_node": {
             "cpu": reserve_cpu,
@@ -134,24 +243,35 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kubectl", default="kubectl")
-    parser.add_argument("--kubeconfig", type=Path, required=True)
-    parser.add_argument("--node-selector", required=True)
+    inventory = parser.add_mutually_exclusive_group(required=True)
+    inventory.add_argument("--kubeconfig", type=Path)
+    inventory.add_argument("--node-inventory", type=Path, help="Offline preview of a preselected NodeList JSON")
+    parser.add_argument("--node-selector")
     parser.add_argument("--config", type=Path, required=True, help="Cluster configuration or JSON Helm values")
     parser.add_argument("--reserve-cpu", type=int, required=True)
     parser.add_argument("--reserve-memory-mib", type=int, required=True)
     parser.add_argument("--reserve-ephemeral-mib", type=int, default=0)
+    parser.add_argument("--max-cpu-jobs", type=int, help="Site-wide CPU dispatch limit")
+    parser.add_argument("--max-gpu-slots", type=int, help="Site-wide whole GPU slot limit, zero to disable")
     parser.add_argument("--apply-to", type=Path, help="Dedicated database connection file. Omit to inspect only.")
     args = parser.parse_args()
-    node_list = json.loads(
-        subprocess.check_output(
+    if args.node_inventory:
+        if args.apply_to or args.node_selector:
+            parser.error("--node-inventory is preselected and cannot be used with --apply-to or --node-selector")
+        node_list = json.loads(args.node_inventory.read_bytes())
+    else:
+        if not args.node_selector or not args.node_selector.strip():
+            parser.error("Specify --node-selector to scope the live node query")
+        node_list = json.loads(subprocess.check_output(
             [args.kubectl, "--kubeconfig", str(args.kubeconfig), "get", "nodes", "-l", args.node_selector, "-o", "json"]
-        )
-    )
+        ))
     config = json.loads(args.config.read_bytes())
     profiles = [ClusterProfile.from_dict(p) for p in config.get("clusterConfiguration", config)["profiles"]]
     report = capacity_plan(
-        node_list["items"], profiles, args.reserve_cpu, args.reserve_memory_mib, args.reserve_ephemeral_mib
+        node_list["items"], profiles, args.reserve_cpu, args.reserve_memory_mib, args.reserve_ephemeral_mib,
+        values=config, max_cpu_jobs=args.max_cpu_jobs, max_gpu_slots=args.max_gpu_slots,
     )
+    report["inventory_source"] = "offline" if args.node_inventory else "kubectl"
     if args.apply_to:
         with connect(args.apply_to) as db, db.transaction():
             before = dict(

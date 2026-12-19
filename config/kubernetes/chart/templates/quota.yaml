@@ -20,6 +20,9 @@ spec:
     {{- . | toYaml | nindent 4 }}
 {{- end }}
 {{- with .Values.namespaceQuota }}
+{{- if or (not (kindIs "map" .)) (hasKey . "hard") }}
+{{- fail "namespaceQuota requires a flat resource map without a nested hard key" }}
+{{- end }}
 ---
 apiVersion: v1
 kind: ResourceQuota
