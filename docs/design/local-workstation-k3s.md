@@ -48,6 +48,15 @@ flowchart LR
 
 现有 Chart 交付三种 Deployment、两个业务 Service、可选回调 Service、RBAC、配额及网络策略。Chart 默认每种应用两个副本，本站在 values 覆盖。模板只为副本数大于 1 的应用创建 PDB。PostgreSQL、版本桶、持久卷、命名空间、PriorityClass、GPU 插件、证书、私库和登录网关由站点另行配置。编排器是执行命名空间的写者，API 不需要 Kubernetes 令牌，worker 只持有本次 attempt 的授权。[Chart 默认值](../../config/kubernetes/chart/values.yaml) · [工作负载模板](../../config/kubernetes/chart/templates/workloads.yaml) · [授权清单](../../config/kubernetes/chart/templates/rbac.yaml)
 
+### 隔离空库的数据服务
+
+[独立清单](../../config/kubernetes/workstation-data.example.yaml)供自管数据服务的单人试点选用，已有合格服务的站点可直接提供连接。两个 StatefulSet 默认均为 **0 副本**。服务名、命名空间、选择器、密钥引用和卷名须同站点配置一起调整。保留 `OnDelete`，切换镜像或轮换启动配置时先排空，确认旧实例退出后再重建。每个实例只允许 1 副本，禁止强删仍可能写盘的 Pod。
+
+1. 准备独立数据命名空间、可执行入站与出站策略的网络插件及保留型卷。分别为 `sim-pg`、`sim-s3` 准备 8 GiB 空卷，并为编排器另留 8 GiB 独立卷。每个数据卷按节点绑定、限制单节点读写，落实底层配额和目录属主。清单还用强制反亲和避免误扩容后在同一主机并发写盘。选取 Linux amd64 时，核对注解中的[上游索引](../../config/kubernetes/images/catalog.json)、实际镜像回执和私库的子清单摘要，替换示例中的无效地址。改平台须重选子清单。节点拉取授权与业务凭据分离。
+2. PostgreSQL 以 999:999 运行。卷挂在 `/var/lib/postgresql/data`，`pgdata` 子目录由该用户持有、权限 0700。提供 `sim-pg-server` 的 TLS 文件及 `sim-pg-bootstrap` 的 `password`。首次初始化在本地套接字使用管理员身份，创建隔离业务库及独立的迁移和运行角色。按[认证规则](https://www.postgresql.org/docs/16/auth-pg-hba-conf.html)拒绝远程 postgres 和明文连接。确认受限角色登录正常后，一并撤下 bootstrap 卷、挂载与相关环境变量，在隔离卷重启验证。若初始化中断，先核查 PG_VERSION 与建库记录。不能假设重启会重新执行初始化。
+3. SeaweedFS 以 1000:1000 运行。整卷挂到 `/data`，保留 filer 元数据、配置和卷。为 `sim-s3-server` 提供 TLS 文件，`sim-s3-identities` 的 `s3.json` 须包含实际的受限身份并禁用匿名访问。[mini](https://github.com/seaweedfs/seaweedfs/blob/4.53/weed/command/mini.go) 的 24 个 128 MB 卷仅供空库小样本，包含额外占用，不能据此推算可用量。临时授权存储管理员从受限维护环境建桶并启用版本，随后收回维护通路。主端口同时配置私钥且独立 HTTPS 端口为 0 时使用 [TLS](https://github.com/seaweedfs/seaweedfs/blob/4.53/weed/command/s3.go#L515-L604)。Chart 对象端口同步设为 8333。
+4. 先在新命名空间做服务端试算，禁止直接对已有实例套用零副本示例。检查是否还有其他策略扩大访问范围。确认凭据与私钥的投射权限、只读根和临时目录，再分别启动。探针只检查监听。用实际角色验证数据库 `verify-full`、对象 CA 和桶版本查询。核验错误身份、明文和跨命名空间访问被拒绝。对同键写两个版本，重建两个 Pod 后读回数据库标记及两个指定版本。管理、存储监测和恢复另开受限路径，未验收前不开业务入口。
+
 ## 计算预算与单卡能力
 
 以下是首轮**试配值**。以 `kubectl describe node` 的 Allocatable、已请求量及实际峰值校准，CPU 数以 Kubernetes CPU 为单位。容量变化只改站点配置和已验证的 profile。
