@@ -223,6 +223,65 @@ def test_partial_promotions_missing_commits_and_paired_profiles(repo, monkeypatc
         updates.plan(repo, third, state=state, values=values)
 
 
+def test_recorded_main_bindings_are_bound_to_each_legacy_consumer_and_revision(repo):
+    from copy import deepcopy
+
+    from scripts.dev import image_promotion, release_site
+
+    roles = ["control", "web", "bench-maniskill", "policy-maniskill-torch"]
+    sources = {role: f"workstation/{role}@sha256:" + str(i) * 64 for i, role in enumerate(roles)}
+    state = inventory.advance(None, {"revision": "r5", "images": sources}, "none", inventory.read(repo / updates.CATALOG))
+    site = {"formal": {"pull": "new:5000"}}
+    values = {
+        "images": {role: release_site.pin("new:5000", role, sources[role].partition("@")[2]) for role in roles[:2]},
+        "clusterConfiguration": {"profiles": [
+            {"id": "pair", "image": "old:5000/" + sources[roles[2]],
+             "topology": {"policy_image": "old:5000/" + sources[roles[3]]}},
+        ]},
+    }
+    values["releaseImageBindings"] = release_site.image_bindings(values)
+    legacy = image_promotion.legacy_bindings(site, state, values, "old:5000")
+    observed = {"revision": "r5", "legacyBindings": legacy,
+                "imageBindingsDigest": release_site.bindings_digest("r5", release_site.image_overlay(values))}
+    original = deepcopy(values)
+
+    def check(selected, saved=observed, settings=site):
+        return updates.plan(repo, "HEAD", state=state, values=values, roles=selected,
+                            site=settings, observed=saved)["review_bindings"]
+
+    assert check(roles[2:]) == ["profile/pair", "profile/pair/policy_image"]
+    assert check(roles[3:]) == ["profile/pair/policy_image"]
+    assert check(["web"]) == ["images/web"]
+    assert values == original
+    with pytest.raises(ValueError, match="stale"):
+        check(roles, None)
+    with pytest.raises(ValueError, match="site"):
+        check(roles, settings=None)
+    with pytest.raises(ValueError, match="revision"):
+        check(roles, {**observed, "revision": "r4"})
+    with pytest.raises(ValueError, match="bindings"):
+        check(roles, {**observed, "imageBindingsDigest": "sha256:" + "0" * 64})
+    with pytest.raises(ValueError, match="legacy"):
+        check(roles, {**observed, "legacyBindings": {"profile/pair": {}}})
+    moved = deepcopy(observed)
+    moved["legacyBindings"]["profile/new"] = moved["legacyBindings"].pop("profile/pair")
+    with pytest.raises(ValueError, match="legacy"):
+        check(roles, moved)
+    changed = deepcopy(observed)
+    changed["legacyBindings"]["profile/pair"]["canonical"] = values["images"]["control"]
+    with pytest.raises(ValueError):
+        check(roles, changed)
+    # Even a self-consistent overlay cannot substitute another original source.
+    profile = values["clusterConfiguration"]["profiles"][0]
+    profile["image"] = profile["image"].replace("workstation/", "other/")
+    values["releaseImageBindings"] = release_site.image_bindings(values)
+    revised = deepcopy(observed)
+    revised["imageBindingsDigest"] = release_site.bindings_digest("r5", release_site.image_overlay(values))
+    revised["legacyBindings"]["profile/pair"]["legacy"] = profile["image"]
+    with pytest.raises(ValueError, match="legacy"):
+        check(roles, revised)
+
+
 def test_auxiliary_profiles_staging_and_independent_containers_share_the_same_change_plan(repo):
     from copy import deepcopy
 

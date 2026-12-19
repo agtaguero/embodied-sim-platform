@@ -201,7 +201,31 @@ def compare(root, base, target, catalog, roles):
     return changed, deployment
 
 
-def profile_checks(state, values, roles, site=None):
+def _observed_main(state, values, main, observed):
+    """Resolve only the primary Helm consumers enrolled against this exact release."""
+    revision = state["current"]["revision"]
+    if not isinstance(observed, dict) or observed.get("revision") != revision:
+        raise ValueError("Expected a verified observation of the accepted revision")
+    if observed.get("imageBindingsDigest") != release_site.bindings_digest(revision, release_site.image_overlay(values)):
+        raise ValueError("Observed image bindings differ from the selected values")
+    legacy = observed.get("legacyBindings")
+    if not isinstance(legacy, dict):
+        raise ValueError("Expected recorded legacy bindings")
+    original = state["current"]["images"]
+    canonical = dict(main)
+    for position, row in legacy.items():
+        if (not isinstance(row, dict) or set(row) != {"key", "legacy", "canonical"}
+                or not all(isinstance(x, str) and x for x in row.values())
+                or row["key"] not in original or main.get(position) != row["legacy"]):
+            raise ValueError("Invalid or moved legacy consumer: " + position)
+        registry, _, source = row["legacy"].partition("/")
+        if not registry or "@" in registry or source != original[row["key"]]["source"]:
+            raise ValueError("Different original source for legacy consumer: " + position)
+        canonical[position] = row["canonical"]
+    return canonical, legacy
+
+
+def profile_checks(state, values, roles, site=None, observed=None):
     """Resolve every active binding by its registered role AND digest, including peers."""
     known = release_site.records(state)
     pins = {key.partition("/")[0] + "@" + digest for key, digest in known.items()}
@@ -222,6 +246,11 @@ def profile_checks(state, values, roles, site=None):
     main = release_site.image_bindings(values)
     if values.get("releaseImageBindings") and values["releaseImageBindings"] != main:
         raise ValueError("Stale releaseImageBindings for main release")
+    legacy = {}
+    if observed is not None:
+        if site is None:
+            raise ValueError("Checking a release observation requires --site")
+        main, legacy = _observed_main(state, values, main, observed)
     check("", main)
     auxiliary = values.get("releaseHelmValues", {})
     workloads = values.get("releaseWorkloadImages", {})
@@ -233,16 +262,18 @@ def profile_checks(state, values, roles, site=None):
         check("helm/" + key + "/", release_site.image_bindings(selection))
     check("workload/", workloads)
     if site is not None:
-        release_site.check_values(release_site.site_for_revision(site, values), state, values)
+        enrolled = release_site.site_for_revision(site, values)
+        if release_site.check_values(enrolled, state, values, legacy) != legacy:
+            raise ValueError("Unused or changed legacy bindings in the release observation")
     return sorted(affected)
 
 
-def plan(root, commit, *, initial=False, base=None, state=None, roles=(), values=None, site=None):
+def plan(root, commit, *, initial=False, base=None, state=None, roles=(), values=None, site=None, observed=None):
     if sum((initial, base is not None, state is not None)) != 1:
         raise ValueError("Select an initial build, a base, or an accepted inventory")
     if values is not None and state is None:
         raise ValueError("Checking active bindings requires --state")
-    if site is not None and values is None:
+    if (site is not None or observed is not None) and values is None:
         raise ValueError("Checking a deployment site requires --values")
     target = revision(root, commit)
     catalog = json.loads(git(root, "cat-file", "blob", target + ":" + CATALOG))
@@ -300,7 +331,7 @@ def plan(root, commit, *, initial=False, base=None, state=None, roles=(), values
     return {
         "schema": "sim-platform-image-changes.v1", "source_commit": target, "roles": output,
         "deployment_paths": sorted(deployment),
-        "review_bindings": profile_checks(state, values, changes, site) if values is not None else None,
+        "review_bindings": profile_checks(state, values, changes, site, observed) if values is not None else None,
     }
 
 
@@ -400,6 +431,7 @@ def main():
     parser.add_argument("--role", action="append", default=[], help="Restrict to a role, repeatable")
     parser.add_argument("--values", type=Path, help="Check current site JSON image bindings against --state")
     parser.add_argument("--site", type=Path, help="Also check enrolled consumers and formal image pins offline")
+    parser.add_argument("--observed", type=Path, help="Verified observed-REV.json for enrolled legacy main references")
     parser.add_argument("--material-catalog", type=Path, help="List all build requirements against a local catalog")
     parser.add_argument("--catalog-sha256", help="Independent SHA-256 for --material-catalog")
     args = parser.parse_args()
@@ -411,7 +443,8 @@ def main():
         result = plan(build.ROOT, args.commit, initial=args.initial, base=args.base, roles=args.role,
                       state=inventory.read(args.state) if args.state else None,
                       values=inventory.read(args.values) if args.values else None,
-                      site=inventory.read(args.site) if args.site else None)
+                      site=inventory.read(args.site) if args.site else None,
+                      observed=inventory.read(args.observed) if args.observed else None)
         if args.material_catalog:
             store = MaterialCatalog(args.material_catalog, args.catalog_sha256, None)
             result["materials"] = material_review(build.ROOT, result, store)

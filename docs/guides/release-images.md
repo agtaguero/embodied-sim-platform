@@ -72,6 +72,7 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - `unchanged` 仅表示比较范围内的代码和锁没有相关变化。更换外部基础镜像、构建参数或非 Git 输入要显式选中相应角色执行 `--initial`。部署配置另行核对，`deployment_paths` 是比较区间内的提示，不能证明线上配置一致。
 - 可用 `--values` 检查当前站点的 JSON 镜像绑定。主发布保留原键，附属 Helm 发布使用 `helm/<集群>/<命名空间>/<发布名>/…`，独立容器使用 `workload/<登记键>`。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。
 - 追加 `--site "$site"` 可离线核对当前修订记录的消费者、正式仓库地址及角色。只给 values 时只能根据其中列出的角色和摘要规划，无法证明工作负载与站点登记一致。计划不授予发布或执行资格。
+- 主发布仍保留已登记的旧镜像地址时，配合 `--state`、`--values`、`--site` 使用 `--observed`，传入站点先前确认的 `observed-<修订>.json`。计算命中范围前核对当前修订、完整镜像绑定摘要、消费者位置、原始来源与正式地址。不能从现有 values 临时生成例外，也不能将主发布的例外用于附属服务。
 
 原生构建回执按其源码提交核对系统锁、解释器、导入清单、运行时绑定和可编辑安装目录。
 MimicGen 的四棵源码树由登记任务确定。构建和发布共用
