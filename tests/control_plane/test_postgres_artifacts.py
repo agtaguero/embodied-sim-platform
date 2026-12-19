@@ -598,7 +598,7 @@ def test_multipart_completion_recovers_same_upload_on_lost_transport(objects, co
 def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
     objects, postgres_credentials, tmp_path, controllers
 ):
-    from local_platform.migration.artifacts import historical_reference, import_snapshot
+    from local_platform.migration.artifacts import historical_reference, import_snapshot, verify_snapshot
     from local_platform.migration import importer
     from local_platform.migration.files import object_path
     from local_platform.migration.snapshot import capture
@@ -618,8 +618,15 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
         import_snapshot(store, vault)
     importer.import_snapshot(postgres_credentials[0], vault)
     importer.activate(postgres_credentials[0], source_id=snapshot["source_id"])
+    with pytest.raises(ValueError, match="mapping"):
+        verify_snapshot(store, vault)
     recorded = import_snapshot(store, vault)
     assert recorded == import_snapshot(store, vault)
+    checked = verify_snapshot(store, vault)
+    assert checked["versions"] == 1 and checked["content_bytes_read"] == len(data)
+    assert checked["files"] == 2 and checked["bytes"] == 2 * len(data)
+    light = verify_snapshot(store, vault, versions_only=True)
+    assert light["content_bytes_read"] == 0 and checked["bindings_sha256"] == light["bindings_sha256"]
     assert recorded["files"] == 2 and recorded["bytes"] == 2 * len(data)
     refs = [historical_reference(store, "default", recorded["source_id"], n) for n in paths]
     assert refs[0] == refs[1]
@@ -635,6 +642,13 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
     with pytest.raises(ValueError, match="differs"):
         import_snapshot(store, vault)
     assert all((root / n).read_bytes() == data for n in paths)
+    # A newer version under the same key cannot repair a lost historical version.
+    selected = manifest["files"][0]
+    storage.client.put_object(Bucket=storage.bucket, Key=selected["object_key"], Body=data)
+    storage.client.delete_object(Bucket=storage.bucket, Key=selected["object_key"], VersionId=selected["version_id"])
+    for light_only in (True, False):
+        with pytest.raises(ObjectVersionMissing):
+            verify_snapshot(store, vault, versions_only=light_only)
 
 
 def test_cold_replica_reads_exact_model_proof_and_requires_live_qualification(

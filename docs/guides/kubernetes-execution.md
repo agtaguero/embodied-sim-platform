@@ -611,7 +611,7 @@ worker 使用 `https://<release>-callbacks.<namespace>.svc/internal/v1` 回调�
 同机多副本可使用 ReadWriteOnce，跨节点滚动更新须让新旧副本同时访问同一卷，并验证共享文件锁。
 参见 [Kubernetes 卷访问模式](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes)。
 
-API 使用独立临时目录。开放流量前完成 `import-snapshot`，核对历史路径到精确对象版本的映射。
+API 使用独立临时目录。开放流量前依次完成 `import-snapshot` 和 [`verify-snapshot` 完整读回](local-development.md#在隔离实例演练领域数据切换)，核对历史路径到精确对象版本的映射。
 用全新 API 副本冷读数据集、录像和导出，再重建主编排器核对同一实例的绑定、任务恢复与文件读回。
 仍依赖宿主原始路径的功能须单独验收。
 

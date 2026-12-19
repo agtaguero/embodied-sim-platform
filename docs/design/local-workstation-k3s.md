@@ -198,7 +198,7 @@ kubectl -n sim-local-system port-forward --address 127.0.0.1 svc/sim-local-web 1
 | --- | --- | --- |
 | 演练 | 先用一致性备份恢复出的独立 SQLite 根，预演停写、导入、重建与回退。用空试点库跑的样例与正式导入目标各用各的数据根、库和桶 | 记录库表数、文件数、待迁字节和耗时。测量读取、复制、展开、再读回各阶段，按实测吞吐安排最终停写窗口 |
 | 最终冻结源 | 关闭 8080 接单和交互采集，排空 Run、生成、上传、取消、回收，核对宿主后代进程和 GPU 使用者，停旧控制面。离线运行 `local_platform.migration snapshot --source "$OLD_ROOT" --vault "$VAULT"`，vault 在独立私有目录 | 保存 `source_id`、行数和清单散列。确认 SQLite/WAL 一致，旧二进制一直停用。持有活动写者或未回收租约则延期切换 |
-| 目标导入 | 初始化全新的目标业务库。依次运行 `import`、`hydrate` 到新真实文件根、核对同一 `source_id` 后 `activate`。运维进程设置目标 S3 凭据与数据根，执行 `local_platform.migration.artifacts … import-snapshot` 绑定旧文件和不可变对象版本。身份库如启用单独迁移及授权 | 逐表核对行数与摘要，按 ID 冷读旧 Run、模型和数据集。源端与目标端各抽一条轨迹、一个场景和一段录像，核对字节、散列及实际解码。[完整 CLI 顺序和参数](../guides/local-development.md#在隔离实例演练领域数据切换) |
+| 目标导入 | 初始化全新的目标业务库。依次运行 `import`、`hydrate` 到新真实文件根、核对同一 `source_id` 后 `activate`。运维进程设置目标 S3 凭据与数据根，执行 `local_platform.migration.artifacts … import-snapshot` 绑定旧文件和不可变对象版本，保持入口关闭并用 `verify-snapshot` 读回全部历史版本。身份库如启用单独迁移及授权 | 逐表核对行数与摘要，按 ID 冷读旧 Run、模型和数据集。源端与目标端各抽一条轨迹、一个场景和一段录像，核对字节、散列及实际解码。[完整 CLI 顺序和参数](../guides/local-development.md#在隔离实例演练领域数据切换) |
 | 输入与资格 | 将试点的模型、资产、官方源封存为版本化输入，记录 object key、VersionId、大小、SHA-256 和包内清单。设置 `model_artifact`、`source_artifact`，重新执行目标镜像资格、原生 preflight 和方案冻结 | 新 Pod 在空缓存下只读取得固定输入。旧 READY 与历史结果可追溯。新执行身份需独立取得资格。每个启用组合有镜像、适配器、相机、动作、seed、预算和回收回执 |
 | 大输入与发布 | 初期按 attempt 下载并验散列。热测后有需要再为固定输入发布只读 PVC，并配置跨命名空间的 `generationPublicationReadClaim` 指到同一发布内容。输出先进入 attempt 私有暂存区 | 内容不符拒绝执行。控制面核对 run、attempt、Pod UID、版本、长度和 SHA 后只发布一次。删除缓存或重建 API 后通过确切版本读回。[输入发布与读回](../guides/kubernetes-execution.md#发布数据合成配方和固定输入) |
 

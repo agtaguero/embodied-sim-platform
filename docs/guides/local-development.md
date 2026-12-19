@@ -167,8 +167,13 @@ py=.venv/bin/python
 
 ```bash
 "$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" import-snapshot "$PRIVATE_SNAPSHOT"
+"$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" verify-snapshot "$PRIVATE_SNAPSHOT"
 "$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" collect-garbage
 ```
+
+导入可续跑。首次切换前保持外部入口关闭，执行 `verify-snapshot` 并保存 JSON 回执。它在只读事务里用快照对照历史路径、上传和封存清单，结束事务后按对象键与 VersionId 去重，逐版本读回并核验 SHA-256，不使用本地缓存。缺项、错绑、版本丢失或暂时不可读都不能放行。按新路径读取一次代表性数据集和历史结果，另行核对业务可见性。
+
+日常复核可在同一命令末尾加 `--versions-only`，只查精确版本与长度。将 `source_id`、`snapshot_sha256`、`project_id`、`bindings_sha256` 与首次完整回执核对。首次验收、恢复后或绑定变化时重新完整读回。这里核对的是不可变历史映射，允许当前业务路径因后续编辑、删除或恢复而不同。
 
 控制器自失败完成起保留已校验且执行资源已回收的诊断七天，到期后按清单退役；已签发的读取票据到期并逐版本确认删除后退还配额。运维人员可用 `retire-diagnostic --project <项目> --attempt <编号>`
 只读列出一个已退出 Worker 的诊断文件、版本、字节数和清单摘要。需要保留的文件先按联合备份流程核验。
