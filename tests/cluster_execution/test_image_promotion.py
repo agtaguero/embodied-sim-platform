@@ -476,6 +476,152 @@ def test_suspended_auxiliary_helm_keeps_model_admission_closed(monkeypatch):
         release_site.auxiliary_models({"consumers": [["kubectl"]]}, target, live, live)
 
 
+def prepared_journal(directory, proposal, values):
+    overlay = flow.image_overlay(values)
+    revision = proposal["current"]["revision"]
+    fingerprint = flow.bindings_digest(revision, overlay)
+    journal = {**proposal, "preparedBindingsDigest": fingerprint}
+    inv.write(directory / "pending.json", journal)
+    inv.write(directory / "prepared-image-values.json", overlay)
+    return journal
+
+
+def test_prepare_and_confirm_bind_each_profile_across_retries(tmp_path, monkeypatch):
+    from copy import deepcopy
+
+    cat = {"worker-a": {}, "worker-b": {}}
+    images = {role: "old/" + role + "@" + digest(role.encode()) for role in cat}
+    first = inv.advance(None, {"revision": "r1", "images": images}, "none", cat)
+    current = inv.advance(first, {"revision": "r2", "images": images}, "r1", cat)
+    plan, values = tmp_path / "plan", tmp_path / "values"
+    inv.write(tmp_path / "releases.json", current)
+    inv.write(plan, {"revision": "r3", "images": flow.records(current)})
+    profiles = [{"id": "worker-" + key, "image": flow.pin("formal", role, sha)}
+                for key, (role, sha) in zip(("1", "2"), flow.records(current).items())]
+    before = {"images": {}, "clusterConfiguration": {"profiles": profiles}}
+    after = deepcopy(before)
+    a, b = after["clusterConfiguration"]["profiles"]
+    a["image"], b["image"] = b["image"], a["image"]
+    old_pin = flow.bindings_digest("r3", flow.image_overlay(before))
+    new_pin = flow.bindings_digest("r3", flow.image_overlay(after))
+    assert old_pin != new_pin
+    assert old_pin == flow.bindings_digest("r3", flow.image_overlay(
+        {"images": {}, "clusterConfiguration": {"profiles": profiles[::-1]}}))
+    assert old_pin != flow.bindings_digest("r4", flow.image_overlay(before))
+
+    site = {"stateDirectory": str(tmp_path), "candidate": {"url": "http://localhost:1", "pull": "candidate"},
+            "formal": {"url": "http://localhost:2", "pull": "formal"}}
+    for item in (before, after):
+        assert flow.check_values(site, current, item) == {}
+    copies = []
+    monkeypatch.setattr(flow, "verify_models", lambda *args: {})
+    monkeypatch.setattr(Registry, "copy", lambda self, *args: copies.append(args))
+    live = {"readyPods": {}, "legacyBindings": {}, "imageBindingsDigest": new_pin}
+    monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: live)
+    args = Namespace(command="prepare", revision="r3", expected="r2", plan=plan, values=values)
+    inv.write(values, before)
+    flow.operate(args, cat, site)
+    saved = inv.read(tmp_path / "pending.json")
+    assert saved["preparedBindingsDigest"] == old_pin
+    assert len(copies) == 2
+    inv.write(values, after)
+    with pytest.raises(ValueError, match="Different image bindings"):
+        flow.operate(args, cat, site)
+    assert len(copies) == 2
+    assert inv.read(tmp_path / "pending.json") == saved
+
+    args.command = "confirm"
+    with pytest.raises(ValueError, match="Deployed image bindings"):
+        flow.operate(args, cat, site)
+    prepared = tmp_path / "prepared-image-values.json"
+    inv.write(prepared, flow.image_overlay(after))
+    with pytest.raises(ValueError, match="changed"):
+        flow.operate(args, cat, site)
+    prepared.unlink()
+    with pytest.raises(ValueError, match="Missing prepared"):
+        flow.operate(args, cat, site)
+    assert inv.read(tmp_path / "pending.json") == saved
+    assert inv.read(tmp_path / "releases.json") == current
+    assert not (tmp_path / "last-promoted.json").exists()
+    assert not (tmp_path / "observed-r3.json").exists()
+    args.command = "prepare"
+    inv.write(values, before)
+    flow.operate(args, cat, site)
+    live["imageBindingsDigest"] = old_pin
+    args.command = "confirm"
+    flow.operate(args, cat, site)
+    assert inv.read(tmp_path / "observed-r3.json")["imageBindingsDigest"] == old_pin
+    state = inv.read(tmp_path / "releases.json")
+    assert state["current"]["revision"] == "r3" and state["rollback"] == current["current"]
+    inv.validate(state, cat)
+    with pytest.raises(ValueError, match="previously observed"):
+        flow.operate(args, cat, site, requested_bindings=new_pin)
+    live["imageBindingsDigest"] = new_pin
+    with pytest.raises(ValueError, match="previously observed"):
+        flow.operate(args, cat, site)
+    assert inv.read(tmp_path / "releases.json") == state
+
+
+def test_binding_fingerprint_includes_managed_consumers_but_not_primary_secrets():
+    base = {"images": {}, "clusterConfiguration": {"profiles": []}}
+    worker = {"id": "render", "image": "formal/sim-platform/gpu@" + digest(b"worker")}
+    side = {"images": {}, "clusterConfiguration": {"profiles": [worker]}}
+    external = {"0/lab/Deployment/data/containers/file": worker["image"]}
+    values = {**base, "releaseHelmValues": {"0/lab/batch": side}, "releaseWorkloadImages": external}
+    expected = flow.bindings_digest("r3", flow.image_overlay(values))
+    assert expected == flow.bindings_digest("r3", flow.image_overlay({**values, "secrets": {"auth": "rotated"}}))
+    for field in ("releaseHelmValues", "releaseWorkloadImages"):
+        assert expected != flow.bindings_digest("r3", flow.image_overlay({**values, field: {}}))
+    worker["id"] = "other"
+    assert expected != flow.bindings_digest("r3", flow.image_overlay(values))
+
+
+def test_confirm_checks_real_readback_even_if_helm_and_configmap_agree(tmp_path, monkeypatch):
+    from copy import deepcopy
+    from scripts.dev import release_site
+
+    roles = ("web", "control", "sim", "policy")
+    catalog = {role: {} for role in roles}
+    images = {r: "old/" + r + "@" + digest(r.encode()) for r in roles}
+    current = inv.advance(None, {"revision": "r1", "images": images}, "none", catalog)
+    target = inv.advance(current, {"revision": "r2", "images": images}, "r1", catalog)
+    expected = flow.records(target)
+    pins = {key: flow.pin("formal", key, sha) for key, sha in expected.items()}
+    site = {"stateDirectory": str(tmp_path), "candidate": {"url": "http://localhost:1", "pull": "candidate"},
+            "formal": {"url": "http://localhost:2", "pull": "formal"}, "helm": ["helm"],
+            "kubectl": ["kubectl"], "namespace": "test", "release": "pilot"}
+    profile = {"id": "pair", "image": pins["sim"], "topology": {"policy_image": pins["policy"]}}
+    values = {"images": {k: pins[k] for k in ("control", "web")}, "clusterConfigMap": "cluster",
+              "clusterConfiguration": {"profiles": [profile]}}
+    inv.write(tmp_path / "releases.json", current)
+    journal = prepared_journal(tmp_path, target, values)
+    live = deepcopy(values)
+    live_pair = live["clusterConfiguration"]["profiles"][0]
+    live_pair.update(image=pins["policy"], topology={"policy_image": pins["sim"]})
+
+    def response(command):
+        if "status" in command:
+            return {"version": 2, "info": {"status": "deployed"}}
+        if "configmap" in command:
+            return {"metadata": {"uid": "uid"}, "data": {"cluster.json": json.dumps(live["clusterConfiguration"])}}
+        assert "values" in command
+        return {**live, **flow.image_overlay(live)}
+
+    monkeypatch.setattr(release_site, "command_json", response)
+    monkeypatch.setattr(release_site, "verify_models", lambda *_: {"protectedModels": []})
+    monkeypatch.setattr(release_site, "deployed_workload", lambda *args: ["pod"])
+    monkeypatch.setattr(Registry, "manifest", lambda _, repo, tag: (expected[repo.split("/")[1]], None, b"{}"))
+    monkeypatch.setattr(Registry, "closure", lambda _, repo, sha: [sha])
+    args = Namespace(command="confirm", revision="r2")
+    with pytest.raises(ValueError, match="Deployed image bindings"):
+        flow.operate(args, catalog, site)
+    assert inv.read(tmp_path / "pending.json") == journal
+    assert inv.read(tmp_path / "releases.json") == current
+    live = values
+    flow.operate(args, catalog, site)
+    assert inv.read(tmp_path / "releases.json") == target
+
+
 def test_failed_online_confirmation_keeps_both_slots_and_pending_journal(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
@@ -487,7 +633,8 @@ def test_failed_online_confirmation_keeps_both_slots_and_pending_journal(tmp_pat
     site = {"stateDirectory": str(tmp_path), "candidate": {"url": "http://localhost:1", "pull": "candidate"},
             "formal": {"url": "http://localhost:2", "pull": "formal"}}
     inv.write(tmp_path / "releases.json", second)
-    inv.write(tmp_path / "pending.json", proposed)
+    values = {"images": {"web": flow.pin("formal", "web", sha)}, "clusterConfiguration": {"profiles": []}}
+    journal = prepared_journal(tmp_path, proposed, values)
     def unavailable(*args, **kwargs):
         raise ValueError("Pods not ready")
     monkeypatch.setattr(flow, "live_readback", unavailable)
@@ -495,8 +642,9 @@ def test_failed_online_confirmation_keeps_both_slots_and_pending_journal(tmp_pat
     with pytest.raises(ValueError, match="not ready"):
         flow.operate(args, cat, site)
     assert inv.read(tmp_path / "releases.json") == second
-    assert inv.read(tmp_path / "pending.json") == proposed
-    monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: {"readyPods": {"web": ["uid"]}, "legacyBindings": {}})
+    assert inv.read(tmp_path / "pending.json") == journal
+    monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: {"readyPods": {"web": ["uid"]},
+        "legacyBindings": {}, "imageBindingsDigest": journal["preparedBindingsDigest"]})
     flow.operate(args, cat, site)
     assert inv.read(tmp_path / "releases.json") == proposed
     assert not (tmp_path / "pending.json").exists()
@@ -669,7 +817,8 @@ def test_future_candidates_survive_post_promotion_sweep_until_used_or_abandoned(
     catalog, shas = {}, {}
     live = []
     monkeypatch.setattr(flow, "collect", lambda *args: live)
-    monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: {"legacyBindings": {}})
+    monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: {
+        "legacyBindings": {}, "imageBindingsDigest": journal["preparedBindingsDigest"]})
     host_holds = []
     def sync(*args, candidate_holds, **kwargs):
         host_holds.append(candidate_holds)
@@ -712,7 +861,9 @@ def test_future_candidates_survive_post_promotion_sweep_until_used_or_abandoned(
     r42 = inv.advance(None, {"revision": "r42", "images": control}, "none", catalog)
     r43 = inv.advance(r42, {"revision": "r43", "images": control}, "r42", catalog)
     inv.write(state / "releases.json", r42)
-    inv.write(state / "pending.json", r43)
+    selected = {"images": {"control": flow.pin("formal", "control", shas["control"])},
+                "clusterConfiguration": {"profiles": []}}
+    journal = prepared_journal(state, r43, selected)
     for role, rev in (("worker", "r44"), ("superseded", "r44"), ("web", "r45"), ("cancelled", "r45")):
         plan = tmp_path / "future-plan"
         inv.write(plan, {"revision": rev, "images": {role: shas[role]}})
@@ -728,7 +879,7 @@ def test_future_candidates_survive_post_promotion_sweep_until_used_or_abandoned(
     run("confirm", revision="r43")
     plan, values = tmp_path / "accepted-plan", tmp_path / "values"
     inv.write(plan, {"revision": "r43", "images": {"control": shas["control"]}})
-    inv.write(values, {})
+    inv.write(values, selected)
     run("promote", plan=plan, values=values, expected="r42", completed_build=[tmp_path / "worker"])
     assert_present("unplanned", False)
     assert_present("control", False)
@@ -744,7 +895,9 @@ def test_future_candidates_survive_post_promotion_sweep_until_used_or_abandoned(
 
     formal.copy("sim-platform-build/worker", shas["worker"], "sim-platform/worker", "r44", origin=candidate)
     accepted = control | {"worker": "sim-platform-build/worker@" + shas["worker"]}
-    inv.write(state / "pending.json", inv.advance(r43, {"revision": "r44", "images": accepted}, "r43", catalog))
+    selected["clusterConfiguration"]["profiles"].append(
+        {"id": "worker", "image": flow.pin("formal", "worker", shas["worker"])})
+    journal = prepared_journal(state, inv.advance(r43, {"revision": "r44", "images": accepted}, "r43", catalog), selected)
     run("confirm", revision="r44")
     run("sweep")
     assert_present("worker", False)
@@ -816,13 +969,18 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
     inv.write(tmp_path / "pending.json", pending)
     inv.write(tmp_path / "bindings-r1.json", {})
     current_rev = [4]
-    saved = {"1": {"web": "first"}, "2": {"web": "second"}, "4": {"web": "unexpected"}}
+    saved = {k: {"images": {"web": v}, "clusterConfiguration": {"profiles": []}}
+             for k, v in (("1", "first"), ("2", "second"), ("4", "unexpected"))}
     def helm(command):
         if "status" in command:
             return {"version": current_rev[0], "info": {"status": "deployed"}}
         return saved[command[command.index("--revision") + 1]]
     monkeypatch.setattr(flow, "command_json", helm)
-    monkeypatch.setattr(flow, "live_readback", lambda *a, **k: {"legacyBindings": {}})
+    def readback(site, state, *args):
+        revision = state["current"]["revision"]
+        config = saved["1"] if revision == "r5" else saved["2"]
+        return {"legacyBindings": {}, "imageBindingsDigest": flow.bindings_digest(revision, flow.image_overlay(config))}
+    monkeypatch.setattr(flow, "live_readback", readback)
     withdraw = SimpleNamespace(command="withdraw", revision="r3")
     with pytest.raises(ValueError, match="last accepted Helm values"):
         flow.operate(withdraw, cat, site)
@@ -842,12 +1000,22 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
     with pytest.raises(KeyboardInterrupt):
         flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
     assert inv.read(tmp_path / "pending.json")["rollbackTarget"] == "r1"
+    saved["1"]["images"]["web"] = "changed"
+    with pytest.raises(ValueError, match="Rollback image bindings"):
+        flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
+    saved["1"]["images"]["web"] = "first"
     flow.operate(SimpleNamespace(command="withdraw", revision="r5"), cat, site)
     assert inv.read(tmp_path / "releases.json") == recovered and not (tmp_path / "pending.json").exists()
     def rollback(command, check):
         assert "rollback" in command and command[command.index("rollback") + 2] == "1"
         current_rev[0] = 5
     monkeypatch.setattr(subprocess, "run", rollback)
+    monkeypatch.setattr(flow, "live_readback", lambda *a: {"imageBindingsDigest": "changed"})
+    with pytest.raises(ValueError, match="Rollback did not restore"):
+        flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
+    assert inv.read(tmp_path / "releases.json") == recovered
+    assert inv.read(tmp_path / "pending.json")["rollbackTarget"] == "r1"
+    monkeypatch.setattr(flow, "live_readback", readback)
     flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
     assert inv.read(tmp_path / "releases.json") == {"current": {**one["current"], "revision": "r5"}, "rollback": recovered["current"]}
 

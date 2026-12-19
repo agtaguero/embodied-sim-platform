@@ -20,6 +20,7 @@ if __package__:
     from .release_gc import compact
     from .release_host import sync_host
     from .release_registry import DIGEST, Registry, split_ref
+    from .release_site import bindings_digest, image_overlay
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
@@ -33,6 +34,7 @@ else:
     from release_gc import compact
     from release_host import sync_host
     from release_registry import DIGEST, Registry, split_ref
+    from release_site import bindings_digest, image_overlay
     from release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 
@@ -465,12 +467,26 @@ def run(args, catalog):
         elif records(inventory.read(state_path)) != plan["images"]:
             raise ValueError("Confirmed revision differs from the supplied plan")
         args.command, args.revision = "confirm", rev
-        operate(args, catalog, site)
+        operate(args, catalog, site, requested_bindings=bindings_digest(rev, image_overlay(values)))
         args.command = "sweep"
         operate(args, catalog, site)
 
 
-def operate(args, catalog, site):
+def _observed_bindings(directory, revision):
+    saved = directory / ("observed-" + revision + ".json")
+    return inventory.read(saved).get("imageBindingsDigest") if saved.is_file() else None
+
+
+def _prepared_overlay(path, revision, expected):
+    if not expected or not path.is_file():
+        raise ValueError("Missing prepared image bindings. Repeat prepare with the same values before confirmation")
+    overlay = inventory.read(path)
+    if bindings_digest(revision, overlay) != expected:
+        raise ValueError("The prepared image bindings have changed. Repeat prepare with the original values")
+    return overlay
+
+
+def operate(args, catalog, site, *, requested_bindings=None):
     if (site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
             or site["formal"]["pull"] == site["candidate"]["pull"]):
         raise ValueError("Candidates and formal releases require separate registries")
@@ -484,6 +500,9 @@ def operate(args, catalog, site):
         pending = inventory.read(pending_file) if pending_file.exists() else None
         qualification_only = pending is not None and pending.pop("qualificationOnly", False)
         rollback_target = pending.pop("rollbackTarget", None) if pending else None
+        prepared_digest = pending.pop("preparedBindingsDigest", None) if pending else None
+        rollback_digest = pending.pop("rollbackBindingsDigest", None) if pending else None
+        prepared_path = directory / "prepared-image-values.json"
         if args.command == "enroll":
             if state or pending:
                 raise ValueError("Enrollment requires a new release ledger")
@@ -520,12 +539,18 @@ def operate(args, catalog, site):
                    else "r" + str(int(args.expected[1:]) + 1))
             restored = {"current": {**target, "revision": rev}, "rollback": state["current"]}
             inventory.validate(restored, catalog)
-            if pending and (qualification_only or pending != restored or rollback_target not in (None, target["revision"])):
+            if pending and (qualification_only or prepared_digest or pending != restored
+                            or rollback_target not in (None, target["revision"])):
                 raise ValueError("Another release is pending")
             target_values = command_json([*helm, "get", "values", site["release"], "--revision", target["revision"][1:],
                                           "--all", "-o", "json"])
             allowed = inventory.read(directory / ("bindings-" + target["revision"] + ".json"))
             check_values(site_for_revision(site, target_values), restored, target_values, allowed)
+            target_overlay = image_overlay(target_values)
+            expected_digest = bindings_digest(target["revision"], target_overlay)
+            previous_digest = _observed_bindings(directory, target["revision"])
+            if any(d and d != expected_digest for d in (previous_digest, rollback_digest)):
+                raise ValueError("Rollback image bindings differ from the verified target")
             verify_models(site, target_values)
             for repo, tags in inventory.desired(restored).items():
                 for tag, (_, digest) in tags.items():
@@ -556,7 +581,8 @@ def operate(args, catalog, site):
             desired_helm = {key: row["values"] for key, row in previous_helm.items()}
             if desired_helm:
                 check_auxiliary_models(site, desired_helm)
-            inventory.write(pending_file, dict(restored, rollbackTarget=target["revision"]))
+            inventory.write(pending_file, dict(restored, rollbackTarget=target["revision"],
+                                               rollbackBindingsDigest=expected_digest))
             if actual != rev:
                 def deploy_auxiliaries():
                     release_workloads.restore(site, directory, target["revision"], external, desired_external)
@@ -570,6 +596,8 @@ def operate(args, catalog, site):
                 release_workloads.restore(site, directory, target["revision"], external, desired_external)
                 release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
             observed = live_readback(site, restored, formal, allowed)
+            if observed.get("imageBindingsDigest") != bindings_digest(rev, target_overlay):
+                raise ValueError("Rollback did not restore the selected image bindings")
             inventory.write(directory / ("observed-" + rev + ".json"), observed)
             inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
             if desired_external:
@@ -592,6 +620,20 @@ def operate(args, catalog, site):
             check_values(site, proposed_state, values, legacy)
             external = release_workloads.selected(site, proposed_state, values)
             auxiliaries = release_helm.selected(site, values)
+            overlay = image_overlay(values)
+            revision = proposed_state["current"]["revision"]
+            fingerprint = bindings_digest(revision, overlay)
+            if pending and not qualification_only:
+                if args.command == "reserve":
+                    raise ValueError("The pending release is already prepared")
+                # Older journals lack a digest. Only a matching saved overlay
+                # can be sealed by a new prepare, never by confirm itself.
+                if not prepared_digest:
+                    if not prepared_path.is_file():
+                        raise ValueError("Withdraw the pending release without a prepared overlay first")
+                    prepared_digest = bindings_digest(revision, inventory.read(prepared_path))
+                if fingerprint != prepared_digest:
+                    raise ValueError("Different image bindings for the same pending release")
             if args.command == "prepare":
                 verify_models(site, values)
                 check_auxiliary_models(site, auxiliaries)
@@ -601,9 +643,11 @@ def operate(args, catalog, site):
                     release_workloads.snapshot(site, directory, args.expected,
                                                previous.get("releaseWorkloadImages", {}), external)
                     release_helm.snapshot(site, directory, args.expected, previous.get("releaseHelmValues", {}), auxiliaries)
-            if not pending:
-                journal = dict(proposed_state, qualificationOnly=True) if args.command == "reserve" else proposed_state
-                inventory.write(pending_file, journal)
+                # Freeze the same overlay before copying tags or updating any consumer.
+                inventory.write(prepared_path, overlay)
+                inventory.write(pending_file, dict(proposed_state, preparedBindingsDigest=fingerprint))
+            elif not pending:
+                inventory.write(pending_file, dict(proposed_state, qualificationOnly=True))
             accepted = accepted_builds(state)
             for key, row in proposed_state["current"]["images"].items():
                 role = key.partition("/")[0]
@@ -615,22 +659,14 @@ def operate(args, catalog, site):
                     if source != "sim-platform-build/" + key:
                         raise ValueError(f"Existing accepted image is missing from formal storage: {key}")
                     formal.copy(source, digest, repo, row["tag"], origin=candidate)
-            if args.command == "reserve":
-                return
-            # External deployment tools can pass this private values overlay to Helm.
-            overlay = {"releaseImageBindings": values["releaseImageBindings"]}
-            if external:
-                overlay["releaseWorkloadImages"] = external
-            if auxiliaries:
-                overlay["releaseHelmValues"] = auxiliaries
-            inventory.write(directory / "prepared-image-values.json", overlay)
-            if qualification_only:
-                inventory.write(pending_file, proposed_state)
             return
         if args.command in {"confirm", "withdraw"}:
             if not pending or pending["current"]["revision"] != args.revision:
                 if args.command == "confirm" and state and state["current"]["revision"] == args.revision:
-                    live_readback(site, state, formal, legacy)
+                    live = live_readback(site, state, formal, legacy)
+                    prior = _observed_bindings(directory, args.revision)
+                    if any(d and d != live.get("imageBindingsDigest") for d in (requested_bindings, prior)):
+                        raise ValueError("Confirmed release differs from the requested or previously observed bindings")
                     return
                 raise ValueError("Pending release differs from the requested revision")
             if args.command == "confirm":
@@ -638,9 +674,11 @@ def operate(args, catalog, site):
                     raise ValueError("Prepare the qualified model bindings before confirming this release")
                 if rollback_target:
                     raise ValueError("Resume the pending rollback to confirm its original enrollment")
+                overlay = _prepared_overlay(prepared_path, args.revision, prepared_digest)
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True)
-                prepared_path = directory / "prepared-image-values.json"
-                overlay = inventory.read(prepared_path) if prepared_path.exists() else {}
+                if (observed.get("imageBindingsDigest") != prepared_digest
+                        or requested_bindings and requested_bindings != prepared_digest):
+                    raise ValueError("Deployed image bindings differ from the prepared release")
                 external = overlay.get("releaseWorkloadImages", {})
                 if external:
                     release_workloads.confirmed(site, directory, args.revision, external)
@@ -672,8 +710,7 @@ def operate(args, catalog, site):
                     values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
                     if actual["version"] <= int(accepted[1:]) or command_json([*values, rev[1:]]) != command_json([*values, accepted[1:]]):
                         raise ValueError("The live release does not match the last accepted Helm values")
-                prepared_path = directory / "prepared-image-values.json"
-                if rollback_target or not qualification_only and prepared_path.exists():
+                if rollback_target or not qualification_only and (prepared_path.exists() or prepared_digest):
                     attempted_helm = None
                     if rollback_target:
                         if not state["rollback"] or rollback_target != state["rollback"]["revision"]:
@@ -686,7 +723,8 @@ def operate(args, catalog, site):
                         attempted_helm = release_helm.enrolled(directory, rollback_target, helm_keys)
                         auxiliaries = {key: row["values"] for key, row in attempted_helm.items()}
                     else:
-                        overlay = inventory.read(prepared_path)
+                        overlay = (_prepared_overlay(prepared_path, args.revision, prepared_digest) if prepared_digest
+                                   else inventory.read(prepared_path))
                         external = overlay.get("releaseWorkloadImages", {})
                         auxiliaries = overlay.get("releaseHelmValues", {})
                     before = release_workloads.previous(directory, accepted, external)
@@ -708,6 +746,9 @@ def operate(args, catalog, site):
                         inventory.write(following, inventory.read(saved))
                 previous["current"]["revision"] = rev
                 observed = live_readback(site, previous, formal, legacy)
+                expected_digest = _observed_bindings(directory, accepted)
+                if expected_digest and rev == accepted and observed.get("imageBindingsDigest") != expected_digest:
+                    raise ValueError("Withdrawal did not restore the last confirmed image bindings")
                 if rev != accepted:
                     inventory.validate(previous, catalog)
                     inventory.write(directory / ("observed-" + rev + ".json"), observed)

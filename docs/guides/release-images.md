@@ -105,6 +105,8 @@ python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 
 每份成功回执包含 `profile_id`、`attempt_id` 和 `qualification_sha256`。用稳定的模型 ID 作键，将回执写入本次 Helm 值中的 `clusterConfiguration.release_model_qualifications`。模型列表、业务路由、工作负载回调和产物读取会核对该尝试及其对象版本。模型首次登记及原资格保留在数据库。回退时上一套 Helm 值同时选回其镜像、执行配置和已封存的模型资格。
 
+执行 `prepare` 时，发布器将修订号、主发布的逐项镜像绑定、独立容器镜像和附属 Helm 配置的摘要写入待发布记录。重复准备与线上读回都必须匹配。即使摘要集合相同，两个执行配置对调镜像也会阻止确认。检查失败时保留待发布记录、现役和回退版本。修复部署或按原输入再次准备后重试。旧待发布记录如仍有完整的准备文件，可按原输入重新执行 `prepare` 补录摘要。缺少原件时，先恢复至已验收版本再执行 `withdraw`。
+
 分步部署可用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。若 Helm 已原子回退并产生新修订号，发布器逐项比较原修订和新修订的 Helm 值，验证运行副本后同步修订号，并保留原回退组合。主动执行 `rollback` 成功后，切换前的现役组合进入唯一回退槽。
 
 [发布器配置模板](../../config/kubernetes/images/workstation/publisher.json)记录正式端点、候选端点、凭据文件路径和消费者集群。本站运行时读取 data2 的 `site/conf/image-release.json`。已迁移的站点和新部署可省略 `previousDockerAuthority`。现有站点清理旧标签时，保留这个字段到宿主引用复核结束。集群节点使用读账号。宿主标签可用 `host` 核对。每日 04:15 起，[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定发布程序 `RELEASE_TOOL`、站点配置 `RELEASE_SITE`、Distribution 程序 `REGISTRY_BINARY` 和配置目录 `REGISTRY_CONFIG_DIR` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。

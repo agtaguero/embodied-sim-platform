@@ -1,5 +1,6 @@
 """Compare release pins with Helm values, running workloads and registered model identities."""
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -62,6 +63,22 @@ def image_bindings(values):
     if pins(config) - set(result.values()):
         raise ValueError("Unregistered image field in the cluster configuration")
     return result
+
+def image_overlay(values):
+    """Keep the private Helm overlay small and bind all managed image consumers."""
+    result = {"releaseImageBindings": image_bindings(values)}
+    for key in ("releaseWorkloadImages", "releaseHelmValues"):
+        if key in values and not isinstance(values[key], dict):
+            raise ValueError("Expected image bindings by target: " + key)
+        if values.get(key):
+            result[key] = values[key]
+    return result
+
+
+def bindings_digest(revision, overlay):
+    body = json.dumps([revision, overlay], sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return "sha256:" + hashlib.sha256(body.encode()).hexdigest()
+
 
 def site_for_revision(site, values):
     """Match an installed Helm revision to the consumers enrolled in its recorded values."""
@@ -290,6 +307,7 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
     auxiliary_observed = auxiliary_readback(site, registry, auxiliary)
     revision = state["current"]["revision"]
     result = {"protectedModels": models["protectedModels"], "revision": revision,
+              "imageBindingsDigest": bindings_digest(revision, image_overlay(values)),
               "readyPods": observed, "configMapUID": cm["metadata"]["uid"],
               "legacyBindings": remaining, "auxiliaryHelm": auxiliary_observed}
     if site.get("bootstrapPrimary") is True:
