@@ -8,7 +8,7 @@ WORKDIR /src/apps/web
 RUN node -e 'if(!/^.+@sha256:[0-9a-f]{64}$/.test(process.env.NODE_IMAGE))process.exit(1)'
 COPY apps/web/package.json apps/web/package-lock.json ./
 COPY config/kubernetes/images/install_web_packages.cjs /opt/build-tools/install_web_packages.cjs
-RUN --mount=type=bind,source=config/kubernetes/images,target=/opt/image-materials,ro \
+RUN --mount=type=bind,source=config/kubernetes/images/locked-npm,target=/opt/image-materials/locked-npm,ro \
     --mount=type=cache,id=sim-platform-npm,target=/root/.npm,sharing=locked \
     node /opt/build-tools/install_web_packages.cjs /root/.npm /opt/image-materials/locked-npm
 COPY apps/web ./

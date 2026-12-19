@@ -133,15 +133,15 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
 
 def test_compare_effective_requirement_groups_instead_of_installing_them(repo):
     local = updates.LOCKS + "local.lock.txt"
-    for name, extra in [("pytest", set()), ("mujoco", {"worker-resource"}),
+    for name, extra in [("pytest", set()), ("ruff", set()), ("mujoco", {"worker-resource"}),
                         ("h5py", {"worker-resource", "worker-data", "control", "worker-lerobot-export"})]:
         text = (repo / local).read_text()
         assert text.count("\n" + name + "==") == 1
         commit(repo, **{local: text.replace("\n" + name + "==", "\n" + name + "==0.")})
         result = updates.plan(repo, "HEAD", base="HEAD^")
-        # The native layer still installs the full local.lock.txt.
-        assert {k for k in scope(result) if k in updates.STANDARD} == extra
-        assert "bench-maniskill" in scope(result) and "policy-openpi" in scope(result, "hold")
+        native = {role for role, row in inventory.read(repo / updates.CATALOG).items() if "materials" in row}
+        assert scope(result) == (extra | native if name in {"mujoco", "h5py"} else set())
+        assert "policy-openpi" in scope(result, "hold")
     export = updates.LOCKS + "lerobot-export.lock.txt"
     content = (repo / export).read_text()
     commit(repo, **{export: content.replace("==", "==0.", 1)})

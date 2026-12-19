@@ -80,7 +80,7 @@ def system_packages():
 
 def runtimes():
     base = Path("/opt/native-build")
-    spec = json.loads((base / "inventory.json").read_text())
+    spec = json.loads((base / "dependencies.json").read_text())
     for runtime in spec["runtimes"]:
         executable = runtime["python"]
         version = subprocess.check_output(

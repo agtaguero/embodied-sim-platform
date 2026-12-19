@@ -11,8 +11,9 @@ import time
 from urllib.parse import urlsplit
 
 if __package__:
-    from .build_capability_image import (local_git_env, locked_wheel_requirements, native_source_record,
-                                                       vendor_inventory)
+    from .build_capability_image import (
+        group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
+    )
     from . import release_inventory as inventory
     from . import release_helm, release_workloads
     from .collect_image_references import collect
@@ -22,8 +23,9 @@ if __package__:
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
-    from build_capability_image import (local_git_env, locked_wheel_requirements, native_source_record,
-                                                       vendor_inventory)
+    from build_capability_image import (
+        group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
+    )
     import release_inventory as inventory
     import release_workloads
     import release_helm
@@ -55,13 +57,14 @@ def check_native_inputs(receipt, recipe):
     if receipt.get("native_recipe") != {"path": path, "sha256": hashlib.sha256(raw).hexdigest()}:
         raise ValueError("Native recipe differs from the build commit")
     spec = json.loads(raw)
-    bases = {"NATIVE_IMAGE": spec["base_image"]}
+    bases = {"PYTHON_IMAGE": spec["base_image"]}
     if "runtime_python_image" in spec:
         bases["NATIVE_PYTHON_IMAGE"] = spec["runtime_python_image"]
-    platform = committed_file(commit, "config/requirements/local.lock.txt")
+    platform = platform_groups(lambda name: committed_file(commit, "config/requirements/" + name), "native")
+    digests = {key: hashlib.sha256(group_lock(lines)).hexdigest() for key, lines in platform.items()}
     native = receipt.get("native", {})
     if (receipt.get("base_images") != bases
-            or receipt.get("platform_lock_sha256") != {"runtime": hashlib.sha256(platform).hexdigest()}
+            or receipt.get("platform_lock_sha256") != digests
             or native.get("system_sha256") != spec.get("system_packages", {}).get("lock_sha256")
             or [(r["name"], r["lock_sha256"]) for r in native.get("runtimes", [])]
             != [(r["name"], r["lock_sha256"]) for r in spec["runtimes"]]):

@@ -343,7 +343,7 @@ def test_libero_demo_image_locks_source_builds_cpu_torch_and_the_native_reader()
     ("cpu-resource", {"runtime", "resource"}),
     ("cpu-data", {"runtime"}),
     ("cpu-export", {"runtime", "export"}),
-    ("native", {"runtime"}),
+    ("native", {"runtime", "resource"}),
 ])
 def test_standard_role_stages_only_applicable_locked_wheels(tmp_path, role, groups):
     wheelhouse = tmp_path / "wheels"
@@ -373,15 +373,11 @@ def test_standard_role_stages_only_applicable_locked_wheels(tmp_path, role, grou
     material = tmp_path / "platform-materials"
     assert (material / "runtime" / retained.name).read_bytes() == retained.read_bytes()
     expected = {material / "runtime" / retained.name}
-    if role == "native":
-        expected.add(material / "runtime" / simulation.name)
-        assert not list(material.glob("*.lock.txt"))
-    else:
-        assert build["locked_wheel_requirements"]((material / "runtime.lock.txt").read_bytes()) == [
-            "common==1.0 --hash=sha256:" + checksum
-        ]
-        assert {path.name for path in material.glob("*.lock.txt")} == {group + ".lock.txt" for group in groups}
-    if role == "cpu-resource":
+    assert build["locked_wheel_requirements"]((material / "runtime.lock.txt").read_bytes()) == [
+        "common==1.0 --hash=sha256:" + checksum
+    ]
+    assert {path.name for path in material.glob("*.lock.txt")} == {group + ".lock.txt" for group in groups}
+    if role in {"cpu-resource", "native"}:
         assert result["resource"] == {simulation.name: checksum}
         expected.add(material / "resource" / simulation.name)
     if role == "cpu-export":
@@ -400,10 +396,9 @@ def test_standard_roles_share_runtime_locks_and_isolate_simulation_and_developme
         return {line.split("==")[0] for line in lines}
 
     runtime = groups["cpu-data"]["runtime"]
-    for role, layers in groups.items():
-        if role != "native":
-            assert layers["runtime"] == runtime
-            assert {"pytest", "grpcio-tools", "ruff"}.isdisjoint(names([line for part in layers.values() for line in part]))
+    for layers in groups.values():
+        assert layers["runtime"] == runtime
+        assert {"pytest", "grpcio-tools", "ruff"}.isdisjoint(names([line for part in layers.values() for line in part]))
     simulation = {"mujoco", "gymnasium", "glfw", "pyopengl", "pygame"}
     for role in ("control", "cpu-data", "cpu-export"):
         assert simulation.isdisjoint(names([line for part in groups[role].values() for line in part]))
@@ -412,7 +407,7 @@ def test_standard_roles_share_runtime_locks_and_isolate_simulation_and_developme
     assert {"psycopg", "boto3"} <= names(groups["control"]["control"])
     assert names(groups["control"]["control"]).isdisjoint(names(runtime))
     assert "lerobot" in names(groups["cpu-export"]["export"])
-    assert groups["native"]["runtime"] == build["locked_wheel_requirements"]((locks / "local.lock.txt").read_bytes())
+    assert groups["native"] == groups["cpu-resource"]
 
 
 @pytest.mark.parametrize("change", ["missing", "duplicate", "collision", "new", "bad-hash", "conflict"])

@@ -352,9 +352,7 @@ def platform_groups(read, capability):
         return result
 
     local = load("local.lock.txt")
-    if capability == "native":
-        return {"runtime": local}
-    if capability not in {"control", "cpu-resource", "cpu-data", "cpu-export"}:
+    if capability not in {"control", "cpu-resource", "cpu-data", "cpu-export", "native"}:
         raise ValueError("Unknown Python platform capability")
     packages = keyed(local)
     roles = json.loads(read("platform-roles.json"))
@@ -373,12 +371,16 @@ def platform_groups(read, capability):
                 raise ValueError("Conflicting control requirement: " + name)
             del extra[name]
         groups["control"] = [extra[name] for name in sorted(extra)]
-    elif capability == "cpu-resource":
+    elif capability in {"cpu-resource", "native"}:
         groups["resource"] = [packages[name] for name in sorted(roles["resource"])]
     elif capability == "cpu-export":
         # The reader has its own interpreter and may pin different versions.
         groups["export"] = load("lerobot-export.lock.txt")
     return groups
+
+
+def group_lock(lines):
+    return ("\n".join(lines) + "\n").encode()
 
 
 def platform_wheels(context, capability, wheelhouse, *, offline=False):
@@ -390,8 +392,7 @@ def platform_wheels(context, capability, wheelhouse, *, offline=False):
     for group, lines in groups.items():
         directory = context / "platform-materials" / group
         directory.mkdir(parents=True)
-        if capability != "native":
-            (directory.parent / (group + ".lock.txt")).write_text("\n".join(lines) + "\n")
+        (directory.parent / (group + ".lock.txt")).write_bytes(group_lock(lines))
         version = "3.11" if group == "export" else "3.10"
         staged[group] = {} if wheelhouse is None else stage_wheels(
             wheelhouse, lines, directory, require_all=offline, linux_python=version if offline else None
@@ -685,6 +686,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     materials = context / "native-materials"
     materials.mkdir()
     inventory = {"runtimes": [], "sources": [], "catalog_bindings": {}}
+    environments = []
     (materials / "wheels").mkdir()
     if "runtime_python_image" in spec:
         inventory["runtime_python_image"] = pinned(spec["runtime_python_image"])
@@ -743,6 +745,8 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             stream.write(content)
         runtime_keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
         entry = {key: runtime[key] for key in runtime_keys if key in runtime}
+        # Source revisions and staged package filenames must not invalidate the installed runtime layer.
+        environments.append(entry.copy())
         entry["staged_wheels"] = staged
         if vendor:
             entry["vendor_wheels"] = vendor
@@ -795,6 +799,8 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
                     or origin.query or origin.fragment):
                 raise ValueError("An editable package requires a registered credential-free HTTPS origin")
             git(materials / "sources" / package["directory"], "config", "remote.origin.url", source["repository"])
+    dependencies = {"runtimes": environments, "catalog_bindings": inventory["catalog_bindings"]}
+    (materials / "dependencies.json").write_text(json.dumps(dependencies, sort_keys=True) + "\n")
     (materials / "inventory.json").write_text(json.dumps(inventory, sort_keys=True) + "\n")
     return pinned(spec["base_image"]), inventory
 
@@ -943,7 +949,7 @@ def main():
             staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline)
             build_sources["DEBIAN_MIRROR"] = args.debian_mirror
             release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache, offline=args.offline)
-            arguments = {"NATIVE_IMAGE": base}
+            arguments = {"PYTHON_IMAGE": base}
             if "runtime_python_image" in materials:
                 arguments["NATIVE_PYTHON_IMAGE"] = materials["runtime_python_image"]
             target = ["--target", native_target]
@@ -977,15 +983,10 @@ def main():
             role = release_role(args, materials)
         if staged_wheels is not None:
             inputs["local_wheels"] = staged_wheels
-            if args.capability != "native":
-                inputs["platform_lock_sha256"] = {
-                    group: sha256((context / "platform-materials" / (group + ".lock.txt")).read_bytes()).hexdigest()
-                    for group in staged_wheels
-                }
-            else:
-                inputs["platform_lock_sha256"] = {
-                    "runtime": sha256((context / "config/requirements/local.lock.txt").read_bytes()).hexdigest()
-                }
+            inputs["platform_lock_sha256"] = {
+                group: sha256((context / "platform-materials" / (group + ".lock.txt")).read_bytes()).hexdigest()
+                for group in staged_wheels
+            }
         if args.offline:
             if "ARG SIM_BUILD_OFFLINE=0" not in definition.read_text().splitlines():
                 parser.error("Selected commit predates offline dependency handling")

@@ -155,8 +155,11 @@ def test_groot_promotion_rechecks_vendor_names_and_frozen_bytes(monkeypatch):
     receipt = {
         "role": "policy-groot", "source_commit": "a" * 40,
         "native_recipe": {"path": RECIPE.as_posix(), "sha256": sha256(src).hexdigest()},
-        "base_images": {"NATIVE_IMAGE": spec["base_image"], "NATIVE_PYTHON_IMAGE": spec["runtime_python_image"]},
-        "platform_lock_sha256": {"runtime": sha256((build.ROOT / "config/requirements/local.lock.txt").read_bytes()).hexdigest()},
+        "base_images": {"PYTHON_IMAGE": spec["base_image"], "NATIVE_PYTHON_IMAGE": spec["runtime_python_image"]},
+        "platform_lock_sha256": {
+            group: sha256(build.group_lock(lines)).hexdigest()
+            for group, lines in build.platform_requirements(build.ROOT / "config/requirements", "native").items()
+        },
         "native": {"sources": [source], "system_sha256": spec["system_packages"]["lock_sha256"], "runtimes": [{
             "name": runtime["name"], "lock_sha256": runtime["lock_sha256"], "vendor_wheels": pins,
             "staged_wheels": {x["install_as"]: x["sha256"] for x in pins.values()},

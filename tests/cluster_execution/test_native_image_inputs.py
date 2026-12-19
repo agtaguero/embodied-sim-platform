@@ -45,6 +45,7 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
     protocol.write_text(json.dumps({"sources": [{"id": recipe["family"], "revision": revision,
                                                "repository": "https://example.invalid/fixture", "files": files}]}))
     for name in [SPEC, CATALOG, NATIVE, Path("config/requirements/local.lock.txt"),
+                 Path("config/requirements/platform-roles.json"),
                  SPEC.parent / descriptor["runtimes"][0]["lock"], SPEC.parent / descriptor["system_packages"]["lock"]]:
         (root / name.parent).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(build.ROOT / name, root / name)
@@ -69,7 +70,13 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
             return subprocess.CompletedProcess(command, 0, "sha256:" + "a" * 64)
         assert command[1:3] == ["buildx", "build"]
         commands.append(command[command.index("--target") + 1])
-        checkout = Path(command[-1]) / "native-materials/sources" / recipe["destination"]
+        directory = Path(command[-1]) / "native-materials"
+        dependencies = json.loads((directory / "dependencies.json").read_bytes())
+        assert set(dependencies) == {"runtimes", "catalog_bindings"}
+        assert "staged_wheels" not in dependencies["runtimes"][0]
+        assert revision not in (directory / "dependencies.json").read_text()
+        assert revision in (directory / "inventory.json").read_text()
+        checkout = directory / "sources" / recipe["destination"]
         assert all((checkout / name).is_file() for name in recipe["paths"])
         assert not (checkout / "large.h5").exists()
         Path(command[command.index("--metadata-file") + 1]).write_text(json.dumps({
@@ -86,6 +93,7 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
         row = json.loads(receipt.read_bytes())
         results.append(row)
         assert row["role"] == role and row["native_recipe"] == expected
+        assert row["platform_lock_sha256"].keys() == {"resource", "runtime"}
         assert row["native"]["catalog_bindings"] == {}
         assert row["native"]["sources"][0]["commit"] == revision
         assert promotion.check_receipt(row, catalog)[2] == NATIVE.as_posix() + "#" + commands[-1]

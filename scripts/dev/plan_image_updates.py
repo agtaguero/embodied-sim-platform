@@ -143,19 +143,19 @@ def compare(root, base, target, catalog, roles):
             if path.endswith(".in"):
                 return set()
             if path == LOCKS + "local.lock.txt":
-                # Native Dockerfiles consume the original complete file, including development dependencies.
-                affected_roles = python - STANDARD.keys()
+                # Unconverted roles still rely on the complete legacy environment.
+                affected_roles = python - STANDARD.keys() - native
             elif path in {LOCKS + n for n in ("postgres.lock.txt", "artifacts.lock.txt", "platform-roles.json",
                                                "lerobot-export.lock.txt")}:
                 affected_roles = set()
             else:
                 return python
-            for role in python & STANDARD.keys():
+            for role in (python & STANDARD.keys()) | native:
                 if path in {LOCKS + "artifacts.lock.txt", LOCKS + "postgres.lock.txt"} and role != "control":
                     continue
                 if path == LOCKS + "lerobot-export.lock.txt" and role != "worker-lerobot-export":
                     continue
-                cap = STANDARD[role]
+                cap = "native" if role in native else STANDARD[role]
                 try:
                     if platform(base, cap) != platform(target, cap):
                         affected_roles.add(role)

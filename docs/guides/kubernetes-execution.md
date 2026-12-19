@@ -410,7 +410,8 @@ python3 scripts/dev/build_capability_image.py web --commit HEAD \
 [分组清单](../../config/requirements/platform-roles.json)将 `local.lock.txt` 中每个规范包名分到一组。
 控制面和这三个 CPU 角色共享公共组。只有资源检查追加仿真依赖，开发工具留在本地。
 控制面追加 PostgreSQL 和对象存储依赖，共用包必须与公共组的版本、散列一致。
-导出读取器使用独立解释器和锁。原生镜像仍沿用完整平台锁。
+导出读取器使用独立解释器和锁。原生镜像与资源检查共享相同的 CPython 3.10 公共锁和仿真锁，开发工具不进入这两组。
+构建先按依赖清单安装独立环境，再复制完整清单和稀疏源码。只变更上游提交时仍校验源码和发布回执，依赖未变即可复用安装层。
 变更本地锁时同步调整分组。构建前会拒绝遗漏、重复或冲突，回执的 `platform_lock_sha256` 记录各安装组的实际锁摘要。
 构建器按源提交中的锁文件筛选宿主 wheel，在回执的 `local_wheels` 中记录文件名和 SHA-256。
 镜像里的目标 Python 从只读材料和 BuildKit 缓存选取兼容发行包，缺项依次查询清华 PyPI 镜像和 PyPI。
