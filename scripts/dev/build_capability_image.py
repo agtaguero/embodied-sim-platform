@@ -550,6 +550,8 @@ def mimicgen_inputs(read, runtime, locked):
             or sha256(published).hexdigest() != contract["published_lock_sha256"]
             or sha256(wheels).hexdigest() != contract["wheel_lock_sha256"]):
         raise ValueError("MimicGen compatibility requires its enrolled recipe, interpreter and package lock")
+    if not re.fullmatch("[0-9a-f]{64}", contract.get("source_inventory_sha256", "")):
+        raise ValueError("Expected a committed MimicGen source inventory digest")
     binding = json.loads(task)["runtime"]
     if binding["recipe_id"] != contract["recipe_id"] or set(binding["sources"]) != set(contract["source_versions"]):
         raise ValueError("MimicGen task requires its four frozen source repositories")
@@ -564,6 +566,7 @@ def mimicgen_inputs(read, runtime, locked):
         raise ValueError("Hashed MimicGen wheels differ from the complete registered package set")
     return {
         "recipe_id": binding["recipe_id"], "sources": binding["sources"],
+        "source_inventory_sha256": contract["source_inventory_sha256"],
         "packages": {**packages, **contract["source_versions"]},
         "pip_check": sorted(
             f"robomimic {contract['source_versions']['robomimic']} has requirement {name}=={wanted}, "
@@ -589,6 +592,13 @@ def source_repository(name, revision, directory, store):
     return checkout
 
 
+def verify_mimicgen_sources(contract, rows):
+    """Bind dynamic Git path selection to a reviewed, commit-local inventory."""
+    raw = json.dumps(rows, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+    if not isinstance(rows, list) or sha256(raw).hexdigest() != contract["source_inventory_sha256"]:
+        raise ValueError("MimicGen source revisions or selected files differ from the registered inventory")
+
+
 def stage_mimicgen_sources(contract, directory, materials, *, store=None):
     if directory is None and store is None:
         raise ValueError("MimicGen needs the registered native source directory")
@@ -610,6 +620,7 @@ def stage_mimicgen_sources(contract, directory, materials, *, store=None):
         sparse_source(checkout, revision, paths, materials / "sources" / name)
         rows.append({"name": name, "destination": name, "catalog": "robocasa",
                      "component": module, "commit": revision, "paths": paths})
+    verify_mimicgen_sources(contract, rows)
     return rows
 
 
@@ -742,6 +753,12 @@ def native_source_record(source, read):
     }, files
 
 
+def runtime_environment(runtime):
+    """Fields shared by the installed runtime layer and its build receipt."""
+    keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
+    return {key: runtime[key] for key in keys if key in runtime}
+
+
 def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None, offline=False, store=None):
     spec = json.loads(descriptor.read_text())
     if (
@@ -813,8 +830,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         dest.parent.mkdir(exist_ok=True)
         with dest.open("xb") as stream:
             stream.write(content)
-        runtime_keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
-        entry = {key: runtime[key] for key in runtime_keys if key in runtime}
+        entry = runtime_environment(runtime)
         # Source revisions and staged package filenames must not invalidate the installed runtime layer.
         environments.append(entry.copy())
         entry["staged_wheels"] = staged

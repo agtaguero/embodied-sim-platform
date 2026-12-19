@@ -73,6 +73,13 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - 可用 `--values` 检查当前站点的 JSON 镜像绑定。主发布保留原键，附属 Helm 发布使用 `helm/<集群>/<命名空间>/<发布名>/…`，独立容器使用 `workload/<登记键>`。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。
 - 追加 `--site "$site"` 可离线核对当前修订记录的消费者、正式仓库地址及角色。只给 values 时只能根据其中列出的角色和摘要规划，无法证明工作负载与站点登记一致。计划不授予发布或执行资格。
 
+原生构建回执按其源码提交核对系统锁、解释器、导入清单、运行时绑定和可编辑安装目录。
+MimicGen 的四棵源码树由登记任务确定。构建和发布共用
+[mimicgen-image-compatibility.json](../../config/runtime-specs/robocasa/mimicgen-image-compatibility.json)
+的 `source_inventory_sha256`。摘要覆盖 `native.sources` 完整数组，保留组件和 Git 文件顺序，
+对象键排序，UTF-8 紧凑 JSON，不带末尾换行。升级源码或选择规则时，先审查四个固定提交、
+目标目录和逐文件差异，再一起更新摘要。旧提交缺少该摘要时应重新构建新候选，保留原发布和回退记录。
+
 ### 从离线构建生成发布计划
 
 对每个需要重建的角色，用同一提交、基础镜像摘要和本地材料，先执行构建器的 `--check-materials`，再执行 `--offline`。两次使用不同的回执路径。假设本次只有 worker-data 发生变化，可按下面的命令生成待验计划。

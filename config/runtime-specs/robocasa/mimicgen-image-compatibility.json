@@ -3,6 +3,7 @@
   "task_definition_sha256": "a21e51136577f3803d52a7d8cf9ee878f9d9e54dbcbc46bff6e5b01feaf1881e",
   "published_lock_sha256": "6cf8ccd35082d5a2331927ba2f05553d7b064aefc5c57b7bee7dfd62a51c6bf3",
   "wheel_lock_sha256": "3de0012ab2700b179140c323d2bd3e825a1b28b60e7fa278c5f50f27abc063b1",
+  "source_inventory_sha256": "45865b52cd75c076e914954ac7c5324a11a2520dd41882bdb0f6cd3d2b526650",
   "source_versions": {
     "mimicgen": "1.0.0",
     "robocasa": "1.0.1",

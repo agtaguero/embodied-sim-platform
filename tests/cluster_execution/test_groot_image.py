@@ -160,8 +160,9 @@ def test_groot_promotion_rechecks_vendor_names_and_frozen_bytes(monkeypatch):
             group: sha256(build.group_lock(lines)).hexdigest()
             for group, lines in build.platform_requirements(build.ROOT / "config/requirements", "native").items()
         },
-        "native": {"sources": [source], "system_sha256": spec["system_packages"]["lock_sha256"], "runtimes": [{
-            "name": runtime["name"], "lock_sha256": runtime["lock_sha256"], "vendor_wheels": pins,
+        "native": {"sources": [source], "runtime_python_image": spec["runtime_python_image"], "catalog_bindings": {},
+                   "system_sha256": spec["system_packages"]["lock_sha256"], "runtimes": [{
+            **build.runtime_environment(runtime), "vendor_wheels": pins,
             "staged_wheels": {x["install_as"]: x["sha256"] for x in pins.values()},
         }]},
     }

@@ -108,6 +108,68 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
         promotion.check_receipt({**bench, "target": policy["target"]}, catalog)
 
 
+def test_mimicgen_receipt_binds_four_sparse_checkouts_and_compatibility(monkeypatch):
+    from copy import deepcopy
+
+    catalog = json.loads((build.ROOT / CATALOG).read_bytes())
+    role = "gen-robocasa-mimicgen"
+    recipe = catalog[role]
+    path = recipe["materials"]
+    raw = (build.ROOT / path).read_bytes()
+    spec = json.loads(raw)
+    runtime, = spec["runtimes"]
+    lines = build.locked_wheel_requirements(build.recipe_lock(build.ROOT / path, runtime["lock"]))
+    compatibility = "config/runtime-specs/robocasa/mimicgen-image-compatibility.json"
+    policy = json.loads((build.ROOT / compatibility).read_bytes())
+    task = json.loads((build.ROOT / "config/generation/robocasa-mimicgen-tasks/OpenFridgeDrawer.json").read_bytes())
+    # The synthetic repository has only a module entry point, config and installer in each tree.
+    trees = [{"component": module, "name": src["directory"], "destination": src["directory"],
+              "commit": src["revision"], "catalog": "robocasa",
+              "paths": [module + "/__init__.py", module + "/configs/test.json", "setup.py"]}
+             for module, src in sorted(task["runtime"]["sources"].items())]
+    policy["source_inventory_sha256"] = sha256(json.dumps(trees, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    def committed(sha, name):
+        assert sha == "a" * 40
+        return json.dumps(policy).encode() if name == compatibility else (build.ROOT / name).read_bytes()
+
+    monkeypatch.setattr(promotion, "committed_file", committed)
+    binding = build.mimicgen_inputs(lambda name: committed("a" * 40, name), runtime, lines)
+    run = {k: runtime[k] for k in ("name", "python", "version", "lock_sha256", "imports")}
+    run.update(compatibility=binding, staged_wheels={})
+    receipt = {
+        "role": role, "source_commit": "a" * 40, "native_recipe": {"path": path, "sha256": sha256(raw).hexdigest()},
+        "base_images": {"PYTHON_IMAGE": spec["base_image"], "NATIVE_PYTHON_IMAGE": spec["runtime_python_image"]},
+        "platform_lock_sha256": {
+            group: sha256(build.group_lock(pins)).hexdigest()
+            for group, pins in build.platform_requirements(build.ROOT / "config/requirements", "native").items()
+        },
+        "native": {"runtimes": [run], "sources": trees, "runtime_python_image": spec["runtime_python_image"],
+                   "system_sha256": spec["system_packages"]["lock_sha256"],
+                   "catalog_bindings": {runtime["catalog_id"]: runtime["name"]}},
+    }
+    promotion.check_native_inputs(receipt, recipe)
+    for change in (
+        lambda n: n["sources"].pop(),
+        lambda n: n["sources"].append(n["sources"][0]),
+        lambda n: n["sources"][0].update(commit="b" * 40),
+        lambda n: n["sources"][1]["paths"].pop(1),
+        lambda n: n["sources"][2]["paths"].append("robomimic/assets/extra.py"),
+        lambda n: n["sources"][3].update(destination="unregistered"),
+        lambda n: n["runtimes"][0].pop("compatibility"),
+        lambda n: n["runtimes"][0]["compatibility"]["packages"].update(torch="0.0"),
+        lambda n: n["runtimes"][0]["compatibility"]["pip_check"].clear(),
+        lambda n: n["runtimes"][0].update(python="/usr/bin/python"),
+        lambda n: n["runtimes"][0]["imports"].clear(),
+        lambda n: n["catalog_bindings"].clear(),
+        lambda n: n.pop("runtime_python_image"),
+    ):
+        forged = deepcopy(receipt)
+        change(forged["native"])
+        with pytest.raises(ValueError, match="Native|MimicGen"):
+            promotion.check_native_inputs(forged, recipe)
+
+
 def test_native_role_cannot_be_substituted_by_an_external_or_unrelated_recipe(tmp_path):
     args = SimpleNamespace(native_build=tmp_path / "recipe.json", role=None, capability="native")
     with pytest.raises(ValueError, match="inside the repository"):
