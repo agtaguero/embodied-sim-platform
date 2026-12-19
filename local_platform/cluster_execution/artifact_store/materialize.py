@@ -1,6 +1,5 @@
 """Read an exact object revision into an ordinary private directory."""
 
-from contextlib import closing
 import hashlib
 import io
 import os
@@ -8,20 +7,42 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from local_platform.cluster_execution.artifacts import file_identity, ordinary, relative
+from local_platform.cluster_execution.artifacts import (
+    file_identity, file_stamp, measure_file, open_stable_file, ordinary, relative,
+)
 from .transfers import Transfers
 
 
+class ImportSource:
+    """A single operation's measured input. Never accept a caller-supplied digest."""
+
+    def __init__(self, source):
+        if isinstance(source, bytes):
+            self._data = source
+            self._stamp = None
+            self._identity = {"size_bytes": len(source), "sha256": hashlib.sha256(source).hexdigest()}
+        else:
+            self._data = Path(source).absolute()
+            self._identity, self._stamp = measure_file(self._data)
+
+    @property
+    def identity(self):
+        if self._stamp is not None and file_stamp(self._data) != self._stamp:
+            raise ValueError("Artifact changed after verification")
+        return dict(self._identity)
+
+    def open(self):
+        if self._stamp is None:
+            return io.BytesIO(self._data)
+        return open_stable_file(self._data, self._stamp)
+
+
 def import_files(store, project, actor, key, sources, *, metadata, kind="IMPORT", previous_ref=None):
-    files = []
+    prepared = {}
     for name, source in sources.items():
         relative(name)
-        content = (
-            {"size_bytes": len(source), "sha256": hashlib.sha256(source).hexdigest()}
-            if isinstance(source, bytes)
-            else file_identity(Path(source))
-        )
-        files.append({"path": name, **content})
+        prepared[name] = source if isinstance(source, ImportSource) else ImportSource(source)
+    files = [{"path": name, **source.identity} for name, source in prepared.items()]
     session = store.open_upload(
         project, actor, key, files, metadata=metadata, provenance_kind=kind, previous_ref=previous_ref
     )
@@ -29,8 +50,7 @@ def import_files(store, project, actor, key, sources, *, metadata, kind="IMPORT"
         return session
     transfers = Transfers(store, controller=True)
     for file in files:
-        source = sources[file["path"]]
-        with closing(io.BytesIO(source) if isinstance(source, bytes) else Path(source).open("rb")) as stream:
+        with prepared[file["path"]].open() as stream:
             transfers.put_stream(session["upload_id"], project, actor, file["path"], stream)
     return store.seal(session["upload_id"], project, actor)
 

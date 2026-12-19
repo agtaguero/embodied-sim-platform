@@ -8,7 +8,7 @@ import tempfile
 
 from local_platform.persistence.file_paths import FILE_ROOTS, private_file
 from ..artifacts import file_identity, ordinary, relative
-from .materialize import import_files
+from .materialize import ImportSource, import_files
 from .repository import artifact_ref, parse_ref
 
 
@@ -58,7 +58,10 @@ class DomainFiles:
             )
 
     def stage_blob(self, path, checksum, size):
-        receipt = import_files(self.store, "default", "resource-files", "blob:" + checksum, {"content": Path(path)},
+        source = path if isinstance(path, ImportSource) else ImportSource(path)
+        if source.identity != {"sha256": checksum, "size_bytes": size}:
+            raise ValueError("Resource upload differs from its frozen declaration")
+        receipt = import_files(self.store, "default", "resource-files", "blob:" + checksum, {"content": source},
                                metadata={"type": "resource-blob", "sha256": checksum, "size_bytes": size})
         return receipt["ref"]
 

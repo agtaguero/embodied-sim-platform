@@ -1,8 +1,5 @@
 """Freeze portable execution inputs into a single project-scoped object revision."""
 
-import hashlib
-from pathlib import Path
-
 from ..artifacts import (
     INPUT_SCHEMA,
     MANIFEST_FILE,
@@ -10,10 +7,9 @@ from ..artifacts import (
     OBJECT_SCHEMA,
     canonical,
     digest,
-    file_identity,
     relative,
 )
-from .materialize import import_files
+from .materialize import ImportSource, import_files
 from .storage import MIB
 
 
@@ -22,18 +18,14 @@ def freeze_inputs(store, inputs, invocation, *, storage_mib):
     sources = {}
     for name, source in sorted(inputs.items()):
         name = relative(name)
-        item = (
-            {"size_bytes": len(source), "sha256": hashlib.sha256(source).hexdigest()}
-            if isinstance(source, bytes)
-            else file_identity(Path(source))
-        )
-        files.append({"path": name, **item})
-        sources["files/" + name] = source
+        item = ImportSource(source)
+        files.append({"path": name, **item.identity})
+        sources["files/" + name] = item
     inventory = digest(files)
     raw = canonical({"schema": INPUT_SCHEMA, "files": files, "sha256": inventory})
     if len(raw) > MAX_MANIFEST_BYTES or len(raw) + sum(f["size_bytes"] for f in files) >= storage_mib * MIB:
         raise ValueError("Frozen inputs exceed the execution storage budget")
-    sources[MANIFEST_FILE] = raw
+    manifest = sources[MANIFEST_FILE] = ImportSource(raw)
     uploaded = import_files(
         store, "default", "input-staging", "inputs:" + inventory, sources, metadata={"type": "worker-inputs"}
     )
@@ -45,7 +37,7 @@ def freeze_inputs(store, inputs, invocation, *, storage_mib):
         "input_manifest_sha256": inventory,
         "input_subdirectory": "bundle",
         "invocation": invocation,
-        "inputs": {"path": MANIFEST_FILE, "size_bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()},
+        "inputs": {"path": MANIFEST_FILE, **manifest.identity},
     }
 
 

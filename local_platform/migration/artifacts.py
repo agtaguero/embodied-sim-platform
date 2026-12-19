@@ -4,11 +4,11 @@ from contextlib import closing
 from pathlib import Path
 import re
 
-from local_platform.cluster_execution.artifacts import digest, relative
+from local_platform.cluster_execution.artifacts import digest, ordinary, relative
 from local_platform.cluster_execution.artifact_store.storage import version_identity
-from local_platform.migration.files import object_path, stream_digest
+from local_platform.migration.files import object_path
 from local_platform.migration.snapshot import read_manifest
-from local_platform.cluster_execution.artifact_store.materialize import import_files
+from local_platform.cluster_execution.artifact_store.materialize import ImportSource, import_files
 from local_platform.cluster_execution.artifact_store.repository import parse_ref, artifact_ref
 
 
@@ -123,8 +123,9 @@ def import_snapshot(store, vault, *, project="default"):
     for name, row in snapshot_files(manifest).items():
         checksum = row["sha256"]
         if checksum not in imported:
-            blob = object_path(vault, checksum)
-            if stream_digest(blob) != (checksum, row["bytes"]):
+            name_in_vault = object_path(vault, checksum).relative_to(vault).as_posix()
+            blob = ImportSource(ordinary(vault, name_in_vault))
+            if blob.identity != {"sha256": checksum, "size_bytes": row["bytes"]}:
                 raise ValueError("Snapshot content differs from its frozen inventory")
             receipt = import_files(
                 store, project, "domain-import", "legacy:" + source + ":" + checksum,

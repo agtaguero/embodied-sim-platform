@@ -3,6 +3,7 @@
 Locations are explicit references in a new portable payload. This module never
 rewrites historical absolute paths, qualification records, or their digests.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
@@ -65,23 +66,45 @@ def ordinary(root, name, *, exists=True):
     return target
 
 
-def file_identity(path):
-    path = Path(path)
-    before = path.lstat()
-    if not stat.S_ISREG(before.st_mode):
+def _stamp(info):
+    if not stat.S_ISREG(info.st_mode):
         raise ValueError("Artifact must be an ordinary file")
-    stamp = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
-    sha = hashlib.sha256()
-    with path.open("rb") as stream:
-        if stamp(os.fstat(stream.fileno())) != stamp(before):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def file_stamp(path):
+    return _stamp(Path(path).lstat())
+
+
+@contextmanager
+def open_stable_file(path, expected):
+    """Check the open descriptor and the lexical path, including on a later transfer."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        if _stamp(os.fstat(fd)) != expected:
             raise ValueError("Artifact changed before reading")
+        yield stream
+        if _stamp(os.fstat(fd)) != expected:
+            raise ValueError("Artifact changed while reading")
+    if file_stamp(path) != expected:
+        raise ValueError("Artifact changed after reading")
+
+
+def measure_file(path):
+    before = Path(path).lstat()
+    expected = _stamp(before)
+    sha = hashlib.sha256()
+    with open_stable_file(path, expected) as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             sha.update(block)
-        if stamp(os.fstat(stream.fileno())) != stamp(before):
-            raise ValueError("Artifact changed while reading")
-    if stamp(path.lstat()) != stamp(before):
-        raise ValueError("Artifact changed after reading")
-    return {"sha256": sha.hexdigest(), "size_bytes": before.st_size}
+        size = stream.tell()
+    if size != before.st_size:
+        raise ValueError("Incomplete artifact read")
+    return {"sha256": sha.hexdigest(), "size_bytes": size}, expected
+
+
+def file_identity(path):
+    return measure_file(path)[0]
 
 
 @dataclass(frozen=True)
