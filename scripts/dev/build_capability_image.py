@@ -204,13 +204,37 @@ def system_lock(descriptor, entry, materials):
     return entry["lock_sha256"]
 
 
-def stage_wheels(wheelhouse, requirements, destination, *, require_all=True):
+def linux_wheel_candidate(filename, python_version):
+    """Discard other architectures and interpreters before the target's real sys_tags check."""
+    parts = filename.removesuffix(".whl").split("-")
+    if len(parts) not in (5, 6):
+        return False
+    interpreters, abis, platforms = (field.split(".") for field in parts[-3:])
+    if not any(p in {"any", "linux_x86_64"} or re.fullmatch(r"manylinux(?:1|2010|2014|_\d+_\d+)_x86_64", p)
+               for p in platforms):
+        return False
+    major, minor = map(int, python_version.split("."))
+    target = f"cp{major}{minor}"
+    for tag in interpreters:
+        if tag == target and target in abis:
+            return True
+        if "abi3" in abis and re.fullmatch(r"cp3[0-9]+", tag) and major == 3 and 2 <= int(tag[3:]) <= minor:
+            return True
+        if "none" in abis and (tag in {target, f"py{major}"} or
+                               (re.fullmatch(f"py{major}[0-9]+", tag) and int(tag[3:]) <= minor)):
+            return True
+    return False
+
+
+def stage_wheels(wheelhouse, requirements, destination, *, require_all=True, linux_python=None):
     """Copy only pinned Linux runtime distributions from an operator's wheelhouse."""
     if not wheelhouse.is_dir():
         raise ValueError("Missing operator wheelhouse directory")
     wheels = {}
     selected = {}
-    for path in wheelhouse.glob("*.whl"):
+    for path in sorted(wheelhouse.glob("*.whl")):
+        if linux_python and not linux_wheel_candidate(path.name, linux_python):
+            continue
         fields = path.name.split("-")
         if len(fields) >= 5 and path.is_file() and not path.is_symlink():
             name = re.sub(r"[-_.]+", "-", fields[0]).lower()
@@ -234,7 +258,8 @@ def stage_wheels(wheelhouse, requirements, destination, *, require_all=True):
                 selected[path.name] = digest
                 found = True
         if require_all and not found:
-            raise ValueError("Missing hash-verified wheel for " + spec)
+            suffix = f" (Linux amd64, CPython {linux_python})" if linux_python else ""
+            raise ValueError("Missing hash-verified wheel for " + spec + suffix)
     return selected
 
 
@@ -307,7 +332,10 @@ def platform_wheels(context, capability, wheelhouse, *, offline=False):
         directory.mkdir(parents=True)
         if capability != "native":
             (directory.parent / (group + ".lock.txt")).write_text("\n".join(lines) + "\n")
-        staged[group] = {} if wheelhouse is None else stage_wheels(wheelhouse, lines, directory, require_all=offline)
+        version = "3.11" if group == "export" else "3.10"
+        staged[group] = {} if wheelhouse is None else stage_wheels(
+            wheelhouse, lines, directory, require_all=offline, linux_python=version if offline else None
+        )
     return staged
 
 
@@ -456,7 +484,7 @@ def stage_mimicgen_sources(contract, directory, materials):
     return rows
 
 
-def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None):
+def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None, offline=False):
     spec = json.loads(descriptor.read_text())
     if (
         not {"schema", "base_image", "runtimes", "sources"}
@@ -506,8 +534,11 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         # Only ordinary exact pins and their approved hashes enter the dependency layer.
         # Source packages and CUDA runtimes can also be built upstream into a pinned base.
         lines = locked_wheel_requirements(content)
-        if wheelhouse is not None:
-            stage_wheels(wheelhouse, lines, materials / "wheels")
+        if offline and wheelhouse is None:
+            raise ValueError("Offline native builds require --wheelhouse")
+        staged = {} if wheelhouse is None else stage_wheels(
+            wheelhouse, lines, materials / "wheels", linux_python=runtime["version"] if offline else None
+        )
         if "pytorch_channel" in runtime and not re.fullmatch(r"cu[0-9]{3}|cpu", runtime["pytorch_channel"]):
             raise ValueError("Expected an official PyTorch wheel channel")
         if "install_ffmpeg_tool" in runtime and (
@@ -521,6 +552,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             stream.write(content)
         runtime_keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
         entry = {key: runtime[key] for key in runtime_keys if key in runtime}
+        entry["staged_wheels"] = staged
         if "editable_source" in runtime:
             package = runtime["editable_source"]
             if (not isinstance(package, dict) or set(package) != {"directory", "distribution", "version"}
@@ -714,7 +746,8 @@ def main():
             if not args.native_build:
                 parser.error("--native-build selects the locked native/provider environments")
             filename = "Dockerfile.native"
-            base, materials = native_materials(args.native_build, context, source_directory=args.source_directory, wheelhouse=args.wheelhouse)
+            base, materials = native_materials(args.native_build, context, source_directory=args.source_directory,
+                                               wheelhouse=args.wheelhouse, offline=args.offline)
             staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline)
             build_sources["DEBIAN_MIRROR"] = args.debian_mirror
             release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache, offline=args.offline)
@@ -752,6 +785,10 @@ def main():
                     group: sha256((context / "platform-materials" / (group + ".lock.txt")).read_bytes()).hexdigest()
                     for group in staged_wheels
                 }
+            else:
+                inputs["platform_lock_sha256"] = {
+                    "runtime": sha256((context / "config/requirements/local.lock.txt").read_bytes()).hexdigest()
+                }
         if args.offline:
             if "ARG SIM_BUILD_OFFLINE=0" not in definition.read_text().splitlines():
                 parser.error("Selected commit predates offline dependency handling")
@@ -770,7 +807,8 @@ def main():
         if args.check_materials:
             report = {"schema": "sim-platform-staged-materials.v1", **inputs, "role": role,
                       "dockerfile": definition.relative_to(context).as_posix(),
-                      "target": target[-1] if target else None, "base_images_checked": False}
+                      "target": target[-1] if target else None, "base_images_checked": False,
+                      "target_interpreter_checked": False}
             with args.receipt.open("x") as stream:
                 json.dump(report, stream, indent=2, sort_keys=True)
                 stream.write("\n")

@@ -4,11 +4,11 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
 function install(cache, seed, mirror) {
+  const offline = process.env.SIM_BUILD_OFFLINE === '1'
   const contents = path.join(cache, '_cacache/content-v2')
   mkdirSync(contents, { recursive: true })
-  if (existsSync(seed)) cpSync(seed, contents, { recursive: true, force: false })
+  if (existsSync(seed)) cpSync(seed, contents, { recursive: true, force: offline })
   const official = 'https://registry.npmjs.org/'
-  const offline = process.env.SIM_BUILD_OFFLINE === '1'
   const registries = offline ? [official] : [...new Set([mirror || official, official])]
   for (const registry of registries) {
     const result = spawnSync('npm', ['ci', offline ? '--offline' : '--prefer-offline', '--no-audit', '--no-fund',

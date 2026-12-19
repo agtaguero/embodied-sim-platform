@@ -21,6 +21,53 @@ IMAGES = Path("config/kubernetes/images")
 BASE = "registry.invalid/runtime@sha256:" + "b" * 64
 
 
+def test_offline_export_requires_both_interpreters_even_when_locks_share_hashes(tmp_path):
+    cache = tmp_path / "wheels"
+    cache.mkdir()
+    hashes = []
+    for abi in ("cp310", "cp311"):
+        body = abi.encode()
+        hashes.append("--hash=sha256:" + sha256(body).hexdigest())
+    lines = ["demo==1.0 " + " ".join(hashes)]
+
+    def stage(target):
+        output = tmp_path / target
+        output.mkdir(exist_ok=True)
+        return build.stage_wheels(cache, lines, output, linux_python=target)
+
+    for abi, platform in [("cp310", "manylinux_2_28_x86_64"), ("cp311", "manylinux_2_28_aarch64")]:
+        (cache / f"demo-1.0-{abi}-{abi}-{platform}.whl").write_bytes(abi.encode())
+    assert len(stage("3.10")) == 1
+    with pytest.raises(ValueError, match="CPython 3.11"):
+        stage("3.11")
+    good = "demo-1.0-cp311-cp311-manylinux_2_28_x86_64.whl"
+    (cache / good).write_bytes(b"cp311")
+    assert list(stage("3.11")) == [good]
+    assert build.linux_wheel_candidate("demo-1-cp38-abi3-manylinux2014_x86_64.whl", "3.10")
+    assert not build.linux_wheel_candidate("demo-1-cp312-abi3-manylinux2014_x86_64.whl", "3.10")
+    assert build.linux_wheel_candidate("demo-1-py2.py3-none-any.whl", "3.11")
+
+
+def test_native_inventory_records_the_selected_runtime_wheels(tmp_path):
+    descriptor = tmp_path / "config/runtime-specs/example/image-build.json"
+    descriptor.parent.mkdir(parents=True)
+    wheelhouse = tmp_path / "wheels"
+    wheelhouse.mkdir()
+    name = "sample-1.0-cp312-cp312-linux_x86_64.whl"
+    (wheelhouse / name).write_bytes(b"cp312")
+    digest = sha256(b"cp312").hexdigest()
+    lock = descriptor.parent / "requirements.txt"
+    lock.write_text("sample==1.0 --hash=sha256:" + digest)
+    descriptor.write_text(json.dumps({
+        "schema": "sim-platform-runtime-build.v1", "base_image": BASE, "sources": [],
+        "runtimes": [{"name": "example", "version": "3.12", "python": "/python",
+                      "imports": ["sample"], "lock": lock.name, "lock_sha256": sha256(lock.read_bytes()).hexdigest()}],
+    }))
+    _, inventory = build.native_materials(descriptor, tmp_path, wheelhouse=wheelhouse, offline=True)
+    assert inventory["runtimes"][0]["staged_wheels"] == {name: digest}
+    assert json.loads((tmp_path / "native-materials/inventory.json").read_bytes()) == inventory
+
+
 def test_offline_wheels_require_compatible_staged_files_even_with_warm_cache(tmp_path):
     cache, output = tmp_path / "staged", tmp_path / "warm"
     cache.mkdir()
@@ -103,6 +150,11 @@ def test_offline_web_installer_never_retries_the_registry(tmp_path):
     if not node:
         pytest.skip("Node is required to run the Web build helper")
     script = build.ROOT / IMAGES / "install_web_packages.cjs"
+    seed = tmp_path / "seed/example"
+    old = tmp_path / "cache/_cacache/content-v2/example"
+    for path, content in ((seed, b"verified"), (old, b"corrupt")):
+        path.parent.mkdir(parents=True)
+        path.write_bytes(content)
     probe = """
         const child = require('node:child_process')
         const calls = []
@@ -120,6 +172,7 @@ def test_offline_web_installer_never_retries_the_registry(tmp_path):
     result = subprocess.run([node, "-e", probe, str(script)], cwd=tmp_path, text=True, capture_output=True)
     assert result.returncode != 0 and "npm ci failed" in result.stderr
     (call,) = json.loads(result.stdout)
+    assert old.read_bytes() == seed.read_bytes()
     assert call[:3] == ["npm", "ci", "--offline"] and "https://mirror.invalid" not in call
 
 
@@ -187,6 +240,7 @@ def test_offline_build_boundary(tmp_path, monkeypatch, action):
     assert "build_mirrors" not in row
     if action == "check":
         assert not calls and row["schema"] == "sim-platform-staged-materials.v1"
-        assert not row["base_images_checked"] and "manifest_digest" not in row
+        assert not row["base_images_checked"] and not row["target_interpreter_checked"]
+        assert "manifest_digest" not in row
     else:
         assert calls[1][-1] == BASE and row["schema"] == "sim-platform-image-receipt.v1"
