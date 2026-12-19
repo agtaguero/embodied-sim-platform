@@ -11,6 +11,7 @@ import time
 from urllib.parse import urlsplit
 
 if __package__:
+    from .build_capability_image import local_git_env
     from . import release_inventory as inventory
     from . import release_helm, release_workloads
     from .collect_image_references import collect
@@ -20,6 +21,7 @@ if __package__:
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
+    from build_capability_image import local_git_env
     import release_inventory as inventory
     import release_workloads
     import release_helm
@@ -35,6 +37,35 @@ def client(settings):
     return Registry(settings["url"], settings.get("credentials"), settings.get("ca"), settings.get("uploadMiBps"))
 
 
+def committed_file(commit, path):
+    return subprocess.check_output(
+        ["git", "-C", str(inventory.ROOT), "cat-file", "blob", commit + ":" + path], env=local_git_env()
+    )
+
+
+def check_native_inputs(receipt, recipe):
+    commit, role = receipt["source_commit"], receipt["role"]
+    catalog = json.loads(committed_file(commit, "config/kubernetes/images/catalog.json"))
+    if catalog.get(role) != recipe:
+        raise ValueError("Role registration differs from the build commit")
+    path = recipe["materials"]
+    raw = committed_file(commit, path)
+    if receipt.get("native_recipe") != {"path": path, "sha256": hashlib.sha256(raw).hexdigest()}:
+        raise ValueError("Native recipe differs from the build commit")
+    spec = json.loads(raw)
+    bases = {"NATIVE_IMAGE": spec["base_image"]}
+    if "runtime_python_image" in spec:
+        bases["NATIVE_PYTHON_IMAGE"] = spec["runtime_python_image"]
+    platform = committed_file(commit, "config/requirements/local.lock.txt")
+    native = receipt.get("native", {})
+    if (receipt.get("base_images") != bases
+            or receipt.get("platform_lock_sha256") != {"runtime": hashlib.sha256(platform).hexdigest()}
+            or native.get("system_sha256") != spec.get("system_packages", {}).get("lock_sha256")
+            or [(r["name"], r["lock_sha256"]) for r in native.get("runtimes", [])]
+            != [(r["name"], r["lock_sha256"]) for r in spec["runtimes"]]):
+        raise ValueError("Native bases or locks differ from the build commit")
+
+
 def check_receipt(receipt, catalog):
     role = receipt["role"]
     recipe = catalog[role]
@@ -46,7 +77,7 @@ def check_receipt(receipt, catalog):
                 or receipt["archive"] != recipe["archive"] + "@" + digest):
             raise ValueError(f"Unregistered archived source for {role}")
         path, target = recipe["dockerfile"], recipe["target"]
-        definition = subprocess.check_output(["git", "-C", str(inventory.ROOT), "show", recipe["recipeRevision"] + ":" + path])
+        definition = committed_file(recipe["recipeRevision"], path)
         if (hashlib.sha256(definition).hexdigest() != recipe["dockerfileSha256"]
                 or not re.search(rb"^FROM .+ AS " + re.escape(target.encode()) + rb"\s*$", definition, re.I | re.M)):
             raise ValueError("Archived source differs from its registered Dockerfile")
@@ -68,10 +99,12 @@ def check_receipt(receipt, catalog):
         allowed.add((inventory.LAYER, "robotwin-installation"))
     if (path, target) not in allowed:
         raise ValueError(f"Unregistered Dockerfile or target for {role}")
-    definition = subprocess.check_output(["git", "-C", str(inventory.ROOT), "show", commit + ":" + path])
+    definition = committed_file(commit, path)
     if (receipt["dockerfile_sha256"] != hashlib.sha256(definition).hexdigest()
             or (target and not re.search(rb"^FROM .+ AS " + re.escape(target.encode()) + rb"\s*$", definition, re.I | re.M))):
         raise ValueError("Receipt does not match its committed Dockerfile")
+    if "materials" in recipe and path == recipe["dockerfile"]:
+        check_native_inputs(receipt, recipe)
     return role, digest, path + ("#" + target if target else "")
 
 

@@ -176,10 +176,20 @@ def sparse_source(checkout, commit, paths, target):
         raise ValueError("Native source identity did not survive sparse materialization")
 
 
+def recipe_lock(descriptor, filename):
+    """Some evaluators share a sibling's Debian lock within config/runtime-specs."""
+    path = descriptor.parent / filename
+    absolute = Path(os.path.abspath(path))
+    if (Path(filename).is_absolute() or not absolute.is_relative_to(descriptor.parent.parent.absolute())
+            or absolute != path.resolve() or not path.is_file()):
+        raise ValueError("Expected an ordinary lock inside the runtime specifications")
+    return path.read_bytes()
+
+
 def system_lock(descriptor, entry, materials):
     if set(entry) != {"lock", "lock_sha256"}:
         raise ValueError("System libraries require a digest-locked package inventory")
-    raw = (descriptor.parent / entry["lock"]).read_bytes()
+    raw = recipe_lock(descriptor, entry["lock"])
     if sha256(raw).hexdigest() != entry["lock_sha256"]:
         raise ValueError("System package inventory differs from its declared digest")
     doc = json.loads(raw)
@@ -527,8 +537,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             )
         ):
             raise ValueError("Invalid image interpreter or runtime import check")
-        lock = descriptor.parent / runtime["lock"]
-        content = lock.read_bytes()
+        content = recipe_lock(descriptor, runtime["lock"])
         if sha256(content).hexdigest() != runtime["lock_sha256"]:
             raise ValueError("Native environment lock differs from its declared digest")
         # Only ordinary exact pins and their approved hashes enter the dependency layer.
@@ -646,21 +655,51 @@ def release_role(args, materials):
         if args.role is not None and args.role != default:
             raise ValueError(f"{args.role} does not use the {args.capability} target")
         return default
-    catalog = json.loads((ROOT / "config/kubernetes/images/catalog.json").read_bytes())
     known = {"generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
              "generation-libero": "replay-libero-cpu", "capture-mujoco": "worker-mujoco",
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])
     if args.role:
-        if (args.role not in catalog or args.role in STANDARD_ROLES.values()
-                or {"upstream", "archive"}.intersection(catalog[args.role])):
+        if args.role in STANDARD_ROLES.values():
             raise ValueError("Choose an applicable native image role from the catalog")
+        if names == ["maniskill"] and args.role == "policy-maniskill-torch":
+            return args.role
         if len(names) == 1 and names[0] in known and args.role != known[names[0]]:
             raise ValueError(f"{names[0]} belongs to the {known[names[0]]} role")
         return args.role
     if len(names) == 1:
         return known.get(names[0], names[0])
     return "bundle-" + "-".join(names)
+
+
+def native_recipe(args, context):
+    """Use only the recipe and role registration from the archived source commit."""
+    selected = args.native_build
+    if selected.is_absolute():
+        if not selected.is_relative_to(ROOT):
+            raise ValueError("Select a native build recipe inside the repository")
+        selected = selected.relative_to(ROOT)
+    if (len(selected.parts) != 4 or selected.parts[:2] != ("config", "runtime-specs")
+            or ".." in selected.parts or selected.suffix != ".json"):
+        raise ValueError("Select a committed recipe under config/runtime-specs/<family>/")
+    descriptor = context / selected
+    if descriptor.resolve() != descriptor.absolute() or not descriptor.is_file():
+        raise ValueError("Missing ordinary native build recipe in the selected commit")
+    spec = json.loads(descriptor.read_bytes())
+    if not isinstance(spec, dict) or spec.get("schema") != "sim-platform-runtime-build.v1" or not spec.get("runtimes"):
+        raise ValueError("Unsupported native runtime build")
+    role = release_role(args, spec)
+    catalog = json.loads((context / "config/kubernetes/images/catalog.json").read_bytes())
+    entry = catalog.get(role)
+    if entry is None and not args.role and not any(
+        row.get("materials") == selected.as_posix() for row in catalog.values()
+    ):
+        # Local bundles can be built before registration but cannot be promoted.
+        return descriptor, role, "native"
+    if (not entry or entry.get("dockerfile") != "config/kubernetes/images/Dockerfile.native"
+            or entry.get("materials") != selected.as_posix() or not NAME.fullmatch(entry.get("target", ""))):
+        raise ValueError("Native image role and build recipe do not match the selected commit")
+    return descriptor, role, entry["target"]
 
 
 def offline_builder(images):
@@ -681,12 +720,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capability", choices=[*STANDARD_ROLES, "native"])
     parser.add_argument("--commit", default="HEAD")
-    parser.add_argument("--role", help="Confirm the standard role or choose a custom native recipe's release role")
+    parser.add_argument("--role", help="Choose a registered role for the selected build target")
     parser.add_argument("--python-image")
     parser.add_argument("--export-python-image")
     parser.add_argument("--node-image")
     parser.add_argument("--web-image")
-    parser.add_argument("--native-build", type=Path)
+    parser.add_argument("--native-build", type=Path, help="Recipe path in the selected Git commit")
     parser.add_argument("--source-directory", type=Path, help="Directory containing the recipe's registered native source checkouts")
     parser.add_argument("--wheelhouse", type=Path, help="Local locked wheels (complete for native runtimes, partial for standard Python roles)")
     parser.add_argument("--npm-cache", type=Path, help="Optional npm cache for packages in the committed Web lock")
@@ -707,6 +746,8 @@ def main():
         args.offline = True
     if args.offline and args.capability != "web" and args.wheelhouse is None:
         parser.error("Offline Python builds require --wheelhouse")
+    if args.capability != "native" and (args.native_build or args.source_directory):
+        parser.error("--native-build and --source-directory require a native target")
     if args.capability == "cpu-export" and not args.export_python_image:
         parser.error("cpu-export requires --export-python-image")
     if args.export_python_image is not None and args.capability != "cpu-export":
@@ -746,7 +787,8 @@ def main():
             if not args.native_build:
                 parser.error("--native-build selects the locked native/provider environments")
             filename = "Dockerfile.native"
-            base, materials = native_materials(args.native_build, context, source_directory=args.source_directory,
+            descriptor, role, native_target = native_recipe(args, context)
+            base, materials = native_materials(descriptor, context, source_directory=args.source_directory,
                                                wheelhouse=args.wheelhouse, offline=args.offline)
             staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline)
             build_sources["DEBIAN_MIRROR"] = args.debian_mirror
@@ -754,7 +796,7 @@ def main():
             arguments = {"NATIVE_IMAGE": base}
             if "runtime_python_image" in materials:
                 arguments["NATIVE_PYTHON_IMAGE"] = materials["runtime_python_image"]
-            target = ["--target", "native"]
+            target = ["--target", native_target]
         else:
             filename = "Dockerfile.platform"
             arguments = {"PYTHON_IMAGE": pinned(args.python_image)}
@@ -778,6 +820,11 @@ def main():
             "native": materials,
             "dockerfile_sha256": sha256(definition.read_bytes()).hexdigest(),
         }
+        if args.capability == "native":
+            inputs["native_recipe"] = {"path": descriptor.relative_to(context).as_posix(),
+                                       "sha256": sha256(descriptor.read_bytes()).hexdigest()}
+        else:
+            role = release_role(args, materials)
         if staged_wheels is not None:
             inputs["local_wheels"] = staged_wheels
             if args.capability != "native":
@@ -802,12 +849,10 @@ def main():
             inputs["build_mirrors"] = build_sources
         if release_hashes:
             inputs["local_releases"] = release_hashes
+        inputs.update(role=role, dockerfile=definition.relative_to(context).as_posix(), target=target[-1] if target else None)
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]
-        role = release_role(args, materials)
         if args.check_materials:
-            report = {"schema": "sim-platform-staged-materials.v1", **inputs, "role": role,
-                      "dockerfile": definition.relative_to(context).as_posix(),
-                      "target": target[-1] if target else None, "base_images_checked": False,
+            report = {"schema": "sim-platform-staged-materials.v1", **inputs, "base_images_checked": False,
                       "target_interpreter_checked": False}
             with args.receipt.open("x") as stream:
                 json.dump(report, stream, indent=2, sort_keys=True)
@@ -856,9 +901,7 @@ def main():
             raise ValueError("The builder did not report a manifest digest")
         local_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", tag], text=True).strip()
         result = {"schema": "sim-platform-image-receipt.v1", **inputs, "local_tag": tag, "manifest_digest": digest,
-                  "local_id": local_id,
-                  "role": role, "dockerfile": definition.relative_to(context).as_posix(),
-                  "target": target[-1] if target else None}
+                  "local_id": local_id}
         if args.cache_check:
             result["build_check"] = {"namespace": args.cache_check, "layers_disabled": args.cold,
                                      "source_date_epoch": int(epoch), "build_seconds": elapsed}

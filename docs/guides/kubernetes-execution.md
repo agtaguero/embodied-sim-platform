@@ -407,7 +407,13 @@ Web 构建可传 `--npm-cache "$SIM_NPM_CACHE"`。构建器只带入与该提交
 
 冷热构建使用同一个提交和基础镜像。第一次选择未使用的 `--cache-check <名称> --cold`，第二次保留同名 `--cache-check`，两个 `--receipt` 分别指向新文件。构建器为此组创建独立本地镜像标签和缓存挂载命名空间。回执给出构建时间和产物摘要，BuildKit 的 plain 输出给出命中的层。节点首次按摘要拉取另行计时。[Dockerfile 构建参数](https://docs.docker.com/reference/dockerfile/#buildkit-built-in-build-args)
 
-原生镜像使用 `native --native-build <材料清单> --receipt <新文件>`。清单的 `schema` 为
+原生镜像使用 `native --native-build <材料清单> --receipt <新文件>`。从仓库根目录给出
+`config/runtime-specs/<系列>/<文件>.json`。构建器从 `--commit` 提取角色目录、Dockerfile、
+材料清单和平台锁，系统包及运行时锁也须在该提交的 `config/runtime-specs/` 内。
+可以引用相邻系列的锁。外部源码由 `--source-directory` 单独提供。构建回执记录原生清单的
+路径和摘要，候选登记按同一源码提交复核角色、目标、基础镜像和锁。
+
+清单的 `schema` 为
 `sim-platform-runtime-build.v1`，`base_image` 固定系统图形库、CUDA 和各所需解释器。
 `runtimes` 为每个模拟器或策略指定 `name`、镜像内的 `python`、主次版本 `version`、
 相对于清单的依赖锁 `lock`、`lock_sha256` 和需实际导入的 `imports`。构建器在镜像内创建独立环境，
@@ -443,7 +449,13 @@ LIBERO 策略评测用 `python -m local_platform.libero_execution.source_package
 `source_artifact`。同一 profile 的 `model_artifact` 使用原项目的已登记模型版本，按新镜像摘要重新验证模型资格。
 工作台的单任务小样仍按所选协议的初态顺序、预热、seed 和时域运行，子集结果单列。
 
-ManiSkill 的锁定配方另含独立 CPython、CUDA PyTorch wheels、SAPIEN 图形库和视频编码器。
+ManiSkill 评测的仿真与策略容器共享锁定依赖层，分别构建 `maniskill-bench` 和
+`maniskill-policy`。前者使用集群任务入口，后者使用双容器策略入口。PPO 和 RGB SAC
+的策略容器使用 CPU，保留已锁定的 PyTorch 发行包身份。两个角色需要各自的镜像摘要和
+验收记录。驱动与 Vulkan ICD 由运行节点提供，PhysX 库、检查点和场景资产按锁单独挂载。
+首次启用前在目标节点验证设备注入、渲染、推理和容器间通信。
+
+评测配方另含独立 CPython、CUDA PyTorch wheels、SAPIEN 图形库和视频编码器。
 将已核对的官方 ManiSkill Git checkout 放在材料目录的 `ManiSkill/` 下。构建时从
 `maniskill-ppo-readme-example.v1` 读取上游提交和三个 PPO 源文件的摘要。可用
 `--wheelhouse` 指定完整的本地安装材料，每个 wheel 都需匹配锁定的 SHA-256。
@@ -459,10 +471,14 @@ PyPI 获取。清单登记专用 PyTorch 渠道时传入相同的 `--pytorch-cha
 ```
 
 ```bash
-python3 scripts/dev/build_capability_image.py native --commit HEAD \
+python3 scripts/dev/build_capability_image.py native --commit HEAD --role bench-maniskill \
   --native-build config/runtime-specs/maniskill/image-build.json \
   --source-directory "$SIM_NATIVE_SOURCE_DIR" \
-  --wheelhouse "$SIM_NATIVE_WHEEL_DIR" --receipt /tmp/maniskill-image-receipt.json
+  --wheelhouse "$SIM_NATIVE_WHEEL_DIR" --receipt /tmp/maniskill-bench-receipt.json
+python3 scripts/dev/build_capability_image.py native --commit HEAD --role policy-maniskill-torch \
+  --native-build config/runtime-specs/maniskill/image-build.json \
+  --source-directory "$SIM_NATIVE_SOURCE_DIR" \
+  --wheelhouse "$SIM_NATIVE_WHEEL_DIR" --receipt /tmp/maniskill-policy-receipt.json
 ```
 
 专家合成与交互采集使用独立的 `generation-maniskill` 镜像。它保留登记的

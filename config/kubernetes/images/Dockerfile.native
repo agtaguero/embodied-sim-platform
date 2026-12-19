@@ -45,3 +45,17 @@ USER 1000:1000
 RUN python -c 'import local_platform.cluster_pod.handlers'
 RUN python /opt/native-build/install_native.py --verify-sources
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
+# The two ManiSkill evaluation containers use the same locked interpreter and
+# sparse PPO checkout. They have separate entry points and image identities.
+FROM native AS maniskill-evaluation
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
+RUN --network=none python -c 'import json; from pathlib import Path; from local_platform.maniskill_execution.preflight import inspect_interpreter; inspect_interpreter(Path("/app"), json.loads(Path("config/runtime-specs/maniskill/native-evaluation.json").read_bytes()))'
+
+FROM maniskill-evaluation AS maniskill-bench
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
+FROM maniskill-evaluation AS maniskill-policy
+RUN --network=none python -c 'import local_platform.maniskill_execution.paired' \
+ && /app/.runtimes/envs/maniskill/bin/python -c 'from local_platform.maniskill_execution import paired_policy, paired_visual_policy'
+ENTRYPOINT ["python","-m","local_platform.maniskill_execution.paired"]
