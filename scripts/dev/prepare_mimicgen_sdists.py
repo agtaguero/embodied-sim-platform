@@ -28,13 +28,13 @@ SPECS = {"robocasa-mimicgen": ("gen-robocasa-mimicgen", "robocasa/mimicgen"),
 MIRROR = "https://pypi.tuna.tsinghua.edu.cn"
 
 
-def registered(recipe):
+def registered(recipe, *, read=Path.read_bytes):
     """Verify the output wheel against the consumer's actual pinned runtime, before any build."""
     role, prefix = SPECS[recipe]
-    spec = json.loads((ROOT / (prefix + "-build-sdists.json")).read_bytes())
+    spec = json.loads(read(ROOT / (prefix + "-build-sdists.json")))
     descriptor = ROOT / (prefix + "-image-build.json")
-    runtime, = json.loads(descriptor.read_bytes())["runtimes"]
-    lock = (descriptor.parent / runtime["lock"]).read_bytes()
+    runtime, = json.loads(read(descriptor))["runtimes"]
+    lock = read(descriptor.parent / runtime["lock"])
     if (sha256(lock).hexdigest() != runtime["lock_sha256"]
             or not spec["python_version"].startswith(runtime["version"] + ".")):
         raise ValueError("Inconsistent native lock or interpreter for " + role)
@@ -99,9 +99,9 @@ def verified_source(row, data):
     return data
 
 
-def backend_inputs(spec, directory, store):
+def backend_pins(spec, raw):
     """Pin the build environment independently of the target wheel and the user's uv cache."""
-    lines = build.locked_wheel_requirements(BACKEND_LOCK.read_bytes())
+    lines = build.locked_wheel_requirements(raw)
     pins = {}
     for line in lines:
         requirement, checksum = line.split()
@@ -111,8 +111,12 @@ def backend_inputs(spec, directory, store):
         pins[name] = (f"{name}-{version}-py3-none-any.whl", checksum.removeprefix("--hash=sha256:"))
     if pins.keys() != spec["build_constraints"].keys():
         raise ValueError("Incomplete build wheel lock")
+    return pins
+
+
+def backend_inputs(spec, directory, store):
     result = {}
-    for filename, checksum in pins.values():
+    for filename, checksum in backend_pins(spec, BACKEND_LOCK.read_bytes()).values():
         source = None
         if store and store.wheels.get(filename) == checksum:
             source = store.blob(checksum)

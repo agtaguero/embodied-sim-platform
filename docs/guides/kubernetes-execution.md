@@ -451,6 +451,21 @@ Web 构建可传 `--npm-cache "$SIM_NPM_CACHE"`。构建器只带入与该提交
 `sim-local.materials-catalog.v1`。对应的对象位于同一库的 `blobs/sha256/<前两位>/<摘要>`。
 只选 `cached` 状态。项目的依赖锁、Git 提交和配方仍以本次 `--commit` 为准。
 
+若已取得一批经确认的原件，用独立的扁平目录暂放本次要补的文件。选择对应角色，以同一提交的依赖锁和已有构件目录核对，再将原件追加到同一构件库。该步骤无需 Docker、安装器或网络。示例只处理首批三个角色。
+
+```bash
+python3 scripts/dev/ingest_image_materials.py --commit "$COMMIT" \
+  --role web --role control --role worker-data \
+  --material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256" \
+  --incoming "$BATCH_DIR" --min-free-bytes "$RESERVED_BYTES"
+```
+
+- 仅接受锁中允许的 Linux amd64 wheel、已登记的构建后端 wheel、源码 `.tar.gz`、npm `.tgz` 和 Debian `.deb`。保留原 wheel 和 Python 源包文件名，按实际文件名保留 `+` 等字符。npm 使用锁中的 SHA-512，建议以其 128 个十六进制字符加 `.tgz` 命名，避免不同包共用同一文件名。Debian 同时核对长度。基础镜像、Git 包、uv 等工具另行准备。禁止用软件安装目录代替归档。
+- 允许分批补齐，不接收子目录、软链接、无关文件和同批重复内容。先在构件库盘预留整批暂存空间及现场要求的剩余字节数，使用支持同卷硬链接的私有目录。空间检查无法阻止其他写入者并发消耗空间。
+- 保存命令输出的批次和摘要。新目录 `manifests/<批次>/catalog.json` 只继承可用于构建的登记项，保留父目录摘要。完整材料清单、缺件估算及其 SQLite 索引仍归原批次，不随入库更新。只有核对整批后才发布新目录，底层已存在的对象须按内容复用，失败可能留下未被引用的对象。
+- 同名 wheel 或源码包变更摘要时默认停止。确认新提交允许新原件，并复核其他角色仍需的版本后，按需追加 `--supersede-sha256 旧原件的64位摘要`。新目录只改变该文件名的引用，旧批次和原件仍可用。传入未发生对应变更的旧摘要会停止。
+- 后续显式选择新目录和独立保存的 SHA-256 重算缺件，仍按下面的方法完成构建前检查。退回原目录只需选回原路径及摘要。入库不启动构建、授予使用资格或变更已部署版本。
+
 ```bash
 python3 scripts/dev/build_capability_image.py cpu-data --commit HEAD \
   --material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256" \
