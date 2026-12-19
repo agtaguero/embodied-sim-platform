@@ -407,7 +407,9 @@ Web 构建可传 `--npm-cache "$SIM_NPM_CACHE"`。构建器只带入与该提交
 来源提交取自仓库 `config/runtime-specs/<family>/source.json`；权重及完整数据版本由已封存的对象引用提供。
 
 `component` 可选用注册的子模块或策略版本，`destination` 可指定父仓库内的
-gitlink 路径。构建仅装入选定源码的 Git 对象，并验证原提交与干净索引。
+gitlink 路径。构建使用本地 Git 提交、目录树和选定源码的文件对象，保留完整路径索引。
+未选中的资产只保留索引条目。缺少所选对象时构建失败，禁用 Git 的自动补取和 LFS 下载。
+请将 HDF5 等数据文件单独入库。若源码路径含未解析的 LFS 指针，先核对来源和材料清单。
 设置 `catalog_id` 后，worker 的配方查询和冻结会使用该镜像解释器。
 手动 MuJoCo 采集镜像的输入已经固定。可执行以下命令产生本地 OCI 回执。
 

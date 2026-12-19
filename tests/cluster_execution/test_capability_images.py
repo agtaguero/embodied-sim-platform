@@ -172,7 +172,7 @@ def test_archive_keeps_image_source_readable_under_private_build_umask(tmp_path)
     assert (context / "local_platform/__init__.py").stat().st_mode & 0o777 == 0o644
 
 
-def test_native_checkout_keeps_commit_and_only_requested_blob_contents(tmp_path):
+def test_native_checkout_keeps_commit_and_only_requested_blob_contents(tmp_path, monkeypatch):
     upstream = tmp_path / "upstream"
     upstream.mkdir()
 
@@ -182,7 +182,10 @@ def test_native_checkout_keeps_commit_and_only_requested_blob_contents(tmp_path)
     git("init", "--quiet", "--template=")
     (upstream / "sim.py").write_text("ENGINE = 'fixture'\n")
     (upstream / "withheld.bin").write_bytes(b"unselected fixture")
-    git("add", "sim.py", "withheld.bin")
+    (upstream / "assets").mkdir()
+    (upstream / "assets/demos.hdf5").write_bytes(b"official episodes")
+    (upstream / "assets/index.py").write_text("version https://git-lfs.github.com/spec/v1\n")
+    git("add", "sim.py", "withheld.bin", "assets")
     git(
         "-c",
         "user.name=Test",
@@ -195,9 +198,14 @@ def test_native_checkout_keeps_commit_and_only_requested_blob_contents(tmp_path)
     )
     commit = git("rev-parse", "HEAD")
     packed = tmp_path / "image-source"
-    build["sparse_source"](upstream, commit, ["sim.py"], packed)
     repeat = tmp_path / "repeat-source"
-    build["sparse_source"](upstream, commit, ["sim.py"], repeat)
+    trace = tmp_path / "trace.jsonl"
+    with monkeypatch.context() as scoped:
+        scoped.setenv("GIT_TRACE2_EVENT", str(trace))
+        build["sparse_source"](upstream, commit, ["sim.py"], packed)
+        # A cached source bundle already omits asset blobs.
+        build["sparse_source"](packed, commit, ["sim.py"], repeat)
+    assert not [line for line in trace.read_text().splitlines() if json.loads(line)["event"] == "error"]
 
     def files(directory):
         return {
@@ -206,6 +214,12 @@ def test_native_checkout_keeps_commit_and_only_requested_blob_contents(tmp_path)
         }
 
     assert files(packed) == files(repeat)
+    assert not (packed / "assets").exists()
+    assert "S assets/demos.hdf5" in build["git"](packed, "ls-files", "-t").splitlines()
+    with pytest.raises(ValueError, match="ordinary native code"):
+        build["sparse_source"](upstream, commit, ["assets/demos.hdf5"], tmp_path / "dataset")
+    with pytest.raises(ValueError, match="Git LFS pointer"):
+        build["sparse_source"](upstream, commit, ["assets/index.py"], tmp_path / "pointer")
     (repeat / "sim.py").write_text("ENGINE = 'changed'\n")
     assert build["git"](repeat, "status", "--porcelain", "--untracked-files=no") == "M sim.py"
     assert (packed / "sim.py").read_bytes() == (upstream / "sim.py").read_bytes()

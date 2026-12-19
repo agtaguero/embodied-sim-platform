@@ -28,8 +28,13 @@ STANDARD_ROLES = {
 }
 
 
+def local_git_env():
+    # Build inputs must be local. Partial clones must not fetch unselected benchmark data.
+    return {**os.environ, "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1", "GIT_LFS_SKIP_SMUDGE": "1"}
+
+
 def git(root, *args):
-    return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+    return subprocess.check_output(["git", "-C", str(root), *args], text=True, env=local_git_env()).strip()
 
 
 def archive(root, commit, paths, target):
@@ -37,7 +42,7 @@ def archive(root, commit, paths, target):
     with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".tar") as tar:
         subprocess.run(
             ["git", "-C", str(root), "-c", "tar.umask=0022", "archive", commit,
-             "--format=tar", "--output", tar.name, "--", *paths], check=True
+             "--format=tar", "--output", tar.name, "--", *paths], check=True, env=local_git_env()
         )
         # The staging parent is private. Preserve the image worker's read and execute modes.
         subprocess.run(["tar", "--no-same-owner", "--same-permissions", "-xf", tar.name, "-C", str(target)], check=True)
@@ -77,47 +82,55 @@ def registered_source(catalog, component):
 
 def sparse_source(checkout, commit, paths, target):
     """Keep the upstream commit and tracked index for normal native Git identity checks."""
-    entries = subprocess.check_output(["git", "-C", str(checkout), "ls-tree", "-r", "-t", "-z", commit])
+    env = local_git_env()
+    entries = subprocess.check_output(["git", "-C", str(checkout), "ls-tree", "-r", "-t", "-z", commit], env=env)
     objects = {commit}
     selected = set()
+    index, omitted = bytearray(), bytearray()
     for entry in filter(None, entries.split(b"\0")):
         header, raw_path = entry.split(b"\t", 1)
         mode, kind, oid = header.decode().split()
         path = raw_path.decode()
         if kind == "tree":
             objects.add(oid)
-        elif any(path == p or path.startswith(p + "/") for p in paths):
-            if (
-                mode not in {"100644", "100755"}
-                or any(
-                    part.startswith(".") and part not in {".gitmodules", ".gitignore", ".python-version"}
-                    for part in PurePosixPath(path).parts
-                )
-                or Path(path).suffix.lower()
-                in {
-                    ".pt",
-                    ".pth",
-                    ".bin",
-                    ".ckpt",
-                    ".safetensors",
-                    ".sqlite",
-                    ".sqlite3",
-                    ".db",
-                    ".log",
-                    ".pem",
-                    ".key",
-                    ".zip",
-                    ".tar",
-                    ".mp4",
-                    ".parquet",
-                    ".npz",
-                    ".npy",
-                    ".pkl",
-                }
-            ):
-                raise ValueError("Select ordinary native code files and materialize datasets and weights separately")
-            objects.add(oid)
-            selected.add(path)
+            continue
+        index.extend(entry + b"\0")
+        if not any(path == p or path.startswith(p + "/") for p in paths):
+            omitted.extend(raw_path + b"\0")
+            continue
+        if (
+            mode not in {"100644", "100755"}
+            or any(
+                part.startswith(".") and part not in {".gitmodules", ".gitignore", ".python-version"}
+                for part in PurePosixPath(path).parts
+            )
+            or Path(path).suffix.lower()
+            in {
+                ".pt",
+                ".pth",
+                ".bin",
+                ".ckpt",
+                ".safetensors",
+                ".sqlite",
+                ".sqlite3",
+                ".db",
+                ".log",
+                ".pem",
+                ".key",
+                ".zip",
+                ".tar",
+                ".mp4",
+                ".parquet",
+                ".h5",
+                ".hdf5",
+                ".npz",
+                ".npy",
+                ".pkl",
+            }
+        ):
+            raise ValueError("Select ordinary native code files and materialize datasets and weights separately")
+        objects.add(oid)
+        selected.add(path)
     if not selected or any(not any(p == s or s.startswith(p + "/") for s in selected) for p in paths):
         raise ValueError("A registered native source selection is empty")
     objects.add(git(checkout, "rev-parse", commit + "^{tree}"))
@@ -128,12 +141,14 @@ def sparse_source(checkout, commit, paths, target):
             ["git", "-C", str(checkout), "pack-objects", "--stdout"],
             input=("\n".join(sorted(objects)) + "\n").encode(),
             stdout=pack,
+            env=env,
             check=True,
         )
         pack.seek(0)
         subprocess.run(
             ["git", "-C", str(target), "index-pack", "--stdin", "--fix-thin"],
             stdin=pack,
+            env=env,
             stdout=subprocess.DEVNULL,
             check=True,
         )
@@ -144,19 +159,22 @@ def sparse_source(checkout, commit, paths, target):
     (repo / "info/sparse-checkout").write_text("".join("/" + p + "\n" for p in paths))
     git(target, "config", "core.sparseCheckout", "true")
     git(target, "config", "core.sparseCheckoutCone", "false")
-    git(target, "read-tree", "-mu", commit)
-    if git(target, "rev-parse", "HEAD") != commit or git(target, "status", "--porcelain", "--untracked-files=no"):
-        raise ValueError("Native source identity did not survive sparse materialization")
-    # Preserve Git's sparse selection without baking staging inode numbers and times into the image.
+    # read-tree tries to load omitted blobs. Use the original tree's modes, names
+    # and IDs for the complete index, then check out only the selected paths.
     prefix = ["git", "-C", str(target)]
-    entries = subprocess.check_output([*prefix, "ls-files", "-t", "-z"]).split(b"\0")
-    skipped = b"".join(entry[2:] + b"\0" for entry in entries if entry.startswith(b"S "))
-    index = repo / "image-index"
-    environment = {**os.environ, "GIT_INDEX_FILE": str(index.resolve())}
-    subprocess.run([*prefix, "read-tree", commit], env=environment, check=True)
-    subprocess.run([*prefix, "update-index", "--skip-worktree", "-z", "--stdin"],
-                   input=skipped, env=environment, check=True)
-    index.replace(repo / "index")
+    subprocess.run([*prefix, "update-index", "-z", "--index-info"], input=index, env=env, check=True)
+    subprocess.run([*prefix, "update-index", "--skip-worktree", "-z", "--stdin"], input=omitted, env=env, check=True)
+    names = b"".join(name.encode() + b"\0" for name in sorted(selected))
+    subprocess.run([*prefix, "checkout-index", "-z", "--stdin"], input=names, env=env, check=True)
+    for name in selected:
+        with (target / name).open("rb") as source:
+            if source.read(42).startswith(b"version https://git-lfs.github.com/spec/v1"):
+                raise ValueError("A selected source is an unresolved Git LFS pointer")
+    # Do not write checkout-specific file times and inodes into the image index.
+    if git(target, "rev-parse", "HEAD") != commit or git(
+        target, "--no-optional-locks", "status", "--porcelain", "--untracked-files=no"
+    ):
+        raise ValueError("Native source identity did not survive sparse materialization")
 
 
 def system_lock(descriptor, entry, materials):
