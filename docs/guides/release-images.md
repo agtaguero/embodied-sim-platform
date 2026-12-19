@@ -72,6 +72,13 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - `unchanged` 仅表示比较范围内的代码和锁没有相关变化。更换外部基础镜像、构建参数或非 Git 输入要显式选中相应角色执行 `--initial`。部署配置另行核对，`deployment_paths` 是比较区间内的提示，不能证明线上配置一致。
 - 可用 `--values` 检查当前站点的 JSON 镜像绑定。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。计划不授予发布或执行资格。
 
+可在计划命令上追加 `--material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256"`。
+`materials.requirements` 汇总此次 `build` 角色的 wheel、npm、Debian 包和外部 Git 提交，列出各自的使用角色。
+相同要求只列一行。Python 版本、允许的哈希集合或专用文件名不同会分行，一份通用 wheel 可能满足多行。
+`not_indexed` 是未匹配的要求数。另行提供的目录和基础镜像不纳入该数字，`base_inputs` 中的空值表示基础镜像由站点指定。
+此步骤只读已提交的配方、依赖锁和构件目录，不扫描大文件，也不访问网络。仍须在[构建前核验材料](kubernetes-execution.md)
+并单独核对基础镜像与实际执行资格。
+
 ## 发布一个新构建
 
 应用发布层和 Web 发布层将所选 Git 提交写入镜像的 `org.opencontainers.image.revision` 标签。构建器从实际加载的镜像读回标签，再生成构建回执。

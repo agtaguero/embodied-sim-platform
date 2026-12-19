@@ -12,6 +12,7 @@ import pytest
 
 from scripts.dev import build_capability_image as build
 from scripts.dev.image_materials import MaterialCatalog
+from scripts.dev import plan_image_updates as updates
 
 BASE = "test.invalid/python@sha256:" + "b" * 64
 
@@ -162,6 +163,108 @@ def test_npm_and_debian_are_selected_by_lock_and_rehashed(tmp_path):
             for stage in (build.web_packages, build.debian_packages):
                 with pytest.raises(ValueError, match="digest"):
                     stage(ctx, None, offline=True, store=store)
+
+
+@pytest.fixture
+def committed_inputs(monkeypatch):
+    revision = "9" * 40
+    overridden = {}
+
+    def frozen(root, *args):
+        if args == ("rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"):
+            return revision.encode()
+        assert args[:2] == ("cat-file", "blob") and args[2].startswith(revision + ":")
+        name = args[2].partition(":")[2]
+        return overridden[name] if name in overridden else (build.ROOT / name).read_bytes()
+
+    monkeypatch.setattr(updates, "git", frozen)
+    monkeypatch.setattr(MaterialCatalog, "blob", lambda *args: pytest.fail("index lookup read a payload"))
+    return overridden
+
+
+def test_offline_plan_lists_every_candidate_once_per_compatible_lock(tmp_path, committed_inputs, monkeypatch, capsys):
+    path, digest = catalog(tmp_path, wheel("sample", b"unrelated"))
+    args = ["plan", "--initial", "--material-catalog", str(path)]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit):
+        updates.main()
+    args.extend(["--catalog-sha256", digest])
+    updates.main()
+    plan = json.loads(capsys.readouterr().out)
+    result = plan["materials"]
+    assert result["catalog_sha256"] == digest
+    assert not result["payloads_checked"] and not result["base_images_checked"]
+    selected = {role for role, row in plan["roles"].items() if row["action"] == "build"}
+    rows = result["requirements"]
+    assert {role for row in rows for role in row["roles"]} == set(result["base_inputs"]) == selected
+    assert result["not_indexed"] == len(rows)
+    assert {"wheel", "npm", "deb", "git-pack"} == {row["kind"] for row in rows}
+    assert set(result["base_inputs"]["web"]) == {"NODE_IMAGE", "WEB_IMAGE"}
+    assert result["base_inputs"]["worker-lerobot-export"]["EXPORT_PYTHON_IMAGE"] is None
+    assert result["base_inputs"]["policy-groot"]["NATIVE_PYTHON_IMAGE"].startswith("docker.io/library/python@sha256:")
+    assert any(row["kind"] == "git-pack" and "gen-robocasa-mimicgen" in row["roles"] for row in rows)
+    assert any(row.get("filename") and "policy-groot" in row["roles"] for row in rows)
+    common = [row for row in rows if row["name"].startswith("fastapi==") and row["python"] == "3.10"]
+    assert len(common) == 1 and set(common[0]["roles"]) == selected - {"web"}
+
+
+def test_material_review_combines_role_requirements_without_qualifying_any_file(tmp_path, committed_inputs):
+    roles = ["control", "worker-data", "web", "worker-resource", "bench-maniskill", "policy-groot"]
+    plan = updates.plan(build.ROOT, "HEAD", initial=True, roles=roles)
+    plan["roles"]["control"]["action"] = "unchanged"
+    plan["roles"]["policy-groot"]["action"] = "hold"
+    store = MaterialCatalog(*catalog(tmp_path), None)
+    rows = updates.material_review(build.ROOT, plan, store)["requirements"]
+    assert not any({"control", "policy-groot"}.intersection(row["roles"]) for row in rows)
+    assert all(not item["indexed"] for item in rows)
+    source = next(x for x in rows if x["kind"] == "git-pack")
+    wheel_row = next(x for x in rows if x["name"].startswith("fastapi==") and x["python"] == "3.10")
+    npm = next(x for x in rows if x["kind"] == "npm")
+    deb = next(x for x in rows if x["kind"] == "deb")
+    store.npm[npm["sha512"]] = "a" * 64
+    store.debs[deb["sha256"]] = deb["sha256"]
+    store.packs[source["name"], "d" * 40] = ("a" * 64, "b" * 40)
+    prefix = wheel_row["name"].replace("==", "-")
+    store.wheels[prefix + "-cp312-cp312-linux_x86_64.whl"] = wheel_row["sha256"][0]
+    store.wheels[prefix + "-py3-none-any.whl"] = "c" * 64
+    misses = updates.material_review(build.ROOT, plan, store)
+    assert misses["not_indexed"] == len(rows) - 2
+    assert {x["kind"] for x in misses["requirements"] if x["indexed"]} == {"deb", "npm"}
+    store.packs[source["name"], source["revision"]] = ("a" * 64, "b" * 40)
+    store.wheels[prefix + "-py3-none-any.whl"] = wheel_row["sha256"][0]
+    hits = updates.material_review(build.ROOT, plan, store)
+    assert hits["not_indexed"] == len(rows) - 4
+    assert any(x.get("matches") == wheel_row["sha256"][:1] and x["indexed"] for x in hits["requirements"])
+    assert not store.receipt()["objects"]
+
+
+def test_vendor_material_requires_the_registered_upstream_filename_and_digest(tmp_path, committed_inputs):
+    plan = updates.plan(build.ROOT, "HEAD", initial=True, roles=["policy-groot"])
+    store = MaterialCatalog(*catalog(tmp_path), None)
+
+    def flash():
+        rows = updates.material_review(build.ROOT, plan, store)["requirements"]
+        return next(x for x in rows if x.get("filename") and x["name"].startswith("flash-attn=="))
+
+    row = flash()
+    digest, = row["sha256"]
+    # The installer name alone cannot stand in for the upstream CUDA variant.
+    version = row["name"].partition("==")[2]
+    suffix = row["filename"].split("-", 2)[2]
+    store.wheels[f"flash_attn-{version}-{suffix}"] = digest
+    store.wheels[row["filename"]] = "f" * 64
+    assert not flash()["indexed"]
+    store.wheels[row["filename"]] = digest
+    assert flash()["matches"] == [digest]
+
+
+def test_plan_reports_broken_native_lock_before_listing_candidates(tmp_path, committed_inputs):
+    plan = updates.plan(build.ROOT, "HEAD", initial=True, roles=["worker-resource"])
+    entry = json.loads((build.ROOT / updates.CAPTURE).read_bytes())["system_packages"]
+    key = updates.native_lock_path(updates.CAPTURE, entry)
+    committed_inputs[key] = (build.ROOT / key).read_bytes() + b" "
+    with pytest.raises(ValueError, match="lock differs"):
+        updates.material_review(build.ROOT, plan, MaterialCatalog(*catalog(tmp_path), None))
 
 
 def sparse_pack(tmp_path):

@@ -203,6 +203,12 @@ def system_lock(descriptor, entry, materials):
     raw = recipe_lock(descriptor, entry["lock"])
     if sha256(raw).hexdigest() != entry["lock_sha256"]:
         raise ValueError("System package inventory differs from its declared digest")
+    system_requirements(raw)
+    (materials / "system.json").write_bytes(raw)
+    return entry["lock_sha256"]
+
+
+def system_requirements(raw):
     doc = json.loads(raw)
     if doc.get("schema") != "sim-platform-debian-packages.v1" or not doc.get("packages"):
         raise ValueError("Expected a nonempty Debian package inventory")
@@ -221,8 +227,7 @@ def system_lock(descriptor, entry, materials):
             or package["size"] <= 0
         ):
             raise ValueError("Invalid signed Debian package identity")
-    (materials / "system.json").write_bytes(raw)
-    return entry["lock_sha256"]
+    return doc["packages"]
 
 
 def linux_wheel_candidate(filename, python_version):
@@ -302,12 +307,9 @@ def wheel_files(wheelhouse, store):
     return local, store.wheels if store is not None else {}
 
 
-def stage_wheels(wheelhouse, requirements, destination, *, require_all=True, linux_python=None, store=None):
-    """Select from sealed releases and any additional operator-provided wheelhouse."""
-    local, sealed = wheel_files(wheelhouse, store)
+def wheel_matches(requirements, filenames, linux_python):
     wheels = {}
-    selected = {}
-    for filename in sorted(local.keys() | sealed.keys()):
+    for filename in sorted(filenames):
         if linux_python and not linux_wheel_candidate(filename, linux_python):
             continue
         fields = filename.split("-")
@@ -319,8 +321,16 @@ def stage_wheels(wheelhouse, requirements, destination, *, require_all=True, lin
         name, version = spec.split("==", 1)
         key = (re.sub(r"[-_.]+", "-", name.partition("[")[0]).lower(), version)
         accepted = {item.removeprefix("--hash=sha256:") for item in hashes}
+        yield spec, accepted, wheels.get(key, [])
+
+
+def stage_wheels(wheelhouse, requirements, destination, *, require_all=True, linux_python=None, store=None):
+    """Select from sealed releases and any additional operator-provided wheelhouse."""
+    local, sealed = wheel_files(wheelhouse, store)
+    selected = {}
+    for spec, accepted, names in wheel_matches(requirements, local.keys() | sealed.keys(), linux_python):
         found = False
-        for filename in wheels.get(key, []):
+        for filename in names:
             checksum = sealed.get(filename)
             if checksum in accepted:
                 path = store.blob(checksum)
@@ -454,17 +464,7 @@ def npm_linux_amd64(row):
     return True
 
 
-def web_packages(context, cache, *, offline=False, store=None):
-    destination = context / "config/kubernetes/images/locked-npm"
-    destination.mkdir(parents=True)
-    if cache is None and store is None:
-        if offline:
-            raise ValueError("Offline Web builds require --npm-cache")
-        return []
-    if cache is not None and not cache.is_dir():
-        raise ValueError("Missing operator npm cache directory")
-    lock = json.loads((context / "apps/web/package-lock.json").read_bytes())
-    kept = set()
+def npm_requirements(lock, *, offline):
     for key, row in lock["packages"].items():
         if not key or (offline and row.get("optional") is True and not npm_linux_amd64(row)):
             continue
@@ -477,6 +477,21 @@ def web_packages(context, cache, *, offline=False, store=None):
         if url.scheme != "https" or url.netloc != "registry.npmjs.org" or value is None:
             raise ValueError("A staged npm release needs a public registry URL and pinned SHA-512")
         checksum = base64.b64decode(value[1], validate=True).hex()
+        yield key, checksum
+
+
+def web_packages(context, cache, *, offline=False, store=None):
+    destination = context / "config/kubernetes/images/locked-npm"
+    destination.mkdir(parents=True)
+    if cache is None and store is None:
+        if offline:
+            raise ValueError("Offline Web builds require --npm-cache")
+        return []
+    if cache is not None and not cache.is_dir():
+        raise ValueError("Missing operator npm cache directory")
+    lock = json.loads((context / "apps/web/package-lock.json").read_bytes())
+    kept = set()
+    for key, checksum in npm_requirements(lock, offline=offline):
         relative = Path("sha512", checksum[:2], checksum[2:4], checksum[4:])
         if checksum in kept:
             continue
@@ -520,18 +535,22 @@ def debian_packages(materials, cache, *, offline=False, store=None):
 
 
 def mimicgen_contract(context, runtime, locked):
-    directory = context / "config/runtime-specs/robocasa"
-    contract = json.loads((directory / "mimicgen-image-compatibility.json").read_bytes())
-    task = context / "config/generation/robocasa-mimicgen-tasks/OpenFridgeDrawer.json"
-    published = (directory / "mimicgen-packages.lock").read_bytes()
-    wheels = (directory / "mimicgen-linux-amd64-cp311-cu126.lock.txt").read_bytes()
+    return mimicgen_inputs(lambda name: (context / name).read_bytes(), runtime, locked)
+
+
+def mimicgen_inputs(read, runtime, locked):
+    directory = "config/runtime-specs/robocasa/"
+    contract = json.loads(read(directory + "mimicgen-image-compatibility.json"))
+    task = read("config/generation/robocasa-mimicgen-tasks/OpenFridgeDrawer.json")
+    published = read(directory + "mimicgen-packages.lock")
+    wheels = read(directory + "mimicgen-linux-amd64-cp311-cu126.lock.txt")
     if (runtime.get("compatibility") != contract["recipe_id"] or runtime["name"] != "generation-robocasa-mimicgen"
             or runtime.get("catalog_id") != runtime["name"] or runtime["version"] != "3.11"
-            or sha256(task.read_bytes()).hexdigest() != contract["task_definition_sha256"]
+            or sha256(task).hexdigest() != contract["task_definition_sha256"]
             or sha256(published).hexdigest() != contract["published_lock_sha256"]
             or sha256(wheels).hexdigest() != contract["wheel_lock_sha256"]):
         raise ValueError("MimicGen compatibility requires its enrolled recipe, interpreter and package lock")
-    binding = json.loads(task.read_bytes())["runtime"]
+    binding = json.loads(task)["runtime"]
     if binding["recipe_id"] != contract["recipe_id"] or set(binding["sources"]) != set(contract["source_versions"]):
         raise ValueError("MimicGen task requires its four frozen source repositories")
     def versions(lines):

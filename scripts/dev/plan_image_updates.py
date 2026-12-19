@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from functools import lru_cache
+from hashlib import sha256
 import json
 from pathlib import Path
 import posixpath
@@ -12,10 +13,12 @@ import subprocess
 
 if __package__:
     from . import build_capability_image as build, release_inventory as inventory
+    from .image_materials import MaterialCatalog
     from .release_site import image_bindings, records
 else:
     import build_capability_image as build
     import release_inventory as inventory
+    from image_materials import MaterialCatalog
     from release_site import image_bindings, records
 
 
@@ -70,6 +73,13 @@ def capability(role, recipe):
     return None
 
 
+def native_lock_path(descriptor, entry):
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(descriptor), entry["lock"]))
+    if not path.startswith(SPECS):
+        raise ValueError("Native lock outside runtime specifications")
+    return path
+
+
 def native_inputs(read, recipe, role):
     descriptor = recipe.get("materials")
     if role == "worker-resource":
@@ -83,13 +93,7 @@ def native_inputs(read, recipe, role):
     entries += [runtime["vendor_wheels"] for runtime in entries if "vendor_wheels" in runtime]
     if "system_packages" in spec:
         entries.append(spec["system_packages"])
-    paths = {descriptor}
-    for entry in entries:
-        path = posixpath.normpath(posixpath.join(posixpath.dirname(descriptor), entry["lock"]))
-        if not path.startswith(SPECS):
-            raise ValueError("Native lock outside runtime specifications")
-        paths.add(path)
-    return paths
+    return {descriptor, *(native_lock_path(descriptor, entry) for entry in entries)}
 
 
 def changed_paths(root, base, target):
@@ -127,7 +131,7 @@ def compare(root, base, target, catalog, roles):
     def affected(path):
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}
-        if path in {".dockerignore", ".gitattributes", "scripts/dev/build_capability_image.py"}:
+        if path in {".dockerignore", ".gitattributes", "scripts/dev/build_capability_image.py", "scripts/dev/image_materials.py"}:
             return roles
         if path == "config/version.json":
             return {"web", "control"}
@@ -269,6 +273,92 @@ def plan(root, commit, *, initial=False, base=None, state=None, roles=(), values
     }
 
 
+def material_review(root, result, store):
+    """List every lock requirement for changed, buildable roles. Never read payloads or call Docker."""
+    commit = result["source_commit"]
+    requirements, bases = {}, {}
+
+    @lru_cache(maxsize=None)
+    def read(path):
+        return git(root, "cat-file", "blob", commit + ":" + path)
+
+    def add(role, kind, name, present, **details):
+        item = {"kind": kind, "name": name, "indexed": present, **details}
+        key = json.dumps(item, sort_keys=True)
+        requirements.setdefault(key, {**item, "roles": set()})["roles"].add(role)
+
+    def wheels(role, lines, version, vendor=None):
+        for spec, allowed, names in build.wheel_matches(lines, store.wheels, version):
+            pin = (vendor or {}).get(spec.partition("==")[0])
+            if pin:
+                names = [pin["filename"]]
+            hits = sorted({store.wheels[name] for name in names if store.wheels.get(name) in allowed})
+            add(role, "wheel", spec, bool(hits), python=version, sha256=sorted(allowed),
+                filename=pin["filename"] if pin else None, matches=hits)
+
+    def source(role, name, revision):
+        add(role, "git-pack", name, (name, revision) in store.packs, revision=revision)
+
+    def locked(descriptor, entry):
+        content = read(native_lock_path(descriptor, entry))
+        if sha256(content).hexdigest() != entry["lock_sha256"]:
+            raise ValueError("Image material lock differs from the selected commit: " + descriptor)
+        return content
+
+    for role, row in sorted(result["roles"].items()):
+        if row["action"] != "build":
+            continue
+        capability = row["capability"]
+        if capability == "web":
+            bases[role] = {"NODE_IMAGE": None, "WEB_IMAGE": None}
+            lock = json.loads(read("apps/web/package-lock.json"))
+            for key, checksum in build.npm_requirements(lock, offline=True):
+                add(role, "npm", key.rsplit("node_modules/", 1)[-1], checksum in store.npm,
+                    sha512=checksum, version=lock["packages"][key]["version"])
+            continue
+        bases[role] = {"PYTHON_IMAGE": None}
+        if capability == "cpu-export":
+            bases[role]["EXPORT_PYTHON_IMAGE"] = None
+        groups = build.platform_groups(lambda name: read(LOCKS + name), capability)
+        for group, lines in groups.items():
+            wheels(role, lines, "3.11" if group == "export" else "3.10")
+        if capability not in {"native", "cpu-resource"}:
+            continue
+        descriptor = CAPTURE if capability == "cpu-resource" else row["recipe"]["materials"]
+        spec = json.loads(read(descriptor))
+        if "system_packages" in spec:
+            entry = spec["system_packages"]
+            packages = build.system_requirements(locked(descriptor, entry))
+            for pkg in packages:
+                add(role, "deb", pkg["name"], pkg["sha256"] in store.debs,
+                    sha256=pkg["sha256"], version=pkg["version"], bytes=pkg["size"])
+        if capability != "native":
+            continue
+        bases[role]["PYTHON_IMAGE"] = build.pinned(spec["base_image"])
+        if "runtime_python_image" in spec:
+            bases[role]["NATIVE_PYTHON_IMAGE"] = build.pinned(spec["runtime_python_image"])
+        for runtime in spec["runtimes"]:
+            lines = build.locked_wheel_requirements(locked(descriptor, runtime))
+            version = runtime["version"]
+            vendor = None
+            if "vendor_wheels" in runtime:
+                vendor = build.vendor_inventory(locked(descriptor, runtime["vendor_wheels"]), lines, version)
+            wheels(role, lines, version, vendor)
+            if "compatibility" in runtime:
+                binding = build.mimicgen_inputs(read, runtime, lines)
+                for item in binding["sources"].values():
+                    source(role, item["directory"], item["revision"])
+        for item in spec["sources"]:
+            record, _ = build.native_source_record(item, read)
+            source(role, item["checkout"], record["commit"])
+    rows = [{**item, "roles": sorted(item["roles"])} for item in requirements.values()]
+    rows.sort(key=lambda r: (r["kind"], r["name"], json.dumps(r, sort_keys=True)))
+    return {
+        "catalog_sha256": store.checksum, "payloads_checked": False, "base_images_checked": False,
+        "base_inputs": bases, "requirements": rows, "not_indexed": sum(not r["indexed"] for r in rows),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", default="HEAD", help="Target local Git commit")
@@ -278,13 +368,20 @@ def main():
     mode.add_argument("--state", type=Path, help="Accepted site releases.json, never pending.json")
     parser.add_argument("--role", action="append", default=[], help="Restrict to a role, repeatable")
     parser.add_argument("--values", type=Path, help="Check current site JSON image bindings against --state")
+    parser.add_argument("--material-catalog", type=Path, help="List all build requirements against a local catalog")
+    parser.add_argument("--catalog-sha256", help="Independent SHA-256 for --material-catalog")
     args = parser.parse_args()
+    if (args.material_catalog is None) != (args.catalog_sha256 is None):
+        parser.error("Supply --material-catalog and --catalog-sha256 together")
     if args.state and args.state.name == "pending.json":
         parser.error("Use the accepted release inventory, not a pending release")
     try:
         result = plan(build.ROOT, args.commit, initial=args.initial, base=args.base, roles=args.role,
                       state=inventory.read(args.state) if args.state else None,
                       values=inventory.read(args.values) if args.values else None)
+        if args.material_catalog:
+            store = MaterialCatalog(args.material_catalog, args.catalog_sha256, None)
+            result["materials"] = material_review(build.ROOT, result, store)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2))

@@ -148,6 +148,13 @@ def test_compare_effective_requirement_groups_instead_of_installing_them(repo):
     assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == {"worker-lerobot-export"}
 
 
+def test_material_reader_change_rechecks_all_supported_builds(repo):
+    commit(repo, **{"scripts/dev/image_materials.py": "new staging policy"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert not scope(result, "unchanged")
+    assert scope(result) == scope(updates.plan(repo, "HEAD", initial=True))
+
+
 def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     from local_platform.cluster_pod.handlers import source_files
     worker = set(source_files(build.ROOT))
