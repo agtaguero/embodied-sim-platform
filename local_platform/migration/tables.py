@@ -9,6 +9,10 @@ import json
 from psycopg import sql
 
 
+# GLOB treats the underscore in SQLite's reserved prefix literally.
+SQLITE_TABLES = "SELECT name,sql FROM sqlite_master WHERE type='table' AND lower(name) NOT GLOB 'sqlite_*'"
+
+
 def quote(name):
     return '"' + name.replace('"', '""') + '"'
 
@@ -114,9 +118,7 @@ def domain_tables(source, target, schema, *, snapshot=None):
     if errors:
         raise ValueError(f"Legacy foreign-key error in {schema}.{errors[0]}")
     definitions, retained = [], []
-    entries = source.execute(
-        "SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid"
-    ).fetchall()
+    entries = source.execute(SQLITE_TABLES + " ORDER BY rowid").fetchall()
     if snapshot is not None and {name for name, _ in entries} != set(snapshot["tables"]):
         raise ValueError("The domain inventory differs from the sealed source")
     for name, ddl in entries:

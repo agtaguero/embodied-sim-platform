@@ -189,6 +189,11 @@ def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres
         history = restarted.get(families)
         assert history.is_success and {key, new_id} <= {row["id"] for row in history.json()["items"]}
     freeze_target(credential, files)
+    unused = tmp_path / "unused"
+    materialize(vault, unused)
+    with pytest.raises(ValueError, match="another database authority"):
+        reverse(credential, vault, unused, recovered)
+    assert not recovered.exists()
     report = reverse(credential, vault, files, recovered)
     assert report["verified_tables"] == result["verified_tables"]
     assert report["retained_empty_tables"] == result["retained_empty_tables"]

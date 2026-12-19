@@ -11,7 +11,7 @@ from local_platform.cluster_execution.artifacts import file_identity, ordinary
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
 from local_platform.resources.models import VersionRecord
 from local_platform.resources.service import content, digest, reference, references
-from .tables import measure, quote, source_tables
+from .tables import SQLITE_TABLES, measure, quote, source_tables
 
 
 # The target reads immutable object bindings. Local cache ownership and scan
@@ -111,7 +111,7 @@ def source_write_window(live_database, database, definitions, expected):
     with closing(sqlite3.connect(live.as_uri() + "?mode=rw", uri=True, timeout=0)) as writer:
         writer.execute("BEGIN IMMEDIATE")
         try:
-            names = {r[0] for r in writer.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+            names = {name for name, _ in writer.execute(SQLITE_TABLES)}
             if names != set(definitions):
                 raise ValueError("Live resource schema changed after the offline snapshot")
             for name, digest in expected.items():

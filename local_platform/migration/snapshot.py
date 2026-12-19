@@ -15,7 +15,7 @@ from local_platform.version import VERSION
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import freeze, legacy_ownership, snapshot_connection, unclosed_work
 from .files import inventory, stream_digest
-from .tables import DomainTable, measure, quote
+from .tables import SQLITE_TABLES, DomainTable, measure, quote
 
 
 ORDINALS = {
@@ -68,9 +68,7 @@ def database_snapshot(root, vault, domain, relative):
             ):
                 raise ValueError("Inconsistent SQLite snapshot: " + domain)
             tables = {}
-            for (name,) in backup.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid"
-            ):
+            for name, _ in backup.execute(SQLITE_TABLES + " ORDER BY rowid"):
                 cols = backup.execute("PRAGMA table_info(" + quote(name) + ")").fetchall()
                 keys = tuple(row[1] for row in sorted((c for c in cols if c[5]), key=lambda c: c[5]))
                 if not keys:
@@ -101,9 +99,7 @@ def historical_snapshot(root, vault, domain, relative):
     ):
         tmp = Path(stream.name)
         try:
-            for (name,) in db.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-            ):
+            for name, _ in db.execute(SQLITE_TABLES + " ORDER BY name"):
                 columns = db.execute("PRAGMA table_info(" + quote(name) + ")").fetchall()
                 names = [c[1] for c in columns if c[1] not in LOCAL_ONLY]
                 keys = [c[1] for c in sorted((col for col in columns if col[5]), key=lambda col: col[5])]

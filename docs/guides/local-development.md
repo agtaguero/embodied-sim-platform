@@ -133,7 +133,7 @@ py=.venv/bin/python
 
 启动目标应用时设置 `SIM_PLATFORM_DOMAIN_BACKEND=postgresql`、`SIM_PLATFORM_DATABASE_CREDENTIAL_FILE` 和 `SIM_PLATFORM_DATA="$NEW_TEST_ROOT"`。切换前原有模型的资格、镜像和 profile 身份保留在历史证据中。远程历史 attempt 可用原 ID 查询，原 worker token 不进入新账本。
 
-目标尚未激活时，可用 `abort-before-activation --credential-file "$TEST_DB_CREDENTIAL" --source "$OLD_TEST_ROOT" --vault "$PRIVATE_VAULT"` 关闭该次导入并重新开放原根。目标已经接单时，先排空并停止目标服务，再冻结当前状态。可表达为旧格式的领域数据可回迁到一个新根。
+目标尚未激活时，可用 `abort-before-activation --credential-file "$TEST_DB_CREDENTIAL" --source "$OLD_TEST_ROOT" --vault "$PRIVATE_VAULT"` 关闭该次导入并重新开放原根。目标已经接单时，先排空并停止目标服务，再冻结当前状态。可表达为旧格式的领域数据可回迁到一个新根。两条命令使用同一份当前文件根。回迁时核对冻结数据库的实例 ID、来源 ID 和快照摘要。另从同一快照初始化的未启用目录缺少切换以来的增删记录，会被拒绝。带有相同实例标记的历史副本仍可能过期，操作时需核对挂载和冻结时间。恢复目标须位于当前文件根和快照目录之外。
 
 ```bash
 "$py" -m local_platform.migration freeze --credential-file "$TEST_DB_CREDENTIAL" --current-files "$NEW_TEST_ROOT"

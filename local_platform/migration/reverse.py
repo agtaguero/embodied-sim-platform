@@ -15,6 +15,7 @@ from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, snapshot_connection, unclosed_work
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, generation_document
+from .materialize import require_files, require_instance
 from .snapshot import read_manifest, verify_snapshot
 from .tables import domain_tables, measure, measure_target, quote, verify_retained_tables
 
@@ -36,8 +37,6 @@ def freeze_target(credential, files):
         if state not in {"ACTIVE", "FROZEN"}:
             raise RuntimeError("Only an active domain authority can be frozen")
         require_idle_controller(db)
-        from .materialize import require_instance
-
         require_instance(files, instance)
         if unclosed_work(files):
             raise RuntimeError("The active control file root still contains unreclaimed work")
@@ -126,23 +125,27 @@ def reverse(credential, vault, current_files, destination):
     verify_snapshot(vault, manifest)
     destination = Path(destination).absolute()
     current_files = Path(current_files).resolve(strict=True)
-    from .materialize import require_files
-
     require_files(current_files, manifest)
     if (
-        destination.exists()
+        destination.resolve() != destination
+        or destination.exists()
         or destination.is_symlink()
+        or vault in destination.parents
         or destination == current_files
         or current_files in destination.parents
     ):
         raise ValueError("Reverse migration requires a separate new destination")
     with connect(credential) as db, db.transaction():
         require_schema(db)
-        state, source = db.execute(
-            "SELECT state,source_id::text FROM domain_authority WHERE singleton FOR UPDATE"
+        state, instance, source, digest = db.execute(
+            "SELECT state,instance_id::text,source_id::text,snapshot_sha256 "
+            "FROM domain_authority WHERE singleton FOR UPDATE"
         ).fetchone()
-        if state != "FROZEN" or source != manifest["source_id"]:
-            raise RuntimeError("Reverse migration requires this source's frozen PostgreSQL authority")
+        if state != "FROZEN" or source != manifest["source_id"] or digest != manifest["sha256"]:
+            raise RuntimeError("Reverse migration requires this snapshot's frozen PostgreSQL authority")
+        # Two roots can be hydrated from the same vault. Only an activated
+        # instance can supply post-cutover files and intentional deletions.
+        require_instance(current_files, instance)
         if db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone():
             raise ValueError("Versioned task history requires PostgreSQL restore; legacy SQLite cannot represent it")
         if db.execute("""SELECT 1 FROM artifact_uploads u WHERE NOT EXISTS (
