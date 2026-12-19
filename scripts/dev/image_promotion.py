@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 if __package__:
     from .build_capability_image import (
-        mimicgen_inputs, runtime_environment, verify_mimicgen_sources,
+        editable_settings, mimicgen_inputs, runtime_environment, verify_mimicgen_sources,
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
     from .plan_image_updates import native_lock_path
@@ -27,7 +27,7 @@ if __package__:
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
     from build_capability_image import (
-        mimicgen_inputs, runtime_environment, verify_mimicgen_sources,
+        editable_settings, mimicgen_inputs, runtime_environment, verify_mimicgen_sources,
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
     from plan_image_updates import native_lock_path
@@ -96,8 +96,7 @@ def check_native_inputs(receipt, recipe):
     for runtime, row in zip(spec["runtimes"], native["runtimes"]):
         lines = locked_wheel_requirements(locked(runtime))
         expected = runtime_environment(runtime)
-        if "editable_source" in runtime:
-            expected["editable_source"] = runtime["editable_source"]
+        expected.update(editable_settings(runtime))
         if "compatibility" in runtime:
             if len(spec["runtimes"]) != 1 or spec["sources"]:
                 raise ValueError("MimicGen requires an isolated four-source image")

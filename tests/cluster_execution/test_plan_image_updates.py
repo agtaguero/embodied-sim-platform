@@ -43,10 +43,11 @@ def scope(result, action="build"):
 def test_initial_does_not_turn_vendor_or_overlay_images_into_automatic_builds(repo, capsys, monkeypatch):
     job = updates.plan(repo, "HEAD", initial=True)
     assert len(job["roles"]) == 22
-    assert len(scope(job)) == 12 and len(scope(job, "hold")) == 10
+    assert len(scope(job)) == 13 and len(scope(job, "hold")) == 9
     assert not scope(job, "unchanged")
     assert {"control", "web", "worker-data", "bench-maniskill", "policy-maniskill-torch", "policy-groot"} <= scope(job)
-    assert {"policy-openpi", "bench-libero"} <= scope(job, "hold")
+    assert "bench-simpler" in scope(job)
+    assert {"policy-openpi", "bench-libero", "policy-octo"} <= scope(job, "hold")
     for role in ("oidc-recovery", "postgres", "unknown"):
         with pytest.raises(ValueError, match="registered"):
             updates.plan(repo, "HEAD", initial=True, roles=[role])
@@ -118,6 +119,13 @@ def test_groot_vendor_and_runtime_locks_change_only_the_policy(repo, name):
     assert scope(result) == {"policy-groot"} and not scope(result, "hold")
 
 
+def test_simpler_environment_lock_is_specific_to_the_simulator(repo):
+    commit(repo, **{updates.SPECS + "simpler/linux-amd64-cp310.lock.txt": "changed"})
+    job = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(job) == {"bench-simpler"}
+    assert not scope(job, "hold")
+
+
 def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(repo):
     catalog = inventory.read(repo / updates.CATALOG)
     catalog["bench-libero"]["target"] = "new"
@@ -128,7 +136,7 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
     shared = updates.SPECS + "maniskill/debian-bookworm-amd64.lock.json"
     commit(repo, **{shared: "shared"})
     consumers = {"bench-maniskill", "policy-maniskill-torch", "gen-maniskill",
-                 "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot"}
+                 "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot", "bench-simpler"}
     assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == consumers
     (repo / shared).unlink()
     commit(repo)

@@ -1,0 +1,77 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:13cc673c11ee90d6ba92d95f35f4d8e59148937f1e3b4044788e93268bfe9d2e",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "runtimes": [
+    {
+      "name": "simpler",
+      "python": "/app/.runtimes/python/worker/bin/python3.10",
+      "version": "3.10",
+      "lock": "linux-amd64-cp310.lock.txt",
+      "lock_sha256": "d29ac35076bb7f440b6e60e10b329f02b7a626ecf3d07420721e92a7fae53454",
+      "imports": [
+        "numpy",
+        "scipy",
+        "grpc",
+        "google.protobuf",
+        "gymnasium",
+        "h5py",
+        "imageio_ffmpeg",
+        "cv2",
+        "sapien.core"
+      ],
+      "editable_sources": [
+        {
+          "directory": "simpler-source/ManiSkill2_real2sim",
+          "distribution": "mani-skill2-real2sim",
+          "version": "0.5.3"
+        },
+        {
+          "directory": "simpler-source",
+          "distribution": "simpler-env",
+          "version": "0.0.1"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "name": "simpler-source",
+      "family": "simpler",
+      "checkout": "simpler-source",
+      "paths": [
+        "setup.py",
+        "pyproject.toml",
+        "LICENSE",
+        ".gitignore",
+        ".gitmodules",
+        "scripts",
+        "simpler_env"
+      ]
+    },
+    {
+      "name": "simpler-native",
+      "family": "simpler",
+      "component": "native",
+      "checkout": "simpler-source/ManiSkill2_real2sim",
+      "destination": "simpler-source/ManiSkill2_real2sim",
+      "paths": [
+        "setup.py",
+        "pyproject.toml",
+        "LICENSE",
+        ".gitignore",
+        "requirements.txt",
+        "mani_skill2_real2sim/__init__.py",
+        "mani_skill2_real2sim/agents",
+        "mani_skill2_real2sim/envs",
+        "mani_skill2_real2sim/examples",
+        "mani_skill2_real2sim/sensors",
+        "mani_skill2_real2sim/utils"
+      ]
+    }
+  ]
+}

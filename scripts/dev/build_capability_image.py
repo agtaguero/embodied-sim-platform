@@ -739,7 +739,8 @@ def native_source_record(source, read):
     else:
         trusted = json.loads(read("config/runtime-specs/" + family + "/source.json"))
     commit, origin = registered_source(trusted, source.get("component"))
-    paths = [source_path(p) for p in source["paths"]]
+    # Retain the upstream ignore rules and submodule metadata for editable checkouts.
+    paths = [p if p in (".gitignore", ".gitmodules") else source_path(p) for p in source["paths"]]
     if not paths or not re.fullmatch(r"[a-f0-9]{40}", commit):
         raise ValueError("Native sources require a registered commit and explicit checkout paths")
     return {
@@ -751,6 +752,64 @@ def native_source_record(source, read):
         "commit": commit,
         "paths": paths,
     }, files
+
+
+def editable_packages(runtime):
+    """Preserve older single-package receipts and the ordering of nested editable checkouts."""
+    if "editable_source" in runtime and "editable_sources" in runtime:
+        raise ValueError("Specify one editable source list")
+    if "editable_source" in runtime:
+        sources = [runtime["editable_source"]]
+    elif "editable_sources" in runtime:
+        sources = runtime["editable_sources"]
+    else:
+        return []
+    if not isinstance(sources, list) or not sources or "compatibility" in runtime:
+        raise ValueError("Expected registered editable packages outside of compatibility mode")
+    seen_paths, seen_names = set(), set()
+    for package in sources:
+        if (not isinstance(package, dict) or set(package) != {"directory", "distribution", "version"}
+                or not all(isinstance(value, str) for value in package.values())
+                or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}(?:/[A-Za-z0-9][A-Za-z0-9_-]*)?", package["directory"])
+                or not NAME.fullmatch(package["distribution"])
+                or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", package["version"])
+                or package["directory"] in seen_paths or package["distribution"] in seen_names):
+            raise ValueError("An editable runtime package needs a unique source and exact distribution version")
+        seen_paths.add(package["directory"])
+        seen_names.add(package["distribution"])
+    return sources
+
+
+def editable_settings(runtime):
+    if not editable_packages(runtime):
+        return {}
+    key = "editable_sources" if "editable_sources" in runtime else "editable_source"
+    return {key: runtime[key]}
+
+
+def bind_editable(sources, records, package):
+    directory = package["directory"]
+    record = next((row for row in records if row["destination"] == directory), None)
+    if record is None or not {"setup.py", "pyproject.toml"}.intersection(record["paths"]):
+        raise ValueError("Editable package needs a selected installer from the pinned source checkout")
+    repository = record["repository"]
+    if "/" in directory:
+        parent, module = directory.split("/")
+        root = sources / parent
+        if (not any(row["destination"] == parent and ".gitmodules" in row["paths"] for row in records)
+                or git(root, "ls-tree", "HEAD", "--", module).split("\t", 1)[0] != "160000 commit " + record["commit"]):
+            raise ValueError("Editable submodule must match its selected parent gitlink")
+        options = ("config", "--no-includes", "--file", ".gitmodules", "--get")
+        name = "submodule." + module
+        registered = git(root, *options, name + ".url")
+        if git(root, *options, name + ".path") != module or (repository and registered != repository):
+            raise ValueError("Editable submodule differs from its parent's recorded path or origin")
+        repository = registered
+    origin = urlparse(repository or "")
+    if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
+            or origin.query or origin.fragment):
+        raise ValueError("An editable package requires a registered credential-free HTTPS origin")
+    git(sources / directory, "config", "remote.origin.url", repository)
 
 
 def runtime_environment(runtime):
@@ -784,7 +843,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     for runtime in spec["runtimes"]:
         required = {"name", "python", "version", "lock", "lock_sha256", "imports"}
         if (
-            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility", "editable_source", "vendor_wheels"}
+            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility", "editable_source", "editable_sources", "vendor_wheels"}
             or not NAME.fullmatch(runtime["name"])
         ):
             raise ValueError("Invalid native environment description")
@@ -836,13 +895,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         entry["staged_wheels"] = staged
         if vendor:
             entry["vendor_wheels"] = vendor
-        if "editable_source" in runtime:
-            package = runtime["editable_source"]
-            if (not isinstance(package, dict) or set(package) != {"directory", "distribution", "version"}
-                    or not NAME.fullmatch(package["directory"]) or not NAME.fullmatch(package["distribution"])
-                    or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", package["version"]) or "compatibility" in runtime):
-                raise ValueError("An editable runtime package needs a registered source and exact distribution version")
-            entry["editable_source"] = package
+        entry.update(editable_settings(runtime))
         if "compatibility" in runtime:
             if len(spec["runtimes"]) != 1 or spec["sources"]:
                 raise ValueError("MimicGen compatibility applies only to its isolated four-source image")
@@ -877,15 +930,8 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         inventory["sources"].append(record)
     (materials / "sources").mkdir(exist_ok=True)
     for runtime in inventory["runtimes"]:
-        if package := runtime.get("editable_source"):
-            source = next((row for row in inventory["sources"] if row["destination"] == package["directory"]), None)
-            if source is None or not {"setup.py", "pyproject.toml"}.intersection(source["paths"]):
-                raise ValueError("Editable package needs a selected installer from the pinned source checkout")
-            origin = urlparse(source["repository"] or "")
-            if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
-                    or origin.query or origin.fragment):
-                raise ValueError("An editable package requires a registered credential-free HTTPS origin")
-            git(materials / "sources" / package["directory"], "config", "remote.origin.url", source["repository"])
+        for package in editable_packages(runtime):
+            bind_editable(materials / "sources", inventory["sources"], package)
     dependencies = {"runtimes": environments, "catalog_bindings": inventory["catalog_bindings"]}
     (materials / "dependencies.json").write_text(json.dumps(dependencies, sort_keys=True) + "\n")
     (materials / "inventory.json").write_text(json.dumps(inventory, sort_keys=True) + "\n")
@@ -898,7 +944,7 @@ def release_role(args, materials):
         if args.role is not None and args.role != default:
             raise ValueError(f"{args.role} does not use the {args.capability} target")
         return default
-    known = {"policy-groot17": "policy-groot", "generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
+    known = {"simpler": "bench-simpler", "policy-groot17": "policy-groot", "generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
              "generation-libero": "replay-libero-cpu", "capture-mujoco": "worker-mujoco",
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])

@@ -18,9 +18,3 @@ COPY policy-octo/ /app/.runtimes/envs/policy-octo/
 COPY app/ /app/
 RUN ldconfig
 USER 1000:1000
-
-FROM runtime AS bench
-COPY simpler/ /app/.runtimes/envs/simpler/
-COPY app/ /app/
-RUN ldconfig
-USER 1000:1000

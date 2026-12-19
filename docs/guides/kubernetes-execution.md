@@ -527,6 +527,16 @@ FlashAttention 发布文件名带 CUDA 和 Torch 变体，包内版本为 `2.8.3
 旧环境中其他来源的同名文件不参与复用。镜像仅做离线导入和 CUDA 构建版本检查。
 GR00T 权重与单独授权的 Cosmos 输入按版本挂载，须另验 BF16 前向、双容器通信和完整评测。
 
+Simpler 仿真容器使用 [bench-simpler 配方](../../config/runtime-specs/simpler/image-build.json)和
+`simpler-bench` 目标。保留独立的 Octo 策略容器。传入
+`native --native-build config/runtime-specs/simpler/image-build.json`，构件库或
+`--source-directory` 中须有 `simpler-source` 与 `simpler-source/ManiSkill2_real2sim`
+的登记提交。父仓中的子模块引用须匹配。构建器只取选定源码与打包文件，场景数据与机器人
+描述按作业挂载。系统包与 ManiSkill 共用一份锁。平台与仿真各自安装 Python 依赖。
+仿真解释器取自固定的 Python 3.10.12 镜像，构建阶段离线安装两份可编辑源码并初始化本环境的
+FFmpeg。镜像内检查实际补丁版本、可编辑导入路径、工具摘要与协议源码。新建镜像仍须在隔离
+集群验证图形驱动、SAPIEN、双容器通信和原生回放，不能沿用已有工作台的执行资格。
+
 ManiSkill 评测的仿真与策略容器共享锁定依赖层，分别构建 `maniskill-bench` 和
 `maniskill-policy`。前者使用集群任务入口，后者使用双容器策略入口。PPO 和 RGB SAC
 的策略容器使用 CPU，保留已锁定的 PyTorch 发行包身份。两个角色需要各自的镜像摘要和

@@ -94,3 +94,47 @@ assert {name: version(name) for name in RUNTIME_VERSIONS} == RUNTIME_VERSIONS
 assert torch.version.cuda == "12.8" and not torch.cuda.is_initialized()
 PY
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
+FROM native AS simpler-bench
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
+USER root
+RUN --network=none python - <<'PY'
+import grp
+from pathlib import Path
+import pwd
+
+# Preserve the numeric account used by the paired evaluator.
+if not any(row.gr_gid == 1000 for row in grp.getgrall()):
+    with Path("/etc/group").open("a") as groups:
+        groups.write("simworker:x:1000:\n")
+if not any(row.pw_uid == 1000 for row in pwd.getpwall()):
+    with Path("/etc/passwd").open("a") as users:
+        users.write("simworker:*:1000:1000:Simulation worker:/tmp:/bin/false\n")
+PY
+RUN --network=none python -m local_platform.native.runtime_tools --project-root /app --runtime simpler --initialize
+USER 1000:1000
+RUN --network=none python - <<'PY'
+import json
+from pathlib import Path
+
+from local_platform.evaluation_protocols import inspect_sources
+from local_platform.native.runtime_tools import native_tools
+from local_platform.simpler_execution.matching import PROTOCOL
+from local_platform.simpler_execution import paired
+from local_platform.simpler_execution.preflight import inspect_interpreter
+from local_platform.vla.octo import verify_source
+
+project = Path.cwd()
+source = project / ".runtimes/sources/simpler-source"
+child = source / "ManiSkill2_real2sim"
+spec = json.loads((project / "config/runtime-specs/simpler/source.json").read_bytes())
+verify_source(source, spec["revision"])
+verify_source(child, spec["native_revision"])
+if not inspect_sources(PROTOCOL, {"simpler": source, "simpler_native": child})["all_listed_files_match"]:
+    raise ValueError("Simpler source or evaluation scripts differ from the pinned protocol")
+inspect_interpreter(project, "simpler", (source, child))
+native_tools(project, "simpler")
+assert paired.SimplerSimulator.runtime == "simpler"
+PY
+RUN --network=none /app/.runtimes/envs/simpler/bin/python -c 'from local_platform.simpler_execution import worker; from local_platform.rpc import policy_pb2_grpc'
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

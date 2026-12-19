@@ -146,28 +146,34 @@ def runtimes():
     target.write_text(json.dumps(bindings) + "\n")
 
 
+def verify_editables(packages):
+    from importlib.metadata import distribution
+
+    for package in packages:
+        dist = distribution(package["distribution"])
+        link = json.loads(dist.read_text("direct_url.json") or "{}")
+        source = Path("/app/.runtimes/sources") / package["directory"]
+        if (dist.version != package["version"] or link.get("dir_info", {}).get("editable") is not True
+                or link.get("url") != source.as_uri()):
+            raise ValueError("Installed editable differs from the pinned checkout: " + package["directory"])
+
+
 def install_registered_sources():
     inventory = json.loads(Path("/opt/native-build/inventory.json").read_bytes())
     for entry in inventory["runtimes"]:
         contract = entry.get("compatibility")
-        editable = entry.get("editable_source")
-        if not contract and not editable:
+        packages = [entry["editable_source"]] if "editable_source" in entry else entry.get("editable_sources", [])
+        if not contract and not packages:
             continue
         python = Path("/app/.runtimes/envs") / entry["name"] / "bin/python"
-        sources = contract["sources"].values() if contract else [editable]
+        sources = contract["sources"].values() if contract else packages
         selected = []
         for source in sources:
             selected.extend(("--editable", str(Path("/app/.runtimes/sources") / source["directory"])))
         subprocess.run([python, "-m", "pip", "install", "--no-index", "--no-deps", "--no-build-isolation",
                         "--use-pep517", *selected], check=True)
-        if editable:
-            subprocess.run([python, "-I", "-c",
-                "import json,sys; from importlib.metadata import distribution; from pathlib import Path; "
-                "d=distribution(sys.argv[1]); link=json.loads(d.read_text('direct_url.json')); "
-                "assert d.version==sys.argv[2] and link.get('dir_info',{}).get('editable') is True "
-                "and link['url']==Path(sys.argv[3]).as_uri()",
-                editable["distribution"], editable["version"], str(Path("/app/.runtimes/sources")/editable["directory"])],
-                check=True)
+        if packages:
+            subprocess.run([python, "-I", __file__, "--verify-editables", json.dumps(packages)], check=True)
             subprocess.run([python, "-m", "pip", "check"], check=True)
 
 
@@ -235,6 +241,7 @@ if __name__ == "__main__":
     parser.add_argument("--verify-sources", action="store_true")
     parser.add_argument("--install-sources", action="store_true")
     parser.add_argument("--verify-mimicgen", action="store_true")
+    parser.add_argument("--verify-editables")
     options = parser.parse_args()
     if options.system:
         system_packages()
@@ -242,6 +249,8 @@ if __name__ == "__main__":
         verify_sources()
     elif options.install_sources:
         install_registered_sources()
+    elif options.verify_editables is not None:
+        verify_editables(json.loads(options.verify_editables))
     elif options.verify_mimicgen:
         verify_mimicgen()
     else:
