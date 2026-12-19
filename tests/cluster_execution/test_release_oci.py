@@ -202,3 +202,104 @@ def test_command_requires_new_receipt_and_unique_platform(bundle, monkeypatch):
     b.catalog[ROLE]["digest"] = oci.checksum(b.index.read_bytes())
     with pytest.raises(ValueError, match="exactly one"):
         oci.inspect(ROLE, b.catalog[ROLE], b.index, b.archive, PLATFORM)
+
+
+def change_other_platform(b):
+    index = inventory.read(b.index)
+    index["manifests"][0]["digest"] = "sha256:" + "c" * 64
+    b.index.write_bytes(raw(index))
+    b.catalog[ROLE]["digest"] = oci.checksum(b.index.read_bytes())
+    return oci.inspect(ROLE, b.catalog[ROLE], b.index, b.archive, PLATFORM)
+
+
+def test_restage_rebinds_unchanged_child_to_new_index_after_success_only(bundle, monkeypatch):
+    b = bundle
+    target = Destination()
+    monkeypatch.setattr(flow, "client", lambda _: target)
+    receipt_file = b.tmp_path / "receipt.json"
+    inventory.write(receipt_file, b.receipt)
+    args = Namespace(receipt=receipt_file, oci_archive=b.archive)
+    flow.stage_record(b.site, args, b.catalog)
+    digest = b.receipt["manifest_digest"]
+    evidence = Path(b.site["candidateDirectory"]) / ROLE / (digest[7:] + ".json")
+    previous = dict(inventory.read(evidence), plannedRevision="r9")
+    inventory.write(evidence, previous)
+    updated = change_other_platform(b)
+    assert updated["manifest_digest"] == digest and updated["upstream"] != b.receipt["upstream"]
+    with pytest.raises(ValueError, match="offline upstream"):
+        flow.check_receipt(b.receipt, b.catalog)
+    inventory.write(receipt_file, updated)
+    b.pack(extra="unexpected")
+    with pytest.raises(ValueError):
+        flow.stage_record(b.site, args, b.catalog)
+    assert inventory.read(evidence) == previous
+    b.pack()
+    flow.stage_record(b.site, args, b.catalog)
+    assert inventory.read(evidence) == dict(previous, receipt=updated)
+    for other in ({"role": "other"}, {"platform": "linux/arm64"}, {"manifest_digest": "sha256:" + "8" * 64},
+                  {"upstream": "different.invalid/repo@" + b.receipt["upstream"].split("@")[1]}):
+        broken = dict(previous, receipt=dict(b.receipt, **other))
+        inventory.write(evidence, broken)
+        with pytest.raises(ValueError):
+            flow.stage_record(b.site, args, b.catalog)
+        assert inventory.read(evidence) == broken
+
+
+def test_sweep_retains_older_index_without_blocking_unrelated_cleanup(bundle, monkeypatch, capsys):
+    b = bundle
+    target = Destination()
+    formal = SimpleNamespace(url="https://formal.invalid", repositories=lambda: set())
+    state = b.tmp_path / "state"
+    state.mkdir()
+    b.site.update(stateDirectory=str(state), candidateRetentionDays=1, consumers=[["kubectl"]],
+                  formal={"url": formal.url, "pull": "formal.invalid"})
+    b.site["candidate"]["url"] = target.url
+    monkeypatch.setattr(flow, "client", lambda cfg: target if cfg["url"] == target.url else formal)
+    rec = b.receipt
+    sha = rec["manifest_digest"]
+    inventory.write(state / "releases.json", inventory.advance(None, {
+        "revision": "r2", "images": {ROLE: "sim-platform-build/" + ROLE + "@" + sha}
+    }, "none", b.catalog))
+    receipt_file = b.tmp_path / "receipt.json"
+    inventory.write(receipt_file, rec)
+    flow.stage_record(b.site, Namespace(receipt=receipt_file, oci_archive=b.archive), b.catalog)
+    ledger = Path(b.site["candidateDirectory"]) / ROLE
+    old = ledger / (sha[7:] + ".json")
+    proof = flow.proof_path(state, ROLE, sha)
+    proof.parent.mkdir(parents=True)
+    inventory.write(proof, {"before": "index change"})
+    updated = change_other_platform(b)
+    # A second, expired candidate has no remaining registry objects.
+    current = b.catalog[ROLE]["digest"]
+    obsolete = ledger / (current[7:] + ".json")
+    inventory.write(obsolete, {"staged": 1, "receipt": {
+        "role": ROLE, "upstream": updated["upstream"], "manifest_digest": current,
+    }})
+    live = ["sim-platform-build/" + ROLE + "@" + sha]
+    monkeypatch.setattr(flow, "collect", lambda *args: live)
+    monkeypatch.setattr(flow, "live_readback", lambda *args: {})
+    monkeypatch.setattr(inventory, "retire_versions", lambda *args: None)
+    monkeypatch.setattr(target, "repositories", lambda: set())
+    monkeypatch.setattr(target, "tags", lambda repo: [])
+    monkeypatch.setattr(target, "closure", lambda repo, digest: {digest})
+    protected = []
+    def sync(*args, candidate_holds, **kwargs):
+        protected.append(candidate_holds)
+        return set()
+    monkeypatch.setattr(flow, "sync_host", sync)
+    args = Namespace(command="sweep", completed_build=[], in_use=None)
+    flow.operate(args, b.catalog, b.site)
+    assert not obsolete.exists() and protected[-1] == {sha}
+    live.clear()
+    flow.operate(args, b.catalog, b.site)
+    assert old.is_file() and proof.is_file() and protected[-1] == {sha}
+    assert "previous upstream index" in capsys.readouterr().out
+    with pytest.raises(ValueError):
+        flow.operate(Namespace(command="discard", completed_build=[receipt_file], in_use=None), b.catalog, b.site)
+    assert old.is_file()
+    inventory.write(receipt_file, updated)
+    flow.stage_record(b.site, Namespace(receipt=receipt_file, oci_archive=b.archive), b.catalog)
+    assert inventory.read(proof) == {"before": "index change"}
+    target.manifests.clear()
+    flow.operate(args, b.catalog, b.site)
+    assert not old.exists() and not proof.exists() and not protected[-1]

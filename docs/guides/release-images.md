@@ -108,6 +108,8 @@ python3 scripts/dev/release_oci.py --role postgres --platform linux/amd64 \
 
 站点就绪且允许发布后，使用 `python3 scripts/dev/manage_release_images.py stage --site "$site" --oci-archive "$OCI_TAR" "$UPSTREAM_RECEIPT"` 暂存。已存在的层按目标库摘要与长度核对，缺失层从本地文件流式传入候选库并核对，随后按标签与平台摘要分别读回清单。不会回退到公网。后续验收、部署、回退都使用同一平台摘要。原多架构索引不作为已完整导入的镜像。
 
+上游只变动其他平台时，当前平台的摘要可能保持不变。自动清理会保留并报告旧索引下的候选。用新索引重新核验并暂存同一来源、角色、平台和清单后，候选记录更新索引并保留首次暂存时间和排期。原验收记录不随暂存改写，仍需新证据的发布按新回执执行 `qualify`。已不再登记的平台或摘要需单独复核，不能用旧回执直接发布或清理。
+
 ## 发布一个新构建
 
 应用发布层和 Web 发布层将所选 Git 提交写入镜像的 `org.opencontainers.image.revision` 标签。构建器从实际加载的镜像读回标签，再生成构建回执。

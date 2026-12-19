@@ -175,10 +175,16 @@ def stage_record(site, args, catalog):
     existing = inventory.read(path) if path.exists() else None
     if existing and existing.get("retireLocal"):
         existing = None  # This verified stage begins a new retention period after discard.
-    if existing is None or (planned is not None and existing.get("plannedRevision") != planned):
-        record = existing or {"staged": time.time(), "receipt": receipt}
-        if planned is not None:
-            record["plannedRevision"] = planned
+    record = dict(existing) if existing else {"staged": time.time(), "receipt": receipt}
+    prior = record["receipt"]
+    if "upstream_index" in receipt and prior != receipt:
+        if (any(prior.get(key) != receipt[key] for key in ("role", "platform", "manifest_digest"))
+                or not release_oci.previous_index(prior, catalog[receipt["role"]])):
+            raise ValueError("Candidate receipt conflicts with the staged upstream platform")
+        record["receipt"] = receipt
+    if planned is not None:
+        record["plannedRevision"] = planned
+    if record != existing:
         inventory.write(path, record)
     print(ref)
 
@@ -835,9 +841,14 @@ def operate(args, catalog, site, *, requested_bindings=None):
             promoted = min(current, revision_number(inventory.read(promotion))) if promotion.exists() else 0
             due = set()
             for record in staged:
+                rec = record["receipt"]
+                if args.command == "sweep" and release_oci.previous_index(rec, catalog.get(rec["role"], {})):
+                    ref = ("sim-platform-build/" + rec["role"], rec["manifest_digest"])
+                    holds.add(ref)
+                    print("Retain candidate from previous upstream index for review:", "@".join(ref))
+                    continue
                 if "plannedRevision" not in record or record.get("retireLocal"):
                     continue
-                rec = record["receipt"]
                 build = (rec["role"], rec["manifest_digest"])
                 planned = revision_number(record["plannedRevision"])
                 if planned <= promoted:
@@ -875,6 +886,8 @@ def operate(args, catalog, site, *, requested_bindings=None):
                 for record in staged:
                     rec = record["receipt"]
                     build = (rec["role"], rec["manifest_digest"])
+                    if ("sim-platform-build/" + rec["role"], rec["manifest_digest"]) in holds:
+                        continue
                     if (record.get("retireLocal") or build in accepted or build in due
                             or now - record["staged"] >= keep_days * 86400):
                         receipts.append(rec)

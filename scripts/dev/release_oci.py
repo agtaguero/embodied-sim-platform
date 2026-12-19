@@ -56,6 +56,17 @@ def checked_receipt(receipt, recipe):
     return selected
 
 
+def previous_index(receipt, recipe):
+    """Recognize the previous source for retention only. Never authorizes a candidate."""
+    if "upstream_index" not in receipt or "upstream" not in recipe:
+        return False
+    digest = checksum(receipt["upstream_index"].encode("utf-8"))
+    if digest == recipe["digest"]:
+        return False
+    checked_receipt(receipt, {"upstream": recipe["upstream"], "digest": digest})
+    return True
+
+
 def check_site(site, receipt):
     """The original remote-copy policy and a local platform-only site are separate choices."""
     platforms = site.get("offlineUpstreamPlatforms")
