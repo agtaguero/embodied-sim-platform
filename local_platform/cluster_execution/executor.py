@@ -8,6 +8,7 @@ import threading
 import time
 
 from local_platform.execution_capacity.resources import Resources
+from .gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready
 from .kubernetes import KubernetesClient, KubernetesTransportUnavailable, temporary_api_failure
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
                      ClusterUnavailable, canonical_json, internal_callbacks, resource_quantity)
@@ -438,8 +439,8 @@ class ClusterExecutor(AttemptProtocol):
             if existing.get("immutable") is not True or existing.get("data") != manifest["data"]:
                 raise AttemptFenced("Kubernetes immutable request or worker credential changed")
 
-    def _validate_placement(self, profile):
-        self._validate_gpu_nodes(profile)
+    def _validate_placement(self, profile, *, assigned_node=None):
+        self._validate_gpu_nodes(profile, assigned_node=assigned_node)
         if profile.policy:
             placement = profile.policy["placement"]
             priority = placement.get("priorityClassName")
@@ -449,7 +450,7 @@ class ClusterExecutor(AttemptProtocol):
             if runtime and self.client.get_runtime_class(runtime) is None:
                 raise ClusterUnavailable("Trusted RuntimeClass is absent")
 
-    def _validate_gpu_nodes(self, profile):
+    def _validate_gpu_nodes(self, profile, *, assigned_node=None):
         gpu = profile.gpu_class
         if gpu is None:
             return
@@ -457,18 +458,28 @@ class ClusterExecutor(AttemptProtocol):
         nodes = self.client.list_nodes(label_selector=selector)
         if not nodes:
             raise ClusterUnavailable("No nodes advertise the trusted exclusive GPU allocation class")
+        required = exclusive_gpu_slots(profile)
         maximum = 0
         for node in nodes:
+            # Before scheduling every candidate must belong to the exclusive pool.
+            # After binding only the assigned node can establish startup eligibility.
+            if assigned_node is not None and node.get("metadata", {}).get("name") != assigned_node:
+                continue
             try:
-                maximum = max(maximum, gpu.verified_device_count(node))
+                devices = allocatable_gpus(node, gpu)
             except ValueError as exc:
                 raise ClusterUnavailable(str(exc)) from exc
-        topology = (profile.policy or {}).get("topology")
-        if isinstance(topology, dict):
-            companion = Resources.from_dict(topology[peer_role(topology) + "_resources"])
-            primary = Resources.from_dict(container_resources(profile.resources.to_dict(), topology))
-            if maximum < primary.gpu_count + companion.gpu_count:
+            # A cordon prevents new scheduling but does not evict an assigned Pod.
+            if assigned_node is None and node.get("spec", {}).get("unschedulable"):
+                continue
+            if node_ready(node):
+                maximum = max(maximum, devices)
+        if maximum < required:
+            if assigned_node is not None:
+                raise ClusterUnavailable("Assigned node does not meet the verified exclusive GPU reservation")
+            if required > 1:
                 raise ClusterUnavailable("Paired execution needs two exclusive GPUs on the same node")
+            raise ClusterUnavailable("No schedulable node has an allocatable exclusive GPU")
 
     def submit(self, scope, run_id, *, handler, payload, profile_id, retry=False):
         request = self.frozen_request(handler=handler, payload=payload, profile_id=profile_id)
@@ -560,6 +571,8 @@ class ClusterExecutor(AttemptProtocol):
             for variable in container.get("env", []):
                 if "valueFrom" not in variable:
                     variable.setdefault("value", "")
+        if actual.get("resourceClaims"):
+            raise AttemptFenced("Worker Pod requested unbudgeted device claims")
         containers = actual.get("containers", [])
         if len(containers) != len(desired["containers"]):
             raise AttemptFenced("Execution Pod must contain exactly its budgeted containers")
@@ -592,6 +605,8 @@ class ClusterExecutor(AttemptProtocol):
 
     @staticmethod
     def _validate_resources(actual, expected):
+        if actual.get("claims"):
+            raise AttemptFenced("Worker container requested unbudgeted device claims")
         for kind in ("requests", "limits"):
             values = actual.get(kind, {})
             if set(values) != set(expected[kind]) or any(
@@ -616,7 +631,7 @@ class ClusterExecutor(AttemptProtocol):
             # asynchronous Running status update. The assigned Pod UID, immutable
             # spec and measured cgroup bounds establish its startup authority.
             self._validate_pod_spec(attempt, pod)
-            self._validate_placement(self._attempt_profile(attempt))
+            self._validate_placement(self._attempt_profile(attempt), assigned_node=pod["spec"]["nodeName"])
             self.store.observe_pod(attempt_id, pod, eligible=True)
             return super().start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
                                         token=token, evidence=evidence)
@@ -633,7 +648,7 @@ class ClusterExecutor(AttemptProtocol):
         if eligible:
             try:
                 self._validate_pod_spec(attempt, pod)
-                self._validate_placement(self._attempt_profile(attempt))
+                self._validate_placement(self._attempt_profile(attempt), assigned_node=pod["spec"]["nodeName"])
             except (AttemptFenced, ClusterUnavailable) as exc:
                 if temporary_api_failure(exc):
                     self.store.expire_pod_observation(attempt["attempt_id"], pod["metadata"]["uid"])

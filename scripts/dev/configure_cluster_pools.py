@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 
 from local_platform.cluster_execution.configuration import ClusterProfile
+from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready
 from local_platform.cluster_execution.models import resource_quantity
 from local_platform.cluster_execution.profile_v2 import REQUIRED
 from local_platform.persistence.postgres import connect
@@ -67,9 +68,7 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     details = []
     for node in nodes:
         status = node["status"]
-        if node.get("spec", {}).get("unschedulable") or not any(
-            c["type"] == "Ready" and c["status"] == "True" for c in status.get("conditions", [])
-        ):
+        if node.get("spec", {}).get("unschedulable") or not node_ready(node):
             continue
         cpu_profiles, gpu_profiles = [], []
         for profile in profiles:
@@ -88,20 +87,11 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
         cpu_disk = max((p.resources.ephemeral_storage_mib for p in cpu_profiles), default=0)
         gpu_slots = 0
         if gpu_profiles:
-            physical = min(p.gpu_class.verified_device_count(node) for p in gpu_profiles)
-            devices = int(allocated.get("nvidia.com/gpu", 0))
-            if not 0 <= devices <= physical:
-                raise ValueError("Allocatable GPUs exceed the validated exclusive device inventory")
-            def units(profile):
-                topology = (profile.policy or {}).get("topology")
-                if not isinstance(topology, dict):
-                    return 1
-                from local_platform.cluster_execution.profile_v2 import peer_role
-                peer = topology[peer_role(topology) + "_resources"]["gpu_memory_mib"]
-                return max(1, int(peer > 0) + int(profile.resources.gpu_memory_mib > peer))
-            gpu_cost = max(math.ceil(p.resources.cpu_slots / units(p)) for p in gpu_profiles)
-            gpu_ram = max(math.ceil(p.resources.memory_mib / units(p)) for p in gpu_profiles)
-            gpu_disk = max(math.ceil(p.resources.ephemeral_storage_mib / units(p)) for p in gpu_profiles)
+            devices = min(allocatable_gpus(node, p.gpu_class) for p in gpu_profiles)
+            costs = [(p.resources, exclusive_gpu_slots(p)) for p in gpu_profiles]
+            gpu_cost = max(math.ceil(r.cpu_slots / units) for r, units in costs)
+            gpu_ram = max(math.ceil(r.memory_mib / units) for r, units in costs)
+            gpu_disk = max(math.ceil(r.ephemeral_storage_mib / units) for r, units in costs)
             gpu_slots = max(
                 0,
                 min(
@@ -111,6 +101,8 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
                     (disk - cpu_disk) // gpu_disk,
                 ),
             )
+            # Do not pool two unusable single devices on separate pair-only nodes.
+            gpu_slots -= gpu_slots % min(units for _, units in costs)
             cpu -= gpu_slots * gpu_cost
             ram -= gpu_slots * gpu_ram
             disk -= gpu_slots * gpu_disk

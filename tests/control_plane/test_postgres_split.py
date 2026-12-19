@@ -176,7 +176,8 @@ def test_api_and_orchestrator_have_separate_authority(postgres_credentials, api_
             assert api.post(prefix + "/grant", headers=worker, json=start).status_code == 425
             # A lost placement observation must hold this bootstrap at 425, both
             # before its first observation and after a previously valid one.
-            def placement_unavailable(profile):
+            def placement_unavailable(profile, *, assigned_node):
+                assert assigned_node == pod["spec"]["nodeName"]
                 raise KubernetesError("GET", "/apis/node.k8s.io/v1/runtimeclasses", 503)
 
             for previously_observed in (False, True):

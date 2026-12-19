@@ -270,10 +270,7 @@ def test_native_policy_scopes_each_card_and_mounts_only_the_model(rig, family, l
         ClusterProfile.from_dict({**doc, "resources": {**aggregate, "gpu_memory_mib": 20480}})
 
 
-@pytest.mark.parametrize("checkpoint", ["octo-small", "octo-base"])
-def test_simpler_mounts_selected_octo_only_in_the_policy_and_leases_two_devices(rig, checkpoint):
-    from unittest.mock import patch
-    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+def simpler_profile_document(rig, checkpoint):
     from local_platform.cluster_execution.artifact_store.simpler_inputs import LAYOUT
 
     doc = cpu_profile(next(iter(rig.config.profiles.values())))
@@ -285,6 +282,59 @@ def test_simpler_mounts_selected_octo_only_in_the_policy_and_leases_two_devices(
                source_artifact={**ref, "layout": LAYOUT, "file_count": 599, "expanded_bytes": 324975718},
                resources={"cpu_slots": 6, "memory_mib": 24576, "gpu_memory_mib": 16384, "ephemeral_storage_mib": 8192},
                gpu_class={"product": "fixture", "memory_mib": 24564})
+    return doc
+
+
+def test_exclusive_pair_needs_both_allocatable_gpus_on_the_same_node(rig):
+    from scripts.dev.configure_cluster_pools import capacity_plan
+
+    doc = simpler_profile_document(rig, "octo-small")
+    doc["placement"] = {"nodeSelector": {"pool": "test"}, "priorityClassName": "batch"}
+    profile = ClusterProfile.from_dict(doc)
+    resource = "nvidia.com/gpu"
+    for name in ("a", "b"):
+        rig.kube.save("nodes", {"metadata": {"name": name, "labels": {
+            **profile.gpu_class.node_selector, "nvidia.com/gpu.memory": "24576", "nvidia.com/gpu.count": "3"}},
+            "status": {"capacity": {resource: "3"}, "conditions": [{"type": "Ready", "status": "True"}],
+                       "allocatable": {resource: "1", "cpu": "20", "memory": "64Gi", "ephemeral-storage": "32Gi"}}})
+    nodes = rig.kube.objects["nodes"]
+    assert capacity_plan(nodes.values(), [profile], 0, 0)["active_capacity"]["gpu"] == 0
+    single = replace(rig.profile, resources=cluster.Resources(1, 512, 4096, 1024), gpu_class=profile.gpu_class)
+    assert capacity_plan(nodes.values(), [profile, single], 0, 0)["active_capacity"]["gpu"] == 2
+    rig.executor._validate_gpu_nodes(single)
+    with pytest.raises(ClusterUnavailable, match="same node"):
+        rig.executor._validate_gpu_nodes(profile)
+    nodes["b"]["status"]["allocatable"][resource] = "3"
+    assert capacity_plan(nodes.values(), [profile], 0, 0)["active_capacity"]["gpu"] == 2
+    rig.executor._validate_gpu_nodes(profile)
+    rig.executor._validate_gpu_nodes(profile, assigned_node="b")
+    with pytest.raises(ClusterUnavailable, match="Assigned"):
+        rig.executor._validate_gpu_nodes(profile, assigned_node="a")
+    for kind in ("capacity", "allocatable"):
+        for unexpected in ("nvidia.com/gpu.shared", "nvidia.com/mig-1g.5gb"):
+            nodes["a"]["status"][kind][unexpected] = "1"
+            with pytest.raises(ClusterUnavailable, match="shared"):
+                rig.executor._validate_gpu_nodes(profile)
+            rig.executor._validate_gpu_nodes(profile, assigned_node="b")
+            del nodes["a"]["status"][kind][unexpected]
+    nodes["b"]["metadata"]["deletionTimestamp"] = "2026-01-01T00:00:00Z"
+    assert capacity_plan(nodes.values(), [profile], 0, 0)["active_capacity"]["gpu"] == 0
+    with pytest.raises(ClusterUnavailable, match="Assigned"):
+        rig.executor._validate_gpu_nodes(profile, assigned_node="b")
+    del nodes["b"]["metadata"]["deletionTimestamp"]
+    nodes["b"]["spec"] = {"unschedulable": True}
+    with pytest.raises(ClusterUnavailable, match="same node"):
+        rig.executor._validate_gpu_nodes(profile)
+    rig.executor._validate_gpu_nodes(profile, assigned_node="b")
+
+
+@pytest.mark.parametrize("checkpoint", ["octo-small", "octo-base"])
+def test_simpler_mounts_selected_octo_only_in_the_policy_and_leases_two_devices(rig, checkpoint):
+    from unittest.mock import patch
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    from local_platform.cluster_execution.artifact_store.simpler_inputs import LAYOUT
+
+    doc = simpler_profile_document(rig, checkpoint)
     profile = ClusterProfile.from_dict(doc)
     rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(), artifact_backend="s3",
                                          callback_url="https://api/internal/v1")
@@ -302,7 +352,7 @@ def test_simpler_mounts_selected_octo_only_in_the_policy_and_leases_two_devices(
     assert any(m.get("subPath") == "model" and m["readOnly"] for m in policy["volumeMounts"])
     assert {m["subPath"] for m in simulator["volumeMounts"] if m["name"] == "execution-inputs"} == {"source/data", "source/assets"}
     with pytest.raises(ValueError, match="registered Octo checkpoint"):
-        ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unknown"}})
+        ClusterProfile.from_dict({**doc, "topology": {**doc["topology"], "checkpoint_id": "unknown"}})
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])

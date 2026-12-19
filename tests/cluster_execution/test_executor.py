@@ -257,7 +257,8 @@ def test_cancel_before_submission_finishes_without_remote_cleanup(rig, previousl
         rig.store.submission_started(attempt["attempt_id"])
     rig.kube.save("nodes", {"metadata": {"name": "gpu-node", "labels": {
         **gpu.node_selector, "nvidia.com/gpu.memory": "40960", "nvidia.com/gpu.count": "1"}},
-        "status": {"capacity": {"nvidia.com/gpu": "1"}}})
+        "status": {"capacity": {"nvidia.com/gpu": "1"}, "allocatable": {"nvidia.com/gpu": "1"},
+                   "conditions": [{"type": "Ready", "status": "True"}]}})
     retried = submit(rig, profile_id=profile.id, retry=True)
     assert retried["fencing_token"] > attempt["fencing_token"] and retried["state"] == "submitted"
 
@@ -328,6 +329,19 @@ def test_node_loss_or_successful_delete_does_not_release_or_allow_retry(rig):
     assert len([call for call in rig.kube.calls if call.method == "POST" and call.url.path.endswith("/jobs")]) == 1
 
 
+@pytest.mark.parametrize("section", ["pod", "containers", "initContainers"])
+def test_unregistered_device_claims_are_not_part_of_worker_reservations(rig, section):
+    attempt = submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    spec = pod["spec"]
+    if section == "pod":
+        spec["resourceClaims"] = [{"name": "gpu", "resourceClaimName": "another-device"}]
+    else:
+        spec[section][0]["resources"]["claims"] = [{"name": "gpu"}]
+    with pytest.raises(AttemptFenced, match="device claims"):
+        start(rig, attempt, pod)
+
+
 def test_pod_mutated_resource_or_unbounded_cgroup_cannot_start(rig):
     attempt = submit(rig)
     pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
@@ -359,8 +373,10 @@ def test_gpu_replication_and_insufficient_actual_vram_are_rejected(rig):
     rig.config.profiles[profile.id] = profile
     labels = {**gpu.node_selector, "nvidia.com/gpu.memory": "40960", "nvidia.com/gpu.count": "2",
               "nvidia.com/gpu.replicas": "2"}
-    node = rig.kube.save("nodes", {"metadata": {"name": "gpu-node", "labels": labels},
-                                   "status": {"capacity": {"nvidia.com/gpu": "4"}}})
+    node = rig.kube.save("nodes", {"metadata": {"name": "worker-node", "labels": labels},
+                                   "status": {"capacity": {"nvidia.com/gpu": "4"},
+                                              "allocatable": {"nvidia.com/gpu": "2"},
+                                              "conditions": [{"type": "Ready", "status": "True"}]}})
     with pytest.raises(ClusterUnavailable, match="shared"):
         submit(rig, profile_id="gpu-test")
     assert not rig.kube.objects["jobs"]
@@ -379,6 +395,51 @@ def test_gpu_replication_and_insufficient_actual_vram_are_rejected(rig):
         "cuda_visible_uuids": ["GPU-real"]}
     with pytest.raises(AttemptFenced, match="insufficient VRAM"):
         start(rig, attempt, evidence=evidence)
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_gpu_grant_requires_the_assigned_node_to_match_even_with_a_healthy_peer(rig, split):
+    from unittest.mock import patch
+
+    gpu = GPUClass("render", "fixture", 8192, {"nvidia.com/gpu.product": "fixture",
+        "execution.sim-platform.io/gpu-sharing": "exclusive"})
+    profile = replace(rig.profile, resources=Resources(1, 512, 4096, 1024), gpu_class=gpu)
+    rig.config.profiles[profile.id] = profile
+    if split:
+        rig.executor.configuration = replace(rig.config, callback_url="https://api/internal/v1")
+    for name in ("other-node", "worker-node"):
+        rig.kube.save("nodes", {"metadata": {"name": name, "labels": {
+            **gpu.node_selector, "nvidia.com/gpu.memory": "8192", "nvidia.com/gpu.count": "1"}},
+            "status": {"capacity": {"nvidia.com/gpu": "1"}, "allocatable": {"nvidia.com/gpu": "1"},
+                       "conditions": [{"type": "Ready", "status": "True"}]}})
+    attempt = submit(rig)
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    pod = rig.kube.pod(job)
+    assigned = rig.kube.objects["nodes"]["worker-node"]
+    key = "execution.sim-platform.io/gpu-sharing"
+    assigned["metadata"]["labels"][key] = "shared"
+    evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
+                "memory_limit_mib": 512, "image_digest": profile.image, "cuda_visible_uuids": ["GPU-test"],
+                "gpu_devices": [{"uuid": "GPU-test", "memory_total_mib": 8192, "memory_free_mib": 8192}]}
+    with patch.object(rig.store, "observe_pod", wraps=rig.store.observe_pod) as observe:
+        with pytest.raises(ClusterUnavailable, match="Assigned"):
+            if split:
+                rig.executor._observe_for_callback(attempt, job, pod)
+            else:
+                start(rig, attempt, pod, evidence)
+        if split:
+            observe.assert_called_once_with(attempt["attempt_id"], pod)
+        else:
+            observe.assert_not_called()
+    assert rig.store.get(attempt["attempt_id"])["pod_uid"] is None
+    assigned["metadata"]["labels"][key] = "exclusive"
+    if split:
+        with patch.object(rig.store, "observe_pod") as observe:
+            rig.executor._observe_for_callback(attempt, job, pod)
+            observe.assert_called_once_with(attempt["attempt_id"], pod, eligible=True)
+    else:
+        start(rig, attempt, pod, evidence)
+        assert rig.store.get(attempt["attempt_id"])["pod_uid"] == pod["metadata"]["uid"]
 
 
 def test_configuration_rejects_unpinned_image_and_shared_gpu(rig):
