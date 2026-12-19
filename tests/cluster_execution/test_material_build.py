@@ -68,6 +68,52 @@ def test_native_inventory_records_the_selected_runtime_wheels(tmp_path):
     assert json.loads((tmp_path / "native-materials/inventory.json").read_bytes()) == inventory
 
 
+@pytest.mark.parametrize("target_runtime", [False, True])
+def test_staging_reads_one_pinned_release_once_and_never_publishes_bad_bytes(tmp_path, monkeypatch, target_runtime):
+    cache, output = tmp_path / "wheels", tmp_path / "output"
+    cache.mkdir()
+    output.mkdir()
+    release = cache / "sample-1.0-py3-none-any.whl"
+    payload = b"one pass" * 262144
+    release.write_bytes(payload)
+    target = output / release.name
+    unrelated = cache / "other-1.0-py3-none-any.whl"
+    unrelated.write_bytes(b"unrelated")
+    line = "sample==1.0 --hash=sha256:" + sha256(payload).hexdigest()
+    lock = tmp_path / "lock.txt"
+    lock.write_text(line)
+    digest = build.copy_digest
+    reads = []
+
+    def count(reader, destination=None):
+        reads.append(Path(reader.name))
+        return digest(reader, destination)
+
+    def stage():
+        if target_runtime:
+            return wheels.prepare(lock, [cache], output, offline=True)
+        return build.stage_wheels(cache, [line], output, linux_python="3.10")
+
+    monkeypatch.setattr(build, "copy_digest", count)
+    stage()
+    assert reads == [release] and target.read_bytes() == payload
+    assert release.stat().st_ino != target.stat().st_ino
+    target.write_bytes(b"cache mismatch")
+    with pytest.raises(ValueError, match="different bytes"):
+        stage()
+    assert target.read_bytes() == b"cache mismatch"
+    target.unlink()
+    release.write_bytes(b"damaged")
+    with pytest.raises(ValueError, match="Missing"):
+        stage()
+    assert not list(output.iterdir())
+    release.write_bytes(payload)
+    target.symlink_to(unrelated)
+    with pytest.raises(ValueError, match="ordinary"):
+        stage()
+    assert unrelated.read_bytes() == b"unrelated"
+
+
 def test_offline_wheels_require_compatible_staged_files_even_with_warm_cache(tmp_path):
     cache, output = tmp_path / "staged", tmp_path / "warm"
     cache.mkdir()

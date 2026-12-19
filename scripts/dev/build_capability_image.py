@@ -236,6 +236,52 @@ def linux_wheel_candidate(filename, python_version):
     return False
 
 
+def verify_existing_wheel(target, checksum):
+    if target.is_symlink() or not target.is_file():
+        raise ValueError("Wheel output must be an ordinary file: " + target.name)
+    with target.open("rb") as existing:
+        if copy_digest(existing) != checksum:
+            raise ValueError("Wheel output already contains different bytes: " + target.name)
+
+
+def copy_digest(stream, destination=None):
+    digest = sha256()
+    for block in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(block)
+        if destination is not None:
+            destination.write(block)
+    return digest.hexdigest()
+
+
+def stage_wheel(stream, target, hashes):
+    """Read once, then expose only a complete pinned wheel under its destination name."""
+    with tempfile.NamedTemporaryFile(dir=target.parent) as pending:
+        checksum = copy_digest(stream, pending)
+        if checksum not in hashes:
+            return None
+        pending.flush()
+        try:
+            os.link(pending.name, target)
+        except FileExistsError:
+            verify_existing_wheel(target, checksum)
+    return checksum
+
+
+def stage_local_wheel(source, target, hashes):
+    """Existing cache bytes do not replace validation of the supplied release."""
+    if source.absolute() != source.resolve() or not source.is_file():
+        raise ValueError("Wheel input must be an ordinary file: " + source.name)
+    with source.open("rb") as stream:
+        if not target.exists():
+            return stage_wheel(stream, target, hashes)
+        checksum = copy_digest(stream)
+    if checksum not in hashes:
+        return None
+    if source != target:
+        verify_existing_wheel(target, checksum)
+    return checksum
+
+
 def stage_wheels(wheelhouse, requirements, destination, *, require_all=True, linux_python=None):
     """Copy only pinned Linux runtime distributions from an operator's wheelhouse."""
     if not wheelhouse.is_dir():
@@ -256,15 +302,8 @@ def stage_wheels(wheelhouse, requirements, destination, *, require_all=True, lin
         accepted = {item.removeprefix("--hash=sha256:") for item in hashes}
         found = False
         for path in wheels.get(key, []):
-            checksum = sha256()
-            with path.open("rb") as stream:
-                for block in iter(lambda: stream.read(1024**2), b""):
-                    checksum.update(block)
-            if checksum.hexdigest() in accepted:
-                target = destination / path.name
-                digest = checksum.hexdigest()
-                if not target.exists() and not stage_cached_package(path, target, digest, sha256()):
-                    raise ValueError("Wheel disappeared while staging: " + path.name)
+            digest = stage_local_wheel(path, destination / path.name, accepted)
+            if digest is not None:
                 selected[path.name] = digest
                 found = True
         if require_all and not found:

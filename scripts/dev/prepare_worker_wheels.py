@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import re
 import sys
-import tempfile
 from urllib.error import URLError
 from urllib.parse import unquote, urljoin, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
@@ -28,7 +27,7 @@ except ModuleNotFoundError as error:
     from pip._vendor.packaging.version import Version
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.dev.build_capability_image import locked_wheel_requirements
+from scripts.dev.build_capability_image import locked_wheel_requirements, stage_local_wheel, stage_wheel
 
 MIRROR = "https://pypi.tuna.tsinghua.edu.cn/simple/"
 PYPI = "https://pypi.org/simple/"
@@ -70,32 +69,6 @@ def identity(filename, ranks):
         return None
     compatible = [ranks[tag] for tag in tags if tag in ranks]
     return (package, version, min(compatible)) if compatible else None
-
-
-def copy_digest(stream, destination=None):
-    digest = hashlib.sha256()
-    for block in iter(lambda: stream.read(1024 * 1024), b""):
-        digest.update(block)
-        if destination is not None:
-            destination.write(block)
-    return digest.hexdigest()
-
-
-def stage(stream, target, hashes):
-    with tempfile.NamedTemporaryFile(dir=target.parent) as pending:
-        checksum = copy_digest(stream, pending)
-        if checksum not in hashes:
-            raise ValueError("Wheel failed its locked SHA-256: " + target.name)
-        pending.flush()
-        try:
-            os.link(pending.name, target)
-        except FileExistsError:
-            if target.is_symlink() or not target.is_file():
-                raise ValueError("Wheel output must be an ordinary file: " + target.name) from None
-            with target.open("rb") as existing:
-                if copy_digest(existing) != checksum:
-                    raise ValueError("Wheel output already contains different bytes: " + target.name) from None
-    return checksum
 
 
 def index_candidates(index, package, version, hashes, ranks, opener):
@@ -144,16 +117,12 @@ def prepare(lock, caches, output, *, mirror=MIRROR, pytorch_channel=None, opener
         version = Version(version_text)
         hashes = {pin.removeprefix("--hash=sha256:") for pin in pins}
         for _, _, path in sorted(local.get((package, version), [])):
-            with path.open("rb") as stream:
-                checksum = copy_digest(stream)
-                if checksum not in hashes:
-                    continue
-                target = output / path.name
-                if path != target:
-                    stream.seek(0)
-                    stage(stream, target, hashes)
-                origin = "wheelhouse" if path == target else "cache"
-                break
+            target = output / path.name
+            checksum = stage_local_wheel(path, target, hashes)
+            if checksum is None:
+                continue
+            origin = "wheelhouse" if path == target else "cache"
+            break
         else:
             if offline:
                 raise ValueError("Missing compatible, hash-verified local wheel for " + spec)
@@ -168,7 +137,9 @@ def prepare(lock, caches, output, *, mirror=MIRROR, pytorch_channel=None, opener
                     _, name, remote = candidates[0]
                     target = output / name
                     with opener(remote) as stream:
-                        checksum = stage(stream, target, hashes)
+                        checksum = stage_wheel(stream, target, hashes)
+                        if checksum is None:
+                            raise ValueError("Wheel failed its locked SHA-256: " + target.name)
                     break
                 except (URLError, TimeoutError, ConnectionError):
                     continue
