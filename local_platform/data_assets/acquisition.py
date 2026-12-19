@@ -129,6 +129,14 @@ class OfficialAcquisitionService:
             return {'items':[self._public(json.loads(row[0])) for row in db.execute(
                 'SELECT record FROM acquisition_operations WHERE version_id=? ORDER BY rowid DESC LIMIT 20',(version_id,))]}
 
+    def _require_acquisition_target(self):
+        cluster = getattr(self.capacity, "cluster_execution", None)
+        if cluster is not None:
+            try:
+                cluster.profile_for("cli.data_acquisition", route="official_acquisition")
+            except ValueError as exc:
+                raise HTTPException(409, "当前集群没有可用的官方数据获取配置，请先核对任务路由和网络权限。") from exc
+
     def acquire(self, request, key):
         spec = OfficialAcquisition.model_validate(request).model_dump()
         if not key or not key.strip() or len(key)>128:
@@ -148,6 +156,7 @@ class OfficialAcquisitionService:
             scratch = sum(item['size_bytes'] for item in source.get('files',{}).values()) if source['archive']=='zip' else 0
             if spec['max_storage_bytes'] < 2*source['size_bytes']+scratch:
                 raise HTTPException(422,'存储预算不足以容纳原文件、传输副本及固定成员')
+            self._require_acquisition_target()
             record = {'id':identifier('official-acquire'), 'version_id':spec['version_id'], 'status':'QUEUED',
                 'created_at':now(), 'updated_at':now(), 'limits':{k:v for k,v in spec.items() if k!='version_id'},
                 'descriptor_sha256':version['descriptor_sha256'], 'source':source,
@@ -182,6 +191,7 @@ class OfficialAcquisitionService:
                 raise HTTPException(409, '远程获取检查点尚未验证；为保留累计传输预算，须先恢复该远程任务，不能重新下载')
             if record['status']=='READY' and not check:
                 return self._public(record)
+            self._require_acquisition_target()
             self._pin(db,record)
             if record['elapsed_seconds'] >= record['limits']['max_seconds']:
                 raise HTTPException(409,'累计时间预算已耗尽；预算及已传输字节不会在重试时重置')

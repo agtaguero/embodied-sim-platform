@@ -76,6 +76,8 @@ profile 的 `routes` 为可信业务
 | `capture.portable`、`capture.maniskill`、`capture.robotwin` | `capture.catalog`、`capture.freeze`、`capture` | 按 recipe 选择 MuJoCo、ManiSkill、RoboTwin profile，整段交互会话保留同一个 Pod |
 | `capture_publication` | `capture.publish` | `cpu-data`，读回完整录制并形成发布产物 |
 
+离线试点从所有 profile 的 `handlers` 和路由表同时移除 `cli.data_acquisition`，也移除 `official_acquisition` 路由。仅删路由仍可能选中唯一声明该处理器的 profile。未配置时，新获取、重新获取和可能触发下载的复核在入队前返回原因，已有操作仍可查询或取消。配合网络策略限制任务出站，启用官方获取前复核来源和传输预算。只有数据处理镜像时也不声明导出处理器，工作台保留已有导出文件的下载入口。
+
 模型的资格、预检和执行不能通过不同 profile 复用证明；模型路由来自已登记的资格记录，
 客户端无权指定 profile。管理员修改 profile/image 后，需要重新资格验证并冻结新任务。
 多个 VLA 算法不必修改同一全局 route 来切换；算法专用 override 在注册时选择并保存。

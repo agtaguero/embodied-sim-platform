@@ -58,6 +58,35 @@ def acquire(bundle,**extra):
                             'minimum_free_bytes':0,'max_seconds':60,**extra},'first')
 
 
+def test_data_only_site_refuses_new_and_retried_acquisitions_before_queueing(bundle, monkeypatch):
+    from types import SimpleNamespace
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.cluster_execution.service import ClusterService
+
+    assets, service, version, *_, client = bundle
+    profiles = {"data": SimpleNamespace(handlers=["cli.dataset_transfer"])}
+    cluster = ClusterService(AttemptProtocol(None, SimpleNamespace(profiles=profiles, routes={})))
+    monkeypatch.setattr(service.capacity, "cluster_execution", cluster)
+    with pytest.raises(HTTPException) as rejected:
+        acquire(bundle)
+    assert rejected.value.status_code == 409 and "官方数据获取配置" in rejected.value.detail
+    assert service.queue.empty() and not assets.references(version["id"])["items"]
+
+    # An unambiguous handler is valid without an explicit route.
+    profiles["data"].handlers.append("cli.data_acquisition")
+    operation = acquire(bundle)
+    profiles["data"].handlers.remove("cli.data_acquisition")
+    # Existing idempotency keys, reads and cancellation must still work.
+    assert acquire(bundle)["id"] == operation["id"]
+    assert service.cancel(operation["id"])["status"] == "CANCELLED"
+    response = client.post("/api/official-acquisitions/" + operation["id"] + "/retry")
+    assert response.status_code == 409 and "官方数据获取配置" in response.json()["detail"]
+    with pytest.raises(HTTPException, match="官方数据获取配置"):
+        service.check(version["id"])
+    assert service.operation(operation["id"])["status"] == "CANCELLED"
+    assert not assets.references(version["id"])["items"]
+
+
 def test_cached_original_binding_readback_and_separate_states(bundle, monkeypatch):
     assets,service,version,source,payload,cached,client=bundle
     initial=cached.stat()

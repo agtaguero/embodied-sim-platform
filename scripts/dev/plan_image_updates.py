@@ -52,7 +52,7 @@ def revision(root, name):
 
 def control_only(path):
     return path.startswith(CONTROL_ONLY) or path in CONTROL_MODULES or path in {
-        "local_platform/version.py", "local_platform/generation_control/api.py",
+        "local_platform/version.py", "local_platform/generation_control/api.py", "local_platform/data_assets/acquisition.py",
     }
 
 
