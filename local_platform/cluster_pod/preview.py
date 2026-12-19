@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 
 def run_preview(invocation, context):
-    from local_platform.generation_control.preview import EpisodePreview, MAX_SEGMENT_FRAMES
+    from local_platform.data_assets.episode_preview import RecordedEpisode, MAX_SEGMENT_FRAMES
     from local_platform.data_assets.dataset import read_manifest
     operation = invocation.get('operation')
     expected = {'operation', 'directory', 'dataset_id', 'episode_id'}
@@ -28,7 +28,7 @@ def run_preview(invocation, context):
             raise ValueError('Preview cannot access another dataset')
         return directory
     service = SimpleNamespace(dataset_directory=folder, dataset=lambda identifier: read_manifest(folder(identifier)))
-    preview = EpisodePreview(service)
+    preview = RecordedEpisode(service)
     context.check()
     if operation == 'metadata':
         value = preview.details(invocation['dataset_id'], invocation['episode_id'])

@@ -55,14 +55,14 @@ def transfer(request):
 
 def initial_preview(directory, manifest):
     """Seal the first short RGB episode with its import, within a fixed byte budget."""
-    from local_platform.generation_control.preview import EpisodePreview, MAX_SEGMENT_FRAMES
+    from local_platform.data_assets.episode_preview import RecordedEpisode, MAX_SEGMENT_FRAMES
     from local_platform.native.content import safe_path
 
     entry = manifest["episodes"][0]
     index = read_json(safe_path(directory, entry["path"]))
     if index["T"] + 1 > MAX_SEGMENT_FRAMES or index["uncompressed_bytes"] > 2 * 1024**2:
         return None
-    reader = EpisodePreview(SimpleNamespace(dataset_directory=lambda _: directory, dataset=lambda _: manifest))
+    reader = RecordedEpisode(SimpleNamespace(dataset_directory=lambda _: directory, dataset=lambda _: manifest))
     episode = entry["candidate_id"]
     info = reader.details(manifest["id"], episode)
     images = info["image_keys"]

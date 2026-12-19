@@ -87,9 +87,10 @@ def test_scope_uses_committed_blobs_and_both_sides_of_a_rename(repo):
         updates.plan(repo, end, base="--help")
 
 
-def test_export_file_response_paths_rebuild_only_control(repo):
+def test_download_and_remote_preview_handlers_rebuild_only_control(repo):
     paths = {"local_platform/" + key + ".py" for key in (
         "generation_control/api", "generation_control/export_download", "generation_control/retained",
+        "generation_control/preview", "generation_control/preview_sources",
         "resource_files/api", "downloads",
     )}
     commit(repo, **{path: "HTTP" for path in paths})
@@ -172,7 +173,7 @@ def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     assert not {path for path in worker if updates.control_only(path)}
     files = {"local_platform/cluster_execution/configuration.py", "local_platform/generation_control/service.py",
              "docs/validation/validation-capture-capabilities.json", "scripts/validation/validate_libero_registry.py",
-             "contracts/policy.proto", "local_platform/future.py"}
+             "contracts/policy.proto", "local_platform/future.py", "local_platform/data_assets/episode_preview.py"}
     commit(repo, **{p: "shared" for p in files})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result, "unchanged") == {"web"}

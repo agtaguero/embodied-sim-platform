@@ -41,7 +41,7 @@ class RetainedFile:
         version_identity(entry["version_id"])
         return cls(files, ref, manifest, entry)
 
-    def small_json(self):
+    def small_payload(self):
         """Bound imported indexes before transfer, even when the same revision has large files."""
         entry = self.entry
         if entry["size_bytes"] > MAX_JSON:
@@ -49,7 +49,10 @@ class RetainedFile:
         data = BytesIO()
         self.files.store.objects.exact(entry["object_key"], entry["version_id"], entry["size_bytes"],
                                        entry["sha256"], output=data)
-        value = json.loads(data.getvalue())
+        return data.getvalue()
+
+    def small_json(self):
+        value = json.loads(self.small_payload())
         canonical(value)
         return value
 

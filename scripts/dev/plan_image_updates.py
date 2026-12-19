@@ -58,6 +58,7 @@ def control_only(path):
         "local_platform/version.py", "local_platform/generation_control/api.py", "local_platform/data_assets/acquisition.py",
         "local_platform/downloads.py", "local_platform/resource_files/api.py",
         "local_platform/generation_control/export_download.py", "local_platform/generation_control/retained.py",
+        "local_platform/generation_control/preview.py", "local_platform/generation_control/preview_sources.py",
     }
 
 
