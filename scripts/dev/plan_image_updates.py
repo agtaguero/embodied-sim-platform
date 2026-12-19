@@ -80,6 +80,7 @@ def native_inputs(read, recipe, role):
         raise ValueError("Expected a registered native descriptor")
     spec = json.loads(read(descriptor))
     entries = [] if role == "worker-resource" else list(spec["runtimes"])
+    entries += [runtime["vendor_wheels"] for runtime in entries if "vendor_wheels" in runtime]
     if "system_packages" in spec:
         entries.append(spec["system_packages"])
     paths = {descriptor}

@@ -59,3 +59,27 @@ FROM maniskill-evaluation AS maniskill-policy
 RUN --network=none python -c 'import local_platform.maniskill_execution.paired' \
  && /app/.runtimes/envs/maniskill/bin/python -c 'from local_platform.maniskill_execution import paired_policy, paired_visual_policy'
 ENTRYPOINT ["python","-m","local_platform.maniskill_execution.paired"]
+
+FROM native AS groot-policy
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 NO_ALBUMENTATIONS_UPDATE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl HUGGINGFACE_HUB_CACHE=/tmp/hub
+RUN --network=none /app/.runtimes/envs/policy-groot17/bin/python - <<'PY'
+from importlib.metadata import version
+from pathlib import Path
+from runpy import run_path
+import sys
+import tomllib
+
+project = Path("/app")
+source = project / ".runtimes/sources/groot17-source"
+prepare = run_path(str(project / "config/runtime-specs/policy-groot17/prepare_environment.py"))
+prepare["official_wheels"](project, tomllib.loads((source / "uv.lock").read_text()))
+sys.path.insert(0, str(source))
+import torch, torchvision, flash_attn, gr00t.model, gr00t.policy
+from local_platform.rpc import policy_pb2, policy_pb2_grpc
+from local_platform.vla.groot17 import RUNTIME_VERSIONS
+
+assert Path(gr00t.__file__).resolve().is_relative_to(source)
+assert {name: version(name) for name in RUNTIME_VERSIONS} == RUNTIME_VERSIONS
+assert torch.version.cuda == "12.8" and not torch.cuda.is_initialized()
+PY
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

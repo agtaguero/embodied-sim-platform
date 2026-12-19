@@ -473,6 +473,17 @@ LIBERO 策略评测用 `python -m local_platform.libero_execution.source_package
 `source_artifact`。同一 profile 的 `model_artifact` 使用原项目的已登记模型版本，按新镜像摘要重新验证模型资格。
 工作台的单任务小样仍按所选协议的初态顺序、预热、seed 和时域运行，子集结果单列。
 
+GR00T N1.7 使用 [policy-groot 配方](../../config/runtime-specs/policy-groot17/image-build.json)
+和 \`groot-policy\` 目标。构建时指定 \`native --native-build config/runtime-specs/policy-groot17/image-build.json\`。
+\`--source-directory\` 下提供已登记提交的 \`groot17-source\`，\`--wheelhouse\` 提供
+[厂商原包](../../config/runtime-specs/policy-groot17/pinned-wheels.json)及其余锁定 wheel。
+构建器在复制时检查厂商原件的长度与摘要，再比对包内分发名、版本和 ABI。
+发布前按构建提交核对源码清单。镜像内还会对照官方源码的 `uv.lock` 检查三份厂商锁。
+FlashAttention 发布文件名带 CUDA 和 Torch 变体，包内版本为 \`2.8.3\`。暂存时按内部版本
+命名同一份字节，回执保留两个名字和原摘要。选用 [PyPI 的 filelock 4.2.4 原件](https://pypi.org/project/filelock/4.2.4/)。
+旧环境中其他来源的同名文件不参与复用。镜像仅做离线导入和 CUDA 构建版本检查。
+GR00T 权重与单独授权的 Cosmos 输入按版本挂载，须另验 BF16 前向、双容器通信和完整评测。
+
 ManiSkill 评测的仿真与策略容器共享锁定依赖层，分别构建 `maniskill-bench` 和
 `maniskill-policy`。前者使用集群任务入口，后者使用双容器策略入口。PPO 和 RGB SAC
 的策略容器使用 CPU，保留已锁定的 PyTorch 发行包身份。两个角色需要各自的镜像摘要和

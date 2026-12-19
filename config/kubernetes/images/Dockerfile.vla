@@ -6,11 +6,6 @@ ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache 
 COPY --chown=1000:1000 runtime/sources/ /app/.runtimes/sources/
 COPY app/ /app/
 
-FROM common AS groot
-COPY runtime/python/ /app/.runtimes/python/cpython-3.12.14-linux-x86_64-gnu/
-COPY runtime/env/ /app/.runtimes/envs/policy-groot17/
-RUN /app/.runtimes/envs/policy-groot17/bin/python -I -B -c "import torch, flash_attn; from importlib.metadata import version; assert version('torch').startswith('2.9.0')"
-
 FROM common AS oft
 COPY runtime/python/ /app/.runtimes/python/cpython-3.10.12-linux-x86_64-gnu/
 COPY runtime/env/ /app/.runtimes/envs/policy-oft/

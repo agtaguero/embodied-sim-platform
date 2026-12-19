@@ -68,6 +68,12 @@ def source_path(name):
 def registered_source(catalog, component):
     if component is None:
         return catalog["revision"], catalog.get("repository") or catalog.get("url")
+    if component == "source" and "source_revision" in catalog:
+        origin = urlparse(catalog.get("source_url", ""))
+        if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
+                or origin.query or origin.fragment):
+            raise ValueError("Expected a registered HTTPS source URL")
+        return catalog["source_revision"], catalog["source_url"]
     record = catalog.get("submodules", {}).get(component)
     if record is None and component == "curobo":
         record = catalog.get(component)
@@ -538,6 +544,133 @@ def stage_mimicgen_sources(contract, directory, materials):
     return rows
 
 
+def vendor_inventory(content, lines, python_version):
+    """Bind exact upstream filenames to the installer's distribution versions."""
+    requirements = {}
+    for line in lines:
+        spec, *hashes = line.split()
+        package, version = spec.split("==")
+        requirements[package] = (version, hashes)
+    items = json.loads(content)
+    if not isinstance(items, list) or not items:
+        raise ValueError("Expected a nonempty list of vendor wheels")
+    result = {}
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {"package", "version", "url", "sha256", "size_bytes"}:
+            raise ValueError("Invalid vendor wheel registration")
+        package, version, checksum = item["package"], item["version"], item["sha256"]
+        url = urlparse(item["url"])
+        filename = unquote(url.path.rsplit("/", 1)[-1])
+        parts = filename.removesuffix(".whl").split("-")
+        if (package in result or requirements.get(package) != (version, ["--hash=sha256:" + checksum])
+                or type(item["size_bytes"]) is not int or item["size_bytes"] <= 0
+                or url.scheme != "https" or not url.hostname or url.username or url.password
+                or url.query or url.fragment or url.params
+                or not re.fullmatch(r"[a-zA-Z0-9_.+-]+\.whl", filename) or len(parts) != 5
+                or parts[0].replace("_", "-").lower() != package
+                or not linux_wheel_candidate(filename, python_version)):
+            raise ValueError("Vendor filename, ABI or digest differs from the runtime lock")
+        # FlashAttention encodes the CUDA/Torch build in the release filename.
+        # pip resolves by the version in dist-info. Retain the upstream bytes and name in the receipt.
+        if parts[1] != version:
+            if "+" in version or not re.fullmatch(re.escape(version) + r"\+[a-zA-Z0-9_.]+", parts[1]):
+                raise ValueError("Vendor wheel differs from the locked version")
+            parts[1] = version
+        result[package] = {**item, "filename": filename, "install_as": "-".join(parts) + ".whl"}
+    return result
+
+
+def verify_vendor_metadata(path, entry):
+    from email.parser import BytesParser
+    from zipfile import BadZipFile, ZipFile
+
+    name, version, interpreter, abi, platform = entry["install_as"].removesuffix(".whl").split("-")
+    directory = name + "-" + version + ".dist-info/"
+    try:
+        with ZipFile(path) as archive:
+            def header(field):
+                rows = [r for r in archive.infolist() if r.filename.endswith(".dist-info/" + field)]
+                if len(rows) != 1 or rows[0].filename != directory + field or rows[0].file_size > 1024**2:
+                    raise ValueError("Vendor wheel requires a unique matching dist-info/" + field)
+                return BytesParser().parsebytes(archive.read(rows[0]), headersonly=True)
+
+            metadata, wheel = header("METADATA"), header("WHEEL")
+    except BadZipFile as exc:
+        raise ValueError("Expected an intact vendor wheel") from exc
+    if (len(metadata.get_all("Name", [])) != 1 or metadata["Name"].lower().replace("_", "-") != entry["package"]
+            or metadata.get_all("Version") != [entry["version"]]
+            or "-".join((interpreter, abi, platform)) not in wheel.get_all("Tag", [])):
+        raise ValueError("Vendor wheel metadata differs from its registered name, version or ABI")
+
+
+def stage_vendor_wheels(descriptor, runtime, lines, wheelhouse, destination):
+    entry = runtime["vendor_wheels"]
+    content = recipe_lock(descriptor, entry["lock"])
+    if set(entry) != {"lock", "lock_sha256"} or sha256(content).hexdigest() != entry["lock_sha256"]:
+        raise ValueError("Vendor wheel inventory differs from its declared digest")
+    registered = vendor_inventory(content, lines, runtime["version"])
+    if wheelhouse is None:
+        raise ValueError("Vendor binaries require the original pinned files in --wheelhouse")
+    # Install names exist only in a private staging area. No new archive is built.
+    with tempfile.TemporaryDirectory(dir=destination) as directory:
+        for pin in registered.values():
+            path = wheelhouse / pin["filename"]
+            staged = Path(directory) / pin["install_as"]
+            if (not path.is_file() or path.stat().st_size != pin["size_bytes"]
+                    or not stage_local_wheel(path, staged, {pin["sha256"]})):
+                raise ValueError("Missing or altered pinned vendor wheel: " + path.name)
+            verify_vendor_metadata(staged, pin)
+        for pin in registered.values():
+            name = pin["install_as"]
+            try:
+                os.link(Path(directory) / name, destination / name)
+            except FileExistsError:
+                verify_existing_wheel(destination / name, pin["sha256"])
+    return registered
+
+
+def native_source_record(source, read):
+    """Resolve the source identity from one archived commit for staging and promotion."""
+    if (
+        not {"family", "checkout", "name", "paths"}
+        <= set(source)
+        <= {"family", "checkout", "name", "paths", "component", "destination", "protocol"}
+        or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", source["family"])
+        or not NAME.fullmatch(source["name"])
+        or not isinstance(source["paths"], list)
+    ):
+        raise ValueError("Invalid native source description")
+    family = source["family"]
+    files = {}
+    if "protocol" in source:
+        protocol = source_path(source["protocol"])
+        if "/" in protocol or "component" in source:
+            raise ValueError("Select one registered root source from the evaluation protocol")
+        definition = json.loads(read("config/evaluation-protocols/" + protocol + ".json"))
+        registered = [r for r in definition["sources"] if r["id"] == family]
+        if len(registered) != 1 or not registered[0]["repository"].startswith("https://"):
+            raise ValueError("Native source is absent from the frozen upstream protocol")
+        trusted = registered[0]
+        files = {item["path"]: item["sha256"] for item in trusted["files"]}
+        if set(source["paths"]) - files.keys():
+            raise ValueError("Choose only native source files frozen by the evaluation protocol")
+    else:
+        trusted = json.loads(read("config/runtime-specs/" + family + "/source.json"))
+    commit, origin = registered_source(trusted, source.get("component"))
+    paths = [source_path(p) for p in source["paths"]]
+    if not paths or not re.fullmatch(r"[a-f0-9]{40}", commit):
+        raise ValueError("Native sources require a registered commit and explicit checkout paths")
+    return {
+        "name": source["name"],
+        "destination": source_path(source.get("destination", source["name"])),
+        "catalog": family,
+        "component": source.get("component"),
+        "repository": origin,
+        "commit": commit,
+        "paths": paths,
+    }, files
+
+
 def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None, offline=False):
     spec = json.loads(descriptor.read_text())
     if (
@@ -562,7 +695,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     for runtime in spec["runtimes"]:
         required = {"name", "python", "version", "lock", "lock_sha256", "imports"}
         if (
-            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility", "editable_source"}
+            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility", "editable_source", "vendor_wheels"}
             or not NAME.fullmatch(runtime["name"])
         ):
             raise ValueError("Invalid native environment description")
@@ -589,9 +722,14 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         lines = locked_wheel_requirements(content)
         if offline and wheelhouse is None:
             raise ValueError("Offline native builds require --wheelhouse")
+        vendor = {}
+        if "vendor_wheels" in runtime:
+            vendor = stage_vendor_wheels(descriptor, runtime, lines, wheelhouse, materials / "wheels")
         staged = {} if wheelhouse is None else stage_wheels(
-            wheelhouse, lines, materials / "wheels", linux_python=runtime["version"] if offline else None
+            wheelhouse, [line for line in lines if line.partition("==")[0] not in vendor],
+            materials / "wheels", linux_python=runtime["version"] if offline else None
         )
+        staged.update({row["install_as"]: row["sha256"] for row in vendor.values()})
         if "pytorch_channel" in runtime and not re.fullmatch(r"cu[0-9]{3}|cpu", runtime["pytorch_channel"]):
             raise ValueError("Expected an official PyTorch wheel channel")
         if "install_ffmpeg_tool" in runtime and (
@@ -606,6 +744,8 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         runtime_keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
         entry = {key: runtime[key] for key in runtime_keys if key in runtime}
         entry["staged_wheels"] = staged
+        if vendor:
+            entry["vendor_wheels"] = vendor
         if "editable_source" in runtime:
             package = runtime["editable_source"]
             if (not isinstance(package, dict) or set(package) != {"directory", "distribution", "version"}
@@ -621,37 +761,13 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             entry["compatibility"] = contract
         inventory["runtimes"].append(entry)
     for source in spec["sources"]:
-        if (
-            not {"family", "checkout", "name", "paths"}
-            <= set(source)
-            <= {"family", "checkout", "name", "paths", "component", "destination", "protocol"}
-            or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", source["family"])
-            or not NAME.fullmatch(source["name"])
-        ):
-            raise ValueError("Invalid native source description")
-        if "protocol" in source:
-            protocol = source_path(source["protocol"])
-            if "/" in protocol or "component" in source:
-                raise ValueError("Select one registered root source from the evaluation protocol")
-            definition = json.loads((context / "config/evaluation-protocols" / (protocol + ".json")).read_text())
-            registered = [r for r in definition["sources"] if r["id"] == source["family"]]
-            if len(registered) != 1 or not registered[0]["repository"].startswith("https://"):
-                raise ValueError("Native source is absent from the frozen upstream protocol")
-            trusted = registered[0]
-            expected_files = {item["path"]: item["sha256"] for item in trusted["files"]}
-            if set(source["paths"]) - expected_files.keys():
-                raise ValueError("Choose only native source files frozen by the evaluation protocol")
-        else:
-            trusted = json.loads((context / "config/runtime-specs" / source["family"] / "source.json").read_text())
-        commit, origin = registered_source(trusted, source.get("component"))
-        paths = [source_path(p) for p in source["paths"]]
-        if not paths or not re.fullmatch(r"[a-f0-9]{40}", commit):
-            raise ValueError("Native sources require a registered commit and explicit checkout paths")
+        record, expected_files = native_source_record(source, lambda name: (context / name).read_bytes())
+        commit, paths = record["commit"], record["paths"]
         checkout = ((source_directory / source_path(source["checkout"])) if source_directory
                     else (descriptor.parent / source["checkout"])).resolve()
         if git(checkout, "rev-parse", "--verify", commit + "^{commit}") != commit:
             raise ValueError("Native source commit is absent")
-        destination = source_path(source.get("destination", source["name"]))
+        destination = record["destination"]
         target = materials / "sources" / destination
         parent = next((p for p in target.parents
                        if p.is_relative_to(materials / "sources") and (p / ".git").is_dir()), None)
@@ -667,17 +783,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         if "protocol" in source and any(sha256((target / path).read_bytes()).hexdigest() != expected_files[path]
                                         for path in paths):
             raise ValueError("Native source content differs from the registered evaluation protocol")
-        inventory["sources"].append(
-            {
-                "name": source["name"],
-                "destination": destination,
-                "catalog": source["family"],
-                "component": source.get("component"),
-                "repository": origin,
-                "commit": commit,
-                "paths": paths,
-            }
-        )
+        inventory["sources"].append(record)
     (materials / "sources").mkdir(exist_ok=True)
     for runtime in inventory["runtimes"]:
         if package := runtime.get("editable_source"):
@@ -699,7 +805,7 @@ def release_role(args, materials):
         if args.role is not None and args.role != default:
             raise ValueError(f"{args.role} does not use the {args.capability} target")
         return default
-    known = {"generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
+    known = {"policy-groot17": "policy-groot", "generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
              "generation-libero": "replay-libero-cpu", "capture-mujoco": "worker-mujoco",
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])

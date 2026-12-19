@@ -2,7 +2,7 @@
   "policy-openpi": {"dockerfile": "config/kubernetes/images/Dockerfile.libero-pair", "target": "openpi"},
   "policy-openpi-robocasa": {"dockerfile": "config/kubernetes/images/Dockerfile.robocasa", "target": "policy"},
   "policy-pi05-robodojo": {"dockerfile": "config/kubernetes/images/Dockerfile.robodojo", "target": "policy"},
-  "policy-groot": {"dockerfile": "config/kubernetes/images/Dockerfile.vla", "target": "groot"},
+  "policy-groot": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "groot-policy", "materials": "config/runtime-specs/policy-groot17/image-build.json"},
   "policy-openvla-oft": {"dockerfile": "config/kubernetes/images/Dockerfile.vla", "target": "oft"},
   "policy-octo": {"dockerfile": "config/kubernetes/images/Dockerfile.simpler", "target": "policy"},
   "policy-maniskill-torch": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "maniskill-policy", "materials": "config/runtime-specs/maniskill/image-build.json"},

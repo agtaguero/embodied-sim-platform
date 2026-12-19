@@ -11,7 +11,8 @@ import time
 from urllib.parse import urlsplit
 
 if __package__:
-    from .build_capability_image import local_git_env
+    from .build_capability_image import (local_git_env, locked_wheel_requirements, native_source_record,
+                                                       vendor_inventory)
     from . import release_inventory as inventory
     from . import release_helm, release_workloads
     from .collect_image_references import collect
@@ -21,7 +22,8 @@ if __package__:
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
-    from build_capability_image import local_git_env
+    from build_capability_image import (local_git_env, locked_wheel_requirements, native_source_record,
+                                                       vendor_inventory)
     import release_inventory as inventory
     import release_workloads
     import release_helm
@@ -64,6 +66,25 @@ def check_native_inputs(receipt, recipe):
             or [(r["name"], r["lock_sha256"]) for r in native.get("runtimes", [])]
             != [(r["name"], r["lock_sha256"]) for r in spec["runtimes"]]):
         raise ValueError("Native bases or locks differ from the build commit")
+    # MimicGen derives its four sparse trees dynamically from the registered task.
+    if not any("compatibility" in runtime for runtime in spec["runtimes"]):
+        sources = [native_source_record(source, partial(committed_file, commit))[0] for source in spec["sources"]]
+        if native.get("sources") != sources:
+            raise ValueError("Native source receipts differ from the build commit")
+    for runtime, row in zip(spec["runtimes"], native["runtimes"]):
+        if "vendor_wheels" not in runtime:
+            continue
+        entry = runtime["vendor_wheels"]
+        vendor = committed_file(commit, str(Path(path).parent / entry["lock"]))
+        runtime_lock = committed_file(commit, str(Path(path).parent / runtime["lock"]))
+        if (hashlib.sha256(vendor).hexdigest() != entry["lock_sha256"]
+                or hashlib.sha256(runtime_lock).hexdigest() != runtime["lock_sha256"]):
+            raise ValueError("Vendor wheel locks differ from the build commit")
+        expected = vendor_inventory(vendor, locked_wheel_requirements(runtime_lock), runtime["version"])
+        if row.get("vendor_wheels") != expected or any(
+            row.get("staged_wheels", {}).get(pin["install_as"]) != pin["sha256"] for pin in expected.values()
+        ):
+            raise ValueError("Vendor wheel receipts differ from the build commit")
 
 
 def check_receipt(receipt, catalog):

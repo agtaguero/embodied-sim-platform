@@ -43,9 +43,9 @@ def scope(result, action="build"):
 def test_initial_does_not_turn_vendor_or_overlay_images_into_automatic_builds(repo, capsys, monkeypatch):
     job = updates.plan(repo, "HEAD", initial=True)
     assert len(job["roles"]) == 22
-    assert len(scope(job)) == len(scope(job, "hold")) == 11
+    assert len(scope(job)) == 12 and len(scope(job, "hold")) == 10
     assert not scope(job, "unchanged")
-    assert {"control", "web", "worker-data", "bench-maniskill", "policy-maniskill-torch"} <= scope(job)
+    assert {"control", "web", "worker-data", "bench-maniskill", "policy-maniskill-torch", "policy-groot"} <= scope(job)
     assert {"policy-openpi", "bench-libero"} <= scope(job, "hold")
     for role in ("oidc-recovery", "postgres", "unknown"):
         with pytest.raises(ValueError, match="registered"):
@@ -99,6 +99,13 @@ def test_chart_and_receipts_do_not_trigger_image_loops(repo):
     assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == {"control", "web"}
 
 
+@pytest.mark.parametrize("name", ["pinned-wheels.json", "linux-amd64-cp312-cu128.lock.txt"])
+def test_groot_vendor_and_runtime_locks_change_only_the_policy(repo, name):
+    commit(repo, **{updates.SPECS + "policy-groot17/" + name: "new"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result) == {"policy-groot"} and not scope(result, "hold")
+
+
 def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(repo):
     catalog = inventory.read(repo / updates.CATALOG)
     catalog["bench-libero"]["target"] = "new"
@@ -109,7 +116,7 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
     shared = updates.SPECS + "maniskill/debian-bookworm-amd64.lock.json"
     commit(repo, **{shared: "shared"})
     consumers = {"bench-maniskill", "policy-maniskill-torch", "gen-maniskill",
-                 "replay-libero-cpu", "gen-robocasa-mimicgen"}
+                 "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot"}
     assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == consumers
     (repo / shared).unlink()
     commit(repo)
