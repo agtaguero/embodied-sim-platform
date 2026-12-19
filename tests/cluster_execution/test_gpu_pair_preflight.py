@@ -1,0 +1,144 @@
+"""No live device, Kubernetes credentials, database or cluster admission are used."""
+
+from copy import deepcopy
+import json
+import sys
+
+import pytest
+
+from local_platform.cluster_execution.artifact_store.simpler_inputs import LAYOUT
+from local_platform.cluster_execution.configuration import ClusterProfile
+from scripts.dev import check_gpu_pair as check
+
+
+@pytest.fixture
+def candidate():
+    ref = {"ref": "artifact://default/00000000-0000-4000-8000-000000000001@1", "sha256": "c" * 64}
+    peer = {"cpu_slots": 2, "memory_mib": 8192, "gpu_memory_mib": 4096, "ephemeral_storage_mib": 2048}
+    profile = {
+        "schema": "sim-platform-profile.v2",
+        "id": "octo-small",
+        "image": "registry/octo@sha256:" + "a" * 64,
+        "handlers": ["service.native_preflight", "service.native"],
+        "model_artifact": ref,
+        "source_artifact": {**ref, "layout": LAYOUT, "file_count": 599, "expanded_bytes": 324975718},
+        "gpu_class": {"product": "fixture", "memory_mib": 20480},
+        "resources": {"cpu_slots": 6, "memory_mib": 24576, "gpu_memory_mib": 16384, "ephemeral_storage_mib": 8192},
+        "topology": {"kind": "policy-simulator", "adapter": "octo-simpler", "checkpoint_id": "octo-small",
+                     "simulator_image": "registry/simpler@sha256:" + "b" * 64, "simulator_resources": peer},
+        "identity": {"run_as_user": 1000, "run_as_group": 1000, "fs_group": 1000},
+        "budgets": {"queue_wait_seconds": 7, "startup_seconds": 12, "wall_seconds": 16,
+                    "termination_seconds": 4, "finalize_seconds": 6},
+        "placement": {"nodeSelector": {"pool": "test"}, "priorityClassName": "batch"},
+    }
+    labels = {
+        "pool": "test", check.MODE: "paired-time-slicing", "nvidia.com/gpu.product": "fixture",
+        "nvidia.com/gpu.count": "1", "nvidia.com/gpu.memory": "24576", "nvidia.com/gpu.replicas": "2",
+        "nvidia.com/gpu.sharing-strategy": "time-slicing",
+    }
+    node = {
+        "kind": "Node",
+        "metadata": {"uid": "node-uid", "labels": labels},
+        "status": {"conditions": [{"type": "Ready", "status": "True"}],
+                   "capacity": {check.SHARED: "2"},
+                   "allocatable": {check.SHARED: "2", "cpu": "6000m", "memory": "24Gi", "ephemeral-storage": "8Gi"}},
+    }
+    plugin = {"version": "v1", "sharing": {"timeSlicing": {
+        "renameByDefault": True, "failRequestsGreaterThanOne": True,
+        "resources": [{"name": "nvidia.com/gpu", "replicas": 2}]}}}
+    return node, plugin, profile
+
+
+def test_projection_preserves_exclusive_profile_and_does_not_admit(candidate):
+    before = deepcopy(candidate)
+    report = check.inspect_pair(*candidate, 4096)
+    assert candidate == before and report["admission"] is False
+    assert report["vram_mib"]["remaining"] == 0
+    assert report["vram_mib"]["primary"] == 12288
+    assert report["replicas_per_container"] == {"primary": 1, "simulator": 1}
+    exclusive = ClusterProfile.from_dict(candidate[2])
+    assert report["exclusive_profile_sha256"] == exclusive.sha256
+    with pytest.raises(ValueError):
+        exclusive.gpu_class.verified_device_count(candidate[0])
+    with pytest.raises(ValueError, match="1 MiB"):
+        check.inspect_pair(*candidate, 4097)
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("nvidia.com/gpu.count", "2"), ("nvidia.com/gpu.replicas", "3"),
+    ("nvidia.com/gpu.sharing-strategy", "mps"), ("nvidia.com/mig.strategy", "mixed"),
+    ("nvidia.com/gpu.product", "other"), ("nvidia.com/gpu.memory", "20000"),
+    ("pool", "other"), (check.MODE, "exclusive"),
+])
+def test_mixed_or_missing_pool_evidence_is_rejected(candidate, key, value):
+    candidate[0]["metadata"]["labels"][key] = value
+    with pytest.raises(ValueError):
+        check.inspect_pair(*candidate, 512)
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    (check.GPU, "1"), (check.SHARED, "1"), ("nvidia.com/mig-1g.5gb", "1"),
+    ("cpu", "5999m"), ("memory", "23Gi"), ("ephemeral-storage", "8191Mi"),
+])
+def test_allocatable_cannot_use_capacity_or_other_node(candidate, key, value):
+    candidate[0]["status"]["allocatable"][key] = value
+    with pytest.raises(ValueError):
+        check.inspect_pair(*candidate, 512)
+
+
+@pytest.mark.parametrize("key", ["renameByDefault", "failRequestsGreaterThanOne", "resources"])
+def test_unrestricted_plugin_rejected(candidate, key):
+    candidate[1]["sharing"]["timeSlicing"].pop(key)
+    with pytest.raises(ValueError, match="two renamed"):
+        check.inspect_pair(*candidate, 512)
+
+
+def test_single_gpu_consumer_stays_exclusive(candidate):
+    profile = candidate[2]
+    profile["topology"] = "single-worker"
+    with pytest.raises(ValueError, match="paired"):
+        check.inspect_pair(*candidate, 512)
+    profile.update(topology={"kind": "policy-simulator", "adapter": "pi05-libero",
+                            "simulator_image": "registry/libero@sha256:" + "b" * 64,
+                            "simulator_resources": {"cpu_slots": 1, "memory_mib": 1024,
+                                                    "ephemeral_storage_mib": 1024, "gpu_memory_mib": 0}},
+                   qualification={"vla": {"algorithms": ["pi05-libero"]}})
+    profile["source_artifact"]["layout"] = "libero-native/libero-vla-default.v1"
+    with pytest.raises(ValueError, match="Single GPU"):
+        check.inspect_pair(*candidate, 512)
+
+
+def test_cli_only_reads_offline_inputs(candidate, tmp_path, monkeypatch, capsys):
+    argv = ["check_gpu_pair", "--reserve-vram-mib", "512"]
+    for key, value in zip(("node", "plugin", "profile"), candidate):
+        path = tmp_path / key
+        path.write_text(json.dumps(value))
+        argv.extend(["--" + key, str(path)])
+    monkeypatch.setattr(sys, "argv", argv)
+    check.main()
+    assert json.loads(capsys.readouterr().out)["admission"] is False
+    (tmp_path / "plugin").write_text("{}")
+    with pytest.raises(SystemExit) as error:
+        check.main()
+    assert error.value.code == 2
+
+
+def test_explicit_topology_constraints_are_never_lost(candidate):
+    candidate[2]["placement"]["nodeSelector"]["nvidia.com/gpu.count"] = "2"
+    with pytest.raises(ValueError, match="one-card"):
+        check.inspect_pair(*candidate, 512)
+
+
+@pytest.mark.parametrize("path", ["unschedulable", "taints", "not-ready", "mps", "empty-reserve"])
+def test_incomplete_capacity_evidence_is_rejected(candidate, path):
+    node, plugin, _ = candidate
+    if path == "not-ready":
+        node["status"]["conditions"].clear()
+    elif path == "taints":
+        node["spec"] = {"taints": [{"effect": "NoExecute"}]}
+    elif path == "mps":
+        plugin["sharing"]["mps"] = {}
+    elif path == "unschedulable":
+        node["spec"] = {"unschedulable": True}
+    with pytest.raises(ValueError):
+        check.inspect_pair(*candidate, 0 if path == "empty-reserve" else 512)

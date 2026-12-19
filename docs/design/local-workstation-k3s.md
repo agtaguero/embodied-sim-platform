@@ -83,10 +83,23 @@ namespaceQuota:
 | LIBERO＋π0.5 | CPU Mesa / 1 卡 | 首个 GPU 试点。旧站起点是仿真 2 CPU / 4 GiB / 5 GiB 临时盘，推理 4 CPU / 24 GiB / 27 GiB，合计 6 CPU / 28 GiB / 32 GiB。新节点须重做目标镜像前向、llvmpipe 双相机、真实回合、录像和取消。[成对任务回执](../validation/single-node-paired-libero-20261128.md) |
 | ManiSkill 的已登记 PPO、兼容 RGB 策略 | 1 卡 / CPU | 第二批。先取 LiftPegUpright 的一种固定控制模式。旧站示例为仿真 4 CPU / 12 GiB，策略 1 CPU / 2 GiB。逐步核对动作和原生得分，RGB 另验真图像。[PPO 回执](../validation/single-node-maniskill-peg-joint-20261129.md) |
 | LIBERO-10＋OFT、GR00T | CPU Mesa / 1 卡 | 每个模型独立登记、校验适配器、权重和实际峰值。GR00T 模型最低值 16,384 MiB。还要用本机 24,564 MiB 整卡完成实际前向和原生任务。[历史资格与分配](../validation/single-node-deployment-gaps-20261129.md) |
-| RoboTwin＋π0.5、RoboCasa＋专用 π0.5、RoboDojo＋π0.5、SimplerEnv＋Octo 的现有双 GPU 评测 profile | 1 卡 / 1 卡，同一 Pod | 本站暂不开这些 profile 的提交通路。可读已有结果。开放条件为有同节点两张合格整卡，或某一侧正式支持 CPU 并以新身份验过观测、动作、评分和耗时。两个单卡节点也无法放置该 Pod。[双卡实跑](../validation/single-node-formal-evaluations-20261130.md) · [Octo 实跑](../validation/single-node-simpler-octo-20261129.md) |
+| RoboTwin＋π0.5、RoboCasa＋专用 π0.5、RoboDojo＋π0.5、SimplerEnv＋Octo 的现有双 GPU 评测 profile | 1 卡 / 1 卡，同一 Pod | 本站暂不开这些 profile 的提交通路。可读已有结果。现有独占池的开放条件为有同节点两张合格整卡，或某一侧正式支持 CPU 并以新身份验过观测、动作、评分和耗时。两个单卡节点也无法放置该 Pod。[双卡实跑](../validation/single-node-formal-evaluations-20261130.md) · [Octo 实跑](../validation/single-node-simpler-octo-20261129.md) |
 | 合成、交互采集、自建场景、外部模型 | 按具体 provider、机器人、渲染器和权重 | 逐条开放已验路由。单卡专家生成与同一基准的双卡评测各自核算。键鼠采集须验证同 Pod 会话、断连、取消、保存和回放。站内训练已退役，保留数据导出 |
 
-驱动与 Toolkit 先沿用实测版本。使 K3s 的 systemd 服务能发现 NVIDIA runtime，核对生成的 containerd 配置、`RuntimeClass/nvidia`、NVIDIA Device Plugin 和 GPU Feature Discovery（含其节点标签依赖）。从真实节点读取 product、memory、count、replicas 及 sharing 标签，核对 capacity/allocatable 均为 1 后再标记 `execution.sim-platform.io/gpu-sharing=exclusive`。GPU 容器显式请求 `nvidia.com/gpu: 1` 并核对唯一可见 UUID。CPU 同伴和初始化容器验证看不到 CUDA 设备。关闭 time-slicing、MPS、MIG。宿主与 K3s 各自准入，维护窗口关闭旧实例的 GPU 派发、检查宿主 GPU 计算进程，两侧轮流取得所有权。[平台整卡核验](../../local_platform/cluster_execution/configuration.py) · [K3s 运行时配置](https://docs.k3s.io/advanced) · [NVIDIA 设备插件](https://github.com/NVIDIA/k8s-device-plugin)
+**独占整卡池。** 驱动与 Toolkit 先沿用实测版本。使 K3s 的 systemd 服务能发现 NVIDIA runtime，核对生成的 containerd 配置、`RuntimeClass/nvidia`、NVIDIA Device Plugin 和 GPU Feature Discovery（含其节点标签依赖）。从真实节点读取 product、memory、count、replicas 及 sharing 标签，核对 capacity/allocatable 均为 1 后再标记 `execution.sim-platform.io/gpu-sharing=exclusive`。GPU 容器显式请求 `nvidia.com/gpu: 1` 并核对唯一可见 UUID。CPU 同伴和初始化容器验证看不到 CUDA 设备。该池关闭 time-slicing、MPS、MIG。容量按单个就绪节点上可分配的整卡计算。若池中只有双卡任务，每个节点只计入能凑成整对的卡。启动时再次核对 Pod 实际绑定的节点，不能用其他节点的空余量替代。未登记动态资源分配（DRA）的任务也不接受 Pod 或容器额外提出的设备声明。宿主与 K3s 各自准入，维护窗口关闭旧实例的 GPU 派发、检查宿主 GPU 计算进程，两侧轮流取得所有权。[平台整卡核验](../../local_platform/cluster_execution/configuration.py) · [K3s 运行时配置](https://docs.k3s.io/advanced) · [NVIDIA 设备插件](https://github.com/NVIDIA/k8s-device-plugin)
+
+### 单卡双容器分时预检
+
+对两侧都要 GPU 的组合，站点可先在独立验收节点试验 [NVIDIA Time-Slicing](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-sharing.html)。业务执行器仍只接收独占整卡。首次试验选单物理卡节点，设置专用标签 `execution.sim-platform.io/gpu-sharing=paired-time-slicing`。插件 v1 只配 `sharing.timeSlicing`，`renameByDefault` 与 `failRequestsGreaterThanOne` 均为 `true`，仅对 `nvidia.com/gpu` 配置两个副本。核验 GFD 标签和唯一扩展资源 `nvidia.com/gpu.shared`，同一 Pod 的两个业务容器各占一份。只有一侧要 GPU 或只有一个容器的任务沿用独占池。同一节点切换前先排空并确认物理设备已释放。
+
+以下命令只读三个本地 JSON 文件，分别为单个 Node 快照、设备插件配置和现有独占双 GPU 的单份 v2 profile。预留量取实测桌面、驱动和峰值余量之和，单位 MiB。
+
+```bash
+"$SITE_PY" -m scripts.dev.check_gpu_pair --node "$NODE_JSON" --plugin "$PLUGIN_JSON" \
+  --profile "$PAIR_JSON" --reserve-vram-mib "$GPU_RESERVE_MIB"
+```
+
+预检核对单节点 Allocatable 总量、型号、整卡与副本数量、两侧显存之和及余量。只适用于简单节点选择器，输出始终为 `admission: false`。分时不隔离显存和故障。开放任务前仍须实现并实测跨命名空间准入限制、实际空闲量与池记账、同物理卡 UUID、取消或一侧失败后两侧回收、第二任务互斥及复用。预检不会改动现有 profile、集群、数据库或验收资格。
 
 ## 磁盘、持久化和容量门槛
 
@@ -233,4 +246,4 @@ kubectl -n sim-local-system port-forward --address 127.0.0.1 svc/sim-local-web 1
 | 新库已激活，准备切流或刚切流 | 关闭入口写入、排空目标，核对从冻结点起的写入和开放上传。确认零新增时才可用已验证的原格式恢复点恢复旧入口。有新增则先保全它们，并按下一行处理 |
 | 目标已经受理新工作 | 首选在同一业务权威库上回退兼容的应用与镜像。先核对 schema 和当前冻结的模型/profile 兼容性。数据库或对象格式不兼容时，在空目标恢复联合点、核对新增写入的处置与可接受的恢复点，再切回。旧 SQLite 无法承接 v2 账本。禁止原库和恢复库同时接单 |
 
-**日常运维。** 私库只保留现役和最近一个已验证回退组合，按发布账本、活跃消费者和离线恢复引用处理候选。持续记录盘水位、备份完成与恢复时长、失败回收和 GPU 等待。若 48 GiB 试点桶或 84 GiB 镜像预算不足，先按真实数据量扩盘或迁移存储，并给权威对象保留独立物理备份。每次迁移后从空缓存按原版本读回。新增单卡节点可提高独立任务吞吐。要运行现有双卡成对任务，需在**同一可调度节点**提供两张合格 GPU。节点、镜像、资源类或模型身份变化后重新计算池容量并验证受影响组合。[镜像退役规则](../guides/release-images.md) · [放置检查](../../local_platform/cluster_execution/executor.py)
+**日常运维。** 私库只保留现役和最近一个已验证回退组合，按发布账本、活跃消费者和离线恢复引用处理候选。持续记录盘水位、备份完成与恢复时长、失败回收和 GPU 等待。若 48 GiB 试点桶或 84 GiB 镜像预算不足，先按真实数据量扩盘或迁移存储，并给权威对象保留独立物理备份。每次迁移后从空缓存按原版本读回。新增单卡节点可提高独立任务吞吐。独占池要运行现有双卡成对任务，需在**同一可调度节点**提供两张合格 GPU。节点、镜像、资源类或模型身份变化后重新计算池容量并验证受影响组合。[镜像退役规则](../guides/release-images.md) · [放置检查](../../local_platform/cluster_execution/executor.py)
