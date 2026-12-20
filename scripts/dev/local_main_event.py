@@ -72,7 +72,37 @@ def _request(args, event, bases):
                 peak_bytes={role: peaks[role] for role in event["rebuild"]})
 
 
-def _claim(root, args, event, request, directory):
+def _prior_catalog(directory, event):
+    # Only probe exact, explicitly supplied ancestors. Never scan the site or read a
+    # path from a previous request. The full chain has already passed handoff.review.
+    chain = event["catalog_chain"]
+    payload = dict(event)
+    del payload["event_id"]
+    for size in range(len(chain) - 1, 0, -1):
+        prior = dict(payload, catalog_chain=chain[:size], catalog_sha256=chain[size - 1])
+        identifier = batch.image_handoff.fingerprint(prior)
+        if os.path.lexists(directory / identifier):
+            return size - 1, identifier
+    return None
+
+
+def _same_materials(root, args, event, count):
+    # An additive catalog preserves every old object and indexed key. A lock may
+    # nevertheless admit a second wheel (including another name for the same blob).
+    previous = (offline.MaterialCatalog(*args.extend_catalog[count - 1], None) if count
+                else offline.open_inputs(Path(args.inputs[0]), args.inputs[1])[1])
+    current = offline.MaterialCatalog(*args.extend_catalog[-1], None)
+    state = _guard(root, args.state, event)
+    plan = offline.updates.automatic_plan(root, args.commit, state=state)
+    review = offline.updates.material_review(root, plan, current)
+    prior = offline.updates.material_review(root, plan, previous)
+    if review["not_indexed"] or prior != dict(review, catalog_sha256=previous.checksum):
+        return False
+    used = {pin for row in review["requirements"] if row["kind"] == "wheel" for pin in row["matches"]}
+    return not any(current.wheels[name] in used for name in current.wheels.keys() - previous.wheels.keys())
+
+
+def _claim(root, args, event, request, directory, prior):
     # This anchor is per site, not per scratch directory. Do not hold the site
     # publication lock during staging, engine locking or long-running builds.
     with site.writer(args.state.parent):
@@ -83,6 +113,8 @@ def _claim(root, args, event, request, directory):
             if not directory.is_dir():
                 raise ValueError("Invalid prior main update")
             return False
+        if _prior_catalog(directory.parent, event) != prior:
+            raise ValueError("Another main event claimed a catalog prefix during review")
         directory.mkdir(parents=True, mode=0o700)
         batch.build_batch_progress._sync(directory.parent)
         batch.build_batch_progress._sync(args.state.parent)
@@ -194,15 +226,29 @@ def run(root, args):
                     deployment_paths=event["deployment_paths"], duplicate=False, deployed=False)
     if not args.build or event["decision"] != "build":
         return response
+    anchor = args.state.parent / "main-events"
+    requested_args, requested_event = args, event
+    prior = None
+    if not os.path.lexists(anchor / event["event_id"]):
+        prior = _prior_catalog(anchor, event)
+    replay_prior = prior is not None and _same_materials(root, args, event, prior[0])
+    if replay_prior:
+        # Re-run verification for the original, shorter chain. Never create a new
+        # event with old pins, even if the original disappears during this check.
+        args = argparse.Namespace(**dict(vars(args), extend_catalog=args.extend_catalog[:prior[0]]))
+        event = _review(root, args, bases)
+        evidence._same(event["event_id"], prior[1], "prior catalog event")
+        response.update(requested_event_id=response["event_id"], event_id=event["event_id"],
+                        selected_catalog_chain=event["catalog_chain"])
     request = _request(args, event, bases)
-    directory = args.state.parent / "main-events" / event["event_id"]
+    directory = anchor / event["event_id"]
     work = args.scratch_directory / ("main-" + event["event_id"])
     # Leave no sticky event when another task owns the engine. A duplicate can
     # still observe a claim while its original build holds the workspace lock.
     claimed = False
-    if not os.path.lexists(directory):
+    if not replay_prior and not os.path.lexists(directory):
         with single.serial(args.scratch_directory) as engine_fd:
-            claimed = _claim(root, args, event, request, directory)
+            claimed = _claim(root, args, event, request, directory, prior)
             if claimed:
                 result = _build(root, args, event, request, directory, work, engine_fd)
     if claimed:
@@ -217,6 +263,8 @@ def run(root, args):
         single.pinned(directory / "staged.json", result["staged_sha256"])
         single.pinned(work / "batch.json", result["batch_sha256"])
         local_regression.verify(root, args.commit, *args.regression)
+    if replay_prior:
+        evidence._same(requested_event, _review(root, requested_args, bases), "requested catalog event")
     with site.writer(args.state.parent):
         _guard(root, args.state, event)
         if claimed:

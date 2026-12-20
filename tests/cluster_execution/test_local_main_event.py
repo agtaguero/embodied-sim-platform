@@ -160,6 +160,113 @@ def test_verified_update_runs_real_staging_then_rechecks_all_tags_without_rebuil
     assert update.calls == ["stage", "stage", "build", "build"]
 
 
+def extend_unrelated(update):
+    path, _ = update.options["extensions"][-1]
+    data = json.loads(Path(path).read_bytes())
+    sha = "b" * 64
+    item = dict(kind="wheel", filename="unused-1.0-py3-none-any.whl", state="cached",
+                blob_sha256=sha, expected_sha256=sha)
+    extra, pin = cases.materials.extend(Path(path), "unrelated", items=dict(data["items"], unused=item),
+                                        objects={**data["objects"], sha: {"bytes": 123}})
+    return "--extend-catalog", str(extra), pin
+
+
+def test_unrelated_catalog_batch_replays_the_original_pins_without_creating_tags(update, capsys):
+    built = invoke(update, capsys)
+    extension = extend_unrelated(update)
+    preview = invoke(update, capsys, *extension, preview=True)
+    assert preview["event_id"] != built["event_id"]
+    files = {p: p.read_bytes() for p in [*update.anchor.rglob("*"), *update.scratch.rglob("*")] if p.is_file()}
+    tags = dict(update.tags)
+    repeated = invoke(update, capsys, *extension)
+    assert repeated["decision"] == "reuse" and repeated["duplicate"]
+    assert repeated["requested_event_id"] == preview["event_id"]
+    assert repeated["event_id"] == built["event_id"]
+    handoff = json.loads((Path(built["directory"]) / "handoff.json").read_bytes())
+    assert repeated["selected_catalog_chain"] == handoff["catalog_chain"]
+    assert files == {p: p.read_bytes() for p in [*update.anchor.rglob("*"), *update.scratch.rglob("*")] if p.is_file()}
+    assert update.calls == ["stage", "stage", "build", "build"] and update.tags == tags
+    update.tags.pop(next(iter(update.tags)))
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, *extension)
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+def test_interrupted_base_claim_is_not_bypassed_by_later_catalogs(update, capsys, monkeypatch):
+    unrelated = extend_unrelated(update)
+    index = update.cli.index("--extend-catalog")
+    first = update.cli[index:index + 3]
+    del update.cli[index:index + 3]
+    pending = []
+
+    def interrupt(*args):
+        pending.append(invoke(update, capsys, *first, *unrelated, expected=1))
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(events, "_build", interrupt)
+    with pytest.raises(SystemExit):
+        invoke(update, capsys)
+    capsys.readouterr()
+    again = invoke(update, capsys, *first, *unrelated, expected=1)
+    assert pending == [again]
+    assert again["blockers"] == ["in-progress-or-interrupted"] and again["duplicate"]
+    assert len(again["selected_catalog_chain"]) == 1
+    assert len(list(update.anchor.iterdir())) == 1
+    assert not update.calls and not update.tags
+
+
+def test_matching_new_wheel_name_requires_the_new_catalog_even_for_an_existing_digest(update, capsys, tmp_path):
+    built = invoke(update, capsys)
+    path = Path(update.options["extensions"][0][0])
+    items = json.loads(path.read_bytes())["items"]
+    items["extra"] = dict(items["one"], filename="foo-1-1-py3-none-any.whl")
+    extra, pin = cases.materials.extend(path, "extra", items=items)
+    limited = cases.engine.write(tmp_path / "tight", dict(cases.engine.LIMITS, max_tags=1))
+    fresh = invoke(update, capsys, "--extend-catalog", str(extra), pin, "--limits", *limited, expected=1)
+    assert fresh["event_id"] != built["event_id"] and not fresh["duplicate"]
+    assert fresh["decision"] == "hold" and "max_tags" in fresh["blockers"]
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+def test_unrelated_batch_cannot_hide_changed_policy_or_substituted_input(update, capsys, tmp_path, monkeypatch):
+    invoke(update, capsys)
+    extension = extend_unrelated(update)
+    alternate = cases.engine.write(tmp_path / "other-peaks", {cases.DATA: 9, cases.EXPORT: 11})
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, *extension, "--peaks", *alternate)
+    assert "local build request" in capsys.readouterr().err
+    replay = events._repeat
+
+    def swap(*args):
+        result = replay(*args)
+        Path(extension[1]).write_bytes(b"{}")
+        return result
+
+    monkeypatch.setattr(events, "_repeat", swap)
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, *extension)
+    assert "catalog digest mismatch" in capsys.readouterr().err
+    assert len(list(update.anchor.iterdir())) == 1 and len(update.tags) == 2
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+def test_predecessor_arriving_during_claim_blocks_new_staging(update, capsys, monkeypatch):
+    preview = invoke(update, capsys, preview=True)
+    extension = extend_unrelated(update)
+    claim = events._claim
+
+    def concurrent(*args):
+        (update.anchor / preview["event_id"]).mkdir(parents=True)
+        return claim(*args)
+
+    monkeypatch.setattr(events, "_claim", concurrent)
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, *extension)
+    assert "claimed a catalog prefix" in capsys.readouterr().err
+    assert len(list(update.anchor.iterdir())) == 1 and not list(update.scratch.iterdir())
+    assert not update.calls and not update.tags
+
+
 def changed(update, head, tmp_path):
     args = update.cli
     args[args.index("--expect-main") + 1] = head
