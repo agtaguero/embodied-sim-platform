@@ -803,21 +803,10 @@
       "resources": {
         "cpu_slots": 8,
         "memory_mib": 32768,
-        "gpu_memory_mib": 32768,
+        "gpu_memory_mib": 0,
         "ephemeral_storage_mib": 32768
       },
-      "wall_seconds": 3600,
-      "gpu_class": {
-        "name": "replace-with-exclusive-gpu-class",
-        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
-        "memory_mib": 40960,
-        "sharing": "exclusive",
-        "homogeneous": true,
-        "node_selector": {
-          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
-          "execution.sim-platform.io/gpu-sharing": "exclusive"
-        }
-      }
+      "wall_seconds": 3600
     },
     {
       "id": "managed-external-model",

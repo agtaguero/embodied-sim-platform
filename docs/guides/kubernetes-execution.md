@@ -797,6 +797,11 @@ python3 -m local_platform.generation.robocasa_source_package \
 初始化容器通过当前 attempt 的授权下载并逐文件验散列。业务容器从只读子目录读取
 这些数据，按登记的任务、示范索引、原始软件版本和场景依赖重新核对执行资格。
 
+集群示例将已登记为 `cpu_shared` 的 RoboCasa MimicGen 生成路由分配到
+`generation-robocasa-mimicgen`。每个任务申请 8 核 CPU、32 GiB 内存和 32 GiB
+临时空间，使用软件 EGL，不预留 GPU。独立的 RoboCasa 评测和模型推理仍按各自
+的设备要求调度。站点启用前须在目标镜像中验证无 GPU 的离屏渲染和轨迹读回。
+
 60 个固定示范扩增配方共用[对象临时目录](../../local_platform/generation/robocasa_shared/object_scratch.py)。
 工作进程核对五个来源目录与运行路径指向相同的只读挂载后，才把任务布局传给原生子进程。
 RoboCasa 构造对象时在任务临时空间生成 XML，网格和纹理仍从登记目录解析。

@@ -470,6 +470,29 @@ def test_platform_locks_reject_incomplete_partition_or_control_drift(tmp_path, c
         build["platform_requirements"](locks, "control")
 
 
+def test_mimicgen_profiles_match_registered_cpu_providers_and_do_not_reserve_a_gpu():
+    from local_platform.cluster_execution.configuration import ClusterProfile
+    from local_platform.cluster_execution.executor import _resources
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.generation.provider_registry import resource_mode
+
+    example = json.loads((ROOT / "config/kubernetes/cluster.example.json").read_bytes())
+    row = next(p for p in example["profiles"] if p["id"] == "generation-robocasa-mimicgen")
+    providers = ROOT / "local_platform/generation/providers"
+    routes = {name for name, target in example["routes"].items() if target == row["id"]}
+    assert routes == {"generation." + path.stem for path in providers.glob("robocasa_mimicgen*.json")}
+    assert routes and {resource_mode(name.removeprefix("generation.")) for name in routes} == {"cpu_shared"}
+    digest = sha256(row["image"].encode()).hexdigest()
+    profile = ClusterProfile.from_dict({**row, "image": "repo/worker@sha256:" + digest})
+    protocol = AttemptProtocol(None, SimpleNamespace(profiles={row["id"]: profile}, routes=example["routes"]))
+    for route in routes:
+        for handler in ("generation.freeze", "generation.catalog", "cli.generation"):
+            assert protocol.resolve_profile(route, handler) == profile
+    assert profile.gpu_class is None and profile.resources.gpu_count == 0
+    expected = {"cpu": "8", "memory": "32768Mi", "ephemeral-storage": "32768Mi"}
+    assert _resources(row["resources"]) == {"requests": expected, "limits": expected}
+
+
 def test_export_probe_and_writer_share_a_dedicated_cpu_profile():
     from local_platform.cluster_execution.configuration import ClusterProfile
     from local_platform.cluster_execution.protocol import AttemptProtocol
