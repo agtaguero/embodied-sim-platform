@@ -168,6 +168,12 @@ def verify_plan(root, state, plan):
     commit = lock["source_commit"]
     if not re.fullmatch(r"[a-f0-9]{40}", commit):
         raise ValueError("Expected a full build commit")
+    if "delivery" in lock:
+        if __package__:
+            from . import site_release_plan
+        else:
+            import site_release_plan
+        site_release_plan.verify_binding(root, state, plan)
     changes = required(root, commit, state, () if state else images.keys())
     existing = records(state) if state else {}
     if (changes.keys() != lock["builds"].keys() or set(images) != changes.keys() | existing.keys()
@@ -183,10 +189,12 @@ def verify_receipt(root, plan, receipt, changes):
         raise ValueError("Candidate receipt differs from the planned build for " + role)
 
 
-def main():
+def main(argv=None):
     if __package__:
+        from . import site_release_plan
         from .image_promotion import check_receipt
     else:
+        import site_release_plan
         from image_promotion import check_receipt
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -195,13 +203,20 @@ def main():
     parser.add_argument("--role", action="append", default=[])
     parser.add_argument("--commit", required=True)
     parser.add_argument("--revision", required=True)
-    parser.add_argument("--pair", type=Path, nargs=2, action="append", required=True, metavar=("STAGED", "BUILT"))
-    args = parser.parse_args()
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--pair", type=Path, nargs=2, action="append", metavar=("STAGED", "BUILT"))
+    site_release_plan.arguments(parser, source)
+    args = parser.parse_args(argv)
     try:
-        state = updates.accepted_state(args.state)
-        pairs = ((inventory.read(a), inventory.read(b)) for a, b in args.pair)
-        result = assemble(build.ROOT, state, args.commit, args.revision, args.role, pairs, check_receipt)
-    except (OSError, TypeError, KeyError, ValueError, subprocess.CalledProcessError) as exc:
+        result = site_release_plan.from_cli(args, build.ROOT, check_receipt)
+        if result is None:
+            state = updates.accepted_state(args.state)
+            pairs = ((inventory.read(a), inventory.read(b)) for a, b in args.pair)
+            result = assemble(build.ROOT, state, args.commit, args.revision, args.role, pairs, check_receipt)
+    except (OSError, TypeError, KeyError, ValueError, AttributeError, RuntimeError, subprocess.CalledProcessError) as exc:
+        if args.handoff:
+            # Config errors can contain site references. Never print private Helm overrides in event logs.
+            parser.error("Cannot verify the pinned local event, accepted site inputs and next Helm revision")
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2))
 

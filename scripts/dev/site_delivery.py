@@ -60,16 +60,23 @@ def current_main(root, expected):
     return actual
 
 
-def accepted_ledger(path):
+def accepted_ledger(path, *, pending_plan=None):
     if (path.name != "releases.json" or path != path.resolve() or not path.is_file()):
         raise ValueError("Use the absolute ordinary accepted releases.json at the site")
     pending = path.with_name("pending.json")
     try:
         pending.lstat()
     except FileNotFoundError:
-        pass
+        if pending_plan is not None:
+            raise ValueError("Expected the same pending site delivery")
     else:
-        raise ValueError("Site has a pending release. Reconcile it before planning another update")
+        if pending_plan is None:
+            raise ValueError("Site has a pending release. Reconcile it before planning another update")
+        if (pending != pending.resolve() or not pending.is_file() or not re.fullmatch(r"[0-9a-f]{64}", pending_plan)):
+            raise ValueError("Expected a pinned local site journal")
+        journal = json.loads(pending.read_bytes(), object_pairs_hook=unique)
+        if not isinstance(journal, dict) or journal.get("deliveryPlanSha256") != pending_plan:
+            raise ValueError("Another site delivery is pending")
     raw = path.read_bytes()
     state = json.loads(raw, object_pairs_hook=unique)
     if not isinstance(state, dict):

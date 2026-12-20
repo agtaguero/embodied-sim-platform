@@ -206,13 +206,20 @@ def _completed_builds(site, paths, catalog):
     return list(selected.values())
 
 
+def manual_plan(path):
+    plan = inventory.read(path)
+    if "delivery" in plan.get("rebuild", {}):
+        raise ValueError("A local main event requires an independently pinned site plan")
+    return plan
+
+
 def stage_record(site, args, catalog):
     receipt = inventory.read(args.receipt)
     inventory.require_manifest(receipt)
     planned = None
     plan_path = getattr(args, "for_plan", None)
     if plan_path:
-        plan = inventory.read(plan_path)
+        plan = manual_plan(plan_path)
         planned = plan["revision"]
         state_file = Path(site["stateDirectory"]) / "releases.json"
         state = inventory.read(state_file) if state_file.exists() else None
@@ -566,7 +573,7 @@ def run(args, catalog):
             return operate(args, catalog, site, completed=completed)
         if args.command != "promote":
             return operate(args, catalog, site, completed=completed)
-        plan = inventory.read(args.plan)
+        plan = manual_plan(args.plan)
         values = inventory.read(args.values)
         rev = plan["revision"]
         helm = [*site["helm"], "-n", site["namespace"]]
@@ -806,7 +813,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
         if args.command in {"reserve", "prepare"}:
             if rollback_target:
                 raise ValueError("Finish or withdraw the pending rollback first")
-            plan = inventory.read(args.plan)
+            plan = manual_plan(args.plan)
             proposed_state = proposed(state, plan, args.expected, catalog, proof)
             if pending and pending != proposed_state:
                 raise ValueError("Finish or withdraw the pending release first")

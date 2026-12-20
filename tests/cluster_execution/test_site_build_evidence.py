@@ -95,6 +95,11 @@ def site(stage, monkeypatch, tmp_path, capsys):
     engine.write(repo / single.updates.CATALOG, catalog)
     locks = repo / single.updates.LOCKS
     (locks / "lerobot-export.lock.txt").write_bytes((locks / "local.lock.txt").read_bytes().splitlines()[0] + b"\n")
+    chart = repo / "config/kubernetes/chart"
+    (chart / "templates").mkdir(parents=True, exist_ok=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: sample\nversion: 0.1.0\n")
+    (chart / "values.yaml").write_text("{}\n")
+    (chart / "templates/unit.yaml").write_text("kind: Test\n")
     git(repo, "add", "--all")
     before = materials.change(repo, "baseline.md")
     roles = [EXPORT, DATA]  # The batch order need not be sorted like the handoff's role set.
