@@ -1,0 +1,148 @@
+"""Preflight a complete offline build batch. Write new local images only with --build-directory."""
+
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+if __package__:
+    from . import build_staged_image as single, image_handoff
+else:
+    import build_staged_image as single
+    import image_handoff
+
+
+def requests(options):
+    """One normal, pinned staging receipt per role. No subset or cache-check substitutions."""
+    existing = {}
+    for pair in options.existing:
+        role = single.pinned(*pair)["role"]
+        if role in existing:
+            raise ValueError("Repeated local build receipt")
+        existing[role] = pair
+    jobs = {}
+    for path, digest, peak in options.staged:
+        stage = single.pinned(path, digest)
+        role = stage["role"]
+        if (not single.inventory.ROLE.fullmatch(role) or role in jobs or stage["source_commit"] != options.commit
+                or not peak.isascii() or not peak.isdecimal() or int(peak) <= 0):
+            raise ValueError("Expected one staging receipt per role at the exact commit with a positive byte budget")
+        reuse = existing.pop(role, None)
+        jobs[role] = argparse.Namespace(
+            staged=(path, digest), limits=options.limits, inputs=options.inputs, extend_catalog=options.extend_catalog,
+            scratch_directory=options.scratch_directory, scratch_free_bytes=options.scratch_free_bytes,
+            cache_check=None, cold=False, peak_bytes=int(peak), existing=reuse,
+            build=None if reuse or not options.build_directory else options.build_directory / (role + ".json"),
+        )
+    if not jobs or existing or options.scratch_free_bytes < 0:
+        raise ValueError("Expected staged inputs, matching reuse requests and a nonnegative scratch reserve")
+    return jobs
+
+
+def event(root, options, jobs):
+    """Do not use an initial selection to patch a site, or substitute locally available bases."""
+    if options.initial:
+        if options.state or options.handoff:
+            raise ValueError("Initial builds cannot consume a site ledger or handoff")
+        return None
+    if not options.state or not options.handoff:
+        raise ValueError("Updates need an accepted ledger and pinned handoff")
+    prior = single.pinned(*options.handoff)
+    defaults = {k: getattr(options, k.lower()) for k in single.offline.DEFAULTS}
+    current = image_handoff.review(root, options.commit, options.state, Path(options.inputs[0]),
+                                   options.inputs[1], defaults, extensions=options.extend_catalog)
+    if (single.release.fingerprint(current) != single.release.fingerprint(prior)
+            or current["decision"] != "build" or current["rebuild"] != sorted(jobs)):
+        raise ValueError("Stale, incomplete or blocked site build request")
+    for role, job in jobs.items():
+        stage = single.pinned(*job.staged)
+        if (stage["base_images"] != current["roles"][role]["base_images"]
+                or stage["material_catalog"]["sha256"] != current["catalog_sha256"]):
+            raise ValueError("Staged base or catalog differs from the site event")
+    return current["event_id"]
+
+
+def preflight(root, options, jobs):
+    state = single.inventory.snapshot()
+    limits = single.pinned(*options.limits)
+    rows = {k: single.run_locked(root, job, snapshot=state, preflight=True) for k, job in jobs.items()}
+    existing = {tag for item in state["objects"].values() for tag in item["tags"]}
+    new = [r["peak_bytes"] for r in rows.values() if r["tag"] not in existing]
+    # Count each job's worst case. A planned shared layer is not evidence of available disk.
+    blocked = single.inventory.capacity_blockers(state, limits, len(new), sum(new))
+    if any(r["decision"] == "hold" for r in rows.values()):
+        blocked.append("role-held")
+    if new and shutil.disk_usage(options.scratch_directory).free < options.scratch_free_bytes + max(new):
+        blocked.append("scratch-reserve")
+    return dict(schema="sim-platform-local-image-batch.v1", source_commit=options.commit, roles=rows,
+                decision="hold" if blocked else "build" if new else "reuse", blockers=sorted(blocked),
+                additional_tags=len(new), reserved_bytes=sum(new), built=[], deployed=False)
+
+
+def run(root, options):
+    with single.serial(options.scratch_directory):
+        target = options.build_directory
+        if target and (target != target.resolve() or not target.is_dir() or any(target.iterdir())):
+            raise ValueError("Use an ordinary, absolute, empty output directory")
+        jobs = requests(options)
+        identifier = event(root, options, jobs)
+
+        def check():
+            if event(root, options, jobs) != identifier:
+                raise ValueError("The site event changed during the batch")
+
+        report = preflight(root, options, jobs)
+        report.update(event_id=identifier, limits_sha256=options.limits[1], inputs_sha256=options.inputs[1])
+        check()
+        if report["decision"] != "build" or not target:
+            return report
+        for role, job in jobs.items():
+            if job.existing:
+                continue
+            result = single.run_locked(root, job, before_build=check)
+            report["roles"][role] = result
+            if result["built"]:
+                report["built"].append(role)
+            if result["decision"] != "built":
+                report.update(decision="hold", blockers=["role-held"])
+                return report
+            job.existing = (str(job.build), result["receipt_sha256"])
+            job.build = None
+        # A build that initially succeeded might have moved or disappeared while another ran.
+        final = preflight(root, options, jobs)
+        check()
+        if final["decision"] != "reuse":
+            report.update(decision="hold", blockers=["readback-failed"])
+        else:
+            report.update(decision="built")
+        return report
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--commit", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--initial", action="store_true")
+    mode.add_argument("--handoff", nargs=2, metavar=("FILE", "SHA256"))
+    parser.add_argument("--state", type=Path)
+    for key in single.offline.DEFAULTS:
+        parser.add_argument("--" + key.lower().replace("_", "-"))
+    for field in ("inputs", "limits"):
+        parser.add_argument("--" + field, nargs=2, required=True, metavar=("FILE", "SHA256"))
+    for field in ("extend-catalog", "existing"):
+        parser.add_argument("--" + field, nargs=2, action="append", default=[], metavar=("FILE", "SHA256"))
+    parser.add_argument("--scratch-directory", type=Path, required=True)
+    parser.add_argument("--scratch-free-bytes", type=int, required=True)
+    parser.add_argument("--staged", nargs=3, action="append", required=True, metavar=("FILE", "SHA256", "PEAK_BYTES"))
+    parser.add_argument("--build-directory", type=Path)
+    try:
+        result = run(single.build.ROOT, parser.parse_args(argv))
+    except (KeyError, ValueError, TypeError, AttributeError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
+    return int(result["decision"] == "hold")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

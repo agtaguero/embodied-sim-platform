@@ -109,6 +109,31 @@ python3 -B scripts/dev/build_staged_image.py \
 - 退出 1 为暂停，退出 2 为检查错误。超过预算、重复标签缺回执或并发变更均不能继续发布。
   直接运行底层构建器不会自动套用本站限额。本工具不删除对象。退役须另核对所有集群、离线引用、备份和回退版本。
 
+### 先核对整批构建
+
+同一源码提交有多个目标时，通过[批量入口](../../scripts/dev/build_image_batch.py)共用上述限额和目录锁。
+每个目标追加一次 `--staged FILE SHA256 PEAK_BYTES`，要复用的已有普通构建另传 `--existing FILE SHA256`。
+首次可显式选取角色。以下例子只对首批三个角色做试算，所有文件均传绝对路径及独立保管的摘要。
+
+```bash
+python3 -B scripts/dev/build_image_batch.py --initial --commit "$COMMIT" \
+  --inputs "$INPUTS" "$INPUTS_SHA256" --limits "$LIMITS" "$LIMITS_SHA256" \
+  --scratch-directory "$SCRATCH" --scratch-free-bytes "$SCRATCH_RESERVE" \
+  --staged "$CONTROL" "$CONTROL_SHA256" "$CONTROL_PEAK_BYTES" \
+  --staged "$WEB" "$WEB_SHA256" "$WEB_PEAK_BYTES" \
+  --staged "$DATA" "$DATA_SHA256" "$DATA_PEAK_BYTES"
+```
+
+- 已有发布账本的更新用 `--handoff "$HANDOFF" "$HANDOFF_SHA256" --state "$SITE/releases.json"` 取代 `--initial`。
+  传入与[主线交接](#核对本地主线事件)一致的基础镜像和构件库追加批次。只有 `build` 事件可以接续。
+  角色、基础镜像或构件批次不一致，账本或主线变化时均停止。无变化、暂停或待复核配置的事件留在交接阶段。
+- 使用同一库存快照检查全部目标。已核实的复用不新增用量，新增镜像逐个预留一个标签和一个配置 ID。
+  Docker 盘按新增目标的申报峰值之和试算，串行暂存盘按其中最大值试算。共盘时申报的峰值要包含同盘临时写入。
+  预留是计算结果，无法阻止其他进程写盘。
+- 退出 1 时检查 `blockers` 和各角色的决定。退出 2 表示校验或命令失败。预检通过且允许本地构建时才追加
+  `--build-directory "$EMPTY_OUTPUT"`，输出目录须预先存在且为空。工具锁内逐项复核并构建，末尾再核对所有标签和回执。
+  实施中失败可能留下部分镜像或回执。先盘点并复核，再用新目录续做。不得删除旧材料、伪造缺失回执或直接发布。
+
 ### LIBERO 评测原件
 
 评测和历史回放使用独立环境。[评测原件锁](../../config/runtime-specs/libero/evaluation-inputs.lock.json)按 Linux amd64、CPython 3.10.12 固定两份需求的并集。核对原件时使用已记下的目录摘要，不执行归档代码。以下命令默认只对索引，首次复核构件或有损坏迹象时追加 `--verify-payloads` 核验内容和 wheel 标签。

@@ -143,6 +143,12 @@ def build_command(root, stage, recipe, manifest, options):
 
 
 def run(root, options):
+    with serial(options.scratch_directory):
+        return run_locked(root, options)
+
+
+def run_locked(root, options, *, snapshot=None, preflight=False, before_build=None):
+    """Use one workstation lock for the full batch, rechecking at execution time."""
     stage = pinned(*options.staged)
     limits = pinned(*options.limits)
     manifest, store, recipe = inspect_stage(root, stage, options.inputs, options.extend_catalog)
@@ -150,53 +156,58 @@ def run(root, options):
     scratch = options.scratch_directory
     if scratch.is_relative_to(store / "blobs") or scratch.is_relative_to(store / "manifests"):
         raise ValueError("Keep scratch separate from the catalog")
-    with serial(scratch):
-        if pinned(*options.staged) != stage or pinned(*options.limits) != limits:
-            raise ValueError("Build request changed while acquiring the lock")
-        state = inventory.snapshot()
-        result = inventory.decide(state, tag, limits, options.peak_bytes)
-        result.update(schema="sim-platform-local-build-decision.v1", source_commit=stage["source_commit"],
-                      role=stage["role"], tag=tag, staged_sha256=options.staged[1], limits_sha256=options.limits[1],
-                      counters={k: state[k] for k in ("ids", "tags", "logical_bytes", "docker_free_bytes")},
-                      peak_bytes=options.peak_bytes, built=False, verified=False, deployed=False)
-        if result["decision"] == "existing":
-            if not options.existing:
-                result.update(decision="hold", blockers=["existing-receipt-required"])
-            else:
-                receipt = pinned(*options.existing)
-                verify_result(root, stage, receipt, state, options, tag)
-                result.update(decision="reuse", verified=True, receipt_sha256=options.existing[1])
-            return result
-        if options.existing:
-            raise ValueError("Requested reuse has no matching local image")
-        if result["decision"] != "build" or not options.build:
-            return result
-        path = options.build
-        if (path.resolve() != path or os.path.lexists(path) or not path.parent.is_dir()
-                or path.is_relative_to(store / "blobs") or path.is_relative_to(store / "manifests")):
-            raise ValueError("Choose a new receipt outside the material library")
-        if options.scratch_free_bytes is None or options.scratch_free_bytes < 0:
-            raise ValueError("Building requires a separate scratch free-space reserve")
-        command = build_command(root, stage, recipe, manifest, options)
-        if shutil.disk_usage(scratch).free < options.scratch_free_bytes + options.peak_bytes:
-            return dict(result, decision="hold", blockers=["scratch-reserve"])
-        subprocess.run(command, check=True, stdout=sys.stderr)
-        digest = _local_receipt(path)
-        after = inventory.snapshot()
-        ident = verify_result(root, stage, pinned(path, digest), after, options, tag)
-        result.update(decision="built", built=True, verified=True, local_id=ident, receipt_sha256=digest)
-        before_tags = {t: i for i, item in state["objects"].items() for t in item["tags"]}
-        after_tags = {t: i for i, item in after["objects"].items() for t in item["tags"]}
-        if after_tags != {**before_tags, tag: ident}:
-            result.update(decision="hold", blockers=["concurrent-tag-change"])
-        if (after["ids"] > limits["max_ids"] or after["tags"] > limits["max_tags"]
-                or after["logical_bytes"] > limits["max_logical_bytes"]
-                or after["logical_bytes"] - state["logical_bytes"] > options.peak_bytes
-                or after["docker_free_bytes"] < limits["reserve_bytes"]
-                or shutil.disk_usage(scratch).free < options.scratch_free_bytes):
-            result["decision"] = "hold"
-            result["blockers"].append("post-build-capacity")
+    if pinned(*options.staged) != stage or pinned(*options.limits) != limits:
+        raise ValueError("Build request changed during review")
+    state = inventory.snapshot() if snapshot is None else snapshot
+    result = inventory.decide(state, tag, limits, options.peak_bytes)
+    result.update(schema="sim-platform-local-build-decision.v1", source_commit=stage["source_commit"],
+                  role=stage["role"], tag=tag, staged_sha256=options.staged[1], limits_sha256=options.limits[1],
+                  counters={k: state[k] for k in ("ids", "tags", "logical_bytes", "docker_free_bytes")},
+                  peak_bytes=options.peak_bytes, built=False, verified=False, deployed=False)
+    if result["decision"] == "existing":
+        if not options.existing:
+            result.update(decision="hold", blockers=["existing-receipt-required"])
+        else:
+            receipt = pinned(*options.existing)
+            verify_result(root, stage, receipt, state, options, tag)
+            result.update(decision="reuse", verified=True, receipt_sha256=options.existing[1])
         return result
+    if options.existing:
+        raise ValueError("Requested reuse has no matching local image")
+    if result["decision"] != "build" or not options.build:
+        return result
+    path = options.build
+    if (path.resolve() != path or os.path.lexists(path) or not path.parent.is_dir()
+            or path.is_relative_to(store / "blobs") or path.is_relative_to(store / "manifests")):
+        raise ValueError("Choose a new receipt outside the material library")
+    if options.scratch_free_bytes is None or options.scratch_free_bytes < 0:
+        raise ValueError("Building requires a separate scratch free-space reserve")
+    command = build_command(root, stage, recipe, manifest, options)
+    if shutil.disk_usage(scratch).free < options.scratch_free_bytes + options.peak_bytes:
+        return dict(result, decision="hold", blockers=["scratch-reserve"])
+    if preflight:
+        return result
+    if snapshot is not None:
+        raise ValueError("Cannot build from a preflight snapshot")
+    if before_build is not None:
+        before_build()
+    subprocess.run(command, check=True, stdout=sys.stderr)
+    digest = _local_receipt(path)
+    after = inventory.snapshot()
+    ident = verify_result(root, stage, pinned(path, digest), after, options, tag)
+    result.update(decision="built", built=True, verified=True, local_id=ident, receipt_sha256=digest)
+    before_tags = {t: i for i, item in state["objects"].items() for t in item["tags"]}
+    after_tags = {t: i for i, item in after["objects"].items() for t in item["tags"]}
+    if after_tags != {**before_tags, tag: ident}:
+        result.update(decision="hold", blockers=["concurrent-tag-change"])
+    if (after["ids"] > limits["max_ids"] or after["tags"] > limits["max_tags"]
+            or after["logical_bytes"] > limits["max_logical_bytes"]
+            or after["logical_bytes"] - state["logical_bytes"] > options.peak_bytes
+            or after["docker_free_bytes"] < limits["reserve_bytes"]
+            or shutil.disk_usage(scratch).free < options.scratch_free_bytes):
+        result["decision"] = "hold"
+        result["blockers"].append("post-build-capacity")
+    return result
 
 
 def main(argv=None):

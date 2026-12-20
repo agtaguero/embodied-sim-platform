@@ -117,6 +117,20 @@ def snapshot():
     return summarize(tags, images, containers, shutil.disk_usage(root).free)
 
 
+def capacity_blockers(state, limits, count, peak):
+    """Reserve a separate tag and config for each new result, without estimating layer sharing."""
+    if not count:
+        return []
+    blocked = [k for k, requested in (
+        ("max_ids", state["ids"] + count),
+        ("max_tags", state["tags"] + count),
+        ("max_logical_bytes", state["logical_bytes"] + peak),
+    ) if requested > limits[k]]
+    if state["docker_free_bytes"] < limits["reserve_bytes"] + peak:
+        blocked.append("reserve_bytes")
+    return blocked
+
+
 def decide(state, tag, limits, peak):
     """Check before a single serialized build. Logical sizes never estimate recoverable bytes."""
     keys = {"max_tags", "max_ids", "max_logical_bytes", "max_role_builds", "max_role_checks", "reserve_bytes"}
@@ -137,13 +151,10 @@ def decide(state, tag, limits, peak):
             blocked.append("unexpected-image-metadata")
     row = state["roles"].get(role, {})
     kind = "build" if match[1] == "build" else "check"
-    for key, requested in (("max_role_" + kind + "s", row.get(kind, 0) + 1),
-                           ("max_ids", state["ids"] + 1), ("max_tags", state["tags"] + 1),
-                           ("max_logical_bytes", state["logical_bytes"] + peak)):
-        if requested > limits[key]:
-            blocked.append(key)
-    if state["docker_free_bytes"] < limits["reserve_bytes"] + peak:
-        blocked.append("reserve_bytes")
+    key = "max_role_" + kind + "s"
+    if row.get(kind, 0) + 1 > limits[key]:
+        blocked.append(key)
+    blocked.extend(capacity_blockers(state, limits, 1, peak))
     return {"decision": "hold" if blocked else "build", "blockers": sorted(set(blocked))}
 
 
