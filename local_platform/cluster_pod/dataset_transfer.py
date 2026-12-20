@@ -19,12 +19,15 @@ def transfer(request):
     required = {"operation", "archive", "output", "import_id", "families", "aliases"}
     if operation == "import_inspected":
         required.add("inspection_sha256")
+        if "logical_import_id" in request:
+            required.add("logical_import_id")
     if (operation not in {"import", "import_inspected"} or set(request) - {"initial_preview"} != required
             or type(request.get("initial_preview", False)) is not bool):
         raise ValueError("Invalid dataset import contract")
     from local_platform.generation.worker import constrain_import_memory
     from local_platform.generation_control.records import GenerationRecords
     from local_platform.generation_control.service import GenerationService
+    import_id = GenerationService.inspected_import_source(request) if operation == "import_inspected" else request["import_id"]
     constrain_import_memory()
     root = Path(request["output"])
     root.mkdir()
@@ -38,7 +41,7 @@ def transfer(request):
     atomic_json(service.root / "source-family-aliases.json", request["aliases"])
     lease = SimpleNamespace(child_environment=lambda environment: dict(environment),
                             pass_fds=(), assert_current=lambda: None)
-    manifest = service._import_archive(Path(request["archive"]), request["import_id"], lease)
+    manifest = service._import_archive(Path(request["archive"]), import_id, lease)
     result = {"ok": True, "manifest": manifest, "families": service._families(), "aliases": service._family_aliases()}
     if operation == "import_inspected":
         from local_platform.data_assets.dataset_inspection import run

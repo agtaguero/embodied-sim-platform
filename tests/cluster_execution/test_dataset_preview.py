@@ -12,24 +12,14 @@ from PIL import Image
 import pytest
 
 from local_platform.cluster_pod.preview import run_preview
-from local_platform.data_assets.dataset import publish_dataset, read_manifest, write_episode
+from local_platform.data_assets.dataset import read_manifest
 from local_platform.generation_control.preview import EpisodePreview
+from .cpu_dataset_transfer import sample_dataset
 
 
 @pytest.fixture
 def dataset(tmp_path):
-    rgb = np.zeros((3, 8, 8, 3), np.uint8); rgb[1, :, :, 1] = 120
-    arrays = {'obs__rgb': rgb, 'obs__qpos': np.zeros((3, 2), np.float32),
-        'command__joint_position': np.ones((2, 2), np.float32), 'rewards': np.ones(2, np.float32),
-        'terminated': np.array([False, True]), 'truncated': np.zeros(2, bool),
-        'sim_time_ns': np.array([0, 100, 200], np.int64)}
-    metadata = {'task_id': 'push', 'profile': {'control_hz': 20}, 'provenance': {'backend_id': 'mujoco'},
-                'quality': {'accepted': True, 'native_success': True}, 'source_family_id': 'family', 'split': 'TRAIN'}
-    source = tmp_path / 'source'
-    path = write_episode(source, 'candidate-000000', arrays, metadata)
-    datasets = tmp_path / 'datasets'
-    publish_dataset(source, datasets, {'id': 'dataset', 'status': 'READY', 'task_id': 'push'}, [path])
-    return datasets / 'dataset'
+    return sample_dataset(tmp_path, (120,))
 
 
 def test_preview_worker_decodes_exact_recorded_frame(dataset, tmp_path):

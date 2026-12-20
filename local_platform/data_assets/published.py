@@ -253,6 +253,10 @@ class PublishedDatasetAssets:
                    != (profile.id, profile.sha256, profile.image)
                 or value.get('inspection_sha256') != verified.file_row('data/inspection.json')['sha256']):
             raise ValueError('Imported inspection differs from its frozen work or report')
+        if 'logical_import_id' in request:
+            logical = self.generation.inspected_import_source(request)
+            if manifest['id'] != self.generation._import_dataset_id(logical):
+                raise ValueError('Imported inspection differs from the logical dataset')
         verified.assert_current()
         return {'attempt_id': attempt['attempt_id'], 'result_sha256': attempt['result_sha256'],
                 'profile_id': profile.id, 'profile_sha256': profile.sha256,

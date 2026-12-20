@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -1508,7 +1509,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             except HTTPException as exc:
                 if exc.status_code != 404:
                     raise
-                result = self._run_import(archive, import_id, check)
+                result = self._run_import(archive, import_id, check, keyed=True)
             else:
                 if manifest.get("source_archive_sha256") != checksum:
                     raise HTTPException(409, "同一导入幂等键已用于另一份 ZIP")
@@ -1523,16 +1524,37 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
     def _import_dataset_id(import_id):
         return "dataset-" + hashlib.sha256(import_id.encode()).hexdigest()[:32]
 
-    def _run_import(self, archive, import_id, check=None):
+    @staticmethod
+    def inspected_import_source(request):
+        """A keyed synchronous retry has a fresh task but must keep its original dataset ID."""
+        if "logical_import_id" not in request:
+            return request["import_id"]
+        logical, dispatch = request["logical_import_id"], request.get("import_id")
+        if (request.get("operation") != "import_inspected" or "initial_preview" in request
+                or not isinstance(logical, str) or not re.fullmatch(r"import-[0-9a-f]{64}", logical)
+                or not isinstance(dispatch, str) or not re.fullmatch(r"import-[0-9a-f]{20}", dispatch)):
+            raise ValueError("Invalid keyed inspection identity")
+        return logical
+
+    def _run_import(self, archive, import_id, check=None, *, keyed=False):
         """Validate untrusted ZIP/NPZ in a separate bounded CPU process."""
         if getattr(self.manager, "cluster_execution", None) is not None:
             from local_platform.cluster_execution.runner import RemoteWorkerRunner
             profile, handler, invocation = self.import_worker_request(import_id, include_preview=False)
-            result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_import", identifier("import"),
+            run_id = identifier("import") if keyed else import_id
+            if keyed and handler == "dataset.import_inspected":
+                invocation["request"].update(import_id=run_id, logical_import_id=import_id)
+            result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_import", run_id,
                 handler, invocation, inputs={"archive.zip": Path(archive)}, profile=profile, cancelled=self.stop.is_set)
             try:
                 if check:
                     check()
+                if handler == "dataset.import_inspected":
+                    attempt = result.attempt
+                    if (attempt["run_id"] != run_id or attempt["envelope"]["handler"] != handler
+                            or attempt["envelope"]["payload"]["invocation"]["request"] != invocation["request"]
+                            or result.result["value"]["manifest"]["id"] != self._import_dataset_id(import_id)):
+                        raise ValueError("Inspection result belongs to a different synchronous import")
                 return self.publish_import(result, file_digest(archive))
             finally:
                 try:
