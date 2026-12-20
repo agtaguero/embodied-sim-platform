@@ -353,3 +353,43 @@ def test_source_build_changes_only_select_the_consuming_native_roles(repo, path,
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result) == roles
     assert not scope(result, "hold")
+
+
+def test_mimicgen_lock_consumers_follow_real_recipe_reads_but_task_stays_shared(repo):
+    role = "gen-robocasa-mimicgen"
+    descriptor = inventory.read(repo / updates.CATALOG)[role]["materials"]
+    runtime, = inventory.read(repo / descriptor)["runtimes"]
+    inputs = {}
+
+    def read(name):
+        inputs[name] = (build.ROOT / name).read_bytes()
+        return inputs[name]
+
+    lines = build.locked_wheel_requirements(read(updates.native_lock_path(descriptor, runtime)))
+    build.mimicgen_inputs(read, runtime, lines)
+    task = "config/generation/robocasa-mimicgen-tasks/OpenFridgeDrawer.json"
+    assert set(inputs) == updates.MIMICGEN_LOCKS | {task}
+    commit(repo, **{name: inputs[name].decode() for name in inputs if name != task})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result) == {role} and not scope(result, "hold")
+    assert set(result["roles"][role]["paths"]) == updates.MIMICGEN_LOCKS
+    assert not scope(updates.plan(repo, "HEAD", base="HEAD^", roles=["control", "replay-libero-cpu"]))
+
+    commit(repo, **{task: inputs[task].decode()})
+    shared = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(shared, "unchanged") == {"web"}
+    assert "control" in scope(shared) and "bench-libero" in scope(shared, "hold")
+
+
+def test_removing_compatibility_still_tracks_locks_in_previous_recipe(repo):
+    role = "gen-robocasa-mimicgen"
+    descriptor = inventory.read(repo / updates.CATALOG)[role]["materials"]
+    spec = inventory.read(repo / descriptor)
+    del spec["runtimes"][0]["compatibility"]
+    previous = updates.SPECS + "robocasa/mimicgen-packages.lock"
+    commit(repo, **{previous: "old"})
+    (repo / previous).unlink()
+    commit(repo, **{descriptor: json.dumps(spec)})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result) == {role} and not scope(result, "hold")
+    assert set(result["roles"][role]["paths"]) == {descriptor, previous}

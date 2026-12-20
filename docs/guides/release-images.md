@@ -75,6 +75,8 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - 主发布仍保留已登记的旧镜像地址时，配合 `--state`、`--values`、`--site` 使用 `--observed`，传入站点先前确认的 `observed-<修订>.json`。计算命中范围前核对当前修订、完整镜像绑定摘要、消费者位置、原始来源与正式地址。不能从现有 values 临时生成例外，也不能将主发布的例外用于附属服务。
 
 原生构建回执按其源码提交核对系统锁、解释器、导入清单、运行时绑定和可编辑安装目录。
+MimicGen 兼容性清单和两份包锁按新旧配方选择使用者。构建源码包的公共工具变化还需重验 LIBERO CPU 回放。
+任务定义和无法归属的共享执行输入仍按全部相关 Python 角色复核。
 MimicGen 的四棵源码树由登记任务确定。构建和发布共用
 [mimicgen-image-compatibility.json](../../config/runtime-specs/robocasa/mimicgen-image-compatibility.json)
 的 `source_inventory_sha256`。摘要覆盖 `native.sources` 完整数组，保留组件和 Git 文件顺序，

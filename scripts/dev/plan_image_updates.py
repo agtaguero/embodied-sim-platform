@@ -30,6 +30,12 @@ WORKSTATION = IMAGES + "workstation-release.json"
 SPECS = "config/runtime-specs/"
 LOCKS = "config/requirements/"
 CAPTURE = SPECS + "capture-mujoco/image-build.json"
+# Additional locks read by build.mimicgen_inputs. Its task definition also
+# affects execution and stays in the conservative shared-input path.
+MIMICGEN_LOCKS = {
+    SPECS + "robocasa/mimicgen-" + name
+    for name in ("image-compatibility.json", "packages.lock", "linux-amd64-cp311-cu126.lock.txt")
+}
 STANDARD = {role: name for name, role in build.STANDARD_ROLES.items()}
 CONTROL_ONLY = (
     "local_platform/app/", "local_platform/migration/", "local_platform/persistence/migrations/",
@@ -98,7 +104,10 @@ def native_inputs(read, recipe, role):
     entries += [runtime["vendor_wheels"] for runtime in entries if "vendor_wheels" in runtime]
     if "system_packages" in spec:
         entries.append(spec["system_packages"])
-    return {descriptor, *(native_lock_path(descriptor, entry) for entry in entries)}
+    paths = {descriptor, *(native_lock_path(descriptor, entry) for entry in entries)}
+    if role != "worker-resource" and any("compatibility" in runtime for runtime in spec["runtimes"]):
+        paths.update(MIMICGEN_LOCKS)
+    return paths
 
 
 def changed_paths(root, base, target):
