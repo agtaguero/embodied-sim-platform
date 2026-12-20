@@ -81,7 +81,6 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
     plan = updates.plan(root, commit, roles=roles, initial=True)
     review = updates.material_review(root, plan, store)
     driver = docker_driver() if check_docker else "not-checked"
-    verified = {} if verify_layers else None
     bases = {}
     output = {}
 
@@ -90,7 +89,7 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         if record is None:
             return {"archive": "missing", "docker": "not-checked"}
         try:
-            metadata = inspect_base(store.root, reference, record, verified=verified)
+            metadata = inspect_base(store.root, reference, record, verify_layers=verify_layers)
         except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError) as exc:
             return {"archive": "invalid", "error": str(exc), "docker": "not-checked"}
         docker = docker_image(reference, metadata["config"]) if driver == "running" else "not-checked"

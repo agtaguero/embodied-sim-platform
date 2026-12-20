@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 
@@ -60,24 +61,26 @@ def _amd64(platform):
     return platform.get("os") == "linux" and platform.get("architecture") == "amd64" and "variant" not in platform
 
 
-def _verify_layer(path, checksum, verified):
-    # A layer may be hard-linked into several layouts. Cache only for this invocation.
-    st = path.stat()
-    identity = st.st_dev, st.st_ino, st.st_size, st.st_ctime_ns
-    if identity not in verified:
-        h = sha256()
-        with path.open("rb") as stream:
-            for block in iter(lambda: stream.read(1024 * 1024), b""):
-                h.update(block)
-        _require(path.stat().st_ctime_ns == st.st_ctime_ns, "OCI layer changed during verification")
-        verified[identity] = h.hexdigest()
-    _require(verified[identity] == checksum, "OCI layer digest mismatch: " + checksum)
+def _verify_layer(path, checksum):
+    # Equal-size rewrites can leave ctime unchanged within one filesystem tick.
+    # Only the caller's per-reference grouping may skip work, never a stat cache.
+    def stamp(st):
+        return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+    h = sha256()
+    with path.open("rb") as stream:
+        before = stamp(os.fstat(stream.fileno()))
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(block)
+        _require(h.hexdigest() == checksum, "OCI layer digest mismatch: " + checksum)
+        _require(before == stamp(os.fstat(stream.fileno())) == stamp(_file(path).stat()),
+                 "OCI layer changed during verification")
 
 
-def inspect_base(root: Path, reference, record, *, verified=None):
+def inspect_base(root: Path, reference, record, *, verify_layers=False):
     """Follow a pinned raw index (or single manifest) to exactly one local platform image.
 
-    Pass a per-run dict as verified to hash compressed layers as well as metadata.
+    Use verify_layers to hash compressed layers as well as metadata.
     Do not use labels, tags or the local index alone to infer the upstream digest.
     """
     checksum = _digest(reference.partition("@")[2])
@@ -112,9 +115,9 @@ def inspect_base(root: Path, reference, record, *, verified=None):
              and all(DIGEST.fullmatch(i) for i in diff_ids), "Inconsistent root filesystem descriptors")
     for layer in layers:
         path, digest = _descriptor(folder, layer, LAYER)
-        if verified is not None:
-            _verify_layer(path, digest, verified)
+        if verify_layers:
+            _verify_layer(path, digest)
     return {
         "manifest": entry["digest"], "config": manifest["config"]["digest"], "layers": len(layers),
-        "layer_bytes": sum(x["size"] for x in layers), "layer_digests_checked": verified is not None,
+        "layer_bytes": sum(x["size"] for x in layers), "layer_digests_checked": verify_layers,
     }

@@ -55,17 +55,20 @@ def layout(root, *, direct=False, architecture="amd64", duplicate=False):
 
 
 @pytest.mark.parametrize("direct", [False, True])
-def test_metadata_layer_size_and_optional_content_checks(tmp_path, direct):
+def test_metadata_layer_size_and_optional_content_checks(tmp_path, direct, monkeypatch):
     image = layout(tmp_path, direct=direct)
     assert oci.inspect_base(tmp_path, image.ref, image.record)["layer_digests_checked"] is False
-    cache = {}
-    summary = oci.inspect_base(tmp_path, image.ref, image.record, verified=cache)
-    assert len(cache) == 1 and summary["config"] == image.config
+    summary = oci.inspect_base(tmp_path, image.ref, image.record, verify_layers=True)
+    assert summary["config"] == image.config
     assert summary["layer_digests_checked"] and summary["layer_bytes"] == 10
+    previous = image.layer.stat()
     image.layer.write_bytes(b"x" * 10)
-    assert not oci.inspect_base(tmp_path, image.ref, image.record)["layer_digests_checked"]
-    with pytest.raises(ValueError, match="layer digest"):
-        oci.inspect_base(tmp_path, image.ref, image.record, verified=cache)
+    with monkeypatch.context() as patch:
+        stat = type(image.layer).stat
+        patch.setattr(type(image.layer), "stat", lambda p, **kw: previous if p == image.layer else stat(p, **kw))
+        assert not oci.inspect_base(tmp_path, image.ref, image.record)["layer_digests_checked"]
+        with pytest.raises(ValueError, match="layer digest"):
+            oci.inspect_base(tmp_path, image.ref, image.record, verify_layers=True)
     image.layer.write_bytes(b"short")
     with pytest.raises(ValueError, match="size mismatch"):
         oci.inspect_base(tmp_path, image.ref, image.record)
