@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, contextmanager
+import fcntl
 from hashlib import sha256
 import json
 import os
@@ -14,8 +15,8 @@ import tempfile
 
 from local_platform.version import VERSION
 from local_platform.persistence.domain import DOMAIN_FILES
-from local_platform.persistence.freeze import freeze, legacy_ownership, snapshot_connection, unclosed_work
-from .files import inventory, stream_digest
+from local_platform.persistence.freeze import freeze_for_snapshot, snapshot_connection, sync_directory
+from .files import inventory, object_path, stream_digest
 from .tables import SQLITE_TABLES, DomainTable, measure, quote
 
 
@@ -78,6 +79,8 @@ def database_snapshot(root, vault, domain, relative):
                     "sim_" + domain, name, tuple((r[1], r[2]) for r in cols), keys, name in ORDINALS.get(domain, ())
                 )
                 tables[name] = measure(backup.execute(table.source_query()))
+        with tmp.open("rb") as stream:
+            os.fsync(stream.fileno())
         digest, size = stream_digest(tmp)
         tmp.replace(output)
         return {
@@ -128,28 +131,57 @@ def historical_snapshot(root, vault, domain, relative):
     return {"source": relative, "snapshot": path.name, "bytes": size, "sha256": digest, "count": count}
 
 
+@contextmanager
+def private_vault(root, path):
+    vault = Path(path).resolve()
+    if vault == root or root in vault.parents or vault in root.parents or Path(path).is_symlink():
+        raise ValueError("A separate, private migration destination is required")
+    vault.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(vault, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        if info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            raise ValueError("The migration vault must be accessible only to its owner")
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        seal = vault / "snapshot.json"
+        if os.path.lexists(seal):
+            if seal.is_symlink() or not seal.is_file():
+                raise ValueError("Expected an ordinary migration manifest")
+        elif any(vault.iterdir()):
+            raise ValueError("Use a new empty migration vault and retain the incomplete destination")
+        yield vault
+    finally:
+        os.close(fd)
+
+
 def capture(root, vault, *, source_commit=None):
     if source_commit is not None and not re.fullmatch(r"[0-9a-f]{40}", source_commit):
         raise ValueError("Source revision must be a full Git SHA")
     root = Path(root).resolve(strict=True)
-    vault = Path(vault).resolve()
-    if vault == root or root in vault.parents or vault in root.parents:
-        raise ValueError("A separate, private migration destination is required")
-    source_id = freeze(root)
-    vault.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if vault.stat().st_mode & 0o077:
-        raise ValueError("The migration vault must be accessible only to its owner")
-    with legacy_ownership(root):
-        if unclosed_work(root):
-            raise RuntimeError("Legacy work appeared after freezing")
-        if (vault / "snapshot.json").exists():
-            manifest = read_manifest(vault)
+    with private_vault(root, vault) as destination, freeze_for_snapshot(root) as frozen:
+        source_id = frozen["source_id"]
+        if (destination / "snapshot.json").is_file():
+            manifest = read_manifest(destination)
             if manifest["source_id"] != source_id:
                 raise ValueError("The vault belongs to a different frozen source")
             if source_commit is not None and manifest.get("source_commit") != source_commit:
                 raise ValueError("The recorded source revision differs from the supplied revision")
-            verify_snapshot(vault, manifest)
+            if "target" in frozen and (
+                not isinstance(frozen["target"], dict)
+                or frozen["target"].get("snapshot_sha256") != manifest["sha256"]
+            ):
+                raise ValueError("The selected target was bound to a different snapshot")
+            verify_snapshot(destination, manifest)
+            sync_directory(root)
             return manifest
+        if "target" in frozen:
+            raise ValueError("A selected target requires its original snapshot")
+        return _publish_snapshot(root, destination, source_id, source_commit)
+
+
+def _publish_snapshot(root, destination, source_id, source_commit):
+    with tempfile.TemporaryDirectory(dir=destination, prefix=".capture-") as staging:
+        vault = Path(staging)
         domains = {
             d: database_snapshot(root, vault, d, path) for d, path in DOMAIN_FILES.items() if (root / path).exists()
         }
@@ -168,12 +200,27 @@ def capture(root, vault, *, source_commit=None):
         }
         value["sha256"] = sha256(encoded(value)).hexdigest()
         write_document(vault / "snapshot.json", value)
+        # File bytes were synced during capture. Persist the directory entries
+        # bottom up and publish the manifest last, while both locks are held.
+        if value["files"]:
+            for directory in {object_path(vault, row["sha256"]).parent for row in value["files"]}:
+                sync_directory(directory)
+            sync_directory(vault / "objects")
+        sync_directory(vault / "databases")
+        sync_directory(vault)
+        for item in list(vault.iterdir()):
+            if item.name != "snapshot.json":
+                item.rename(destination / item.name)
+        sync_directory(destination)
+        (vault / "snapshot.json").rename(destination / "snapshot.json")
+        sync_directory(destination)
+        sync_directory(destination.parent)
         return value
 
 
 def verify_snapshot(vault, manifest, *, stage_artifacts=None):
     """Check the frozen inputs. An optional fresh scratch root receives verified artifact copies."""
-    from .files import hydrate, object_path
+    from .files import hydrate
 
     for domain, record in manifest["databases"].items():
         if domain not in DOMAIN_FILES or record["snapshot"] != "databases/" + domain + ".sqlite3":

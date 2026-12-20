@@ -5,17 +5,9 @@ import os
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from local_platform.persistence.freeze import FROZEN_SCHEMA, MARKER, legacy_ownership
+from local_platform.persistence.freeze import FROZEN_SCHEMA, MARKER, legacy_ownership, sync_directory
 from .materialize import require_files, require_instance
 from .snapshot import write_document
-
-
-def sync_directory(root):
-    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
 
 
 def publish(path, value):

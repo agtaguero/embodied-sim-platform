@@ -8,7 +8,8 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-from uuid import uuid4
+import tempfile
+from uuid import UUID, uuid4
 
 
 MARKER = "migration-frozen.json"
@@ -149,25 +150,50 @@ def unclosed_work(root):
     return pending
 
 
-def freeze(root):
-    root = Path(root).resolve(strict=True)
+def sync_directory(root):
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+@contextmanager
+def freeze_for_snapshot(root):
+    """Exclude writers during capture, then persist the freeze only after vault publication."""
     if not (root / "platform.sqlite3").is_file():
         raise ValueError("The selected source has no platform run database")
     with legacy_ownership(root):
+        if any(os.path.lexists(root / name) for name in (
+            "migration-file-source.json", "migration-handoff.json", "database-authority.json"
+        )):
+            raise ValueError("Cannot freeze a PostgreSQL file root as a legacy source")
         if pending := unclosed_work(root):
             raise RuntimeError("Legacy work has not drained: " + json.dumps(pending, sort_keys=True))
         marker = root / MARKER
         if os.path.lexists(marker):
             if marker.is_symlink() or not marker.is_file():
                 raise ValueError("Expected an ordinary freeze marker")
-            return json.loads(marker.read_bytes())["source_id"]
+            previous = json.loads(marker.read_bytes())
+            if (
+                not isinstance(previous, dict) or previous.get("schema") != FROZEN_SCHEMA
+                or set(previous) - {"schema", "source_id", "target"}
+                or str(UUID(str(previous.get("source_id")))) != previous.get("source_id")
+            ):
+                raise ValueError("Unrecognized or legacy freeze marker requires offline authority reconciliation")
+            yield previous
+            return
+
         value = {"schema": FROZEN_SCHEMA, "source_id": str(uuid4())}
-        fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-        with os.fdopen(fd, "w") as stream:
+        yield value
+        # A crash before this link can leave a sealed vault, but never a partial
+        # source marker. A later capture uses a fresh identity and cannot adopt it.
+        with tempfile.NamedTemporaryFile(dir=root, mode="w") as stream:
             json.dump(value, stream)
             stream.flush()
             os.fsync(stream.fileno())
-        return value["source_id"]
+            os.link(stream.name, marker)
+            sync_directory(root)
 
 
 def claim_application_root(root):
