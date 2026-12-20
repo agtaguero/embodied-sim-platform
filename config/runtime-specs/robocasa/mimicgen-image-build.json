@@ -14,7 +14,7 @@
       "python": "/app/.runtimes/python/worker/bin/python3.11",
       "version": "3.11",
       "lock": "mimicgen-linux-amd64-cp311-cu126.lock.txt",
-      "lock_sha256": "3de0012ab2700b179140c323d2bd3e825a1b28b60e7fa278c5f50f27abc063b1",
+      "lock_sha256": "f58e1fc71dd6ea827091492be47ae8207c63ddefbeb092e68ba7f060a787631b",
       "imports": [
         "numpy",
         "torch",

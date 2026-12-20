@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -133,7 +134,8 @@ def test_build_exposes_only_the_locked_output(tmp_path, monkeypatch, source, con
         assert not target.exists()
 
 
-@pytest.mark.parametrize("fault", ["path", "lock", "abi", "output", "source", "duplicate"])
+@pytest.mark.parametrize("fault", ["path", "lock", "abi", "output", "source", "duplicate",
+                                   "toolchain", "compiler", "header", "umask"])
 def test_broken_source_mapping_fails_before_reading_the_cache(tmp_path, monkeypatch, fault):
     here = tmp_path / "robocasa"
     here.mkdir()
@@ -155,6 +157,14 @@ def test_broken_source_mapping_fails_before_reading_the_cache(tmp_path, monkeypa
         row["source"] = "../escape.tar.gz"
     elif fault == "source":
         row["source_sha256"] = "unknown"
+    elif fault == "toolchain":
+        del row["toolchain"]
+    elif fault == "compiler":
+        row["toolchain"]["compiler"] = "../gcc-11"
+    elif fault == "header":
+        del row["toolchain"]["sha256"]["linux/input.h"]
+    elif fault == "umask":
+        spec["wheel_umask"] = "008"
     else:
         spec["sdists"].append(row)
     (here / "mimicgen-image-build.json").write_text(json.dumps(desc))
@@ -162,6 +172,73 @@ def test_broken_source_mapping_fails_before_reading_the_cache(tmp_path, monkeypa
     monkeypatch.setattr(prep, "ROOT", tmp_path)
     with pytest.raises(ValueError):
         prep.registered("robocasa-mimicgen")
+
+
+def test_evdev_only_requires_compiler_when_building_from_source(tmp_path, monkeypatch, capsys):
+    spec = prep.registered("robocasa-mimicgen")
+    row = spec["sdists"][0]
+    row.update(source_bytes=len(DATA), source_sha256=sha256(DATA).hexdigest(), wheel_sha256=sha256(WHEEL).hexdigest())
+    monkeypatch.setattr(prep, "registered", lambda recipe: {**spec, "sdists": [row]})
+    args = [*build_args(tmp_path)[:-2], "--offline"]
+    (tmp_path / row["source"]).write_bytes(DATA)
+    monkeypatch.setattr(prep.shutil, "which", lambda *a, **kw: None)
+    assert arguments(monkeypatch, *args, "--check-materials") == 0
+    assert json.loads(capsys.readouterr().out)["inputs"][0]["verified"] == "source"
+    with pytest.raises(SystemExit):
+        arguments(monkeypatch, *args)
+    assert "Missing evdev build tool" in capsys.readouterr().err
+    output = tmp_path / "output"
+    output.mkdir()
+    (output / row["wheel"]).write_bytes(WHEEL)
+    monkeypatch.setattr(prep.shutil, "which", forbidden)
+    assert arguments(monkeypatch, *args) == 0
+
+
+def test_evdev_pins_programs_headers_and_normalizes_paths(tmp_path, monkeypatch):
+    pin = prep.registered("robocasa-mimicgen")["sdists"][0]["toolchain"]
+    include = tmp_path / "include" / "python3.11"
+    include.mkdir(parents=True)
+    header = include / "Python.h"
+    header.write_bytes(DATA)
+    digest = sha256(DATA).digest()
+    for key in pin["sha256"]:
+        pin["sha256"][key] = digest.hex()
+    pin["sha256"]["python_headers"] = sha256(b"Python.h\0" + digest).hexdigest()
+    gcc = tmp_path / pin["compiler"]
+    gcc.write_bytes(DATA)
+    monkeypatch.setattr(prep.shutil, "which", lambda name, path: str(tmp_path / name))
+    for name in (*prep.GCC_TOOLS, "python", "uv"):
+        (tmp_path / name).write_bytes(DATA)
+    monkeypatch.setattr(prep, "SYSTEM_INCLUDE", tmp_path)
+    (tmp_path / "linux").mkdir()
+    for name in prep.INPUT_HEADERS:
+        (tmp_path / name).write_bytes(DATA)
+
+    def query(cmd, env, text):
+        assert env["PATH"] == "/usr/bin:/bin"
+        if cmd[0] == gcc:
+            return {"-dumpfullversion": pin["version"], "-dumpmachine": pin["target"]}.get(
+                cmd[1], cmd[1].removeprefix("-print-prog-name="))
+        assert cmd[0] == tmp_path / "python"
+        return str(include)
+    monkeypatch.setattr(subprocess, "check_output", query)
+    for key in ("CC", "CFLAGS", "LDSHARED", "CPATH", "GCC_EXEC_PREFIX", "LD_PRELOAD"):
+        monkeypatch.setenv(key, "untrusted")
+    args = SimpleNamespace(uv="uv", python="python")
+    python, uv, env = prep.evdev_toolchain(args, pin)
+    assert (python, uv) == (tmp_path / "python", tmp_path / "uv")
+    assert env["CC"] == f"{gcc} -pthread" and "untrusted" not in env.values()
+    assert env["CFLAGS"] == f"-g0 -ffile-prefix-map={include}=/py/include/python3.11"
+    (include / "extra.h").write_bytes(DATA)
+    with pytest.raises(ValueError, match="python_headers"):
+        prep.evdev_toolchain(args, pin)
+    (tmp_path / "ld").write_bytes(b"other")
+    with pytest.raises(ValueError, match="mismatch: ld"):
+        prep.evdev_toolchain(args, pin)
+    gcc.write_bytes(b"other")
+    monkeypatch.setattr(subprocess, "check_output", forbidden)
+    with pytest.raises(ValueError, match="mismatch: gcc"):
+        prep.evdev_toolchain(args, pin)
 
 
 @pytest.mark.parametrize("recipe", prep.SPECS)

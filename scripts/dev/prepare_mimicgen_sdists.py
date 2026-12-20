@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
+import shutil
 import subprocess
 import tempfile
 from urllib.error import URLError
@@ -26,6 +28,21 @@ BACKEND_LOCK = ROOT.parent / "requirements/native-builder.lock.txt"
 SPECS = {"robocasa-mimicgen": ("gen-robocasa-mimicgen", "robocasa/mimicgen"),
          "libero-replay": ("replay-libero-cpu", "libero/generation")}
 MIRROR = "https://pypi.tuna.tsinghua.edu.cn"
+INPUT_HEADERS = ("linux/input.h", "linux/input-event-codes.h", "linux/uinput.h")
+SYSTEM_INCLUDE = Path("/usr/include")
+GCC_TOOLS = ("cc1", "collect2", "as", "ld")
+
+
+def check_evdev_pin(pin):
+    """Check the declaration without requiring a compiler on catalog consumers."""
+    if (not isinstance(pin, dict)
+            or not re.fullmatch(r"gcc-[0-9]+", pin.get("compiler", ""))
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", pin.get("version", ""))
+            or pin.get("target") != "x86_64-linux-gnu"
+            or not isinstance(pin.get("sha256"), dict)
+            or pin["sha256"].keys() != {"gcc", *GCC_TOOLS, *INPUT_HEADERS, "uv", "python", "python_headers"}
+            or any(not re.fullmatch("[a-f0-9]{64}", h) for h in pin["sha256"].values())):
+        raise ValueError("Invalid evdev toolchain lock")
 
 
 def registered(recipe, *, read=Path.read_bytes):
@@ -39,12 +56,16 @@ def registered(recipe, *, read=Path.read_bytes):
             or not spec["python_version"].startswith(runtime["version"] + ".")):
         raise ValueError("Inconsistent native lock or interpreter for " + role)
     rows = spec["sdists"]
+    if not re.fullmatch("[0-7]{3}", spec.get("wheel_umask", "")):
+        raise ValueError("Missing or invalid wheel umask for " + role)
     lines = build.locked_wheel_requirements(lock)
     wheels = [r["wheel"] for r in rows]
     targets = {name: (hashes, names) for name, hashes, names in build.wheel_matches(lines, wheels, runtime["version"])}
     if not rows or len(set(wheels)) != len(rows) or len({r["source"] for r in rows}) != len(rows):
         raise ValueError("Expected unique source and wheel mappings")
     for row in rows:
+        if row["name"] == "evdev":
+            check_evdev_pin(row.get("toolchain"))
         hashes, names = targets.get(row["name"] + "==" + row["version"], (set(), []))
         if (not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*\.tar\.gz", row["source"])
                 or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*\.whl", row["wheel"])
@@ -139,8 +160,50 @@ def stage_backend(stage, wheels):
     return ["--no-index", "--find-links", links.absolute(), "--no-cache"]
 
 
-def build_wheel(args, spec, row, data, backend):
-    environment = {**os.environ, "PYTHONHASHSEED": "0", "CFLAGS": "-g0", "SOURCE_DATE_EPOCH": str(spec["source_date_epoch"]),
+def evdev_toolchain(args, pin):
+    """Resolve the actual compiler components and normalize the include path embedded in evdev."""
+    env = {k: os.environ[k] for k in ("HOME", "TMPDIR") if k in os.environ}
+    env.update(PATH="/usr/bin:/bin", LC_ALL="C.UTF-8")
+
+    def verify(key, path):
+        with path.open("rb") as stream:
+            if build.copy_digest(stream) != pin["sha256"][key]:
+                raise ValueError("evdev toolchain checksum mismatch: " + key)
+
+    def program(key, name, path=None):
+        location = shutil.which(os.fspath(name), path=path)
+        if not location:
+            raise ValueError("Missing evdev build tool: " + str(name))
+        exe = Path(location).absolute()
+        verify(key, exe)
+        return exe
+
+    def query(*cmd):
+        return subprocess.check_output(cmd, env=env, text=True).strip()
+
+    cc = program("gcc", pin["compiler"], env["PATH"])
+    if query(cc, "-dumpfullversion") != pin["version"] or query(cc, "-dumpmachine") != pin["target"]:
+        raise ValueError("Unexpected evdev compiler version or target")
+    for tool in GCC_TOOLS:
+        program(tool, query(cc, "-print-prog-name=" + tool), env["PATH"])
+    for header in INPUT_HEADERS:
+        verify(header, SYSTEM_INCLUDE / header)
+    python = program("python", args.python)
+    uv = program("uv", args.uv)
+    include = Path(query(python, "-I", "-S", "-c", "import sysconfig; print(sysconfig.get_path('include'))"))
+    digest = sha256()
+    for header in sorted(include.rglob("*.h")):
+        digest.update(header.relative_to(include).as_posix().encode() + b"\0" + sha256(header.read_bytes()).digest())
+    if digest.hexdigest() != pin["sha256"]["python_headers"]:
+        raise ValueError("evdev toolchain checksum mismatch: python_headers")
+    mapping = shlex.quote(f"-ffile-prefix-map={include}=/py/include/{include.name}")
+    env.update(CC=f"{cc} -pthread", CFLAGS=f"-g0 {mapping}")
+    return python, uv, env
+
+
+def build_wheel(args, spec, row, data, backend, tools):
+    python, uv, settings = tools
+    environment = {**settings, "PYTHONHASHSEED": "0", "SOURCE_DATE_EPOCH": str(spec["source_date_epoch"]),
                    "LC_ALL": "C.UTF-8", "TZ": "UTC", "PYTHONDONTWRITEBYTECODE": "1"}
     for option in ("UV_DEFAULT_INDEX", "UV_INDEX", "UV_INDEX_URL", "UV_EXTRA_INDEX_URL",
                    "PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "UV_FIND_LINKS", "PIP_FIND_LINKS"):
@@ -159,12 +222,11 @@ def build_wheel(args, spec, row, data, backend):
         constraints.write_text("".join(f"{k}=={v}\n" for k, v in sorted(spec["build_constraints"].items())))
         source = stage / row["source"]
         source.write_bytes(data)
-        command = [args.uv, "build", source, "--wheel", "--no-sources", "--no-config", "--no-python-downloads",
-                   "--python", args.python, "--build-constraints", constraints, "--out-dir", stage]
+        command = [uv, "build", source, "--wheel", "--no-sources", "--no-config", "--no-python-downloads",
+                   "--python", python, "--build-constraints", constraints, "--out-dir", stage]
         command.extend(stage_backend(stage, backend) if backend else ["--cache-dir", args.uv_cache])
         for origin in origins:
-            result = subprocess.run([*command, *origin], env=environment,
-                                    umask=int(spec["wheel_umask"], 8) if "wheel_umask" in spec else -1)
+            result = subprocess.run([*command, *origin], env=environment, umask=int(spec["wheel_umask"], 8))
             if result.returncode == 0:
                 break
         result.check_returncode()
@@ -202,16 +264,20 @@ def prepare(args):
     if absent:
         raise ValueError("Missing locked build wheels: " + ", ".join(absent))
     if needs_build:
-        version = subprocess.check_output([args.python, "-I", "-c", "import platform;print(platform.python_version())"],
-                                          text=True).strip()
+        native = next((r for r, (state, _) in zip(rows, inputs)
+                       if r["name"] == "evdev" and state in {"source", "missing"}), None)
+        tools = (evdev_toolchain(args, native["toolchain"]) if native
+                 else (args.python, args.uv, {**os.environ, "CFLAGS": "-g0"}))
+        version = subprocess.check_output([tools[0], "-I", "-S", "-c", "import platform;print(platform.python_version())"],
+                                          env=tools[2], text=True).strip()
         if version != spec["python_version"]:
             raise ValueError("Use the registered CPython version for these native wheels")
     args.output.mkdir(parents=True, exist_ok=True)
     for row, (state, source) in zip(rows, inputs):
         if state == "source":
-            build_wheel(args, spec, row, source, backend)
+            build_wheel(args, spec, row, source, backend, tools)
         elif state == "missing":
-            build_wheel(args, spec, row, verified_source(row, download(row)), backend)
+            build_wheel(args, spec, row, verified_source(row, download(row)), backend, tools)
         elif state == "catalog-wheel":
             if not build.stage_local_wheel(source, args.output / row["wheel"], {row["wheel_sha256"]}):
                 raise ValueError("Catalog wheel changed during staging")

@@ -634,6 +634,10 @@ python3 scripts/dev/prepare_mimicgen_sdists.py --recipe robocasa-mimicgen --chec
 RoboCasa 的 `OpenFridgeDrawer` 示范扩增使用独立 CPython 3.11.16 环境。先在
 Linux amd64 用固定构建依赖编译 `gym` 和 `evdev`，再补齐登记的 157 个 wheel。
 两个步骤都会核对 wheel 摘要。源码目录沿用任务清单中的四个 Git checkout。
+该配方锁定 PyAV 18.1.1。重编 `evdev` 2.0.0 时，按[源码构建清单](../../config/runtime-specs/robocasa/mimicgen-build-sdists.json)
+核对 GCC 11.4.0、汇编器、链接器、Linux 输入头文件、CPython 及其头文件和 uv 的摘要。
+构建使用固定时间戳、`002` 权限掩码和编译路径映射，避免解释器安装位置改变产物。
+工具链不匹配时停止编译。已有匹配的 wheel 时可直接离线复用，消费节点无需配备编译器。
 
 ```bash
 python3 scripts/dev/prepare_mimicgen_sdists.py --offline \
