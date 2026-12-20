@@ -95,6 +95,15 @@ assert torch.version.cuda == "12.8" and not torch.cuda.is_initialized()
 PY
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
+# The paired evaluator uses its own CPU interpreter and the platform recorder.
+FROM native AS libero-bench
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
+USER 0
+RUN --network=none python -I -B config/kubernetes/images/native_libero.py --link-media
+USER 1000:1000
+RUN --network=none python -B config/kubernetes/images/native_libero.py --verify
+ENTRYPOINT ["python","-m","local_platform.libero_execution.paired"]
+
 FROM native AS simpler-bench
 ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
 USER root

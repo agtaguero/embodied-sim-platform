@@ -165,14 +165,11 @@ def verify_archive(store, read, image, revision, bases, limit, reserve):
 
 def proposal(image, lock):
     spec = image["spec"]
-    media_lock = ("imageio-ffmpeg==0.6.0 --hash=sha256:" + spec["media_tool"]["sha256"] + "\n").encode()
-    # Two environments in the same simulator image. No extra service or GPU allocation.
+    # The platform already pins the recorder. Keep the simulator's own imageio-ffmpeg version.
     simulator = dict(name="libero", python=PYTHON, version="3.10", pytorch_channel="cpu",
                      lock="proposed.lock", lock_sha256=sha256(lock).hexdigest(),
                      imports=["h5py", "numpy", "torch", "torchvision", "mujoco", "grpc", "google.protobuf"],
                      editable_source=evaluation_sources.editable_project("libero-source"))
-    tool = dict(name="libero-media", python=PYTHON, version="3.10", imports=["imageio_ffmpeg"],
-                lock="media.lock", lock_sha256=sha256(media_lock).hexdigest(), install_ffmpeg_tool=True)
     recipe = {k: spec[k] for k in ("base_image", "runtime_python_image", "system_packages")}
-    recipe.update(schema="sim-platform-runtime-build.v1", runtimes=[simulator, tool], sources=image["sources"])
-    return {"media.lock": media_lock, "candidate-image-build.json": (json.dumps(recipe, indent=2) + "\n").encode()}
+    recipe.update(schema="sim-platform-runtime-build.v1", runtimes=[simulator], sources=image["sources"])
+    return {"candidate-image-build.json": (json.dumps(recipe, indent=2) + "\n").encode()}

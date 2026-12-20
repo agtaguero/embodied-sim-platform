@@ -1009,7 +1009,7 @@ def release_role(args, materials):
             raise ValueError(f"{args.role} does not use the {args.capability} target")
         return default
     known = {"simpler": "bench-simpler", "policy-groot17": "policy-groot", "generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
-             "generation-libero": "replay-libero-cpu", "capture-mujoco": "worker-mujoco",
+             "generation-libero": "replay-libero-cpu", "libero": "bench-libero", "capture-mujoco": "worker-mujoco",
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])
     if args.role:

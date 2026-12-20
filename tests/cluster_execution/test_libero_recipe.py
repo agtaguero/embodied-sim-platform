@@ -203,7 +203,7 @@ def test_archive_mode_checks_every_layer_before_reporting_readiness(tmp_path, mo
     assert not list(scratch.iterdir()) and index.is_file()
 
 
-def test_draft_reads_both_native_locks_without_overwriting_simulator(tmp_path):
+def test_draft_uses_the_platform_recorder_without_overwriting_simulator(tmp_path):
     docs, store, read, current = inputs(tmp_path)
     image = proposal.inspect(store, read, current)
     assert image["indexed_system_packages"] == len(store.debs)
@@ -218,17 +218,14 @@ def test_draft_reads_both_native_locks_without_overwriting_simulator(tmp_path):
     descriptor = folder / "candidate-image-build.json"
     spec = json.loads(descriptor.read_bytes())
     assert spec["sources"] == docs[SELECTION]["sources"]
-    sim, tool = spec["runtimes"]
+    sim, = spec["runtimes"]
     assert sim["name"] == "libero" and not sim.get("install_ffmpeg_tool")
     assert sim["editable_source"]["directory"] == "libero-source"
-    assert tool["name"] != sim["name"] and tool["install_ffmpeg_tool"]
-    for entry, version in ((sim, "0.5.1"), (tool, "0.6.0")):
-        raw = build.recipe_lock(descriptor, entry["lock"])
-        assert sha256(raw).hexdigest() == entry["lock_sha256"]
-        assert raw.startswith(("imageio-ffmpeg==" + version + " ").encode())
-        assert len(build.locked_wheel_requirements(raw)) == 1
     assert build.recipe_lock(descriptor, sim["lock"]) == lock
-    assert docs[proposal.LOCK]["media_tool"]["sha256"].encode() in build.recipe_lock(descriptor, tool["lock"])
+    assert sha256(lock).hexdigest() == sim["lock_sha256"]
+    assert not (folder / "media.lock").exists()
+    pin = docs[proposal.LOCK]["media_tool"]
+    assert image["platform_groups"]["runtime"]["matches"]["imageio-ffmpeg==0.6.0"] == {pin["filename"]: pin["sha256"]}
 
 
 @pytest.mark.parametrize("case", [

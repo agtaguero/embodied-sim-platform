@@ -258,9 +258,9 @@ def test_proposed_hashes_are_separate_and_not_qualification(pair):
     assert sha256(raw).hexdigest() == report["proposed_lock_sha256"]
     assert len(raw.splitlines()) == 4
     draft = json.loads((output / "candidate-image-build.json").read_bytes())
-    runtime, tool = draft["runtimes"]
+    runtime, = draft["runtimes"]
     assert runtime["lock_sha256"] == report["proposed_lock_sha256"]
-    assert tool["install_ffmpeg_tool"] and tool["name"] != runtime["name"]
+    assert not runtime.get("install_ffmpeg_tool") and "media.lock" not in report["additional_files"]
     assert not report["image_inputs"]["enrolled"]
     for filename, pin in report["additional_files"].items():
         assert sha256((output / filename).read_bytes()).hexdigest() == pin

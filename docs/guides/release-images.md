@@ -275,10 +275,12 @@ python3 -B -m scripts.dev.libero_toolchain --archive "$NEW_KIT" --stage "$NEW_RO
 （`readelf -WV` 的 Version definition section），同步[允许的版本集合](../../scripts/dev/libero_abi.py)与输入摘要。
 此步骤只检查加载约束，不能证明每个符号、驱动或真实设备可用。后续仍须在候选镜像内执行原生测试。
 仅剔除已识别的 CMake 中间文件，使用固定时间、顺序和模式重打包，任何保留内容不一致均拒绝。
-新目录包含三个派生件、`proposed.lock`、`media.lock` 和 `candidate-image-build.json`。最后写出 `review.json`，缺该文件即为未完成。原始成品和正式锁不变。
-草案按 `config/runtime-specs/libero/` 的相对目录引用同级 ManiSkill 系统包锁。仿真环境保留 imageio-ffmpeg 0.5.1，
-同一镜像内独立工具环境从 0.6.0 提供 FFmpeg 7.0.2。不增加常驻进程。该草案未接入自动构建。
-登记前需在原生 Dockerfile 中设置 LIBERO 配对入口，核对运行账户、工具路径、素材挂载及双容器握手。
+新目录包含三个派生件、`proposed.lock` 和 `candidate-image-build.json`。最后写出 `review.json`，缺该文件即为未完成。原始成品和正式锁不变。
+草案按 `config/runtime-specs/libero/` 的相对目录引用同级 ManiSkill 系统包锁。仿真环境保留 imageio-ffmpeg 0.5.1。
+[配对目标](../../config/kubernetes/images/Dockerfile.native) `libero-bench` 使用平台的 imageio-ffmpeg 0.6.0，
+[核对归属及摘要](../../config/kubernetes/images/native_libero.py)后将 FFmpeg 7.0.2 硬链接至固定工具路径。
+由运行账户再核对同一文件、仿真源码、环境和入口。跨层写入可能导致底层文件复制，容量以实际镜像层为准。
+未将草案接入目录或自动构建。登记前还需验证运行账户、工具路径、素材挂载及双容器握手。
 独立文件无法证明构建过程。仍需两份来源和工具链回执、目标镜像读回、动态链接及实际执行检查。
 
 ### 离线还原评测源码
