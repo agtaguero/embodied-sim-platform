@@ -101,6 +101,11 @@ def coverage(images, objects):
 
 
 def review(root, receipts, *, limit=None, check_docker=False):
+    with store.budget.locked(root):
+        return _review(root, receipts, limit=limit, check_docker=check_docker)
+
+
+def _review(root, receipts, *, limit, check_docker):
     before = inventory.snapshot()["objects"] if check_docker else None
     images, objects, layers = _group(root, receipts)
     expanded = None
@@ -129,11 +134,23 @@ def review(root, receipts, *, limit=None, check_docker=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--store", type=Path, required=True)
-    parser.add_argument("--receipt", nargs=2, action="append", required=True, metavar=("FILE", "SHA256"))
+    scope = parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--receipt", nargs=2, action="append", metavar=("FILE", "SHA256"))
+    scope.add_argument("--inventory", action="store_true", help="Count the entire store by layout and shared object")
+    parser.add_argument("--limits", nargs=2, metavar=("FILE", "SHA256"), help="Pinned whole-store and role budgets")
     parser.add_argument("--verify-diff-ids", type=int, metavar="MAX_TAR_BYTES_PER_IMAGE")
     parser.add_argument("--check-docker", action="store_true", help="Compare with the local Docker inventory")
     args = parser.parse_args(argv)
     try:
+        if args.inventory:
+            if args.check_docker or args.verify_diff_ids is not None:
+                parser.error("Select receipts to verify layers or check Docker")
+            report = store.inventory(args.store, store.budget.read_limits(args.limits))
+            report["limits_sha256"] = args.limits[1] if args.limits else None
+            print(json.dumps(report, sort_keys=True, indent=2, allow_nan=False))
+            return int(bool(report["blockers"]))
+        if args.limits:
+            parser.error("--limits requires --inventory")
         result = review(args.store, args.receipt, limit=args.verify_diff_ids, check_docker=args.check_docker)
     except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))

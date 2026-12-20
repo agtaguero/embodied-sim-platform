@@ -14,9 +14,10 @@ import tarfile
 import tempfile
 
 if __package__:
-    from . import offline_docker, offline_oci, release_oci
+    from . import candidate_store_budget as budget, offline_docker, offline_oci, release_oci
     from .release_registry import DIGEST
 else:
+    import candidate_store_budget as budget
     import offline_docker
     import offline_oci
     import release_oci
@@ -24,7 +25,7 @@ else:
 
 
 PLATFORM = {"os": "linux", "architecture": "amd64"}
-MARKER = "sim-platform-candidate-store.v1"
+MARKER = budget.MARKER
 TYPE = "application/vnd.oci.image."
 MEDIA = {"config": TYPE + "config.v1+json", "layer": TYPE + "layer.v1.tar+gzip", "manifest": TYPE + "manifest.v1+json"}
 
@@ -43,10 +44,10 @@ def directory(path, *, create=False):
     return path
 
 
-def store_root(path, *, initialize=False):
+def store_root(path, *, initialize=False, pending=None):
     directory(path)
     marker = path / MARKER
-    if initialize and not any(path.iterdir()):
+    if initialize and all(p == pending for p in path.iterdir()):
         with marker.open("xb") as output:
             output.write(b"1\n")
     if (marker.is_symlink() or not marker.is_file() or marker.stat().st_size != 2
@@ -154,35 +155,50 @@ def _convert(stream, work, receipt, diff_ids, limit):
     return selected, files
 
 
-def _publish(root, work, receipt, selected, files):
-    """Keep one inode per compressed digest, with a regular self-contained OCI directory per image."""
-    blobs = directory(directory(root / "blobs", create=True) / "sha256", create=True)
-    role = directory(directory(root / "manifests", create=True) / receipt["role"], create=True)
-    layout = directory(work / "layout", create=True)
-    local = directory(directory(layout / "blobs", create=True) / "sha256", create=True)
+def _verify_shared(root, files, existing):
+    blobs = root / "blobs/sha256"
+    # Verify every existing object first. A late collision must not leave earlier new blobs behind.
     for digest, path in files.items():
         key = digest[7:]
-        shared = directory(blobs / key[:2], create=True) / key
-        try:
-            os.link(path, shared)
-        except FileExistsError:
+        if key in existing:
+            shared = blobs / key[:2] / key
             if ordinary(shared).stat().st_size != path.stat().st_size or digest_file(shared) != digest:
                 raise ValueError("Existing candidate object has conflicting content")
-        os.link(shared, local / key)
-    (layout / "oci-layout").write_bytes(encode({"imageLayoutVersion": "1.0.0"}))
-    (layout / "index.json").write_bytes(encode({"schemaVersion": 2, "mediaType": TYPE + "index.v1+json",
-                                               "manifests": [selected]}))
-    destination = role / selected["digest"][7:]
+
+
+def _publish(root, work, receipt, selected, files, before):
+    """Keep one inode per compressed digest, with a regular self-contained OCI directory per image."""
+    blobs = root / "blobs/sha256"
+    metadata = {
+        "oci-layout": encode({"imageLayoutVersion": "1.0.0"}),
+        "index.json": encode({"schemaVersion": 2, "mediaType": TYPE + "index.v1+json", "manifests": [selected]}),
+    }
+    destination = root / "manifests" / receipt["role"] / selected["digest"][7:]
     if destination.is_symlink():
         raise ValueError("Indirect OCI destination")
-    if destination.exists():
+    if (receipt["role"], destination.name) in before.layouts:
         directory(destination)
-        if any(ordinary(destination / f).read_bytes() != (layout / f).read_bytes() for f in ("index.json", "oci-layout")):
+        if any(ordinary(destination / f).read_bytes() != raw for f, raw in metadata.items()):
             raise ValueError("Existing candidate layout has conflicting metadata")
-        for name in local.iterdir():
-            if not ordinary(destination / "blobs/sha256" / name.name).samefile(name):
+        for digest in files:
+            key = digest[7:]
+            if not ordinary(destination / "blobs/sha256" / key).samefile(blobs / key[:2] / key):
                 raise ValueError("Existing candidate layout has conflicting content")
     else:
+        if destination.exists():
+            raise ValueError("Candidate layout changed during sealing")
+        directory(directory(root / "blobs", create=True) / "sha256", create=True)
+        directory(directory(root / "manifests", create=True) / receipt["role"], create=True)
+        layout = directory(work / "layout", create=True)
+        local = directory(directory(layout / "blobs", create=True) / "sha256", create=True)
+        for filename, raw in metadata.items():
+            (layout / filename).write_bytes(raw)
+        for digest, path in files.items():
+            key = digest[7:]
+            shared = directory(blobs / key[:2], create=True) / key
+            if key not in before.objects:
+                os.link(path, shared)
+            os.link(shared, local / key)
         layout.rename(destination)
     return dict(receipt, schema="sim-platform-image-receipt.v1", manifest_digest=selected["digest"], local_oci=MARKER)
 
@@ -194,19 +210,42 @@ def _budget(root, limit, reserve):
         raise ValueError("Insufficient candidate storage for input budget, gzip overhead and reserve")
 
 
-def seal(root, receipt, limit, reserve):
+def inventory(root, limits=None):
+    with budget.locked(root):
+        # A first export can be interrupted before the marker exists. Report only its
+        # scratch names in that case, without entering them or claiming the directory.
+        initialized = any(not p.name.startswith(".seal-") for p in root.iterdir())
+        if initialized:
+            store_root(root)
+        return dict(budget.scan(root).report(limits), initialized=initialized)
+
+
+def seal(root, receipt, limit, reserve, *, limits=None):
     """Read an immutable ID with the builder's local engine. Do not create tags or run any image."""
     if (receipt.get("schema") != "sim-platform-local-image.v1"
             or "manifest_digest" in receipt or "local_oci" in receipt):
         raise ValueError("Only a local build receipt can be sealed")
     validate_identity(receipt)
-    offline_docker.require_local_engine()
+    if limits is not None:
+        budget.validate(limits)
+    with budget.locked(root, write=True):
+        return _seal(root, receipt, limit, reserve, limits)
+
+
+def _seal(root, receipt, limit, reserve, limits):
     _budget(root, limit, reserve)
+    initialized = any(root.iterdir())
+    if initialized:
+        store_root(root)
+    before = budget.scan(root)
+    issues = before.report()["blockers"]
+    if issues:
+        raise ValueError("Review candidate inventory before sealing: " + ", ".join(issues))
+    offline_docker.require_local_engine()
     state = offline_docker.inspect_local(receipt["local_tag"])
     if not state or state[:2] != (receipt["local_id"], "linux/amd64"):
         raise ValueError("Missing or changed local build")
-    store_root(root, initialize=True)
-    with tempfile.TemporaryDirectory(dir=root) as pending:
+    with tempfile.TemporaryDirectory(dir=root, prefix=".seal-") as pending:
         work = Path(pending)
         command = ["docker", "image", "save", receipt["local_id"]]
         with subprocess.Popen(command, stdout=subprocess.PIPE) as child:
@@ -219,9 +258,16 @@ def seal(root, receipt, limit, reserve):
                 child.stdout.close()
             if child.wait():
                 raise ValueError("Docker image save failed")
+        before.admit(receipt["role"], selected, files, limits)
+        _verify_shared(root, files, before.objects)
         if offline_docker.inspect_local(receipt["local_tag"]) != state:
             raise ValueError("Local tag changed during export")
-        return _publish(root, work, receipt, selected, files)
+        if (not initialized and any(p != work for p in root.iterdir())) or budget.scan(root, pending=work) != before:
+            raise ValueError("Candidate store changed during export")
+        if shutil.disk_usage(root).free < reserve:
+            raise ValueError("Insufficient candidate storage reserve after export")
+        store_root(root, initialize=not initialized, pending=work)
+        return _publish(root, work, receipt, selected, files, before)
 
 
 class StoredImage:
@@ -278,6 +324,7 @@ def main():
     parser.add_argument("--receipt-sha256", required=True)
     parser.add_argument("--max-tar-bytes", type=int, required=True)
     parser.add_argument("--min-free-bytes", type=int)
+    parser.add_argument("--limits", nargs=2, metavar=("FILE", "SHA256"), help="Pinned whole-store and role budgets")
     parser.add_argument("--output", type=Path, help="New sealed build receipt, outside the store")
     parser.add_argument("--verify", action="store_true", help="Verify a sealed receipt and its OCI layers, without Docker")
     args = parser.parse_args()
@@ -287,16 +334,21 @@ def main():
         parser.error("Check the receipt size and independent digest")
     receipt = json.loads(raw)
     if args.verify:
-        if args.output is not None or args.min_free_bytes is not None:
+        if args.output is not None or args.min_free_bytes is not None or args.limits is not None:
             parser.error("Verification does not write an output")
-        print(json.dumps(StoredImage(args.store, receipt).verify(args.max_tar_bytes), sort_keys=True))
+        with budget.locked(args.store):
+            print(json.dumps(StoredImage(args.store, receipt).verify(args.max_tar_bytes), sort_keys=True))
         return
     if not args.output or args.min_free_bytes is None:
         parser.error("Sealing requires --output and --min-free-bytes")
     dest = args.output.absolute()
     if dest != dest.resolve() or dest.exists() or not dest.parent.is_dir() or dest.is_relative_to(args.store):
         parser.error("Select a new receipt path outside the store")
-    result = seal(args.store, receipt, args.max_tar_bytes, args.min_free_bytes)
+    try:
+        limits = budget.read_limits(args.limits)
+        result = seal(args.store, receipt, args.max_tar_bytes, args.min_free_bytes, limits=limits)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        parser.error(str(exc))
     StoredImage(args.store, result)
     with dest.open("x") as stream:
         json.dump(result, stream, indent=2, sort_keys=True)

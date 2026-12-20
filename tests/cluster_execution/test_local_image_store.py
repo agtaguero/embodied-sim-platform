@@ -67,13 +67,14 @@ def image(tmp_path, monkeypatch):
 
     def inspect(tag):
         assert tag == local["local_tag"]
+        assert checksum(row.objects[local["local_id"]]) == local["local_id"]
         if row.fault == "initial" or row.fault == "moved" and row.calls:
             return None
-        return checksum(cfg), "linux/amd64", list(reversed(layers[:-1])) if row.fault == "order" else layers
+        return local["local_id"], "linux/amd64", list(reversed(layers[:-1])) if row.fault == "order" else layers
 
     class Save:
         def __init__(self, cmd, stdout):
-            assert cmd == ["docker", "image", "save", checksum(cfg)] and stdout == subprocess.PIPE
+            assert cmd == ["docker", "image", "save", local["local_id"]] and stdout == subprocess.PIPE
             self.stdout = streamed(row, fault=row.fault)
             row.calls.append(cmd)
 

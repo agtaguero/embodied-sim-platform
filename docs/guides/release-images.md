@@ -236,9 +236,18 @@ MimicGen 的四棵源码树由登记任务确定。构建和发布共用
 已在 [Moby 27.5.1 的导出格式](https://github.com/moby/moby/blob/v27.5.1/image/tarexport/save.go)上验证。
 仅有旧版路径布局或配置、层顺序、非特权用户、提交不符时停止。不会重新打标签或联网。
 
+自动封存时，先在库外准备站点预算 JSON，使用绝对路径和独立核对的文件 SHA-256。
+文件仅含四个非负整数，`max_unique_bytes`、`max_layouts` 限制全库对象字节和布局数，
+`max_role_unique_bytes`、`max_role_layouts` 分别限制每个角色。每次封存都应传入同一份已确认预算。
+原有手工命令可省略 `--limits`，此时仅检查单次导出、盘上余量与库结构，不限制累计增长。
+
 ```bash
+python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
+  --inventory --limits "$STORE_LIMITS" "$STORE_LIMITS_SHA256"
+
 python3 scripts/dev/local_image_store.py --store "$CANDIDATES" \
   --receipt "$LOCAL_RECEIPT" --receipt-sha256 "$LOCAL_RECEIPT_SHA256" \
+  --limits "$STORE_LIMITS" "$STORE_LIMITS_SHA256" \
   --max-tar-bytes "$LIMIT_BYTES" --min-free-bytes "$RESERVE_BYTES" --output "$BUILD_RECEIPT"
 
 python3 scripts/dev/local_image_store.py --store "$CANDIDATES" \
@@ -246,7 +255,16 @@ python3 scripts/dev/local_image_store.py --store "$CANDIDATES" \
   --max-tar-bytes "$LIMIT_BYTES" --verify
 ```
 
-首条命令的上限覆盖单次导出包内成员总大小。候选盘须另留压缩开销、站点余量，Docker 临时盘单算。
+`--inventory` 只读盘点整库，无需回执或 Docker，不复验压缩层内容。配置、清单和压缩层的共享对象在全库只计一次，
+每个角色内另行去重。同角色同清单复核通过后增量为零，即使预算已调低也可重复封存。另一角色复用同一清单时新增一个布局，
+仍须满足该角色的字节上限。目录、索引和临时文件开销另计。`--max-tar-bytes` 限制单次导出包内成员总大小。
+重复封存也需临时空间，候选盘须另留压缩开销和站点余量，Docker 临时盘单算。
+
+盘点正常退出 0。超预算、存在无完整布局引用的共享对象（`orphan_objects`）或未完成及异常路径（`incomplete`）时退出 1。
+无引用对象计入全库字节，存在异常路径时统计可能不全。出现孤立对象或异常路径会阻止封存。工具不修复、不删除旧对象，
+也不检查外部引用，处理前须另核对在用版本、回退、恢复点与其他集群。封存对库根目录加独占锁，盘点和回执核验共享读锁。
+使用支持 `flock` 和硬链接的本地文件系统，禁止其他工具同时改库。目录忙或参数无效时盘点退出 2。
+
 配置保留原始字节。根据有序的[解压层摘要](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md#diffid)
 逐层核对后重新压缩，清单摘要以本次封存的字节为准。每个 `manifests/<角色>/<清单十六进制摘要>` 是独立的
 [OCI 目录](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-layout.md)，通过硬链接共享同盘对象。
