@@ -120,6 +120,21 @@ def test_split_import_and_controller_changes_keep_worker_digests(repo):
     assert len(scope(shared)) == 13 and len(scope(shared, "hold")) == 9
 
 
+def test_freeze_is_control_only_but_shared_domain_access_remains_a_worker_input(repo):
+    first = build.git(repo, "rev-parse", "HEAD")
+    control = {"local_platform/persistence/freeze.py", "local_platform/migration/importer.py"}
+    changed = commit(repo, **{p: "ownership" for p in control})
+    result = updates.automatic_plan(repo, "HEAD", base=first)
+    assert scope(result) == {"control"} and len(scope(result, "unchanged")) == 21
+    assert set(result["roles"]["control"]["paths"]) == control and not scope(result, "hold")
+    shared = "local_platform/persistence/domain.py"
+    commit(repo, **{shared: "shared"})
+    for base in (first, changed):
+        result = updates.plan(repo, "HEAD", base=base)
+        assert scope(result, "unchanged") == {"web"}
+        assert all(row["paths"] == [shared] for role, row in result["roles"].items() if role not in {"web", "control"})
+
+
 def test_chart_and_receipts_do_not_trigger_image_loops(repo):
     chart = "config/kubernetes/chart/values.yaml"
     commit(repo, **{chart: "new: true", "docs/guide.md": "notes", "tests/new.py": "test",
