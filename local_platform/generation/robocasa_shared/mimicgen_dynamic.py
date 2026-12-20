@@ -15,6 +15,7 @@ import numpy as np
 
 from local_platform.native.content import canonical
 from ..native import CandidateStop, generation_loop
+from .object_scratch import native_object_scratch
 from .mimicgen import (CAMERAS, RecordingInterface,
     _official_api, _config, _terminal, _arrays, _profile)
 from .mimicgen_recording import TaskRecordingEnv
@@ -188,7 +189,8 @@ def generate(spec, output_dir, emit, *, verify_execution, validate_dynamic_stage
             fields.update(diagnostics.get(fields['index'], {}))
         emit(kind, **fields)
 
-    result = generation_loop(spec, output_dir, report_event, candidate)
+    with native_object_scratch(execution.get("runtime_root"), recipe["task_id"]):
+        result = generation_loop(spec, output_dir, report_event, candidate)
     for report in result['candidates']:
         report.update(diagnostics.get(report['index'], {}))
     return result

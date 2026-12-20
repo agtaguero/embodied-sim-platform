@@ -64,6 +64,38 @@ def test_pod_mounts_match_the_registered_native_reader():
             source_layout.layout(invalid)
 
 
+@pytest.mark.parametrize(("module", "task"), [
+    ("robocasa_mimicgen", "PickPlaceCounterToSink"),
+    ("robocasa_mimicgen_drawers", "OpenDrawer"),
+    ("robocasa_shared.mimicgen_dynamic", "CloseCabinet"),
+    ("robocasa_shared.mimicgen_tasks", "OpenFridgeDrawer"),
+])
+@pytest.mark.parametrize("other_task", [False, True])
+def test_frozen_generation_guards_object_writes_before_starting_candidates(
+        tmp_path, monkeypatch, module, task, other_task):
+    from importlib import import_module
+    from types import SimpleNamespace
+
+    provider = import_module("local_platform.generation." + module)
+    prepared = {"path": "demo", "demo_keys": ["demo_0"]}
+    spec = {
+        "execution": {"runtime_root": str(tmp_path), "mimicgen_prepared": prepared, "mimicgen_runtime": {}},
+        "request": {}, "recipe": {"task_id": task},
+    }
+    api = SimpleNamespace(demo_keys=lambda *a, **kw: ["demo_0"], env_metadata=lambda **kw: {})
+    monkeypatch.setattr(provider, "_official_api", lambda: api)
+    monkeypatch.setattr(provider, "generation_loop", lambda *a: pytest.fail("Started on unverified assets"))
+    options = {}
+    if module == "robocasa_shared.mimicgen_dynamic":
+        options = dict(verify_execution=lambda spec: None, validate_dynamic_stages=None)
+    else:
+        monkeypatch.setattr(provider, "verify_execution", lambda spec: None)
+    (tmp_path / robocasa_assets.TREES["robocasa"] / "objects").mkdir(parents=True)
+    monkeypatch.setenv("SIM_PLATFORM_FROZEN_SOURCE_LAYOUT", "robocasa-mimicgen/" + ("Other" if other_task else task))
+    with pytest.raises(ValueError, match="this task's frozen source" if other_task else "read-only mount"):
+        provider.generate(spec, tmp_path, None, **options)
+
+
 def test_upstream_object_sibling_uses_scratch_and_keeps_registered_relative_meshes(tmp_path):
     from pathlib import Path
     from local_platform.generation.robocasa_shared.object_scratch import object_factory

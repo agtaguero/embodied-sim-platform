@@ -797,6 +797,12 @@ python3 -m local_platform.generation.robocasa_source_package \
 初始化容器通过当前 attempt 的授权下载并逐文件验散列。业务容器从只读子目录读取
 这些数据，按登记的任务、示范索引、原始软件版本和场景依赖重新核对执行资格。
 
+60 个固定示范扩增配方共用[对象临时目录](../../local_platform/generation/robocasa_shared/object_scratch.py)。
+工作进程核对五个来源目录与运行路径指向相同的只读挂载后，才把任务布局传给原生子进程。
+RoboCasa 构造对象时在任务临时空间生成 XML，网格和纹理仍从登记目录解析。
+不要给资产卷加写权限，也不要单独设置布局变量代替挂载检查。验收须检查每个候选的
+`reason`、步数、是否完整和原生成功判定。进程正常退出时仍可能出现 `native_execution_error`。
+
 在对象模式中，将 profile 的 `model_artifact` 固定为包含 `checkpoints/maniskill-ppo/`
 和 `assets/maniskill/` 的只读 revision。两个目录保留上游文件布局和摘要。视觉策略
 使用同一 revision 的 `checkpoints/maniskill-visual.json`，注册的权重路径相对于

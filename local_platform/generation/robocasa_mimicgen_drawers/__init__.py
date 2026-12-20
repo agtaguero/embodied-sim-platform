@@ -14,6 +14,7 @@ import numpy as np
 
 from local_platform.native.content import canonical
 from ..native import CandidateStop, generation_loop
+from ..robocasa_shared.object_scratch import native_object_scratch
 from ..robocasa_shared.mimicgen import (CAMERAS, RecordingEnv, RecordingInterface,
     _official_api, _config, _terminal, _arrays, _profile)
 from .runtime import verify_execution
@@ -118,7 +119,8 @@ def generate(spec, output_dir, emit):
             fields.update(diagnostics.get(fields['index'], {}))
         emit(kind, **fields)
 
-    result = generation_loop(spec, output_dir, report_event, candidate)
+    with native_object_scratch(execution.get("runtime_root"), recipe["task_id"]):
+        result = generation_loop(spec, output_dir, report_event, candidate)
     for report in result['candidates']:
         report.update(diagnostics.get(report['index'], {}))
     return result
