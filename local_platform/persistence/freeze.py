@@ -219,7 +219,7 @@ def freeze_for_snapshot(root):
 
 def claim_application_root(root):
     """Hold a shared lock until every writer and dispatcher on this root has closed."""
-    from .domain import selected_backend
+    from .domain import DOMAIN_FILES, selected_backend
 
     root = Path(root)
     handle = ownership(root, exclusive=False)
@@ -256,7 +256,13 @@ def claim_application_root(root):
             raise RuntimeError("An empty PostgreSQL authority cannot adopt a legacy file root")
         expected = {"schema": "sim-platform-database-root.v1", "instance_id": instance}
         if not source and not os.path.lexists(target_binding):
-            import tempfile
+            # A partial restore can lack the runs database and still contain
+            # other SQLite domains or the evidence of an earlier handoff.
+            prior = (
+                *DOMAIN_FILES.values(), "migration-handoff.json", "migration-history-source.json", "migration-history"
+            )
+            if any(os.path.lexists(root / name) for name in prior):
+                raise RuntimeError("An empty PostgreSQL authority cannot adopt a legacy file root")
 
             with tempfile.NamedTemporaryFile(dir=root, mode="w", delete=False) as stream:
                 temporary = Path(stream.name)

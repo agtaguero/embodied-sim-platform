@@ -97,6 +97,17 @@ def copy_history(db, vault, manifest):
             raise ValueError("Historical row count differs from source")
 
 
+def _require_unused_business_target(db, source, digest):
+    # EMPTY permits the standalone remote ledger to operate. Check its rows while
+    # holding the authority lock shared by those writers, before taking ownership.
+    if source is not None or digest is not None or db.execute(
+        """SELECT 1 WHERE EXISTS (SELECT 1 FROM tasks)
+           OR EXISTS (SELECT 1 FROM remote_attempts)
+           OR EXISTS (SELECT 1 FROM artifact_uploads)"""
+    ).fetchone():
+        raise RuntimeError("Use an unbound business database without existing remote work or uploads")
+
+
 def import_snapshot(credential, vault):
     vault = ordinary_path(vault, strict=True)
     manifest = read_manifest(vault)
@@ -111,11 +122,7 @@ def import_snapshot(credential, vault):
                 "SELECT state,source_id::text,snapshot_sha256 FROM domain_authority WHERE singleton FOR UPDATE"
             ).fetchone()
             if state == "EMPTY":
-                if (
-                    db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone()
-                    or db.execute("SELECT 1 FROM remote_attempts LIMIT 1").fetchone()
-                ):
-                    raise RuntimeError("A source import requires a new target without existing remote work")
+                _require_unused_business_target(db, source, digest)
                 db.execute(
                     """UPDATE domain_authority SET state='IMPORTING',source_id=%s,snapshot_sha256=%s,
                     updated_at=clock_timestamp() WHERE singleton""",
@@ -203,6 +210,8 @@ def activate(credential, *, source_id=None, empty=False, scope="business", sourc
         if empty:
             if any(v is not None for v in (source_id, source, current_files)) or state != "EMPTY":
                 raise RuntimeError("Only a new PostgreSQL domain database can be initialized empty")
+            if scope == "business":
+                _require_unused_business_target(db, current, digest)
         elif state != "VERIFIED" or not source_id or current != source_id:
             raise RuntimeError("Activation requires the verified source identity")
         else:

@@ -259,6 +259,37 @@ controllers = remote_tasks.controllers
 base_rig = remote_tasks.base_rig
 
 
+@pytest.mark.parametrize("prior", ["task", "upload"])
+def test_new_business_domains_require_an_unused_remote_ledger(postgres_credentials, controllers, tmp_path, prior):
+    from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+    from local_platform.migration.importer import activate, import_snapshot
+    from local_platform.migration.snapshot import capture
+    from local_platform.persistence.postgres import connect
+
+    source, vault = tmp_path / "source", tmp_path / "vault"
+    source.mkdir()
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
+        db.execute("PRAGMA user_version=1")
+    capture(source, vault)
+    credential = postgres_credentials[0]
+    if prior == "task":
+        task = remote_tasks.create(controllers[0], "prior-task").json()["task_id"]
+    else:
+        upload = ArtifactStore(controllers[0].store, None).open_upload("default", "team", "prior-upload", [])
+    with pytest.raises(RuntimeError, match="existing remote work"):
+        activate(credential, empty=True)
+    with pytest.raises(RuntimeError, match="existing remote work"):
+        import_snapshot(credential, vault)
+    with connect(credential) as db:
+        assert db.execute("SELECT state,source_id,snapshot_sha256 FROM domain_authority").fetchone() == (
+            "EMPTY", None, None
+        )
+        if prior == "task":
+            assert db.execute("SELECT id::text FROM tasks").fetchall() == [(task,)]
+        else:
+            assert db.execute("SELECT id::text FROM artifact_uploads").fetchall() == [(upload["upload_id"],)]
+
+
 def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts(
     postgres_credentials, empty_postgres_target, controllers, tmp_path, monkeypatch
 ):

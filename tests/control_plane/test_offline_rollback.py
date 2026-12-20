@@ -1,6 +1,7 @@
 """Exercise SQLite handoff and rollback fences without external databases."""
 
 from contextlib import closing, nullcontext
+from hashlib import sha256
 import json
 import sqlite3
 from unittest.mock import Mock
@@ -130,6 +131,8 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
                 return Mock(fetchone=lambda: tuple(authority[k.strip().partition("::")[0]] for k in fields))
             if "FROM domain_documents" in query:
                 return []
+            if "FROM historical_artifact_refs" in query and "FROM artifact_uploads" not in query:
+                return []
             if "FROM pg_catalog.pg_tables" in query:
                 return Mock(fetchall=lambda: [])
             if "FROM remote_attempts" in query:
@@ -191,3 +194,88 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
     assert not (restored / "cluster-attempts.sqlite3").exists()
     assert [item["path"] for item in again["files"]] == [new]
     verify_snapshot(retry, again)
+
+
+@pytest.mark.parametrize("change", ["missing", "content", "index", "dataset", "deleted", "override", "unpublished"])
+def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_path, monkeypatch, change):
+    from local_platform.data_assets.dataset import DATASET_SCHEMA, read_manifest
+    from local_platform.generation.exports import DatasetExportMixin
+    from local_platform.migration import files
+    from local_platform.native.content import digest
+
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    dataset = {"schema_version": DATASET_SCHEMA, "id": "ds", "episodes": [], "accepted_episodes": 0, "status": "READY"}
+    dataset["sha256"] = digest(dataset)
+    export_id = "export-" + "a" * 32
+    prefix = "generation/exports/" + export_id
+    archive, index, data = prefix + ".hdf5", prefix + ".json", "datasets/ds/manifest.json"
+    metadata = {"id": export_id, "dataset_id": "ds", "format": "native_hdf5", "size_bytes": 3}
+    members = [(archive, b"old"), (index, json.dumps(metadata).encode()), (data, json.dumps(dataset).encode())]
+    for name, payload in members:
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        (source / name).write_bytes(payload)
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
+        db.execute("PRAGMA user_version=1")
+    manifest = capture(source, vault)
+    materialize(vault, live)
+    instance = str(uuid4())
+    (live / "database-authority.json").write_text(json.dumps({
+        "schema": "sim-platform-database-root.v1", "instance_id": instance,
+    }))
+
+    class Target(sqlite3.Connection):
+        transaction = nullcontext
+
+        def execute(self, query, args=()):
+            if "FROM pg_catalog.pg_tables" in query:
+                return super().execute("SELECT NULL WHERE 0")
+            return super().execute(query.replace(" FOR UPDATE", "").replace("::text", "").replace("%s", "?"), args)
+
+    with closing(sqlite3.connect(":memory:", factory=Target)) as db:
+        db.create_function("starts_with", 2, str.startswith)
+        db.executescript("""
+            CREATE TABLE domain_authority(singleton,state,instance_id,source_id,snapshot_sha256);
+            CREATE TABLE tasks(id); CREATE TABLE remote_attempts(id);
+            CREATE TABLE artifact_uploads(project_id,artifact_id,artifact_revision);
+            CREATE TABLE historical_artifact_refs(source_id,legacy_path,project_id,artifact_id,revision);
+            CREATE TABLE retained_domain_files(project_id,path,sha256,size_bytes);
+            CREATE TABLE domain_documents(namespace,name,contents,sha256);
+        """)
+        db.execute("INSERT INTO domain_authority VALUES(1,'FROZEN',?,?,?)",
+                   (instance, manifest["source_id"], manifest["sha256"]))
+        monkeypatch.setattr(reverse, "connect", lambda _: nullcontext(db))
+        monkeypatch.setattr(reverse, "require_schema", lambda _: None)
+        if change == "deleted":
+            receipt = b'{"status":"deleted","data_removed":false}'
+            db.execute("INSERT INTO domain_documents VALUES('dataset-deletions','ds.json',?,?)",
+                       (receipt, sha256(receipt).hexdigest()))
+        for row in manifest["files"] if change != "unpublished" else []:
+            path = row["path"]
+            db.execute("INSERT INTO artifact_uploads VALUES('default',?,1)", (path,))
+            db.execute("INSERT INTO historical_artifact_refs VALUES(?,?,'default',?,1)",
+                       (manifest["source_id"], path, path))
+            if path != data or change != "deleted":
+                checksum = sha256(b"new").hexdigest() if change == "override" and path == archive else row["sha256"]
+                db.execute("INSERT INTO retained_domain_files VALUES('default',?,?,?)", (path, checksum, row["bytes"]))
+        if change in {"missing", "index", "dataset"}:
+            (live / {"missing": archive, "index": index, "dataset": data}[change]).unlink()
+        elif change in {"content", "override", "unpublished"}:
+            (live / archive).write_bytes(b"new")
+        if change in {"missing", "content", "index", "dataset"}:
+            with pytest.raises(ValueError, match="retained"):
+                reverse.reverse(None, vault, live, out)
+            assert not out.exists()
+            return
+        measured = Mock(wraps=files.stream_digest)
+        monkeypatch.setattr(files, "stream_digest", measured)
+        reverse.reverse(None, vault, live, out)
+        assert sum(call.args[0] == live / archive for call in measured.call_args_list) == 1
+    reader = DatasetExportMixin()
+    reader.root = out / "generation"
+    delivered, report = reader.training_export(export_id)
+    assert report == metadata and delivered.read_bytes() == (b"old" if change == "deleted" else b"new")
+    if change == "deleted":
+        assert (live / data).is_file() and not (out / "datasets/ds").exists()
+        assert (reader.root / "dataset-deletions/ds.json").read_bytes() == receipt
+    else:
+        assert read_manifest(out / "datasets/ds") == dataset

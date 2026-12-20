@@ -25,6 +25,7 @@ class Target:
         self.artifacts = [(r["path"], r["sha256"], r["bytes"]) for r in manifest["files"] if r["kind"] == "artifact"]
         self.instance = str(uuid4())
         self.before_commit = None
+        self.ledger = None
 
     @contextmanager
     def transaction(self):
@@ -38,12 +39,17 @@ class Target:
             raise
 
     def execute(self, statement, params=()):
-        if "pg_advisory_xact_lock" in statement:
+        if statement.startswith("SELECT pg_advisory"):
             return
+        if statement.startswith("SELECT 1 "):
+            return self.ledger.execute(statement) if self.ledger else Mock(fetchone=lambda: None)
         if "FROM historical_files" in statement:
             assert "kind='artifact'" in statement and params == (self.source,)
             return iter(self.artifacts)
         if "FOR UPDATE" in statement:
+            if "instance_id" not in statement:
+                assert statement.startswith("SELECT state,source_id::text,snapshot_sha256 FROM domain_authority")
+                return Mock(fetchone=lambda: (self.state, self.source, self.digest))
             assert "SELECT state,source_id::text,snapshot_sha256,instance_id::text" in statement
             return Mock(fetchone=lambda: (self.state, self.source, self.digest, self.instance))
         if statement.startswith("SELECT state,instance_id::text"):
@@ -392,10 +398,61 @@ def test_empty_pilot_still_starts_without_a_migrated_root(pair, tmp_path, monkey
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(tmp_path / "mock-credential"))
     root = tmp_path / "pilot"
+    (root / "runs/empty").mkdir(parents=True)
     with freeze.claim_application_root(root):
         require_instance(root, pair.a.instance)
+    # Existing non-migrated installations need no new handoff to restart.
+    prior = root / "database-authority.json"
+    identity = prior.read_bytes()
+    (root / "runs/log.txt").write_bytes(b"prior run")
+    with freeze.claim_application_root(root):
+        assert prior.read_bytes() == identity
+        assert (root / "runs/log.txt").read_bytes() == b"prior run"
     with pytest.raises(RuntimeError, match="empty PostgreSQL"), freeze.claim_application_root(pair.spare):
         pytest.fail("empty database adopted a migrated file root")
+
+
+@pytest.mark.parametrize("operation", ["empty", "import"])
+@pytest.mark.parametrize("prior", ["tasks", "remote_attempts", "artifact_uploads", "source", "digest"])
+def test_empty_state_with_prior_work_is_not_a_fresh_business_database(pair, operation, prior):
+    target = pair.a
+    target.state, target.source, target.digest = "EMPTY", None, None
+    with closing(sqlite3.connect(":memory:")) as ledger:
+        target.ledger = ledger
+        ledger.executescript("""
+            CREATE TABLE tasks(id); CREATE TABLE remote_attempts(id); CREATE TABLE artifact_uploads(id);
+        """)
+        if prior in {"source", "digest"}:
+            setattr(target, prior, getattr(pair.b, prior))
+        else:
+            ledger.execute(f"INSERT INTO {prior} VALUES(1)")
+        with pytest.raises(RuntimeError, match="unbound|existing remote work"):
+            if operation == "empty":
+                importer.activate(target, empty=True)
+            else:
+                importer.import_snapshot(target, pair.vault)
+        assert target.state == "EMPTY"
+        if prior not in {"source", "digest"}:
+            assert ledger.execute(f"SELECT id FROM {prior}").fetchall() == [(1,)]
+
+
+@pytest.mark.parametrize("legacy", [
+    "models.sqlite3", "resources/resources.sqlite3", "migration-handoff.json", "migration-history-source.json",
+    "migration-history/cluster.jsonl",
+])
+def test_empty_pilot_cannot_claim_an_incomplete_legacy_root(pair, tmp_path, monkeypatch, legacy):
+    target = pair.a
+    target.state, target.source, target.digest = "ACTIVE", None, None
+    root = tmp_path / "pilot"
+    evidence = root / legacy
+    evidence.parent.mkdir(parents=True)
+    evidence.write_bytes(b"prior")
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(tmp_path / "mock-credential"))
+    with pytest.raises(RuntimeError, match="empty PostgreSQL"), freeze.claim_application_root(root):
+        pytest.fail("a partial old root became bound to the pilot")
+    assert not (root / "database-authority.json").exists()
+    assert evidence.read_bytes() == b"prior"
 
 
 @pytest.mark.parametrize("extra", [[], ["--unimported"]])

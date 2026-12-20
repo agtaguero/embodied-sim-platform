@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from contextlib import closing
+from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import shutil
@@ -123,6 +125,33 @@ def require_template_tables(db, domain, represented):
             raise ValueError(f"A new populated domain table has no verified legacy template: {domain}.{name}")
 
 
+def _legacy_artifacts(db, source, records, deletions):
+    """SQLite reads these files directly. The controller copy can lag a retained object."""
+    current = {r["path"]: r for r in records if r["kind"] == "artifact"}
+    withdrawn = set()
+    # Use the visible binding, including later publications. Mutable local files
+    # (e.g. per-run output and regenerated download caches) follow the file root.
+    for path, digest, size in db.execute(
+        """SELECT h.legacy_path, r.sha256, r.size_bytes
+           FROM historical_artifact_refs h
+           LEFT JOIN retained_domain_files r ON r.project_id=h.project_id AND r.path=h.legacy_path
+           WHERE h.source_id=%s AND (starts_with(h.legacy_path,'datasets/')
+              OR starts_with(h.legacy_path,'generation/exports/export-'))""",
+        (source,),
+    ):
+        dataset = path.split("/", 2)[1] if path.startswith("datasets/") else None
+        if digest is None and dataset in deletions:
+            # Published deletion withdraws the reference but leaves cached bytes behind.
+            withdrawn.add(dataset)
+            continue
+        row = current.get(path)
+        if row is None or (row["sha256"], row["bytes"]) != (digest, size):
+            raise ValueError("Controller files differ from a retained dataset or training export: " + path)
+    for path, row in current.items():
+        if not path.startswith("datasets/") or path.split("/", 2)[1] not in withdrawn:
+            yield row
+
+
 def reverse(credential, vault, current_files, destination):
     vault = ordinary_path(vault, strict=True)
     manifest = read_manifest(vault)
@@ -190,21 +219,23 @@ def reverse(credential, vault, current_files, destination):
                                 raise ValueError("Reverse readback differs for " + table.identity)
                         verify_retained_tables(target, archived)
                         count += len(tables)
-            # The active file source supplies new artifacts and deliberate deletions after cutover.
-            with tempfile.TemporaryDirectory(dir=tmp.parent, prefix=".domain-files-") as new_vault:
-                now = inventory(current_files, Path(new_vault))
-                hydrate(Path(new_vault), tmp, (r for r in now if r["kind"] == "artifact"))
+            deletions = set()
             for namespace, name, data, digest in db.execute(
                 "SELECT namespace,name,contents,sha256 FROM domain_documents"
             ):
-                from hashlib import sha256
-
                 key = Path("generation") / (name if namespace == "generation" else Path(namespace) / name)
                 if not generation_document(key) or sha256(data).hexdigest() != digest:
                     raise ValueError("Invalid current generation document")
+                if namespace == "dataset-deletions":
+                    receipt = json.loads(data)
+                    if isinstance(receipt, dict) and receipt.get("status") == "deleted":
+                        deletions.add(name.removesuffix(".json"))
                 path = tmp / key
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
+            with tempfile.TemporaryDirectory(dir=tmp.parent, prefix=".domain-files-") as new_vault:
+                now = inventory(current_files, Path(new_vault))
+                hydrate(Path(new_vault), tmp, _legacy_artifacts(db, source, now, deletions))
             historical = preserve(vault, tmp, manifest)
             os.rename(tmp, destination)
         except BaseException:
