@@ -14,7 +14,6 @@ import zlib
 
 from packaging.markers import Marker
 from packaging.requirements import Requirement
-from packaging.tags import compatible_tags, cpython_tags
 from packaging.utils import canonicalize_name, parse_sdist_filename, parse_wheel_filename
 
 try:
@@ -26,30 +25,21 @@ if __package__:
     from . import build_capability_image as build, openpi_sources as sources, plan_image_updates as updates
     from .image_materials import MaterialCatalog
     from .ingest_image_materials import available
+    from .material_targets import target_environment, target_tags
 else:
     import build_capability_image as build
     import openpi_sources as sources
     import plan_image_updates as updates
     from image_materials import MaterialCatalog
     from ingest_image_materials import available
+    from material_targets import target_environment, target_tags
 
 
 LOCK = build.ROOT / updates.OPENPI_INPUTS
 BASE_ROLE = "policy-openpi"
 FORK_ROLE = "policy-openpi-robocasa"
 GIT = "https://github.com/huggingface/lerobot"
-ENV = {
-    "python_version": "3.11", "python_full_version": "3.11.16", "implementation_version": "3.11.16",
-    "implementation_name": "cpython", "platform_python_implementation": "CPython",
-    "platform_machine": "x86_64", "sys_platform": "linux", "platform_system": "Linux",
-    "os_name": "posix", "platform_release": "", "platform_version": "", "extra": "",
-}
-
-
-def target_tags():
-    platforms = [f"manylinux_2_{minor}_x86_64" for minor in range(36, 4, -1)]
-    platforms.extend(label + "_x86_64" for label in ("manylinux2014", "manylinux2010", "manylinux1", "linux"))
-    return set(cpython_tags((3, 11), ["cp311"], platforms)) | set(compatible_tags((3, 11), "cp311", platforms))
+ENV = target_environment("3.11")
 
 
 def selections(lock, packages, extra, transport):
@@ -62,7 +52,7 @@ def selections(lock, packages, extra, transport):
     if len(versions) != len(packages["packages"]) or not non_files <= versions.keys():
         raise ValueError("Invalid OpenPI package inventory")
     expected = versions.keys() - non_files
-    tags, selected = target_tags(), {}
+    tags, selected = target_tags(ENV["python_version"]), {}
     for group in ("shared", "robocasa_extra"):
         for filename, digest in lock[group].items():
             if not re.fullmatch("[a-f0-9]{64}", digest) or not re.fullmatch(r"[A-Za-z0-9_.+-]+", filename):
@@ -164,7 +154,7 @@ def dependencies(packages, roots):
 
 def fork_alternatives(store, packages, names, verify):
     """Report upstream-only candidates separately. They cannot silently replace observed inputs."""
-    tags, result = target_tags(), {}
+    tags, result = target_tags(ENV["python_version"]), {}
     for name in sorted(names):
         pkg = packages[name]
         candidates = []

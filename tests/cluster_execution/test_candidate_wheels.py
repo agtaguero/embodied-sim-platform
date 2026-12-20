@@ -1,0 +1,134 @@
+"""Candidate wheels are reviewed without changing build readiness or installing packages."""
+
+from email.message import Message
+from hashlib import sha256
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from zipfile import ZipFile
+
+import pytest
+
+from scripts.dev import check_candidate_wheels as audit
+
+
+def test_build_only_inputs_do_not_change_the_robotwin_native_identity():
+    from local_platform.robotwin_execution.native import platform_sources
+
+    assert set(audit.updates.WHEEL_INPUTS["bench-robotwin"]).isdisjoint(platform_sources())
+
+
+@pytest.mark.parametrize("role, packages, wheels, sources, unresolved", [
+    ("bench-robocasa", 68, 68, 0, {}),
+    ("bench-robotwin", 154, 153, 1, {}),
+    ("bench-robodojo", 295, 288, 6, {"triton": "origin-conflict"}),
+    ("policy-octo", 100, 98, 1, {"jaxlib": "missing-digest"}),
+    ("policy-openvla-oft", 103, 103, 0, {}),
+    ("policy-pi05-robodojo", 184, 182, 2, {}),
+])
+def test_checked_in_materials_and_unresolved_inputs_are_disjoint(role, packages, wheels, sources, unresolved):
+    assert set(audit.updates.WHEEL_INPUTS) == set(audit.INVENTORIES)
+    store = SimpleNamespace(wheels={}, sdists={})
+    result = audit.check(store, role)
+    assert result["packages"] == packages and result["wheel_pins"] == wheels
+    assert len(result["source_products_unlocked"]) == sources
+    assert len(result["missing_sha256"]) == sources + wheels
+    assert {name: item["reason"] for name, item in result["unresolved"].items()} == unresolved
+    assert not result["present"] and not result["built"] and not result["source_checkouts_checked"]
+    assert result["base_dependency_conflicts"] is None
+
+
+@pytest.mark.parametrize("fault", ["name", "version", "abi", "glibc", "arch", "duplicate", "wrong-tag", "none"])
+def test_loaded_wheels_need_matching_digests_names_and_target_tags(fault):
+    *_, wheels, _, _ = audit.candidates("bench-robocasa", Path.read_bytes)
+    filename = "evdev-2.0.0-cp311-cp311-linux_x86_64.whl"
+    bad = {
+        "name": filename.replace("evdev", "other"), "version": filename.replace("2.0.0", "2.1.0"),
+        "abi": filename.replace("cp311", "cp310"), "glibc": filename.replace("linux", "manylinux_2_37"),
+        "arch": filename.replace("x86_64", "aarch64"), "wrong-tag": filename.replace("cp311-linux", "cp310-linux"),
+    }
+    present = {bad.get(fault, filename): wheels["evdev"]}
+    if fault == "duplicate":
+        present[bad["name"]] = wheels["evdev"]
+    store = SimpleNamespace(wheels=present, sdists={}, blob=lambda _: pytest.fail("should not read payloads"))
+    if fault != "none":
+        with pytest.raises(ValueError):
+            audit.check(store, "bench-robocasa")
+    else:
+        result = audit.check(store, "bench-robocasa")
+        assert result["present"] == {"evdev": filename} and len(result["missing_sha256"]) == 67
+        assert result["base_dependency_conflicts"] is None
+
+
+@pytest.mark.parametrize("fault", [
+    "repeated", "version", "second-hash", "wrong-role", "unresolved", "source-hash", "source-url",
+    "source-size", "source-name", "source-as-wheel", "empty", "unknown-option",
+])
+def test_malformed_candidate_inputs_cannot_silently_drop_packages(fault):
+    def read(path):
+        raw = path.read_bytes()
+        if path.name.endswith(".wheels.lock.txt"):
+            line = raw.splitlines()[1]
+            if fault == "repeated":
+                return raw + line
+            if fault == "version":
+                return raw.replace(b"==", b"==8.", 1)
+            if fault == "second-hash":
+                return raw.replace(line, line + b" " + line.split()[-1])
+            if fault == "source-as-wheel":
+                return raw + b"toppra==0.6.3 --hash=sha256:" + b"e" * 64
+        if path.name == "requirements.lock":
+            if fault == "empty":
+                return b""
+            if fault == "unknown-option":
+                return raw + b"\n--index-url https://example.invalid"
+        if path.name.endswith("-sources.lock.json"):
+            data = json.loads(raw)
+            if fault == "wrong-role":
+                data["role"] = "other"
+            if fault == "unresolved":
+                data["unresolved"] = [{"name": "toppra", "version": "0.6.3", "reason": "missing-digest"}]
+            if fault in {"source-hash", "source-url", "source-size", "source-name"}:
+                key = {"source-hash": "sha256", "source-url": "source", "source-size": "bytes",
+                       "source-name": "name"}[fault]
+                data["sdists"][0][key] = "bad"
+            return json.dumps(data).encode()
+        return raw
+
+    with pytest.raises(ValueError):
+        audit.candidates("bench-robotwin", read)
+
+
+@pytest.mark.parametrize("name,version,expected", [
+    ("demo", "1.2", True), ("other", "1.2", False), ("demo", "2.0", False), ("demo\nName: demo", "1.2", False),
+])
+def test_payload_verification_reads_wheel_metadata_without_importing(tmp_path, name, version, expected):
+    filename = "demo-1.2-py3-none-any.whl"
+    path = tmp_path / filename
+    with ZipFile(path, "w") as archive:
+        archive.writestr("demo/__init__.py", "raise RuntimeError('must not run')")
+        archive.writestr("demo-1.2.dist-info/WHEEL", "Wheel-Version: 1.0\nTag: py3-none-any\n")
+        archive.writestr("demo-1.2.dist-info/METADATA", f"Name: {name}\nVersion: {version}\n")
+    digest = sha256(path.read_bytes()).hexdigest()
+    store = SimpleNamespace(wheels={filename: digest}, blob=lambda _: path)
+    if not expected:
+        with pytest.raises(ValueError, match="metadata"):
+            audit.inspect(store, filename, digest, True)
+        return
+    assert audit.inspect(store, filename, digest, True)["Name"] == "demo"
+    path.write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="digest"):
+        audit.inspect(store, filename, digest, True)
+
+
+def test_dependency_checks_use_target_markers_and_report_actual_versions():
+    info = Message()
+    info["Requires-Python"] = ">=3.11.16"
+    info["Requires-Dist"] = 'rerun_sdk>=0.24.0,<0.27.0; python_version=="3.11"'
+    info["Requires-Dist"] = 'cpu; extra=="training"'
+    info["Requires-Dist"] = 'native; sys_platform=="win32"'
+    info["Requires-Dist"] = 'missing; platform_machine=="x86_64"'
+    result = list(audit.base_conflicts("lerobot", info, {"rerun-sdk": "0.22.1"}, audit.target_environment("3.11")))
+    assert result == [["lerobot", "rerun-sdk", "<0.27.0,>=0.24.0", "0.22.1"], ["lerobot", "missing", "", None]]
+    result = list(audit.base_conflicts("demo", info, {"missing": "1.0"}, audit.target_environment("3.10")))
+    assert result == [["demo", "python", ">=3.11.16", "3.10.12"]]

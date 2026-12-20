@@ -223,6 +223,21 @@ def test_openpi_raw_selection_targets_just_the_two_affected_policy_roles(repo):
     assert len(scope(plan, "unchanged")) == 20 and not scope(plan)
 
 
+@pytest.mark.parametrize("role,paths", sorted(updates.WHEEL_INPUTS.items()))
+def test_new_wheel_and_archive_locks_select_review_only_for_their_owner(repo, role, paths):
+    commit(repo, **{path: "new pins" for path in paths})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result, "hold") == {role} and not scope(result)
+    assert len(scope(result, "unchanged")) == 21
+
+
+def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(repo):
+    commit(repo, **{"scripts/dev/material_targets.py": "marker change"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result, "hold") == set(updates.WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa"}
+    assert not scope(result)
+
+
 def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     from local_platform.cluster_pod.handlers import source_files
     worker = set(source_files(build.ROOT))

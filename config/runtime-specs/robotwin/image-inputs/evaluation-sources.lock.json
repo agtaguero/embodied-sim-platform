@@ -1,0 +1,15 @@
+{
+  "schema": "sim-platform-source-candidates.v1",
+  "role": "bench-robotwin",
+  "sdists": [
+    {
+      "name": "toppra",
+      "version": "0.6.3",
+      "filename": "toppra-0.6.3.tar.gz",
+      "bytes": 256133,
+      "sha256": "5a8926128a9decce85d11bac3e9a2aa2fbf2882653053b10f5cb42e0e21a401e",
+      "source": "https://files.pythonhosted.org/packages/82/46/03751ca33b7cdbb4cb47f24c3c6217e1bd6faf637d6ba0235e9a35c94f40/toppra-0.6.3.tar.gz"
+    }
+  ],
+  "unresolved": []
+}

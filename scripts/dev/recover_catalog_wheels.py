@@ -54,9 +54,12 @@ def _candidate(store, rows, digest, requirements, python):
 
 def recover(root, commit, current, pin, historical, previous_pin, lock, python, digests, reserve, *, record=False):
     """Publish only a new catalog view. No role, build or deployment is authorized by this receipt."""
+    candidates = {paths[0] for paths in updates.WHEEL_INPUTS.values()}
     if (not digests or len(set(digests)) != len(digests) or reserve < 0
             or not re.fullmatch(r"3\.[1-9][0-9]?", python)
-            or not re.fullmatch(r"config/(?:requirements|runtime-specs/[\w-]+)/[\w.-]+\.lock\.txt", lock)):
+            or (lock in candidates and not lock.endswith("-cp" + python.replace(".", "") + ".wheels.lock.txt"))
+            or (lock not in candidates
+                and not re.fullmatch(r"config/(?:requirements|runtime-specs/[\w-]+)/[\w.-]+\.lock\.txt", lock))):
         raise ValueError("Select distinct candidate wheels, a target Python, a tracked release lock and a reserve")
     parent, base = _catalogue(current, pin)
     earlier, old = _catalogue(historical, previous_pin)

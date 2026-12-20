@@ -30,6 +30,25 @@ def archive(base, data, name=fixtures.WHEEL, **extra):
     return path, sha256(path.read_bytes()).hexdigest(), obj, digest
 
 
+def test_registered_image_inputs_require_a_matching_python_and_committed_lock(batch):
+    _, repo, _, base, pin, data, _ = batch
+    old, previous, _, digest = archive(base, data)
+    lock, source = recover.updates.WHEEL_INPUTS["policy-octo"]
+    path = repo / lock
+    path.parent.mkdir(parents=True)
+    path.write_bytes((repo / LOCK).read_bytes())
+    recover.build.git(repo, "add", "--", lock)
+    recover.build.git(repo, "-c", "user.email=test@example.invalid", "-c", "user.name=fixture",
+                      "commit", "-qm", "candidate")
+    path.write_bytes(b"edited")
+    args = repo, "HEAD", base, pin, old, previous
+    preview = recover.recover(*args, lock, "3.10", [digest], 0)
+    assert not preview["recorded"] and preview["reconciliation"]["lock"] == lock
+    for name, python in [(lock, "3.11"), (source, "3.10"), (lock.replace("policy-", "other-"), "3.10")]:
+        with pytest.raises(ValueError, match="target Python"):
+            recover.recover(*args, name, python, [digest], 0)
+
+
 def test_preview_and_retry_preserve_both_catalogs_and_do_not_copy_archives(batch):
     _, repo, _, base, pin, data, _ = batch
     old, previous, obj, digest = archive(base, data)

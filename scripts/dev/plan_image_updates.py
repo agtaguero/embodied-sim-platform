@@ -30,6 +30,31 @@ WORKSTATION = IMAGES + "workstation-release.json"
 SPECS = "config/runtime-specs/"
 LIBERO_INPUTS = SPECS + "libero/evaluation-inputs.lock.json"
 OPENPI_INPUTS = SPECS + "policy-pi05/image-inputs.lock.json"
+# Raw material locks do not enroll a role for building. Each one selects only its own review.
+WHEEL_INPUTS = {
+    "bench-robocasa": (
+        SPECS + "robocasa/image-inputs/evaluation-linux-amd64-cp311.wheels.lock.txt",
+    ),
+    "bench-robodojo": (
+        SPECS + "robodojo/image-inputs/evaluation-linux-amd64-cp311.wheels.lock.txt",
+        SPECS + "robodojo/image-inputs/evaluation-sources.lock.json",
+    ),
+    "bench-robotwin": (
+        SPECS + "robotwin/image-inputs/evaluation-linux-amd64-cp311.wheels.lock.txt",
+        SPECS + "robotwin/image-inputs/evaluation-sources.lock.json",
+    ),
+    "policy-octo": (
+        SPECS + "policy-octo/image-inputs/policy-linux-amd64-cp310.wheels.lock.txt",
+        SPECS + "policy-octo/image-inputs/policy-sources.lock.json",
+    ),
+    "policy-openvla-oft": (
+        SPECS + "policy-oft/image-inputs/policy-linux-amd64-cp310.wheels.lock.txt",
+    ),
+    "policy-pi05-robodojo": (
+        SPECS + "policy-robodojo-pi05/image-inputs/policy-linux-amd64-cp311.wheels.lock.txt",
+        SPECS + "policy-robodojo-pi05/image-inputs/policy-sources.lock.json",
+    ),
+}
 LOCKS = "config/requirements/"
 CAPTURE = SPECS + "capture-mujoco/image-build.json"
 # Additional locks read by build.mimicgen_inputs. Its task definition also
@@ -151,6 +176,13 @@ def compare(root, base, target, catalog, roles):
                     locks.setdefault(name, set()).add(role)
 
     def affected(path):
+        if path == "scripts/dev/material_targets.py":
+            return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa"}
+        if path == "scripts/dev/check_candidate_wheels.py":
+            return set(WHEEL_INPUTS)
+        for role, candidates in WHEEL_INPUTS.items():
+            if path in candidates:
+                return {role} | locks.get(path, set())
         if path in {LIBERO_INPUTS, "scripts/dev/check_libero_materials.py"}:
             return {"bench-libero"}
         if path in {OPENPI_INPUTS, "scripts/dev/check_openpi_materials.py", "scripts/dev/openpi_sources.py"}:
