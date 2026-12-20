@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 
-from local_platform.cluster_execution.configuration import ClusterProfile
+from local_platform.cluster_execution.configuration import ClusterConfiguration, ClusterProfile
 from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready
 from local_platform.cluster_execution.models import resource_quantity
 from local_platform.cluster_execution.profile_v2 import REQUIRED
@@ -294,6 +294,32 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     }
 
 
+def sizing_profiles(values, *, offline):
+    """Permit profile-only estimates solely for a local inventory without site settings."""
+    if not isinstance(values, dict):
+        raise ValueError("Expected a cluster configuration or Helm values object")
+    document = values.get("clusterConfiguration", values)
+    if not isinstance(document, dict) or not isinstance(document.get("profiles"), list) or not document["profiles"]:
+        raise ValueError("Supply a nonempty list of profiles")
+    # A partial site document must never fall back to the shorthand on a parsing failure.
+    sizing_keys = {"profiles", "input_storage_classes"}
+    keys = values.keys() - {"workerQuota", "namespaceQuota"}
+    shorthand = keys <= sizing_keys or (keys == {"clusterConfiguration"} and document.keys() <= sizing_keys)
+    if shorthand:
+        if not offline:
+            raise ValueError("Live sizing requires a complete cluster configuration")
+        return [ClusterProfile.from_dict(p) for p in document["profiles"]], "profiles-only"
+    if not isinstance(document.get("volumes"), list):
+        raise ValueError("Supply the cluster volumes list, using [] for no volume mounts")
+    cluster = ClusterConfiguration.from_dict(document)
+    if values.get("workloadNamespace") and values["workloadNamespace"] != cluster.namespace:
+        raise ValueError("Cluster namespace differs from workloadNamespace")
+    profiles = list(cluster.profiles.values())
+    if "workerServiceAccount" in values and any(p.service_account != values["workerServiceAccount"] for p in profiles):
+        raise ValueError("Profile service account differs from workerServiceAccount")
+    return profiles, "cluster-configuration"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kubectl", default="kubectl")
@@ -301,7 +327,8 @@ def main():
     inventory.add_argument("--kubeconfig", type=Path)
     inventory.add_argument("--node-inventory", type=Path, help="Offline preview of a preselected NodeList JSON")
     parser.add_argument("--node-selector")
-    parser.add_argument("--config", type=Path, required=True, help="Cluster configuration or JSON Helm values")
+    parser.add_argument("--config", type=Path, required=True,
+                        help="Cluster configuration or JSON Helm values. Profiles alone require --node-inventory.")
     parser.add_argument("--reserve-cpu", type=int, required=True)
     parser.add_argument("--reserve-memory-mib", type=int, required=True)
     parser.add_argument("--reserve-ephemeral-mib", type=int, default=0)
@@ -310,26 +337,30 @@ def main():
     parser.add_argument("--max-gpu-slots", type=int, help="Site-wide whole GPU slot limit, zero to disable")
     parser.add_argument("--apply-to", type=Path, help="Dedicated database connection file. Omit to inspect only.")
     args = parser.parse_args()
+    if args.node_inventory and (args.apply_to or args.node_selector):
+        parser.error("--node-inventory is preselected and cannot be used with --apply-to or --node-selector")
+    if args.kubeconfig and (not args.node_selector or not args.node_selector.strip()):
+        parser.error("Specify --node-selector to scope the live node query")
+    try:
+        config = json.loads(args.config.read_bytes())
+        profiles, check = sizing_profiles(config, offline=args.node_inventory is not None)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        parser.error(f"Invalid pool configuration: {exc}")
     if args.node_inventory:
-        if args.apply_to or args.node_selector:
-            parser.error("--node-inventory is preselected and cannot be used with --apply-to or --node-selector")
         node_list = json.loads(args.node_inventory.read_bytes())
     else:
-        if not args.node_selector or not args.node_selector.strip():
-            parser.error("Specify --node-selector to scope the live node query")
         node_list = json.loads(subprocess.check_output(
             [args.kubectl, "--kubeconfig", str(args.kubeconfig), "get", "nodes", "-l", args.node_selector, "-o", "json"]
         ))
     metadata = node_list.get("metadata") or {}
     if metadata.get("continue") or metadata.get("remainingItemCount", 0):
         parser.error("Complete the paginated node inventory before sizing the pools")
-    config = json.loads(args.config.read_bytes())
-    profiles = [ClusterProfile.from_dict(p) for p in config.get("clusterConfiguration", config)["profiles"]]
     report = capacity_plan(
         node_list["items"], profiles, args.reserve_cpu, args.reserve_memory_mib, args.reserve_ephemeral_mib,
         reserve_pods=args.reserve_pods, values=config, max_cpu_jobs=args.max_cpu_jobs, max_gpu_slots=args.max_gpu_slots,
     )
     report["inventory_source"] = "offline" if args.node_inventory else "kubectl"
+    report["configuration_check"] = check
     if args.apply_to:
         with connect(args.apply_to) as db, db.transaction():
             before = {

@@ -939,9 +939,14 @@ Schema 11 允许管理员在 `sim_platform.workstation_storage_guard` 登记一�
 
 ### 从节点可分配资源校准执行池
 
-用 `--config` 传入实际 profile 配置或完整 JSON Helm values。使用 Helm 配额时传后者，
-工具从中读取 `workerQuota.hard` 和扁平的 `namespaceQuota`。裸配置只含 profile，
-工具不会自动查询集群中其他配额。先用按目标节点选择器导出的 NodeList JSON 离线估算。
+用 `--config` 传入完整集群配置或含 `clusterConfiguration` 的 JSON Helm values。
+使用 Helm 配额时传后者，工具读取 `workerQuota.hard` 和扁平的 `namespaceQuota`，
+不会自动查询集群中其他配额。完整配置经过与平台相同的解析，必须显式列出
+`volumes`（无挂载时为 `[]`），并核对 values 中指定的作业命名空间和账号。
+仅用 `--node-inventory` 离线估算时可只给 `profiles` 及可选的输入存储类和配额。
+此时 `configuration_check` 为 `profiles-only`。现场查询或写入要求
+`cluster-configuration`，仍需单独验证 Chart、回调连通性和实际授权。
+先用按目标节点选择器导出的 NodeList JSON 离线估算。
 以下示例按每节点额外预留 4 CPU、8 GiB 内存、8 GiB 临时盘与 12 个 Pod 名额，首批仅派发一项 CPU 任务。
 
 ```bash

@@ -4,44 +4,176 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
+
+from local_platform.cluster_execution.configuration import ClusterConfiguration
+from scripts.dev.configure_cluster_pools import capacity_plan, sizing_profiles
 
 
 CHART = Path(__file__).resolve().parents[2] / "config/kubernetes/chart"
 CONTROL = "sim-control"
 RELEASE = "platform"
+CALLBACK = f"{RELEASE}-callbacks.{CONTROL}.svc"
+
+
+def cpu_values(worker_namespace, configuration_namespace):
+    peer = {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "infra"}}}
+    return {
+        "images": {"control": "example.invalid/control@sha256:" + "a" * 64,
+                   "web": "example.invalid/web@sha256:" + "b" * 64},
+        "replicas": {"web": 1, "api": 1, "orchestrator": 1},
+        "allowedHosts": f"platform-api,{CALLBACK},trial.localhost",
+        "workloadNamespace": worker_namespace,
+        "workerServiceAccount": "worker",
+        "workerQuota": {"priorityClasses": ["batch"], "hard": {"pods": "1", "requests.cpu": "2",
+                                                              "requests.memory": "2Gi"}},
+        "namespaceQuota": {"pods": "1", "requests.ephemeral-storage": "3Gi", "requests.nvidia.com/gpu": "0",
+                           "requests.nvidia.com/gpu.shared": "0"},
+        "callbackTLS": {"secretName": "internal-tls"},
+        "objectCAConfigMap": "object-ca-v1",
+        "networkPolicy": {"enabled": True, "objectPeers": [peer], "objectPort": 8333,
+                          "databasePeers": [peer], "kubernetesPeers": [peer]},
+        "clusterConfiguration": {
+            "schema": "sim-platform-cluster.v1", "artifact_backend": "s3", "namespace": configuration_namespace,
+            "volumes": [], "dispatch_workers": 1, "labels": {"app.kubernetes.io/instance": RELEASE},
+            "routes": {"dataset_import": "cpu", "dataset_download": "cpu", "dataset_inspection": "cpu",
+                       "dataset_preview": "cpu"},
+            "profiles": [{
+                "schema": "sim-platform-profile.v2", "id": "cpu", "service_account": "worker",
+                "image": "example.invalid/worker-data@sha256:" + "c" * 64,
+                "handlers": ["cli.dataset_transfer", "dataset.import_inspected", "dataset.inspect", "dataset.preview"],
+                "resources": {"cpu_slots": 2, "memory_mib": 2048, "gpu_memory_mib": 0, "ephemeral_storage_mib": 3072},
+                "topology": "single-worker", "placement": {"priorityClassName": "batch"},
+                "identity": {"run_as_user": 1000, "run_as_group": 1000, "fs_group": 1000},
+                "budgets": {"queue_wait_seconds": 300, "startup_seconds": 300, "wall_seconds": 600,
+                            "termination_seconds": 30, "finalize_seconds": 60},
+            }],
+            "callback_url": f"https://{CALLBACK}/internal/v1", "callback_ca_config_map": "callback-ca-v1",
+        },
+    }
 
 
 def render(tmp_path, worker_namespace, configuration_namespace, **overrides):
     helm = shutil.which("helm")
     if helm is None:
         pytest.skip("Rendering Kubernetes deployment resources requires Helm")
-    peer = {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "infra"}}}
-    image = "example.invalid/image@sha256:" + "a" * 64
-    values = {
-        "images": {"control": image, "web": image},
-        "allowedHosts": f"platform-api,platform-callbacks.{CONTROL}.svc",
-        "workloadNamespace": worker_namespace,
-        "workerServiceAccount": "worker",
-        "workerQuota": {"priorityClasses": ["batch"], "hard": {"pods": "3"}},
-        "namespaceQuota": {"requests.ephemeral-storage": "3Gi", "requests.nvidia.com/gpu": "0"},
-        "callbackTLS": {"secretName": "internal-tls"},
-        "networkPolicy": {"enabled": True, "objectPeers": [peer], "databasePeers": [peer], "kubernetesPeers": [peer]},
-        "clusterConfiguration": {
-            "schema": "sim-platform-cluster.v1", "artifact_backend": "s3", "namespace": configuration_namespace,
-            "labels": {"app.kubernetes.io/instance": RELEASE}, "routes": {"probe": "cpu"},
-            "profiles": [{"id": "cpu", "image": image, "service_account": "worker",
-                          "handlers": ["system.resource_probe"], "resources": {"cpu_slots": 1, "memory_mib": 256}}],
-            "callback_url": f"https://{RELEASE}-callbacks.{CONTROL}.svc/internal/v1",
-        },
-    }
+    values = cpu_values(worker_namespace, configuration_namespace)
     values.update(overrides)
     path = tmp_path / "values.json"
     path.write_text(json.dumps(values))
     return subprocess.run([helm, "template", RELEASE, str(CHART), "-n", CONTROL, "-f", str(path)],
                           text=True, capture_output=True, check=False)
+
+
+def test_cpu_site_sizes_and_renders_a_data_job_without_helm(tmp_path, monkeypatch):
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    from local_platform.cluster_execution.executor import ClusterExecutor
+    from local_platform.cluster_execution.service import ClusterService
+    from local_platform.generation_control.service import GenerationService
+
+    values = cpu_values("sim-workers", "sim-workers")
+    profiles, check = sizing_profiles(values, offline=True)
+    assert check == "cluster-configuration"
+    node = {"metadata": {"name": "fixture", "uid": "node-uid"},
+            "status": {"conditions": [{"type": "Ready", "status": "True"}],
+                       "allocatable": {"cpu": "8", "memory": "8Gi", "ephemeral-storage": "16Gi", "pods": "8"}}}
+    assert capacity_plan([node], profiles, 0, 0, values=values)["active_capacity"] == {"cpu": 1, "gpu": 0}
+    reduced = {**values, "namespaceQuota": {**values["namespaceQuota"], "requests.ephemeral-storage": "3071Mi"}}
+    assert capacity_plan([node], profiles, 0, 0, values=reduced)["active_capacity"]["cpu"] == 0
+
+    config = ClusterConfiguration.from_dict(values["clusterConfiguration"])
+    monkeypatch.setattr("local_platform.cluster_execution.artifact_store.api.configured_artifacts", lambda _: object())
+    store = SimpleNamespace(manifest=lambda _: None, invalidate_absent_pods=None)
+    executor = ClusterExecutor(store, SimpleNamespace(namespace=config.namespace), config,
+                               object_ca_config_map=values["objectCAConfigMap"])
+    profile, = profiles
+    for route, handler in (("dataset_download", "cli.dataset_transfer"), ("dataset_inspection", "dataset.inspect"),
+                           ("dataset_preview", "dataset.preview")):
+        assert executor.resolve_profile(route, handler) == profile
+    with pytest.raises(ValueError):
+        executor.resolve_profile("dataset_export", "cli.dataset_export")
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "sqlite")
+    data = GenerationService(SimpleNamespace(directory=tmp_path, cluster_execution=ClusterService(executor)), list)
+    data.dataset_assets = object()
+    selected, handler, invocation = data.import_worker_request("sample", include_preview=True)
+    assert selected == profile and handler == "dataset.import_inspected"
+    assert executor.resolve_profile("dataset_import", handler) == selected
+    assert invocation["request"]["initial_preview"] and invocation["request"]["inspection_sha256"]
+    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256,
+                "requirements": profile.resources.to_dict(), "callback_url": config.callback_url,
+                "image_digest": profile.image, "handler": handler,
+                "payload": {"schema": OBJECT_SCHEMA, "invocation": invocation}}
+    job = executor._manifest({"attempt_id": "fixture", "job_name": "sample", "request_sha256": "a" * 64,
+                              "envelope": envelope})
+    pod = job["spec"]["template"]["spec"]
+    assert pod["priorityClassName"] == "batch" and pod["preemptionPolicy"] == "Never"
+    assert pod["serviceAccountName"] == values["workerServiceAccount"]
+    volumes = {v["name"]: v for v in pod["volumes"]}
+    assert volumes["callback-ca"]["configMap"]["name"] == "callback-ca-v1"
+    assert volumes["object-ca"]["configMap"]["name"] == "object-ca-v1"
+    init, = pod["initContainers"]
+    worker, = pod["containers"]
+    for container in (init, worker):
+        budget = container["resources"]
+        assert budget["requests"] == budget["limits"] == {"cpu": "2", "memory": "2048Mi", "ephemeral-storage": "3072Mi"}
+        env = {e["name"]: e.get("value") for e in container["env"]}
+        mounts = {m["name"]: m["mountPath"] for m in container["volumeMounts"]}
+        assert env["SIM_PLATFORM_CONTROLLER_CA"] == mounts["callback-ca"] + "/ca.crt"
+        assert env["SSL_CERT_FILE"] == mounts["object-ca"] + "/ca.crt"
+
+
+def test_internal_callback_reaches_grant_validation_without_helm(monkeypatch):
+    import asyncio
+    import httpx
+    from fastapi import FastAPI
+    from local_platform.app.auth import mount_authentication
+    from local_platform.app.http import mount_local_middleware
+    from local_platform.cluster_execution.api import mount_worker_callbacks
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+
+    values = cpu_values("sim-workers", "sim-workers")
+    config = ClusterConfiguration.from_dict(values["clusterConfiguration"])
+    endpoint = urlsplit(config.callback_url)
+    assert (endpoint.scheme, endpoint.hostname, endpoint.port or 443) == ("https", CALLBACK, 443)
+    monkeypatch.setenv("SIM_PLATFORM_ALLOWED_HOSTS", values["allowedHosts"])
+    app = FastAPI()
+    mount_authentication(app, "a" * 32)
+    mount_local_middleware(app)
+    mount_worker_callbacks(app, "/internal/v1/attempts", lambda: AttemptProtocol(None, config), internal=True)
+
+    async def check_hosts():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as client:
+            protected = await client.get("http://trial.localhost:18080/api/datasets")
+            assert protected.status_code == 401 and protected.headers["WWW-Authenticate"] == "Bearer"
+            # Exercise the real host middleware and grant route without calling a live authority.
+            url = config.callback_url + "/attempts/fixture/grant"
+            body = {"pod_uid": "pod", "fencing_token": 1}
+            response = await client.post(url, json=body)
+            assert response.status_code == 422 and response.json()["detail"][0]["loc"] == ["body", "evidence"]
+            denied = await client.post(url, headers={"Host": "unknown.invalid"}, json=body)
+            assert denied.status_code == 400
+
+    asyncio.run(check_hosts())
+
+
+@pytest.mark.parametrize("field", ["cpu_slots", "memory_mib", "gpu_memory_mib", "ephemeral_storage_mib"])
+def test_cpu_sizing_requires_the_complete_resource_vector(field):
+    values = cpu_values("sim-workers", "sim-workers")
+    del values["clusterConfiguration"]["profiles"][0]["resources"][field]
+    with pytest.raises(ValueError, match="Resources"):
+        sizing_profiles(values, offline=True)
+
+
+@pytest.mark.parametrize("field", ["workerServiceAccount", "workloadNamespace"])
+def test_cpu_sizing_refuses_conflicting_helm_identity(field):
+    values = cpu_values("sim-workers", "sim-workers")
+    values[field] = "other"
+    with pytest.raises(ValueError, match=field):
+        sizing_profiles(values, offline=False)
 
 
 @pytest.mark.parametrize("configured", ["", "sim-workers"])
@@ -57,17 +189,32 @@ def test_render_worker_authority_and_network_peers(tmp_path, configured):
     binding = resources["RoleBinding", "platform-execution"]
     assert binding["subjects"] == [{"kind": "ServiceAccount", "name": "platform-orchestrator", "namespace": CONTROL}]
     assert resources["ServiceAccount", "worker"]["automountServiceAccountToken"] is False
-    assert resources["ResourceQuota", "platform-namespace"]["spec"] == {
-        "hard": {"requests.ephemeral-storage": "3Gi", "requests.nvidia.com/gpu": "0"}
-    }
-    assert resources["ResourceQuota", "platform-batch"]["spec"]["hard"] == {"pods": "3"}
+    values = cpu_values(configured, workers)
+    document = resources["ConfigMap", "sim-platform-cluster-config"]["data"]["cluster.json"]
+    config = ClusterConfiguration.from_dict(json.loads(document))
+    assert config.namespace == workers and config.callback_url == f"https://{CALLBACK}/internal/v1"
+    assert resources["ResourceQuota", "platform-namespace"]["spec"] == {"hard": values["namespaceQuota"]}
+    batch = resources["ResourceQuota", "platform-batch"]["spec"]
+    assert batch["hard"] == values["workerQuota"]["hard"]
+    assert batch["scopeSelector"]["matchExpressions"][0]["values"] == ["batch"]
     # Browser Origin carries the explicit port for a non-default HTTP(S) endpoint.
     proxy = resources["ConfigMap", "platform-web-proxy"]["data"]["api.location"]
     assert "proxy_set_header Host $http_host;" in proxy
+    callback = resources["ConfigMap", "platform-web-proxy"]["data"]["callbacks.server"]
+    assert "listen 8443 ssl;" in callback and "proxy_set_header Host $host;" in callback
+    service_port, = resources["Service", "platform-callbacks"]["spec"]["ports"]
+    assert (service_port["port"], service_port["targetPort"]) == (443, "callbacks")
+    web, = resources["Deployment", "platform-web"]["spec"]["template"]["spec"]["containers"]
+    assert {"name": "callbacks", "containerPort": 8443} in web["ports"]
+    api, = resources["Deployment", "platform-api"]["spec"]["template"]["spec"]["containers"]
+    assert next(e["value"] for e in api["env"] if e["name"] == "SIM_PLATFORM_ALLOWED_HOSTS") == values["allowedHosts"]
     for role in ("api", "orchestrator", "web"):
         deploy = resources["Deployment", "platform-" + role]
         assert deploy["metadata"].get("namespace", CONTROL) == CONTROL
         assert resources["NetworkPolicy", "platform-" + role]["metadata"]["namespace"] == CONTROL
+    for role in ("worker", "api", "orchestrator"):
+        rules = resources["NetworkPolicy", "platform-" + role]["spec"]["egress"]
+        assert any({"port": 8333, "protocol": "TCP"} in rule["ports"] for rule in rules)
 
     routes = [("web", "ingress", 8443, workers, None), ("worker", "egress", 8443, CONTROL, "web"),
               ("worker", "ingress", 8081, CONTROL, "orchestrator"), ("orchestrator", "egress", 8081, workers, None)]

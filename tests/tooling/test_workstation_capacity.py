@@ -243,6 +243,12 @@ def test_worker_ephemeral_claim_uses_the_job_request_including_headroom(quota, e
     assert capacity_plan([pool_node("only")], [profile], 0, 0, values=site)["active_capacity"]["cpu"] == expected
 
 
+def site_configuration(*profiles):
+    return {"schema": "sim-platform-cluster.v1", "namespace": "tests", "artifact_backend": "s3",
+            "callback_url": "https://controller.tests.svc/internal/v1", "volumes": [],
+            "profiles": [profile.snapshot() for profile in profiles]}
+
+
 def test_offline_preview_cannot_change_dispatch_capacity(tmp_path, monkeypatch, capsys):
     from scripts.dev import configure_cluster_pools as tool
 
@@ -261,10 +267,48 @@ def test_offline_preview_cannot_change_dispatch_capacity(tmp_path, monkeypatch, 
         report = json.loads(capsys.readouterr().out)
         assert report["active_capacity"] == {"cpu": limit or 3, "gpu": 0}
         assert report["inventory_source"] == "offline"
+        assert report["configuration_check"] == "profiles-only"
+    config.write_text(json.dumps({"profiles": [profile.snapshot()]}))
+    monkeypatch.setattr(sys, "argv", base)
+    tool.main()
+    unbounded = json.loads(capsys.readouterr().out)
+    assert unbounded["configuration_check"] == "profiles-only"
+    assert unbounded["active_capacity"]["cpu"] > 3 and unbounded["quotas"] == []
     for flag in ("--apply-to", "--node-selector"):
         monkeypatch.setattr(sys, "argv", [*base, flag, "unused"])
         with pytest.raises(SystemExit, match="2"):
             tool.main()
+
+
+@pytest.mark.parametrize("inventory", ["offline", "live", "apply"])
+def test_pool_checks_site_before_live_query_or_write(tmp_path, monkeypatch, capsys, inventory):
+    from scripts.dev import configure_cluster_pools as tool
+
+    monkeypatch.setattr(tool.subprocess, "check_output", lambda *a: pytest.fail("unexpected kubectl call"))
+    monkeypatch.setattr(tool, "connect", lambda *a: pytest.fail("unexpected database connection"))
+    config, nodes = tmp_path / "config.json", tmp_path / "nodes.json"
+    nodes.write_text(json.dumps({"items": [pool_node("one")]}))
+    args = ["sizing", "--config", str(config), "--reserve-cpu", "1", "--reserve-memory-mib", "512"]
+    args.extend(["--node-inventory", str(nodes)] if inventory == "offline"
+                else ["--kubeconfig", "unused", "--node-selector", "pool=test"])
+    if inventory == "apply":
+        args.extend(["--apply-to", "unused"])
+    monkeypatch.setattr(sys, "argv", args)
+    profile = ClusterProfile("cpu", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(1, 512, 0, 1024))
+    site = site_configuration(profile)
+    slim = {"profiles": site["profiles"]}
+    invalid = [
+        {k: v for k, v in site.items() if k != "volumes"},
+        {"clusterConfiguration": {**site, "routes": {"probe": "missing"}}},
+        {"clusterConfiguration": slim, "workloadNamespace": "tests"},
+    ]
+    if inventory != "offline":
+        invalid.extend([slim, {"clusterConfiguration": slim, "namespaceQuota": {"pods": 1}}])
+    for document in invalid:
+        config.write_text(json.dumps(document))
+        with pytest.raises(SystemExit, match="2"):
+            tool.main()
+        assert "configuration" in capsys.readouterr().err
 
 
 def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_path, monkeypatch, capsys):
@@ -278,7 +322,7 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
     with pytest.raises(ValueError, match="Duplicate profile"):
         capacity_plan([], [first, first], 0, 0)
     config = tmp_path / "gpu-values.json"
-    config.write_text(json.dumps({"profiles": [first.snapshot(), large.snapshot()]}))
+    config.write_text(json.dumps(site_configuration(first, large)))
     args = ["sizing", "--kubeconfig", "test-only", "--node-selector", "gpu=test", "--config", str(config),
             "--reserve-cpu", "1", "--reserve-memory-mib", "1024", "--apply-to", "no-such-credential"]
     monkeypatch.setattr(sys, "argv", args)
@@ -359,7 +403,7 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
 
     config = tmp_path / "values.json"
     profile = ClusterProfile("cpu", "cap@sha256:" + "1" * 64, ("cpu.probe",), Resources(1, 512, 0, 1024))
-    config.write_text(json.dumps({"clusterConfiguration": {"profiles": [profile.snapshot()]},
+    config.write_text(json.dumps({"clusterConfiguration": site_configuration(profile),
                                   "namespaceQuota": {"pods": "2"}}))
     kube = Mock(return_value=json.dumps({"items": [pool_node("one"), pool_node("two")]}))
     monkeypatch.setattr(tool.subprocess, "check_output", kube)
@@ -378,6 +422,7 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     kube.assert_called_once_with(["kubectl", "--kubeconfig", "test-only", "get", "nodes", "-l", "pool=batch", "-o", "json"])
     report = json.loads(capsys.readouterr().out)
     assert report["previous_capacity"] == {"cpu": 16, "gpu": 8}
+    assert report["configuration_check"] == "cluster-configuration"
     assert report["active_capacity"] == {"cpu": 1, "gpu": 0}
     assert report["previous_gpu_profile_digests"] is None
     update = "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s WHERE id=%s"
