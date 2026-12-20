@@ -106,7 +106,11 @@ def select(root, commit, roles, base, state):
 
 
 def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False,
-          base=None, state=None, stage_directory=None, min_free_bytes=None):
+          base=None, state=None, stage_directory=None, min_free_bytes=None, max_tar_bytes=None):
+    if max_tar_bytes is not None:
+        if type(max_tar_bytes) is not int or max_tar_bytes <= 0:
+            raise ValueError("--verify-diff-ids requires a positive per-base tar budget in bytes")
+        verify_layers = True
     if (stage_directory is None) != (min_free_bytes is None):
         raise ValueError("Provide --stage-directory and --min-free-bytes together")
     inputs, store = open_inputs(path, checksum)
@@ -121,7 +125,7 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         if record is None:
             return {"archive": "missing", "docker": "not-checked"}
         try:
-            metadata = inspect_base(store.root, reference, record, verify_layers=verify_layers)
+            metadata = inspect_base(store.root, reference, record, verify_layers=verify_layers, max_tar_bytes=max_tar_bytes)
         except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError) as exc:
             return {"archive": "invalid", "error": str(exc), "docker": "not-checked"}
         docker = docker_image(reference, metadata["config"]) if driver == "running" else "not-checked"
@@ -168,7 +172,8 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         "catalog_sha256": store.checksum, "requirements": len(review["requirements"]),
         "not_indexed": review["not_indexed"], "staged": staged,
         "package_payloads_checked": bool(staged) and staged == selected,
-        "verify_layers": verify_layers, "docker_driver": driver, "bases": bases, "roles": output,
+        "verify_layers": verify_layers, "max_tar_bytes": max_tar_bytes, "docker_driver": driver,
+        "bases": bases, "roles": output,
         "blocked": sorted(role for role, status in output.items() if status["blockers"]),
         "built": False, "deployed": False,
     }
@@ -186,6 +191,8 @@ def main():
     for key in DEFAULTS:
         parser.add_argument("--" + key.lower().replace("_", "-"), help="Pinned reference for non-native targets")
     parser.add_argument("--verify-layers", action="store_true", help="Also hash the compressed OCI layers")
+    parser.add_argument("--verify-diff-ids", metavar="MAX_TAR_BYTES", type=int,
+                        help="Check compressed digests and ordered diff IDs, bounded per base, without extraction")
     parser.add_argument("--stage-directory", type=Path, help="New absolute scratch and receipt folder for serial staging")
     parser.add_argument("--min-free-bytes", type=int, help="Free-space reserve to check before staging each role")
     parser.add_argument("--check-docker", action="store_true", help="Probe current buildx driver and image store")
@@ -203,6 +210,7 @@ def main():
             {key: getattr(args, key.lower()) for key in DEFAULTS},
             verify_layers=args.verify_layers, check_docker=args.check_docker, base=args.base, state=state,
             stage_directory=args.stage_directory, min_free_bytes=args.min_free_bytes,
+            max_tar_bytes=args.verify_diff_ids,
         )
     except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))

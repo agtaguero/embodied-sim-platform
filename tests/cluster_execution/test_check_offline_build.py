@@ -1,6 +1,7 @@
 """The material store, its OCI layouts and the active Docker image store are separate checks."""
 
 from base64 import b64encode
+import gzip
 from hashlib import sha256, sha512
 import json
 from pathlib import Path
@@ -25,7 +26,7 @@ def save(path, data):
     return sha256(data).hexdigest()
 
 
-def layout(root, *, direct=False, architecture="amd64", duplicate=False):
+def layout(root, *, direct=False, architecture="amd64", duplicate=False, streams=None):
     base = root / "manifests/first/images/python"
     location = base / "blobs/sha256"
 
@@ -34,12 +35,13 @@ def layout(root, *, direct=False, architecture="amd64", duplicate=False):
         save(location / digest, content)
         return {"digest": "sha256:" + digest, "size": len(content), "mediaType": media}
 
-    layer = blob(b"compressed", "application/vnd.oci.image.layer.v1.tar+gzip")
+    streams = streams or [(b"compressed", "f" * 64)]
+    layers = [blob(content, "application/vnd.oci.image.layer.v1.tar+gzip") for content, _ in streams]
     config = blob(raw({
         "architecture": architecture, "os": "linux",
-        "rootfs": {"type": "layers", "diff_ids": ["sha256:" + "f" * 64]},
+        "rootfs": {"type": "layers", "diff_ids": ["sha256:" + diff for _, diff in streams]},
     }), "application/vnd.oci.image.config.v1+json")
-    contents = raw({"schemaVersion": 2, "mediaType": oci.MANIFEST[0], "layers": [layer], "config": config})
+    contents = raw({"schemaVersion": 2, "mediaType": oci.MANIFEST[0], "layers": layers, "config": config})
     manifest = blob(contents, oci.MANIFEST[0])
     manifest["platform"] = {"os": "linux", "architecture": "amd64"}
     index = {"schemaVersion": 2, "mediaType": oci.INDEX[0], "manifests": [manifest]}
@@ -51,7 +53,7 @@ def layout(root, *, direct=False, architecture="amd64", duplicate=False):
     upstream = root / "blobs/sha256" / digest[:2] / digest
     save(upstream, source)
     return SimpleNamespace(
-        ref="test.invalid/python@sha256:" + digest, layer=location / layer["digest"][7:],
+        ref="test.invalid/python@sha256:" + digest, layer=location / layers[0]["digest"][7:],
         config=config["digest"], upstream=upstream, manifest=location / manifest["digest"][7:],
         folder=base, record={"batch": "first", "location": "images/python", "manifest": manifest["digest"]},
     )
@@ -75,6 +77,43 @@ def test_metadata_layer_size_and_optional_content_checks(tmp_path, direct, monke
     image.layer.write_bytes(b"short")
     with pytest.raises(ValueError, match="size mismatch"):
         oci.inspect_base(tmp_path, image.ref, image.record)
+
+
+def test_diff_ids_bound_the_total_per_base_without_extracting_layers(tmp_path):
+    raw_layers = [b"\0" * 1024, b"\1" * (2**20 + 512)]
+    streams = [(gzip.compress(content, mtime=0), sha256(content).hexdigest()) for content in raw_layers]
+    image = layout(tmp_path, streams=streams)
+    total = sum(map(len, raw_layers))
+    old = sorted(tmp_path.rglob("*"))
+    args = tmp_path, image.ref, image.record
+    assert not oci.inspect_base(*args, verify_layers=True)["diff_ids_checked"]
+    summary = oci.inspect_base(*args, max_tar_bytes=total)
+    assert summary["diff_ids_checked"] and summary["layer_digests_checked"]
+    assert summary["uncompressed_layer_bytes"] == total
+    assert summary["layer_bytes"] == sum(len(data) for data, _ in streams)
+    with pytest.raises(ValueError, match="budget"):
+        oci.inspect_base(*args, max_tar_bytes=total - 1)
+    assert sorted(tmp_path.rglob("*")) == old
+
+
+@pytest.mark.parametrize("fault", ["wrong-diff", "truncated", "not-gzip", "crc", "changed-header"])
+def test_refuse_inconsistent_diff_ids_and_gzip_even_when_other_hash_matches(tmp_path, fault):
+    content = b"A" * 1024
+    stream, digest = gzip.compress(content, mtime=0), sha256(content).hexdigest()
+    if fault == "wrong-diff":
+        digest = "0" * 64
+    elif fault == "truncated":
+        stream = stream[:-2]
+    elif fault == "crc":
+        stream = stream[:-8] + bytes([stream[-8] ^ 1]) + stream[-7:]
+    elif fault == "not-gzip":
+        stream = b"not gzip"
+    image = layout(tmp_path, streams=[(stream, digest)])
+    assert oci.inspect_base(tmp_path, image.ref, image.record, verify_layers=True)["layer_digests_checked"]
+    if fault == "changed-header":
+        image.layer.write_bytes(gzip.compress(content, mtime=1))
+    with pytest.raises(ValueError, match="diff ID|gzip|layer digest"):
+        oci.inspect_base(tmp_path, image.ref, image.record, max_tar_bytes=1024)
 
 
 @pytest.mark.parametrize("target", ["upstream", "manifest", "symlink", "platform", "duplicate", "traversal", "substitute"])
@@ -139,6 +178,17 @@ def cli(batch, monkeypatch, capsys, *args, expected=0):
     monkeypatch.setattr(sys, "argv", ["check", "--inputs", str(batch.order), "--inputs-sha256", batch.pin, *args])
     assert check.main() == expected
     return json.loads(capsys.readouterr().out)
+
+
+def test_diff_id_cli_keeps_failures_local_to_the_base(batch, monkeypatch, capsys):
+    monkeypatch.setattr(check, "_docker", lambda *args: pytest.fail("unexpected Docker access"))
+    args = ("--role", "worker-data", "--python-image", batch.image.ref, "--verify-diff-ids")
+    report = cli(batch, monkeypatch, capsys, *args, "1024", expected=1)
+    assert report["roles"]["worker-data"]["blockers"] == ["archive-invalid:PYTHON_IMAGE"]
+    assert "gzip" in report["bases"][batch.image.ref]["error"]
+    assert report["verify_layers"] and report["max_tar_bytes"] == 1024
+    with pytest.raises(SystemExit, match="2"):
+        cli(batch, monkeypatch, capsys, *args, "0")
 
 
 def test_cli_separates_recipe_index_and_staging(batch, monkeypatch, capsys):
