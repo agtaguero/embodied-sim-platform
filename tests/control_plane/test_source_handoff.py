@@ -81,11 +81,11 @@ def pair(tmp_path, monkeypatch, offline_targets):
     a, b = Target(manifest), Target(manifest)
     monkeypatch.setattr(postgres, "credential_path", lambda: a)
     return SimpleNamespace(a=a, b=b, source=source, vault=vault, live=live, spare=spare,
-                           marker=source / freeze.MARKER, selection={"source": source, "source_id": a.source})
+                           marker=source / freeze.MARKER, selection={"source": source, "source_id": a.source, "vault": vault})
 
 
 @pytest.mark.parametrize("operation", [
-    "hydrate", "activate-origin", "activate-files", "abort-source", "abort-vault",
+    "hydrate", "activate-origin", "activate-files", "activate-vault", "abort-source", "abort-vault",
     "import", "freeze", "reverse-files", "reverse-vault",
 ])
 def test_offline_commands_never_resolve_away_a_selected_directory_link(pair, operation, tmp_path, monkeypatch):
@@ -107,6 +107,7 @@ def test_offline_commands_never_resolve_away_a_selected_directory_link(pair, ope
             reverse.freeze_target(None, files)
         elif operation.startswith("activate-"):
             importer.activate(pair.a, source_id=pair.a.source,
+                              vault=vault if operation == "activate-vault" else pair.vault,
                               source=origin if operation == "activate-origin" else pair.source,
                               current_files=files if operation == "activate-files" else pair.live)
         elif operation.startswith("abort-"):
@@ -526,6 +527,84 @@ def test_abort_rechecks_only_frozen_records_and_keeps_preexisting_gaps(sealed_re
     assert not (site.source / "generation/native-validation-records/originally-absent.json").exists()
 
 
+def assert_stale_source_rejected(site, files):
+    initial = site.marker.read_bytes()
+    with pytest.raises(ValueError, match="Frozen|frozen"):
+        capture(site.source, site.vault)
+    with pytest.raises(ValueError, match="Frozen|frozen"):
+        importer.activate(site.target, source_id=site.target.source, source=site.source, vault=site.vault,
+                          current_files=files)
+    assert site.target.state == "VERIFIED" and site.marker.read_bytes() == initial
+    assert not (files / "migration-handoff.json").exists() and not (files / "database-authority.json").exists()
+
+
+def test_reuse_and_activation_read_frozen_wal_before_selecting_target(sealed_databases, tmp_path):
+    site = sealed_databases
+    files = tmp_path / "active"
+    materialize(site.vault, files)
+    path = site.paths["cluster"]
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+        with db:
+            db.execute("UPDATE attempts SET value='new', pid=42")
+        assert path.with_name(path.name + "-wal").stat().st_size > 0
+        assert_stale_source_rejected(site, files)
+        with db:
+            db.execute("UPDATE attempts SET value='old'")
+        assert capture(site.source, site.vault)["sha256"] == site.target.digest
+        importer.activate(site.target, source_id=site.target.source, source=site.source, vault=site.vault,
+                          current_files=files)
+    assert site.target.state == "ACTIVE"
+
+
+def test_reuse_and_activation_check_generation_state_without_rereading_large_files(sealed_records, tmp_path, monkeypatch):
+    from local_platform.migration import snapshot
+
+    site = sealed_records
+    files = tmp_path / "active"
+    materialize(site.vault, files)
+    job = site.source / "generation/native-validation-records/j.json"
+    before = job.read_bytes()
+    job.write_bytes(before.replace(b'"j"', b'"k"'))
+    assert job.read_bytes() != before
+    assert_stale_source_rejected(site, files)
+    job.write_bytes(before)
+    monkeypatch.setattr(snapshot, "stream_digest", Mock(side_effect=AssertionError("unexpected vault byte scan")))
+    importer.activate(site.target, source_id=site.target.source, source=site.source, vault=site.vault,
+                      current_files=files)
+    assert site.target.state == "ACTIVE"
+
+
+@pytest.mark.parametrize("fault", ["missing", "wrong", "corrupt", "incomplete", "swapped", "changed-root"])
+def test_activation_needs_matching_vault_catalogue_and_unchanged_roots(pair, fault, monkeypatch):
+    initial = pair.marker.read_bytes()
+    if fault == "missing":
+        pair.selection.pop("vault")
+    elif fault == "wrong":
+        pair.a.digest = "0" * 64
+    elif fault == "corrupt":
+        (pair.vault / "snapshot.json").write_text("{}")
+    elif fault == "incomplete":
+        key, _, _ = pair.a.artifacts.pop()
+        (pair.live / key).unlink()
+    else:
+        original = handoff.verify_frozen_state
+
+        def swap(*args):
+            original(*args)
+            if fault == "swapped":
+                (pair.live / "runs/a").write_bytes(b"edited")
+            else:
+                (pair.source / freeze.OWNER).rename(pair.source / "prior")
+                (pair.source / freeze.OWNER).touch()
+
+        monkeypatch.setattr(handoff, "verify_frozen_state", swap)
+    with pytest.raises(ValueError, match="vault|manifest|changed"):
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.marker.read_bytes() == initial and pair.a.state == "VERIFIED"
+    assert not (pair.live / "migration-handoff.json").exists() and not (pair.live / "database-authority.json").exists()
+
+
 def test_abort_reads_wal_history_without_rechecking_artifacts_or_process_ids(sealed_databases, monkeypatch):
     from local_platform.migration import snapshot
 
@@ -727,14 +806,15 @@ def test_cli_distinguishes_unimported_snapshot_from_an_import(monkeypatch, extra
 def test_cli_requires_explicit_cutover_paths_and_empty_has_no_source(monkeypatch):
     monkeypatch.setattr(importer, "activate", activate := Mock())
     base = ["activate", "--credential-file", "credential"]
-    for args in (["--empty", "--source", "old"], ["--source-id", "abc"],
+    for args in (["--empty", "--source", "old"], ["--empty", "--vault", "v"], ["--source-id", "abc"],
+                 ["--source-id", "abc", "--source", "old", "--current-files", "live"],
                  ["--source-id", "abc", "--current-files", "live"]):
         with pytest.raises(SystemExit):
             cli.main([*base, *args])
     activate.assert_not_called()
-    cli.main([*base, "--source-id", "abc", "--source", "old", "--current-files", "live"])
+    cli.main([*base, "--source-id", "abc", "--source", "old", "--current-files", "live", "--vault", "v"])
     activate.assert_called_once_with(Path("credential"), source_id="abc", empty=False, scope="business",
-                                     source=Path("old"), current_files=Path("live"))
+                                     source=Path("old"), current_files=Path("live"), vault=Path("v"))
     cli.main([*base, "--empty"])
     activate.assert_called_with(Path("credential"), source_id=None, empty=True, scope="business",
-                                source=None, current_files=None)
+                                source=None, current_files=None, vault=None)

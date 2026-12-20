@@ -139,10 +139,16 @@ py=.venv/bin/python
 "$py" -m local_platform.migration import --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT"
 "$py" -m local_platform.migration hydrate --vault "$PRIVATE_VAULT" --destination "$NEW_TEST_ROOT"
 "$py" -m local_platform.migration activate --credential-file "$TEST_DB_CREDENTIAL" --source-id "$VERIFIED_SOURCE_ID" \
-  --source "$OLD_TEST_ROOT" --current-files "$NEW_TEST_ROOT"
+  --source "$OLD_TEST_ROOT" --vault "$PRIVATE_VAULT" --current-files "$NEW_TEST_ROOT"
 ```
 
 `VERIFIED_SOURCE_ID` 取自快照与导入的相同输出。已知旧版提交时可在 `snapshot` 传入 `--source-commit` 和完整 SHA。导入逐表提交，重试会重新核对已经提交的行数与摘要。文件按相对路径、字节数与 SHA-256 建立映射，数据集实际读取 manifest、episode 元数据与数组。可用 `activate --empty` 初始化明确为空的新测试库。
+
+迁入库的 `activate` 须用原始 `--vault`，空库的 `--empty` 不接受它。最终交接只读快照清单，
+同时核对已验证库的源标识、快照摘要、工件清单和已展开文件。在持有源和目标文件锁的情况下，
+交接前重读源端 SQLite 业务表、已提交的 WAL 内容、历史行和小型生成及采集记录。
+此步骤不遍历源端模型、录像或轨迹。清单不符、换卷或发现冻结后仍有写入时保持停写，
+核对写入来源及目标库状态。不得用另一份快照替换已选目标。重用快照时仍须验证归档内容。
 
 离线迁移命令使用真实目录，可传普通相对路径。源根、备份、工件卷、目标根和中间目录不得经符号链接
 或 `..` 跳转。备份目标须在当前卷目录外，恢复目标须在原备份目录外。遇到登记库或文档的断链，
@@ -226,6 +232,11 @@ py=.venv/bin/python
 ```
 
 恢复到独立空库后保持 `FROZEN`。文件根保留 `database-authority.json`，从 SQLite 迁入的实例还要保留 `migration-file-source.json`。恢复时检查实例、来源及快照摘要，拒绝仍有旧冻结标记的文件根。开放接单前，CLI 再次逐项读回，并使用已认证的 Kubernetes 客户端全量列举 Job、Pod。对每个受影响的 namespace 重复提供 `--cluster-config`。开放接单的事务在文件独占锁和数据库行锁下复核身份。绑定不符、缺少指定对象版本或发现遗留执行时保持冻结。核对原恢复点并从中恢复正确文件，勿手改标记。完成独立权限授予后切换 API 和编排器的数据库及对象端点，使用原任务 ID 复核下载，并通过新任务核对接单。原写端保持冻结。仅有旧文件和数据库的恢复点可省略对象服务参数。
+
+`resume-postgres` 首次按联合恢复点重算目标工件摘要。完成对象和集群查询后，在文件锁和数据库锁内
+再次核对文件集合、文件系统、inode、大小、修改及状态变更时间和锁归属，第二遍不重读工件内容。
+此优化依赖恢复卷排他使用和可靠的文件元数据。发现恢复时仍有外部写入或挂载变动，先隔离写端，
+再用同一恢复点完整重试。禁止把元数据复用到下一次恢复。
 
 ### PostgreSQL 业务队列
 

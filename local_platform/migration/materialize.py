@@ -95,6 +95,11 @@ def check_hydrated_files(root, manifest, artifacts):
         if key in expected:
             raise ValueError("Duplicate hydrated artifact: " + key)
         expected[key] = (digest, size)
+    # The database and PVC could both be missing the same entry.
+    if manifest is not None and expected != {
+        item["path"]: (item["sha256"], item["bytes"]) for item in manifest["files"] if item["kind"] == "artifact"
+    }:
+        raise ValueError("Target artifact catalogue differs from the activation vault")
     receipt = _copy_stamps(root, manifest, expected) if manifest is not None else {}
     for path, kind in walk_sources(root):
         key = path.relative_to(root).as_posix()

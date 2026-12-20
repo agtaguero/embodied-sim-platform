@@ -624,7 +624,7 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
     from local_platform.migration.materialize import materialize as hydrate
     files = tmp_path / "bound-controller"
     hydrate(vault, files)
-    importer.activate(postgres_credentials[0], source_id=snapshot["source_id"], source=root, current_files=files)
+    importer.activate(postgres_credentials[0], source_id=snapshot["source_id"], source=root, vault=vault, current_files=files)
     with pytest.raises(ValueError, match="mapping"):
         verify_snapshot(store, vault)
     upload = migration._import_object
@@ -704,7 +704,7 @@ def test_cold_replica_reads_exact_model_proof_and_requires_live_qualification(
     from local_platform.migration.materialize import materialize as hydrate
     files = tmp_path / "bound-controller"
     hydrate(snapshot, files)
-    importer.activate(postgres_credentials[0], source_id=saved["source_id"], source=root, current_files=files)
+    importer.activate(postgres_credentials[0], source_id=saved["source_id"], source=root, vault=snapshot, current_files=files)
     artifacts.import_snapshot(ArtifactStore(controllers[0].store, objects[1]), snapshot)
     store = controllers[1].store
     facade = ClusterModelQualifications(SimpleNamespace(executor=SimpleNamespace(store=store,
@@ -813,7 +813,7 @@ def test_new_user_upload_prevents_lossy_sqlite_reverse(
     record = capture(root, vault)
     importer.import_snapshot(postgres_credentials[0], vault)
     hydrate(vault, files)
-    importer.activate(postgres_credentials[0], source_id=record["source_id"], source=root, current_files=files)
+    importer.activate(postgres_credentials[0], source_id=record["source_id"], source=root, vault=vault, current_files=files)
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
     with claim_application_root(files):
         store = ArtifactStore(controllers[0].store, objects[1])

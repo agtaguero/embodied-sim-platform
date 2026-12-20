@@ -27,6 +27,7 @@ def main(argv=None):
     active = commands.add_parser("activate", help="Allow writes to a verified PostgreSQL authority")
     active.add_argument("--credential-file", type=Path, required=True)
     active.add_argument("--source", type=Path, help="Original frozen SQLite root for --source-id")
+    active.add_argument("--vault", type=Path, help="Original migration vault for --source-id")
     active.add_argument("--current-files", type=Path, help="Selected hydrated root for --source-id")
     active.add_argument("--scope", choices=SCHEMA_SCOPES, default="business")
     choice = active.add_mutually_exclusive_group(required=True)
@@ -91,12 +92,12 @@ def main(argv=None):
     elif args.operation == "activate":
         from .importer import activate
 
-        if args.empty and (args.source or args.current_files):
-            parser.error("--empty cannot bind a migrated source or file root")
-        if not args.empty and not (args.source and args.current_files):
-            parser.error("--source-id requires --source and --current-files")
+        if args.empty and (args.source or args.current_files or args.vault):
+            parser.error("--empty cannot bind a migrated source, vault or file root")
+        if not args.empty and not (args.source and args.current_files and args.vault):
+            parser.error("--source-id requires --source, --vault and --current-files")
         activate(args.credential_file, source_id=args.source_id, empty=args.empty, scope=args.scope,
-                 source=args.source, current_files=args.current_files)
+                 source=args.source, current_files=args.current_files, vault=args.vault)
         report = {"state": "ACTIVE", "source_id": args.source_id}
     elif args.operation == "freeze":
         from .reverse import freeze_target

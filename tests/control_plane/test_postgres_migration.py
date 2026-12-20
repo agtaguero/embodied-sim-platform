@@ -82,7 +82,7 @@ def test_reverse_requires_a_template_for_populated_qualification_receipts(
     snapshot = capture(source, vault)
     import_snapshot(credential, vault)
     materialize(vault, files)
-    activate(credential, source_id=snapshot["source_id"], source=source, current_files=files)
+    activate(credential, source_id=snapshot["source_id"], source=source, vault=vault, current_files=files)
     receipt = ("a" * 64, "b" * 64, identifier, 1)
     if new_receipt:
         with connect(credential) as pg:
@@ -161,7 +161,7 @@ def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres
     assert result["readback"]["resource_versions"] >= 2
     assert result["readback"]["data_asset_versions"] >= 1
     materialize(vault, files)
-    activate(credential, source_id=manifest["source_id"], source=source, current_files=files)
+    activate(credential, source_id=manifest["source_id"], source=source, vault=vault, current_files=files)
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
     with pytest.raises(RuntimeError, match="Hydrate"):
         create_app(tmp_path / "unbound")
@@ -239,7 +239,7 @@ def test_native_execution_stream_attempt_and_metrics_survive_cutover(
     report = import_snapshot(credential, vault)
     assert report["readback"]["native_result_records"] == report["readback"]["native_executions"] == 1
     materialize(vault, files)
-    activate(credential, source_id=source["source_id"], source=manager.directory, current_files=files)
+    activate(credential, source_id=source["source_id"], source=manager.directory, vault=vault, current_files=files)
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
     token = secrets.token_hex(32)
     monkeypatch.setenv("SIM_PLATFORM_AUTH_TOKEN", token)
@@ -314,7 +314,7 @@ def test_expired_plan_without_worker_tasks_requires_joint_restore(postgres_crede
     snapshot = capture(source, vault)
     import_snapshot(credential, vault)
     materialize(vault, files)
-    activate(credential, source_id=snapshot["source_id"], source=source, current_files=files)
+    activate(credential, source_id=snapshot["source_id"], source=source, vault=vault, current_files=files)
     with connect(credential) as db:
         db.execute("""INSERT INTO resource_plan_checks(id,request_key,request_sha,request,target_sha)
                       VALUES('check','before-dispatch',%s,'{}',%s)""", ("a" * 64, "b" * 64))
@@ -371,7 +371,7 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     manifest = capture(source, vault)
     import_snapshot(credential, vault)
     materialize(vault, files)
-    activate(credential, source_id=manifest["source_id"], source=source, current_files=files)
+    activate(credential, source_id=manifest["source_id"], source=source, vault=vault, current_files=files)
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
     token = secrets.token_hex(24)
     headers = {"Authorization": "Bearer " + token}
@@ -524,7 +524,7 @@ def test_activation_rechecks_hydrated_bytes_under_the_verified_authority(tmp_pat
     manifest = capture(root, vault)
     importer.import_snapshot(credential, vault)
     materialize.materialize(vault, current)
-    request = dict(source=root, current_files=current, source_id=manifest["source_id"])
+    request = dict(source=root, vault=vault, current_files=current, source_id=manifest["source_id"])
     member = current / artifact.relative_to(root)
     member.write_bytes(b'{"run":2}')
     with pytest.raises(ValueError, match="hydrated artifact"):
@@ -576,7 +576,7 @@ def test_retired_attempt_is_readable_but_cannot_issue_a_new_worker_token(
         vault = next_vault
     assert import_snapshot(credential, vault)["historical_rows"] >= 1
     materialize(vault, files)
-    activate(credential, source_id=current["source_id"], source=root, current_files=files)
+    activate(credential, source_id=current["source_id"], source=root, vault=vault, current_files=files)
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
     token = secrets.token_hex(24)
     monkeypatch.setenv("SIM_PLATFORM_AUTH_TOKEN", token)

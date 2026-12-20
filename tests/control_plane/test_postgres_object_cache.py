@@ -186,7 +186,7 @@ def test_imported_export_download_uses_the_retained_version(
     from local_platform.migration.materialize import materialize as hydrate
     files = tmp_path / "bound-controller"
     hydrate(vault, files)
-    importer.activate(postgres_credentials[0], source_id=snapshot["source_id"], source=source, current_files=files)
+    importer.activate(postgres_credentials[0], source_id=snapshot["source_id"], source=source, vault=vault, current_files=files)
     migration.import_snapshot(store, vault)
 
     monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(cache))

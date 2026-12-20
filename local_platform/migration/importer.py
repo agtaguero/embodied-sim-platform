@@ -201,7 +201,7 @@ def verify_relations(db):
         raise ValueError("Historical generation job refers to a missing plan")
 
 
-def activate(credential, *, source_id=None, empty=False, scope="business", source=None, current_files=None):
+def activate(credential, *, source_id=None, empty=False, scope="business", source=None, current_files=None, vault=None):
     # Hold both roots until transaction exit. A disconnect leaves durable selection markers.
     with ExitStack() as roots, connect(credential) as db, db.transaction():
         require_schema(db, scope=scope)
@@ -210,7 +210,7 @@ def activate(credential, *, source_id=None, empty=False, scope="business", sourc
             "SELECT state,source_id::text,snapshot_sha256,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE"
         ).fetchone()
         if empty:
-            if any(v is not None for v in (source_id, source, current_files)) or state != "EMPTY":
+            if any(v is not None for v in (source_id, source, current_files, vault)) or state != "EMPTY":
                 raise RuntimeError("Only a new PostgreSQL domain database can be initialized empty")
             if scope == "business":
                 _require_unused_business_target(db, current, digest)
@@ -220,7 +220,7 @@ def activate(credential, *, source_id=None, empty=False, scope="business", sourc
             artifacts = db.execute(
                 "SELECT path,digest,bytes FROM historical_files WHERE source_id=%s AND kind='artifact'", (source_id,)
             )
-            prepare_activation(roots, source, current_files, source_id, digest, instance, artifacts)
+            prepare_activation(roots, source, current_files, source_id, digest, instance, artifacts, vault=vault)
         db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
 
 

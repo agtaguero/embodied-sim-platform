@@ -195,6 +195,12 @@ def verify_frozen_databases(root, manifest):
     return identities
 
 
+def verify_frozen_state(root, manifest):
+    """Check mutable source state after the slow transfer, including committed WAL entries."""
+    verify_frozen_records(root, manifest["files"])
+    return verify_frozen_databases(root, manifest)
+
+
 @contextmanager
 def private_vault(root, path):
     vault = ordinary_path(path)
@@ -239,6 +245,7 @@ def capture(root, vault, *, source_commit=None, history_from=None):
             ):
                 raise ValueError("The selected target was bound to a different snapshot")
             verify_snapshot(destination, manifest)
+            verify_frozen_state(root, manifest)
             sync_directory(root)
             return manifest
         if "target" in frozen:
@@ -274,8 +281,7 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
             value.update(schema=archive.RETAINED, history_parent=archive.parent(prior),
                          retained_history=archive.carry(root, vault, prior))
             list(archive.entries(value))
-        verify_frozen_records(root, value["files"])
-        if databases != _database_inventory(root):
+        if databases != verify_frozen_state(root, value):
             raise ValueError("Registered SQLite databases changed during snapshot")
         value["sha256"] = sha256(encoded(value)).hexdigest()
         write_document(vault / "snapshot.json", value)
