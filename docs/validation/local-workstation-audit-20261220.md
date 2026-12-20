@@ -119,6 +119,48 @@ RoboCasa 合成镜像的 4 项 robomimic 诊断与登记清单相符。官方接
   RoboDojo 的 Isaac Sim 对 FastAPI 和其策略环境中的 LeRobot 对 rerun-sdk 另有版本冲突。
   这些是静态元数据差异，须以固定源码、实际导入路径和任务复验区分可选路径与必需依赖。
 
+## 六组候选依赖的离线核验
+
+在 `80550816` 复查上表的历史候选。以已提交的锁和早期目录的独立摘要比对，继 cffi 后又取回
+threadpoolctl、Pillow、colorlog、Gymnasium、cuda-pathfinder 的索引引用。新增 5 个引用指向
+7,690,178 字节旧原件，构件文件新增 0 字节。逐项核对各批父摘要，早期目录和现用配置未变。
+末批候选目录的 706 个对象路径和大小均相符。下表只计发行文件，不含可编辑源码或系统工具。
+
+| 角色 | 发行文件位置数 | 已读回 | 缺原件 | 待判定 | 其中需要构建的源码包 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `bench-robocasa` | 68 | 53 | 15 | 0 | 0 |
+| `bench-robotwin` | 154 | 108 | 46 | 0 | 1 |
+| `bench-robodojo` | 295 | 88 | 206 | 1 | 6 |
+| `policy-octo` | 100 | 50 | 49 | 1 | 1 |
+| `policy-openvla-oft` | 103 | 48 | 55 | 0 | 0 |
+| `policy-pi05-robodojo` | 184 | 86 | 98 | 0 | 2 |
+
+用带有 packaging 的开发解释器执行[核验工具](../../scripts/dev/check_candidate_wheels.py)。
+省略 `--verify-payloads` 只比对目录。加此选项后按摘要复用本次读回结果，校验 wheel 的标签、
+名称、版本及目标环境的基本依赖。可选依赖、可编辑源码、编译产物和执行资格另验。
+
+```bash
+python -B scripts/dev/check_candidate_wheels.py --commit HEAD \
+  --material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256" \
+  --verify-payloads
+```
+
+- 已核对 892 条 wheel 锁和 10 个源码包锁，读回 245 个不同原件。缺件、成品未锁或基础依赖不满足时
+  命令返回 1，非法输入返回 2。实际返回 1。RoboDojo 的 LeRobot 要求 rerun-sdk 在 0.24 至 0.27
+  之间且不含上限，候选环境固定 0.22.1。Octo 的 jaxlib 缺摘要。RoboDojo 的 Triton 3.3.0 在
+  PyTorch 和 PyPI 有同名不同摘要的文件，保留来源待匹配，不按文件名替换。
+- 六组缺 420 份共 15,835,365,599 字节。与两套 OpenPI 的参考方案重叠 88 份。合并后 443 个 wheel
+  和 9 个源码包共 16,085,497,847 字节。再计 2 个待判定包、1 个 Git 源码估算、10 个条件性 Debian 包和
+  3 个 CUDA 工具归档，仍为 468 项约 16.47 GB。未向外请求这些文件。
+- 在现存隔离解释器关闭渲染、禁止连接的条件下导入 RoboCasa 官方评测入口，核对实际加载的
+  438 个 RoboCasa、153 个 robosuite 和 5 个分支客户端及评测文件。不曾加载 evdev、pynput、
+  tianshou、lerobot 或 quadprog。候选 evdev 与已安装版的 814 个共同常量同值，少 22 个常量，
+  三个编译模块的代码段均不同。RoboDojo 的 tomli 候选是纯 Python 包，旧环境含四个编译模块。
+  这些结果不能证明干净镜像可运行，更不能代替 GPU 和整回合验证。
+- RoboTwin 把运行规格目录顶层的 JSON 文件计入执行身份。所有新增材料锁都放在各环境的
+  `image-inputs/` 子目录。复查 130 组执行清单涉及的 856 个文件与原始基线均一致。
+  镜像相关软件测试 494 项通过，4 项 Distribution 集成测试因缺少可执行程序跳过。
+
 ## 两套 OpenPI 的原件与分支差异
 
 [输入锁](../../config/runtime-specs/policy-pi05/image-inputs.lock.json)固定 Linux amd64、CPython 3.11.16、
