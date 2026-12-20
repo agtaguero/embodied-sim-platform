@@ -62,6 +62,8 @@ class Trial:
         self.plan = setup.assemble(station)
         self.file = self.base / "site-plan.json"
         _, self.token = write(self.file, self.plan)
+        # A completed Job remains tied to its original template across a new plan for the same image.
+        self.job_plan = self.token
         self.pending = self.base / "pending.json"
         self.revision = 2
         self.values = ledger.read(station.values)
@@ -104,13 +106,14 @@ class Trial:
         digest = self.plan["images"][role]
         spec = {"containers": [{"name": "test", "image": "stage.invalid/sim-platform-build/" + role + "@" + digest}]}
         owner = dict(name=role, uid="job-" + role)
+        annotations = {"sim-platform.io/qualification-plan-sha256": self.job_plan}
         if cmd[4] == "job":
             return dict(kind="Job", metadata=dict(**owner, namespace="test-jobs", labels={
                 "sim-platform.io/qualification-role": role}),
                 status=dict(succeeded=1, conditions=[dict(type="Complete", status="True")]),
-                spec={"template": {"spec": spec}})
+                spec={"template": {"spec": spec, "metadata": {"annotations": annotations}}})
         status = dict(name="test", state={"terminated": {"exitCode": self.exit}}, imageID=digest)
-        return {"items": [dict(metadata=dict(namespace="test-jobs", uid="pod-" + role,
+        return {"items": [dict(metadata=dict(namespace="test-jobs", uid="pod-" + role, annotations=annotations,
                                             ownerReferences=[dict(**owner, controller=True, kind="Job")]),
                                status=dict(phase="Succeeded", containerStatuses=[status]), spec=spec)]}
 
@@ -244,6 +247,55 @@ def test_no_candidate_on_mismatched_build_or_site(trial, target):
     with pytest.raises(ValueError):
         trial.call("stage", DATA)
     assert not trial.candidate.copies and not trial.pending.exists()
+
+
+def test_reissued_plan_cannot_relabel_an_old_job_or_overwrite_its_proof(trial):
+    trial.call("stage", DATA)
+    trial.call("qualify", DATA)
+    key = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
+    previous = key.read_bytes()
+    trial.file.write_bytes(trial.file.read_bytes() + b"\n")
+    trial.token = pin(trial.file)[1]
+    assert trial.token != trial.job_plan
+    trial.call("stage", DATA)
+    with pytest.raises(ValueError, match="qualification plan"):
+        trial.call("qualify", DATA)
+    assert key.read_bytes() == previous and not trial.formal.copies
+
+
+@pytest.mark.parametrize("fault", ["proof", "retired", "replaced", "during-job"])
+def test_qualification_requires_the_same_staging_record_and_plan(trial, monkeypatch, fault):
+    trial.call("stage", DATA)
+    key = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
+    candidate = promotion._candidate_path(trial.site, ledger.read(trial.receipts[DATA]))
+    stage = ledger.read(candidate)
+    if fault == "during-job":
+        def changed(command):
+            result = trial.status(command)
+            if "pods" in command:
+                write(candidate, dict(stage, retireLocal=True))
+            return result
+
+        monkeypatch.setattr(promotion, "command_json", changed)
+        with pytest.raises(ValueError, match="Stage|staging"):
+            trial.call("qualify", DATA)
+        assert not key.exists()
+        return
+    trial.call("qualify", DATA)
+    trial.call("stage", EXPORT)
+    trial.call("qualify", EXPORT)
+    if fault == "proof":
+        # A legacy proof carried only a publisher-supplied plan value.
+        record = ledger.read(key)
+        record.pop("qualificationPlanSha256", None)
+        write(key, record)
+    elif fault == "retired":
+        write(candidate, dict(stage, retireLocal=True))
+    else:
+        write(candidate, dict(stage, staged=stage["staged"] + 1))
+    with pytest.raises(ValueError, match="qualification|staging|Stage"):
+        trial.call("reserve")
+    assert not trial.formal.copies and not trial.pending.exists()
 
 
 def test_no_proof_for_an_unstaged_build_or_unsuccessful_qualification(trial):

@@ -82,6 +82,37 @@ def test_bind_pending_job_to_every_completed_pod_and_preserve_runtime_ids(resour
         qualify()
 
 
+@pytest.mark.parametrize("fault", [None, "job-only", "template", "first", "second", "missing", "invalid-token"])
+def test_plan_binding_comes_from_the_template_and_every_successful_pod(resources, fault):
+    job, pods = resources
+    key = "sim-platform.io/qualification-plan-sha256"
+    token, prior = "d" * 64, "e" * 64
+    job["metadata"]["annotations"] = {key: token}
+    job["spec"]["template"]["metadata"] = {"annotations": {key: token}}
+    pods[0]["metadata"]["annotations"] = {key: token}
+    pods.append(deepcopy(pods[0]))
+    pods[1]["metadata"]["uid"] = "pod-b"
+    job["status"]["succeeded"] = 2
+    if fault == "job-only":
+        del job["spec"]["template"]["metadata"]
+    elif fault == "template":
+        job["spec"]["template"]["metadata"]["annotations"][key] = prior
+    elif fault in {"first", "second"}:
+        pods[int(fault == "second")]["metadata"]["annotations"][key] = prior
+    elif fault == "missing":
+        del pods[1]["metadata"]["annotations"]
+    elif fault == "invalid-token":
+        token = token[:12]
+        for item in (job["spec"]["template"], *pods):
+            item["metadata"]["annotations"][key] = token
+    if fault:
+        with pytest.raises(ValueError, match="qualification plan"):
+            promotion.qualify(SITE, RECEIPT, CATALOG, JOB, plan_sha256=token)
+    else:
+        report = promotion.qualify(SITE, RECEIPT, CATALOG, JOB, plan_sha256=token)
+        assert report["qualificationPlanSha256"] == token and len(report["podImages"]) == 2
+
+
 def test_only_the_selected_container_can_qualify_the_digest(resources):
     job, pods = resources
     template = job["spec"]["template"]["spec"]["containers"]

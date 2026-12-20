@@ -345,8 +345,13 @@ python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
 | 步骤 | 固定参数和验收条件 |
 | --- | --- |
 | `stage` | `--site "$SITE_CONFIG" --for-plan "$PLAN" --plan-sha256 "$PLAN_SHA256" --oci-store "$CANDIDATES" "$SEALED"`。候选库读回一致 |
-| `qualify` | `--site "$SITE_CONFIG" --for-plan "$PLAN" --plan-sha256 "$PLAN_SHA256" --job "$JOB" "$SEALED"`。须先单独完成该摘要对应的真实资格 Job。逐角色检查容器、Pod UID、运行时镜像和退出码 |
+| `qualify` | `--site "$SITE_CONFIG" --for-plan "$PLAN" --plan-sha256 "$PLAN_SHA256" --job "$JOB" "$SEALED"`。须先单独完成绑定本计划的真实资格 Job。逐角色检查容器、Pod UID、运行时镜像和退出码 |
 | `reserve`、`prepare`、`promote` | `--site "$SITE_CONFIG" --plan-sha256 "$PLAN_SHA256" --accepted-values "$ACCEPTED" --from "$ACCEPTED_REVISION" "$PLAN"`。可直接 `promote`。需要预留正式镜像或分步发布时再用前两项。发布前另核对消费者、恢复点及 `--in-use`，成功确认后会进入清理流程 |
+
+创建本站资格 Job 时，除[常规角色与容器标识](#发布一个新构建)外，在 `spec.template.metadata.annotations` 里设置
+`sim-platform.io/qualification-plan-sha256`，值是相同计划文件的 64 位小写十六进制 `PLAN_SHA256`。
+核对 Job 模板与每个成功 Pod 的实际注解，单独修改 Job 顶层注解无效。验收前后及使用证明时核对同一份暂存记录。
+缺计划注解的旧 Job、新计划或已退役后重新暂存的候选需要重新验收。不得在旧证明上补写新摘要。
 
 发布器核对现场 Helm 版本、完整设置、集群配置和 ConfigMap UID。配置有变化、主线前移或已暂停时停止新增操作。
 已经复制的镜像、已准备的日志和原版本继续保留。主发布成功但确认中断时，先按目标修订执行 `confirm` 读回。
