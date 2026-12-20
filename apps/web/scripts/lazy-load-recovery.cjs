@@ -26,7 +26,8 @@ async function main() {
     if (pathname === '/api/auth/session') {
       scenario.sessionChecks++
       if (scenario.failedAssets && !scenario.restored) {
-        if (scenario.mode === 'expired' || scenario.mode === 'token') {
+        scenario.failuresAtRecovery ??= scenario.failedAssets
+        if (scenario.mode === 'expired' || (scenario.mode === 'token' && !scenario.loggedIn)) {
           return send(401, 'application/json', '{"detail":"登录已失效"}')
         }
         if (scenario.mode === 'unreachable') return send(503, 'application/json', '{"detail":"fixture unavailable"}')
@@ -39,7 +40,7 @@ async function main() {
     }
     if (pathname === '/api/auth/login' && scenario.mode === 'token') {
       req.resume()
-      scenario.restored = true
+      scenario.loggedIn = true
       return send(200, 'application/json', '{"authenticated":true}')
     }
     if (pathname.startsWith('/api/')) {
@@ -114,6 +115,7 @@ async function main() {
         assert.equal(await page.getByLabel('访问令牌', { exact: true }).count(), 0)
         assert.equal(scenario.failedAssets, 1, 'token login must not silently retry the lazy import')
         assert.equal(new URL(page.url()).hash, routeHash)
+        scenario.restored = true
         await page.getByRole('button', { name: '重新加载当前页面', exact: true }).click()
       } else {
         await page.getByRole('heading', { name: '当前页面未能加载', exact: true }).waitFor()
@@ -123,13 +125,22 @@ async function main() {
         assert.equal(new URL(page.url()).hash, routeHash)
         assert.equal(await page.getByRole('button', { name: '使用本人账号登录' }).count(), 0)
         assert.equal(scenario.sessionChecks, 2, 'one initial check and one recovery check, with no retries')
+        // A failed modulepreload can be followed by the actual dynamic import
+        // before React observes the rejection. Verify that preload on this page.
+        if (mode === 'module' && scenario.failuresAtRecovery === 2) {
+          const preload = page.locator(`link[rel="modulepreload"][href$="${scenario.failedPath}"]`)
+          assert.equal(await preload.count(), 1, 'the same module must have been preloaded')
+        } else if (mode === 'module') {
+          assert.equal(scenario.failuresAtRecovery, 1, 'one initial load failed')
+        }
         scenario.restored = true
         await page.getByRole('button', { name: '重新加载当前页面', exact: true }).click()
       }
       await page.getByRole('heading', { name: '数据集', exact: true }).waitFor()
       assert.equal(new URL(page.url()).hash, routeHash, 'the full query/hash survives recovery')
       assert.equal(await page.getByRole('heading', { name: '当前页面未能加载' }).count(), 0)
-      assert.equal(scenario.failedAssets, 1, 'failed assets are never silently retried')
+      if (mode !== 'module') assert.equal(scenario.failuresAtRecovery, 1, 'one stylesheet load failed')
+      assert.equal(scenario.failedAssets, scenario.failuresAtRecovery, 'no retries during recovery')
       assert.ok(
         errors.some((error) =>
           mode === 'module' ? /dynamically imported module/.test(error) : /Unable to preload CSS/.test(error),

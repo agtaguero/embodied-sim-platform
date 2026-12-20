@@ -32,6 +32,7 @@ jobs:
         run: bash scripts/dev/test_postgres.sh
       - run: npm --prefix apps/web test
       - run: npm --prefix apps/web run smoke
+      - run: node apps/web/scripts/lazy-load-recovery.cjs
       - run: npm --prefix apps/web run lint && npm --prefix apps/web run format:check
       - name: Run software regression with the pinned Panda model
         run: |
