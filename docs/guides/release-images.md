@@ -242,7 +242,10 @@ python3 -B -m scripts.dev.check_libero_products --commit "$COMMIT" \
   --scratch-root "$SCRATCH" --min-free-bytes "$RESERVE" --verify-diff-ids "$MAX_TAR_BYTES"
 ```
 
-该模式逐件核对 Python 输入、Debian 包、协议源码以及两份基础镜像的配置、压缩层和解压摘要。
+该模式逐件核对评测环境、平台 Python 的 runtime 与 resource 两组依赖、Debian 包、协议源码
+以及两份基础镜像的配置、压缩层和解压摘要。平台层按原生 Dockerfile 的规则独立选取 wheel，
+通过 `image_inputs.platform_groups` 查看各组锁和匹配文件，通过 `platform_payloads_checked` 确认
+内容复核。只有在同一次核验中已读过且文件名与摘要均一致的文件才复用其核验结果。
 结果分开标记 `payloads_checked` 和 `image_inputs` 下的各项核验，保留材料批次链。
 它不会执行第三方安装脚本、接触 Docker、生成成品锁或授予验收资格。
 

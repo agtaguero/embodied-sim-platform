@@ -7,10 +7,12 @@ from zipfile import ZipFile
 
 if __package__:
     from . import check_libero_materials as materials, evaluation_sources, libero_abi
+    from .ingest_image_materials import wheel_tags
 else:
     import check_libero_materials as materials
     import evaluation_sources
     import libero_abi
+    from ingest_image_materials import wheel_tags
 
 
 LOCK = materials.LOCK.parent / "image-inputs/evaluation.json"
@@ -32,6 +34,8 @@ def media(store, pin):
         if materials.build.copy_digest(stream) != pin["sha256"]:
             raise ValueError("Media wheel digest mismatch")
         stream.seek(0)
+        wheel_tags(name, stream)
+        stream.seek(0)
         with ZipFile(stream) as wheel:
             candidates = [m for m in wheel.infolist() if m.filename.startswith("imageio_ffmpeg/binaries/ffmpeg-")]
             if len(candidates) != 1:
@@ -44,6 +48,38 @@ def media(store, pin):
             with wheel.open(member) as content:
                 if materials.build.copy_digest(content) != pin["executable_sha256"]:
                     raise ValueError("Media executable digest mismatch")
+
+
+def _platform(store, read, inputs, media_pin):
+    """Follow the actual native Docker stages, independently of the simulator's requirements."""
+    build = materials.build
+    locks = build.ROOT / "config/requirements"
+    groups = build.platform_groups(lambda name: read(locks / name), "native")
+    verify = inputs["payloads_checked"]
+    known = {(row["filename"], row["sha256"]) for row in inputs["wheels"].values()}
+    platform_media = (media_pin["filename"], media_pin["sha256"])
+    output, shared = {}, set()
+    for group, lines in groups.items():
+        matches = {}
+        for spec, allowed, names in build.wheel_matches(lines, store.wheels, "3.10"):
+            hits = {name: store.wheels[name] for name in names if store.wheels[name] in allowed}
+            if not hits:
+                raise ValueError("Missing native platform wheel for " + spec)
+            for name, digest in hits.items():
+                identity = (name, digest)
+                if identity == platform_media:
+                    continue  # media() checked the distribution and its executable in this same review.
+                if identity in known:
+                    shared.add(identity)
+                elif verify and not materials.available(store, name, digest, True):
+                    raise ValueError("Native platform wheel disappeared: " + name)
+            matches[spec] = hits
+        if group == "runtime" and matches.get("imageio-ffmpeg==0.6.0") != {platform_media[0]: platform_media[1]}:
+            raise ValueError("The native platform must supply the selected FFmpeg distribution")
+        output[group] = {"packages": len(lines), "lock_sha256": sha256(build.group_lock(lines)).hexdigest(),
+                         "matches": matches}
+    return {"platform_groups": output, "platform_shared_with_evaluator": len(shared),
+            "platform_payloads_checked": verify}
 
 
 def inspect(store, read, inputs):
@@ -86,6 +122,7 @@ def inspect(store, read, inputs):
         raise ValueError("Missing LIBERO editable checkout or evaluation files")
     media(store, spec["media_tool"])
     return {"spec": spec, "sources": [source], "lock_sha256": sha256(raw).hexdigest(),
+            **_platform(store, read, inputs, spec["media_tool"]),
             "indexed_system_packages": len(rows), "media_payload_checked": True,
             "checkout_payload_checked": False, "system_payloads_checked": False,
             "base_images_checked": False, "enrolled": False}

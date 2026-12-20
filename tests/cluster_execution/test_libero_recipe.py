@@ -24,6 +24,7 @@ def media_fixture(path, pin, *, mode=stat.S_IFREG | 0o755, extra=False):
     exe.external_attr = mode << 16
     with ZipFile(path, "w") as out:
         out.writestr(exe, data)
+        out.writestr("imageio_ffmpeg-0.6.0.dist-info/WHEEL", b"Wheel-Version: 1.0\nTag: py3-none-manylinux2014_x86_64\n")
         if extra:
             out.writestr(exe.filename + "-old", b"second")
     pin.update(sha256=sha256(path.read_bytes()).hexdigest(), executable_sha256=sha256(data).hexdigest(), size=len(data))
@@ -35,17 +36,71 @@ def inputs(tmp_path, *, extra=False, mode=None):
     wheel = tmp_path / pin["filename"]
     media_fixture(wheel, pin, extra=extra, **({} if mode is None else {"mode": mode}))
     revision = json.loads(SOURCE.read_bytes())["revision"]
+    dist = tmp_path / "platform.whl"
+    with ZipFile(dist, "w") as out:
+        out.writestr("fastapi-1.0.dist-info/WHEEL", b"Wheel-Version: 1.0\nTag: py3-none-any\n")
+    platform_pin = sha256(dist.read_bytes()).hexdigest()
+    dummy = {"fastapi-1.0-py3-none-any.whl": platform_pin, "numpy-2.0-py3-none-any.whl": "1" * 64}
     store = SimpleNamespace(
-        wheels={pin["filename"]: pin["sha256"]}, blob=lambda digest: wheel,
+        wheels={pin["filename"]: pin["sha256"], **dummy}, blob=lambda digest: dist if digest == platform_pin else wheel,
         packs={("libero-source", revision)}, debs={p["sha256"] for p in build.system_requirements(SYSTEM.read_bytes())},
     )
     docs = {proposal.LOCK: image, SELECTION: json.loads(SELECTION.read_bytes())}
-    current = {"source_revision": revision, "wheels": {"imageio-ffmpeg==0.5.1": {}}}
+    previous = dict(filename="imageio_ffmpeg-0.5.1-py3-none-any.whl", sha256="f" * 64)
+    current = {"source_revision": revision, "wheels": {"imageio-ffmpeg==0.5.1": previous}, "payloads_checked": False}
 
     def read(path):
+        if path.name == "platform-roles.json":
+            return json.dumps(dict(runtime=["imageio-ffmpeg", "fastapi"], resource=["numpy"], development=["pytest"])).encode()
+        if path.name == "local.lock.txt":
+            return build.group_lock([
+                "imageio-ffmpeg==0.6.0 --hash=sha256:" + pin["sha256"], "fastapi==1.0 --hash=sha256:" + platform_pin,
+                "numpy==2.0 --hash=sha256:" + "1" * 64, "pytest==1.0 --hash=sha256:" + "2" * 64])
         return json.dumps(docs[path]).encode() if path in docs else path.read_bytes()
 
     return docs, store, read, current
+
+
+@pytest.mark.parametrize("case", ["missing", "old-numpy", "arm", "wrong-digest", "changed", "alien-media"])
+def test_platform_must_match_native_build_even_if_worker_packages_are_present(tmp_path, case):
+    _, store, read, current = inputs(tmp_path)
+    if case == "missing":
+        del store.wheels["fastapi-1.0-py3-none-any.whl"]
+    elif case == "old-numpy":
+        store.wheels["numpy-1.26-py3-none-any.whl"] = store.wheels.pop("numpy-2.0-py3-none-any.whl")
+    elif case == "arm":
+        store.wheels["numpy-2.0-cp310-cp310-manylinux_2_17_aarch64.whl"] = store.wheels.pop("numpy-2.0-py3-none-any.whl")
+    elif case == "wrong-digest":
+        store.wheels["fastapi-1.0-py3-none-any.whl"] = "4" * 64
+    elif case == "changed":
+        current["payloads_checked"] = True
+        (tmp_path / "platform.whl").write_bytes(b"changed")
+    else:
+        old = read
+
+        def read(path):
+            data = old(path)
+            return data.replace(b"imageio-ffmpeg==0.6.0", b"imageio-ffmpeg==0.7.0") if path.name == "local.lock.txt" else data
+
+        store.wheels["imageio_ffmpeg-0.7.0-py3-none-any.whl"] = next(iter(store.wheels.values()))
+    with pytest.raises(ValueError):
+        proposal.inspect(store, read, current)
+
+
+def test_platform_checks_only_reuse_exact_verified_file_identities(tmp_path):
+    _, store, read, current = inputs(tmp_path)
+    image = proposal.inspect(store, read, current)
+    assert not image["platform_payloads_checked"]
+    current["payloads_checked"] = True
+    current["wheels"]["numpy==2.0"] = dict(filename="numpy-2.0-py3-none-any.whl", sha256="1" * 64)
+    image = proposal.inspect(store, read, current)
+    assert image["platform_payloads_checked"]
+    assert image["platform_groups"]["runtime"]["packages"] == 2
+    assert image["platform_groups"]["resource"]["packages"] == 1
+    assert image["platform_shared_with_evaluator"] == 1
+    current["wheels"]["numpy==2.0"]["sha256"] = "a" * 64
+    with pytest.raises(ValueError, match="Object digest"):
+        proposal.inspect(store, read, current)
 
 
 @pytest.mark.parametrize("key", ["BASE", "SYSTEM"])
