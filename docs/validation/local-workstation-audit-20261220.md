@@ -53,9 +53,12 @@ Dockerfile 消费者、锁引用、证据读取器及测试发现规则。无直
 | `1a259ef0` 的封存工具 | 校验上述普通构建，302 层引用去重至 135 个压缩层，唯一层共 20,562,238,753 字节。读回每个清单、配置和层，试算 13 项初次发布计划。未写入站点账本 |
 | `45280cec` | 将 5 个 wheel 校验函数与主机构建驱动分开。13 项重新暂存均通过。相同包、运行时及基座，12 份 Python 角色的 Dockerfile 摘要变化。8 项已复建并通过本地 OCI 读回，153 层引用、83 个唯一层。考虑旧候选共享后新增压缩层 2,133,628,381 字节 |
 | `55f4ef23` | 在 700 项目录之后追加早期已锁 cffi 原件的引用，得到 701 项新目录。用[评测原件检查](../guides/release-images.md#libero-评测原件)核对 105 个唯一文件，覆盖 99 份原件、已有成品和构建工具。96 个运行 wheel 的文件名和摘要吻合。仍缺 3 份成品锁，命令按预期返回 1 |
+| `43e3aea4` | 在数据导入接口和工作台变更后复建 `control`、`web`，共 12.416 秒，24 层中 19 层复用，新增压缩层 24,679,072 字节。浏览器用隔离数据检查，未接入新站点 |
+| `6b912eb3` | 修改共用构建器后重验 13 份输入，复建 `control`、`web`、`worker-data`、`worker-resource` 和 `worker-mujoco`，共 38.464 秒。78 层引用去重到 42 层，复用 20 层，新增 261,528,599 字节。5 项在只读容器检查、封存读回和草拟发布计划均通过 |
 
-复建的 8 项为 `control`、`web`、`worker-data`、`worker-resource`、`worker-mujoco`、`worker-lerobot-export`、`replay-libero-cpu` 和 `bench-simpler`。
-`bench-maniskill`、`policy-maniskill-torch`、`gen-maniskill`、`gen-robocasa-mimicgen`、`policy-groot` 的最近证据仍指向 `b24d4e91`。预警余量之上单个大型目标预留 22 GiB，复建后采样已不足。
+`45280cec` 复建的 8 项为 `control`、`web`、`worker-data`、`worker-resource`、`worker-mujoco`、`worker-lerobot-export`、`replay-libero-cpu` 和 `bench-simpler`。
+`bench-maniskill`、`policy-maniskill-torch`、`gen-maniskill`、`gen-robocasa-mimicgen`、`policy-groot` 的最近证据仍指向 `b24d4e91`。
+在 `6b912eb3` 的五项复建期间，系统盘最低采样约 404.79 GiB。剩余三项中型镜像各预留 7–8 GiB，大型各需 22 GiB，均需在 400 GiB 告警余量之外。未复建的八项仍按各自原提交记录。
 每次均显式关闭拉取和构建步骤联网。网卡计数为主机聚合值，无法证明单进程外网字节数。冷构建保留基础镜像和本地构件。普通构建与对照组的配置 ID 不同，不能据此宣称逐字节可复现。
 
 **隔离验证范围。** 只读容器、不挂宿主目录、无网络及 GPU，以 UID/GID 1000 执行。核对锁定版本、平台和来源标签。Web 只核对配置和静态资源。MuJoCo 使用微型内存场景。
@@ -160,6 +163,17 @@ python -B scripts/dev/check_candidate_wheels.py --commit HEAD \
 - RoboTwin 把运行规格目录顶层的 JSON 文件计入执行身份。所有新增材料锁都放在各环境的
   `image-inputs/` 子目录。复查 130 组执行清单涉及的 856 个文件与原始基线均一致。
   镜像相关软件测试 494 项通过，4 项 Distribution 集成测试因缺少可执行程序跳过。
+
+## OpenVLA-OFT 的候选配方
+
+[候选配方](../../config/runtime-specs/policy-oft/candidate-image-build.json)暂不加入可构建角色登记。
+在 `6b912eb3` 从已有 Git 对象暂存 OFT 91 个文件和 Transformers 分支 1,674 个文件，
+按固定提交检查内容。现存解释器两次实际导入命中的 338 个源码模块均与暂存文件相符。未加载模型或使用显卡。
+
+配方先按散列铺设发行包，再装固定的本地可编辑源码，最后离线解析完整依赖并检查实际版本。
+在现有 Python 3.10.12 基座的只读容器用 104 份模拟发行元数据和 pip 23.0.1 预演。
+缺 Transformers、依赖冲突和 peft 版本偏移均被拒绝，完整组通过。仅用 `pip check` 会漏掉仍满足依赖的版本偏移。
+镜像专项测试 518 项通过，4 项 Distribution 集成跳过。仍缺 55 个 wheel，未安装候选包或构建该镜像。
 
 ## 两套 OpenPI 的原件与分支差异
 
