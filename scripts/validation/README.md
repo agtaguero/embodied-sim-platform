@@ -6,7 +6,23 @@
 例如：`.venv/bin/python scripts/validation/validate_media_http.py --help`。
 新版模型评测从前端固定方案创建，旧跨基准快速试跑脚本及调用旧 `/api/evaluations` 的 `validate_vla_http.py` 已退役。
 使用 `scripts/validation/` 下的真实脚本。显式提供的相对输出路径仍相对于调用目录；
-`validate_media_http.py` 的默认输出位于项目的 `validation-local/media-http/`。
+`validate_media_http.py` 默认在项目的 `validation-local/media-http/` 下创建独立目录。显式 `--output` 必须指向新目录。
+
+### 已有录像读回
+
+在已获准访问的隔离站点上，用同一个 Run ID 在切换前后分别执行以下命令。命令只发 GET，仅在本地新目录写入回执和影片。
+适用于通用 Run 的单回合、640×480、H.264 环境检查录像。核对执行来源、预览、Range 读回、视频帧数和首尾变化。
+比较两份 `evidence.json` 的 Run ID、`preview_sha256` 与 `video_sha256`。动态检查不适合以静止画面为预期结果的用例。
+专用原生评测录像和模型成绩仍按各自的验收流程复核。
+
+```bash
+.venv/bin/python scripts/validation/validate_media_http.py --url "$SITE" \
+  --auth-token-file "$TOKEN_FILE" --run-id "$RUN_ID"
+```
+
+**省略 `--run-id` 会提交新任务。** 默认依次执行 ManiSkill 和 LIBERO，可用 `--benchmark` 单选。
+旧 `--cpu-only` 指向已退役的 classic-control，现已移除。空库 CPU 工作台的导入、下载和回退单独验收。
+确认站点允许通用评测并具有对应镜像、资产和资源后再提交。
 
 `validate_libero_vla_default.py` 通过资源池运行四套件各两任务、两初态、三个评分动作的原生
 固定动作对照，逐值比较独立参考循环的两路原始图像/本体状态、reset 顺序和结果，完整解码录像。
