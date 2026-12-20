@@ -70,7 +70,7 @@ profile 的 `routes` 为可信业务
 | `external_model_validation[.<deployment_id>]` | `service.external_validation` | `managed-external-model`；不同托管配置使用 deployment override，后续模型评测自动沿用对应验证 profile |
 | 无注册模型的 `generic_run`、`qualified_composed_instances` | 对应 evaluation/preflight handler | 使用业务 route；不会通过请求参数选择更低资源 profile |
 | `maniskill_native`、`simpler_native`、`robodojo_native` | `service.native`、`service.native_preflight` | 各自使用对应的 `native-*` 镜像，执行时重新预检 |
-| 可选 `native_catalog.<source>` | `service.native_catalog` | ManiSkill、Simpler 模型选项的目录读取；示例为同 image 的 CPU profile（`native-*-catalog`），image 不同即拒绝。未配置时使用执行 profile，该 profile 须授权此 handler。每次读取最多等待 `startup_seconds` + 60 秒，超时取消 Job；结果及失败按 profile 与镜像摘要缓存至多 60 秒 |
+| `native_catalog.<source>` | `service.native_catalog` | ManiSkill 和 Simpler 的展示目录。单 worker 可复用授权该 handler 的执行 profile。ManiSkill 配对执行需明确配置同一仿真镜像的 CPU 目录。每次读取最多等待 `startup_seconds` + 60 秒，超时取消 Job。结果及失败按 profile 与镜像摘要缓存至多 60 秒 |
 | `generation.<provider>` | `generation.freeze`、`generation.catalog`、`cli.generation` | 示例列出当前所有 provider；同一任务的 freeze 与执行使用相同 profile |
 | 可选 `generation_catalog.<provider>` | `generation.catalog` | 仅展示扫描可单独配同 image 的 CPU profile；不授权实际生成 |
 | `capture.portable`、`capture.maniskill`、`capture.robotwin` | `capture.catalog`、`capture.freeze`、`capture` | 按 recipe 选择 MuJoCo、ManiSkill、RoboTwin profile，整段交互会话保留同一个 Pod |
@@ -782,6 +782,17 @@ python3 -m local_platform.generation.robocasa_source_package \
 使用同一 revision 的 `checkpoints/maniskill-visual.json`，注册的权重路径相对于
 `checkpoints/`。预检、执行和停止后的证据读回仍按各自协议的粒度进行。部署侧须单独
 完成该镜像、模型版本和 GPU 资源类的资格验证。
+
+ManiSkill 双容器可同时声明 `maniskill_native.rgb-sac` 和
+`maniskill_native.<完整 PPO checkpoint_id>`，无需指定单一默认执行角色。
+使用 `native_catalog.maniskill_native` 指向同一仿真镜像的 CPU 目录。
+视觉登记来自挂载的模型，目录须与 RGB 执行及默认单 worker 使用相同的 `model_artifact` 引用及摘要。
+PPO 目录来自镜像里的登记表，可独立绑定模型版本。页面只列出已配置的配对模型，
+清单缓存命中时也会按当前路由重新筛选。目录返回不授予模型执行资格。
+
+配对角色同时授权预检和执行。选择时按冻结的协议核对适配器和检查点，
+包括只配置了 `maniskill_native` 默认配对的场景。多检查点 PPO 计划如需使用旧的
+单 worker，须明确配置该基准的默认单 worker 路由，或按检查点拆分计划。
 
 在管理员集群配置的 `profiles` 中，v2 项使用 `schema: sim-platform-profile.v2`。
 单容器任务声明 `topology: single-worker`，LIBERO 的双容器配置见下文。`budgets` 分别声明 `queue_wait_seconds`、`startup_seconds`、

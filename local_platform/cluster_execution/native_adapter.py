@@ -6,33 +6,15 @@ import uuid
 QUALIFIED_SOURCES = frozenset({"libero_native", "robotwin_serial_native", "robocasa_serial_native"})
 
 
-def execution_profile(cluster, service, request):
+def execution_profile(cluster, service, request, *, plan=None):
     # Other native sources have image-owned catalog policy IDs, not entries in
     # ModelControl. Only registered-model sources carry qualification authority.
     from local_platform.robodojo.contract import MODEL_IDS
     model_id = request.get("model_id")
     routed = service.source == "simpler_native" or (service.source == "robodojo_native" and model_id in MODEL_IDS.values())
-    routes = cluster.executor.configuration.routes if service.source == "maniskill_native" and request.get("plan_id") else {}
-    if any(route.startswith("maniskill_native.") for route in routes):
-        plan = service.plans.get(request["plan_id"], full=True)["plan"]
-        bindings = {row.get("checkpoint_id") for row in plan["configurations"]}
-        checkpoint = next(iter(bindings)) if len(bindings) == 1 and not model_id else None
-        adapter = "maniskill-ppo"
-        if plan["protocol"]["id"] == "maniskill-visual-default.v1" and model_id:
-            checkpoint = model_id
-            adapter = "maniskill-rgb-sac"
-        route = f"{service.source}.{checkpoint}"
-        if checkpoint and route in routes:
-            profile = cluster.profile_for("service.native", route=route)
-            topology = (profile.policy or {}).get("topology")
-            if (not isinstance(topology, dict) or topology.get("adapter") != adapter
-                    or topology.get("checkpoint_id") != checkpoint):
-                raise ValueError("ManiSkill model route differs from the frozen plan checkpoint")
-            return profile
-        default = cluster.profile_for_model(None, service.manager.models, "service.native", service.source)
-        if isinstance((default.policy or {}).get("topology"), dict):
-            raise ValueError("No paired ManiSkill profile matches this plan's checkpoint selection")
-        return default
+    if service.source == "maniskill_native" and request.get("plan_id"):
+        from .maniskill_routes import for_plan
+        return for_plan(cluster, service, request, plan)
     if service.source == "robodojo_native" and model_id and request.get("plan_id"):
         from local_platform.robodojo.contracts import DEFAULT_PROTOCOL
         if service.plans.get(request["plan_id"], full=True)["plan"]["protocol"]["id"] != DEFAULT_PROTOCOL:
@@ -118,7 +100,7 @@ def prepare_native(cluster, service, record, contract, request, *, deferred=Fals
     from fastapi import HTTPException
     from local_platform.cluster_execution.artifacts import canonical
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
-    profile = execution_profile(cluster, service, request)
+    profile = execution_profile(cluster, service, request, plan=record["plan"])
     check_scene_inputs(service.source, profile, contract["streams"], request)
     document = {"schema": "cluster-native-preflight.v1",
         "cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256},

@@ -283,11 +283,16 @@ class ClusterService:
                 routes = self.executor.configuration.routes
                 if service.source not in routes and any(route.startswith(service.source + ".") for route in routes):
                     return service.paired_models(self)
-            execution = self.native_profile(service, {})
-            topology = (getattr(execution, "policy", None) or {}).get("topology")
-            if service.source == "simpler_native" and isinstance(topology, dict) and topology["adapter"] == "octo-simpler":
-                return service.paired_models(self)
-            profile = catalog_profile(self, service, execution)
+            selection = None
+            if service.source == "maniskill_native":
+                from . import maniskill_routes
+                profile, selection = maniskill_routes.catalog(self, service)
+            else:
+                execution = self.native_profile(service, {})
+                topology = (getattr(execution, "policy", None) or {}).get("topology")
+                if service.source == "simpler_native" and isinstance(topology, dict) and topology["adapter"] == "octo-simpler":
+                    return service.paired_models(self)
+                profile = catalog_profile(self, service, execution)
         except (ClusterExecutionError, ValueError) as exc:
             raise HTTPException(503, f"目标镜像的策略目录不可用：{exc}") from exc
 
@@ -302,6 +307,11 @@ class ClusterService:
         items, error = self._native_model_catalogs.get(key, load)
         if error is not None:
             raise HTTPException(503, f"目标镜像的策略目录不可用：{error}")
+        if selection is not None:
+            try:
+                return maniskill_routes.visible_models(items, selection)
+            except ValueError as exc:
+                raise HTTPException(503, f"目标镜像的策略目录不可用：{exc}") from exc
         return items
 
     @cached_property
