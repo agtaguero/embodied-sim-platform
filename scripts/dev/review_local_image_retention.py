@@ -1,0 +1,240 @@
+"""Compare pinned workstation inventory and candidate reports without accessing Docker or authorizing deletion."""
+
+import argparse
+from collections import defaultdict
+import json
+import re
+
+if __package__:
+    from . import check_candidate_store as candidates, local_build_inventory as inventory
+else:
+    import check_candidate_store as candidates
+    import local_build_inventory as inventory
+
+
+LIMITS = {"max_tags", "max_ids", "max_logical_bytes", "max_role_builds", "max_role_checks", "reserve_bytes"}
+
+
+def _number(value, minimum=0):
+    if type(value) is not int or value < minimum:
+        raise ValueError("Expected a valid count or byte quantity")
+    return value
+
+
+def _counts(objects, free, limits, omit=()):
+    """Count project tags, distinct configs and apparent size. Never project additional free disk space."""
+    roles, ids, tags, logical = {}, 0, 0, 0
+    for key, row in objects.items():
+        names = set(row["tags"]).difference(omit)
+        if names:
+            ids += 1
+            logical += row["size"]
+        for name in names:
+            role, label = name[len(inventory.PREFIX):].split(":", 1)
+            match = inventory.TAG.fullmatch(label)
+            counts = roles.setdefault(role, dict(build=0, check=0, unknown=0, ids=set()))
+            counts["ids"].add(key)
+            counts["unknown" if not match else "build" if match[1] == "build" else "check"] += 1
+            tags += 1
+    over = []
+    for role, row in roles.items():
+        row["ids"] = len(row["ids"])
+        for kind in ("build", "check"):
+            if limits and row[kind] > limits[f"max_role_{kind}s"]:
+                over.append(f"{role}:max_role_{kind}s")
+    totals = dict(tags=tags, ids=ids, logical_bytes=logical)
+    if limits:
+        over.extend("max_" + k for k, v in totals.items() if v > limits["max_" + k])
+        if free < limits["reserve_bytes"]:
+            over.append("reserve_bytes")
+    return dict(**totals, roles=roles, over_limits=sorted(over) if limits else None)
+
+
+def _inventory(state, limits):
+    if state["schema"] != "sim-platform-local-build-inventory.v1" or state["local_references_only"] is not True:
+        raise ValueError("Expected a workstation build inventory")
+    index = {}
+    for key, row in state["objects"].items():
+        names, revision = row["tags"], row["revision"]
+        _number(row["size"], 1)
+        _number(row["other_aliases"])
+        if (not inventory.ID.fullmatch(key) or not isinstance(names, list) or not names
+                or type(row["container"]) is not bool or type(row["expected_metadata"]) is not bool
+                or (revision is not None and not re.fullmatch("[0-9a-f]{40}", revision))):
+            raise ValueError("Invalid local configuration record")
+        for tag in names:
+            role, _, label = tag.removeprefix(inventory.PREFIX).partition(":")
+            match = inventory.TAG.fullmatch(label)
+            if (not tag.startswith(inventory.PREFIX) or not label or not inventory.ROLE.fullmatch(role)
+                    or tag in index or (row["expected_metadata"]
+                                        and not (match and revision and revision.startswith(match[2])))):
+                raise ValueError("Duplicate or contradictory project tag")
+            index[tag] = key
+    before = _counts(state["objects"], _number(state["docker_free_bytes"]), limits)
+    if (any(_number(state[k]) != before[k] for k in ("tags", "ids", "logical_bytes"))
+            or any(type(n) is not int for row in state["roles"].values() for n in row.values())
+            or state["roles"] != before["roles"]):
+        raise ValueError("Inventory totals differ from the individual tags and configuration IDs")
+    return index, before
+
+
+def _archives(report):
+    images = report["images"]
+    checked = report["layer_digests_checked"]
+    if (report["schema"] != "sim-platform-local-store-check.v1" or not images
+            or type(checked) is not bool or report["diff_ids_checked"] is not checked
+            or any(report[k] is not False for k in ("deleted", "loaded", "deployed"))):
+        raise ValueError("Expected a read-only candidate store report")
+    configs, manifests = {}, {}
+    for tag, row in images.items():
+        role, commit, config, manifest = (row[k] for k in ("role", "source_commit", "config", "manifest"))
+        candidates.store.validate_identity(dict(local_tag=tag, role=role, source_commit=commit, local_id=config))
+        if (not inventory.ID.fullmatch(manifest) or manifest == config
+                or not re.fullmatch("[a-f0-9]{64}", row["receipt_sha256"])
+                or manifests.setdefault(manifest, config) != config or configs.setdefault(config, commit) != commit):
+            raise ValueError("Inconsistent sealed image identity")
+        if checked:
+            _number(row["expanded_bytes"], 1)
+    for field, total, unique in (("layer_count", "layer_references", "unique_layers"),
+                                 ("compressed_bytes", "referenced_compressed_bytes", "unique_compressed_bytes")):
+        if (_number(report[total]) != sum(_number(r[field], 1) for r in images.values())
+                or _number(report[unique], 1) > report[total]):
+            raise ValueError("Inconsistent candidate layer totals")
+    if checked:
+        if _number(report["unique_expanded_bytes"], 1) > sum(r["expanded_bytes"] for r in images.values()):
+            raise ValueError("Inconsistent expanded layer count")
+    elif report["unique_expanded_bytes"] is not None or any("expanded_bytes" in r for r in images.values()):
+        raise ValueError("Unexpected verification evidence in a metadata-only report")
+    return manifests
+
+
+def _protection(objects, index, images, manifests, joined, keep):
+    holds = {key: set() for key in objects}
+    for key, row in objects.items():
+        if row["container"]:
+            holds[key].add("container")
+        if row["other_aliases"]:
+            holds[key].add("other-aliases")
+        if not row["expected_metadata"]:
+            holds[key].add("unexpected-metadata")
+    for kind in ("conflict", "unsealed"):
+        for tag in joined[kind]:
+            holds[index[tag]].add(kind)
+            if tag in images and images[tag]["config"] in holds:
+                holds[images[tag]["config"]].add(kind)
+    unresolved = 0
+    for ref in set(keep):
+        # A tag involved in a conflict protects both identities. A distribution
+        # digest can be resolved only through a supplied sealed record.
+        keys = {index.get(ref), images.get(ref, {}).get("config"), manifests.get(ref)}
+        if ref in objects or ref in manifests.values():
+            keys.add(ref)
+        keys.discard(None)
+        if not keys:
+            unresolved += 1
+        for key in keys:
+            holds.setdefault(key, set()).add("explicit-keep")
+    return holds, unresolved
+
+
+def review(state, report, *, limits=None, keep=()):
+    """Retain every ordinary tag. Source dates do not establish build or publication order."""
+    if limits is not None and (not isinstance(limits, dict) or limits.keys() != LIMITS
+                               or any(type(n) is not int or n < 0 for n in limits.values())):
+        raise ValueError("Supply all six workstation limits as nonnegative integers")
+    objects, images = state["objects"], report["images"]
+    index, before = _inventory(state, limits)
+    manifests = _archives(report)
+    joined = candidates.coverage(images, objects)
+    holds, unresolved = _protection(objects, index, images, manifests, joined, keep)
+    blockers = []
+    if report["docker"] is not None and report["docker"] != joined:
+        blockers.append("stale-coverage")
+    if unresolved:
+        blockers.append("unresolved-keep")
+
+    statuses = {tag: kind for kind in ("matched", "unsealed", "archive_only", "conflict") for tag in joined[kind]}
+    roles, checks = {}, defaultdict(dict)
+    for tag in sorted(index.keys() | images.keys()):
+        role, label = tag[len(inventory.PREFIX):].split(":", 1)
+        row = roles.setdefault(role, dict(ordinary=[], pairs=[], unknown=[], order="unknown"))
+        match = inventory.TAG.fullmatch(label)
+        if not match:
+            row["unknown"].append(tag)
+        elif match[1] == "build":
+            archive = images.get(tag, {})
+            row["ordinary"].append(dict(tag=tag, local_id=index.get(tag), coverage=statuses[tag],
+                                        source_commit=archive.get("source_commit"), receipt_sha256=archive.get("receipt_sha256"),
+                                        config=archive.get("config"), manifest=archive.get("manifest")))
+        else:
+            # The builder uses the same date, commit prefix and staged-input
+            # fingerprint for a normal build and its named cold/warm checks.
+            name, mode = match[1].removeprefix("check-").rsplit("-", 1)
+            normal = inventory.PREFIX + role + ":build" + label[len(match[1]):]
+            checks[role, name, normal][mode] = tag
+
+    verified = report["diff_ids_checked"]
+    for row in roles.values():
+        records = row["ordinary"]
+        local = [r["local_id"] for r in records if r["local_id"]]
+        sealed = {r["config"] for r in records if r["coverage"] in {"matched", "archive_only"}}
+        row["duplicate_build_tags"] = len(local) - len(set(local))
+        row["sealed_configs"] = len(sealed)
+        row["verified_sealed_configs"] = len(sealed) if verified else 0
+        row["minimum_gap"] = max(0, 2 - row["verified_sealed_configs"])
+
+    omit = set()
+    for (role, name, normal), tags in sorted(checks.items()):
+        ids = {index[tag] for tag in tags.values()}
+        reasons = set(blockers).union(*(holds[key] for key in ids))
+        if not inventory.ROLE.fullmatch(name) or any(len(tag.partition(":")[2]) > 128 for tag in tags.values()):
+            reasons.add("unexpected-check-name")
+        if len(tags) != 2:
+            reasons.add("incomplete-pair")
+        if len(ids) != 1:
+            reasons.add("different-configs")
+        if statuses.get(normal) != "matched":
+            reasons.add("no-matching-sealed-build")
+        elif any(objects[key]["revision"] != images[normal]["source_commit"] for key in ids):
+            reasons.add("different-source-commit")
+        roles[role]["pairs"].append(dict(name=name, tags=tags, ids=sorted(ids), ordinary_tag=normal,
+                                         held_by=sorted(reasons)))
+        if not reasons:
+            omit.update(tags.values())
+
+    after = _counts(objects, state["docker_free_bytes"], limits, omit)
+    return dict(
+        schema="sim-platform-local-image-retention-review.v1", read_only=True, deletion_authorized=False,
+        external_references_checked=False, external_checks_required=["clusters", "rollback", "backups", "offline-users"],
+        all_ordinary_tags_retained=True, minimum_ordinary_configs=2, unresolved_keep=unresolved,
+        check_receipts_verified=False, docker_snapshot_compared=report["docker"] is not None,
+        coverage=joined, verification="layers-and-diff-ids" if verified else "metadata-only",
+        holds={k: sorted(v) for k, v in holds.items() if v}, blockers=blockers, roles=roles, before=before, limits=limits,
+        docker_free_bytes=state["docker_free_bytes"],
+        simulation=dict(check_tags=len(omit), affected_ids=len({index[k] for k in omit}),
+                        ids_without_project_tags=before["ids"] - after["ids"],
+                        physical_bytes_reclaimable=None, after=after),
+    )
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("inventory", "coverage", "limits"):
+        parser.add_argument("--" + option, metavar=("FILE", "SHA256"), nargs=2, required=option != "limits")
+    parser.add_argument("--keep", action="append", default=[], help="Protect a full local tag, configuration or manifest digest")
+    args = parser.parse_args(argv)
+    try:
+        read = candidates.staged.pinned
+        result = review(read(*args.inventory), read(*args.coverage), keep=args.keep,
+                        limits=read(*args.limits) if args.limits else None)
+        result.update(inventory_sha256=args.inventory[1], coverage_sha256=args.coverage[1],
+                      limits_sha256=args.limits[1] if args.limits else None)
+    except (KeyError, TypeError, AttributeError, ValueError, OSError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
+    return int(bool(result["blockers"] or result["before"]["over_limits"]
+                    or result["coverage"]["unsealed"] or result["coverage"]["conflict"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -317,6 +317,23 @@ python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
 只在获准向站点候选库传输后，为原有的 `stage` 命令显式指定 `--oci-store "$CANDIDATES"`。
 本机封存、仓库读回与集群资格分别记录。
 
+### 试算本机镜像保留范围
+
+用同一时点的 `local_build_inventory.py` 和带 `--check-docker` 的 `check_candidate_store.py` 输出，
+独立固定两份文件的摘要。可传入与构建相同的六项 `--limits` 和多项 `--keep`（完整项目标签、配置 ID 或已封存清单摘要）。
+
+```bash
+python3 -B scripts/dev/review_local_image_retention.py \
+  --inventory "$INVENTORY" "$INVENTORY_SHA256" --coverage "$COVERAGE" "$COVERAGE_SHA256" \
+  --limits "$LIMITS" "$LIMITS_SHA256" --keep "$CURRENT" --keep "$ROLLBACK"
+```
+
+保留全部普通候选，不按日期推断新旧。每角色分别记录封存配置数和已核层配置距两份的缺口，两份封存不代表已验收过回滚。
+仅对同配置、同提交且匹配普通封存标签的冷热对照组试算减量。别名、容器引用、身份冲突、显式保留等保护条件逐组列出。
+当前超限、未封存、冲突、快照过期或保留引用无法解析时退出 1，输入错误退出 2。
+工具不操作 Docker，不查测试构建回执、集群、恢复点或其他使用者。处理前还须核对这些引用及成对输入，单独确认清理范围。
+逻辑减量不能折算为可回收空间，镜像和构建缓存可能共享层。
+
 ### 评审空站的首批三个镜像
 
 用 [review_cpu_pilot.py](../../scripts/dev/review_cpu_pilot.py) 复核同一提交上以 `--initial` 完成的整批结果。
