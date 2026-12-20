@@ -17,7 +17,7 @@ if __package__:
     )
     from .plan_image_updates import native_lock_path
     from . import local_image_store, plan_image_release, release_oci, release_inventory as inventory
-    from . import release_helm, release_workloads
+    from . import release_helm, release_workloads, site_delivery
     from .collect_image_references import collect
     from .release_gc import compact
     from .release_host import sync_host
@@ -37,6 +37,7 @@ else:
     import release_inventory as inventory
     import release_workloads
     import release_helm
+    import site_delivery
     from collect_image_references import collect
     from release_gc import compact
     from release_host import sync_host
@@ -549,7 +550,15 @@ def transition(helm, release, previous, requested, deploy_auxiliaries, recover_a
 
 def run(args, catalog):
     site = inventory.read(args.site)
-    with inventory.lock("publisher/" + site["formal"]["url"].rstrip("/")):
+    directory = Path(site["stateDirectory"])
+    if args.command == "resume-updates" and not directory.is_dir():
+        raise ValueError("Select an existing site to resume local updates")
+    with inventory.lock("publisher/" + site["formal"]["url"].rstrip("/")), site_delivery.writer(directory):
+        if args.command == "resume-updates":
+            epoch = site_delivery.resume(inventory.ROOT, directory, catalog, commit=args.expect_main,
+                                         revision=args.expected, state_hash=args.state_sha256, paused_hash=args.paused_sha256)
+            print(json.dumps({"delivery_epoch": epoch, "built": False, "deployed": False}))
+            return
         completed = _completed_builds(site, getattr(args, "completed_build", ()), catalog)
         if args.command == "rollback":
             operate(args, catalog, site)
@@ -696,6 +705,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
                         or revision_number(rollback_target) >= revision_number(args.expected)):
                     raise ValueError("The recorded rollback does not match this request")
                 _check_committed_rollback(site, directory, state, formal, legacy, rollback_target, rollback_digest)
+                site_delivery.pause(directory, "rollback", args.expected)
                 pending_file.unlink()
                 return
             if not state or not state["rollback"] or state["current"]["revision"] != args.expected:
@@ -766,6 +776,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
                     raise ValueError("Live Helm release changed during rollback retry")
             if retry_from:
                 journal["rollbackRetryFrom"] = retry_from
+            site_delivery.pause(directory, "rollback", args.expected)
             inventory.write(pending_file, journal)
             if actual != rev:
                 def deploy_auxiliaries():
@@ -939,6 +950,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
                     inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
                     inventory.write(legacy_path, observed["legacyBindings"])
                     inventory.write(state_file, previous)
+                site_delivery.pause(directory, "withdraw", args.revision)
             pending_file.unlink()
             (directory / "prepared-image-values.json").unlink(missing_ok=True)
             return
@@ -1044,6 +1056,12 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
 
 
 def configure(commands):
+    resume = commands.add_parser("resume-updates", help="Re-enable main events for the reviewed site, without publishing")
+    resume.add_argument("--site", type=Path, required=True)
+    resume.add_argument("--from", dest="expected", required=True, help="Current confirmed Helm revision")
+    resume.add_argument("--expect-main", required=True)
+    resume.add_argument("--state-sha256", required=True)
+    resume.add_argument("--paused-sha256", required=True)
     for name in ("stage", "qualify", "reserve", "prepare", "promote", "confirm", "withdraw", "sweep", "discard", "enroll", "rollback", "compact"):
         parser = commands.add_parser(name)
         parser.add_argument("--site", type=Path, required=True)

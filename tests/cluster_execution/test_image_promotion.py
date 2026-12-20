@@ -1000,11 +1000,13 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
     with pytest.raises(KeyboardInterrupt):
         flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
     assert inv.read(tmp_path / "pending.json")["rollbackTarget"] == "r1"
+    assert inv.read(tmp_path / "delivery.json")["action"] == "rollback"
     saved["1"]["images"]["web"] = "changed"
     with pytest.raises(ValueError, match="Rollback image bindings"):
         flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
     saved["1"]["images"]["web"] = "first"
     flow.operate(SimpleNamespace(command="withdraw", revision="r5"), cat, site)
+    assert inv.read(tmp_path / "delivery.json")["action"] == "withdraw"
     assert inv.read(tmp_path / "releases.json") == recovered and not (tmp_path / "pending.json").exists()
     def rollback(command, check):
         assert "rollback" in command and command[command.index("rollback") + 2] == "1"
@@ -1019,6 +1021,7 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
     monkeypatch.setattr(flow, "live_readback", readback)
     flow.operate(SimpleNamespace(command="rollback", expected="r4"), cat, site)
     assert inv.read(tmp_path / "releases.json") == {"current": {**one["current"], "revision": "r5"}, "rollback": recovered["current"]}
+    assert inv.read(tmp_path / "delivery.json")["action"] == "rollback"
 
 
 def test_compose_service_snapshots_and_restores_the_host_recovery_image(tmp_path, monkeypatch):

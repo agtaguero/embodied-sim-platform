@@ -1,63 +1,24 @@
 """Plan or recheck a single local main update against an accepted site, without building or publishing."""
 
 import argparse
-from hashlib import sha256
 import json
-import os
 from pathlib import Path
-import re
 import subprocess
 
 if __package__:
-    from . import check_offline_build as offline, plan_image_updates as updates
+    from . import check_offline_build as offline, site_delivery
     from .plan_image_release import fingerprint
 else:
     import check_offline_build as offline
-    import plan_image_updates as updates
+    import site_delivery
     from plan_image_release import fingerprint
-
-
-MAIN = "refs/heads/main"
-
-
-def _unique(pairs):
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise ValueError("Ambiguous duplicate JSON key in site ledger or handoff")
-    return fields
-
-
-def _main(root, expected):
-    try:
-        actual = updates.git(root, "show-ref", "--verify", "--hash", MAIN).decode().strip()
-    except subprocess.CalledProcessError as exc:
-        raise ValueError("No local refs/heads/main to review") from exc
-    if not re.fullmatch(r"[0-9a-f]{40}", expected) or actual != expected:
-        raise ValueError("Expected the current full local main commit")
-    return actual
-
-
-def _ledger(path):
-    if (path.name != "releases.json" or path != path.resolve() or not path.is_file()):
-        raise ValueError("Use the absolute ordinary accepted releases.json at the site")
-    pending = path.with_name("pending.json")
-    try:
-        pending.lstat()
-    except FileNotFoundError:
-        pass
-    else:
-        raise ValueError("Site has a pending release. Reconcile it before planning another update")
-    raw = path.read_bytes()
-    state = json.loads(raw, object_pairs_hook=_unique)
-    if not isinstance(state, dict):
-        raise ValueError("Expected a site release ledger")
-    return state, sha256(raw).hexdigest()
 
 
 def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=None):
     """No implicit HEAD, subset or initial install. A decision conveys no release authority."""
-    commit = _main(root, expected)
-    state, checksum = _ledger(path)
+    commit = site_delivery.current_main(root, expected)
+    state, checksum = site_delivery.accepted_ledger(path)
+    epoch = site_delivery.epoch(path.parent)
     report = offline.check(root, commit, (), inputs, pin, bases, state=state, extensions=extensions)
     roles = report["roles"]
     blocked = {name: roles[name]["blockers"] for name in report["blocked"]}
@@ -73,20 +34,20 @@ def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=No
         "deployment_paths", "package_payloads_checked", "roles", "built", "deployed"
     )}
     result.update(
-        schema="sim-platform-image-handoff.v1", ref=MAIN,
-        site_sha256=sha256(os.fsencode(path.parent)).hexdigest(), state_sha256=checksum,
+        schema="sim-platform-image-handoff.v1", ref=site_delivery.MAIN,
+        site_sha256=site_delivery.site_key(path.parent), state_sha256=checksum, delivery_epoch=epoch,
         decision=decision, blocked=blocked, rebuild=rebuild,
     )
     result["event_id"] = fingerprint(result)
     if verify is not None:
-        previous = json.loads(verify.read_bytes(), object_pairs_hook=_unique)
+        previous = json.loads(verify.read_bytes(), object_pairs_hook=site_delivery.unique)
         if fingerprint(previous) != fingerprint(result):
             raise ValueError("Image handoff is stale or was modified")
     # Release and branch changes can happen during the offline check. Recheck
     # again at the point of use. This read-only receipt never holds a site lock.
-    if _ledger(path)[1] != checksum:
+    if site_delivery.accepted_ledger(path)[1] != checksum or site_delivery.epoch(path.parent) != epoch:
         raise ValueError("The accepted site ledger changed during planning")
-    _main(root, expected)
+    site_delivery.current_main(root, expected)
     return result
 
 

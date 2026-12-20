@@ -216,6 +216,22 @@ python3 scripts/dev/image_handoff.py "${args[@]}" --verify "$HANDOFF"
 
 退出 0 时仍须区分 `noop` 和 `build`。退出 1 的 `hold` 需先解决 `blocked`，`deployment-review` 要核对站点配置，即使 `rebuild` 有内容也须先复核。退出 2 表示检查条件无效。这里只查索引和基础镜像元数据，不能替代载荷校验、磁盘守卫、集群现状和发布锁。不写站点，不启动构建、监听器或发布。首次部署和人工回退另走原流程。
 
+站点发布命令对同一状态目录加排他锁，直到本轮操作结束。这个锁只协调使用同一文件系统目录的新版工具。
+回退或撤回时，`delivery.json` 记录暂停原因。保留该文件并随发布账本备份。即使本地 main 未变，
+也不能把刚撤回的版本自动送回站点。此时仍可对账、完成已准备的发布、撤回或手动回退。
+
+只有确认线上镜像、配置和版本与已验账本一致、无待处理日志，且准备重新评估当前本地主线时，
+才用复核过的 `releases.json` 和 `delivery.json` 原始文件摘要显式恢复。
+
+```bash
+python3 scripts/dev/manage_release_images.py resume-updates --site "$SITE_CONFIG" \
+  --from "$ACCEPTED_REVISION" --expect-main "$MAIN_COMMIT" \
+  --state-sha256 "$STATE_SHA256" --paused-sha256 "$PAUSE_SHA256"
+```
+
+恢复命令只更新本地暂停记录。新事件使用新的 `delivery_epoch`，旧交接和批次不能重放。
+重新生成事件，已核验的普通镜像可按实际输入复用。换站点或还原到不同目录时先核对站点身份。
+
 原生构建回执按其源码提交核对系统锁、解释器、导入清单、运行时绑定和可编辑安装目录。
 MimicGen 兼容性清单和两份包锁按新旧配方选择使用者。构建源码包的公共工具变化还需重验 LIBERO CPU 回放。
 安装与协议目录的 README、本机安装编排入口 `scripts/setup/reproduce.py` 不触发镜像重建。

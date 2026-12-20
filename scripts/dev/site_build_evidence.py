@@ -158,7 +158,7 @@ def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, r
         current = image_handoff.review(root, commit, Path(state_path), Path(inputs[0]), inputs[1], bases,
                                        extensions=extensions)
         _same(event, current, "local main handoff")
-        epoch = event.get("delivery_epoch", "0" * 64)
+        epoch = event["delivery_epoch"]
         if not re.fullmatch("[0-9a-f]{64}", epoch):
             raise ValueError("Invalid site delivery epoch")
         evidence = {k: event[k] for k in ("event_id", "source_commit", "site_sha256", "state_sha256", "release_revision",
