@@ -215,23 +215,50 @@ def _cache_limits(sample, options, limits, peak):
     return blockers
 
 
-def _cache_run(root, stage, recipe, manifest, options, limits, state, engine_fd):
-    """Exercise the same target with the cache-only exporter. Never emit a build receipt."""
+def validate_cache(options, limits):
     peak = options.peak_bytes
     inventory.validate_limits(limits, peak)
     if (options.cache_check or options.cold or options.existing or options.build
             or type(options.cache_only) is not int or options.cache_only <= 0
             or type(options.scratch_free_bytes) is not int or options.scratch_free_bytes < 0):
         raise ValueError("Specify a positive cache ceiling and a separate scratch reserve without image actions")
+
+
+def cache_blockers(sample, options, limits, state, origin=None):
+    blockers = _cache_limits(sample, options, limits, options.peak_bytes)
+    for key in ("ids", "tags", "logical_bytes"):
+        if state[key] > limits["max_" + key]:
+            blockers.append("max_" + key)
+    if origin is not None:
+        blockers.extend(_cache_drift(origin, sample))
+    return blockers
+
+
+def _cache_drift(before, after):
+    blockers = []
+    if before["builder"] != after["builder"]:
+        blockers.append("builder-changed")
+    if any(before[k] != after[k] for k in ("image_rows", "image_rows_sha256")):
+        blockers.append("engine-images-changed")
+    return blockers
+
+
+def cache_readback(before, after, options, limits):
+    return _cache_drift(before, after) + _cache_limits(after, options, limits, 0)
+
+
+def _cache_run(root, stage, recipe, manifest, options, limits, state, engine_fd, origin):
+    """Exercise the same target with the cache-only exporter. Never emit a build receipt."""
+    peak = options.peak_bytes
+    validate_cache(options, limits)
     staging.builder(root, stage["source_commit"], local_bases=True)
     builder = docker.current_builder()
     build.offline_builder((), builder=builder)
     before = inventory.cache_snapshot(options.scratch_directory)
-    if before["builder"] != builder:
-        raise ValueError("Local builder changed before the cache check")
-    blockers = _cache_limits(before, options, limits, peak)
+    blockers = cache_blockers(before, options, limits, state, origin)
+    if before["builder"] != builder and "builder-changed" not in blockers:
+        blockers.append("builder-changed")
     counts = {k: state[k] for k in ("ids", "tags", "logical_bytes")}
-    blockers.extend("max_" + k for k, v in counts.items() if v > limits["max_" + k])
     result = dict(schema="sim-platform-cache-only.v1", decision="hold", before=before,
                   role=stage["role"], source_commit=stage["source_commit"], limits_sha256=options.limits[1],
                   staged_sha256=options.staged[1], cache_limit_bytes=options.cache_only, peak_bytes=peak,
@@ -246,13 +273,11 @@ def _cache_run(root, stage, recipe, manifest, options, limits, state, engine_fd)
         print("Cache-only build failed:", exc, file=sys.stderr)
         blockers.append("cache-build-failed")
     after = result["after"] = inventory.cache_snapshot(options.scratch_directory)
-    if before["builder"] != after["builder"] or result.get("solve", {}).get("builder", builder) != builder:
+    blockers.extend(cache_readback(before, after, options, limits))
+    if result.get("solve", {}).get("builder", builder) != builder and "builder-changed" not in blockers:
         blockers.append("builder-changed")
-    if any(before[k] != after[k] for k in ("image_rows", "image_rows_sha256")):
-        blockers.append("engine-images-changed")
     if after["cache_upper_bytes"] - before["cache_upper_bytes"] > peak:
         blockers.append("cache-growth")
-    blockers.extend(_cache_limits(after, options, limits, 0))
     if not blockers:
         result.update(decision="cache-only", cache_verified=True)
     return result
@@ -263,23 +288,31 @@ def run(root, options):
         return run_locked(root, options, engine_fd=engine_fd)
 
 
-def run_locked(root, options, *, snapshot=None, preflight=False, before_build=None, engine_fd=None, finish_batch=None):
-    """Use one workstation lock for the full batch, rechecking at execution time."""
+def inspect_request(root, options):
     stage = pinned(*options.staged)
     limits = pinned(*options.limits)
     manifest, store, recipe = inspect_stage(root, stage, options.inputs, options.extend_catalog)
-    tag = expected_tag(root, stage, options.cache_check, options.cold)
     scratch = options.scratch_directory
     if scratch.is_relative_to(store / "blobs") or scratch.is_relative_to(store / "manifests"):
         raise ValueError("Keep scratch separate from the catalog")
     if pinned(*options.staged) != stage or pinned(*options.limits) != limits:
         raise ValueError("Build request changed during review")
+    return stage, limits, manifest, store, recipe
+
+
+def run_locked(root, options, *, snapshot=None, preflight=False, before_build=None, engine_fd=None, finish_batch=None,
+               cache_origin=None):
+    """Use one workstation lock for the full batch, rechecking at execution time."""
+    stage, limits, manifest, store, recipe = inspect_request(root, options)
+    tag = expected_tag(root, stage, options.cache_check, options.cold)
     state = inventory.snapshot() if snapshot is None else snapshot
     if getattr(options, "cache_only", None) is not None:
         if (snapshot is not None or preflight or engine_fd is None
                 or before_build is not None or finish_batch is not None):
             raise ValueError("Cache checks require a single locked request with a fresh inventory")
-        return _cache_run(root, stage, recipe, manifest, options, limits, state, engine_fd)
+        return _cache_run(root, stage, recipe, manifest, options, limits, state, engine_fd, cache_origin)
+    if cache_origin is not None:
+        raise ValueError("Only cache checks accept an engine inventory baseline")
     result = inventory.decide(state, tag, limits, options.peak_bytes)
     result.update(schema="sim-platform-local-build-decision.v1", source_commit=stage["source_commit"],
                   role=stage["role"], tag=tag, staged_sha256=options.staged[1], limits_sha256=options.limits[1],

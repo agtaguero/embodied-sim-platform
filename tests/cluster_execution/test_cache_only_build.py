@@ -6,12 +6,12 @@ import subprocess
 
 import pytest
 
-from scripts.dev import build_staged_image as single, local_build_inventory as inv
+from scripts.dev import build_image_batch as runner, build_staged_image as single, local_build_inventory as inv
 from . import test_cpu_pilot_review as initial, test_local_build_budget as budget
 
 
 batch, stage, pilot = initial.batch, initial.stage, initial.pilot
-request_case = budget.request_case
+request_case, site = budget.request_case, initial.completed.site
 
 
 @pytest.mark.parametrize("size,expected", [
@@ -114,7 +114,7 @@ def test_post_build_drift_never_passes(request_case, monkeypatch, after, reason)
     assert "local_id" not in report and not report["deployed"]
 
 
-def test_real_staged_roles_only_select_the_cache_exporter(pilot, monkeypatch, tmp_path, capsys):
+def simulate_cache(monkeypatch, tmp_path):
     engine = subprocess.run
     commands = []
     failures = []
@@ -142,6 +142,142 @@ def test_real_staged_roles_only_select_the_cache_exporter(pilot, monkeypatch, tm
     monkeypatch.setattr(inv, "cache_snapshot", lambda _: sample())
     # All ordinary candidates already exist, with no room for another tag or copy.
     limits = budget.write(tmp_path / "full", dict(budget.LIMITS, max_tags=3, max_ids=3, max_logical_bytes=30))
+    return commands, failures, limits
+
+
+@pytest.fixture
+def cache_engine(pilot, monkeypatch, tmp_path):
+    return simulate_cache(monkeypatch, tmp_path)
+
+
+def series(pilot, tmp_path, limits, peaks=(20, 20, 20)):
+    args = ["--initial", "--commit", pilot["commit"], "--inputs", *pilot["inputs"], "--limits", *limits,
+            "--scratch-directory", str(tmp_path), "--scratch-free-bytes", "10", "--cache-only", "50"]
+    for (_, staged, *_), peak in zip(pilot["receipts"], peaks, strict=True):
+        args.extend(["--staged", *initial.completed.pin(staged), str(peak)])
+    return args
+
+
+def test_cache_batch_rechecks_site_before_next_target(site, monkeypatch, tmp_path, capsys):
+    commands, _, _ = simulate_cache(monkeypatch, tmp_path)
+    solve = single.build.main
+
+    def move(*args, **kwargs):
+        result = solve(*args, **kwargs)
+        site.path.write_bytes(site.path.read_bytes() + b"\n")
+        return result
+
+    monkeypatch.setattr(single.build, "main", move)
+    with pytest.raises(SystemExit):
+        runner.main([*site.args, "--cache-only", "50"])
+    assert "Stale, incomplete or blocked" in capsys.readouterr().err and len(commands) == 1
+
+
+def test_cache_batch_cannot_complete_after_substitution(pilot, cache_engine, tmp_path, capsys, monkeypatch):
+    commands, _, limits = cache_engine
+    path = pilot["receipts"][0][1]
+    solve = single.build.main
+
+    def swap(*args, **kwargs):
+        result = solve(*args, **kwargs)
+        if len(commands) == 3:
+            path.write_bytes(path.read_bytes() + b"\n")
+        return result
+
+    monkeypatch.setattr(single.build, "main", swap)
+    with pytest.raises(SystemExit):
+        runner.main(series(pilot, tmp_path, limits))
+    assert "Receipt changed" in capsys.readouterr().err and len(commands) == 3
+
+
+def test_batch_readback_catches_unrelated_image_after_last_role(pilot, cache_engine, tmp_path, capsys, monkeypatch):
+    commands, _, limits = cache_engine
+    finished = []
+
+    def final_sample(_):
+        if len(commands) == 3:
+            finished.append(1)
+        return sample(image_rows=7) if len(finished) > 1 else sample()
+
+    monkeypatch.setattr(inv, "cache_snapshot", final_sample)
+    assert runner.main(series(pilot, tmp_path, limits)) == 1
+    held = json.loads(capsys.readouterr().out)
+    assert held["decision"] == "hold" and held["blockers"] == ["engine-images-changed"]
+    assert held["checked"] == held["requested"] and len(commands) == 3
+
+
+def test_cache_batch_does_not_allocate_images_at_full_inventory(pilot, cache_engine, tmp_path, capsys):
+    commands, _, limits = cache_engine
+    copies = {p: p.read_bytes() for _, stage, local, *_ in pilot["receipts"] for p in [stage, local]}
+    assert runner.main(series(pilot, tmp_path, limits)) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["schema"] == "sim-platform-cache-batch.v1" and report["decision"] == "cache-only"
+    assert report["checked"] == [row[0] for row in pilot["receipts"]]
+    assert len(commands) == len(report["checked"]) == 3 and not report["deployed"]
+    assert report["built"] == [] and report["additional_tags"] == 0
+    assert report["event_id"] is None and report["cache_limit_bytes"] == 50
+    for name, row in report["roles"].items():
+        assert row["role"] == name and row["cache_verified"] and row["before"] == row["after"] == sample()
+        assert not {"local_id", "receipt_sha256", "tag"} & row.keys()
+    assert all(p.read_bytes() == raw for p, raw in copies.items())
+
+
+def test_cache_batch_checks_last_peak_and_stage_before_first_solve(pilot, cache_engine, tmp_path, capsys):
+    commands, _, limits = cache_engine
+    assert runner.main(series(pilot, tmp_path, limits, peaks=(5, 5, 21))) == 1
+    held = json.loads(capsys.readouterr().out)
+    assert held["decision"] == "hold" and "cache-limit" in held["blockers"]
+    assert held["checked"] == [] and not commands
+    stage = pilot["receipts"][-1][1]
+    data = json.loads(stage.read_bytes())
+    data["material_catalog"]["sha256"] = "0" * 64
+    budget.write(stage, data)
+    with pytest.raises(SystemExit):
+        runner.main(series(pilot, tmp_path, limits))
+    assert not commands
+
+
+@pytest.mark.parametrize("change,reason", [
+    (dict(cache_upper_bytes=31), "cache-limit"), (dict(image_rows_sha256="b" * 64), "engine-images-changed"),
+    (dict(builder="switched"), "builder-changed"), (dict(scratch_free_bytes=29), "scratch-reserve"),
+])
+def test_cache_batch_stops_between_roles(pilot, cache_engine, tmp_path, capsys, monkeypatch, change, reason):
+    commands, _, limits = cache_engine
+    calls = []
+
+    def snapshot(_):
+        calls.append(len(commands))
+        # First role finished cleanly. The change appears before the next solve.
+        return sample(**change) if calls.count(1) >= 2 else sample()
+
+    monkeypatch.setattr(inv, "cache_snapshot", snapshot)
+    assert runner.main(series(pilot, tmp_path, limits)) == 1
+    held = json.loads(capsys.readouterr().out)
+    first, second, last = (row[0] for row in pilot["receipts"])
+    assert held["decision"] == "hold" and held["checked"] == [first] and len(commands) == 1
+    assert reason in held["roles"][second]["blockers"] and last not in held["roles"]
+    assert held["built"] == [] and not held["roles"][second]["cache_verified"]
+
+
+def test_cache_batch_rejects_normal_outputs_or_reuse_and_stops_on_failure(pilot, cache_engine, tmp_path, capsys):
+    commands, failures, limits = cache_engine
+    args = series(pilot, tmp_path, limits)
+    for extra in (["--build-directory", str(tmp_path)], ["--record-progress"],
+                  ["--existing", *initial.completed.pin(pilot["receipts"][0][2])],
+                  ["--resume", *pilot["batch"]]):
+        with pytest.raises(SystemExit):
+            runner.main([*args, *extra])
+        capsys.readouterr()
+    assert not commands
+    failures.append("interrupted")
+    assert runner.main(args) == 1
+    held = json.loads(capsys.readouterr().out)
+    assert held["decision"] == "hold" and not held["checked"] and len(commands) == 1
+    assert "cache-build-failed" in held["blockers"]
+
+
+def test_real_staged_roles_only_select_the_cache_exporter(pilot, cache_engine, monkeypatch, tmp_path, capsys):
+    commands, failures, limits = cache_engine
     for role, staged, local, *_ in pilot["receipts"]:
         before = local.read_bytes()
         args = ["--staged", *initial.completed.pin(staged), "--inputs", *pilot["inputs"], "--limits", *limits,

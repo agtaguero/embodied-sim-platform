@@ -176,6 +176,12 @@ python3 -B scripts/dev/build_image_batch.py --initial --commit "$COMMIT" \
   --staged "$DATA" "$DATA_SHA256" "$DATA_PEAK_BYTES"
 ```
 
+- 若只验证这一批 Dockerfile，在上面的命令末尾加 `--cache-only "$TOTAL_CACHE_BYTES"` 即执行。
+  使用与[单项目标](#只验证构建不增加本机镜像)相同的容量检查。所有暂存回执和各自申报的峰值先通过预检，
+  再在同一把本机锁下逐个执行。每次按最新空间和缓存总量核算当前角色，核对构建器及整个引擎的镜像清单。
+  共享盘上同时为构件展开和构建留空间。中途超限或镜像清单变化即停。任何异常或缺少完整报告时均不得判为成功。
+  `sim-platform-cache-batch.v1` 的 `checked` 记录实际通过的角色，整批通过需要 `decision=cache-only`。
+  不生成候选镜像，不能接 `--existing`、`--build-directory`、`--record-progress` 或 `--resume`。
 - 已有发布账本的更新用 `--handoff "$HANDOFF" "$HANDOFF_SHA256" --state "$SITE/releases.json"` 取代 `--initial`。
   传入与[主线交接](#核对本地主线事件)一致的基础镜像和构件库追加批次。只有 `build` 事件可以接续。
   角色、基础镜像或构件批次不一致，账本或主线变化时均停止。无变化、暂停或待复核配置的事件留在交接阶段。

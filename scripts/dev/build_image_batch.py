@@ -1,9 +1,10 @@
-"""Preflight a complete offline build batch. Write new local images only with --build-directory."""
+"""Budget an offline batch. --cache-only runs serial solves. Only --build-directory adds local images."""
 
 import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
 
 if __package__:
     from . import build_batch_progress, build_staged_image as single, image_handoff
@@ -33,6 +34,7 @@ def requests(options):
             staged=(path, digest), limits=options.limits, inputs=options.inputs, extend_catalog=options.extend_catalog,
             scratch_directory=options.scratch_directory, scratch_free_bytes=options.scratch_free_bytes,
             cache_check=None, cold=False, peak_bytes=int(peak), existing=reuse,
+            cache_only=getattr(options, "cache_only", None),
             build=None if reuse or not options.build_directory else options.build_directory / (role + ".json"),
         )
     if not jobs or existing or options.scratch_free_bytes < 0:
@@ -78,6 +80,46 @@ def preflight(root, options, jobs, state):
                 additional_tags=len(new), reserved_bytes=sum(new), built=[], deployed=False)
 
 
+def cache_series(root, options, jobs, identifier, engine_fd, check):
+    """One engine reservation, serial cache solves, no ordinary build outputs."""
+    if (options.existing or options.build_directory or options.record_progress or options.resume
+            or engine_fd is None):
+        raise ValueError("Cache batches cannot consume, resume or issue image receipts")
+    limits = single.pinned(*options.limits)
+    for job in jobs.values():
+        single.validate_cache(job, limits)
+        single.inspect_request(root, job)
+    check()
+    state = single.inventory.snapshot()
+    origin = single.inventory.cache_snapshot(options.scratch_directory)
+    blocked = {b for job in jobs.values() for b in single.cache_blockers(origin, job, limits, state)}
+    report = dict(schema="sim-platform-cache-batch.v1", source_commit=options.commit,
+                  event_id=identifier, limits_sha256=options.limits[1], inputs_sha256=options.inputs[1],
+                  cache_limit_bytes=options.cache_only, before=origin, decision="hold", blockers=sorted(blocked),
+                  requested=list(jobs), roles={}, checked=[], built=[], additional_tags=0, deployed=False)
+    if blocked:
+        return report
+    for index, (role, job) in enumerate(jobs.items(), 1):
+        check()
+        print(f"Cache check {index}/{len(jobs)} {role}", file=sys.stderr, flush=True)
+        result = single.run_locked(root, job, engine_fd=engine_fd, cache_origin=origin)
+        report["roles"][role] = result
+        if result["decision"] != "cache-only" or not result["cache_verified"]:
+            report["blockers"] = result["blockers"]
+            return report
+        report["checked"].append(role)
+    # A longer batch must still bind the original first stage and catalog at the end.
+    for job in jobs.values():
+        single.pinned(*job.staged)
+    single.inspect_request(root, next(iter(jobs.values())))
+    check()
+    report["after"] = single.inventory.cache_snapshot(options.scratch_directory)
+    report["blockers"] = single.cache_readback(origin, report["after"], options, limits)
+    if not report["blockers"]:
+        report["decision"] = "cache-only"
+    return report
+
+
 def run(root, options):
     with single.serial(options.scratch_directory) as engine_fd:
         return run_locked(root, options, engine_fd)
@@ -90,14 +132,16 @@ def run_locked(root, options, engine_fd):
         raise ValueError("Use an ordinary, absolute, empty output directory")
     jobs = requests(options)
     identifier = event(root, options, jobs)
-    progress = None
-    if getattr(options, "record_progress", False) or getattr(options, "resume", None):
-        progress = build_batch_progress.Progress(root, options, jobs, identifier)
 
     def check():
         if event(root, options, jobs) != identifier:
             raise ValueError("The site event changed during the batch")
 
+    if getattr(options, "cache_only", None) is not None:
+        return cache_series(root, options, jobs, identifier, engine_fd, check)
+    progress = None
+    if getattr(options, "record_progress", False) or getattr(options, "resume", None):
+        progress = build_batch_progress.Progress(root, options, jobs, identifier)
     initial = single.inventory.snapshot()
     report = preflight(root, options, jobs, initial)
     report.update(event_id=identifier, limits_sha256=options.limits[1], inputs_sha256=options.inputs[1])
@@ -149,7 +193,7 @@ def run_locked(root, options, engine_fd):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--commit", required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--initial", action="store_true")
@@ -164,7 +208,10 @@ def main(argv=None):
     parser.add_argument("--scratch-directory", type=Path, required=True)
     parser.add_argument("--scratch-free-bytes", type=int, required=True)
     parser.add_argument("--staged", nargs=3, action="append", required=True, metavar=("FILE", "SHA256", "PEAK_BYTES"))
-    parser.add_argument("--build-directory", type=Path)
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--build-directory", type=Path)
+    output.add_argument("--cache-only", type=int, metavar="TOTAL_CACHE_BYTES",
+                        help="Run offline solves under a total builder cache limit, without image receipts")
     progress = parser.add_mutually_exclusive_group()
     progress.add_argument("--record-progress", action="store_true",
                           help="Save verified prefixes in the new output directory and print their pins to stderr")
