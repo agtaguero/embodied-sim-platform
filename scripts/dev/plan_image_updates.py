@@ -345,6 +345,57 @@ def plan(root, commit, *, initial=False, base=None, state=None, roles=(), values
     }
 
 
+def accepted_state(path):
+    if path is None:
+        return None
+    if path.name == "pending.json" or path.absolute() != path.resolve() or not path.is_file():
+        raise ValueError("Select an ordinary accepted release file, never pending.json")
+    state = inventory.read(path)
+    if not isinstance(state, dict):
+        raise ValueError("Expected an accepted release inventory")
+    return state
+
+
+def automatic_plan(root, commit, *, roles=(), base=None, state=None):
+    """A diff is useful for preview. Only a known site origin can justify an incremental replacement."""
+    result = plan(root, commit, roles=roles, initial=base is None and state is None, base=base, state=state)
+    if state is None:
+        return result
+    images = state["current"]["images"]
+    variants = {key.partition("/")[0] for key in images if "/" in key}
+
+    @lru_cache(maxsize=None)
+    def recipes_at(source):
+        # A valid recipe for another role does not establish the accepted role's build origin.
+        catalog = json.loads(git(root, "cat-file", "blob", source + ":" + CATALOG))
+        return {name: item["dockerfile"] + ("#" + item["target"] if item.get("target") else "")
+                for name, item in catalog.items() if "dockerfile" in item}
+
+    ancestry = {}
+    for role, row in result["roles"].items():
+        previous = row["base"]
+        if previous and previous not in ancestry:
+            try:
+                git(root, "merge-base", "--is-ancestor", previous, result["source_commit"])
+                ancestry[previous] = True
+            except subprocess.CalledProcessError as exc:
+                if exc.returncode != 1:
+                    raise
+                ancestry[previous] = False
+        if row.get("unavailable_base"):
+            row.update(action="hold", blocker="unavailable-build-commit")
+        elif row["reason"] == "unknown-build-commit":
+            row.update(action="hold", blocker=row["reason"])
+        elif previous and not ancestry[previous]:
+            row.update(action="hold", blocker="non-ancestor-build-commit")
+        elif previous and any(image["recipe"] != recipes_at(previous).get(role)
+                              for key, image in images.items() if key.partition("/")[0] == role):
+            row.update(action="hold", blocker="build-recipe-mismatch")
+        elif role in variants and row["action"] == "build":
+            row.update(action="hold", blocker="active-variants")
+    return result
+
+
 def material_review(root, result, store):
     """List every lock requirement for changed, buildable roles. Never read payloads or call Docker."""
     commit = result["source_commit"]
@@ -447,11 +498,9 @@ def main():
     args = parser.parse_args()
     if (args.material_catalog is None) != (args.catalog_sha256 is None):
         parser.error("Supply --material-catalog and --catalog-sha256 together")
-    if args.state and args.state.name == "pending.json":
-        parser.error("Use the accepted release inventory, not a pending release")
     try:
         result = plan(build.ROOT, args.commit, initial=args.initial, base=args.base, roles=args.role,
-                      state=inventory.read(args.state) if args.state else None,
+                      state=accepted_state(args.state),
                       values=inventory.read(args.values) if args.values else None,
                       site=inventory.read(args.site) if args.site else None,
                       observed=inventory.read(args.observed) if args.observed else None)

@@ -104,22 +104,15 @@ def receipt_lock(root, receipt, commit, recipe):
 
 
 def required(root, commit, state, roles):
-    result = updates.plan(root, commit, state=state, initial=state is None, roles=roles)
-    held = [role for role, row in result["roles"].items() if row["action"] == "hold"]
+    result = updates.automatic_plan(root, commit, state=state, roles=roles)
+    held = {role: row.get("blocker", row["reason"])
+            for role, row in result["roles"].items() if row["action"] == "hold"}
     if held:
-        raise ValueError("Resolve held roles before automatic release: " + ", ".join(sorted(held)))
+        details = ", ".join(f"{role} ({reason})" for role, reason in sorted(held.items()))
+        if "non-ancestor-build-commit" in held.values():
+            details += ". The release must descend from every known active build commit"
+        raise ValueError("Resolve held roles before automatic release: " + details)
     changes = {role: row["recipe"] for role, row in result["roles"].items() if row["action"] == "build"}
-    if state:
-        if any("/" in key and key.partition("/")[0] in changes for key in state["current"]["images"]):
-            raise ValueError("Consolidate existing variants before replacing a role")
-        for row in result["roles"].values():
-            if row.get("unavailable_base"):
-                raise ValueError("Missing accepted commit history. Restore the local Git history before release")
-        for base in {row["base"] for row in result["roles"].values() if row["base"]}:
-            try:
-                updates.git(root, "merge-base", "--is-ancestor", base, commit)
-            except subprocess.CalledProcessError as exc:
-                raise ValueError("The release must descend from every known active build commit") from exc
     if not changes:
         raise ValueError("No image rebuild is required")
     return changes
@@ -198,11 +191,7 @@ def main():
     parser.add_argument("--pair", type=Path, nargs=2, action="append", required=True, metavar=("STAGED", "BUILT"))
     args = parser.parse_args()
     try:
-        if args.state and args.state.name == "pending.json":
-            raise ValueError("Use an accepted release, not a pending journal")
-        state = inventory.read(args.state) if args.state else None
-        if args.state and not isinstance(state, dict):
-            raise ValueError("Expected an accepted release inventory")
+        state = updates.accepted_state(args.state)
         pairs = ((inventory.read(a), inventory.read(b)) for a, b in args.pair)
         result = assemble(build.ROOT, state, args.commit, args.revision, args.role, pairs, check_receipt)
     except (OSError, TypeError, KeyError, ValueError, subprocess.CalledProcessError) as exc:

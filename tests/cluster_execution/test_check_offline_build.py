@@ -12,7 +12,7 @@ import sys
 import pytest
 
 from scripts.dev import build_capability_image as build, check_offline_build as check, offline_oci as oci
-from scripts.dev import plan_image_updates as updates
+from scripts.dev import plan_image_release as automatic, plan_image_updates as updates
 from scripts.dev import release_inventory as inventory
 
 
@@ -262,6 +262,7 @@ def test_accepted_baseline_uses_exact_source_and_never_changes_the_ledger(batch,
     role = report["roles"]["worker-data"]
     assert report["source_commit"] == head and role["base"] == base
     assert role["action"] == "build" and role["paths"] == [source] and role["requirements"] == 1
+    assert set(automatic.required(batch.repo, head, initial, ())) == {"worker-data"}
     assert inventory.read(batch.repo.parent / "releases.json") == initial
     pending = batch.repo.parent / "pending.json"
     save(pending, raw(initial))
@@ -278,13 +279,36 @@ def test_indeterminate_release_history_holds_the_role(batch, monkeypatch, capsys
     old = build.git(batch.repo, "rev-parse", "HEAD")
     head = change(batch.repo, "local_platform/shared.py")
     base = {"missing": "a" * 40, "unknown": None, "known": old, "newer": head}[source]
-    result = cli(batch, monkeypatch, capsys, "--state", release(batch, base, variant=variant),
-                 "--commit", old if source == "newer" else head, expected=1)
+    state = release(batch, base, variant=variant)
+    target = old if source == "newer" else head
+    result = cli(batch, monkeypatch, capsys, "--state", state, "--commit", target, expected=1)
     held = result["roles"]["worker-data"]
     assert result["blocked"] == ["worker-data"] and held["action"] == "hold"
     assert held["blockers"] == [reason] and not result["requirements"] and not result["bases"]
     if source == "missing":
         assert held["unavailable_base"] == base
+    with pytest.raises(ValueError, match=reason):
+        automatic.required(batch.repo, target, inventory.read(Path(state)), ())
+
+
+def test_same_digest_with_conflicting_origins_cannot_authorize_automatic_replacement(batch):
+    old = build.git(batch.repo, "rev-parse", "HEAD")
+    head = change(batch.repo, "local_platform/shared.py")
+    state = inventory.read(Path(release(batch, old, variant="1")))
+    state["current"]["images"]["worker-data/live"]["source_commit"] = head
+    preview = updates.plan(batch.repo, head, state=state)
+    assert preview["roles"]["worker-data"]["action"] == "build"
+    with pytest.raises(ValueError, match="unknown-build-commit"):
+        automatic.required(batch.repo, head, state, ())
+
+
+def test_wrong_registered_recipe_cannot_make_an_active_role_look_unchanged(batch):
+    head = build.git(batch.repo, "rev-parse", "HEAD")
+    state = inventory.read(Path(release(batch, head)))
+    row = state["current"]["images"]["worker-data"]
+    row["recipe"] = inventory.read(batch.repo / updates.CATALOG)["bench-libero"]["dockerfile"]
+    with pytest.raises(ValueError, match="build-recipe-mismatch"):
+        automatic.required(batch.repo, head, state, ())
 
 
 def test_batch_inputs_require_a_separate_digest_and_matching_catalog(batch):

@@ -77,34 +77,6 @@ def docker_image(reference, config):
     return "visible" if fields[1] == config else "wrong-config"
 
 
-def select(root, commit, roles, base, state):
-    """A diff is useful for preview. Only a known site origin can justify an incremental replacement."""
-    plan = updates.plan(root, commit, roles=roles, initial=base is None and state is None, base=base, state=state)
-    if state is None:
-        return plan
-    variants = {key.partition("/")[0] for key in state["current"]["images"] if "/" in key}
-    ancestry = {}
-    for role, row in plan["roles"].items():
-        previous = row["base"]
-        if previous and previous not in ancestry:
-            try:
-                updates.git(root, "merge-base", "--is-ancestor", previous, plan["source_commit"])
-                ancestry[previous] = True
-            except subprocess.CalledProcessError as exc:
-                if exc.returncode != 1:
-                    raise
-                ancestry[previous] = False
-        if row.get("unavailable_base"):
-            row.update(action="hold", blocker="unavailable-build-commit")
-        elif row["reason"] == "unknown-build-commit":
-            row.update(action="hold", blocker=row["reason"])
-        elif previous and not ancestry[previous]:
-            row.update(action="hold", blocker="non-ancestor-build-commit")
-        elif role in variants and row["action"] == "build":
-            row.update(action="hold", blocker="active-variants")
-    return plan
-
-
 def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False,
           base=None, state=None, stage_directory=None, min_free_bytes=None, max_tar_bytes=None):
     if max_tar_bytes is not None:
@@ -114,7 +86,7 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
     if (stage_directory is None) != (min_free_bytes is None):
         raise ValueError("Provide --stage-directory and --min-free-bytes together")
     inputs, store = open_inputs(path, checksum)
-    plan = select(root, commit, roles, base, state)
+    plan = updates.automatic_plan(root, commit, roles=roles, base=base, state=state)
     review = updates.material_review(root, plan, store)
     driver = docker_driver() if check_docker and review["base_inputs"] else "not-checked"
     bases = {}
@@ -198,13 +170,7 @@ def main():
     parser.add_argument("--check-docker", action="store_true", help="Probe current buildx driver and image store")
     args = parser.parse_args()
     try:
-        state = None
-        if args.state is not None:
-            if args.state.name == "pending.json" or args.state.absolute() != args.state.resolve() or not args.state.is_file():
-                raise ValueError("Select an ordinary accepted release file, never pending.json")
-            state = json.loads(args.state.read_bytes())
-            if not isinstance(state, dict):
-                raise ValueError("Expected an accepted release object")
+        state = updates.accepted_state(args.state)
         report = check(
             build.ROOT, args.commit, args.role, args.inputs, args.inputs_sha256,
             {key: getattr(args, key.lower()) for key in DEFAULTS},

@@ -168,6 +168,21 @@ def test_two_builds_then_web_only_change_uses_confirmed_baseline(repo, builder, 
         release.verify_plan(repo, state, update)
 
 
+@pytest.mark.parametrize("command", [release, updates])
+def test_pending_journal_alias_is_rejected_before_any_planning(repo, monkeypatch, capsys, command):
+    pending = repo / "pending.json"
+    pending.write_text("not an inventory")
+    alias = repo / "releases.json"
+    alias.symlink_to(pending)
+    args = ["plan", "--state", str(alias), "--commit", "HEAD"]
+    if command is release:
+        args.extend(["--revision", "r2", "--pair", "a", "b"])
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit, match="2"):
+        command.main()
+    assert "ordinary accepted release" in capsys.readouterr().err
+
+
 def test_unmatched_or_stale_builds_never_form_a_release(repo, builder):
     pair = builder()
     with pytest.raises(ValueError, match="Missing required builds: web"):
