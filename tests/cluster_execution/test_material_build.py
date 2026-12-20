@@ -137,6 +137,52 @@ def test_offline_wheels_require_compatible_staged_files_even_with_warm_cache(tmp
     assert prepare()[0]["source"] == "cache"
 
 
+@pytest.mark.parametrize("mode", ["normal", "reader", "corrupt", "no-input", "multiple", "pip-failure", "online"])
+def test_direct_install_keeps_the_read_only_wheels_and_target_hash_checks(tmp_path, monkeypatch, mode):
+    staged, cache, lock = tmp_path / "staged", tmp_path / "warm", tmp_path / "lock.txt"
+    staged.mkdir()
+    filename = "sample-1.0-py3-none-any.whl"
+    pin = sha256(b"verified").hexdigest()
+    lock.write_text("sample==1.0 --hash=sha256:" + pin)
+    wheel = staged / filename
+    wheel.write_bytes(b"corrupt" if mode == "corrupt" else b"verified")
+    before = wheel.stat()
+    calls = []
+
+    def invoke(cmd, *, check):
+        assert check
+        calls.append(cmd)
+        if mode == "pip-failure":
+            raise subprocess.CalledProcessError(1, cmd)
+
+    flags = ["--install"] + (["--no-deps"] if mode == "reader" else [])
+    if mode != "no-input":
+        flags.extend(["--cache", str(staged)])
+    if mode == "multiple":
+        flags.extend(["--cache", str(tmp_path)])
+    monkeypatch.setenv("SIM_BUILD_OFFLINE", "0" if mode == "online" else "1")
+    monkeypatch.setattr(subprocess, "run", invoke)
+    monkeypatch.setattr(sys, "argv", ["prepare", "--lock", str(lock), "--output", str(cache), *flags])
+    if mode in {"multiple", "no-input", "corrupt"}:
+        with pytest.raises(ValueError if mode == "corrupt" else SystemExit):
+            wheels.main()
+        assert not calls and not cache.exists()
+        return
+    if mode == "pip-failure":
+        with pytest.raises(subprocess.CalledProcessError):
+            wheels.main()
+    else:
+        wheels.main()
+    command, = calls
+    assert command[:4] == [sys.executable, "-m", "pip", "install"]
+    assert {"--no-index", "--no-cache-dir", "--only-binary=:all:", "--require-hashes"} <= set(command)
+    assert ("--no-deps" in command) == (mode == "reader")
+    assert command[-2:] == ["-r", str(lock)]
+    assert command[command.index("--find-links") + 1] == str(cache if mode == "online" else staged)
+    assert cache.exists() == (mode == "online") and wheel.stat().st_mtime_ns == before.st_mtime_ns
+    assert list(staged.iterdir()) == [wheel]
+
+
 def test_offline_debian_requires_staged_archive_even_with_warm_cache(tmp_path, monkeypatch):
     cache, materials = tmp_path / "warm", tmp_path / "materials"
     cache.mkdir()

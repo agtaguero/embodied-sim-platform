@@ -492,6 +492,8 @@ python3 scripts/dev/build_capability_image.py cpu-data --commit HEAD \
 提供构件库时自动启用离线模式。先按锁定位库内包，缺件可由显式指定的包目录补充。
 被选中的库内对象损坏时直接停止。暂存 wheel 或系统包时同步核对 SHA-256，npm 还核对
 package-lock 中的 SHA-512。只向镜像构建目录写入所需的文件，不复制整库。
+离线 Python 构建在目标解释器内直接核对并读取只读挂载的 wheel，pip 仍按完整哈希锁安装。
+不再把这些包另存一份到每组 BuildKit 缓存挂载。Docker 的构建上下文、镜像层和解包开销仍需计入预算。
 原生配方默认使用该批次的稀疏 Git 包，在私有临时目录中核对包、提交和根树，
 再仅展开配方选择的源码。只有目录未收录的提交才从显式指定的 `--source-directory` 补充。
 回执的 `material_catalog` 记录索引、实际使用的对象摘要及源码取得方式，不含宿主路径。

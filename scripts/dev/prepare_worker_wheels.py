@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 from urllib.error import URLError
 from urllib.parse import unquote, urljoin, urlsplit
@@ -98,7 +99,8 @@ def index_candidates(index, package, version, hashes, ranks, opener):
 def prepare(lock, caches, output, *, mirror=MIRROR, pytorch_channel=None, opener=fetch, offline=False):
     ranks = {tag: i for i, tag in enumerate(sys_tags())}
     lines = locked_wheel_requirements(lock.read_bytes())
-    output.mkdir(parents=True, exist_ok=True)
+    if not offline or output not in caches:
+        output.mkdir(parents=True, exist_ok=True)
     local = {}
     # A warm build cache must not disguise missing operator-supplied inputs.
     for order, directory in enumerate(caches if offline else [output, *caches]):
@@ -155,6 +157,8 @@ def main():
     parser.add_argument("--lock", type=Path, required=True)
     parser.add_argument("--cache", action="append", type=Path, default=[], help="Existing wheel directory, repeatable")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--install", action="store_true", help="Install the verified lock with the target interpreter")
+    parser.add_argument("--no-deps", action="store_true", help="Install only the explicitly listed distribution subset")
     parser.add_argument("--offline", action="store_true", default=os.environ.get("SIM_BUILD_OFFLINE") == "1",
                         help="Require compatible verified inputs from the supplied cache directories")
     parser.add_argument("--mirror", default=MIRROR, help="HTTPS simple index for ordinary PyPI wheels")
@@ -162,9 +166,24 @@ def main():
     args = parser.parse_args()
     if args.pytorch_channel and not re.fullmatch(r"cu[0-9]{3}|cpu", args.pytorch_channel):
         parser.error("Expected cuNNN or cpu as the PyTorch channel")
-    rows = prepare(args.lock, args.cache, args.output, mirror=args.mirror,
+    if args.no_deps and not args.install:
+        parser.error("--no-deps requires --install")
+    wheels = args.output
+    if args.install and args.offline:
+        # BuildKit already exposes the selected files as a read-only bind mount. Avoid a second
+        # persistent copy per cache namespace. Both the target ABI and pip hashes are still checked.
+        if len(args.cache) != 1:
+            parser.error("Direct offline installation requires exactly one staged wheel directory")
+        wheels = args.cache[0]
+    rows = prepare(args.lock, args.cache, wheels, mirror=args.mirror,
                    pytorch_channel=args.pytorch_channel, offline=args.offline)
     print(json.dumps({"lock_sha256": hashlib.sha256(args.lock.read_bytes()).hexdigest(), "wheels": rows}, indent=2))
+    if args.install:
+        subprocess.run([
+            sys.executable, "-m", "pip", "install", "--no-index", "--find-links", str(wheels),
+            "--no-cache-dir", "--only-binary=:all:", "--require-hashes", *(["--no-deps"] if args.no_deps else []),
+            "-r", str(args.lock),
+        ], check=True)
 
 
 if __name__ == "__main__":

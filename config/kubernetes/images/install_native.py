@@ -94,27 +94,10 @@ def runtimes():
         lock = base / "locks" / (runtime["name"] + ".txt")
         wheels = Path("/var/cache/native-wheels") / runtime["lock_sha256"]
         prepare = [python, "/opt/build-tools/scripts/dev/prepare_worker_wheels.py",
-                   "--lock", str(lock), "--cache", "/opt/native-wheels", "--output", str(wheels)]
+                   "--install", "--lock", str(lock), "--cache", "/opt/native-wheels", "--output", str(wheels)]
         if "pytorch_channel" in runtime:
             prepare.extend(["--pytorch-channel", runtime["pytorch_channel"]])
         subprocess.run(prepare, check=True)
-        subprocess.run(
-            [
-                python,
-                "-m",
-                "pip",
-                "install",
-                "--only-binary=:all:",
-                "--require-hashes",
-                "--no-index",
-                "--no-cache-dir",
-                "--find-links",
-                str(wheels),
-                "-r",
-                str(lock),
-            ],
-            check=True,
-        )
         subprocess.run([python, "-m", "pip", "check"], check=True)
         if runtime.get("install_ffmpeg_tool"):
             binary = Path(subprocess.check_output(
