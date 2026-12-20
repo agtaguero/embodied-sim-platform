@@ -17,7 +17,7 @@ from local_platform.version import VERSION
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import freeze_for_snapshot, ordinary_path, snapshot_connection, sync_directory
 from . import history as archive
-from .files import inventory, object_path, stream_digest, verify_frozen_records
+from .files import inventory, object_path, publish_new, stream_digest, verify_frozen_records
 from .history import HISTORY
 from .tables import SQLITE_TABLES, DomainTable, measure, quote
 
@@ -36,14 +36,17 @@ def encoded(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()
 
 
-def write_document(path, value):
+def write_document(path, value, *, exclusive=False):
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         tmp = Path(stream.name)
         try:
             stream.write(encoded(value))
             stream.flush()
             os.fsync(stream.fileno())
-            tmp.replace(path)
+            if exclusive:
+                publish_new(tmp, path)
+            else:
+                tmp.replace(path)
         finally:
             tmp.unlink(missing_ok=True)
 
@@ -295,9 +298,9 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
         sync_directory(vault)
         for item in list(vault.iterdir()):
             if item.name != "snapshot.json":
-                item.rename(destination / item.name)
+                publish_new(item, destination / item.name)
         sync_directory(destination)
-        (vault / "snapshot.json").rename(destination / "snapshot.json")
+        publish_new(vault / "snapshot.json", destination / "snapshot.json")
         sync_directory(destination)
         sync_directory(destination.parent)
         return value

@@ -213,6 +213,21 @@ def test_aborted_or_stale_sources_cannot_activate_another_copy(pair):
     assert pair.marker.exists()
 
 
+@pytest.mark.parametrize("file", ["migration-handoff.json", "database-authority.json"])
+def test_activation_does_not_overwrite_a_concurrent_claim(pair, monkeypatch, file):
+    publish = handoff.publish
+
+    def intercept(path, value):
+        if path.name == file:
+            path.write_bytes(b"other")
+        publish(path, value)
+
+    monkeypatch.setattr(handoff, "publish", intercept)
+    with pytest.raises(FileExistsError):
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "VERIFIED" and (pair.live / file).read_bytes() == b"other"
+
+
 @pytest.mark.parametrize("step", ["migration-handoff.json", freeze.MARKER, "database-authority.json", "commit"])
 @pytest.mark.parametrize("abort", [False, True])
 def test_pending_cutover_can_resume_or_abort_after_each_durable_write(pair, monkeypatch, step, abort):

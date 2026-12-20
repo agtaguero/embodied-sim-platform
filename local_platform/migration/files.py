@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import ctypes
+import errno
 from hashlib import sha256
 import json
 import os
@@ -17,6 +19,24 @@ from local_platform.persistence.freeze import ordinary_path, unclosed_files
 DOCUMENT_DIRS = {"plans", "jobs", "keys", "dataset-bindings", "dataset-deletions"}
 DOCUMENT_NAMES = {"source-families.json", "source-family-aliases.json", "archived-plans.json", "dataset-pins.json"}
 VALIDATION_ROOTS = ("generation/native-validations", "generation/native-validation-records")
+
+
+def publish_new(staged, destination):
+    """Publish a file or tree on Linux without replacing even an empty concurrent directory."""
+    # Checking existence and then calling rename leaves a race for long-running restores.
+    # The host utility and the control image both target Linux. Fail closed elsewhere.
+    rename = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if rename is None:
+        raise OSError(errno.ENOSYS, "Atomic migration publication requires renameat2")
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+    src, dst = os.fsencode(staged), os.fsencode(destination)
+    if b"\x00" in src or b"\x00" in dst:
+        raise ValueError("Invalid migration path")
+    at_fdcwd, no_replace = -100, 1
+    if rename(at_fdcwd, src, at_fdcwd, dst, no_replace):
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), os.fspath(destination))
 
 
 def generation_document(path):

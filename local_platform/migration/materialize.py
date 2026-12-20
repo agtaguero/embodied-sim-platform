@@ -9,7 +9,7 @@ import stat
 from tempfile import TemporaryDirectory
 
 from local_platform.persistence.freeze import MARKER, ordinary_path
-from .files import copy_stamp, file_stamp, measured_stream, recheck_files, regular_stream, walk_sources
+from .files import copy_stamp, file_stamp, measured_stream, publish_new, recheck_files, regular_stream, walk_sources
 from .snapshot import read_manifest, verify_snapshot, write_document
 
 BINDING = "migration-file-source.json"
@@ -57,7 +57,7 @@ def materialize(vault, destination):
             # An update on the same timestamp tick may otherwise preserve the entire stamp.
             write_document(staged / STAMPS, {"source": binding(manifest), "files": stamps,
                                              "bound_ctime_ns": (staged / BINDING).lstat().st_ctime_ns})
-        staged.rename(destination)
+        publish_new(staged, destination)
     return binding(manifest)
 
 

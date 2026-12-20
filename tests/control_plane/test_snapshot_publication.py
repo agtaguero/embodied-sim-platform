@@ -30,6 +30,67 @@ def source(tmp_path, monkeypatch):
     return root
 
 
+def test_publication_requires_atomic_no_replace_even_when_target_was_absent(tmp_path, monkeypatch):
+    from local_platform.migration import files
+
+    source, dest = tmp_path / "temporary", tmp_path / "new"
+    source.mkdir()
+    with pytest.raises(ValueError, match="path"):
+        files.publish_new(source, str(dest) + "\0ignored")
+    monkeypatch.setattr(files.ctypes, "CDLL", lambda *_args, **_kw: object())
+    with pytest.raises(OSError) as error:
+        files.publish_new(source, dest)
+    assert error.value.errno == errno.ENOSYS and source.is_dir() and not dest.exists()
+
+
+@pytest.mark.parametrize("member", ["databases", "objects", "snapshot.json"])
+def test_new_snapshot_never_replaces_an_entry_created_during_capture(source, tmp_path, monkeypatch, member):
+    vault = tmp_path / "vault"
+    destination = vault / member
+    verify = snapshot.verify_frozen_state
+    prior = []
+
+    def create(*args):
+        result = verify(*args)
+        if member == "snapshot.json":
+            destination.write_bytes(b"other")
+        else:
+            destination.mkdir()
+        prior.append(destination.stat())
+        return result
+
+    monkeypatch.setattr(snapshot, "verify_frozen_state", create)
+    with pytest.raises(FileExistsError):
+        snapshot.capture(source, vault)
+    assert os.path.samestat(destination.stat(), prior[0])
+    if member == "snapshot.json":
+        assert destination.read_bytes() == b"other"
+    else:
+        assert not list(destination.iterdir()) and not (vault / "snapshot.json").exists()
+    writable(source)
+
+
+def test_hydration_does_not_adopt_a_new_empty_directory(source, tmp_path, monkeypatch):
+    from local_platform.migration import materialize
+
+    vault, destination = tmp_path / "vault", tmp_path / "new"
+    snapshot.capture(source, vault)
+    original = materialize.verify_snapshot
+    prior = []
+
+    def create(*args, **kwargs):
+        result = original(*args, **kwargs)
+        destination.mkdir()
+        prior.append(destination.stat())
+        return result
+
+    monkeypatch.setattr(materialize, "verify_snapshot", create)
+    with pytest.raises(FileExistsError):
+        materialize.materialize(vault, destination)
+    assert os.path.samestat(destination.stat(), prior[0]) and not list(destination.iterdir())
+    assert not list(tmp_path.glob(".migration-files-*"))
+
+
 def writable(source):
     assert not os.path.lexists(source / freeze.MARKER)
     with freeze.claim_application_root(source):

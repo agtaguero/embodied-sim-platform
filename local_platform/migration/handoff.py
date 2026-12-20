@@ -11,7 +11,8 @@ from .snapshot import read_manifest, verify_frozen_state, write_document
 
 
 def publish(path, value):
-    write_document(path, value)
+    # Only the source freeze is an update. Tickets and target bindings are first-writer-only.
+    write_document(path, value, exclusive=path.name != MARKER)
     sync_directory(path.parent)
 
 

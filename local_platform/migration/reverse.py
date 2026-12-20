@@ -277,7 +277,7 @@ def reverse(credential, vault, current_files, destination):
             transfer.recheck_files(_current_artifacts(tmp, set()), copies)
             verify_ownership()
             check_file_root(current_files, instance, source, digest)
-            os.rename(tmp, destination)
+            transfer.publish_new(tmp, destination)
         except BaseException:
             shutil.rmtree(tmp)
             raise

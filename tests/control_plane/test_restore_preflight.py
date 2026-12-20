@@ -65,7 +65,7 @@ def test_pgdata_is_a_user_schema_in_postgres(empty_postgres_target):
 @pytest.mark.parametrize("case", [
     "fresh", "retry", "damaged", "missing", "bad-client", "occupied", "active", "wrong-instance",
     "target-filled", "target-changed", "object-failure", "file-failure", "restore-failure",
-    "dump-replaced", "dump-overwritten", "same-length-corruption", "no-scratch",
+    "dump-replaced", "dump-overwritten", "same-length-corruption", "no-scratch", "concurrent-directory",
 ])
 def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
     events = []
@@ -125,6 +125,8 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
 
     def hydrate(*args):
         events.append("files")
+        if case == "concurrent-directory":
+            destination.mkdir()
         if case == "file-failure":
             raise ValueError("files")
         if case == "dump-replaced":
@@ -169,7 +171,11 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
     monkeypatch.setattr(backup, "verify_versions", verify)
     monkeypatch.setattr(backup, "hydrate", hydrate)
     monkeypatch.setattr(backup.subprocess, "run", run)
-    if case in {"fresh", "retry", "dump-replaced", "dump-overwritten"}:
+    if case == "concurrent-directory":
+        with pytest.raises(FileExistsError):
+            backup.restore("isolated", vault, destination)
+        assert destination.is_dir() and not list(destination.iterdir())
+    elif case in {"fresh", "retry", "dump-replaced", "dump-overwritten"}:
         assert backup.restore("isolated", vault, destination)["state"] == "FROZEN"
         assert (destination / "database-authority.json").is_file()
         assert events.count("objects") == events.count("files") == events.count("tables") == 1

@@ -17,7 +17,7 @@ from psycopg.conninfo import make_conninfo
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import legacy_ownership, ordinary_path
 from local_platform.persistence.postgres import connect, require_schema
-from .files import hydrate, inventory, stream_digest
+from .files import hydrate, inventory, publish_new, stream_digest
 from .materialize import BINDING, binding, check_file_root, check_hydrated_files, recheck_hydrated_files
 from .object_recovery import frozen_revisions, verify_versions
 from .snapshot import encoded, write_document
@@ -203,7 +203,7 @@ def backup(credential, current_files, destination, *, object_credential=None, re
         write_document(vault / "recovery.json", report)
         verify_ownership()
         check_file_root(files, instance, source, digest)
-        vault.rename(destination)
+        publish_new(vault, destination)
     return {"sha256": report["sha256"], "tables": len(report["tables"]), "files": len(report["files"]),
             "object_revisions": len(report["object_revisions"]), "replica_checked": replica_checked}
 
@@ -285,7 +285,7 @@ def restore(credential, vault, destination, *, object_credential=None):
             files / "database-authority.json", {"schema": "sim-platform-database-root.v1", "instance_id": instance}
         )
         check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
-        files.rename(destination)
+        publish_new(files, destination)
     return {"state": "FROZEN", "sha256": expected, "tables": len(report["tables"]), "files": len(report["files"]),
             "object_revisions": len(revisions)}
 

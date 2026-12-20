@@ -337,6 +337,17 @@ def test_reverse_preserves_business_history_without_worker_tasks(tmp_path, monke
         assert db.execute("SELECT count(*) FROM business_events").fetchone() == (0 if prior == "work" else 2,)
 
 
+def test_reverse_never_replaces_a_concurrent_empty_destination(tmp_path, monkeypatch):
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    source.mkdir()
+    with frozen_database(source, vault, live, monkeypatch) as (db, _):
+        monkeypatch.setattr(reverse, "preserve", lambda *_: out.mkdir())
+        with pytest.raises(FileExistsError):
+            reverse.reverse(None, vault, live, out)
+        assert out.is_dir() and not list(out.iterdir()) and not list(tmp_path.glob(".domain-restore-*"))
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+
+
 @pytest.mark.parametrize("fault", ["added", "removed", "replaced", "late-copy", "copy-readback", "interrupted"])
 def test_reverse_failure_never_publishes_incomplete_files(tmp_path, monkeypatch, fault):
     from local_platform.migration import files

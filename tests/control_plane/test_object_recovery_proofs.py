@@ -182,7 +182,7 @@ def test_two_paths_can_retain_one_exact_historical_object():
     assert revision["files"] == [member()]
 
 
-@pytest.mark.parametrize("mode", ["empty", "same", "complete", "partial", "bad-read", "lock"])
+@pytest.mark.parametrize("mode", ["empty", "same", "complete", "partial", "bad-read", "lock", "concurrent-directory"])
 def test_backup_receipt_and_publication_require_completed_checks(tmp_path, monkeypatch, mode):
     source, destination = tmp_path / "files", tmp_path / "output"
     source.mkdir()
@@ -202,6 +202,8 @@ def test_backup_receipt_and_publication_require_completed_checks(tmp_path, monke
         if mode == "lock":
             from local_platform.persistence.freeze import OWNER
             (source / OWNER).rename(tmp_path / "prior-lock")
+        if mode == "concurrent-directory":
+            destination.mkdir()
 
     monkeypatch.setattr(backup.subprocess, "run", dump)
     if mode == "partial":
@@ -215,7 +217,11 @@ def test_backup_receipt_and_publication_require_completed_checks(tmp_path, monke
         replica.exact.side_effect = ValueError("version changed")
     monkeypatch.setattr(recovery, "S3Versions", Mock(side_effect=[primary, replica]))
     options = {"object_credential": "first", "recovery_object_credential": "second"}
-    if mode in ("partial", "same", "bad-read", "lock"):
+    if mode == "concurrent-directory":
+        with pytest.raises(FileExistsError):
+            backup.backup("mock", source, destination, **options)
+        assert destination.is_dir() and not list(destination.iterdir())
+    elif mode in ("partial", "same", "bad-read", "lock"):
         with pytest.raises(ValueError, match="partial history|same|version changed|ownership lock changed"):
             backup.backup("mock", source, destination, **options)
         assert not destination.exists()
