@@ -49,7 +49,8 @@
 
 - 首批三项共用平台锁和前端锁。第二批为 `worker-resource`、`worker-lerobot-export`、`worker-mujoco`、`replay-libero-cpu`。
   数据导入与普通下载先验，专用导出单独验收。首个 GPU 任务不要求先完成所有导出。
-- `bench-maniskill` 和 `policy-maniskill-torch` 可利用已有输入先验 GPU 仿真与 CPU 推理。
+- `bench-maniskill` 和 `policy-maniskill-torch` 已完成[本机 GPU 仿真与 CPU 推理](../validation/local-workstation-audit-20261220.md#单侧使用-gpu-的原生检查)。
+  站点另验每个检查点的路由、模型目录、预检与任务分别启动、两侧退出后释放卡。模型未达到目标与任务执行失败分别记录。
   同步准备 `bench-libero`、`policy-openpi` 的独立配方，验 CPU 仿真与 GPU 推理。再接 `policy-openvla-oft`、`policy-groot`。
   这两个方向均不能证明两侧共享一张 GPU。
 - 双侧 GPU 分别验证 `bench-simpler` 与 `policy-octo`、`bench-robotwin` 与 `policy-openpi`、
