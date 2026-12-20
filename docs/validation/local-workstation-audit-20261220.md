@@ -119,6 +119,37 @@ RoboCasa 合成镜像的 4 项 robomimic 诊断与登记清单相符。官方接
   RoboDojo 的 Isaac Sim 对 FastAPI 和其策略环境中的 LeRobot 对 rerun-sdk 另有版本冲突。
   这些是静态元数据差异，须以固定源码、实际导入路径和任务复验区分可选路径与必需依赖。
 
+## 两套 OpenPI 的原件与分支差异
+
+[输入锁](../../config/runtime-specs/policy-pi05/image-inputs.lock.json)固定 Linux amd64、CPython 3.11.16、
+glibc 2.36 和现有参考环境的文件名与摘要。用工程开发环境或含 packaging、tomli 的验证环境执行。
+仅核通用版时去掉最后的分支参数。输入目录与摘要由各站点的独立回执提供。
+
+```bash
+.venv/bin/python -B scripts/dev/check_openpi_materials.py --commit HEAD \
+  --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256" \
+  --verify-payloads --fork-repack-sha256 "$FORK_REPACK_SHA256"
+```
+
+逐项读取指定提交及构件库。源文件始终核对，发行包默认只查目录，加 `--verify-payloads` 才读包并校验标签。
+输出列出已选文件、缺件、待锁成品及备选文件。退出 1 表示仍有缺口或分歧，退出 2 表示输入无效。
+本次核对没有解释或执行任何上游安装脚本。原始文件摘要不能替代成品锁或授予发布资格。
+
+- 通用版的 Git 包与固定提交一致，71 份登记文件全部通过。按上游 `uv.lock` 解析当前 Linux 平台的
+  标记和可选依赖，含 gRPC 的 203 个包与参考版本相符。去掉两个可编辑项目和 LeRobot 后为 200 项。
+  700 项构件目录中可复用 82 个 wheel 和 1 个源码包，共 3,302,275,796 字节，已读回。
+  还缺 116 个 wheel、evdev 1.9.2 源码共 620,315,925 字节，以及 LeRobot 固定提交。
+- RoboCasa 使用独立分支。构件库中重新打包的 482,241 字节归档通过自身摘要和 150 个文件的
+  路径、大小、内容核对。原版 442,088 字节压缩包没有在本次检查中读回。参考环境比通用版
+  多 pytest、pluggy、iniconfig 三项，另需 370,222 字节。packaging 与通用版共用。
+- 分支锁加同样的 gRPC 通信和推理依赖得到 208 项，参考环境有 206 项。分支的 av 14.4.0、chex 0.1.89
+  与通用版的 17.0.0、0.1.90 不同。分支客户端还要求 tree 0.2.4 和 svgwrite 1.4.3，后者已入库。
+  两套源码的 Git 依赖都指向同一 LeRobot 提交，分支项目要求 0.3.3，锁和参考环境记录 0.1.0。
+  保留分歧，后续须验证该提交的元数据、客户端实际导入与前向，不能默认替换或删包。
+- 按分支锁单独估算，发行文件缺 619,620,019 字节。与通用版合并去重后缺 656,079,823 字节，
+  另计 Git、构建工具及重试。对照前述 468 项候选，仅 av 14.4.0 的 35,287,279 字节是新增备选。
+  两种口径不能相加。本轮只核对原件，没有下载。antlr4-python3-runtime、evdev、LeRobot 仍待锁定成品。
+
 ## LIBERO 原件与构建风险
 
 按指定清单 `pending11-bench.csv` 核对 29 份原件，26 个 wheel、3 个源码包，共 55,561,530 字节。

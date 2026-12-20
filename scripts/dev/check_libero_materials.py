@@ -11,13 +11,13 @@ from urllib.parse import unquote, urlsplit
 if __package__:
     from . import build_capability_image as build, plan_image_updates as updates, prepare_mimicgen_sdists as sources
     from .image_materials import MaterialCatalog
-    from .ingest_image_materials import wheel_tags
+    from .ingest_image_materials import available
 else:
     import build_capability_image as build
     import plan_image_updates as updates
     import prepare_mimicgen_sdists as sources
     from image_materials import MaterialCatalog
-    from ingest_image_materials import wheel_tags
+    from ingest_image_materials import available
 
 
 LOCK = build.ROOT / updates.LIBERO_INPUTS
@@ -60,25 +60,6 @@ def validate_origin(row):
         suffix = "-" + version + ".tar.gz"
         if not filename.endswith(suffix) or re.sub("[-_.]+", "-", filename.removesuffix(suffix).lower()) != name:
             raise ValueError("Invalid source archive for " + name)
-
-
-def available(store, filename, digest, verify, size=None):
-    wheel = filename.endswith(".whl")
-    current = (store.wheels if wheel else store.sdists).get(filename)
-    if current is None:
-        return False
-    if current != digest:
-        raise ValueError("Catalog digest differs for " + filename)
-    if verify:
-        path = store.blob(digest)
-        if size is not None and path.stat().st_size != size:
-            raise ValueError("Distribution size differs for " + filename)
-        with path.open("rb") as stream:
-            if build.copy_digest(stream) != digest:
-                raise ValueError("Object digest differs for " + filename)
-        if wheel:
-            wheel_tags(filename, path)
-    return True
 
 
 def check(store, *, read=Path.read_bytes, verify=False):

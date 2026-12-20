@@ -129,6 +129,25 @@ def wheel_tags(filename, path):
         raise ValueError("Wheel tags disagree with the filename: " + filename)
 
 
+def available(store, filename, digest, verify, size=None):
+    wheel = filename.endswith(".whl")
+    current = (store.wheels if wheel else store.sdists).get(filename)
+    if current is None:
+        return False
+    if current != digest:
+        raise ValueError("Catalog digest differs for " + filename)
+    if verify:
+        path = store.blob(digest)
+        if size is not None and path.stat().st_size != size:
+            raise ValueError("Distribution size differs for " + filename)
+        with path.open("rb") as stream:
+            if build.copy_digest(stream) != digest:
+                raise ValueError("Object digest differs for " + filename)
+        if wheel:
+            wheel_tags(filename, path)
+    return True
+
+
 def stage(path, temp, pins, planned):
     name = path.name
     kind = next((kind for suffix, kind in ((".whl", "wheel"), (".deb", "deb"), (".tgz", "npm"), (".tar.gz", "sdist"))

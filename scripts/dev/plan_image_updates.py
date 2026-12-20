@@ -29,6 +29,7 @@ CATALOG = IMAGES + "catalog.json"
 WORKSTATION = IMAGES + "workstation-release.json"
 SPECS = "config/runtime-specs/"
 LIBERO_INPUTS = SPECS + "libero/evaluation-inputs.lock.json"
+OPENPI_INPUTS = SPECS + "policy-pi05/image-inputs.lock.json"
 LOCKS = "config/requirements/"
 CAPTURE = SPECS + "capture-mujoco/image-build.json"
 # Additional locks read by build.mimicgen_inputs. Its task definition also
@@ -152,6 +153,8 @@ def compare(root, base, target, catalog, roles):
     def affected(path):
         if path in {LIBERO_INPUTS, "scripts/dev/check_libero_materials.py"}:
             return {"bench-libero"}
+        if path in {OPENPI_INPUTS, "scripts/dev/check_openpi_materials.py", "scripts/dev/openpi_sources.py"}:
+            return {"policy-openpi", "policy-openpi-robocasa"}
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}
         if path in {".dockerignore", ".gitattributes", "scripts/dev/build_capability_image.py",
