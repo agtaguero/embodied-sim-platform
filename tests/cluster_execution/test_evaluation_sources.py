@@ -19,6 +19,43 @@ def selected(desc, name):
     return any(name == p or name.startswith(p + "/") for p in desc["paths"])
 
 
+@pytest.mark.parametrize("role,projects", [
+    ("bench-libero", [("libero", "0.1.0")]),
+    ("bench-robocasa", [("robocasa", "1.0.1"), ("robosuite", "1.5.2")]),
+    ("policy-octo", [("octo", None)]),
+])
+def test_evaluation_checkout_binds_real_editable_contract_without_running_setup(tmp_path, monkeypatch, role, projects):
+    records = [build.native_source_record(s, read)[0] for s in sources.selection(read, role)]
+    root = tmp_path / "sources"
+    for record, (name, version) in zip(records, projects):
+        checkout = root / record["destination"]
+        checkout.mkdir(parents=True)
+        build.git(checkout, "init", "--quiet", "--template=")
+        metadata = f"version={version!r}" if version else "packages=['octo']"
+        (checkout / "setup.py").write_text(f"raise RuntimeError\nsetup(name={name!r}, {metadata})")
+    # Exercise the real origin and project checks independently of the benchmark assets.
+    monkeypatch.setattr(sources, "_verify_files", lambda directory, expected: None)
+    monkeypatch.setattr(sources, "_protocol", lambda *args: {})
+    sources.verify(tmp_path, records, read, role, evaluator={} if role == "bench-robocasa" else None)
+    for record in records[:len(projects)]:
+        assert build.git(root / record["destination"], "config", "--local", "remote.origin.url") == record["repository"]
+    (root / records[0]["destination"] / "setup.py").write_text("setup(name='other', version='0.1.0')")
+    with pytest.raises(ValueError, match="changed"):
+        sources.verify(tmp_path, records, read, role, evaluator={} if role == "bench-robocasa" else None)
+
+
+@pytest.mark.parametrize("declaration", [
+    "setup(name='octo', packages=['other'])",
+    "setup(name='octo', version='0.0.0', packages=['octo'])",
+    "setup(name='octo', packages=['octo'], **more)",
+    "setup(name=get_name(), packages=['octo'])",
+    "setup(name='octo', packages=['octo'])\nsetup()",
+])
+def test_unversioned_octo_requires_its_exact_static_declaration(declaration):
+    with pytest.raises(ValueError):
+        sources.setup_fields(declaration, "octo", "0.0.0")
+
+
 @pytest.mark.parametrize("role", sorted(plan.EVALUATION_SOURCES))
 def test_registered_checkouts_cover_the_active_protocol_and_only_the_intended_role(role):
     definitions = sources.selection(read, role)

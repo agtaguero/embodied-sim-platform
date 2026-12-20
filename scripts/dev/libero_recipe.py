@@ -94,7 +94,7 @@ def proposal(image, lock):
     simulator = dict(name="libero", python=PYTHON, version="3.10", pytorch_channel="cpu",
                      lock="proposed.lock", lock_sha256=sha256(lock).hexdigest(),
                      imports=["h5py", "numpy", "torch", "torchvision", "mujoco", "grpc", "google.protobuf"],
-                     editable_source=dict(directory="libero-source", distribution="libero", version="0.1.0"))
+                     editable_source=evaluation_sources.editable_project("libero-source"))
     tool = dict(name="libero-media", python=PYTHON, version="3.10", imports=["imageio_ffmpeg"],
                 lock="media.lock", lock_sha256=sha256(media_lock).hexdigest(), install_ffmpeg_tool=True)
     recipe = {k: spec[k] for k in ("base_image", "runtime_python_image", "system_packages")}

@@ -29,12 +29,7 @@ ENTRY = "examples/robocasa/main.py"
 
 def requirements(setup, name, version):
     """The two pinned setup.py files have literal, unconditional requirements. Never run them."""
-    call, = [n for n in ast.walk(ast.parse(setup))
-             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "setup"]
-    fields = {kw.arg: kw.value for kw in call.keywords}
-    if (None in fields or len(fields) != len(call.keywords)
-            or ast.literal_eval(fields["name"]) != name or ast.literal_eval(fields["version"]) != version):
-        raise ValueError("Editable package identity changed")
+    fields = evaluation_sources.setup_fields(setup, name, version)
     entries = ast.literal_eval(fields["install_requires"])
     if not isinstance(entries, list) or not entries or not all(isinstance(a, str) for a in entries):
         raise ValueError("Expected literal editable requirements")
@@ -166,9 +161,8 @@ def review(store, read, reserve, repack, receipt):
     root = store.scratch / "sources"
     declarations = {}
     identities = {}
-    for item, (name, version, commit) in zip(inputs, (
-        ("robocasa", "1.0.1", native._REVISION), ("robosuite", "1.5.2", native._SUITE_REVISION),
-    ), strict=True):
+    for item, commit in zip(inputs, (native._REVISION, native._SUITE_REVISION), strict=True):
+        name, version = evaluation_sources.PROJECTS[item["destination"]]
         folder = root / item["destination"]
         identity = native._source_identity(folder, name, commit)
         deps = declarations[name] = requirements((folder / "setup.py").read_bytes(), name, version)

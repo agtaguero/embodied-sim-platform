@@ -1,5 +1,6 @@
 """Verify only the Git source inputs consumed by each held evaluation image."""
 
+import ast
 from hashlib import sha256
 import json
 
@@ -42,6 +43,54 @@ EXTERNAL = {
     "robocasa-robosuite-source": ("robosuite/models/assets",),
     "simpler-source": ("ManiSkill2_real2sim",),
 }
+
+
+# Keep these source identities separate from the runtime wheel locks. The pinned Octo
+# setup call omits its version and produces distribution metadata with version 0.0.0.
+PROJECTS = {
+    "libero-source": ("libero", "0.1.0"),
+    "robocasa-source": ("robocasa", "1.0.1"),
+    "robocasa-robosuite-source": ("robosuite", "1.5.2"),
+    "policy-octo-source": ("octo", "0.0.0"),
+}
+
+
+def editable_project(directory):
+    name, version = PROJECTS[directory]
+    return {"directory": directory, "distribution": name, "version": version}
+
+
+def setup_fields(source, name, version):
+    """Read only the literal identity of these four selected installers, never execute them."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        raise ValueError("Malformed editable installer") from exc
+    calls = [n for n in ast.walk(tree)
+             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "setup"]
+    if len(calls) != 1 or calls[0].args:
+        raise ValueError("Expected one setup call with named arguments")
+    fields = {kw.arg: kw.value for kw in calls[0].keywords}
+    if None in fields or len(fields) != len(calls[0].keywords):
+        raise ValueError("Ambiguous setup arguments")
+    if name == "octo":
+        if (version != "0.0.0" or set(fields) != {"name", "packages"}
+                or ast.literal_eval(fields["packages"]) != ["octo"]):
+            raise ValueError("Pinned Octo setup declaration changed")
+    elif "version" not in fields or ast.literal_eval(fields["version"]) != version:
+        raise ValueError("Editable package identity changed")
+    if "name" not in fields or ast.literal_eval(fields["name"]) != name:
+        raise ValueError("Editable package identity changed")
+    return fields
+
+
+def _bind_project(root, records, directory):
+    package = editable_project(directory)
+    installer = root / directory / "setup.py"
+    if not installer.is_file() or installer.absolute() != installer.resolve():
+        raise ValueError("Missing selected setup.py for " + directory)
+    setup_fields(installer.read_bytes(), package["distribution"], package["version"])
+    build.bind_editable(root, records, package)
 
 
 def selection(read, role):
@@ -133,7 +182,7 @@ def verify(materials, records, read, role, *, evaluator=None):
 
         _verify_files(main, REFERENCE_SOURCE_FILES)
         # source_identity reports the editable installation's registered origin.
-        build.bind_editable(root, records, {"directory": "libero-source"})
+        _bind_project(root, records, "libero-source")
     elif role == "bench-robotwin":
         directory = root / "robotwin-curobo-source"
         if not (directory / "src/curobo/content/configs/robot/ur10e.xrdf").is_file():
@@ -145,7 +194,7 @@ def verify(materials, records, read, role, *, evaluator=None):
             raise ValueError("Missing verified RoboCasa evaluator")
         sources["robocasa-openpi"] = (evaluator, root / "robocasa-openpi")
         for item in records:
-            build.bind_editable(root, records, {"directory": item["destination"]})
+            _bind_project(root, records, item["destination"])
     elif role == "policy-octo":
         spec = json.loads(read(updates.SPECS + "policy-octo/source.json"))
         policy = spec["native_policy"]
@@ -155,7 +204,7 @@ def verify(materials, records, read, role, *, evaluator=None):
             raise ValueError("Octo requires its pinned Simpler policy")
         _verify_files(main, spec["files"])
         _verify_files(bridge, {policy["path"]: policy["sha256"]})
-        build.bind_editable(root, records, {"directory": "policy-octo-source"})
+        _bind_project(root, records, "policy-octo-source")
         sources = {"octo": (records[0], main), "simpler": (records[1], bridge)}
     proof = _protocol(read, role, sources)
     if evaluator is not None:
