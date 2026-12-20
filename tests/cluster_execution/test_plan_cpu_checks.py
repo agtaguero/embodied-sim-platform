@@ -74,6 +74,25 @@ def cli(capsys, review, plan, candidate_pull, namespace, replay=(), *, reject=Fa
 KUBE = Path(__file__).resolve().parents[2] / "config/kubernetes"
 
 
+def test_job_name_changes_with_immutable_template_and_review(monkeypatch):
+    args = ["worker-data", PULL + "/sim-platform-build/worker-data@sha256:" + "1" * 64, NAMESPACE,
+            "a" * 64, "b" * 64]
+
+    def name():
+        return checks._job(*args)["metadata"]["name"]
+
+    baseline = name()
+    assert name() == baseline and checks.LABEL.fullmatch(baseline)
+    with monkeypatch.context() as patch:
+        previous = pilot_image_checks.command(args[0])
+        patch.setattr(pilot_image_checks, "command", lambda role: [*previous, "changed"])
+        assert name() != baseline
+    for index, replacement in [(1, args[1].replace(PULL, "other.invalid:5001")), (3, "c" * 64), (4, "d" * 64)]:
+        old, args[index] = args[index], replacement
+        assert name() != baseline
+        args[index] = old
+
+
 def test_workstation_example_matches_pilot_jobs_data_services_and_pool(reviewed, capsys):
     from scripts.dev.configure_cluster_pools import capacity_plan, sizing_profiles
 

@@ -1,6 +1,6 @@
 """Initial promotion with real sealed pilot receipts, a simulated seed and no live consumers."""
 
-from argparse import Namespace
+from argparse import ArgumentParser
 from copy import deepcopy
 from pathlib import Path
 import subprocess
@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from scripts.dev import image_promotion as flow, release_inventory as ledger, review_cpu_pilot
-from . import test_cpu_pilot_review as initial, test_site_promotion
+from . import test_cpu_pilot_review as initial, test_plan_cpu_checks as checks, test_site_promotion
 
 
 batch, stage, pilot = initial.batch, initial.stage, initial.pilot
@@ -16,7 +16,10 @@ batch, stage, pilot = initial.batch, initial.stage, initial.pilot
 
 class Seed:
     def __init__(self, base, pilot):
+        self.commands = ArgumentParser()
+        flow.configure(self.commands.add_subparsers(dest="command", required=True))
         self.site = dict(namespace="test-system", release="test", helm=["helm"], timeout="1m",
+                         kubectl=["kubectl"], qualificationNamespace=checks.NAMESPACE,
                          stateDirectory=str(base), candidateDirectory=str(base / "candidates"),
                          candidate=dict(url="https://stage.invalid", pull="stage.invalid"),
                          formal=dict(url="https://formal.invalid", pull="formal.invalid"))
@@ -31,36 +34,61 @@ class Seed:
         self.phase, self.version = "deployed", 1
         self.upgrades = self.sweeps = self.checks = 0
         self.fail = None
-        self.reviewed = review_cpu_pilot.review(**pilot)["plan"]
+        report = review_cpu_pilot.review(**pilot)
+        self.reviewed, self.store = report["plan"], pilot["store"]
+        self.review = checks.save(base / "cpu-review.json", report)
+        self.cpu_plan = checks.save(base / "cpu-plan.json", self.reviewed)
+        self.jobs, self.receipts = {}, {}
         repo = pilot["root"]
+        templates = checks.checks.draft(repo, review=self.review, plan=self.cpu_plan,
+                                       candidate_pull=self.site["candidate"]["pull"], namespace=checks.NAMESPACE)
         if initial.build.git(repo, "branch", "--show-current") != "main":
             initial.build.git(repo, "branch", "main")
         self.catalog = ledger.read(repo / initial.completed.single.updates.CATALOG)
         pins = {}
         for role, _, _, source, _ in pilot["receipts"]:
             rec = ledger.read(Path(source))
-            name, digest, recipe = flow.check_receipt(rec, self.catalog)
+            name, digest, _ = flow.check_receipt(rec, self.catalog)
             assert name == role
-            self.candidate.index["sim-platform-build/" + role, digest] = (digest, None, b"{}")
-            uid = "pod-" + role
-            # Only the external Job readback is simulated. proposed() still checks the build and its Git inputs.
-            proof = dict(role=role, digest=digest, recipe=recipe, podUID=uid, jobUID="job-" + role,
-                         imageID=digest, receipt=rec, container=role, podImages={uid: digest})
-            dest = flow.proof_path(base, role, digest)
-            dest.parent.mkdir(parents=True)
-            ledger.write(dest, proof)
+            self.receipts[role] = Path(source)
+            self.jobs[role] = checks.observe(templates["jobs"][role], rec["local_id"] if role != "web" else None)
             pins[role] = flow.pin("formal.invalid", role, digest)
         worker = pins.pop("worker-data")
         self.desired = dict(images=pins, clusterConfiguration={"profiles": [dict(id="cpu", image=worker)]})
         ledger.write(self.values, self.desired)
         self.live = None
 
-    def call(self, name="promote", revision="r2"):
+    def run(self, name, *args):
+        parsed = self.commands.parse_args([name, "--site", str(self.path), *map(str, args)])
+        return flow.run(parsed, self.catalog)
+
+    def stage(self):
+        for source in self.receipts.values():
+            self.run("stage", source, "--for-plan", self.cpu_plan[0], "--oci-store", self.store)
+
+    def qualify(self):
+        self.run("qualify-cpu-pilot", "--review", *self.review, "--plan", *self.cpu_plan)
+
+    def proof(self, role):
+        return flow.proof_path(self.path.parent, role, self.reviewed["images"][role])
+
+    def call(self, name="promote", revision="r2", *, pinned=True):
         ledger.write(self.plan, dict(self.reviewed, revision=revision))
-        flow.run(Namespace(command=name, site=self.path, expected="none", plan=self.plan, values=self.values,
-                           revision=revision), self.catalog)
+        if name in {"withdraw", "confirm"}:
+            return self.run(name, revision)
+        args = ["--cpu-review", *self.review, "--cpu-plan", *self.cpu_plan] if pinned else []
+        self.run(name, self.plan, "--from", "none", "--values", self.values, *args)
 
     def helm(self, cmd):
+        if cmd[0] == "kubectl":
+            assert cmd[:3] == ["kubectl", "-n", checks.NAMESPACE]
+            for job, listing in self.jobs.values():
+                if cmd[3:] == ["get", "job", job["metadata"]["name"], "-o", "json"]:
+                    return deepcopy(job)
+                selector = "batch.kubernetes.io/controller-uid=" + job["metadata"]["uid"]
+                if cmd[3:] == ["get", "pods", "-l", selector, "-o", "json"]:
+                    return deepcopy(listing)
+            raise AssertionError(cmd)
         assert cmd[:3] == ["helm", "-n", "test-system"]
         if self.version is None:
             raise subprocess.CalledProcessError(1, cmd)
@@ -96,7 +124,7 @@ class Seed:
 
 
 @pytest.fixture
-def seed(pilot, tmp_path, monkeypatch):
+def trial(pilot, tmp_path, monkeypatch):
     seed = Seed(tmp_path, pilot)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     operate, run = flow.operate, subprocess.run
@@ -124,7 +152,142 @@ def seed(pilot, tmp_path, monkeypatch):
     monkeypatch.setattr(flow, "live_readback", seed.readback)
     monkeypatch.setattr(flow, "verify_models", verify)
     monkeypatch.setattr(subprocess, "run", execute)
+    seed.stage()
     return seed
+
+
+@pytest.fixture
+def seed(trial):
+    trial.qualify()
+    return trial
+
+
+def test_live_pilot_requires_all_three_exact_jobs_and_a_single_stage(trial):
+    for role in review_cpu_pilot.ROLES:
+        with pytest.raises(ValueError, match="qualify-cpu-pilot"):
+            trial.run("qualify", trial.receipts[role], "--job", trial.jobs[role][0]["metadata"]["name"])
+    stripped = ledger.read(trial.receipts["web"])
+    del stripped["local_oci"]
+    source = trial.path.with_name("unsealed.json")
+    ledger.write(source, stripped)
+    with pytest.raises(ValueError, match="qualify-cpu-pilot"):
+        trial.run("qualify", source, "--job", "web")
+    jobs = deepcopy(trial.jobs)
+    for fault in ("wrong-command", "foreign-name", "missing", "shared-uid", "review", "swapped"):
+        trial.jobs = deepcopy(jobs)
+        job, listing = trial.jobs["worker-data"]
+        pod = listing["items"][0]
+        if fault == "wrong-command":
+            for target in (job["spec"]["template"], pod):
+                target["spec"]["containers"][0].update(command=["/bin/true"], args=[])
+        elif fault == "foreign-name":
+            status = pod["status"]["containerStatuses"][0]
+            status["imageID"] = pod["spec"]["containers"][0]["image"].replace("stage.invalid", "other.invalid")
+        elif fault == "missing":
+            listing["items"].clear()
+        elif fault == "shared-uid":
+            pod["metadata"]["uid"] = trial.jobs["control"][0]["metadata"]["uid"]
+        elif fault == "review":
+            for target in (job, job["spec"]["template"], pod):
+                target["metadata"]["annotations"][checks.checks.REVIEW] = "a" * 64
+        else:
+            listing["items"] = trial.jobs["control"][1]["items"]
+        with pytest.raises(ValueError):
+            trial.qualify()
+        assert all(not trial.proof(role).exists() for role in review_cpu_pilot.ROLES)
+    assert not trial.pending.exists() and not trial.formal.copies
+
+
+def test_live_pilot_rechecks_registry_and_inputs_before_issuing_proofs(trial, monkeypatch):
+    third = "worker-data"
+    receipt = ledger.read(trial.receipts[third])
+    key = ("sim-platform-build/" + third, flow.candidate_tag(receipt))
+    original = trial.candidate.index[key]
+    trial.candidate.index[key] = (original[0], original[1], b"{}")
+    with pytest.raises(ValueError, match="candidate registry"):
+        trial.qualify()
+    trial.candidate.index[key] = original
+    record = flow._candidate_path(trial.site, receipt)
+    stage = ledger.read(record)
+    ledger.write(record, dict(stage, retireLocal=True))
+    with pytest.raises(ValueError, match="Stage the reviewed"):
+        trial.qualify()
+    ledger.write(record, stage)
+
+    def drift(cmd):
+        if "pods" in cmd:
+            ledger.write(record, dict(stage, staged=0))
+        return trial.helm(cmd)
+
+    monkeypatch.setattr(flow, "command_json", drift)
+    with pytest.raises(ValueError, match="changed"):
+        trial.qualify()
+    assert all(not trial.proof(role).exists() for role in review_cpu_pilot.ROLES)
+
+
+def test_live_pilot_pins_raw_sealed_and_plan_bytes(trial):
+    receipt = trial.receipts["control"]
+    raw = receipt.read_bytes()
+    receipt.write_bytes(raw + b" ")
+    trial.stage()
+    with pytest.raises(ValueError, match="Stage the reviewed"):
+        trial.qualify()
+    receipt.write_bytes(raw)
+    plan = Path(trial.cpu_plan[0])
+    raw = plan.read_bytes()
+    plan.write_bytes(raw + b" ")
+    trial.stage()
+    plan.write_bytes(raw)
+    with pytest.raises(ValueError, match="Stage the reviewed"):
+        trial.qualify()
+    trial.stage()
+    trial.qualify()
+    proofs = {role: ledger.read(trial.proof(role)) for role in review_cpu_pilot.ROLES}
+    assert len({p[flow.cpu.GROUP] for p in proofs.values()}) == 1
+    assert len({p[k] for p in proofs.values() for k in ("jobUID", "podUID")}) == 6
+    for role, proof in proofs.items():
+        assert proof["qualificationPlanSha256"] == trial.cpu_plan[1]
+        assert proof["cpuReviewSha256"] == trial.review[1]
+        assert proof["cpuReceipts"] == ledger.read(Path(trial.review[0]))["evidence"]["receipts"][role]
+
+
+def test_first_prepare_refuses_generic_or_mixed_pilot_evidence(seed):
+    with pytest.raises(ValueError, match="complete pinned pilot"):
+        seed.call("reserve", pinned=False)
+    path = seed.proof("web")
+    proof = ledger.read(path)
+    for field in (flow.cpu.GROUP, "cpuReviewSha256", "stagedRecordSha256", "cpuJobSha256", "jobUID"):
+        ledger.write(path, {**proof, field: "b" * 64})
+        with pytest.raises(ValueError, match="CPU"):
+            seed.call("reserve")
+    ledger.write(path, proof)
+    ledger.write(seed.path, dict(seed.site, qualificationNamespace="another"))
+    with pytest.raises(ValueError, match="Stage the reviewed"):
+        seed.call("prepare")
+    assert not seed.pending.exists() and not seed.prepared.exists() and not seed.formal.copies
+
+
+def test_interrupted_qualification_cannot_mix_with_a_previous_run(seed, monkeypatch):
+    job, pods = seed.jobs["control"]
+    job["metadata"]["uid"] = pods["items"][0]["metadata"]["ownerReferences"][0]["uid"] = "new-job"
+    original = ledger.write
+
+    def interrupt(path, data):
+        if path == seed.proof("web"):
+            raise OSError("interrupted write")
+        original(path, data)
+
+    with monkeypatch.context() as context:
+        context.setattr(ledger, "write", interrupt)
+        with pytest.raises(OSError, match="interrupted write"):
+            seed.qualify()
+    with pytest.raises(ValueError, match="Mixed or incomplete"):
+        seed.call()
+    assert not seed.pending.exists() and not seed.formal.copies
+    seed.qualify()
+    seed.call("reserve")
+    with pytest.raises(ValueError, match="empty site"):
+        seed.qualify()
 
 
 def test_first_release_requires_a_deployed_seed_before_preparation(seed):
@@ -156,6 +319,8 @@ def test_initial_release_cannot_snapshot_a_consumer_from_revision_none(seed):
     workload = dict(cluster=0, namespace="infra", name="worker", kind="Deployment", group="containers",
                     container="app", role="control")
     ledger.write(seed.path, dict(seed.site, consumers=[["kubectl"]], releaseWorkloads=[workload]))
+    seed.stage()
+    seed.qualify()
     external = {"0/infra/Deployment/worker/containers/app": seed.desired["images"]["control"]}
     ledger.write(seed.values, dict(seed.desired, releaseWorkloadImages=external))
     with pytest.raises(ValueError, match="auxiliary"):
@@ -166,6 +331,7 @@ def test_initial_release_cannot_snapshot_a_consumer_from_revision_none(seed):
 
 def test_failed_before_upgrade_can_retry_the_same_plan_from_an_unchanged_seed(seed):
     seed.call("reserve")
+    token = ledger.read(seed.pending)[flow.cpu.GROUP]
     seed.fail = "before"
     with pytest.raises(subprocess.CalledProcessError):
         seed.call()
@@ -173,6 +339,8 @@ def test_failed_before_upgrade_can_retry_the_same_plan_from_an_unchanged_seed(se
     seed.fail = None
     seed.call()
     accepted = ledger.read(seed.state)
+    assert set(accepted) == {"current", "rollback"}
+    assert ledger.read(seed.path.with_name("observed-r2.json"))[flow.cpu.GROUP] == token
     assert accepted["current"]["revision"] == "r2" and accepted["rollback"] is None
     assert flow.records(accepted) == seed.reviewed["images"] and not seed.pending.exists()
     assert seed.upgrades == 2 and seed.sweeps == 1
@@ -188,8 +356,59 @@ def test_interrupted_after_upgrade_requires_explicit_confirmation(seed):
         seed.call()
     assert seed.pending.read_bytes() == journal and not seed.state.exists()
     assert seed.formal.copies == copies and seed.upgrades == 1 and not seed.sweeps
+    ledger.write(seed.path, dict(seed.site, namespace="other-system"))
+    with pytest.raises(ValueError, match="different site"):
+        seed.call("confirm")
+    ledger.write(seed.path, seed.site)
+    assert seed.pending.read_bytes() == journal and not seed.state.exists()
     seed.call("confirm")
     assert not seed.pending.exists() and ledger.read(seed.state)["current"]["revision"] == "r2"
+
+
+def test_repeating_confirmed_release_requires_original_cpu_pins(seed):
+    seed.call()
+    seed.call()
+    assert seed.upgrades == 1 and seed.sweeps == 2
+    changed = ledger.read(Path(seed.review[0]))
+    changed["evidence"]["limits_sha256"] = "a" * 64
+    seed.review = checks.save(seed.path.with_name("replaced-review.json"), changed)
+    with pytest.raises(ValueError, match="different CPU pilot"):
+        seed.call()
+    assert seed.upgrades == 1 and seed.sweeps == 2
+
+
+def test_first_publication_does_not_accept_a_truncated_plan_or_a_new_stage(seed):
+    original = deepcopy(seed.reviewed)
+    del seed.reviewed["rebuild"]
+    with pytest.raises(ValueError, match="formal CPU release plan"):
+        seed.call("prepare")
+    seed.reviewed = original
+    marker = flow._candidate_path(seed.site, ledger.read(seed.receipts["web"]))
+    ledger.write(marker, dict(ledger.read(marker), staged=0))
+    with pytest.raises(ValueError, match="live CPU qualification"):
+        seed.call("reserve")
+    assert not seed.pending.exists() and not seed.formal.copies
+
+
+@pytest.mark.parametrize("point", ["models", "after-copy"])
+def test_pilot_rechecks_the_locked_inputs_before_copying_and_upgrading(seed, point, monkeypatch):
+    def drift():
+        path = seed.proof("worker-data")
+        ledger.write(path, dict(ledger.read(path), jobUID="another"))
+
+    def status(cmd):
+        if seed.formal.copies:
+            drift()
+        return seed.helm(cmd)
+
+    if point == "models":
+        monkeypatch.setattr(flow, "verify_models", lambda *args: drift())
+    else:
+        monkeypatch.setattr(flow, "command_json", status)
+    with pytest.raises(ValueError, match="changed"):
+        seed.call()
+    assert not seed.upgrades and not seed.state.exists()
+    assert bool(seed.formal.copies) == seed.pending.exists() == (point == "after-copy")
 
 
 def test_target_reached_during_preparation_does_not_count_as_our_upgrade(seed):

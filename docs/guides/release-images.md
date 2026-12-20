@@ -486,6 +486,24 @@ python3 -B -m scripts.dev.plan_cpu_checks \
 端口及 DNS、回调和对象连接，核对节点标签、配额、PriorityClass、TLS 与已有 Secret 引用。
 正式库地址和首次正式计划须另行绑定。生成时不执行 Helm、提交 Job、启用入口或记录部署。
 
+#### 首站三个 CPU 角色的现场验收
+
+以下操作需要已获授权的隔离站点。上述预审、Job 文件、离线回放和本机 Docker 读回都不能签发现场资格。
+仅在尚无已验账本和待办日志的首站，使用同一份站点配置和原文件绝对路径。
+
+1. 用同一份 `r1` 草案登记三份封存回执。分别把 `SEALED` 指向 control、web、worker-data 的原回执，执行
+   `python3 -B scripts/dev/manage_release_images.py stage --site "$SITE_CONFIG" --for-plan "$PLAN" --oci-store "$CANDIDATES" "$SEALED"`。
+   即使原先已单独暂存过，也要核对本站、计划和封存文件的字节摘要。
+2. 在独立验收命名空间执行此次生成的三个 Job，保留完整 Job 和 Pod 观测。Job 名包含模板摘要，
+   更改检查命令、预审、目标或计划会更新名称。旧模板不得充当本次证据。
+3. 运行 `python3 -B scripts/dev/manage_release_images.py qualify-cpu-pilot --site "$SITE_CONFIG" --review "$REVIEW" "$REVIEW_SHA256" --plan "$PLAN" "$PLAN_SHA256"`。
+   [验收入口](../../scripts/dev/cpu_pilot_qualification.py)从候选库和集群重新读取三个角色，核对清单、配置、
+   固定命令、资源和不同的 Job 与 Pod UID。缺一项、混入另一次结果或使用通用 `qualify` 证明都不能批准这批发布。
+4. 验收成功后再单独验证种子。首批三角色正式 `reserve`、`prepare` 或 `promote` 除正式计划、
+   `--from none` 和正式 `--values` 外，追加
+   `--cpu-review "$REVIEW" "$REVIEW_SHA256" --cpu-plan "$PLAN" "$PLAN_SHA256"`。
+   两个附加参数仍指向首装的原始预审和 `r1`。正式计划仅修订号不同。中断时按既有待办恢复，保留原文件和摘要。
+
 #### 首次正式修订
 
 `r1` 草案用于核对首批候选。首装种子和首个正式版本分开记录。在隔离种子通过读回后，

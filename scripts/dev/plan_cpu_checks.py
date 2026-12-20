@@ -55,6 +55,7 @@ def _verify_review(root, report, plan):
             or report["source_commit"] != commit or report["plan_fingerprint"] != release.fingerprint(plan)
             or plan.keys() != {"revision", "images", "rebuild"} or plan["revision"] != "r1"
             or lock.keys() != {"state_sha256", "source_commit", "builds"} or plan["images"].keys() != roles
+            or proof.keys() != {"batch_sha256", "limits_sha256", "inputs_sha256", "receipts", "catalog_chain"}
             or proof["receipts"].keys() != roles or not isinstance(proof["catalog_chain"], list)
             or not proof["catalog_chain"] or not all(SHA.fullmatch(s) for s in (
                 proof["batch_sha256"], proof["limits_sha256"], proof["inputs_sha256"], *proof["catalog_chain"]))
@@ -63,7 +64,7 @@ def _verify_review(root, report, plan):
             or oci["layer_digests_checked"] is not True or len(oci["images"]) != len(roles)):
         raise ValueError("Expected a complete initial CPU review and its r1 plan")
     evidence._same(report["plan"], plan, "reviewed plan")
-    release.verify_plan(root, None, plan)
+    changes = release.verify_plan(root, None, plan)
     date = release.build.git(root, "show", "-s", "--format=%cs", commit).replace("-", "")
     configs = {}
     for role, manifest in plan["images"].items():
@@ -79,14 +80,13 @@ def _verify_review(root, report, plan):
                 or not release.inventory.DIGEST.fullmatch(row["config"]) or row["config"] == manifest):
             raise ValueError("Inconsistent reviewed CPU build for " + role)
         configs[role] = row["config"]
-    return configs
+    return configs, changes
 
 
 def _job(role, ref, namespace, plan_hash, review_hash):
     argv = pilot_image_checks.command(role)
     annotations = {image_promotion.QUALIFICATION_PLAN: plan_hash, REVIEW: review_hash}
-    metadata = dict(name=f"sim-cpu-{role}-{plan_hash[:12]}", namespace=namespace,
-                    labels={ROLE: role}, annotations={**annotations, CONTAINER: role})
+    metadata = dict(namespace=namespace, labels={ROLE: role}, annotations={**annotations, CONTAINER: role})
     budget = {"cpu": "1", "memory": "512Mi", "ephemeral-storage": "128Mi"}
     container = dict(
         name=role, image=ref, imagePullPolicy="IfNotPresent", command=argv[:1], args=argv[1:],
@@ -103,8 +103,17 @@ def _job(role, ref, namespace, plan_hash, review_hash):
         containers=[container], volumes=[dict(name="scratch", emptyDir=dict(sizeLimit="64Mi"))],
     )
     template = dict(metadata=dict(annotations=annotations, labels={ROLE: role}), spec=pod)
-    return dict(apiVersion="batch/v1", kind="Job", metadata=metadata,
-                spec=dict(parallelism=1, completions=1, backoffLimit=0, activeDeadlineSeconds=180, template=template))
+    job = dict(apiVersion="batch/v1", kind="Job", metadata=metadata,
+               spec=dict(parallelism=1, completions=1, backoffLimit=0, activeDeadlineSeconds=180, template=template))
+    # Job templates are immutable. The check program and candidate endpoint can
+    # change independently of the r1 plan. Review still compares every required field.
+    metadata["name"] = f"sim-cpu-{role}-{release.fingerprint(job)[:16]}"
+    return job
+
+
+def _jobs(authority, namespace, proposal, plan_hash, review_hash):
+    return {role: _job(role, f"{authority}/sim-platform-build/{role}@{proposal['images'][role]}",
+                       namespace, plan_hash, review_hash) for role in pilot.ROLES}
 
 
 def _check_pod(actual, expected):
@@ -146,9 +155,25 @@ def _replay(expected, job, listing, config, token):
     for observed in (job["spec"]["template"], pods[0]):
         _check_pod(observed, spec["template"])
     ref = spec["template"]["spec"]["containers"][0]["image"]
-    image_promotion.acceptance_pods(job, pods, meta["namespace"], meta["name"], role, ref,
-                                    {ref.split("@")[1], config}, plan_sha256=token)
-    return job["metadata"]["uid"], pods[0]["metadata"]["uid"]
+    result = image_promotion.acceptance_pods(job, pods, meta["namespace"], meta["name"], role, ref,
+                                            {ref.split("@")[1], config}, plan_sha256=token)
+    _image_id(result["imageID"], ref, config)
+    return result
+
+
+def _image_id(image_id, ref, config):
+    # Some runtimes report the config ID, others report a pullable reference.
+    # A named reference must still identify the expected registry and repository.
+    value = re.sub(r"^(?:docker-pullable|containerd|docker)://", "", image_id)
+    if value not in (ref, config, ref.split("@")[1]):
+        raise ValueError("Wrong runtime identity for the CPU candidate")
+
+
+def _distinct(seen, result):
+    for uid in (result["jobUID"], result["podUID"]):
+        if not isinstance(uid, str) or not uid or uid.strip() != uid or uid in seen:
+            raise ValueError("Expected distinct Job and Pod identities across all roles")
+        seen.add(uid)
 
 
 def _api_targets(endpoints):
@@ -169,13 +194,17 @@ def _api_targets(endpoints):
     return [{"ipBlock": {"cidr": peer}} for peer in sorted(peers)], ports.pop()
 
 
+def _dedicated(namespace, system):
+    if namespace in {system, "sim-local-jobs", "sim-local-data", "default"} or namespace.startswith("kube-"):
+        raise ValueError("Use a dedicated qualification namespace")
+
+
 def _workstation(jobs, endpoints, namespace):
     """Bind the local seed example to these exact checks, without using live or private settings."""
     from local_platform.cluster_execution.configuration import ClusterConfiguration
     from local_platform.cluster_execution.protocol import AttemptProtocol
 
-    if namespace in {"sim-local-system", "sim-local-jobs", "sim-local-data", "default"} or namespace.startswith("kube-"):
-        raise ValueError("Use a dedicated qualification namespace")
+    _dedicated(namespace, "sim-local-system")
     path = Path(__file__).resolve().parents[2] / "config/kubernetes/workstation-cpu.example.json"
     if not path.is_file() or path.resolve() != path:
         raise ValueError("Expected the local workstation example")
@@ -205,16 +234,13 @@ def draft(root, *, review, plan, candidate_pull, namespace, replay=(), workstati
     if replay and sorted(r[0] for r in replay) != sorted(pilot.ROLES):
         raise ValueError("Supply observations for all three roles exactly once or none")
     report, proposal = evidence._read(*review), evidence._read(*plan)
-    configs = _verify_review(root, report, proposal)
-    jobs = {role: _job(role, f"{candidate_pull}/sim-platform-build/{role}@{proposal['images'][role]}",
-                       namespace, plan[1], review[1]) for role in pilot.ROLES}
+    configs, _ = _verify_review(root, report, proposal)
+    jobs = _jobs(candidate_pull, namespace, proposal, plan[1], review[1])
     seen = set()
     for role, job, job_hash, pods, pods_hash in replay:
-        for uid in _replay(jobs[role], evidence._read(job, job_hash), evidence._read(pods, pods_hash),
-                           configs[role], plan[1]):
-            if not isinstance(uid, str) or not uid.strip() or uid in seen:
-                raise ValueError("Expected distinct Job and Pod identities across all roles")
-            seen.add(uid)
+        result = _replay(jobs[role], evidence._read(job, job_hash), evidence._read(pods, pods_hash),
+                         configs[role], plan[1])
+        _distinct(seen, result)
     result = dict(schema="sim-platform-cpu-checks.v1", status="review-required", jobs=jobs,
                   plan_sha256=plan[1], review_sha256=review[1], replayed=sorted(row[0] for row in replay),
                   network_isolation_verified=False, qualified=False, approved=False, submitted=False, deployed=False)

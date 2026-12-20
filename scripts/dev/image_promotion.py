@@ -11,6 +11,7 @@ import time
 from urllib.parse import urlsplit
 
 if __package__:
+    from . import cpu_pilot_qualification as cpu
     from .build_capability_image import (
         editable_settings, mimicgen_inputs, runtime_environment, verify_mimicgen_sources,
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
@@ -26,6 +27,7 @@ if __package__:
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
+    import cpu_pilot_qualification as cpu
     from build_capability_image import (
         editable_settings, mimicgen_inputs, runtime_environment, verify_mimicgen_sources,
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
@@ -247,6 +249,16 @@ def stage_record(site, args, catalog, *, request=None):
         record["receipt"] = receipt
     if planned is not None:
         record["plannedRevision"] = planned
+        marker = cpu.stage_binding(site, plan_path, plan, args.receipt, receipt) if not request else None
+        if marker:
+            pending = state_file.with_name("pending.json")
+            if state is not None or state_file.is_symlink() or pending.is_symlink() or pending.exists():
+                raise ValueError("CPU pilot staging requires an empty site ledger")
+            record[cpu.STAGE] = marker
+        elif cpu.STAGE in record:
+            if state is None:
+                raise ValueError("The candidate is still staged for the initial CPU pilot")
+            del record[cpu.STAGE]
         if not request:
             record.pop("deliveryPlanSha256", None)
     if request:
@@ -397,6 +409,13 @@ def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha25
             "podUID": first, "imageID": verified[first], "podImages": verified, **binding}
 
 
+def job_observations(site, job):
+    kubectl = [*site["kubectl"], "-n", site["qualificationNamespace"]]
+    actual = command_json([*kubectl, "get", "job", job, "-o", "json"])
+    selector = "batch.kubernetes.io/controller-uid=" + actual["metadata"]["uid"]
+    return actual, command_json([*kubectl, "get", "pods", "-l", selector, "-o", "json"])
+
+
 def qualify(site, receipt, catalog, job, *, plan_sha256=None):
     """Bind a completed Kubernetes acceptance Job to its actual candidate Pod images."""
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", job):
@@ -410,11 +429,8 @@ def qualify(site, receipt, catalog, job, *, plan_sha256=None):
     registry = client(cfg)
     ids = runtime_ids(registry, repo, registry.closure(repo, digest))
     namespace = site["qualificationNamespace"]
-    kubectl = [*site["kubectl"], "-n", namespace]
-    actual = command_json([*kubectl, "get", "job", job, "-o", "json"])
-    selector = "batch.kubernetes.io/controller-uid=" + actual["metadata"]["uid"]
-    pods = command_json([*kubectl, "get", "pods", "-l", selector, "-o", "json"])["items"]
-    verified = acceptance_pods(actual, pods, namespace, job, role, ref, ids, plan_sha256=plan_sha256)
+    actual, listing = job_observations(site, job)
+    verified = acceptance_pods(actual, listing["items"], namespace, job, role, ref, ids, plan_sha256=plan_sha256)
     return {"role": role, "digest": digest, "recipe": recipe, "receipt": receipt, **verified}
 
 
@@ -613,6 +629,10 @@ def _check_seed(site, revision, status):
 
 
 def run(args, catalog):
+    if getattr(args, "cpu_review", None) or getattr(args, "cpu_plan", None):
+        if (not getattr(args, "cpu_review", None) or not getattr(args, "cpu_plan", None)
+                or getattr(args, "plan_sha256", None) or getattr(args, "accepted_values", None)):
+            raise ValueError("Supply both CPU pins, without an existing site update")
     request = site_promotion.select(args)
     if request:
         site, catalog = request.site, request.catalog
@@ -658,7 +678,7 @@ def run(args, catalog):
                 inventory.write(args.plan, plan)
                 inventory.write(args.values, values)
                 args.command = "prepare"
-                operate(args, catalog, site, request=request)
+                pilot = operate(args, catalog, site, request=request)
                 current = command_json([*helm, "status", site["release"], "-o", "json"])
                 if recorded is None:
                     # Preparation can take time. A concurrent transition is never evidence of our own upgrade.
@@ -674,6 +694,8 @@ def run(args, catalog):
                         raise ValueError("Plan the next Helm revision from the actual deployment")
                     if request:
                         request.live(pending=True)
+                    if pilot:
+                        pilot.guard()
                     def deploy_auxiliaries():
                         release_workloads.apply(site, before, external)
                         release_helm.apply(application, prior_helm, auxiliaries, image_bindings)
@@ -691,6 +713,8 @@ def run(args, catalog):
                     release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
         elif records(inventory.read(state_path)) != plan["images"]:
             raise ValueError("Confirmed revision differs from the supplied plan")
+        elif getattr(args, "cpu_plan", None):
+            cpu.confirmed(site, args, plan, directory)
         args.command, args.revision = "confirm", rev
         operate(args, catalog, site, requested_bindings=bindings, request=request)
         args.command = "sweep"
@@ -745,6 +769,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         if request:
             request.check_journal()
         pending = inventory.read(pending_file) if pending_file.exists() else None
+        pilot_fields = cpu.journal(site, pending)
         delivery_fields = site_promotion.journal(pending, getattr(args, "site", None))
         if pending and (args.command in {"reserve", "prepare"} or request) and (
                 delivery_fields != (request.fields if request else {})):
@@ -759,8 +784,14 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 raise ValueError("Enrollment requires a new release ledger")
             enroll(site, directory, catalog, args.legacy_registry, args.legacy_pull)
             return
+        if args.command == "qualify-cpu-pilot":
+            if state_file.exists() or state_file.is_symlink() or pending_file.exists() or pending_file.is_symlink():
+                raise ValueError("CPU pilot qualification requires an empty site ledger")
+            return cpu.qualify(site, args, catalog)
         if args.command == "qualify":
             receipt = request.sealed(args.receipt) if request else inventory.read(args.receipt)
+            if state is None and cpu.marked(site, receipt):
+                raise ValueError("Use qualify-cpu-pilot for all three staged CPU candidates")
             staged = _staging_digest(site, receipt, request) if request else None
             result = qualify(site, receipt, catalog, args.job, plan_sha256=request.token if request else None)
             if request:
@@ -776,6 +807,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         candidate = client(site["candidate"])
         if args.command == "compact":
             return compact(site, directory, {"candidate": candidate, "formal": formal})
+        proofs = {}
         def proof(role, sha):
             result = inventory.read(proof_path(directory, role, sha))
             rec = result["receipt"]
@@ -790,6 +822,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             if "source_commit" in rec:
                 subprocess.run(["git", "-C", str(inventory.ROOT), "merge-base", "--is-ancestor",
                                 rec["source_commit"], "main"], check=True, env=local_git_env())
+            proofs[role] = result
             return result
         legacy_path = directory / "legacy-bindings.json"
         legacy = inventory.read(legacy_path) if legacy_path.exists() else {}
@@ -912,6 +945,9 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 raise ValueError("Finish or withdraw the pending rollback first")
             plan = request.plan if request else manual_plan(args.plan)
             proposed_state = proposed(state, plan, args.expected, catalog, proof)
+            pilot = cpu.check_publication(site, args, catalog, state, plan, proofs)
+            if pending and (pilot.fields if pilot else {}) != pilot_fields:
+                raise ValueError("The pending release belongs to another CPU qualification")
             if pending and pending != proposed_state:
                 raise ValueError("Finish or withdraw the pending release first")
             values = request.derived() if request else inventory.read(args.values)
@@ -941,7 +977,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 if fingerprint != prepared_digest:
                     raise ValueError("Different image bindings for the same pending release")
             fields = request.fields if request else {}
-            journal = dict(proposed_state, **fields)
+            journal = dict(proposed_state, **fields, **(pilot.fields if pilot else {}))
             if args.command == "prepare":
                 verify_models(site, values)
                 check_auxiliary_models(site, auxiliaries)
@@ -954,16 +990,22 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 # Freeze the same overlay before copying tags or updating any consumer.
                 if request:
                     request.live(pending=pending is not None)
+                if pilot:
+                    pilot.guard()
                 inventory.write(prepared_path, overlay)
                 journal["preparedBindingsDigest"] = fingerprint
             else:
                 if request:
                     request.live(pending=pending is not None)
+                if pilot:
+                    pilot.guard()
                 journal["qualificationOnly"] = True
             if args.command == "prepare" or not pending:
                 inventory.write(pending_file, journal)
             if request:
                 request.remember(journal)
+            if pilot:
+                pilot.remember(pending_file, journal)
             accepted = accepted_builds(state)
             for key, row in proposed_state["current"]["images"].items():
                 if request:
@@ -979,7 +1021,9 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     formal.copy(source, digest, repo, row["tag"], origin=candidate)
             if request:
                 request.guard(pending=True)
-            return
+            if pilot:
+                pilot.guard()
+            return pilot
         if args.command in {"confirm", "withdraw"}:
             if not pending or pending["current"]["revision"] != args.revision:
                 if args.command == "confirm" and state and state["current"]["revision"] == args.revision:
@@ -999,6 +1043,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 match = {"values_fingerprint": delivery_fields["deliveryValuesSha256"]} if delivery_fields else {}
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True, **match)
                 observed.update(delivery_fields)
+                observed.update(pilot_fields)
                 if request:
                     request.check_journal()
                 if (observed.get("imageBindingsDigest") != prepared_digest
@@ -1207,6 +1252,10 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
 
 
 def configure(commands):
+    pilot = commands.add_parser("qualify-cpu-pilot", help="Check all three live initial CPU Jobs at an empty site")
+    pilot.add_argument("--site", type=Path, required=True)
+    for key in ("review", "plan"):
+        pilot.add_argument("--" + key, dest="cpu_" + key, required=True, nargs=2, metavar=("FILE", "SHA256"))
     resume = commands.add_parser("resume-updates", help="Re-enable main events for the reviewed site, without publishing")
     resume.add_argument("--site", type=Path, required=True)
     resume.add_argument("--from", dest="expected", required=True, help="Current confirmed Helm revision")
@@ -1236,6 +1285,9 @@ def configure(commands):
         if name in {"reserve", "prepare", "promote"}:
             parser.add_argument("plan", type=Path)
             parser.add_argument("--from", dest="expected", required=True)
+            for key in ("review", "plan"):
+                parser.add_argument("--cpu-" + key, nargs=2, metavar=("FILE", "SHA256"),
+                                    help="Independent pilot input pins for a three-role initial CPU publication")
             values = parser.add_mutually_exclusive_group(required=True)
             values.add_argument("--values", type=Path, help="Next values for a manual plan")
             values.add_argument("--accepted-values", type=Path, help="Full previous values for a pinned local main event")
