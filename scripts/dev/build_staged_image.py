@@ -2,7 +2,6 @@
 
 import argparse
 from contextlib import contextmanager
-import errno
 import fcntl
 from hashlib import sha256
 import json
@@ -10,7 +9,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -30,7 +28,7 @@ docker = offline.offline_docker
 OUTPUTS = {"schema", "local_id", "local_tag", "build_check"}
 MARKERS = {"schema", "base_images_checked", "target_interpreter_checked"}
 HELD = "sim-platform-held-image.v1"
-ENGINE_LOCK = b"\0sim-platform.workstation-image-build.v1"
+engine_lock = docker.engine_lock
 
 
 def _unique(entries):
@@ -163,22 +161,6 @@ def verify_result(root, stage, receipt, state, options, tag):
         raise ValueError("A cache check is not a normal build")
     docker.check_build(stage["local_bases"], stage["base_images"], tag, ident)
     return ident
-
-
-@contextmanager
-def engine_lock():
-    """Serialize cooperating Linux builds even across different users, contexts and scratch directories."""
-    if sys.platform != "linux":
-        raise ValueError("Local build locking requires Linux")
-    # One abstract name per network namespace, no listener, filesystem entry or configurable lock path.
-    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as guard:
-        try:
-            guard.bind(ENGINE_LOCK)
-        except OSError as exc:
-            if exc.errno != errno.EADDRINUSE:
-                raise
-            raise BlockingIOError(errno.EAGAIN, "Another local image build is active") from exc
-        yield guard.fileno()
 
 
 @contextmanager
@@ -335,6 +317,7 @@ def run_locked(root, options, *, snapshot=None, preflight=False, before_build=No
         work = Path(temporary)
         pending = work / "unverified"
         command = build_command(root, stage, recipe, manifest, options, target=pending)
+        command.extend(["--engine-lock-fd", str(engine_fd)])
         request = dict(schema=HELD, blockers=["missing-build-receipt"], role=stage["role"],
                        source_commit=stage["source_commit"], expected_tag=tag, staged_sha256=options.staged[1],
                        limits_sha256=options.limits[1])

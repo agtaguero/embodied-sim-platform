@@ -297,7 +297,7 @@ def test_offline_web_installer_never_retries_the_registry(tmp_path):
 
 
 @pytest.mark.parametrize("action", ["check", "missing", "build", "cache", "other-builder", "wrong-arch"])
-def test_offline_build_boundary(tmp_path, monkeypatch, action):
+def test_offline_build_boundary(tmp_path, monkeypatch, action, isolated_engine_lock):
     receipt, cache = tmp_path / "receipt.json", tmp_path / "wheels"
     cache.mkdir()
     raw = b"example"
@@ -355,6 +355,9 @@ def test_offline_build_boundary(tmp_path, monkeypatch, action):
             flags = ["--cold"] if mode == "cold" else []
             args = ["cpu-data", "--offline", "--python-image", BASE, "--wheelhouse", str(cache),
                     "--cache-check", "bench", *flags, "--receipt"]
+            with offline_docker.engine_lock(), pytest.raises(BlockingIOError):
+                build.main([*args, str(path)])
+            assert not path.exists()
             build.main([*args, str(path)])
             row = json.loads(path.read_bytes())
             tag = row["local_tag"]

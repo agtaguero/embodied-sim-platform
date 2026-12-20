@@ -38,6 +38,7 @@ def synthetic_engine(monkeypatch, commit, parent, layer):
             return original(cmd, **kwargs)
         if cmd[0] == sys.executable:
             assert "--offline" in cmd
+            assert (int(cmd[cmd.index("--engine-lock-fd") + 1]),) == kwargs["pass_fds"]
             with patch.object(sys, "argv", cmd[cmd.index("-B") + 1:]), redirect_stdout(io.StringIO()):
                 single.build.main()
             return subprocess.CompletedProcess(cmd, 0)
@@ -63,6 +64,7 @@ def synthetic_engine(monkeypatch, commit, parent, layer):
             return tags[tag], "linux/amd64", diff_ids
 
     monkeypatch.setattr(single, "engine_lock", lambda: nullcontext(55))
+    monkeypatch.setattr(single.docker, "engine_lock", lambda fd: nullcontext(fd))
     monkeypatch.setattr(single.inventory, "snapshot", lambda: engine.inventory(tags, revision=commit))
     monkeypatch.setattr(single.docker, "require_local_engine", lambda: None)
     monkeypatch.setattr(single.docker, "current_builder", lambda: "synthetic")

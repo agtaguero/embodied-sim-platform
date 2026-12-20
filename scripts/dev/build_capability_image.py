@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+from contextlib import ExitStack
 from hashlib import sha256, sha512
 import json
 import os
@@ -1069,9 +1070,12 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
                         help="Stage offline inputs and write an inventory only, without contacting Docker")
     parser.add_argument("--cache-check", metavar="NAME", help="Use a separate local verification tag and BuildKit cache-mount namespace")
     parser.add_argument("--expected-stage-sha256", help="Require the complete approved offline stage before loading")
+    parser.add_argument("--engine-lock-fd", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
     parser.add_argument("--receipt", type=Path, required=cache_stage is None)
     args = parser.parse_args(argv)
+    if args.engine_lock_fd is not None and not args.expected_stage_sha256:
+        parser.error("An inherited engine reservation requires a pinned build stage")
     if args.expected_stage_sha256 is not None and (
             not re.fullmatch("[0-9a-f]{64}", args.expected_stage_sha256)
             or not args.local_bases or args.check_materials or cache_stage is not None):
@@ -1114,7 +1118,7 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
         if args.receipt.exists():
             parser.error("Choose a new local receipt path")
         args.receipt.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="sim-image-", dir=scratch) as directory:
+    with tempfile.TemporaryDirectory(prefix="sim-image-", dir=scratch) as directory, ExitStack() as locks:
         tmp = Path(directory)
         store = None
         if args.material_catalog:
@@ -1230,6 +1234,10 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
                 stream.write("\n")
             print("Staged local packages only", role, commit)
             return
+        # The batch parent already owns the reservation. Direct Linux loads acquire it here.
+        descriptors = ()
+        if cache_stage is None and (sys.platform == "linux" or args.engine_lock_fd is not None):
+            descriptors = (locks.enter_context(offline_docker.engine_lock(args.engine_lock_fd)),)
         source_date = git(ROOT, "show", "-s", "--format=%cs", commit).replace("-", "")
         repository = f"sim-platform-build/{role}"
         tag = repository + ":" + result_label(commit, source_date, key, args.cache_check, args.cold)
@@ -1276,7 +1284,7 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
         if offline_docker.inspect_local(tag) is not None:
             raise ValueError("Local result tag already exists: " + tag)
         started = monotonic()
-        subprocess.run([*cmd, str(context)], check=True)
+        subprocess.run([*cmd, str(context)], check=True, pass_fds=descriptors)
         elapsed = round(monotonic() - started, 3)
         details = json.loads(metadata.read_text())
         local_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", tag], text=True).strip()

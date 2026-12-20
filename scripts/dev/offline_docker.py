@@ -1,6 +1,8 @@
 """Bind a verified OCI base to a local Docker image without contacting a registry."""
 
 import argparse
+from contextlib import contextmanager
+import errno
 from hashlib import sha256
 import io
 import json
@@ -8,7 +10,9 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
+import sys
 import tarfile
 import tempfile
 
@@ -20,6 +24,66 @@ else:
 
 # The driver may try to resolve a missing name. Never give it a routable registry for these bindings.
 LOCAL = "127.0.0.1:0/sim-platform-base"
+ENGINE_LOCK = b"\0sim-platform.workstation-image-build.v1"
+
+
+@contextmanager
+def engine_lock(inherited=None):
+    """One lock for cooperating builders and base loads within this Linux network namespace."""
+    if sys.platform != "linux":
+        raise ValueError("Local build locking requires Linux")
+    if inherited is not None:
+        try:
+            guard = socket.fromfd(inherited, socket.AF_UNIX, socket.SOCK_DGRAM)
+        except (OSError, ValueError, OverflowError) as exc:
+            raise ValueError("Invalid engine reservation descriptor") from exc
+        with guard:
+            if (guard.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_DGRAM
+                    or guard.getsockname() != ENGINE_LOCK):
+                raise ValueError("Unrelated engine reservation descriptor")
+            yield guard.fileno()
+        return
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as guard:
+        try:
+            guard.bind(ENGINE_LOCK)
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            raise BlockingIOError(errno.EAGAIN, "Another local image build is active") from exc
+        yield guard.fileno()
+
+
+def engine_root():
+    values = subprocess.check_output(
+        ["docker", "info", "--format", "{{.DockerRootDir}}"], text=True, timeout=15).splitlines()
+    if len(values) != 1 or not Path(values[0]).is_absolute() or not Path(values[0]).is_dir():
+        raise ValueError("Cannot measure the local Docker filesystem")
+    return Path(values[0])
+
+
+def filesystem(path):
+    return path.stat().st_dev, shutil.disk_usage(path).free
+
+
+def load_space(scratch, reserve, limit, overhead, *, prepared=None):
+    """Bound the spool and tar, then Docker's staging copy plus expanded layers."""
+    root = engine_root()
+    device, free = filesystem(root)
+    scratch_device, scratch_free = filesystem(scratch)
+    identity = root, device, scratch_device
+    if prepared is not None and prepared != identity:
+        raise ValueError("Docker or scratch filesystem changed during staging")
+    # After preparation the tar is already reflected in available space and the spool has closed.
+    archive = limit + overhead
+    staging = archive + limit if prepared is None else 0
+    engine = archive + limit
+    if device == scratch_device:
+        headroom = max(staging, engine + (archive if prepared is None else 0))
+        if min(free, scratch_free) < reserve + headroom:
+            raise ValueError("Insufficient shared space for the archive and Docker load")
+    elif scratch_free < reserve + staging or free < reserve + engine:
+        raise ValueError("Insufficient separate scratch or Docker space for the base image")
+    return identity
 
 
 def local_tag(manifest):
@@ -170,22 +234,22 @@ def load(image, reference, scratch, reserve, limit):
         raise ValueError("Use an absolute scratch directory, nonnegative reserve and positive per-image budget")
     require_local_engine()
     item = binding(reference, image)
-    if matches(item, missing_ok=True):
-        return dict(item, action="reused", archive_checked=False)
-    # Bound our archive and one layer spool. Docker's own store needs its own headroom.
-    overhead = len(image.config_bytes) + (len(image.layers) + 4) * 2048 + tarfile.RECORDSIZE
-    if shutil.disk_usage(scratch).free < reserve + 2 * limit + overhead:
-        raise ValueError("Insufficient space for the archive, layer spool and reserve")
-    with tempfile.TemporaryFile(dir=scratch) as bundle:
-        size = write_archive(bundle, image, scratch, limit)
-        bundle.seek(0)
-        # Another builder may already have prepared this content. Never intentionally replace a different tag.
+    with engine_lock() as fd:
         if matches(item, missing_ok=True):
-            action = "reused"
-        else:
-            subprocess.run(["docker", "image", "load"], stdin=bundle, check=True)
-            action = "loaded"
-        matches(item)
+            return dict(item, action="reused", archive_checked=False)
+        overhead = len(image.config_bytes) + (len(image.layers) + 4) * 2048 + tarfile.RECORDSIZE
+        disks = load_space(scratch, reserve, limit, overhead)
+        with tempfile.TemporaryFile(dir=scratch) as bundle:
+            size = write_archive(bundle, image, scratch, limit)
+            bundle.seek(0)
+            # Other Docker tools may not participate in the workstation lock.
+            if matches(item, missing_ok=True):
+                action = "reused"
+            else:
+                load_space(scratch, reserve, size, overhead, prepared=disks)
+                subprocess.run(["docker", "image", "load"], stdin=bundle, check=True, pass_fds=(fd,))
+                action = "loaded"
+            matches(item)
     return dict(item, action=action, archive_checked=True, uncompressed_layer_bytes=size)
 
 

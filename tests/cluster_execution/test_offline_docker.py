@@ -4,7 +4,9 @@ import gzip
 from hashlib import sha256
 import io
 import json
+import os
 import subprocess
+import sys
 import tarfile
 
 import pytest
@@ -14,12 +16,13 @@ from tests.cluster_execution.test_check_offline_build import layout
 
 
 @pytest.fixture
-def base(tmp_path, monkeypatch):
+def base(tmp_path, monkeypatch, isolated_engine_lock):
     layers = [b"first" * 1024, b"second" * 512, b"first" * 1024]
     data = [(gzip.compress(b, mtime=0), sha256(b).hexdigest()) for b in layers]
     source = layout(tmp_path, streams=data)
     monkeypatch.setenv("DOCKER_HOST", "unix:///var/run/docker.sock")
     monkeypatch.delenv("DOCKER_CONTEXT", raising=False)
+    monkeypatch.setattr(docker, "engine_root", lambda: tmp_path)
     return source, oci.resolve_base(tmp_path, source.ref, source.record), layers
 
 
@@ -93,6 +96,90 @@ def test_load_fails_before_docker_mutation(tmp_path, base, monkeypatch, reason):
     monkeypatch.setattr(subprocess, "run", invoke)
     with pytest.raises(ValueError):
         docker.load(image, source.ref, scratch, reserve, limit)
+
+
+@pytest.mark.parametrize("case", ["scratch", "docker", "same-disk", "late", "changed-device"])
+def test_load_checks_both_disks_and_rechecks_before_loading(tmp_path, base, monkeypatch, case):
+    source, image, layers = base
+    size = sum(map(len, layers))
+    extra = len(image.config_bytes) + (len(layers) + 4) * 2048 + tarfile.RECORDSIZE
+    reserve = 150
+    engine = tmp_path / "engine"
+    engine.mkdir()
+    monkeypatch.setattr(docker, "engine_root", lambda: engine)
+    reads = []
+
+    def space(path):
+        reads.append(path)
+        if case == "same-disk":
+            return 1, reserve + 3 * size + 2 * extra - 1
+        if path == tmp_path:
+            return 1, 0 if case == "scratch" else reserve + 2 * size + extra
+        assert path == engine
+        second = reads.count(path) > 1
+        if case == "changed-device" and second:
+            return 3, 10**10
+        return 2, 0 if case == "docker" or case == "late" and second else reserve + 2 * size + extra
+
+    monkeypatch.setattr(docker, "filesystem", space)
+    monkeypatch.setattr(docker, "inspect_local", lambda tag: None)
+    monkeypatch.setattr(subprocess, "run", lambda *_a, **_kw: pytest.fail("Should not load an image"))
+    with pytest.raises(ValueError, match="space|filesystem"):
+        docker.load(image, source.ref, tmp_path, reserve, size)
+    assert reads.count(engine) == (2 if case in {"late", "changed-device"} else 1)
+
+
+def test_base_load_and_build_hold_the_same_engine_lock_across_processes(tmp_path, base, monkeypatch, isolated_engine_lock):
+    from scripts.dev import build_staged_image as build
+
+    source, image, layers = base
+    state = []
+    monkeypatch.setattr(docker, "inspect_local", lambda _: state[0] if state else None)
+    original = subprocess.run
+
+    def run(cmd, **kwargs):
+        assert cmd == ["docker", "image", "load"] and not state
+        fd, = kwargs["pass_fds"]
+        check = """from scripts.dev import offline_docker as docker
+import sys
+docker.ENGINE_LOCK = bytes.fromhex(sys.argv[1])
+with docker.engine_lock(int(sys.argv[2])):
+    try:
+        with docker.engine_lock():
+            raise AssertionError('concurrent engine load')
+    except BlockingIOError:
+        pass
+"""
+        original([sys.executable, "-B", "-c", check, isolated_engine_lock.hex(), str(fd)], pass_fds=(fd,),
+                 cwd=build.build.ROOT, timeout=10, check=True)
+        state.append((image.config, "linux/amd64", list(image.diff_ids)))
+
+    monkeypatch.setattr(subprocess, "run", run)
+    args = image, source.ref, tmp_path, 0, sum(map(len, layers))
+    with build.serial(tmp_path), pytest.raises(BlockingIOError):
+        docker.load(*args)
+    assert docker.load(*args)["action"] == "loaded"
+    assert docker.load(*args)["action"] == "reused"
+    assert len(state) == 1
+
+
+def test_inherited_lock_requires_a_live_matching_socket(tmp_path):
+    import socket
+
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as wrong:
+        wrong.bind(b"\0sim-platform.wrong." + os.urandom(16))
+        with pytest.raises(ValueError, match="engine reservation"), docker.engine_lock(wrong.fileno()):
+            pytest.fail("Unrelated socket is not the engine reservation")
+    with (tmp_path / "file").open("xb") as raw:
+        with pytest.raises(ValueError, match="engine reservation"), docker.engine_lock(raw.fileno()):
+            pytest.fail("An ordinary descriptor does not reserve the engine")
+
+
+@pytest.mark.parametrize("root", ["", "relative", "a\nb", "/this-path-should-be-absent-239110"])
+def test_engine_filesystem_query_rejects_unusable_docker_root(monkeypatch, root):
+    monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: root + "\n")
+    with pytest.raises(ValueError, match="filesystem"):
+        docker.engine_root()
 
 
 def test_load_checks_identity_after_loading(tmp_path, base, monkeypatch):

@@ -198,11 +198,11 @@ def test_same_workstation_lock_across_processes_and_scratch_directories(tmp_path
     second = tmp_path / "another"
     second.mkdir()
     identity = b"\0sim-platform.build.test." + os.urandom(16)
-    monkeypatch.setattr(runner, "ENGINE_LOCK", identity)
+    monkeypatch.setattr(runner.docker, "ENGINE_LOCK", identity)
     check = """from scripts.dev import build_staged_image as runner
 import sys
 from pathlib import Path
-runner.ENGINE_LOCK = bytes.fromhex(sys.argv[2])
+runner.docker.ENGINE_LOCK = bytes.fromhex(sys.argv[2])
 try:
     with runner.serial(Path(sys.argv[1])):
         pass
@@ -221,11 +221,11 @@ except BlockingIOError:
 def test_engine_lock_cannot_fall_back_to_only_a_directory_lock(tmp_path, monkeypatch, reason):
     class Occupied:
         def bind(self, name):
-            assert name == runner.ENGINE_LOCK and name.startswith(b"\0")
+            assert name == runner.docker.ENGINE_LOCK and name.startswith(b"\0")
             raise OSError(reason, "unavailable")
 
     backend = SimpleNamespace(AF_UNIX=1, SOCK_DGRAM=2, socket=lambda *_: nullcontext(Occupied()))
-    monkeypatch.setattr(runner, "socket", backend)
+    monkeypatch.setattr(runner.docker, "socket", backend)
     with pytest.raises(BlockingIOError if reason == errno.EADDRINUSE else PermissionError):
         with runner.serial(tmp_path):
             pytest.fail("Cannot work without the system-wide build slot")
@@ -422,6 +422,7 @@ def test_single_serialized_offline_command_and_capacity_readback(request_case, m
         assert command[command.index("--python-image") + 1] == BASE["PYTHON_IMAGE"]
         assert kwargs["check"]
         assert kwargs["pass_fds"] == (55,)
+        assert command[command.index("--engine-lock-fd") + 1] == "55"
         write(Path(command[command.index("--receipt") + 1]), receipt)
         assert not options.build.exists()
 

@@ -27,7 +27,7 @@ def commit(root):
     return build.git(root, "rev-parse", "HEAD")
 
 
-def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_path, monkeypatch):
+def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_path, monkeypatch, isolated_engine_lock):
     root, sources = tmp_path / "repo", tmp_path / "sources"
     descriptor = json.loads((build.ROOT / SPEC).read_bytes())
     recipe = descriptor["sources"][0]

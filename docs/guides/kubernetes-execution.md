@@ -581,8 +581,11 @@ python3 scripts/dev/check_offline_build.py --commit HEAD \
 
 **经典 Docker 存储的本地导入。** 当构建驱动无法直接使用 OCI 目录、原始摘要引用在镜像库中也不可见时，
 可逐个导入已封存的基础镜像。先确认本地 Unix 套接字和 Docker 数据盘余量，串行操作，避免其他进程同时改写标签。
-以下命令会新增本地镜像和回执，不启动容器。示例的 1 GiB 是单镜像全部解压层上限，暂存盘须另留两倍上限和封装开销。
-Docker 自身的解包空间与层存储另计。
+以下命令仅在缺少镜像时加载本地标签，写新回执，不启动容器。示例的 1 GiB 是单镜像全部解压层上限。
+暂存盘为归档和最大单层临时文件预留两倍上限加封装开销。Docker 数据盘为接收与解包另留相同预算。
+若两者同盘，单层临时文件和引擎解包分阶段占用，按三倍上限和两份封装开销计。
+`--min-free-bytes` 每盘另留一次。加载前按实际展开字节重查磁盘和可用空间。
+这些估算针对本地经典 Docker 存储，不保证其他进程、文件系统元数据或独立快照盘的开销。
 
 ```bash
 python3 scripts/dev/offline_docker.py --inputs "$SIM_MATERIAL_INPUTS" --inputs-sha256 "$SIM_INPUTS_SHA256" \
@@ -594,6 +597,8 @@ python3 scripts/dev/offline_docker.py --inputs "$SIM_MATERIAL_INPUTS" --inputs-s
 标签为 `127.0.0.1:0/sim-platform-base:<平台清单摘要十六进制>`，仅用于本地构建。同名异物阻断。
 复用时核对 Docker 中的架构、配置及完整层序列，`archive_checked=false` 表示此次没有重读归档层。
 按上游原名的可见性、节点拉取和发布资格仍须分别判断。
+Linux 上的基础镜像导入、直接构建和批量构建共用同一网络命名空间中的互斥锁。
+锁由构建子进程继承，重复执行时先判定标签是否可复用。其他 Docker 客户端仍可改变存储和标签。
 
 使用该模式时，在 `check_offline_build.py` 命令中加 `--local-bases`，需要检测本地镜像时同时加
 `--check-docker`。暂存和实际构建必须选取相同批次。在 `build_capability_image.py` 的构件库参数后追加

@@ -22,7 +22,7 @@ DATA = "worker-data"
 
 
 @pytest.fixture
-def builder(repo, monkeypatch, capsys):
+def builder(repo, monkeypatch, capsys, isolated_engine_lock):
     raw = b"example"
     npm = sha512(raw).hexdigest()
     files = {key + "/placeholder": "" for key in build.COMMON}

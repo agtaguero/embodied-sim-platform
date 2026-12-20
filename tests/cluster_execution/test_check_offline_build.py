@@ -480,7 +480,7 @@ def test_local_staging_binds_ordered_layers_and_probes_only_the_selected_alias(s
 
 @pytest.mark.parametrize("fault", ["none", "cold", "warm", "existing", "replaced", "wrong-output", "no-config", "wrong-parent",
                                     "missing", "wrong-pin", "stage-type", "extra-field"])
-def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monkeypatch, capsys, fault):
+def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monkeypatch, capsys, fault, isolated_engine_lock):
     output = stage.repo.parent / "output.json"
     cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", "--local-bases")
     staged = inventory.read(stage.dest / "worker-data.json")
