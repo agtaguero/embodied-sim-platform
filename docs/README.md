@@ -17,7 +17,7 @@
 
 ## 工作站交付
 
-[单机最终部署方案](design/scheduling-deployment-audit.md#单机最终部署方案)列出节点、存储、权限和 27 种目标镜像。[实施计划](design/roadmap.md#单机部署实施计划)给出各阶段的依赖与现场验收方法。
+[本机单卡工作站交付](design/local-workstation-k3s.md#从当前状态到完整交付)覆盖 22 个在用自研角色，从独立构建到切流、恢复和逐项退役。[实施计划](design/roadmap.md#单机部署实施计划)集中列出未完成项。原双卡站点的[节点、存储与镜像职责](design/scheduling-deployment-audit.md#单机最终部署方案)和历史记录单独查阅。
 
 [第二轮上线验收](validation/workstation-launch-20261127.md)按固定候选区分已通过、待验证、阻塞和本版禁用；
 [首轮记录](validation/workstation-launch-20261126.md)保留原部署和历史回执。
