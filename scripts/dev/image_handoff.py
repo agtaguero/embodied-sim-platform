@@ -6,10 +6,11 @@ from pathlib import Path
 import subprocess
 
 if __package__:
-    from . import check_offline_build as offline, site_delivery
+    from . import check_offline_build as offline, site_chart, site_delivery
     from .plan_image_release import fingerprint
 else:
     import check_offline_build as offline
+    import site_chart
     import site_delivery
     from plan_image_release import fingerprint
 
@@ -19,7 +20,9 @@ def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=No
     commit = site_delivery.current_main(root, expected)
     state, checksum = site_delivery.accepted_ledger(path)
     epoch = site_delivery.epoch(path.parent)
+    applied = site_chart.accepted(root, path.parent, state["current"])
     report = offline.check(root, commit, (), inputs, pin, bases, state=state, extensions=extensions)
+    report["deployment_paths"] = site_chart.deployment_paths(root, applied, commit, report["deployment_paths"])
     roles = report["roles"]
     blocked = {name: roles[name]["blockers"] for name in report["blocked"]}
     rebuild = sorted(name for name, row in roles.items() if row["action"] == "build")
@@ -38,6 +41,8 @@ def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=No
         site_sha256=site_delivery.site_key(path.parent), state_sha256=checksum, delivery_epoch=epoch,
         decision=decision, blocked=blocked, rebuild=rebuild,
     )
+    if applied is not None:
+        result["applied_chart"] = applied
     result["event_id"] = fingerprint(result)
     if verify is not None:
         previous = json.loads(verify.read_bytes(), object_pairs_hook=site_delivery.unique)
@@ -47,6 +52,8 @@ def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=No
     # again at the point of use. This read-only receipt never holds a site lock.
     if site_delivery.accepted_ledger(path)[1] != checksum or site_delivery.epoch(path.parent) != epoch:
         raise ValueError("The accepted site ledger changed during planning")
+    if site_chart.accepted(root, path.parent, state["current"]) != applied:
+        raise ValueError("The accepted chart readback changed during planning")
     site_delivery.current_main(root, expected)
     return result
 

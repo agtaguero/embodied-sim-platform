@@ -129,7 +129,8 @@ def verify_batch(root, selection, *, batch, inputs, limits, receipts, extensions
     return pairs, pins
 
 
-def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, receipts, extensions=()):
+def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, receipts, extensions=(),
+           observed_sha256=None):
     """Return sorted (stage, sealed) pairs for assemble() and a path-free record of the pinned files.
 
     Receipts are (role, staged, local, sealed, sealed_sha256). Stage and local byte hashes come from
@@ -138,6 +139,9 @@ def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, r
     try:
         extensions = tuple(extensions)
         event = _read(*handoff)
+        if (observed_sha256 is not None and "applied_chart" in event
+                and event["applied_chart"]["observed_sha256"] != observed_sha256):
+            raise ValueError("Release inputs refer to a different chart readback")
         if (event["decision"] != "build" or event["source_commit"] != commit
                 or event["inputs_sha256"] != inputs[1] or not re.fullmatch("[a-f0-9]{40}", commit)):
             raise ValueError("Expected the selected main build event and inputs")

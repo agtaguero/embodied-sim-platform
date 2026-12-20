@@ -92,7 +92,7 @@ def test_pinned_event_roundtrip_during_uncommitted_workspace_changes(station, ca
 
 
 @pytest.mark.parametrize("fault", [
-    "revision", "uid", "readiness", "prior_revision", "path", "same_registry", "empty_target",
+    "revision", "uid", "readiness", "prior_revision", "path", "same_registry", "empty_target", "chart",
     "stale_slot", "absent_templates", "unexpected_plan", "omitted_pin", "tamper", "manual", "bad_binding",
 ])
 def test_fail_closed_without_printing_site_values(station, fault, capsys):
@@ -100,10 +100,12 @@ def test_fail_closed_without_printing_site_values(station, fault, capsys):
         write(path, dict(flow.ledger.read(path), **fields))
 
     args = cli(station)
-    if fault in {"uid", "readiness", "prior_revision", "path", "same_registry", "empty_target", "stale_slot",
+    if fault in {"uid", "readiness", "prior_revision", "path", "same_registry", "empty_target", "stale_slot", "chart",
                  "absent_templates", "bad_binding"}:
         if fault == "uid":
             alter(station.observed, configMapUID="")
+        elif fault == "chart":
+            alter(station.observed, appliedChart={"chart_sha256": "5" * 64})
         elif fault == "readiness":
             alter(station.observed, readyPods={"web": [1]})
         elif fault == "prior_revision":

@@ -353,6 +353,19 @@ python3 -B scripts/dev/local_main_event.py "${event[@]}"
 仅对仍是主线且已完成回归的最新提交重新比较当前账本。撤销了中间改动时可直接得到 `noop`。
 站点配置变化或缺少构件时先处理 `deployment-review` 或 `hold`。这些决定均不执行构建。
 
+**Chart 和镜像可以来自不同提交。** 镜像继续逐角色比较。单个 Helm 发布的站点在已确认的
+`observed-<revision>.json` 内留有 `appliedChart` 时，交接程序用这次实际提交给 Helm 的
+`config/kubernetes/chart/` 与本次主线比较。已确认的 Chart 不重复报变更，恢复到旧版也会提示复核。
+其他配置路径、材料缺口和角色限制继续生效。交接事件绑定完整读回文件的摘要，发布计划也须引用它。
+
+主线计划已固定 Chart。需要更新 Chart 时，先单独检查新模板和站点参数。现有的人工 `promote` 流程
+可在单发布站点追加 `--reviewed-chart MAIN_COMMIT CHART_SHA256`。在启用 `pipefail` 的 Bash 中用
+`git --no-replace-objects ls-tree -r -z "$MAIN_COMMIT:config/kubernetes/chart" | sha256sum` 独立计算树清单摘要，
+确认命令成功，且该提交仍是本地主线。参数只选择经过核对的快照，仍需完成原有材料、资格及发布审批。
+只有本次进程实际完成升级且站点读回匹配才记录。此证据标识提交给 Helm 的输入与绑定结果，
+无法证明之后没有线下修改。仅准备、事后补做确认、多 Helm 发布和缺少记录的历史站点沿用原有保守比较。
+回退、撤回后的暂停流程保持不变。带标记的读回与站点、账本、提交或摘要不符时暂停，不猜测版本。
+
 只有打算在本机实际构建候选镜像时才加 `--build`。采用[本机限额](#限制本机候选镜像)和相同的离线基础镜像。
 `PEAKS` 为角色到峰值字节数的 JSON 对象，覆盖所有命中项，值须为正整数。按需逐项加 `--existing FILE SHA256`
 复核同一输入已保留的普通构建回执。未提供所需回执或容量不足时不会覆盖已有标签。

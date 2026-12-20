@@ -8,7 +8,9 @@ import shutil
 import pytest
 
 from scripts.dev import build_capability_image as build, check_offline_build as offline, image_handoff as handoff
+from scripts.dev import release_chart
 from . import test_check_offline_build as materials
+from .test_plan_image_updates import commit
 
 
 batch = materials.batch
@@ -55,6 +57,113 @@ def test_change_and_deployment_decisions_are_separate_and_repeatable(site, paths
     assert all(first[key] is False for key in ("built", "deployed", "package_payloads_checked"))
     assert site.path_state.read_bytes() == original and str(site.repo.parent) not in json.dumps(first)
     assert not site.path_state.with_name("pending.json").exists()
+
+
+def chart_revisions(site):
+    # Images may remain pinned to this commit through a later chart-only release.
+    old = commit(site.repo, **{CHART: "replicas: 1\n", "config/kubernetes/chart/Chart.yaml": "name: test\n",
+                              "config/kubernetes/chart/templates/job.yaml": "kind: Job\n"})
+    materials.release(site, old)
+    return commit(site.repo, **{CHART: "replicas: 2\n"})
+
+
+def confirmed_chart(site, source):
+    from scripts.dev import site_chart
+
+    release = json.loads(site.path_state.read_bytes())["current"]
+    observed = {"revision": release["revision"], "configMapUID": "accepted", "imageBindingsDigest": "sha256:" + "a" * 64,
+                "readyPods": {key: ["ready"] for key in ("api", "web", "orchestrator")}}
+    observed["appliedChart"] = site_chart.receipt(site.repo, site.path_state.parent, release, observed,
+                                                   source, release_chart.identity(site.repo, source, {}))
+    path = site.path_state.with_name("observed-r2.json")
+    path.write_text(json.dumps(observed))
+    return path
+
+
+def test_confirmed_chart_alone_does_not_require_another_review_of_old_image_inputs(site):
+    source = chart_revisions(site)
+    head = commit(site.repo, **{DATA: "updated\n"})
+    legacy = plan(site, head)
+    assert legacy["decision"] == "deployment-review" and legacy["deployment_paths"] == [CHART]
+    observed = confirmed_chart(site, source)
+    current = plan(site, head)
+    assert current["decision"] == "build" and current["deployment_paths"] == []
+    assert current["rebuild"] == legacy["rebuild"] and current["roles"] == legacy["roles"]
+    assert current["applied_chart"]["observed_sha256"] == sha256(observed.read_bytes()).hexdigest()
+    assert current["applied_chart"]["source_commit"] == source
+    assert "configMapUID" not in json.dumps(current)
+    other = "config/kubernetes/site-input.json"
+    latest = commit(site.repo, **{other: "{}\n"})
+    assert plan(site, latest)["deployment_paths"] == [other]
+
+
+def test_reverting_a_confirmed_chart_is_a_change_even_when_all_images_have_the_old_chart(site):
+    source = chart_revisions(site)
+    head = commit(site.repo, **{CHART: "replicas: 1\n"})
+    assert plan(site, head)["decision"] == "noop"
+    confirmed_chart(site, source)
+    result = plan(site, head)
+    assert result["decision"] == "deployment-review" and result["deployment_paths"] == [CHART]
+    assert not result["rebuild"]
+
+
+@pytest.mark.parametrize("fault", ["site", "revision", "ledger", "chart", "uid", "bindings", "pods", "link", "race"])
+def test_stale_chart_confirmation_cannot_suppress_a_review(site, fault, monkeypatch):
+    head = chart_revisions(site)
+    path = confirmed_chart(site, head)
+    info = json.loads(path.read_bytes())
+    if fault == "race":
+        check = offline.check
+
+        def change(*args, **kwargs):
+            report = check(*args, **kwargs)
+            path.write_text(path.read_text() + "\n")
+            return report
+
+        monkeypatch.setattr(offline, "check", change)
+    elif fault == "link":
+        path.rename(path.with_suffix(".other"))
+        path.symlink_to(path.with_suffix(".other"))
+    else:
+        if fault in {"site", "chart", "ledger"}:
+            key = {"site": "site_sha256", "chart": "chart_sha256", "ledger": "release_sha256"}[fault]
+            info["appliedChart"][key] = "f" * 64
+        elif fault == "revision":
+            info["revision"] = "r3"
+        elif fault == "uid":
+            info["configMapUID"] = "unrelated"
+        elif fault == "bindings":
+            info["imageBindingsDigest"] = "sha256:" + "b" * 64
+        elif fault == "pods":
+            info["readyPods"]["web"] = []
+        path.write_text(json.dumps(info))
+    with pytest.raises(ValueError, match="chart|Chart|readback"):
+        plan(site, head)
+
+
+def test_a_primary_chart_cannot_confirm_an_auxiliary_that_may_have_skipped_its_upgrade(site):
+    from scripts.dev import site_chart
+
+    head = chart_revisions(site)
+    info = json.loads(confirmed_chart(site, head).read_bytes())
+    old = info.pop("appliedChart")
+    info["auxiliaryHelm"] = {"unsupported": {}}
+    release = json.loads(site.path_state.read_bytes())["current"]
+    with pytest.raises(ValueError, match="chart"):
+        site_chart.receipt(site.repo, site.path_state.parent, release, info, head, old["chart_sha256"])
+
+
+def test_chart_confirmation_is_part_of_the_event_even_when_changes_are_identical(site):
+    head = chart_revisions(site)
+    path = confirmed_chart(site, head)
+    event = plan(site, head)
+    assert event["decision"] == "noop"
+    location = path.with_name("handoff.json")
+    location.write_text(json.dumps(event))
+    path.write_text(path.read_text() + "\n")
+    assert plan(site, head)["event_id"] != event["event_id"]
+    with pytest.raises(ValueError, match="stale"):
+        plan(site, head, verify=location)
 
 
 def test_topic_checkout_untracked_and_staged_inputs_never_replace_main(site):

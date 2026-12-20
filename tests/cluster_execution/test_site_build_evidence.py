@@ -15,6 +15,7 @@ import pytest
 
 from scripts.dev import build_image_batch as runner, image_handoff, image_promotion, site_build_evidence as evidence
 from scripts.dev import local_image_store as store, plan_image_release as release, release_inventory as ledger
+from scripts.dev import release_chart, site_chart
 from . import test_check_offline_build as materials, test_local_build_budget as engine, test_local_image_store as oci
 
 
@@ -115,6 +116,13 @@ def site(stage, monkeypatch, tmp_path, capsys, request):
     }), "none", catalog)
     state_path = tmp_path / "releases.json"
     ledger.write(state_path, state)
+    if getattr(request, "param", None) == "chart":
+        revision = materials.change(repo, release_chart.CHART + "/templates/new.yaml")
+        observed = {"revision": "r2", "configMapUID": "accepted", "imageBindingsDigest": "sha256:" + "a" * 64,
+                    "readyPods": {key: ["ready"] for key in ("api", "web", "orchestrator")}}
+        observed["appliedChart"] = site_chart.receipt(repo, tmp_path, state["current"], observed, revision,
+                                                     release_chart.identity(repo, revision, {}))
+        ledger.write(tmp_path / "observed-r2.json", observed)
     commit = materials.change(repo, "local_platform/shared.py")
     layer = b"fixed local input"
     parent = materials.layout(stage.root, streams=[(b"compressed", sha256(layer).hexdigest())])
@@ -159,6 +167,22 @@ def site(stage, monkeypatch, tmp_path, capsys, request):
 
 def verify(site, **overrides):
     return evidence.verify(site.repo, site.commit, site.path, **{**site.options, **overrides})
+
+
+@pytest.mark.parametrize("site", ["chart"], indirect=True)
+def test_chart_readback_travels_with_the_synthetic_build_and_pinned_release_inputs(site):
+    observation = site.path.with_name("observed-r2.json")
+    expected = pin(observation)[1]
+    event = ledger.read(Path(site.options["handoff"][0]))
+    assert event["decision"] == "build" and not event["deployment_paths"]
+    assert event["applied_chart"]["observed_sha256"] == expected
+    pairs, pins = verify(site, observed_sha256=expected)
+    assert len(pairs) == 2 and pins["event_id"] == event["event_id"]
+    with pytest.raises(ValueError, match="chart readback"):
+        verify(site, observed_sha256="0" * 64)
+    observation.write_bytes(observation.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="handoff"):
+        verify(site, observed_sha256=expected)
 
 
 def test_real_receipts_feed_the_offline_release_plan_and_preserve_all_three_byte_hashes(site, monkeypatch):

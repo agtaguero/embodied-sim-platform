@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from scripts.dev import image_promotion as promotion, plan_image_release as release
-from scripts.dev import release_chart, release_helm, release_inventory as ledger, release_site, site_delivery
+from scripts.dev import release_chart, release_helm, release_inventory as ledger, release_site, site_chart, site_delivery
 from . import test_site_release_plan as setup
 
 
@@ -189,6 +189,54 @@ def trial(station, monkeypatch):
     return test
 
 
+@pytest.mark.parametrize("case", ["ok", "wrong-digest", "other-main", "already-running", "unrelated-event", "auxiliary"])
+def test_manual_chart_review_uses_only_the_selected_snapshot_and_own_upgrade(trial, monkeypatch, case):
+    site = trial.station
+    plan_file = trial.base / "manual-chart.json"
+    write(plan_file, dict(revision="r3", images=trial.plan["images"]))
+    digest = release_chart.identity(site.repo, site.commit, trial.site)
+    choice = [site.commit, digest]
+    if case == "wrong-digest":
+        choice[1] = "c" * 64
+    if case == "other-main":
+        choice[0] = "a" * 40
+    if case == "already-running":
+        trial.revision = 3
+    if case == "auxiliary":
+        write(site.settings, dict(trial.site, releaseHelm=[{"chart": release_chart.CHART}]))
+    if case == "unrelated-event":
+        with pytest.raises(ValueError, match="manual"):
+            trial.call("promote", extra=["--reviewed-chart", *choice])
+        return
+    actions = []
+
+    def operate(args, *other, **kwargs):
+        actions.append(args.command)
+        if args.command == "confirm":
+            assert tuple(kwargs["applied_chart"]) == tuple(choice)
+        else:
+            assert not kwargs.get("applied_chart")
+
+    def upgrade(cmd):
+        chart = Path(cmd[5])
+        assert chart != site.repo / release_chart.CHART
+        assert (chart / "values.yaml").read_bytes() == b"{}\n"
+        actions.append("upgrade")
+
+    (site.repo / release_chart.CHART / "values.yaml").write_text("not-reviewed: true\n")
+    monkeypatch.setattr(promotion, "operate", operate)
+    monkeypatch.setattr(trial, "upgrade", upgrade)
+    args = trial.commands.parse_args(["promote", "--site", str(site.settings), str(plan_file), "--from", "r2",
+                                     "--values", str(site.values), "--reviewed-chart", *choice])
+    if case == "ok":
+        promotion.run(args, site.catalog)
+        assert actions == ["prepare", "upgrade", "confirm", "sweep"]
+    else:
+        with pytest.raises(ValueError, match="chart|main|Reconcile"):
+            promotion.run(args, site.catalog)
+        assert actions == (["prepare"] if case == "already-running" else [])
+
+
 def test_one_site_delivery_follows_the_original_batch_through_retries(trial):
     for name in ("stage", "qualify", "reserve", "prepare", "promote"):
         with pytest.raises(ValueError, match="Pin|pinned"):
@@ -209,6 +257,9 @@ def test_one_site_delivery_follows_the_original_batch_through_retries(trial):
     assert not trial.pending.exists() and not (trial.base / "prepared-image-values.json").exists()
     result = ledger.read(trial.station.path)
     assert result["rollback"] == trial.station.state["current"] and result["current"]["revision"] == "r3"
+    proof = site_chart.accepted(trial.station.repo, trial.base, result["current"])
+    assert proof["source_commit"] == trial.station.commit
+    assert proof["chart_sha256"] == release_chart.identity(trial.station.repo, trial.station.commit, trial.site)
     assert set(result) == {"current", "rollback"} and trial.plan["images"] == release_site.records(result)
     assert all(v["source_commit"] == trial.station.commit for v in result["current"]["images"].values())
     assert ledger.read(trial.base / "observed-r3.json")["deliveryPlanSha256"] == trial.token
@@ -473,6 +524,7 @@ def test_reconcile_after_live_success_and_lost_response_does_not_roll_the_same_i
     trial.call("confirm")
     assert not trial.pending.exists() and release_site.records(ledger.read(trial.station.path)) == trial.plan["images"]
     assert trial.actions.count("upgrade") == 1 and "sweep" not in trial.actions
+    assert "appliedChart" not in ledger.read(trial.base / "observed-r3.json")
 
 
 def test_confirm_reads_back_more_than_image_digests(station, monkeypatch):

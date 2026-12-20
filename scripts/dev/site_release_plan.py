@@ -92,8 +92,11 @@ def derive(root, path, state, site, values, observed, plan):
     if not isinstance(values["clusterConfigMap"], str) or not values["clusterConfigMap"]:
         raise ValueError("Missing registered cluster ConfigMap")
     updated = site_image_values.derive(site, state, values, observed, plan["images"])
+    chart = release_chart.identity(root, plan["rebuild"]["source_commit"], site)
+    if "appliedChart" in observed and observed["appliedChart"]["chart_sha256"] != chart:
+        raise ValueError("An image-only update cannot change the confirmed chart")
     return updated, dict(
-        chart_sha256=release_chart.identity(root, plan["rebuild"]["source_commit"], site),
+        chart_sha256=chart,
         accepted_values_fingerprint=release.fingerprint(values),
         next_values_fingerprint=release.fingerprint(updated),
         bindings_digest=release_site.bindings_digest(plan["revision"], release_site.image_overlay(updated)),
@@ -112,7 +115,7 @@ def check_source(root, path, plan, *, pending=None):
 
 
 def assemble(root, state_path, commit, revision, *, site, accepted_values, observed_sha256, check_receipt, **options):
-    pairs, build = evidence.verify(root, commit, state_path, **options)
+    pairs, build = evidence.verify(root, commit, state_path, observed_sha256=observed_sha256, **options)
     state, raw_hash = delivery.accepted_ledger(state_path)
     if raw_hash != build["state_sha256"]:
         raise ValueError("Accepted ledger changed after the build")

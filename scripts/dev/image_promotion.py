@@ -18,7 +18,7 @@ if __package__:
     )
     from .plan_image_updates import native_lock_path
     from . import local_image_store, plan_image_release, release_oci, release_inventory as inventory
-    from . import release_chart, release_helm, release_workloads, site_delivery, site_promotion
+    from . import release_chart, release_helm, release_workloads, site_chart, site_delivery, site_promotion
     from .collect_image_references import collect
     from .release_gc import compact
     from .release_host import sync_host
@@ -40,6 +40,7 @@ else:
     import release_workloads
     import release_helm
     import release_chart
+    import site_chart
     import site_delivery
     import site_promotion
     from collect_image_references import collect
@@ -650,6 +651,10 @@ def _check_seed(site, revision, status):
 
 
 def run(args, catalog):
+    reviewed = getattr(args, "reviewed_chart", None)
+    if reviewed and (args.command != "promote" or getattr(args, "plan_sha256", None)
+                     or getattr(args, "cpu_plan", None) or getattr(args, "accepted_values", None)):
+        raise ValueError("Supply a reviewed chart only for a manual promotion")
     if getattr(args, "cpu_review", None) or getattr(args, "cpu_plan", None):
         if (not getattr(args, "cpu_review", None) or not getattr(args, "cpu_plan", None)
                 or getattr(args, "plan_sha256", None) or getattr(args, "accepted_values", None)):
@@ -677,9 +682,21 @@ def run(args, catalog):
             return operate(args, catalog, site, completed=completed, request=request)
         plan = request.plan if request else manual_plan(args.plan)
         rev = plan["revision"]
+        selected = (request.commit, request.binding["chart_sha256"]) if request else reviewed
+        if reviewed:
+            if site.get("releaseHelm"):
+                raise ValueError("A manual chart baseline requires a single Helm release")
+            site_delivery.current_main(inventory.ROOT, reviewed[0])
+            if release_chart.identity(inventory.ROOT, reviewed[0], site) != reviewed[1]:
+                raise ValueError("The manual chart review does not match the committed tree")
+        applied = None
         helm = [*site["helm"], "-n", site["namespace"]]
         state_path = Path(site["stateDirectory"]) / "releases.json"
         recorded = inventory.read(state_path)["current"]["revision"] if state_path.exists() else None
+        if reviewed and recorded == rev:
+            accepted = site_chart.accepted(inventory.ROOT, directory, inventory.read(state_path)["current"])
+            if not accepted or [accepted["source_commit"], accepted["chart_sha256"]] != list(reviewed):
+                raise ValueError("Cannot assign a chart to an already accepted release")
         if request and recorded == rev:
             bindings = request.confirmed(inventory.read(state_path))
         else:
@@ -690,9 +707,8 @@ def run(args, catalog):
             with tempfile.TemporaryDirectory() as tmp:
                 chart = inventory.ROOT / release_chart.CHART
                 application = site
-                if request:
-                    chart = release_chart.snapshot(inventory.ROOT, request.commit, request.binding["chart_sha256"],
-                                                   Path(tmp).resolve() / "chart")
+                if selected:
+                    chart = release_chart.snapshot(inventory.ROOT, *selected, Path(tmp).resolve() / "chart")
                     application = release_chart.consumer_site(site, chart)
                 args.plan, args.values = Path(tmp) / "plan.json", Path(tmp) / "values.json"
                 values["releaseImageBindings"] = image_bindings(values)
@@ -717,6 +733,8 @@ def run(args, catalog):
                         request.live(pending=True)
                     if pilot:
                         pilot.guard()
+                    if reviewed:
+                        site_delivery.current_main(inventory.ROOT, reviewed[0])
                     def deploy_auxiliaries():
                         release_workloads.apply(site, before, external)
                         release_helm.apply(application, prior_helm, auxiliaries, image_bindings)
@@ -727,8 +745,12 @@ def run(args, catalog):
                     transition(helm, site["release"], current["version"], int(rev[1:]), deploy_auxiliaries, recovery,
                                [*helm, "upgrade", site["release"], str(chart),
                                 "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]])
+                    # An auxiliary with unchanged values may legitimately skip
+                    # its upgrade. A primary transition cannot attest its chart.
+                    if not site.get("releaseHelm"):
+                        applied = selected
                 else:
-                    if request:
+                    if selected:
                         raise ValueError("Reconcile the live revision with confirm before retrying a site update")
                     release_workloads.apply(site, before, external)
                     release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
@@ -737,7 +759,7 @@ def run(args, catalog):
         elif getattr(args, "cpu_plan", None):
             cpu.confirmed(site, args, plan, directory)
         args.command, args.revision = "confirm", rev
-        operate(args, catalog, site, requested_bindings=bindings, request=request)
+        operate(args, catalog, site, requested_bindings=bindings, request=request, applied_chart=applied)
         args.command = "sweep"
         operate(args, catalog, site, completed=completed)
 
@@ -776,7 +798,7 @@ def _check_committed_rollback(site, directory, state, formal, legacy, target, ta
         raise ValueError("The deployed rollback differs from its verified bindings")
 
 
-def operate(args, catalog, site, *, requested_bindings=None, completed=None, request=None):
+def operate(args, catalog, site, *, requested_bindings=None, completed=None, request=None, applied_chart=None):
     if (site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
             or site["formal"]["pull"] == site["candidate"]["pull"]):
         raise ValueError("Candidates and formal releases require separate registries")
@@ -1082,6 +1104,11 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     if facts.keys() != auxiliaries.keys():
                         raise ValueError("The deployed auxiliary Helm set differs from the prepared release")
                     release_helm.snapshot(site, directory, args.revision, auxiliaries, auxiliaries)
+                if applied_chart:
+                    # A standalone confirm can reconcile an interruption. Only
+                    # this process's successful upgrade identifies its chart.
+                    observed["appliedChart"] = site_chart.receipt(
+                        inventory.ROOT, directory, pending["current"], observed, *applied_chart)
                 inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
                 # Only a confirmed release plan can supersede scheduled builds.
                 inventory.write(directory / "last-promoted.json", args.revision)
@@ -1301,6 +1328,9 @@ def configure(commands):
             parser.add_argument("receipt", type=Path)
         if name == "rollback":
             parser.add_argument("--from", dest="expected", required=True)
+        if name == "promote":
+            parser.add_argument("--reviewed-chart", nargs=2, metavar=("MAIN_COMMIT", "CHART_SHA256"),
+                                help="Use this independently reviewed main chart for a manual promotion")
         if name == "qualify":
             parser.add_argument("--job", required=True)
         if name == "enroll":
