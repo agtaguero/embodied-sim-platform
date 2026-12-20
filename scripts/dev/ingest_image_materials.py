@@ -273,6 +273,24 @@ def _stage_sources(read, descriptor, directory, work, catalog, reserve):
     return [(source["checkout"], item) for source, item in zip(spec["sources"], records, strict=True)]
 
 
+def register_source_pack(repo, name, commit, items, objects, staged):
+    """Record a verified sparse checkout, leaving all existing identities intact."""
+    tree = build.git(repo, "rev-parse", "HEAD^{tree}")
+    pack, = (repo / ".git/objects/pack").glob("*.pack")
+    with pack.open("rb") as stream:
+        digest = build.copy_digest(stream)
+        os.fchmod(stream.fileno(), 0o400)
+        os.fsync(stream.fileno())
+    row = {"kind": "git-pack", "state": "cached", "blob_sha256": digest, "name": name,
+           "version": commit, "format": "git-pack-v2-sparse", "root_tree": tree}
+    if items.setdefault("git-pack:sha256:" + digest, row) != row:
+        raise ValueError("A Git pack has conflicting checkout names")
+    obj = {"bytes": pack.stat().st_size, "path": f"blobs/sha256/{digest[:2]}/{digest}"}
+    if objects.setdefault(digest, obj) != obj:
+        raise ValueError("Existing Git pack has a different object identity")
+    staged[digest] = pack
+
+
 def ingest_sources(root, commit, roles, manifest, checksum, directory, min_free_bytes):
     """Exercise the builder's source checks, retaining only missing sparse Git packs."""
     directory = Path(directory).absolute()
@@ -312,20 +330,7 @@ def ingest_sources(root, commit, roles, manifest, checksum, directory, min_free_
                 if key in catalog.packs:
                     continue
                 repo = work / "sources" / record["destination"]
-                tree = build.git(repo, "rev-parse", "HEAD^{tree}")
-                pack, = (repo / ".git/objects/pack").glob("*.pack")
-                with pack.open("rb") as stream:
-                    digest = build.copy_digest(stream)
-                    os.fchmod(stream.fileno(), 0o400)
-                    os.fsync(stream.fileno())
-                row = {"kind": "git-pack", "state": "cached", "blob_sha256": digest, "name": name,
-                       "version": key[1], "format": "git-pack-v2-sparse", "root_tree": tree}
-                if items.setdefault("git-pack:sha256:" + digest, row) != row:
-                    raise ValueError("A Git pack has conflicting checkout names")
-                obj = {"bytes": pack.stat().st_size, "path": f"blobs/sha256/{digest[:2]}/{digest}"}
-                if objects.setdefault(digest, obj) != obj:
-                    raise ValueError("Existing Git pack has a different object identity")
-                staged[digest] = pack
+                register_source_pack(repo, name, key[1], items, objects, staged)
         if seen != expected or catalog.external != expected - catalog.packs.keys():
             raise ValueError("Incomplete native source inventory")
         return publish_batch(catalog, temp, revision, roles, items, objects, staged, set(), min_free_bytes)

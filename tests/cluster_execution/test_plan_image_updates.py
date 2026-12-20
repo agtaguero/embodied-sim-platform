@@ -223,6 +223,14 @@ def test_openpi_raw_selection_targets_just_the_two_affected_policy_roles(repo):
     assert len(scope(plan, "unchanged")) == 20 and not scope(plan)
 
 
+@pytest.mark.parametrize("file", [updates.ROBODOJO_SOURCES, "scripts/dev/check_robodojo_sources.py"])
+def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, file):
+    commit(repo, **{file: "revised projection"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result, "hold") == {"bench-robodojo", "policy-pi05-robodojo"}
+    assert len(scope(result, "unchanged")) == 20 and not scope(result)
+
+
 @pytest.mark.parametrize("role,paths", sorted(updates.WHEEL_INPUTS.items()))
 def test_new_wheel_and_archive_locks_select_review_only_for_their_owner(repo, role, paths):
     commit(repo, **{path: "new pins" for path in paths})
