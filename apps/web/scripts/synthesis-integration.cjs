@@ -4,8 +4,8 @@
 'use strict'
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const path = require('node:path')
 const { execFileSync } = require('node:child_process')
-const { chromium } = require('playwright')
 
 const methods = {
   SCRIPT_PLANNER: '脚本／运动规划',
@@ -15,7 +15,50 @@ const methods = {
 }
 const timeout = 15 * 60 * 1000
 
+async function catalogResponse(response) {
+  if (new URL(response.url()).pathname !== '/api/generation-recipes' || response.request().method() !== 'GET')
+    return false
+  if (!response.ok()) return true
+  const value = await response.json()
+  return !value.unchanged && (value.items?.length > 0 || value.catalog_status?.state !== 'loading')
+}
+
+async function freezePlan(page, form, submit) {
+  // A fast check can finish before Playwright has read the original POST body.
+  const reads = new Map()
+  const observe = (r) => {
+    const path = new URL(r.url()).pathname
+    if (r.request().method() === 'GET' && /^\/api\/generation-(plans|plan-checks)\//.test(path)) reads.set(path, r)
+  }
+  const read = async (path, id) => {
+    const response = reads.get(path + encodeURIComponent(id))
+    assert.ok(response?.ok(), 'Expected a successful browser read of ' + path + id)
+    const value = await response.json()
+    assert.equal(value.id, id)
+    return value
+  }
+  page.on('response', observe)
+  try {
+    const result = await submit('/api/generation-plans', '检查并冻结计划')
+    if (result.kind !== 'generation_plan_check') return result
+    await form
+      .locator('.generation-plan-status')
+      .or(form.getByRole('status').filter({ hasText: /校验已结束|重读原校验/ }))
+      .first()
+      .waitFor({ timeout })
+    const check = await read('/api/generation-plan-checks/', result.id)
+    assert.equal(check.kind, 'generation_plan_check')
+    assert.equal(check.status, 'succeeded', check.error)
+    assert.ok(check.plan_id)
+    return await read('/api/generation-plans/', check.plan_id)
+  } finally {
+    page.off('response', observe)
+  }
+}
+
 async function run(origin, tokenFile, recipeId, count = '1') {
+  process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.resolve(__dirname, '../../../.cache/ms-playwright')
+  const { chromium } = require('playwright')
   const target = Number(count)
   assert.ok(Number.isInteger(target) && target >= 1 && target <= 1000, 'Invalid target episode count')
   const url = new URL(origin)
@@ -34,9 +77,10 @@ async function run(origin, tokenFile, recipeId, count = '1') {
     const response = (path, method) =>
       page.waitForResponse((r) => new URL(r.url()).pathname === path && r.request().method() === method, { timeout })
     const [catalog] = await Promise.all([
-      response('/api/generation-recipes', 'GET'),
+      page.waitForResponse(catalogResponse, { timeout }),
       page.getByRole('button', { name: /登录/ }).click(),
     ])
+    assert.ok(catalog.ok(), 'Generation catalog failed with HTTP ' + catalog.status())
     const recipe = (await catalog.json()).items.find((item) => item.id === recipeId)
     assert.ok(recipe, 'Recipe must exist in the served catalog')
     const form = page.locator('#generation-recipe-entry')
@@ -70,11 +114,12 @@ async function run(origin, tokenFile, recipeId, count = '1') {
       assert.ok(r.ok(), JSON.stringify(result.detail))
       return result
     }
-    const plan = await submit('/api/generation-plans', '检查并冻结计划')
+    const plan = await freezePlan(page, form, submit)
     assert.equal(plan.status, 'READY', JSON.stringify(plan.reasons))
     assert.equal(plan.recipe.id, recipe.id)
     await next.click()
     const job = await submit('/api/generations', '开始原生验收')
+    assert.equal(job.plan_id, plan.id)
     await page.waitForURL((u) => u.hash.includes('job_id=' + job.id))
     await page.getByRole('button', { name: '运行日志' }).click()
     await page.waitForFunction(
@@ -103,7 +148,7 @@ async function run(origin, tokenFile, recipeId, count = '1') {
     const progress = page.getByRole('progressbar', { name: '合格轨迹产出进度' })
     assert.equal(await progress.getAttribute('value'), String(target))
     await submit('/api/generations/' + job.id + '/validation', validate)
-    await page.getByText(`已登记 ${target} / ${target} 条成功轨迹证据`, { exact: false }).waitFor()
+    await page.getByText(`已登记 ${target} / ${target} 条成功轨迹证据`, { exact: false }).waitFor({ timeout })
     await page.getByRole('button', { name: '查看发布数据' }).click()
     const datasetId = 'dataset-' + job.id
     await page.waitForURL((u) => u.hash.includes('dataset_id=' + datasetId))
@@ -125,7 +170,7 @@ async function run(origin, tokenFile, recipeId, count = '1') {
     await page.getByText('训练格式导出', { exact: true }).click()
     await page.locator('label').filter({ hasText: /^格式/ }).locator('select').selectOption('lerobot_v3')
     const exported = await submit('/api/datasets/' + datasetId + '/exports', '生成导出文件')
-    const link = page.getByRole('link', { name: '下载 LeRobot v3 ZIP' })
+    const link = page.getByRole('link', { name: '流式下载刚生成的文件', exact: true })
     assert.equal(await link.getAttribute('href'), exported.download_url)
     const [download] = await Promise.all([page.waitForEvent('download', { timeout }), link.click()])
     assert.equal(await download.failure(), null)
@@ -175,7 +220,10 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     await browser.close()
   }
 }
-run(...process.argv.slice(2)).catch((error) => {
-  console.error(error.message)
-  process.exitCode = 1
-})
+module.exports = { catalogResponse, freezePlan }
+if (require.main === module) {
+  run(...process.argv.slice(2)).catch((error) => {
+    console.error(error.message)
+    process.exitCode = 1
+  })
+}
