@@ -12,6 +12,16 @@ from .artifacts import verify_frozen_imports
 
 
 def frozen_revisions(db):
+    return list(_validated_revisions(db))
+
+
+def require_recoverable_inventory(db):
+    """Exhaust the metadata check under the authority lock without retaining the backup list."""
+    for _ in _validated_revisions(db):
+        pass
+
+
+def _validated_revisions(db):
     if db.execute("SELECT 1 FROM artifact_uploads WHERE state='OPEN' LIMIT 1").fetchone():
         raise RuntimeError("Drain open artifact uploads before a joint recovery point")
     query = """
@@ -24,7 +34,6 @@ def frozen_revisions(db):
             AND (u.project_id,u.artifact_id,u.artifact_revision)=(r.project_id,r.artifact_id,r.revision)
          WHERE u.state IN ('COMMITTED','SEALED')
          ORDER BY u.project_id COLLATE "C",u.artifact_id,u.artifact_revision"""
-    revisions = []
     imports = {}
     with db.cursor(name="frozen_object_revisions") as rows:
         rows.execute(query)
@@ -41,9 +50,8 @@ def frozen_revisions(db):
                 version_identity(item["version_id"])
             if (actor, kind) == ("domain-import", "IMPORT"):
                 imports.setdefault(project, set()).add(checksum)
-            revisions.append({"ref": artifact_ref(project, artifact, revision), "manifest_sha256": checksum, "files": files})
+            yield {"ref": artifact_ref(project, artifact, revision), "manifest_sha256": checksum, "files": files}
     verify_frozen_imports(db, imports)
-    return revisions
 
 
 def _read_location(storage):

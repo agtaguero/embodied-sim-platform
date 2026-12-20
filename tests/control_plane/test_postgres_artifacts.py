@@ -600,6 +600,7 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
 ):
     from local_platform.migration import artifacts as migration
     from local_platform.migration.object_recovery import frozen_revisions
+    from local_platform.migration.reverse import freeze_target
     from local_platform.persistence.postgres import connect
     from local_platform.migration.artifacts import historical_reference, import_snapshot, verify_snapshot
     from local_platform.migration import importer
@@ -639,6 +640,10 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
     with connect(postgres_credentials[0]) as db, db.transaction():
         with pytest.raises(ValueError, match="historical mapping"):
             frozen_revisions(db)
+    with pytest.raises(ValueError, match="historical mapping"):
+        freeze_target(postgres_credentials[0], files)
+    with connect(postgres_credentials[0]) as db:
+        assert db.execute("SELECT state FROM domain_authority WHERE singleton").fetchone() == ("ACTIVE",)
     recorded = import_snapshot(store, vault)
     assert recorded == import_snapshot(store, vault)
     with connect(postgres_credentials[0]) as db, db.transaction():
@@ -659,6 +664,9 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
     with store._transaction(read=True):
         assert store.db.execute("SELECT count(*) FROM historical_artifact_refs").fetchone()[0] == 2
         assert store.db.execute("SELECT count(*) FROM artifact_revisions").fetchone()[0] == 1
+    freeze_target(postgres_credentials[0], files)
+    with connect(postgres_credentials[0]) as db:
+        assert db.execute("SELECT state FROM domain_authority WHERE singleton").fetchone() == ("FROZEN",)
     object_path(vault, refs[0]["sha256"]).write_bytes(b"different")
     with pytest.raises(ValueError, match="differs"):
         import_snapshot(store, vault)

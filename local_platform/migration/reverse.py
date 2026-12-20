@@ -16,6 +16,7 @@ from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, sn
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, generation_document
 from .materialize import require_files, require_instance
+from .object_recovery import require_recoverable_inventory
 from .snapshot import read_manifest, verify_snapshot
 from .tables import domain_tables, measure, measure_target, quote, verify_retained_tables
 
@@ -51,7 +52,6 @@ def freeze_target(credential, files):
         checks = (
             "SELECT 1 FROM remote_attempts WHERE cleanup_complete=0 OR objects_cleaned=0 LIMIT 1",
             "SELECT 1 FROM input_reservations LIMIT 1",
-            "SELECT 1 FROM artifact_uploads WHERE state='OPEN' LIMIT 1",
             "SELECT 1 FROM business_work WHERE state NOT IN ('SUCCEEDED','FAILED','CANCELLED','EXPIRED') LIMIT 1",
             "SELECT 1 FROM tasks WHERE status NOT IN ('SUCCEEDED','FAILED','CANCELLED','EXPIRED') LIMIT 1",
             "SELECT 1 FROM domain_documents WHERE namespace='jobs' AND "
@@ -59,6 +59,8 @@ def freeze_target(credential, files):
         )
         if any(db.execute(query).fetchone() for query in checks):
             raise RuntimeError("Drain or reconcile all pending executions before recovery")
+        # Once frozen, a sealed import can no longer register any missing path bindings.
+        require_recoverable_inventory(db)
         db.execute("UPDATE domain_authority SET state='FROZEN',updated_at=clock_timestamp() WHERE singleton AND state='ACTIVE'")
 
 

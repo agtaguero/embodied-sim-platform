@@ -85,7 +85,9 @@ def frozen_db(row, aliases):
     source = row[6]["source_id"]
     def execute(query, *args):
         result = MagicMock()
-        if "FROM domain_authority" in query:
+        if "FROM domain_authority" in query and "FOR UPDATE" in query:
+            result.fetchone.return_value = ("ACTIVE", "bound")
+        elif "FROM domain_authority" in query:
             result.fetchone.return_value = (source, row[6]["snapshot_sha256"])
         elif "FROM historical_files" in query:
             result.__iter__.return_value = [(path, "c" * 64, 2, "artifact") for path in ("runs/a", "runs/b")]
@@ -101,6 +103,30 @@ def frozen_db(row, aliases):
     db.execute.side_effect = execute
     db.cursor.side_effect = cursor
     return db
+
+
+@pytest.mark.parametrize("paths", [0, 1, 2])
+def test_freeze_preserves_import_repair_until_every_path_is_bound(tmp_path, monkeypatch, paths):
+    from local_platform.migration import reverse
+
+    row, aliases = catalogue()
+    # FULL JOIN retains rows from historical_files when the binding side is absent.
+    for alias in aliases[paths:]:
+        alias["legacy_path"] = None
+    db = frozen_db(row, aliases)
+    monkeypatch.setattr(reverse, "connect", lambda _: nullcontext(db))
+    monkeypatch.setattr(reverse, "legacy_ownership", lambda _: nullcontext())
+    monkeypatch.setattr(reverse, "require_schema", lambda _: None)
+    monkeypatch.setattr(reverse, "require_instance", lambda *_: None)
+    monkeypatch.setattr(reverse, "unclosed_work", lambda _: False)
+    monkeypatch.setattr(reverse, "DOMAIN_DRAIN", {})
+    if paths < 2:
+        with pytest.raises(ValueError, match="historical mapping"):
+            reverse.freeze_target("target", tmp_path)
+    else:
+        reverse.freeze_target("target", tmp_path)
+    writes = [c for c in db.execute.call_args_list if c.args[0].startswith("UPDATE domain_authority")]
+    assert len(writes) == int(paths == 2)
 
 
 @pytest.mark.parametrize("fault", ["lost-alias", "missing-all", "unbound-file", "different-version", "wrong-project"])
