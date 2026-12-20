@@ -252,13 +252,19 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 ```bash
 "$SITE_PY" -m scripts.dev.audit_gpu_pair --node "$RUNNING_NODE" --plugin "$PLUGIN_JSON" \
   --profile "$PAIR_JSON" --reserve-vram-mib "$GPU_RESERVE_MIB" --witness "$TRIAL_WITNESS" \
-  --active-pods "$RUNNING_PODS" --final-node "$END_NODE" --finished-pods "$END_PODS"
+  --active-pods "$RUNNING_PODS" --final-node "$END_NODE" --finished-pods "$END_PODS" \
+  --trial-values "$TRIAL_VALUES_JSON" --priority-class "$PRIORITY_JSON" \
+  --protect-namespace "$CONTROL_NS" --protect-namespace "$WORKER_NS"
 ```
 
 工具核对每侧分时申请、声明镜像、cgroup 报告、启动时文件系统余量、CUDA 可见卡、显存总量以及同一对容器实例的
 [运行及退出状态](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/)。保留失败时的退出码。
 两次上报的运行时 `imageID` 分别比较，缺失记作不完整，仓库摘要仍需另查。节点结束后被封锁等情况单列，仍保留同一节点已确认的退出码。
 Pod 已消失、正在删除、同一 Job 下多 Pod、清单未取全或退出不明均不能用于本项复核。
+
+- `trial_contract` 比较两次 Pod 的优先级、禁止抢占、分时选择器、初始化镜像、CPU 初始化预算及设备屏蔽。上面最后三项参数应成组提供。未提供时仍可核对退出记录，配额证据标为不完整。每个应保护的命名空间都要列出。
+- `device_windows` 比较同节点跨命名空间的已结束设备请求，按 UID 去重，计入初始化容器。明确重叠时保留冲突计数及原任务退出码，时间缺失、边界相等或重启导致证据不足时单列。即使两个样本都没发现重叠，期间被删除的 Pod 和宿主进程仍需连续的独立记录。
+
 `min_free_minus_demand_mib` 取两个启动读数中的较低可用显存减去合计需求。读数不保证同时，
 负值需排查启动时已有分配，非负也不能证明峰值安全。静态余量另算。
 工具不核准准入或复用。仍需验证物理设备实际释放、宿主互斥、跨命名空间防护、渲染和峰值显存。
