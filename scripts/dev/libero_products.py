@@ -17,9 +17,11 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name, parse_wheel_filename
 
 if __package__:
+    from . import libero_abi
     from .check_candidate_wheels import base_conflicts
     from .material_targets import target_environment
 else:
+    import libero_abi
     from check_candidate_wheels import base_conflicts
     from material_targets import target_environment
 
@@ -185,13 +187,13 @@ def product(data, profile, versions, backend, epoch):
     for path, expected in profile["files"].items():
         if path not in files or sha256(files[path][0]).hexdigest() != expected:
             raise ValueError("Missing or altered package file: " + path)
-    removed = []
+    removed, required = [], {}
     if name == "egl-probe":
-        for program in PROGRAMS:
+        for program in sorted(PROGRAMS):
             payload, executable = files.get(program, (b"", False))
-            if (not executable or len(payload) < 64 or not payload.startswith(b"\x7fELF\x02\x01\x01")
-                    or payload[16:18] not in (b"\x02\x00", b"\x03\x00") or payload[18:20] != b"\x3e\x00"):
+            if not executable:
                 raise ValueError("Missing executable x86-64 EGL probe")
+            required[program] = libero_abi.requirements(payload)
         allowed |= PROGRAMS
         for path in sorted(files):
             if path.startswith(BUILD) and CMAKE_OUTPUT.fullmatch(path[len(BUILD):]):
@@ -208,4 +210,5 @@ def product(data, profile, versions, backend, epoch):
     if _read(frozen, stem) != files:
         raise ValueError("Canonical wheel readback mismatch")
     return frozen, {"raw_sha256": sha256(data).hexdigest(), "files": len(files),
+                    "required_versions": required,
                     "excluded_build_files": len(removed), "sha256": sha256(frozen).hexdigest(), "bytes": len(frozen)}

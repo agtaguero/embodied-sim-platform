@@ -4,6 +4,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+from struct import pack_into
 import tarfile
 from zipfile import ZipFile
 
@@ -16,7 +17,27 @@ SHARED = {"build_constraints": {"setuptools": "80.9.0"}, "source_date_epoch": 17
           "python_version": "3.10.12", "wheel_umask": "022"}
 EPOCH = SHARED["source_date_epoch"]
 VERSIONS = {**dict.fromkeys(lib.TAGS, "1.0"), "numpy": "1.26.0"}
-HEADER = b"\x7fELF\x02\x01\x01".ljust(16, b"\0") + b"\x03\0\x3e\0" + bytes(48)
+
+
+def probe_fixture():
+    """Data-only ELF with a PT_INTERP, one load mapping and a dynamic version requirement."""
+    buf = bytearray(768)
+    pack_into("<16sHHIQQQIHHHHHH", buf, 0, b"\x7fELF\x02\x01\x01", 3, 62, 1, 253, 64, 0, 0, 64, 56, 3, 0, 0, 0)
+    loader = b"/lib64/ld-linux-x86-64.so.2\0"
+    buf[256:256 + len(loader)] = loader
+    strings = b"\0libc.so.6\0GLIBC_2.34\0"
+    buf[512:512 + len(strings)] = strings
+    segments = [(3, 4, 256, len(loader)), (1, 5, 0, len(buf)), (2, 4, 320, 112)]
+    for i, (kind, flags, offset, size) in enumerate(segments):
+        pack_into("<IIQQQQQQ", buf, 64 + i * 56, kind, flags, offset, offset, 0, size, size, 8)
+    for i, pair in enumerate([(1, 1), (5, 512), (10, len(strings)), (0x6ffffffe, 640), (0x6fffffff, 1)]):
+        pack_into("<qQ", buf, 320 + i * 16, *pair)
+    pack_into("<HHIII", buf, 640, 1, 1, 1, 16, 0)
+    pack_into("<IHHII", buf, 656, 0, 0, 2, 11, 0)
+    return bytes(buf)
+
+
+HEADER = probe_fixture()
 
 
 def source(name, extra=None):
@@ -138,6 +159,54 @@ def test_malformed_or_nonportable_wheels_cannot_be_proposed(case):
         raw = output.getvalue()
     with pytest.raises(ValueError):
         lib.product(raw, profile, versions, "80.9.0", EPOCH)
+
+
+@pytest.mark.parametrize("case", ["glibc", "absent-version", "loader", "misbound", "lookup", "rpath",
+                                  "table", "entry", "segment", "unmapped", "trailing", "unterminated",
+                                  "duplicate", "truncated", "provider"])
+def test_egl_binary_must_target_the_recorded_base(case):
+    stem, profile, files = sample("egl-probe")
+    program = sorted(lib.PROGRAMS)[0]
+    payload = bytearray(HEADER)
+    if case == "glibc":
+        payload = payload.replace(b"GLIBC_2.34", b"GLIBC_2.38")
+    elif case == "absent-version":
+        payload = payload.replace(b"GLIBC_2.34", b"GLIBC_2.21")
+    elif case == "loader":
+        payload[257:262] = b"local"
+    elif case == "misbound":
+        payload = payload.replace(b"libc.so.6", b"libm.so.6")
+    elif case == "provider":
+        payload = payload.replace(b"libc.so.6", b"libz.so.1")
+    elif case == "lookup":
+        pack_into("<I", payload, 664, 250)
+    elif case == "rpath":
+        pack_into("<qQ", payload, 400, 29, 1)
+    elif case == "table":
+        pack_into("<Q", payload, 32, 756)
+    elif case == "entry":
+        pack_into("<Q", payload, 24, 1000)
+    elif case == "segment":
+        pack_into("<Q", payload, 64 + 2 * 56 + 8, 328)
+    elif case == "unmapped":
+        pack_into("<Q", payload, 344, 768)
+    elif case == "trailing":
+        pack_into("<I", payload, 668, 16)
+    elif case == "unterminated":
+        payload[533] = 0x41
+    elif case == "duplicate":
+        pack_into("<qQ", payload, 400, 5, 512)
+    else:
+        del payload[380:]
+    files[program] = bytes(payload), True
+    with pytest.raises(ValueError, match="EGL"):
+        lib.product(lib._write(files, stem, EPOCH), profile, VERSIONS, "80.9.0", EPOCH)
+
+
+def test_egl_dynamic_requirements_are_reported_per_program():
+    stem, profile, files = sample("egl-probe")
+    _, rec = lib.product(lib._write(files, stem, EPOCH), profile, VERSIONS, "80.9.0", EPOCH)
+    assert rec["required_versions"] == {p: {"libc.so.6": ["GLIBC_2.34"]} for p in lib.PROGRAMS}
 
 
 @pytest.mark.parametrize("extra", [{"../entry": b"a"}, {"egl_probe/build/test_device": HEADER},

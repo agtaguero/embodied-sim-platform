@@ -255,7 +255,8 @@ def test_wheel_stage_selects_supported_python_roles_only(repo, module):
 
 @pytest.mark.parametrize("path", [updates.LIBERO_INPUTS, "scripts/dev/check_libero_materials.py",
                                   "scripts/dev/libero_recipe.py", updates.SPECS + "libero/image-inputs/evaluation.json",
-                                  "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"])
+                                  "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py",
+                                  "scripts/dev/libero_abi.py"])
 def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo, path):
     commit(repo, **{path: "new origin hashes"})
     result = updates.plan(repo, "HEAD", base="HEAD^")

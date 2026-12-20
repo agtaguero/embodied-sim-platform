@@ -207,7 +207,7 @@ def compare(root, base, target, catalog, roles):
             if path in candidates:
                 return {role} | locks.get(path, set())
         if path in {LIBERO_INPUTS, SPECS + "libero/image-inputs/evaluation.json",
-                    "scripts/dev/libero_recipe.py", "scripts/dev/check_libero_materials.py",
+                    "scripts/dev/libero_recipe.py", "scripts/dev/check_libero_materials.py", "scripts/dev/libero_abi.py",
                     "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
             return {"bench-libero"}
         # The evaluator reviews the replay source products, their runtime lock and the shared Debian set.

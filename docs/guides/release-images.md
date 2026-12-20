@@ -247,6 +247,11 @@ python3 -B -m scripts.dev.check_libero_products --commit "$COMMIT" \
 获得构建许可、使用固定工具链和不同干净目录完成两次离线构建后，可在首条源码成品复核命令中追加
 `--first "$FIRST" --repeat "$REPEAT" --output "$NEW" --min-free-bytes "$RESERVE"`。
 两个绝对路径各只放三个原始 wheel。复核全部原件和既有成品，再比对 RECORD、目标依赖、源码、脚本、许可和两个 EGL 可执行文件。
+对两个程序静态读取 ELF64 的加载器、入口、依赖库和版本需求。复核报告中每个程序的
+`required_versions` 按库列出要求。拒绝自带搜索路径、缺失的库或版本以及无法解析的版本表。
+更换基础镜像或 Debian 锁时，须从目标 amd64 根文件系统中重新核对链接器及四个库的实际版本定义
+（`readelf -WV` 的 Version definition section），同步[允许的版本集合](../../scripts/dev/libero_abi.py)与输入摘要。
+此步骤只检查加载约束，不能证明每个符号、驱动或真实设备可用。后续仍须在候选镜像内执行原生测试。
 仅剔除已识别的 CMake 中间文件，使用固定时间、顺序和模式重打包，任何保留内容不一致均拒绝。
 新目录包含三个派生件、`proposed.lock`、`media.lock` 和 `candidate-image-build.json`。最后写出 `review.json`，缺该文件即为未完成。原始成品和正式锁不变。
 草案按 `config/runtime-specs/libero/` 的相对目录引用同级 ManiSkill 系统包锁。仿真环境保留 imageio-ffmpeg 0.5.1，

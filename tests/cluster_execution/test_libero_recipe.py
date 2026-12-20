@@ -48,6 +48,14 @@ def inputs(tmp_path, *, extra=False, mode=None):
     return docs, store, read, current
 
 
+@pytest.mark.parametrize("key", ["BASE", "SYSTEM"])
+def test_changed_runtime_invalidates_egl_version_evidence(tmp_path, monkeypatch, key):
+    _, store, read, current = inputs(tmp_path)
+    monkeypatch.setattr(proposal.libero_abi, key, "different")
+    with pytest.raises(ValueError, match="Remeasure EGL"):
+        proposal.inspect(store, read, current)
+
+
 @pytest.mark.parametrize("fault", [
     None, "index", "archive", "wrong-stage", "foreign-catalog", "bad-oci", "zero-budget", "mix",
 ])

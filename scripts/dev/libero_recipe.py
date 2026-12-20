@@ -6,10 +6,11 @@ import stat
 from zipfile import ZipFile
 
 if __package__:
-    from . import check_libero_materials as materials, evaluation_sources
+    from . import check_libero_materials as materials, evaluation_sources, libero_abi
 else:
     import check_libero_materials as materials
     import evaluation_sources
+    import libero_abi
 
 
 LOCK = materials.LOCK.parent / "image-inputs/evaluation.json"
@@ -63,6 +64,8 @@ def inspect(store, read, inputs):
         raise ValueError("LIBERO interpreter base differs from the locked replay build")
     if system["lock"] != "../maniskill/debian-bookworm-amd64.lock.json" or system != replay["system_packages"]:
         raise ValueError("Wrong system lock")
+    if (spec["base_image"], system["lock_sha256"]) != (libero_abi.BASE, libero_abi.SYSTEM):
+        raise ValueError("Remeasure EGL runtime ABI for the selected base and system packages")
     debs = read(SYSTEM)
     rows = list(build.system_requirements(debs))
     required = {"git", "libegl1", "libegl-mesa0", "libgl1", "libgl1-mesa-dri", "libgomp1"}
