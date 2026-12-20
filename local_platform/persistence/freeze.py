@@ -158,16 +158,22 @@ def sync_directory(root):
         os.close(fd)
 
 
+def require_legacy_source(root):
+    database = root / "platform.sqlite3"
+    if database.is_symlink() or not database.is_file():
+        raise ValueError("The selected source has no platform run database")
+    if any(os.path.lexists(root / name) for name in (
+        "migration-file-source.json", "migration-handoff.json", "database-authority.json"
+    )):
+        raise ValueError("Cannot freeze a PostgreSQL file root as a legacy source")
+
+
 @contextmanager
 def freeze_for_snapshot(root):
     """Exclude writers during capture, then persist the freeze only after vault publication."""
-    if not (root / "platform.sqlite3").is_file():
-        raise ValueError("The selected source has no platform run database")
+    require_legacy_source(root)
     with legacy_ownership(root):
-        if any(os.path.lexists(root / name) for name in (
-            "migration-file-source.json", "migration-handoff.json", "database-authority.json"
-        )):
-            raise ValueError("Cannot freeze a PostgreSQL file root as a legacy source")
+        require_legacy_source(root)
         if pending := unclosed_work(root):
             raise RuntimeError("Legacy work has not drained: " + json.dumps(pending, sort_keys=True))
         marker = root / MARKER

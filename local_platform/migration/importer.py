@@ -194,9 +194,9 @@ def activate(credential, *, source_id=None, empty=False, scope="business", sourc
         db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
 
 
-def abort_before_activation(credential, source, vault):
+def abort_before_activation(credential, source, vault, *, unimported=False):
     """Release the legacy writer only after its matching target can no longer activate."""
-    from local_platform.persistence.freeze import MARKER, legacy_ownership
+    from local_platform.persistence.freeze import MARKER, legacy_ownership, require_legacy_source
 
     source = Path(source).resolve(strict=True)
     manifest = read_manifest(Path(vault).resolve(strict=True))
@@ -208,17 +208,27 @@ def abort_before_activation(credential, source, vault):
             state, source_id, digest, instance = db.execute(
                 "SELECT state,source_id::text,snapshot_sha256,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE"
             ).fetchone()
-            if state not in {"IMPORTING", "VERIFIED", "ABORTED"} or (source_id, digest) != (
-                manifest["source_id"],
-                manifest["sha256"],
-            ):
-                raise RuntimeError("Target has no matching pre-activation handoff to abort")
-            if os.path.lexists(marker):
-                frozen_source(source, source_id, digest, instance)
-            elif state != "ABORTED":
-                raise RuntimeError("The matching frozen source marker is missing")
-            if state != "ABORTED":
-                db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
+            if unimported:
+                if (state, source_id, digest) != ("EMPTY", None, None):
+                    raise RuntimeError("An unimported snapshot requires an empty, unbound target")
+                require_legacy_source(source)
+                source_id = manifest["source_id"]
+                if not source_id or "target" in frozen_source(source, source_id, manifest["sha256"], instance):
+                    raise RuntimeError("An unimported snapshot cannot release a selected target")
+                # No import to disable. Even another verified copy needs this exact source
+                # marker and exclusive ownership to activate, including after a retry.
+            else:
+                if state not in {"IMPORTING", "VERIFIED", "ABORTED"} or (source_id, digest) != (
+                    manifest["source_id"],
+                    manifest["sha256"],
+                ):
+                    raise RuntimeError("Target has no matching pre-activation handoff to abort")
+                if os.path.lexists(marker):
+                    frozen_source(source, source_id, digest, instance)
+                elif state != "ABORTED":
+                    raise RuntimeError("The matching frozen source marker is missing")
+                if state != "ABORTED":
+                    db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
         marker.unlink(missing_ok=True)
         sync_directory(source)
-    return {"source_id": source_id, "target_state": "ABORTED"}
+    return {"source_id": source_id, "target_state": "EMPTY" if unimported else "ABORTED"}

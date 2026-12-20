@@ -190,6 +190,57 @@ def test_interrupted_abort_after_commit_rechecks_the_target_before_releasing(pai
     assert pair.marker.is_file() and pair.b.state == "ACTIVE"
 
 
+def test_unimported_snapshot_requires_an_explicit_empty_target_and_blocks_stale_activation(pair):
+    pair.a.state, pair.a.source, pair.a.digest = "EMPTY", None, None
+    with pytest.raises(RuntimeError, match="no matching"):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    with freeze.legacy_ownership(pair.source), pytest.raises(BlockingIOError):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault, unimported=True)
+    before = pair.marker.read_bytes()
+    pair.a.before_commit = Mock(side_effect=OSError("lost connection"))
+    with pytest.raises(OSError, match="lost connection"):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault, unimported=True)
+    assert pair.marker.read_bytes() == before
+    pair.a.before_commit = None
+    released = importer.abort_before_activation(pair.a, pair.source, pair.vault, unimported=True)
+    assert released == {"target_state": "EMPTY", "source_id": pair.b.source}
+    assert not pair.marker.exists() and pair.a.state == "EMPTY"
+    with freeze.claim_application_root(pair.source):
+        assert (pair.vault / "snapshot.json").is_file()
+    with pytest.raises(ValueError, match="ordinary migration"):
+        importer.activate(pair.b, current_files=pair.spare, **pair.selection)
+
+
+@pytest.mark.parametrize("fault", [
+    "selected", "other", "legacy", "extra", "missing", "source", "digest", "files", "bound", "ticket", "linked",
+    "IMPORTING", "VERIFIED", "ACTIVE", "FROZEN", "ABORTED",
+])
+def test_unimported_snapshot_refuses_any_prior_handoff_or_uncertain_authority(pair, fault):
+    pair.a.state, pair.a.source, pair.a.digest = "EMPTY", None, None
+    if fault == "selected":
+        importer.activate(pair.b, current_files=pair.spare, **pair.selection)
+    elif fault in {"other", "legacy", "extra"}:
+        change = {"other": {"source_id": str(uuid4())}, "legacy": {"schema": "obsolete"}, "extra": {"other": 0}}
+        pair.marker.write_text(json.dumps(dict(json.loads(pair.marker.read_text()), **change[fault])))
+    elif fault == "missing":
+        pair.marker.unlink()
+    elif fault == "linked":
+        database = pair.source / "platform.sqlite3"
+        database.symlink_to(database.rename(pair.source.parent / "other.sqlite3"))
+    elif fault in {"source", "digest"}:
+        setattr(pair.a, fault, getattr(pair.b, fault))
+    elif fault in {"files", "bound", "ticket"}:
+        path = {"files": "migration-file-source.json", "bound": "database-authority.json",
+                "ticket": "migration-handoff.json"}[fault]
+        (pair.source / path).write_text("{}")
+    else:
+        pair.a.state = fault
+    marker = pair.marker.read_bytes() if pair.marker.exists() else None
+    with pytest.raises((RuntimeError, ValueError)):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault, unimported=True)
+    assert (pair.marker.read_bytes() if pair.marker.exists() else None) == marker
+
+
 def test_empty_pilot_still_starts_without_a_migrated_root(pair, tmp_path, monkeypatch):
     pair.a.state, pair.a.source, pair.a.digest = "EMPTY", None, None
     with pytest.raises(RuntimeError, match="initialized empty"):
@@ -202,6 +253,13 @@ def test_empty_pilot_still_starts_without_a_migrated_root(pair, tmp_path, monkey
         require_instance(root, pair.a.instance)
     with pytest.raises(RuntimeError, match="empty PostgreSQL"), freeze.claim_application_root(pair.spare):
         pytest.fail("empty database adopted a migrated file root")
+
+
+@pytest.mark.parametrize("extra", [[], ["--unimported"]])
+def test_cli_distinguishes_unimported_snapshot_from_an_import(monkeypatch, extra):
+    monkeypatch.setattr(importer, "abort_before_activation", abort := Mock(return_value={}))
+    cli.main(["abort-before-activation", "--credential-file", "test", "--source", "db", "--vault", "v", *extra])
+    abort.assert_called_once_with(Path("test"), Path("db"), Path("v"), unimported=bool(extra))
 
 
 def test_cli_requires_explicit_cutover_paths_and_empty_has_no_source(monkeypatch):

@@ -473,6 +473,27 @@ def test_retired_attempt_is_readable_but_cannot_issue_a_new_worker_token(
         assert new["fencing_token"] > attempt["fencing_token"]
 
 
+def test_abort_before_initial_import_preserves_the_empty_database(tmp_path, postgres_credentials):
+    from local_platform.app.factory import create_app
+    from local_platform.migration.importer import abort_before_activation, activate, import_snapshot
+    from local_platform.migration.snapshot import capture
+
+    root, vault = tmp_path / "initial", tmp_path / "original"
+    with TestClient(create_app(root)):
+        pass
+    manifest = capture(root, vault)
+    db = postgres_credentials[0]
+    assert abort_before_activation(db, root, vault, unimported=True)["target_state"] == "EMPTY"
+    with TestClient(create_app(root)) as original:
+        assert original.get("/api/auth/session").is_success
+    fresh = tmp_path / "new"
+    new = capture(root, fresh)
+    assert new["source_id"] != manifest["source_id"]
+    import_snapshot(db, fresh)
+    with pytest.raises(RuntimeError, match="verified source"):
+        activate(db, source_id=manifest["source_id"])
+
+
 def test_abort_before_activation_reopens_only_the_original_source(tmp_path, postgres_credentials):
     from local_platform.app.factory import create_app
     from local_platform.migration.importer import abort_before_activation, activate, import_snapshot

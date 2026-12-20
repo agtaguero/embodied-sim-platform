@@ -60,6 +60,7 @@ def main(argv=None):
     abort.add_argument("--credential-file", required=True, type=Path)
     abort.add_argument("--vault", required=True, type=Path)
     abort.add_argument("--source", required=True, type=Path)
+    abort.add_argument("--unimported", action="store_true", help="Require an empty target and no activation selection")
     args = parser.parse_args(argv)
     if args.operation == "snapshot":
         from .snapshot import capture
@@ -97,7 +98,7 @@ def main(argv=None):
     elif args.operation == "abort-before-activation":
         from .importer import abort_before_activation
 
-        report = abort_before_activation(args.credential_file, args.source, args.vault)
+        report = abort_before_activation(args.credential_file, args.source, args.vault, unimported=args.unimported)
     elif args.operation == "resume-postgres":
         from .postgres_backup import resume
 
