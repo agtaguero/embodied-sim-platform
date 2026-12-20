@@ -5,7 +5,7 @@ from zipfile import ZipFile
 import pytest
 
 from local_platform.generation import robocasa_source_package as package
-from local_platform.cluster_execution.artifact_store import source_layout
+from local_platform.cluster_execution.artifact_store import robocasa_inputs, source_layout
 from local_platform.native.content import digest
 from local_platform import robocasa_assets
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
@@ -19,7 +19,7 @@ def miniature_source(tmp_path, monkeypatch):
     preparation = ".local-data/generation-inputs/robocasa-mimicgen-tasks/" + source_id + "/approved"
     task = {"input_provenance": preparation + "/input/provenance.json",
             "prepared": {"path": preparation + "/prepared.hdf5"}}
-    source = {"id": source_id}
+    source = {"id": source_id, "task_id": "OpenFridgeDrawer"}
     monkeypatch.setattr(package, "task_binding", lambda name: ({"source": source}, task))
     monkeypatch.setattr(source_layout, "registration", lambda name: ({"source": source}, task))
     mounts = package.layout(binding)
@@ -36,8 +36,16 @@ def miniature_source(tmp_path, monkeypatch):
     manifest = put("demonstrations/manifest.json", json.dumps({"source": source, "index": index}).encode())
     task["input_sha256"] = put("prepared/input/source.hdf5", b"adapted")
     task["prepared"]["sha256"] = put("prepared/prepared.hdf5", b"prepared")
-    task["input_provenance_sha256"] = put("prepared/input/provenance.json", json.dumps(
-        {"source_identity": {"manifest_sha256": manifest}, "size_bytes": 7}).encode())
+    task["prepared"]["demo_keys"] = [f"demo_{i}" for i in range(10)]
+    provenance = {
+        "schema_version": "robocasa-mimicgen-input.v1", "original_published_hdf5": False,
+        "source_identity": {"manifest_sha256": manifest, "source": source},
+        "source_id": source_id, "task_id": source["task_id"], "sha256": task["input_sha256"], "size_bytes": 7,
+        "selection": {"n": 10, "filter_key": None},
+        "selected_episodes": [{"hdf5_demo": name, "source_episode": f"episode_{i:06d}"}
+                              for i, name in enumerate(task["prepared"]["demo_keys"])],
+    }
+    task["input_provenance_sha256"] = put("prepared/input/provenance.json", json.dumps(provenance).encode())
     for tree in robocasa_assets.TREES:
         put(tree + "/meshes/model.obj", b"v 1 2 3")
     receipt = robocasa_assets.prepare_manifest(original)
@@ -209,4 +217,251 @@ def test_source_package_rejects_unbound_files_without_installing_partial_inputs(
     destination = tmp_path / "mounted"
     with pytest.raises(ValueError):
         package.unpack(other, destination, bound, lambda: None)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("key, module", [
+    ("OpenCabinet", "robocasa_mimicgen_open_multi_door"),
+    ("OpenFridge", "robocasa_mimicgen_open_multi_door"),
+    ("CloseCabinet", "robocasa_mimicgen_multi_door"),
+    ("CloseFridge", "robocasa_mimicgen_multi_door"),
+])
+def test_dynamic_door_uses_the_specific_registered_source_reader(key, module):
+    from local_platform.generation import robocasa_mimicgen_multi_door_runtime as close
+    from local_platform.generation.robocasa_mimicgen_open_multi_door import runtime as opening
+    layout = source_layout.PREFIX + key
+    expected = opening if module.endswith("open_multi_door") else close
+    source = expected.task_binding(key)
+    assert source_layout.registration(layout) == source == package._registration(layout)
+    assert source_layout.layout(layout) == package.layout(layout)
+    with pytest.raises(ValueError):
+        runtime.task_binding(key)
+
+
+def test_initializer_resolves_native_mount_paths_without_provider_imports():
+    import subprocess
+    import sys
+
+    subprocess.run([sys.executable, "-ISB", "-c", """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from local_platform.cluster_execution.artifact_store import source_layout
+for key in ("OpenDrawer", "CloseDrawer", "PickPlaceCounterToSink", "OpenCabinet", "CloseFridge",
+            "PickPlaceCabinetToCounter", "OpenFridgeDrawer"):
+    assert source_layout.layout("robocasa-mimicgen/" + key)["prepared"]
+assert not any(module.startswith("local_platform.generation") for module in sys.modules)
+"""], check=True, cwd=source_layout.ROOT)
+
+
+def test_every_configured_mimicgen_mount_preserves_requested_preparation():
+    import pathlib
+    folder = pathlib.Path(__file__).resolve().parents[2] / robocasa_inputs.TASKS
+    names = sorted({f.stem for f in folder.glob("*.json")} | set(robocasa_inputs.DEDICATED))
+    assert {"PickPlaceCabinetToCounter", "OpenCabinet", "OpenDrawer", "CloseDrawer", "PickPlaceCounterToSink"} <= set(names)
+    for key in names:
+        name = source_layout.PREFIX + key
+        definition, task = package._registration(name)
+        mounts = source_layout.layout(name)
+        assert definition["source"]["task_id"] == key
+        assert mounts["prepared"] + "/input/provenance.json" == task["input_provenance"]
+        assert mounts["prepared"] + "/prepared.hdf5" == task["prepared"]["path"]
+        assert mounts["demonstrations"] == ".local-data/source-replay/" + definition["source"]["id"]
+        assert package.layout(name) == mounts
+
+
+@pytest.mark.parametrize("bad", ["foreign-root", "wrong-provider", "foreign-task", "wrong-sha", "nested"])
+def test_direct_preparation_requires_a_matching_registered_task(bad):
+    import copy
+    key = "PickPlaceCabinetToCounter"
+    data = copy.deepcopy(source_layout.registration(source_layout.PREFIX + key)[0])
+    task = data["runtime"]
+    root = source_layout.mount_paths(data, task)["prepared"]
+    assert root.endswith("/" + data["source"]["id"])
+    if bad == "foreign-root":
+        task["input_provenance"] = root + "2/input/provenance.json"
+        task["prepared"]["path"] = root + "2/prepared.hdf5"
+    elif bad == "wrong-provider":
+        task["provider_id"] = "robocasa_mimicgen_open_fridge"
+    elif bad == "foreign-task":
+        data["source"]["task_id"] = "OpenCabinet"
+    elif bad == "wrong-sha":
+        task["prepared"]["source_input_sha256"] = "a" * 64
+    else:
+        task["input_provenance"] = root + "/other/branch/input/provenance.json"
+        task["prepared"]["path"] = root + "/other/branch/prepared.hdf5"
+    with pytest.raises(ValueError, match="registered layout"):
+        source_layout.mount_paths(data, task)
+
+
+@pytest.mark.parametrize("bad", ["foreign-provider", "foreign-module", "subtasks", "no-task", "foreign-source",
+                                 "direction", "object", "order", "template", "interface", "non-mimicgen"])
+def test_dynamic_door_refuses_an_unrelated_provider_or_missing_stage(tmp_path, monkeypatch, bad):
+    from pathlib import Path
+    import shutil
+    key = "OpenCabinet"
+    definition, task = source_layout.registration(source_layout.PREFIX + key)
+    module = "robocasa_mimicgen_open_multi_door"
+    provider_path = Path("local_platform/generation/providers") / (task["provider_id"] + ".json")
+    provider = json.loads((source_layout.ROOT / provider_path).read_text())
+    config = robocasa_inputs.TASKS + "/" + key + ".json"
+    if bad == "foreign-provider":
+        task["provider_id"] = "robocasa_mimicgen_close_cabinet"
+        provider["id"] = task["provider_id"]
+        provider_path = provider_path.with_name(task["provider_id"] + ".json")
+    elif bad == "foreign-module":
+        provider["module"] = "robocasa_mimicgen_tasks"
+    elif bad == "subtasks":
+        task["official_subtasks"].pop()
+    elif bad == "foreign-source":
+        definition["source"]["task_id"] = "OpenFridge"
+    elif bad == "direction":
+        task["official_subtasks"][1]["effective"]["subtask_term_signal"] = "stage_close_door_1"
+    elif bad == "object":
+        task["official_subtasks"][0]["raw"]["object_ref"] = "door_1"
+    elif bad == "order":
+        task["official_subtasks"].reverse()
+    elif bad == "template":
+        task["template"] = task["template"].replace("OpenCabinet", "CloseCabinet")
+    elif bad == "interface":
+        task["prepared"]["interface_name"] = "MG_CloseCabinet"
+    elif bad == "non-mimicgen":
+        definition["benchmark_id"] = "robocasa"
+    else:
+        provider["sources"].remove(config)
+    for name in provider["sources"]:
+        if name == config:
+            continue
+        before = source_layout.ROOT / name
+        after = tmp_path / name
+        after.parent.mkdir(exist_ok=True, parents=True)
+        if before.is_dir():
+            after.mkdir(exist_ok=True)
+        else:
+            after.touch()
+    file = Path("local_platform/generation") / module / "__init__.py"
+    (tmp_path / file).parent.mkdir(exist_ok=True, parents=True)
+    shutil.copyfile(source_layout.ROOT / file, tmp_path / file)
+    for path, value in [(provider_path, provider), (Path(config), definition)]:
+        (tmp_path / path).parent.mkdir(exist_ok=True, parents=True)
+        (tmp_path / path).write_text(json.dumps(value))
+    monkeypatch.setattr(source_layout, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match="registered native mount|matching image-owned"):
+        source_layout.registration(source_layout.PREFIX + key)
+
+
+def test_package_rejects_disagreement_with_static_mount_identity(monkeypatch):
+    key = "PickPlaceCabinetToCounter"
+    original = runtime.task_binding(key)
+    monkeypatch.setattr(package, "task_binding", lambda _: (original[0], {**original[1], "provider_id": "other"}))
+    with pytest.raises(ValueError, match="mount registration"):
+        package.layout(source_layout.PREFIX + key)
+
+
+@pytest.mark.parametrize("key", ["PickPlaceCounterToSink", "OpenDrawer", "CloseDrawer"])
+def test_dedicated_registries_agree_with_the_original_preparation_and_source(key):
+    from local_platform.generation import robocasa_mimicgen_runtime, robocasa_sources
+    from local_platform.generation.robocasa_mimicgen_drawers import runtime as drawer_runtime, source as drawers
+    layout = source_layout.PREFIX + key
+    definition, task = source_layout.registration(layout)
+    if key == "PickPlaceCounterToSink":
+        original = json.loads(robocasa_mimicgen_runtime.DEFINITION.read_bytes())
+        source = robocasa_sources.definition(original["source_id"])
+        assert source["id"].endswith("-bootstrap-v2")
+    else:
+        _, original = drawer_runtime.task_binding(key)
+        source = drawers._definition(key)
+        assert original["recipe_id"] == f"robocasa.{key}.mimicgen.v1"
+    assert definition == {"source": source}
+    assert task == original and task["source_id"] == source["id"]
+    assert package._registration(layout) == (definition, original)
+    with pytest.raises(ValueError):
+        runtime.task_binding(key)
+
+
+@pytest.mark.parametrize("key", ["PickPlaceCounterToSink", "OpenDrawer"])
+@pytest.mark.parametrize("fault", ["registry", "source", "duplicate", "schema", "provider", "asset", "input", "episode"])
+def test_dedicated_registration_rejects_substitutions(monkeypatch, key, fault):
+    original = robocasa_inputs._read
+    drawer = key == "OpenDrawer"
+    registry = "robocasa-registry-sources.json" if drawer else "robocasa-sources.json"
+    expected_id = robocasa_inputs.DEDICATED[key]
+    binding = "robocasa-mimicgen-drawers.json" if drawer else "robocasa-mimicgen.json"
+
+    def alter(root, path):
+        data = original(root, path)
+        if path.endswith("/" + registry):
+            row, = (row for row in data["sources"] if row["id"] == expected_id)
+            if fault == "registry":
+                data["schema_version"] = "robocasa-mimicgen-task.v1"
+            elif fault == "source":
+                row["task_id"] = "CloseDrawer"
+            elif fault == "duplicate":
+                data["sources"].append(dict(row))
+        elif path.endswith("/" + binding):
+            item = data["tasks"][key] if drawer else data
+            if fault == "schema":
+                data["schema_version"] = "robocasa-mimicgen-task.v1"
+            elif fault == "asset":
+                item["assets_manifest_sha256"] = None
+            elif fault == "input":
+                item["input_sha256"] = "f" * 64
+            elif fault == "episode":
+                item["prepared"]["demo_keys"].reverse()
+        elif fault == "provider" and "/providers/" in path:
+            data["sources"].remove("config/generation/" + registry)
+        return data
+
+    monkeypatch.setattr(robocasa_inputs, "_read", alter)
+    with pytest.raises(ValueError):
+        source_layout.layout(source_layout.PREFIX + key)
+
+
+@pytest.mark.parametrize("fault", ["other-task", "source-id", "archive", "source-index", "recipe", "dataset", "swapped"])
+def test_drawer_source_must_match_the_specific_preparation(monkeypatch, fault):
+    original = robocasa_inputs._read
+
+    def alter(root, name):
+        data = original(root, name)
+        if name.endswith("/robocasa-mimicgen-drawers.json"):
+            first, other = (data["tasks"][key] for key in ("OpenDrawer", "CloseDrawer"))
+            if fault == "other-task":
+                data["tasks"]["OpenDrawer"] = other
+            elif fault == "swapped":
+                first["prepared"] = other["prepared"]
+            else:
+                field = {"source-id": "source_id", "archive": "source_archive_sha256",
+                         "source-index": "source_index_sha256", "recipe": "recipe_id", "dataset": "dataset_meta_sha256"}
+                first[field[fault]] = other[field[fault]]
+        return data
+
+    monkeypatch.setattr(robocasa_inputs, "_read", alter)
+    with pytest.raises(ValueError):
+        source_layout.layout(source_layout.PREFIX + "OpenDrawer")
+
+
+@pytest.mark.parametrize("fault", ["identity", "missing-task", "input", "source-id", "count", "order", "filter"])
+def test_preparation_cannot_select_another_demonstration_even_if_rehashed(tmp_path, monkeypatch, fault):
+    root, _, binding, task = miniature_source(tmp_path, monkeypatch)
+    path = root / task["input_provenance"]
+    proof = json.loads(path.read_bytes())
+    if fault == "identity":
+        proof["source_identity"]["source"]["task_id"] = "CloseDrawer"
+    elif fault == "missing-task":
+        proof.pop("task_id")
+    elif fault == "input":
+        proof["sha256"] = "1" * 64
+    elif fault == "source-id":
+        proof["source_id"] = "other"
+    elif fault == "count":
+        proof["selection"]["n"] = 9
+    elif fault == "order":
+        proof["selected_episodes"].reverse()
+    else:
+        proof["selection"]["filter_key"] = "train"
+    path.write_text(json.dumps(proof))
+    task["input_provenance_sha256"] = sha256(path.read_bytes()).hexdigest()
+    destination = tmp_path / "rejected.zip"
+    with pytest.raises(ValueError, match="Prepared demonstration"):
+        package.prepare(root, binding["layout"], destination)
     assert not destination.exists()

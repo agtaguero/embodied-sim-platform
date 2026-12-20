@@ -166,6 +166,32 @@ def test_recipe_source_weight_profile_and_namespace_fence_each_release():
     assert len({v["target"] for v in [new, *versions]}) == 5
 
 
+def test_one_drawer_mount_cannot_publish_the_other_task_or_reuse_its_release():
+    opening, closing, pool = (declared_recipe("robocasa." + task) for task in (
+        "OpenDrawer.mimicgen.v1", "CloseDrawer.mimicgen.v1", "OpenDrawer.mimicgen.public.v1"))
+    assert opening["provider"] == closing["provider"]
+    source = {"layout": "robocasa-mimicgen/OpenDrawer", "sha256": "d" * 64}
+    profile = SimpleNamespace(id="drawers", image="image@sha256:" + "1" * 64, external_host=None,
+                              handlers=["generation.freeze", "cli.generation"], source_artifact=source, model_artifact=None)
+    rows = [opening, closing, pool]
+    cfg = SimpleNamespace(generation_publication={"claim": "cache", "recipes": {r["id"]: "r1" for r in rows}},
+                          namespace="test", routes={"generation." + r["provider"]: profile.id for r in rows},
+                          immutable_input_identity=lambda _: source)
+    current = binding(cfg, profile, opening)
+    with pytest.raises(ValueError, match="固定来源"):
+        binding(cfg, profile, closing)
+    with pytest.raises(ValueError, match="固定来源"):
+        binding(cfg, profile, dict(opening, official_source_id=closing["official_source_id"]))
+    # Public-pool preparation uses the same official files but separate runtime evidence.
+    public = binding(cfg, profile, pool)
+    assert public["target"] != current["target"] and public["key"] == current["key"]
+    source["layout"] = "robocasa-mimicgen/CloseDrawer"
+    assert binding(cfg, profile, closing)["key"] != current["key"]
+    with pytest.raises(ValueError, match="固定来源"):
+        worker_binding(cfg, profile, "generation.freeze", {"generation_release": current,
+                       "recipe_id": current["recipe_id"]}, lookup_recipe=declared_recipe)
+
+
 def test_stale_browser_selection_is_rejected_before_enqueue():
     checks = object.__new__(GenerationPlanChecks)
     checks.service = SimpleNamespace(_idempotent=lambda *args: None)

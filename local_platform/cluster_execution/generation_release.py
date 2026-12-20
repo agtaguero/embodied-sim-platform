@@ -35,12 +35,21 @@ def binding(config, profile, recipe):
     if (config.routes.get(route) != profile.id or profile.external_host is not None
             or not {"generation.freeze", "cli.generation"} <= set(profile.handlers)):
         raise ValueError("配方发布的固定镜像、执行配置或路由不匹配")
+    # Several recipes can share a provider. The source archive belongs to
+    # exactly one task even when the publication route and image are identical.
+    from .artifact_store import source_layout
+    layout = (profile.source_artifact or {}).get("layout", "")
+    if layout.startswith(source_layout.PREFIX):
+        definition, _ = source_layout.registration(layout)
+        if (recipe.get("benchmark_id") != "robocasa" or recipe.get("task_id") != source_layout.task_id(layout)
+                or recipe.get("official_source_id") != definition["source"]["id"]):
+            raise ValueError("RoboCasa 配方与固定来源的任务或源数据不匹配")
     fixed = config.immutable_input_identity(profile)
     if fixed is None:
         raise ValueError("配方发布需要不可变输入")
     inputs = ["prepared-generation-inputs.v1", config.namespace, publication["claim"],
               profile.image, profile.source_artifact, profile.model_artifact]
-    if (profile.source_artifact or {}).get("layout", "").startswith("robotwin-native/") and config.runtime_root != "/app":
+    if layout.startswith("robotwin-native/") and config.runtime_root != "/app":
         inputs.append(config.runtime_root)
     key = document_digest(inputs)
     target = document_digest(["generation-release.v1", recipe, version, route, fixed, key])

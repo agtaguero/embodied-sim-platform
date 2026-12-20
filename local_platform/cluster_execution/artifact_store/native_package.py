@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from local_platform.cluster_execution.artifacts import file_identity, relative
 from .source_layout import ROOT, mount_paths
-from . import libero_inputs, robodojo_inputs, robotwin_inputs, simpler_inputs
+from . import libero_inputs, robocasa_inputs, robodojo_inputs, robotwin_inputs, simpler_inputs
 from local_platform.native.content import digest
 from local_platform.robocasa_assets import MAX_MANIFEST_BYTES, TREES
 
@@ -43,6 +43,7 @@ def _records(definition, task, read):
 
     if definition.get("benchmark_id") != "robocasa":
         provenance = record("prepared/input/provenance.json", task["input_provenance_sha256"])
+        robocasa_inputs.verify_provenance(definition, task, provenance)
         add("prepared/input/source.hdf5", provenance["size_bytes"], task["input_sha256"])
         add("prepared/prepared.hdf5", None, task["prepared"]["sha256"])
         source = record("demonstrations/manifest.json", provenance["source_identity"]["manifest_sha256"])

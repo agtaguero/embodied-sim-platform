@@ -298,12 +298,18 @@ python -m local_platform.migration.evaluation_inputs \
 ```
 
 源输入使用 `--area source` 并指向源 PVC。已登记只读副本时，临时存储预算覆盖作业小文件及输出。
+上传时只有经过账本校验的冻结 Job 同时证明任务、请求和固定卷匹配，才从临时盘计量中扣除已挂载的固定输入。
+这适用于完整的评测副本和独立的生成缓存。仅声明权重 PVC、旧 Job 无卷标记或副本不完整时仍按全量计费。
+控制器和导出 worker 的执行摘要有联动，切换前排空旧任务并配套验证，不能追改旧 Job 的计量依据。
 使用 `input_storage_classes` 时选择回收策略为 `Delete` 的存储类。执行器为暂存卷预留文件系统空间，
 等 Pod、PVC 及关联 PV 回收后才释放该尝试的容量。采用外部 `clusterConfigMap` 时先安装包含
 `cluster.json` 的配置，并把共享发布 PVC 的本命名空间名称填入 `generationPublicationReadClaim`。
 
 生成评测的 RoboCasa 源包时，使用 `python -m local_platform.generation.robocasa_source_package --runtime-root "$RUNTIME" --layout robocasa-native/pretrain-v4 --output "$OUT"`；
-MimicGen 生成任务继续按已登记的任务名使用 `--task`。
+MimicGen 生成任务继续按已登记的任务名使用 `--task`。控制器和打包器核对同一份任务及来源登记。
+PickPlace 保留来源目录本身或已登记的子目录。四项柜门和冰箱门任务分别核对开启与关闭的四个阶段。
+水槽保留 bootstrap-v2 示范，两个抽屉分别绑定原登记。两者共用提供程序，一条固定来源路由一次只对应一个抽屉任务。
+可选公开源池使用独立配方与执行身份，不能继承十条固定示范的验收。
 
 ## 目标镜像的模型资格
 
@@ -760,7 +766,8 @@ python3 -m local_platform.generation.robocasa_source_package \
 
 通过所属项目的正式导入入口封存该文件，将 revision 的 `ref`、清单 `sha256` 以及制作
 结果的 `layout`、`file_count`、`expanded_bytes` 写入对应 profile 的 `source_artifact`。
-Pod 的临时盘预算须同时容纳压缩包、展开后的输入、其他冻结输入及候选产物。
+在 Pod 临时盘直接准备时，预算须同时容纳压缩包、展开后的输入、其他冻结输入及候选产物。
+使用完整的评测副本或固定生成卷时，另算卷容量。现有 profile 校验仍要求源包展开量小于临时盘声明值。
 初始化容器通过当前 attempt 的授权下载并逐文件验散列。业务容器从只读子目录读取
 这些数据，按登记的任务、示范索引、原始软件版本和场景依赖重新核对执行资格。
 

@@ -2,26 +2,52 @@
 import json
 from pathlib import Path
 
-from local_platform.cluster_execution.artifact_store import native_package
-from local_platform.cluster_execution.artifact_store.source_layout import ARCHIVE, PREFIX, ROBOCASA_EVALUATION, mount_paths, registration, task_id
+from local_platform.cluster_execution.artifact_store import native_package, robocasa_inputs, source_layout
+from local_platform.cluster_execution.artifact_store.source_layout import ARCHIVE, PREFIX, ROBOCASA_EVALUATION
 from .robocasa_mimicgen_tasks_runtime import task_binding
 
 __all__ = ["ARCHIVE", "PREFIX", "layout", "prepare", "unpack"]
 
 
+def _registration(name):
+    if name == ROBOCASA_EVALUATION:
+        return source_layout.registration(name)
+    key = source_layout.task_id(name)
+    registered = source_layout.registration(name)
+    if key == robocasa_inputs.SINK:
+        from .robocasa_mimicgen_runtime import DEFINITION
+        from .robocasa_sources import definition
+        task = json.loads(DEFINITION.read_bytes())
+        expected = {"source": definition(task["source_id"])}, task
+    elif key in robocasa_inputs.DRAWERS:
+        from .robocasa_mimicgen_drawers import runtime, source
+        _, task = runtime.task_binding(key)
+        expected = {"source": source._definition(key)}, task
+    else:
+        dedicated = robocasa_inputs.DOOR_PROVIDERS.get(key)
+        if not dedicated:
+            reader = task_binding
+        elif dedicated[1] == "robocasa_mimicgen_open_multi_door":
+            from .robocasa_mimicgen_open_multi_door.runtime import task_binding as reader
+        else:
+            from .robocasa_mimicgen_multi_door_runtime import task_binding as reader
+        expected = reader(key)
+    if expected != registered:
+        raise ValueError("Provider binding differs from the Pod mount registration")
+    return registered
+
+
 def layout(task_layout):
-    return mount_paths(*registration(task_layout)) if task_layout == ROBOCASA_EVALUATION else mount_paths(*task_binding(task_id(task_layout)))
+    return source_layout.mount_paths(*_registration(task_layout))
 
 
 def prepare(runtime_root, task_layout, destination):
-    registered = registration(task_layout) if task_layout == ROBOCASA_EVALUATION else task_binding(task_id(task_layout))
-    return native_package.prepare(runtime_root, task_layout, destination, registered)
+    return native_package.prepare(runtime_root, task_layout, destination, _registration(task_layout))
 
 
 def unpack(path, destination, binding, deadline_check):
     name = binding["layout"]
-    registered = registration(name) if name == ROBOCASA_EVALUATION else task_binding(task_id(name))
-    native_package.unpack(path, destination, binding, deadline_check, registered)
+    native_package.unpack(path, destination, binding, deadline_check, _registration(name))
 
 
 if __name__ == "__main__":
