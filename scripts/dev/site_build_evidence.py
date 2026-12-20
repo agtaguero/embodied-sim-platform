@@ -1,0 +1,170 @@
+"""Bind one finished local batch to a reviewed site event without querying Docker or a registry."""
+
+from pathlib import Path
+import re
+
+if __package__:
+    from . import build_staged_image as single, image_handoff, local_image_store as store
+    from .plan_image_release import fingerprint
+else:
+    import build_staged_image as single
+    import image_handoff
+    import local_image_store as store
+    from plan_image_release import fingerprint
+
+
+LIMITS = {"max_ids", "max_tags", "max_logical_bytes", "max_role_builds", "max_role_checks", "reserve_bytes"}
+COUNTERS = {"ids", "tags", "logical_bytes", "docker_free_bytes"}
+
+
+def _read(path, checksum):
+    if single.inventory.pending_receipt(path):
+        raise ValueError("Unpublished build output cannot serve as site evidence")
+    value = single.pinned(path, checksum)
+    if not isinstance(value, dict):
+        raise ValueError("Expected a JSON object in the site evidence")
+    return value
+
+
+def _same(actual, expected, description):
+    # JSON fingerprints distinguish false from 0 and preserve list order.
+    if fingerprint(actual) != fingerprint(expected):
+        raise ValueError("Inconsistent " + description)
+
+
+def _counts(row, fields):
+    if (not isinstance(row, dict) or row.keys() != fields
+            or any(type(value) is not int or value < 0 for value in row.values())):
+        raise ValueError("Expected complete nonnegative build counters and limits")
+
+
+def _fields(staged):
+    # Even a consistently copied extra "archive" or "upstream" changes the publisher's tag selection.
+    keys = {"role", "source_commit", "capability", "base_images", "local_bases", "material_catalog",
+            "native", "offline_materials", "dockerfile", "dockerfile_sha256", "target"}
+    capability = staged["capability"]
+    if capability != "web":
+        keys.update({"local_wheels", "platform_lock_sha256"})
+    if capability in {"web", "cpu-resource", "native"}:
+        keys.add("local_releases")
+    if capability == "native":
+        keys.add("native_recipe")
+    elif staged.get("native") != {}:
+        raise ValueError("Unexpected native payload on a platform build")
+    if staged.keys() != keys | single.MARKERS:
+        raise ValueError("Unexpected staged build fields")
+    return {k: staged[k] for k in keys}
+
+
+def _batch(report, event, limits, limit_hash):
+    roles = report["roles"]
+    built = report["built"]
+    if (report["decision"] not in {"built", "reuse"} or not isinstance(roles, dict)
+            or sorted(roles) != event["rebuild"] or not roles
+            or not isinstance(built, list) or len(set(built)) != len(built) or set(built) - roles.keys()):
+        raise ValueError("Expected one completed decision per selected site role")
+    _counts(limits, LIMITS)
+    prior = {r: i for i, r in enumerate(built, len(roles) - len(built))}
+    reserved = 0
+    reuse = None
+    for role, item in roles.items():
+        new = role in prior
+        counts, peak = item["counters"], item["peak_bytes"]
+        _counts(counts, COUNTERS)
+        if (type(peak) is not int or peak <= 0 or counts["ids"] > counts["tags"]
+                or counts["logical_bytes"] < counts["ids"] or not new and not counts["ids"]
+                or not counts["ids"] and (counts["tags"] or counts["logical_bytes"])):
+            raise ValueError("Invalid local build counters for " + role)
+        if new:
+            if counts["tags"] < prior[role]:
+                raise ValueError("Build sequence is inconsistent with the observed tags")
+            if not limits["max_role_builds"] or single.inventory.capacity_blockers(counts, limits, 1, peak):
+                raise ValueError("Build evidence exceeds the pinned budget for " + role)
+            reserved += peak
+        elif reuse is not None and reuse != counts:
+            raise ValueError("Reused roles must originate from the same preflight snapshot")
+        else:
+            reuse = counts
+        _same(item, dict(
+            schema="sim-platform-local-build-decision.v1", role=role, source_commit=event["source_commit"],
+            tag=item["tag"], local_id=item["local_id"], staged_sha256=item["staged_sha256"],
+            receipt_sha256=item["receipt_sha256"], limits_sha256=limit_hash, counters=counts, peak_bytes=peak,
+            decision="built" if new else "reuse", blockers=[], built=new, verified=True, deployed=False,
+        ), "local build decision for " + role)
+    # The batch preflight snapshot is recorded on reused roles. New roles record their own later snapshots.
+    if reuse and (reuse["tags"] < len(roles) - len(built)
+                  or single.inventory.capacity_blockers(reuse, limits, len(built), reserved)):
+        raise ValueError("Inconsistent aggregate preflight budget")
+    _same(report, dict(
+        schema="sim-platform-local-image-batch.v1", event_id=event["event_id"], source_commit=event["source_commit"],
+        inputs_sha256=event["inputs_sha256"], limits_sha256=limit_hash, roles=roles, built=built,
+        decision="built" if built else "reuse", blockers=[], deployed=False, additional_tags=len(built),
+        reserved_bytes=reserved,
+    ), "completed site batch")
+
+
+def _pair(root, event, role, row, paths, inputs, extensions):
+    staged_path, local_path, sealed_path, sealed_hash = paths
+    staged = _read(staged_path, row["staged_sha256"])
+    local = _read(local_path, row["receipt_sha256"])
+    sealed = _read(sealed_path, sealed_hash)
+    if (staged["role"] != role or staged["source_commit"] != event["source_commit"]
+            or staged["base_images"] != event["roles"][role]["base_images"]
+            or staged["material_catalog"]["sha256"] != event["catalog_sha256"]):
+        raise ValueError("Wrong staged role, commit, base or catalog for " + role)
+    # Recompute the materials and local OCI base bindings from the same committed recipe.
+    single.inspect_stage(root, staged, inputs, extensions)
+    tag = single.expected_tag(root, staged)
+    if row["tag"] != tag:
+        raise ValueError("Wrong normal build tag for " + role)
+    _same(local, dict(_fields(staged), schema="sim-platform-local-image.v1", local_id=row["local_id"], local_tag=tag),
+          "ordinary local receipt for " + role)
+    store.validate_identity(local)
+    digest = sealed["manifest_digest"]
+    if not single.inventory.ID.fullmatch(digest) or digest == local["local_id"]:
+        raise ValueError("Expected a separate distribution manifest for " + role)
+    _same(sealed, dict(local, schema="sim-platform-image-receipt.v1", manifest_digest=digest, local_oci=store.MARKER),
+          "sealed receipt for " + role)
+    return (staged, sealed), dict(staged_sha256=row["staged_sha256"], local_sha256=row["receipt_sha256"],
+                                  sealed_sha256=sealed_hash)
+
+
+def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, receipts, extensions=()):
+    """Return sorted (stage, sealed) pairs for assemble() and a path-free record of the pinned files.
+
+    Receipts are (role, staged, local, sealed, sealed_sha256). Stage and local byte hashes come from
+    the independently pinned batch. The publisher still has to verify OCI content and the live site.
+    """
+    try:
+        extensions = tuple(extensions)
+        event = _read(*handoff)
+        report = _read(*batch)
+        if (event["decision"] != "build" or event["source_commit"] != commit
+                or event["inputs_sha256"] != inputs[1] or not re.fullmatch("[a-f0-9]{40}", commit)):
+            raise ValueError("Expected the selected main build event and inputs")
+        _batch(report, event, _read(*limits), limits[1])
+        sources = {}
+        for role, *files in receipts:
+            if role in sources or len(files) != 4:
+                raise ValueError("Supply each role's three receipts and sealed file digest exactly once")
+            sources[role] = files
+        if sorted(sources) != event["rebuild"]:
+            raise ValueError("Site evidence must cover exactly the roles of the event")
+        pairs, pins = [], {}
+        for role in sorted(sources):
+            pair, pins[role] = _pair(root, event, role, report["roles"][role], sources[role], inputs, extensions)
+            pairs.append(pair)
+        # Re-read main, the accepted site and the complete handoff after the per-role work.
+        current = image_handoff.review(root, commit, Path(state_path), Path(inputs[0]), inputs[1], bases,
+                                       extensions=extensions)
+        _same(event, current, "local main handoff")
+        epoch = event.get("delivery_epoch", "0" * 64)
+        if not re.fullmatch("[0-9a-f]{64}", epoch):
+            raise ValueError("Invalid site delivery epoch")
+        evidence = {k: event[k] for k in ("event_id", "source_commit", "site_sha256", "state_sha256", "release_revision",
+                                          "inputs_sha256", "catalog_sha256")}
+        evidence.update(delivery_epoch=epoch, batch_sha256=batch[1], limits_sha256=limits[1],
+                        handoff_sha256=handoff[1], receipts=pins)
+        return pairs, evidence
+    except (KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise ValueError("Missing or malformed site build evidence") from exc
