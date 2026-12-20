@@ -187,6 +187,11 @@ def reverse(credential, vault, current_files, destination):
             SELECT 1 FROM historical_artifact_refs h WHERE (h.project_id,h.artifact_id,h.revision)=
             (u.project_id,u.artifact_id,u.artifact_revision)) LIMIT 1""").fetchone():
             raise ValueError("New object artifact history requires restoring PostgreSQL and its exact object versions")
+        # A queued request can expire or be cancelled before it has a worker task.
+        if db.execute(
+            "SELECT 1 WHERE EXISTS (SELECT 1 FROM business_work) OR EXISTS (SELECT 1 FROM business_events)"
+        ).fetchone():
+            raise ValueError("New business queue history requires PostgreSQL restore; legacy SQLite cannot represent it")
         tmp = Path(tempfile.mkdtemp(dir=destination.parent, prefix=".domain-restore-"))
         try:
             count = 0

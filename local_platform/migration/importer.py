@@ -103,9 +103,11 @@ def _require_unused_business_target(db, source, digest):
     if source is not None or digest is not None or db.execute(
         """SELECT 1 WHERE EXISTS (SELECT 1 FROM tasks)
            OR EXISTS (SELECT 1 FROM remote_attempts)
+           OR EXISTS (SELECT 1 FROM business_work)
+           OR EXISTS (SELECT 1 FROM business_events)
            OR EXISTS (SELECT 1 FROM artifact_uploads)"""
     ).fetchone():
-        raise RuntimeError("Use an unbound business database without existing remote work or uploads")
+        raise RuntimeError("Use an unbound business database without existing remote work, queue history or uploads")
 
 
 def import_snapshot(credential, vault):

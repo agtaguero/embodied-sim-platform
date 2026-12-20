@@ -413,7 +413,9 @@ def test_empty_pilot_still_starts_without_a_migrated_root(pair, tmp_path, monkey
 
 
 @pytest.mark.parametrize("operation", ["empty", "import"])
-@pytest.mark.parametrize("prior", ["tasks", "remote_attempts", "artifact_uploads", "source", "digest"])
+@pytest.mark.parametrize("prior", [
+    "tasks", "remote_attempts", "artifact_uploads", "business_work", "business_events", "source", "digest",
+])
 def test_empty_state_with_prior_work_is_not_a_fresh_business_database(pair, operation, prior):
     target = pair.a
     target.state, target.source, target.digest = "EMPTY", None, None
@@ -421,6 +423,7 @@ def test_empty_state_with_prior_work_is_not_a_fresh_business_database(pair, oper
         target.ledger = ledger
         ledger.executescript("""
             CREATE TABLE tasks(id); CREATE TABLE remote_attempts(id); CREATE TABLE artifact_uploads(id);
+            CREATE TABLE business_work(id); CREATE TABLE business_events(id);
         """)
         if prior in {"source", "digest"}:
             setattr(target, prior, getattr(pair.b, prior))

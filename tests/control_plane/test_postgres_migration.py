@@ -259,7 +259,7 @@ controllers = remote_tasks.controllers
 base_rig = remote_tasks.base_rig
 
 
-@pytest.mark.parametrize("prior", ["task", "upload"])
+@pytest.mark.parametrize("prior", ["task", "upload", "work"])
 def test_new_business_domains_require_an_unused_remote_ledger(postgres_credentials, controllers, tmp_path, prior):
     from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
     from local_platform.migration.importer import activate, import_snapshot
@@ -274,8 +274,13 @@ def test_new_business_domains_require_an_unused_remote_ledger(postgres_credentia
     credential = postgres_credentials[0]
     if prior == "task":
         task = remote_tasks.create(controllers[0], "prior-task").json()["task_id"]
-    else:
+    elif prior == "upload":
         upload = ArtifactStore(controllers[0].store, None).open_upload("default", "team", "prior-upload", [])
+    else:
+        with connect(credential) as db:
+            work = db.execute("""INSERT INTO business_work(
+                project_id,lane,source_id,round,state,queue_deadline_at,charged)
+                VALUES('default','run','prior',1,'EXPIRED',clock_timestamp(),false) RETURNING id""").fetchone()[0]
     with pytest.raises(RuntimeError, match="existing remote work"):
         activate(credential, empty=True)
     with pytest.raises(RuntimeError, match="existing remote work"):
@@ -286,8 +291,54 @@ def test_new_business_domains_require_an_unused_remote_ledger(postgres_credentia
         )
         if prior == "task":
             assert db.execute("SELECT id::text FROM tasks").fetchall() == [(task,)]
-        else:
+        elif prior == "upload":
             assert db.execute("SELECT id::text FROM artifact_uploads").fetchall() == [(upload["upload_id"],)]
+        else:
+            assert db.execute("SELECT id,state FROM business_work").fetchall() == [(work, "EXPIRED")]
+            assert db.execute("SELECT work_id,state FROM business_events").fetchall() == [(work, "EXPIRED")]
+
+
+def test_expired_plan_without_worker_tasks_requires_joint_restore(postgres_credentials, empty_postgres_target, tmp_path):
+    from local_platform.migration.importer import activate, import_snapshot
+    from local_platform.migration.materialize import materialize
+    from local_platform.migration.postgres_backup import backup, restore
+    from local_platform.migration.reverse import freeze_target, reverse
+    from local_platform.migration.snapshot import capture
+    from local_platform.persistence.postgres import connect
+
+    credential = postgres_credentials[0]
+    source, vault, files, out = (tmp_path / k for k in ("source", "vault", "files", "legacy"))
+    source.mkdir()
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
+        db.execute("PRAGMA user_version=1")
+    snapshot = capture(source, vault)
+    import_snapshot(credential, vault)
+    materialize(vault, files)
+    activate(credential, source_id=snapshot["source_id"], source=source, current_files=files)
+    with connect(credential) as db:
+        db.execute("""INSERT INTO resource_plan_checks(id,request_key,request_sha,request,target_sha)
+                      VALUES('check','before-dispatch',%s,'{}',%s)""", ("a" * 64, "b" * 64))
+        work = db.execute("""UPDATE business_work SET queue_deadline_at=clock_timestamp()-interval '1s'
+                             WHERE lane='resource-plan' AND source_id='check' RETURNING id""").fetchone()[0]
+        assert db.execute("SELECT expire_business_source(%s)", (work,)).fetchone() == (True,)
+        assert db.execute("SELECT 1 FROM tasks").fetchone() is None
+        events = db.execute("SELECT revision,state FROM business_events WHERE work_id=%s ORDER BY revision",
+                            (work,)).fetchall()
+        assert events[0][1] == "QUEUED" and events[-1][1] == "EXPIRED"
+    freeze_target(credential, files)
+    with pytest.raises(ValueError, match="business.*PostgreSQL"):
+        reverse(credential, vault, files, out)
+    assert not out.exists()
+    archive = tmp_path / "joint"
+    backup(credential, files, archive)
+    restore(empty_postgres_target, archive, tmp_path / "recovered")
+    with connect(empty_postgres_target) as db:
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+        assert db.execute("SELECT request_key,phase FROM resource_plan_checks").fetchall() == [
+            ("before-dispatch", "EXPIRED")
+        ]
+        assert db.execute("SELECT revision,state FROM business_events WHERE work_id=%s ORDER BY revision",
+                          (work,)).fetchall() == events
 
 
 def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts(

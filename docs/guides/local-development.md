@@ -178,7 +178,9 @@ py=.venv/bin/python
 "$py" -m local_platform.migration restore-legacy --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERED_SQLITE_ROOT"
 ```
 
-旧格式无法保存目标端新增的任务、独立执行尝试或新对象版本。遇到这些记录时保留冻结库，走联合恢复。
+旧格式无法保存目标端新增的任务、独立执行尝试、业务排队记录与事件或新对象版本。
+即使请求在派发前已过期、从未创建任务，仍须保留回执和幂等键，走冻结库的联合恢复。
+空站初始化和首次导入也会拒绝带有这些工作记录或上传的目标。仅凭 `EMPTY` 标记无法证明业务库未使用。
 回迁成功且 `historical_evidence_retained` 为真时，退役的执行和容量记录仅存放在
 `migration-history/`，不重建活动租约。保留这个目录、同级来源记录及原快照。
 若以后从这个恢复根重新迁出，先核对原快照回执中独立保存的逻辑摘要 `snapshot_sha256`。

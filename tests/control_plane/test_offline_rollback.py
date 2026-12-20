@@ -1,6 +1,6 @@
 """Exercise SQLite handoff and rollback fences without external databases."""
 
-from contextlib import closing, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from hashlib import sha256
 import json
 import sqlite3
@@ -137,7 +137,7 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
                 return Mock(fetchall=lambda: [])
             if "FROM remote_attempts" in query:
                 return Mock(fetchone=lambda: native_attempt)
-            assert "FROM tasks" in query or "FROM artifact_uploads" in query
+            assert any("FROM " + name in query for name in ("tasks", "artifact_uploads", "business_work", "business_events"))
             return Mock(fetchone=lambda: None)
 
     monkeypatch.setattr(reverse, "connect", lambda credential: nullcontext(Database()))
@@ -196,24 +196,8 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
     verify_snapshot(retry, again)
 
 
-@pytest.mark.parametrize("change", ["missing", "content", "index", "dataset", "deleted", "override", "unpublished"])
-def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_path, monkeypatch, change):
-    from local_platform.data_assets.dataset import DATASET_SCHEMA, read_manifest
-    from local_platform.generation.exports import DatasetExportMixin
-    from local_platform.migration import files
-    from local_platform.native.content import digest
-
-    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
-    dataset = {"schema_version": DATASET_SCHEMA, "id": "ds", "episodes": [], "accepted_episodes": 0, "status": "READY"}
-    dataset["sha256"] = digest(dataset)
-    export_id = "export-" + "a" * 32
-    prefix = "generation/exports/" + export_id
-    archive, index, data = prefix + ".hdf5", prefix + ".json", "datasets/ds/manifest.json"
-    metadata = {"id": export_id, "dataset_id": "ds", "format": "native_hdf5", "size_bytes": 3}
-    members = [(archive, b"old"), (index, json.dumps(metadata).encode()), (data, json.dumps(dataset).encode())]
-    for name, payload in members:
-        (source / name).parent.mkdir(parents=True, exist_ok=True)
-        (source / name).write_bytes(payload)
+@contextmanager
+def frozen_database(source, vault, live, monkeypatch):
     with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
         db.execute("PRAGMA user_version=1")
     manifest = capture(source, vault)
@@ -236,6 +220,7 @@ def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_pat
         db.executescript("""
             CREATE TABLE domain_authority(singleton,state,instance_id,source_id,snapshot_sha256);
             CREATE TABLE tasks(id); CREATE TABLE remote_attempts(id);
+            CREATE TABLE business_work(id, state); CREATE TABLE business_events(work_id, state);
             CREATE TABLE artifact_uploads(project_id,artifact_id,artifact_revision);
             CREATE TABLE historical_artifact_refs(source_id,legacy_path,project_id,artifact_id,revision);
             CREATE TABLE retained_domain_files(project_id,path,sha256,size_bytes);
@@ -245,6 +230,47 @@ def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_pat
                    (instance, manifest["source_id"], manifest["sha256"]))
         monkeypatch.setattr(reverse, "connect", lambda _: nullcontext(db))
         monkeypatch.setattr(reverse, "require_schema", lambda _: None)
+        yield db, manifest
+
+
+@pytest.mark.parametrize("prior", ["work", "events", "both"])
+def test_reverse_preserves_business_history_without_worker_tasks(tmp_path, monkeypatch, prior):
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    source.mkdir()
+    with frozen_database(source, vault, live, monkeypatch) as (db, _):
+        # A queued plan can expire before any worker is dispatched. Also reject
+        # incomplete ledgers instead of assuming the other table is populated.
+        if prior != "events":
+            db.execute("INSERT INTO business_work VALUES(1,'EXPIRED')")
+        if prior != "work":
+            db.execute("INSERT INTO business_events VALUES(1,'QUEUED'),(1,'EXPIRED')")
+        with pytest.raises(ValueError, match="business.*PostgreSQL"):
+            reverse.reverse(None, vault, live, out)
+        assert not out.exists()
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+        assert db.execute("SELECT count(*) FROM business_work").fetchone() == (int(prior != "events"),)
+        assert db.execute("SELECT count(*) FROM business_events").fetchone() == (0 if prior == "work" else 2,)
+
+
+@pytest.mark.parametrize("change", ["missing", "content", "index", "dataset", "deleted", "override", "unpublished"])
+def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_path, monkeypatch, change):
+    from local_platform.data_assets.dataset import DATASET_SCHEMA, read_manifest
+    from local_platform.generation.exports import DatasetExportMixin
+    from local_platform.migration import files
+    from local_platform.native.content import digest
+
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    dataset = {"schema_version": DATASET_SCHEMA, "id": "ds", "episodes": [], "accepted_episodes": 0, "status": "READY"}
+    dataset["sha256"] = digest(dataset)
+    export_id = "export-" + "a" * 32
+    prefix = "generation/exports/" + export_id
+    archive, index, data = prefix + ".hdf5", prefix + ".json", "datasets/ds/manifest.json"
+    metadata = {"id": export_id, "dataset_id": "ds", "format": "native_hdf5", "size_bytes": 3}
+    members = [(archive, b"old"), (index, json.dumps(metadata).encode()), (data, json.dumps(dataset).encode())]
+    for name, payload in members:
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        (source / name).write_bytes(payload)
+    with frozen_database(source, vault, live, monkeypatch) as (db, manifest):
         if change == "deleted":
             receipt = b'{"status":"deleted","data_removed":false}'
             db.execute("INSERT INTO domain_documents VALUES('dataset-deletions','ds.json',?,?)",
