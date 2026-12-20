@@ -12,6 +12,7 @@ import tempfile
 
 
 from local_platform.persistence.file_paths import FILE_ROOTS, private_file
+from local_platform.persistence.freeze import ordinary_path
 
 DOCUMENT_DIRS = {"plans", "jobs", "keys", "dataset-bindings", "dataset-deletions"}
 DOCUMENT_NAMES = {"source-families.json", "source-family-aliases.json", "archived-plans.json", "dataset-pins.json"}
@@ -27,7 +28,11 @@ def generation_document(path):
 def object_path(vault, digest):
     if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
         raise ValueError("Invalid content digest")
-    return vault / "objects" / digest[:2] / digest[2:]
+    objects = vault / "objects"
+    prefix = objects / digest[:2]
+    if objects.is_symlink() or prefix.is_symlink():
+        raise ValueError("Snapshot object directory is not ordinary")
+    return prefix / digest[2:]
 
 
 def _walk_error(error):
@@ -35,14 +40,17 @@ def _walk_error(error):
 
 
 def walk_sources(root):
+    ordinary_path(root)
     directories = [(root / p, "artifact") for p in FILE_ROOTS]
     directories.extend((root / "generation" / p, "document") for p in sorted(DOCUMENT_DIRS))
     for folder, kind in directories:
+        if folder.parent != root and folder.parent.is_symlink():
+            raise ValueError("Migration source directory is not ordinary: " + str(folder.parent.relative_to(root)))
         try:
             mode = folder.lstat().st_mode
         except FileNotFoundError:
             continue
-        if not stat.S_ISDIR(mode) or (folder.parent != root and folder.parent.resolve() != folder.parent):
+        if not stat.S_ISDIR(mode):
             raise ValueError("Migration source directory is not ordinary: " + str(folder.relative_to(root)))
         for base, subdirs, files in os.walk(folder, followlinks=False, onerror=_walk_error):
             base = Path(base)
@@ -61,7 +69,7 @@ def walk_sources(root):
                 yield path, kind
     for name in sorted(DOCUMENT_NAMES):
         path = root / "generation" / name
-        if path.exists():
+        if ordinary_path(path).exists():
             yield path, "document"
 
 
@@ -147,15 +155,16 @@ def inventory(root, vault):
 
 
 def hydrate(vault, root, records, *, stamps=None):
-    root = Path(root).resolve()
+    vault = ordinary_path(vault)
+    root = ordinary_path(root)
     for record in records:
         key = Path(record["path"])
         if key.is_absolute() or ".." in key.parts or not key.parts or private_file(key.name):
             raise ValueError("Invalid snapshot member")
         path = root / key
-        path.parent.mkdir(parents=True, exist_ok=True)
         if path.parent.resolve() != path.parent or path.is_symlink():
             raise ValueError("Destination must stay inside the isolated restore root")
+        path.parent.mkdir(parents=True, exist_ok=True)
         expected = (record["sha256"], record["bytes"])
         if path.exists():
             if stream_digest(path) != expected:

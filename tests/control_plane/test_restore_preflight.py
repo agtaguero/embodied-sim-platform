@@ -13,6 +13,29 @@ from local_platform.migration import postgres_backup as backup
 from local_platform.migration.snapshot import encoded, write_document
 
 
+@pytest.mark.parametrize("operation", [backup.backup, backup.restore])
+@pytest.mark.parametrize("alias", ["linked-parent", "parent-traversal"])
+def test_joint_recovery_rejects_a_destination_inside_the_input_before_any_io(tmp_path, monkeypatch, operation, alias):
+    root = tmp_path / "input"
+    (root / "runs").mkdir(parents=True)
+    other = tmp_path / "other"
+    if alias == "linked-parent":
+        other.symlink_to(root / "runs", target_is_directory=True)
+        destination = other / "output"
+    else:
+        other.mkdir()
+        destination = other / ".." / root.name / "output"
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("An invalid destination reached recovery, staging or the database")
+
+    for name in ("read_recovery", "TemporaryDirectory", "connect"):
+        monkeypatch.setattr(backup, name, unexpected)
+    with pytest.raises(ValueError, match="destination|separate"):
+        operation(None, root, destination)
+    assert list(root.iterdir()) == [root / "runs"] and not destination.exists()
+
+
 def test_empty_check_excludes_only_system_prefixes():
     with closing(sqlite3.connect(":memory:")) as db:
         db.executescript("""

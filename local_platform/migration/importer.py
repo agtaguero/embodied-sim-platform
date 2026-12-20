@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 
-from local_platform.persistence.freeze import snapshot_connection
+from local_platform.persistence.freeze import ordinary_path, snapshot_connection
 from local_platform.persistence.postgres import connect, require_schema
 from .files import generation_document, object_path, regular_stream
 from .handoff import frozen_source, prepare_activation, sync_directory
@@ -97,7 +97,7 @@ def copy_history(db, vault, manifest):
 
 
 def import_snapshot(credential, vault):
-    vault = Path(vault).resolve(strict=True)
+    vault = ordinary_path(vault, strict=True)
     manifest = read_manifest(vault)
     verify_snapshot(vault, manifest)
     readback = verify_datasets(vault, manifest)
@@ -216,8 +216,8 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
     """Release the legacy writer only after its matching target can no longer activate."""
     from local_platform.persistence.freeze import MARKER, legacy_ownership, require_legacy_source
 
-    source = Path(source).resolve(strict=True)
-    manifest = read_manifest(Path(vault).resolve(strict=True))
+    source = ordinary_path(source, strict=True)
+    manifest = read_manifest(ordinary_path(vault, strict=True))
     with legacy_ownership(source), connect(credential) as db:
         marker = source / MARKER
         selected = None

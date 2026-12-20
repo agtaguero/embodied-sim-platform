@@ -2,10 +2,9 @@
 
 import json
 import os
-from pathlib import Path
 from uuid import UUID, uuid4
 
-from local_platform.persistence.freeze import FROZEN_SCHEMA, MARKER, legacy_ownership, sync_directory
+from local_platform.persistence.freeze import FROZEN_SCHEMA, MARKER, legacy_ownership, ordinary_path, sync_directory
 from .materialize import check_hydrated_files, require_files, require_instance
 from .snapshot import write_document
 
@@ -44,8 +43,8 @@ def prepare_activation(stack, source, current_files, source_id, digest, instance
     """Persist the choice before committing ACTIVE. Retries must see the same directory nonce."""
     if not source or not current_files or not instance or not digest:
         raise ValueError("A migrated database requires its frozen source and hydrated file root")
-    origin = Path(source).resolve(strict=True)
-    files = Path(current_files).resolve(strict=True)
+    origin = ordinary_path(source, strict=True)
+    files = ordinary_path(current_files, strict=True)
     if origin == files or origin in files.parents or files in origin.parents:
         raise ValueError("Activation needs separate source and target roots")
     stack.enter_context(legacy_ownership(origin))

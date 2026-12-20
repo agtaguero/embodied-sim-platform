@@ -12,7 +12,7 @@ import tempfile
 from psycopg import sql
 
 from local_platform.persistence.domain import DOMAIN_FILES
-from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, snapshot_connection, unclosed_work
+from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, ordinary_path, snapshot_connection, unclosed_work
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, generation_document, stream_digest
 from .materialize import check_file_root, require_files, require_instance
@@ -27,7 +27,7 @@ def require_idle_controller(db):
 
 
 def freeze_target(credential, files):
-    files = Path(files).resolve(strict=True)
+    files = ordinary_path(files, strict=True)
     with legacy_ownership(files), connect(credential) as db, db.transaction():
         require_schema(db)
         # Avoid queueing an exclusive authority lock behind an active controller.
@@ -123,11 +123,11 @@ def require_template_tables(db, domain, represented):
 
 
 def reverse(credential, vault, current_files, destination):
-    vault = Path(vault).resolve(strict=True)
+    vault = ordinary_path(vault, strict=True)
     manifest = read_manifest(vault)
     verify_snapshot(vault, manifest)
     destination = Path(destination).absolute()
-    current_files = Path(current_files).resolve(strict=True)
+    current_files = ordinary_path(current_files, strict=True)
     require_files(current_files, manifest)
     if (
         destination.resolve() != destination

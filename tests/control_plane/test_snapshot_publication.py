@@ -5,6 +5,7 @@ import errno
 import fcntl
 import json
 import os
+from pathlib import Path
 import sqlite3
 import subprocess
 import sys
@@ -34,6 +35,143 @@ def writable(source):
     with freeze.claim_application_root(source):
         with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
             assert db.execute("PRAGMA user_version").fetchone() == (7,)
+
+
+@pytest.mark.parametrize("member", [
+    "protocol-plans", "composed-evaluations", "external-model-validations", "resources",
+    "generation-batches", "generation", "capture/cap-one", "external-session-owners",
+])
+def test_capture_rejects_another_roots_directory_even_when_children_are_optional(source, tmp_path, member, monkeypatch):
+    from local_platform.persistence.domain import DOMAIN_FILES
+
+    vault, other = tmp_path / "vault", tmp_path / "other"
+    other.mkdir()
+    linked = source / member
+    linked.parent.mkdir(exist_ok=True)
+    linked.symlink_to(other, target_is_directory=True)
+    for name in DOMAIN_FILES.values():
+        if name.startswith(member + "/"):
+            with closing(sqlite3.connect(other / name.split("/")[-1])) as db:
+                db.execute("PRAGMA user_version=8")
+    if member == "generation":
+        (other / "dataset-pins.json").write_text("{}")
+    if member == "capture/cap-one":
+        (other / "session.json").write_text('{"status":"saved"}')
+    if member == "external-session-owners":
+        (other / "closed.json").write_text('{"state":"CLOSED"}')
+    before = {p.name: p.read_bytes() for p in other.iterdir()}
+    original_read = Path.read_bytes
+
+    def read(path):
+        if path.resolve().parent == other:
+            pytest.fail("Read a different instance's document before checking its parent")
+        return original_read(path)
+
+    with pytest.raises(ValueError), monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", read)
+        snapshot.capture(source, vault)
+    assert {p.name: p.read_bytes() for p in other.iterdir()} == before
+    assert not (vault / "snapshot.json").exists()
+    writable(source)
+
+
+@pytest.mark.parametrize("relative", [
+    "generation-batches", "protocol-plans", "protocol-plans/plans.sqlite3", "execution-capacity.sqlite3",
+    "cluster-attempts.sqlite3", "generation", "generation/dataset-pins.json", "generation/source-families.json",
+    "external-session-owners",
+    "platform.sqlite3-journal", "platform.sqlite3-wal", "platform.sqlite3-shm",
+])
+def test_dangling_member_is_not_treated_as_an_absent_optional_source(source, tmp_path, relative):
+    vault = tmp_path / "vault"
+    member = source / relative
+    member.parent.mkdir(exist_ok=True)
+    member.symlink_to(tmp_path / "missing")
+    with pytest.raises(ValueError):
+        snapshot.capture(source, vault)
+    assert not (vault / "snapshot.json").exists()
+    writable(source)
+
+
+def test_legacy_ownership_does_not_create_locks_in_another_root(source, tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    (source / "generation-batches").symlink_to(other, target_is_directory=True)
+    with pytest.raises(ValueError), freeze.legacy_ownership(source):
+        pytest.fail("An external batch controller lock was accepted")
+    assert not list(other.iterdir())
+    writable(source)
+
+
+def test_present_non_directory_cannot_hide_an_optional_database(source, tmp_path):
+    (source / "protocol-plans").write_text("not a directory")
+    with pytest.raises(ValueError):
+        snapshot.capture(source, tmp_path / "vault")
+    writable(source)
+
+
+@pytest.mark.parametrize("kind", ["source", "vault-parent", "database-directory", "object-directory"])
+def test_capture_and_reverification_reject_linked_roots(source, tmp_path, kind):
+    vault, alias = tmp_path / "vault", tmp_path / "alias"
+    if kind in {"source", "vault-parent"}:
+        alias.symlink_to(tmp_path, target_is_directory=True)
+        with pytest.raises(ValueError):
+            snapshot.capture(alias / source.name if kind == "source" else source,
+                             alias / "vault" if kind == "vault-parent" else vault)
+        assert not (vault / "snapshot.json").exists()
+        writable(source)
+    else:
+        manifest = snapshot.capture(source, vault)
+        directory = vault / ("databases" if kind == "database-directory" else "objects")
+        directory.symlink_to(directory.rename(tmp_path / "other"), target_is_directory=True)
+        with pytest.raises(ValueError):
+            snapshot.verify_snapshot(vault, manifest)
+        assert (source / freeze.MARKER).is_file()
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_hydration_validates_before_creating_any_directories(source, tmp_path, nested):
+    from local_platform.migration.files import hydrate
+
+    vault, root, other = (tmp_path / p for p in ("vault", "root", "other"))
+    manifest = snapshot.capture(source, vault)
+    other.mkdir()
+    if nested:
+        root.mkdir()
+    (root / "runs" if nested else root).symlink_to(other, target_is_directory=True)
+    with pytest.raises(ValueError):
+        hydrate(vault, root, manifest["files"])
+    assert not list(other.iterdir())
+
+
+def test_staged_snapshot_verification_does_not_create_a_folder_through_a_link(source, tmp_path):
+    vault, other, alias = (tmp_path / p for p in ("vault", "other", "alias"))
+    manifest = snapshot.capture(source, vault)
+    other.mkdir()
+    alias.symlink_to(other, target_is_directory=True)
+    with pytest.raises(ValueError):
+        snapshot.verify_snapshot(vault, manifest, stage_artifacts=alias / "stage")
+    assert not list(other.iterdir())
+
+
+def test_relative_cli_paths_preserve_standalone_documents_and_optional_domains(source, tmp_path, monkeypatch, capsys):
+    from local_platform.migration import __main__ as cli
+    from local_platform.migration.files import walk_sources
+
+    (source / "generation").mkdir()
+    (source / "generation/dataset-pins.json").write_text("{}")
+    monkeypatch.chdir(tmp_path)
+    cli.main(["snapshot", "--source", "source", "--vault", "vault"])
+    receipt = json.loads(capsys.readouterr().out)
+    manifest = snapshot.read_manifest(Path("vault"))
+    assert (receipt["source_id"], receipt["snapshot_sha256"]) == (manifest["source_id"], manifest["sha256"])
+    assert set(manifest["databases"]) == {"runs"} and not manifest["history"]
+    assert {(row["path"], row["kind"]) for row in manifest["files"]} == {
+        ("runs/old/result", "artifact"), ("generation/dataset-pins.json", "document"),
+    }
+    assert all(path.is_relative_to("source") for path, _ in walk_sources(Path("source")))
+    cli.main(["hydrate", "--vault", "vault", "--destination", "restored"])
+    assert (tmp_path / "restored/runs/old/result").read_bytes() == b"recording"
+    assert not (tmp_path / "restored/generation").exists()
 
 
 @pytest.mark.parametrize("invalid", ["occupied", "symlink", "file", "other-snapshot", "busy"])

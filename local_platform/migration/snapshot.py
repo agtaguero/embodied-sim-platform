@@ -15,7 +15,7 @@ import tempfile
 
 from local_platform.version import VERSION
 from local_platform.persistence.domain import DOMAIN_FILES
-from local_platform.persistence.freeze import freeze_for_snapshot, snapshot_connection, sync_directory
+from local_platform.persistence.freeze import freeze_for_snapshot, ordinary_path, snapshot_connection, sync_directory
 from .files import inventory, object_path, stream_digest
 from .tables import SQLITE_TABLES, DomainTable, measure, quote
 
@@ -48,7 +48,7 @@ def write_document(path, value):
 
 
 def read_manifest(vault):
-    body = json.loads((vault / "snapshot.json").read_bytes())
+    body = json.loads(ordinary_path(vault / "snapshot.json").read_bytes())
     expected = body.pop("sha256")
     if body.get("schema") != "sim-platform-domain-snapshot.v1" or sha256(encoded(body)).hexdigest() != expected:
         raise ValueError("Invalid migration manifest digest")
@@ -133,8 +133,8 @@ def historical_snapshot(root, vault, domain, relative):
 
 @contextmanager
 def private_vault(root, path):
-    vault = Path(path).resolve()
-    if vault == root or root in vault.parents or vault in root.parents or Path(path).is_symlink():
+    vault = ordinary_path(path)
+    if vault == root or root in vault.parents or vault in root.parents:
         raise ValueError("A separate, private migration destination is required")
     vault.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd = os.open(vault, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -157,7 +157,7 @@ def private_vault(root, path):
 def capture(root, vault, *, source_commit=None):
     if source_commit is not None and not re.fullmatch(r"[0-9a-f]{40}", source_commit):
         raise ValueError("Source revision must be a full Git SHA")
-    root = Path(root).resolve(strict=True)
+    root = ordinary_path(root, strict=True)
     with private_vault(root, vault) as destination, freeze_for_snapshot(root) as frozen:
         source_id = frozen["source_id"]
         if (destination / "snapshot.json").is_file():
@@ -183,10 +183,12 @@ def _publish_snapshot(root, destination, source_id, source_commit):
     with tempfile.TemporaryDirectory(dir=destination, prefix=".capture-") as staging:
         vault = Path(staging)
         domains = {
-            d: database_snapshot(root, vault, d, path) for d, path in DOMAIN_FILES.items() if (root / path).exists()
+            d: database_snapshot(root, vault, d, path)
+            for d, path in DOMAIN_FILES.items() if ordinary_path(root / path).exists()
         }
         history = {
-            d: historical_snapshot(root, vault, d, path) for d, path in HISTORY.items() if (root / path).exists()
+            d: historical_snapshot(root, vault, d, path)
+            for d, path in HISTORY.items() if ordinary_path(root / path).exists()
         }
         value = {
             "schema": "sim-platform-domain-snapshot.v1",
@@ -222,10 +224,15 @@ def verify_snapshot(vault, manifest, *, stage_artifacts=None):
     """Check the frozen inputs. An optional fresh scratch root receives verified artifact copies."""
     from .files import hydrate
 
+    vault = ordinary_path(vault)
+    if stage_artifacts is not None:
+        stage_artifacts = ordinary_path(stage_artifacts)
+        if vault in stage_artifacts.parents:
+            raise ValueError("Use a separate staging directory outside the migration vault")
     for domain, record in manifest["databases"].items():
         if domain not in DOMAIN_FILES or record["snapshot"] != "databases/" + domain + ".sqlite3":
             raise ValueError("Unrecognized snapshot database")
-        if stream_digest(vault / record["snapshot"]) != (record["sha256"], record["bytes"]):
+        if stream_digest(ordinary_path(vault / record["snapshot"])) != (record["sha256"], record["bytes"]):
             raise ValueError("Sealed SQLite snapshot bytes changed: " + domain)
     for domain, record in manifest["history"].items():
         if (

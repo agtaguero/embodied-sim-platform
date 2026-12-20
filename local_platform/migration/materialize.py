@@ -8,7 +8,7 @@ from pathlib import Path
 import stat
 from tempfile import TemporaryDirectory
 
-from local_platform.persistence.freeze import MARKER
+from local_platform.persistence.freeze import MARKER, ordinary_path
 from .files import copy_stamp, regular_stream, stream_digest, walk_sources
 from .snapshot import read_manifest, verify_snapshot, write_document
 
@@ -32,7 +32,7 @@ def require_files(root, manifest):
 
 
 def materialize(vault, destination):
-    vault = Path(vault).resolve(strict=True)
+    vault = ordinary_path(vault, strict=True)
     destination = Path(destination).absolute()
     if (
         destination.resolve() != destination

@@ -17,6 +17,14 @@ FROZEN_SCHEMA = "sim-platform-frozen-source.v2"
 OWNER = "domain-authority.lock"
 
 
+def ordinary_path(path, *, strict=False):
+    """Check the supplied path before a missing child can hide a linked ancestor."""
+    path = Path(path).absolute()
+    if path.resolve(strict=strict) != path or (not path.parent.is_dir() and path.parent.exists()):
+        raise ValueError("Migration path is not ordinary; use real directories without links or parent traversal")
+    return path
+
+
 def ownership(root, *, exclusive):
     root = Path(root)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -34,6 +42,7 @@ def ownership(root, *, exclusive):
 
 @contextmanager
 def legacy_ownership(root):
+    root = ordinary_path(root)
     with ExitStack() as stack:
         stack.enter_context(ownership(root, exclusive=True))
         for name in (
@@ -41,7 +50,7 @@ def legacy_ownership(root):
             "cluster-attempts.owner.lock",
             "generation-batches/controller.lock",
         ):
-            path = root / name
+            path = ordinary_path(root / name)
             if not path.parent.is_dir():
                 continue
             fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
@@ -54,10 +63,11 @@ def legacy_ownership(root):
 
 
 def snapshot_connection(path):
-    path = Path(path)
-    if not path.is_file() or path.is_symlink():
+    path = ordinary_path(path)
+    sidecars = (path.with_name(path.name + suffix) for suffix in ("-wal", "-shm", "-journal"))
+    if not path.is_file() or any(sidecar.is_symlink() for sidecar in sidecars):
         raise ValueError("Expected an ordinary SQLite source")
-    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
     db.execute("PRAGMA query_only=ON")
     db.execute("BEGIN")
     return db
@@ -87,23 +97,28 @@ DOMAIN_DRAIN = {
 
 def unclosed_files(root):
     pending = {}
-    for pattern, name, key, terminal in (
+    for directory, pattern, name, key, terminal in (
         (
-            "generation/jobs/*.json",
+            "generation/jobs",
+            "*.json",
             "generation/jobs",
             "status",
             {"succeeded", "partial", "failed", "cancelled", "interrupted"},
         ),
         (
-            "capture/cap-*/session.json",
+            "capture",
+            "cap-*/session.json",
             "capture",
             "status",
             {"saved", "rejected", "cancelled", "expired", "failed", "interrupted"},
         ),
-        ("external-session-owners/*.json", "external-sessions", "state", {"CLOSED"}),
+        ("external-session-owners", "*.json", "external-sessions", "state", {"CLOSED"}),
     ):
-        for path in root.glob(pattern):
-            if path.is_symlink() or json.loads(path.read_bytes()).get(key) not in terminal:
+        folder = ordinary_path(root / directory)
+        for path in folder.glob(pattern):
+            if path.parent != folder:
+                ordinary_path(path.parent)
+            if path.is_symlink() or not path.is_file() or json.loads(path.read_bytes()).get(key) not in terminal:
                 pending[name] = pending.get(name, 0) + 1
     return pending
 
@@ -137,7 +152,7 @@ def unclosed_work(root):
     )
     pending = {}
     for filename, checks in queries.items():
-        path = root / filename
+        path = ordinary_path(root / filename)
         if not path.exists():
             continue
         with closing(snapshot_connection(path)) as db:

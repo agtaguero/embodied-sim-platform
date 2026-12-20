@@ -74,6 +74,40 @@ def pair(tmp_path, monkeypatch):
                            marker=source / freeze.MARKER, selection={"source": source, "source_id": a.source})
 
 
+@pytest.mark.parametrize("operation", [
+    "hydrate", "activate-origin", "activate-files", "abort-source", "abort-vault",
+    "import", "freeze", "reverse-files", "reverse-vault",
+])
+def test_offline_commands_never_resolve_away_a_selected_directory_link(pair, operation, tmp_path, monkeypatch):
+    from local_platform.migration import reverse
+
+    folders = {"files": pair.live, "vault": pair.vault, "origin": pair.source}
+    for name, root in folders.items():
+        (tmp_path / ("alias-" + name)).symlink_to(root, target_is_directory=True)
+    origin, files, vault = [tmp_path / ("alias-" + name) for name in ("origin", "files", "vault")]
+    monkeypatch.setattr(reverse, "connect", Mock(side_effect=AssertionError("unexpected recovery connection")))
+    output = tmp_path / "unused"
+    before = pair.marker.read_bytes()
+    with pytest.raises(ValueError, match="not ordinary"):
+        if operation == "hydrate":
+            materialize(vault, output)
+        elif operation == "import":
+            importer.import_snapshot(pair.a, vault)
+        elif operation == "freeze":
+            reverse.freeze_target(None, files)
+        elif operation.startswith("activate-"):
+            importer.activate(pair.a, source_id=pair.a.source,
+                              source=origin if operation == "activate-origin" else pair.source,
+                              current_files=files if operation == "activate-files" else pair.live)
+        elif operation.startswith("abort-"):
+            importer.abort_before_activation(pair.a, origin if operation == "abort-source" else pair.source,
+                                             vault if operation == "abort-vault" else pair.vault)
+        else:
+            reverse.reverse(None, vault if operation == "reverse-vault" else pair.vault,
+                            files if operation == "reverse-files" else pair.live, output)
+    assert not output.exists() and pair.marker.read_bytes() == before and pair.a.state == "VERIFIED"
+
+
 @pytest.mark.parametrize("fault", ["missing", "extra", "short", "same-size", "link", "hardlink", "database"])
 def test_activation_requires_the_exact_hydrated_artifacts_before_selection(pair, fault):
     marker = pair.marker.read_bytes()

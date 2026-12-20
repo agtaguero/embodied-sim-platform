@@ -15,7 +15,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from local_platform.persistence.domain import DOMAIN_FILES
-from local_platform.persistence.freeze import legacy_ownership
+from local_platform.persistence.freeze import legacy_ownership, ordinary_path
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, stream_digest
 from .materialize import BINDING, binding, check_file_root
@@ -106,7 +106,7 @@ def sequence_evidence(db):
 
 
 def read_recovery(vault):
-    report = json.loads((vault / "recovery.json").read_bytes())
+    report = json.loads(ordinary_path(vault / "recovery.json").read_bytes())
     expected = report.pop("sha256")
     if report.get("schema") not in {"sim-platform-pg-backup.v1", "sim-platform-pg-backup.v2"} or sha256(encoded(report)).hexdigest() != expected:
         raise ValueError("Invalid recovery manifest")
@@ -139,11 +139,16 @@ def check_catalogue(db, report):
     return versions
 
 
-def backup(credential, current_files, destination, *, object_credential=None, recovery_object_credential=None):
-    files = Path(current_files).resolve(strict=True)
+def _new_destination(source, destination):
     destination = Path(destination).absolute()
-    if destination.exists() or destination.is_symlink() or files in destination.parents:
-        raise ValueError("Backup requires a new destination outside the control data root")
+    if destination.resolve() != destination or os.path.lexists(destination) or source in destination.parents:
+        raise ValueError("A separate new destination outside the input directory is required")
+    return destination
+
+
+def backup(credential, current_files, destination, *, object_credential=None, recovery_object_credential=None):
+    files = ordinary_path(current_files, strict=True)
+    destination = _new_destination(files, destination)
     with legacy_ownership(files), TemporaryDirectory(dir=destination.parent, prefix=".pg-backup-") as staging:
         vault = Path(staging) / "vault"
         vault.mkdir(mode=0o700)
@@ -210,10 +215,8 @@ def require_empty_target(db):
 
 
 def restore(credential, vault, destination, *, object_credential=None):
-    vault = Path(vault).resolve(strict=True)
-    destination = Path(destination).absolute()
-    if destination.exists() or destination.is_symlink() or vault in destination.parents:
-        raise ValueError("PostgreSQL recovery requires a new separate file root")
+    vault = ordinary_path(vault, strict=True)
+    destination = _new_destination(vault, destination)
     report, expected = read_recovery(vault)
     dump = vault / "control.dump"
     size = report["database"]["bytes"]
@@ -289,8 +292,8 @@ def resume(credential, vault, files, *, clients=(), configurations=(), object_cr
     """Resume only a verified joint restore after checking affected Kubernetes namespaces."""
     from .files import walk_sources
 
-    vault = Path(vault).resolve(strict=True)
-    files = Path(files).resolve(strict=True)
+    vault = ordinary_path(vault, strict=True)
+    files = ordinary_path(files, strict=True)
     report, expected = read_recovery(vault)
     instance = report["instance_id"]
     with legacy_ownership(files), connect(credential) as db:
