@@ -100,6 +100,8 @@ def test_worker_roundtrip_and_rejections_do_not_need_control_packages(tmp_path):
 
 
 @pytest.mark.parametrize(("fault", "reason"), [
+    ('from local_platform.cluster_pod import handlers\nhandlers.HANDLERS -= {"dataset.import_inspected"}',
+     "Missing dataset handlers"),
     ('original_write = data.write_episode\ndata.write_episode = lambda p, n, *a: None if n == "short" else original_write(p, n, *a)',
      "Accepted a short observation sequence"),
     ('data.file_digest = lambda _: "unchanged"', "Accepted a modified episode"),

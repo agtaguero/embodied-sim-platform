@@ -44,7 +44,8 @@ from local_platform.cluster_pod.dataset_transfer import transfer
 from local_platform.cluster_pod.handlers import HANDLERS
 from local_platform.data_assets.dataset import read_episode, write_episode
 
-if not callable(transfer) or not {"cli.dataset_transfer", "dataset.inspect", "dataset.preview"} <= HANDLERS:
+expected = {"cli.dataset_transfer", "dataset.import_inspected", "dataset.inspect", "dataset.preview"}
+if not callable(transfer) or not expected <= HANDLERS:
     raise RuntimeError("Missing dataset handlers")
 
 arrays = {

@@ -1,8 +1,10 @@
 """Draft CPU pilot Jobs or compare complete saved observations. No cluster access or approval."""
 
 import argparse
-from ipaddress import IPv4Address, IPv6Address
+import hashlib
+from ipaddress import IPv4Address, IPv6Address, ip_address
 import json
+from pathlib import Path
 import re
 import subprocess
 
@@ -149,7 +151,55 @@ def _replay(expected, job, listing, config, token):
     return job["metadata"]["uid"], pods[0]["metadata"]["uid"]
 
 
-def draft(root, *, review, plan, candidate_pull, namespace, replay=()):
+def _api_targets(endpoints):
+    # The Chart has one Kubernetes port. A CNI that needs several ports needs a separate site review.
+    peers, ports = set(), set()
+    for host, port in endpoints:
+        if "%" in host or not re.fullmatch("[1-9][0-9]{0,4}", port) or int(port) > 65535:
+            raise ValueError("Expected an API endpoint IP and port")
+        ip = ip_address(host)
+        if (ip.is_unspecified or ip.is_loopback or ip.is_link_local or ip.is_multicast
+                or isinstance(ip, IPv6Address) and ip.ipv4_mapped is not None
+                or isinstance(ip, IPv4Address) and (ip.is_reserved or int(ip) < 2**24)):
+            raise ValueError("Expected a routable API endpoint")
+        peers.add(f"{ip}/{ip.max_prefixlen}")
+        ports.add(int(port))
+    if len(ports) != 1 or len(peers) != len(endpoints):
+        raise ValueError("Expected distinct API IPs sharing one port")
+    return [{"ipBlock": {"cidr": peer}} for peer in sorted(peers)], ports.pop()
+
+
+def _workstation(jobs, endpoints, namespace):
+    """Bind the local seed example to these exact checks, without using live or private settings."""
+    from local_platform.cluster_execution.configuration import ClusterConfiguration
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+
+    if namespace in {"sim-local-system", "sim-local-jobs", "sim-local-data", "default"} or namespace.startswith("kube-"):
+        raise ValueError("Use a dedicated qualification namespace")
+    path = Path(__file__).resolve().parents[2] / "config/kubernetes/workstation-cpu.example.json"
+    if not path.is_file() or path.resolve() != path:
+        raise ValueError("Expected the local workstation example")
+    raw = path.read_bytes()
+    values = json.loads(raw)
+    refs = {role: job["spec"]["template"]["spec"]["containers"][0]["image"] for role, job in jobs.items()}
+    values["images"] = {name: refs[name] for name in ("control", "web")}
+    profile, = values["clusterConfiguration"]["profiles"]
+    profile["image"] = refs["worker-data"]
+    policy = values["networkPolicy"]
+    policy["kubernetesPeers"], policy["kubernetesPort"] = _api_targets(endpoints)
+    values["releaseImageBindings"] = image_promotion.image_bindings(values)
+    cluster = ClusterConfiguration.from_dict(values["clusterConfiguration"])
+    worker, = cluster.profiles.values()
+    protocol = AttemptProtocol(None, cluster)
+    for route, handler in (("dataset_import", "cli.dataset_transfer"), ("dataset_import", "dataset.import_inspected"),
+                           ("dataset_download", "cli.dataset_transfer"), ("dataset_inspection", "dataset.inspect"),
+                           ("dataset_preview", "dataset.preview")):
+        protocol.resolve_profile(route, handler)
+    return dict(release="sim-local", namespace="sim-local-system", template_sha256=hashlib.sha256(raw).hexdigest(),
+                worker_profile_sha256=worker.sha256, values=values, rendered=False, site_verified=False)
+
+
+def draft(root, *, review, plan, candidate_pull, namespace, replay=(), workstation_api=()):
     """Return plain Job drafts. Saved JSON comparisons can never authorize qualification or submission."""
     _target(candidate_pull, namespace)
     if replay and sorted(r[0] for r in replay) != sorted(pilot.ROLES):
@@ -165,9 +215,12 @@ def draft(root, *, review, plan, candidate_pull, namespace, replay=()):
             if not isinstance(uid, str) or not uid.strip() or uid in seen:
                 raise ValueError("Expected distinct Job and Pod identities across all roles")
             seen.add(uid)
-    return dict(schema="sim-platform-cpu-checks.v1", status="review-required", jobs=jobs,
-                plan_sha256=plan[1], review_sha256=review[1], replayed=sorted(row[0] for row in replay),
-                network_isolation_verified=False, qualified=False, approved=False, submitted=False, deployed=False)
+    result = dict(schema="sim-platform-cpu-checks.v1", status="review-required", jobs=jobs,
+                  plan_sha256=plan[1], review_sha256=review[1], replayed=sorted(row[0] for row in replay),
+                  network_isolation_verified=False, qualified=False, approved=False, submitted=False, deployed=False)
+    if workstation_api:
+        result["workstation"] = _workstation(jobs, workstation_api, namespace)
+    return result
 
 
 def main(argv=None):
@@ -177,14 +230,19 @@ def main(argv=None):
                             help="Absolute JSON file and SHA-256 of the exact file bytes")
     parser.add_argument("--candidate-pull", required=True, metavar="HOST[:PORT]")
     parser.add_argument("--namespace", required=True)
+    parser.add_argument("--workstation-api", nargs=2, action="append", default=[], metavar=("IP", "PORT"),
+                        help="Also draft sim-local seed values. Supply each CNI-visible API IP and the same port.")
     parser.add_argument("--replay", nargs=5, action="append", default=[],
                         metavar=("ROLE", "JOB", "JOB_SHA256", "PODS", "PODS_SHA256"),
                         help="Saved Job and Pod list JSON, once for each role. Does not issue a proof.")
+    args = parser.parse_args(argv)
+    if args.workstation_api and not __package__:
+        parser.error("For workstation values run python3 -m scripts.dev.plan_cpu_checks from the project root")
     try:
-        result = draft(release.build.ROOT, **vars(parser.parse_args(argv)))
+        result = draft(release.build.ROOT, **vars(args))
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError,
             RuntimeError, subprocess.SubprocessError):
-        parser.error("Cannot match the pinned initial CPU review, plan, target or saved Job and Pod observations")
+        parser.error("Cannot match the pinned initial CPU review, plan, target, workstation or Job and Pod observations")
     print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
     return 0
 

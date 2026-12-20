@@ -167,26 +167,13 @@ flowchart LR
 
 worker 的 CPU、RAM、ephemeral-storage 均设置相等的 requests 和 limits。v2 profile 指定不可抢占的批处理 PriorityClass（`preemptionPolicy: Never`）、工作账号、镜像、handler、超时及必要的 RuntimeClass。批处理 CPU、内存和 Pod 数可以用 `workerQuota`。整卡用 `namespaceQuota["requests.nvidia.com/gpu"]`，临时存储用命名空间级 requests/limits 配额。临时 PVC 的容量、数量另计。用 `configure_cluster_pools` 先输出 CPU/GPU 池计算结果，检查最大 profile 后才给专属数据库使用 `--apply-to`。传给工具的 reserve 从 **Allocatable** 中扣除，计入常驻、升级和开发余量，避免重复扣除 kubelet 已预留资源。[配额模板](../../config/kubernetes/chart/templates/quota.yaml) · [池容量核算](../../scripts/dev/configure_cluster_pools.py)
 
-下列 Helm values 片段对应首批试点。12 CPU 和 48 GiB 是批处理配额上限，实际用量由 profile 及资源池限制。专用作业命名空间额外限制非终态 Pod 数。此片段需与本站真实的镜像、配置、网络规则及凭据合用。数据导出阶段把两项临时盘配额调至 16 GiB。启用独占 GPU 任务前先在隔离命名空间验收设备、复核每个任务的 CPU、内存和临时盘上限，再按集群资源设置整卡配额和调度池。
-
-```yaml
-replicas: {web: 1, api: 1, orchestrator: 1}
-workloadNamespace: sim-local-jobs
-workerQuota:
-  priorityClasses: [sim-local-batch]
-  hard:
-    pods: "1"
-    requests.cpu: "12"
-    limits.cpu: "12"
-    requests.memory: 48Gi
-    limits.memory: 48Gi
-namespaceQuota:
-  pods: "1"
-  requests.ephemeral-storage: 8Gi
-  limits.ephemeral-storage: 8Gi
-  requests.nvidia.com/gpu: "0"
-  requests.nvidia.com/gpu.shared: "0"
-```
+首批试点用[空库 CPU values 模板](../../config/kubernetes/workstation-cpu.example.json)，
+从[已核对的三个镜像生成草案](../guides/release-images.md#评审空站的首批三个镜像)。
+使用 `sim-local-batch`、`execution.sim-platform.io/pool=local`、Linux amd64 节点。
+仅配置数据导入、检查、预览和下载。12 CPU 和 48 GiB 是批处理配额上限，
+实际用量由 profile 和资源池限制。作业命名空间最多一个非终态 Pod。
+数据导出阶段把两项临时盘配额调至 16 GiB。启用独占 GPU 任务前先在隔离命名空间验收设备，
+复核每个任务的 CPU、内存和临时盘上限，再按集群资源设置整卡配额和调度池。
 
 | 业务组合 | 仿真 / 策略的 GPU 需求 | 本机处置及通过条件 |
 | --- | --- | --- |

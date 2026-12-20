@@ -1,0 +1,73 @@
+{
+  "images": {"control": "", "web": ""},
+  "replicas": {"web": 1, "api": 1, "orchestrator": 1},
+  "workloadNamespace": "sim-local-jobs",
+  "workerServiceAccount": "sim-platform-worker",
+  "workerQuota": {
+    "priorityClasses": ["sim-local-batch"],
+    "hard": {
+      "pods": "1", "requests.cpu": "12", "limits.cpu": "12",
+      "requests.memory": "48Gi", "limits.memory": "48Gi"
+    }
+  },
+  "namespaceQuota": {
+    "pods": "1",
+    "requests.ephemeral-storage": "8Gi",
+    "limits.ephemeral-storage": "8Gi",
+    "requests.nvidia.com/gpu": "0",
+    "requests.nvidia.com/gpu.shared": "0"
+  },
+  "allowedHosts": "sim-k3s.localhost,sim-local-api,sim-local-api.sim-local-system.svc,sim-local-callbacks.sim-local-system.svc",
+  "callbackTLS": {"secretName": "sim-local-callbacks-tls"},
+  "objectCAConfigMap": "sim-local-object-ca-v1",
+  "networkPolicy": {
+    "enabled": true,
+    "kubernetesPeers": [],
+    "databasePort": 5432,
+    "databasePeers": [{
+      "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "sim-local-data"}},
+      "podSelector": {"matchLabels": {"app.kubernetes.io/instance": "sim-local", "app.kubernetes.io/name": "postgresql"}}
+    }],
+    "objectPort": 8333,
+    "objectPeers": [{
+      "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "sim-local-data"}},
+      "podSelector": {"matchLabels": {"app.kubernetes.io/instance": "sim-local", "app.kubernetes.io/name": "seaweedfs"}}
+    }]
+  },
+  "clusterConfiguration": {
+    "schema": "sim-platform-cluster.v1",
+    "namespace": "sim-local-jobs",
+    "artifact_backend": "s3",
+    "volumes": [],
+    "dispatch_workers": 1,
+    "labels": {"app.kubernetes.io/instance": "sim-local"},
+    "callback_url": "https://sim-local-callbacks.sim-local-system.svc/internal/v1",
+    "callback_ca_config_map": "sim-local-callback-ca-v1",
+    "routes": {
+      "dataset_inspection": "cpu-data",
+      "dataset_import": "cpu-data",
+      "dataset_preview": "cpu-data",
+      "dataset_download": "cpu-data"
+    },
+    "profiles": [{
+      "schema": "sim-platform-profile.v2", "id": "cpu-data",
+      "image": "", "service_account": "sim-platform-worker",
+      "handlers": ["cli.dataset_transfer", "dataset.import_inspected", "dataset.inspect", "dataset.preview"],
+      "resources": {"cpu_slots": 2, "memory_mib": 4096, "gpu_memory_mib": 0, "ephemeral_storage_mib": 8192},
+      "topology": "single-worker",
+      "placement": {
+        "priorityClassName": "sim-local-batch",
+        "nodeSelector": {
+          "execution.sim-platform.io/pool": "local",
+          "kubernetes.io/os": "linux",
+          "kubernetes.io/arch": "amd64"
+        }
+      },
+      "identity": {"run_as_user": 1000, "run_as_group": 1000, "fs_group": 1000},
+      "budgets": {
+        "queue_wait_seconds": 300, "startup_seconds": 300, "wall_seconds": 3600,
+        "termination_seconds": 30, "finalize_seconds": 600
+      }
+    }]
+  }
+}

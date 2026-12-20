@@ -391,6 +391,23 @@ python3 -B scripts/dev/plan_cpu_checks.py \
 `--replay ROLE JOB_FILE JOB_SHA256 POD_LIST_FILE POD_LIST_SHA256`，提供对应的完整 Job 与该 Job 的全部 Pod 列表。
 检查两侧模板、属主、运行镜像和成功退出，拒绝重启、额外容器及跨角色复用。回放不发放验收资格，也不能证明站点网络隔离。
 
+需同时准备本地空库种子时，在工程根目录使用模块入口。只向工具提供经节点网络核对的 Kubernetes API
+目的地址和端口。此步骤不需要 kubeconfig 或任何密钥。相同端口的多个目标可重复指定，拒绝网段和通配地址。
+
+```bash
+python3 -B -m scripts.dev.plan_cpu_checks \
+  --review "$REVIEW" "$REVIEW_SHA256" --plan "$PLAN" "$PLAN_SHA256" \
+  --candidate-pull "$CANDIDATE_PULL" --namespace sim-local-qual \
+  --workstation-api "$API_IP" "$API_PORT"
+```
+
+输出 `workstation.values` 供私有目录中单独保存和评审。它把[单人试点模板](../../config/kubernetes/workstation-cpu.example.json)
+绑定至上述三个候选摘要，记录模板和 worker profile 摘要。空模板本身缺少镜像和 API 端点。
+仅适用 `sim-local`、`sim-local-system`、`sim-local-jobs`、`sim-local-data` 及
+[配套的数据服务](../design/local-workstation-k3s.md#隔离空库的数据服务)。按实际 CNI 确认 API 转换前后的地址、
+端口及 DNS、回调和对象连接，核对节点标签、配额、PriorityClass、TLS 与已有 Secret 引用。
+正式库地址和首次正式计划须另行绑定。生成时不执行 Helm、提交 Job、启用入口或记录部署。
+
 #### 首次正式修订
 
 `r1` 草案用于核对首批候选。首装种子和首个正式版本分开记录。在隔离种子通过读回后，

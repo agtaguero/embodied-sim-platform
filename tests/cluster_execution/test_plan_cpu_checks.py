@@ -3,9 +3,13 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+from pathlib import Path
+import shutil
 import subprocess
+from urllib.parse import urlsplit
 
 import pytest
+import yaml
 
 from scripts.dev import pilot_image_checks, plan_cpu_checks as checks, review_cpu_pilot
 from . import test_cpu_pilot_review as initial
@@ -24,11 +28,16 @@ def save(path, data):
     return str(path), sha256(raw).hexdigest()
 
 
-@pytest.fixture
-def reviewed(pilot, tmp_path, monkeypatch):
+def _inputs(pilot, tmp_path):
     report = review_cpu_pilot.review(**pilot)
     args = dict(review=save(tmp_path / "review.json", report), plan=save(tmp_path / "plan.json", report["plan"]),
                 candidate_pull=PULL, namespace=NAMESPACE)
+    return report, args
+
+
+@pytest.fixture
+def reviewed(pilot, tmp_path, monkeypatch):
+    report, args = _inputs(pilot, tmp_path)
     run = subprocess.run
 
     def local_git(cmd, **options):
@@ -47,8 +56,10 @@ def reviewed(pilot, tmp_path, monkeypatch):
     return report, args
 
 
-def cli(capsys, review, plan, candidate_pull, namespace, replay=(), *, reject=False):
+def cli(capsys, review, plan, candidate_pull, namespace, replay=(), *, reject=False, endpoints=()):
     args = ["--review", *review, "--plan", *plan, "--candidate-pull", candidate_pull, "--namespace", namespace]
+    for row in endpoints:
+        args.extend(["--workstation-api", *row])
     for row in replay:
         args.extend(["--replay", *row])
     if reject:
@@ -60,12 +71,93 @@ def cli(capsys, review, plan, candidate_pull, namespace, replay=(), *, reject=Fa
     return json.loads(capsys.readouterr().out)
 
 
+KUBE = Path(__file__).resolve().parents[2] / "config/kubernetes"
+
+
+def test_workstation_example_matches_pilot_jobs_data_services_and_pool(reviewed, capsys):
+    from scripts.dev.configure_cluster_pools import capacity_plan, sizing_profiles
+
+    _, args = reviewed
+    endpoints = [("192.0.2.25", "6443"), ("2001:db8::10", "6443")]
+    result = cli(capsys, **args, endpoints=endpoints)
+    assert result == cli(capsys, **args, endpoints=endpoints[::-1])
+    seed = result["workstation"]
+    assert (seed["namespace"], seed["release"]) == ("sim-local-system", "sim-local")
+    assert not seed["rendered"] and not seed["site_verified"] and not result["qualified"]
+    raw = (KUBE / "workstation-cpu.example.json").read_bytes()
+    assert seed["template_sha256"] == sha256(raw).hexdigest()
+    assert not json.loads(raw)["networkPolicy"]["kubernetesPeers"]
+    values = seed["values"]
+    assert not {"secrets", "controllerDataClaim", "ingress", "allowHttpObjectStore"} & values.keys()
+    assert values["replicas"] == {"web": 1, "api": 1, "orchestrator": 1}
+    refs = {role: job["spec"]["template"]["spec"]["containers"][0]["image"] for role, job in result["jobs"].items()}
+    assert values["releaseImageBindings"] == {"images/web": refs["web"], "images/control": refs["control"],
+                                             "profile/cpu-data": refs["worker-data"]}
+    config = values["clusterConfiguration"]
+    assert config["namespace"] == "sim-local-jobs" and not config["volumes"] and config["dispatch_workers"] == 1
+    callback = urlsplit(config["callback_url"])
+    assert callback.hostname == f'{seed["release"]}-callbacks.{seed["namespace"]}.svc'
+    assert {callback.hostname, "sim-k3s.localhost"} <= set(values["allowedHosts"].split(","))
+    policy = values["networkPolicy"]
+    assert policy["enabled"] and policy["kubernetesPort"] == 6443
+    assert policy["kubernetesPeers"] == [{"ipBlock": {"cidr": "192.0.2.25/32"}}, {"ipBlock": {"cidr": "2001:db8::10/128"}}]
+    data = yaml.safe_load_all((KUBE / "workstation-data.example.yaml").read_text())
+    services = {o["metadata"]["name"]: o for o in data if o["kind"] == "Service"}
+    for prefix, name in (("database", "postgresql"), ("object", "seaweedfs")):
+        service = services[name]
+        peer, = policy[prefix + "Peers"]
+        assert peer["namespaceSelector"]["matchLabels"] == {"kubernetes.io/metadata.name": service["metadata"]["namespace"]}
+        assert peer["podSelector"]["matchLabels"] == service["spec"]["selector"]
+        assert policy[prefix + "Port"] == service["spec"]["ports"][0]["port"]
+    profiles, scope = sizing_profiles(values, offline=True)
+    profile, = profiles
+    assert scope == "cluster-configuration" and profile.sha256 == seed["worker_profile_sha256"]
+    assert set(profile.handlers) == {"cli.dataset_transfer", "dataset.import_inspected", "dataset.inspect", "dataset.preview"}
+    assert profile.image == refs["worker-data"]
+    node = {"metadata": {"name": "one", "uid": "node", "labels": {"kubernetes.io/os": "linux",
+            "kubernetes.io/arch": "amd64", "execution.sim-platform.io/pool": "local"}},
+            "status": {"conditions": [{"type": "Ready", "status": "True"}],
+                       "allocatable": {"cpu": "16", "memory": "64Gi", "ephemeral-storage": "64Gi", "pods": "100"}}}
+    assert capacity_plan([node], profiles, 4, 8192, values=values)["active_capacity"] == {"cpu": 1, "gpu": 0}
+    node["metadata"]["labels"]["kubernetes.io/arch"] = "arm64"
+    assert capacity_plan([node], profiles, 4, 8192, values=values)["active_capacity"]["cpu"] == 0
+
+
+def test_workstation_rejects_ambiguous_api_targets_and_shared_namespaces(reviewed, capsys):
+    _, args = reviewed
+    first = ("192.0.2.1", "443")
+    for invalid in ("::", "::1", "127.0.0.1", "0.0.0.0/0", "192.0.2.25/32", "fe80::1%eth0",
+                    "::ffff:127.0.0.1", "224.0.0.1", "https://control.invalid"):
+        with pytest.raises(ValueError):
+            checks._api_targets([(invalid, "443")])
+    for rows in ([first, first], [first, ("192.0.2.2", "6443")], [("192.0.2.2", "65536")]):
+        cli(capsys, **args, endpoints=rows, reject=True)
+    for namespace in ("sim-local-system", "sim-local-data", "sim-local-jobs", "kube-system", "default"):
+        cli(capsys, **{**args, "namespace": namespace}, endpoints=[first], reject=True)
+
+
+@pytest.mark.skipif(not shutil.which("helm"), reason="Rendering the exact workstation values requires Helm")
+def test_workstation_seed_renders_the_pinned_configuration(pilot, tmp_path):
+    _, args = _inputs(pilot, tmp_path)
+    seed = checks.draft(pilot["root"], **args, workstation_api=[("192.0.2.1", "6443")])["workstation"]
+    path, _ = save(tmp_path / "seed.json", seed["values"])
+    result = subprocess.run(["helm", "template", seed["release"], str(KUBE / "chart"), "-n", seed["namespace"],
+                             "-f", path], text=True, capture_output=True, check=True)
+    items = {(o["kind"], o["metadata"]["name"]): o for o in yaml.safe_load_all(result.stdout)}
+    assert json.loads(items["ConfigMap", "sim-platform-cluster-config"]["data"]["cluster.json"]) == (
+        seed["values"]["clusterConfiguration"]
+    )
+    assert items["ResourceQuota", "sim-local-namespace"]["metadata"]["namespace"] == "sim-local-jobs"
+    assert all(kind != "Ingress" for kind, name in items)
+
+
 def test_only_three_unsubmitted_nonroot_jobs_from_reviewed_initial_release(reviewed, tmp_path, capsys):
     report, args = reviewed
     before = set(tmp_path.iterdir())
     result = cli(capsys, **args)
     assert result == cli(capsys, **args) and set(tmp_path.iterdir()) == before
     assert result["status"] == "review-required" and result["replayed"] == []
+    assert "workstation" not in result
     assert result["plan_sha256"] == args["plan"][1] != report["plan_fingerprint"]
     assert result["review_sha256"] == args["review"][1]
     assert sorted(result["jobs"]) == list(ROLES)
