@@ -163,6 +163,29 @@ def test_freeze_is_control_only_but_shared_domain_access_remains_a_worker_input(
         assert all(row["paths"] == [shared] for role, row in result["roles"].items() if role not in {"web", "control"})
 
 
+def test_fresh_site_samples_are_absent_from_the_build_context_and_update_plan(repo, tmp_path_factory):
+    prefix = "config/kubernetes/"
+    examples = {prefix + x: "{}" for x in (
+        "cluster.example.json", "workstation-cpu.example.json", "workstation-storage.example.json"
+    )}
+    active = {prefix + x: "keep" for x in (
+        "workstation-cpu.json", "workstation-storage.json", "workstation-data.example.yaml",
+        "storage.example.yaml", "another.example.json", "chart/values.yaml",
+    )}
+    base = commit(repo, **active)
+    head = commit(repo, **examples)
+    result = updates.plan(repo, head, base=base)
+    assert not result["deployment_paths"] and len(scope(result, "unchanged")) == 22
+    for target in (base, head):
+        context = tmp_path_factory.mktemp("build-context")
+        build.archive(repo, target, ["config"], context)
+        assert not any((context / name).exists() for name in examples)
+        assert all((context / name).read_text() == value for name, value in active.items())
+        assert (context / updates.CATALOG).is_file()
+    changed = commit(repo, **{name: "review" for name in active})
+    assert updates.plan(repo, changed, base=head)["deployment_paths"] == sorted(active)
+
+
 def test_chart_and_receipts_do_not_trigger_image_loops(repo):
     chart = "config/kubernetes/chart/values.yaml"
     actual = "config/kubernetes/cluster.json"

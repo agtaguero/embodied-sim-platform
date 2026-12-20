@@ -26,6 +26,12 @@ ROOT = Path(__file__).resolve().parents[2]
 DIGEST = re.compile(r"[^\s@]+@sha256:[a-f0-9]{64}\Z")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\Z")
 COMMON = ["local_platform", "config", "contracts", "scripts", "docs/validation"]
+# Inputs to manual setup or draft generation only. Keep the list exact.
+SITE_TEMPLATES = (
+    "config/kubernetes/cluster.example.json",
+    "config/kubernetes/workstation-cpu.example.json",
+    "config/kubernetes/workstation-storage.example.json",
+)
 STANDARD_ROLES = {
     "web": "web",
     "control": "control",
@@ -51,10 +57,11 @@ def git(root, *args):
 
 def archive(root, commit, paths, target):
     target.mkdir(parents=True, exist_ok=True)
+    exclude = [":(top,exclude,literal)" + name for name in SITE_TEMPLATES] if "config" in paths else []
     with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".tar") as tar:
         subprocess.run(
             ["git", "-C", str(root), "-c", "tar.umask=0022", "archive", commit,
-             "--format=tar", "--output", tar.name, "--", *paths], check=True, env=local_git_env()
+             "--format=tar", "--output", tar.name, "--", *paths, *exclude], check=True, env=local_git_env()
         )
         # The staging parent is private. Preserve the image worker's read and execute modes.
         subprocess.run(["tar", "--no-same-owner", "--same-permissions", "-xf", tar.name, "-C", str(target)], check=True)
