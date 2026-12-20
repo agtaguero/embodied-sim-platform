@@ -93,7 +93,26 @@ def _hold_failed(work, target, pending, request):
         print("Cannot save build hold. Review the local inventory for", request["expected_tag"], file=sys.stderr)
 
 
+def staged_inputs(staged):
+    # Even a consistently copied extra "archive" or "upstream" changes the publisher's tag selection.
+    keys = {"role", "source_commit", "capability", "base_images", "local_bases", "material_catalog",
+            "native", "offline_materials", "dockerfile", "dockerfile_sha256", "target"}
+    capability = staged["capability"]
+    if capability != "web":
+        keys.update({"local_wheels", "platform_lock_sha256"})
+    if capability in {"web", "cpu-resource", "native"}:
+        keys.add("local_releases")
+    if capability == "native":
+        keys.add("native_recipe")
+    elif staged.get("native") != {}:
+        raise ValueError("Unexpected native payload on a platform build")
+    if staged.keys() != keys | MARKERS:
+        raise ValueError("Unexpected staged build fields")
+    return {k: staged[k] for k in keys}
+
+
 def inspect_stage(root, stage, inputs, extensions):
+    staged_inputs(stage)
     commit, role = stage["source_commit"], stage["role"]
     if not re.fullmatch("[a-f0-9]{40}", commit) or not inventory.ROLE.fullmatch(role):
         raise ValueError("Expected an exact commit and role")
@@ -201,7 +220,7 @@ def build_arguments(stage, recipe, manifest, options):
 def build_command(root, stage, recipe, manifest, options, *, target=None):
     script = staging.builder(root, stage["source_commit"], local_bases=True)
     return [sys.executable, "-E", "-s", "-S", "-B", str(script), *build_arguments(stage, recipe, manifest, options),
-            "--receipt", str(target or options.build)]
+            "--expected-stage-sha256", release.fingerprint(stage), "--receipt", str(target or options.build)]
 
 
 def _cache_limits(sample, options, limits, peak):

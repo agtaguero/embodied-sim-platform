@@ -17,6 +17,23 @@ build = completed.single.build
 ROLES = ("control", "web", "worker-data")
 
 
+def test_pilot_rejects_noncanonical_staging_before_a_result_tag_is_reserved(pilot):
+    for role, stage, *_ in pilot["receipts"]:
+        staged = ledger.read(stage)
+        changed = dict(staged, archive="extra")
+        with pytest.raises(ValueError, match="Unexpected staged"):
+            completed.single.inspect_stage(pilot["root"], changed, pilot["inputs"], [])
+        if role == "web":
+            del staged["target"]
+        else:
+            staged["local_releases"] = {}
+        with pytest.raises(ValueError, match="Unexpected staged"):
+            completed.single.inspect_stage(pilot["root"], staged, pilot["inputs"], [])
+        with pytest.raises(ValueError, match="Unexpected native"):
+            completed.single.inspect_stage(pilot["root"], dict(ledger.read(stage), native={"extra": 1}),
+                                           pilot["inputs"], [])
+
+
 @pytest.fixture
 def pilot(stage, monkeypatch, tmp_path, capsys):
     """Use local inputs and the normal builder, publication and OCI layout formats."""

@@ -478,7 +478,8 @@ def test_local_staging_binds_ordered_layers_and_probes_only_the_selected_alias(s
     assert staged["local_bases"] == {"inputs_sha256": stage.pin, "bindings": {stage.image.ref: item["binding"]}}
 
 
-@pytest.mark.parametrize("fault", ["none", "existing", "replaced", "wrong-output", "no-config", "wrong-parent", "missing", "wrong-pin"])
+@pytest.mark.parametrize("fault", ["none", "existing", "replaced", "wrong-output", "no-config", "wrong-parent",
+                                    "missing", "wrong-pin", "stage-type", "extra-field"])
 def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monkeypatch, capsys, fault):
     output = stage.repo.parent / "output.json"
     cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", "--local-bases")
@@ -522,13 +523,21 @@ def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monke
     monkeypatch.setattr(check.offline_docker, "current_builder", lambda: "here")
     monkeypatch.setattr(check.offline_docker, "inspect_local", inspect)
     monkeypatch.setattr(subprocess, "run", run)
+    approved = dict(staged)
+    if fault == "stage-type":
+        approved["base_images_checked"] = 0
+    if fault == "extra-field":
+        approved["local_releases"] = {}
     monkeypatch.setattr(sys, "argv", ["build", "cpu-data", "--offline", "--python-image", stage.image.ref,
+                                     "--expected-stage-sha256", automatic.fingerprint(approved),
                                      "--material-catalog", str(stage.catalog), "--catalog-sha256",
                                      staged["material_catalog"]["sha256"], "--receipt", str(output),
                                      "--local-bases", str(stage.order), stage.pin if fault != "wrong-pin" else "0" * 64])
     if fault != "none":
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError) as caught:
             build.main()
+        if fault in {"stage-type", "extra-field"}:
+            assert "approved local build stage" in str(caught.value)
         assert not output.exists()
         assert bool(calls) == (fault in {"replaced", "wrong-output", "no-config", "wrong-parent"})
         return

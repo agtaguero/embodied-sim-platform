@@ -38,24 +38,6 @@ def _counts(row, fields):
         raise ValueError("Expected complete nonnegative build counters and limits")
 
 
-def _fields(staged):
-    # Even a consistently copied extra "archive" or "upstream" changes the publisher's tag selection.
-    keys = {"role", "source_commit", "capability", "base_images", "local_bases", "material_catalog",
-            "native", "offline_materials", "dockerfile", "dockerfile_sha256", "target"}
-    capability = staged["capability"]
-    if capability != "web":
-        keys.update({"local_wheels", "platform_lock_sha256"})
-    if capability in {"web", "cpu-resource", "native"}:
-        keys.add("local_releases")
-    if capability == "native":
-        keys.add("native_recipe")
-    elif staged.get("native") != {}:
-        raise ValueError("Unexpected native payload on a platform build")
-    if staged.keys() != keys | single.MARKERS:
-        raise ValueError("Unexpected staged build fields")
-    return {k: staged[k] for k in keys}
-
-
 def _batch(report, event, limits, limit_hash):
     roles = report["roles"]
     built = report["built"]
@@ -117,7 +99,7 @@ def _pair(root, event, role, row, paths, inputs, extensions):
     tag = single.expected_tag(root, staged)
     if row["tag"] != tag:
         raise ValueError("Wrong normal build tag for " + role)
-    _same(local, dict(_fields(staged), schema="sim-platform-local-image.v1", local_id=row["local_id"], local_tag=tag),
+    _same(local, dict(single.staged_inputs(staged), schema="sim-platform-local-image.v1", local_id=row["local_id"], local_tag=tag),
           "ordinary local receipt for " + role)
     store.validate_identity(local)
     digest = sealed["manifest_digest"]

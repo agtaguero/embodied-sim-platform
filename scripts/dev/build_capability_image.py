@@ -1061,9 +1061,14 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
     parser.add_argument("--check-materials", action="store_true",
                         help="Stage offline inputs and write an inventory only, without contacting Docker")
     parser.add_argument("--cache-check", metavar="NAME", help="Use a separate local verification tag and BuildKit cache-mount namespace")
+    parser.add_argument("--expected-stage-sha256", help="Require the complete approved offline stage before loading")
     parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
     parser.add_argument("--receipt", type=Path, required=cache_stage is None)
     args = parser.parse_args(argv)
+    if args.expected_stage_sha256 is not None and (
+            not re.fullmatch("[0-9a-f]{64}", args.expected_stage_sha256)
+            or not args.local_bases or args.check_materials or cache_stage is not None):
+        parser.error("A pinned build stage requires an offline load with verified local bases")
     if cache_stage is not None and (
             not args.offline or not args.local_bases or not args.scratch_directory or engine_fd is None
             or args.check_materials or args.cold or args.cache_check or args.receipt):
@@ -1202,9 +1207,13 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
             inputs["local_releases"] = release_hashes
         inputs.update(role=role, dockerfile=definition.relative_to(context).as_posix(), target=target[-1] if target else None)
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]
-        if args.check_materials or cache_stage is not None:
+        if args.check_materials or cache_stage is not None or args.expected_stage_sha256 is not None:
             report = {"schema": "sim-platform-staged-materials.v1", **inputs, "base_images_checked": False,
                       "target_interpreter_checked": False}
+            if args.expected_stage_sha256 is not None:
+                encoded = json.dumps(report, sort_keys=True, allow_nan=False).encode()
+                if sha256(encoded).hexdigest() != args.expected_stage_sha256:
+                    raise ValueError("Reconstructed inputs differ from the approved local build stage")
             if cache_stage is not None and json.dumps(cache_stage, sort_keys=True) != json.dumps(report, sort_keys=True):
                 raise ValueError("Reconstructed inputs differ from the approved cache-only stage")
         if args.check_materials:

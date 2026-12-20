@@ -400,7 +400,7 @@ def test_a_private_file_from_an_abruptly_stopped_builder_is_not_reusable(request
 
 @pytest.mark.parametrize("reserve_ok", [True, False])
 def test_single_serialized_offline_command_and_capacity_readback(request_case, monkeypatch, reserve_ok):
-    root, options, receipt, _ = request_case
+    root, options, receipt, stage = request_case
     options.build = root / "new"
     seen = []
 
@@ -408,6 +408,7 @@ def test_single_serialized_offline_command_and_capacity_readback(request_case, m
         seen.append(command)
         assert "--offline" in command and "--cache-check" not in command
         assert command[command.index("--local-bases") + 2] == "f" * 64
+        assert command[command.index("--expected-stage-sha256") + 1] == runner.release.fingerprint(stage)
         assert command[command.index("--python-image") + 1] == BASE["PYTHON_IMAGE"]
         assert kwargs["check"]
         assert kwargs["pass_fds"] == (55,)
