@@ -90,6 +90,20 @@ python3 scripts/dev/check_libero_materials.py --commit "$COMMIT" \
 
 检查同时核对回放环境已登记的相同源码包和成品、独立的构建后端锁和 CMake。运行环境使用的 setuptools 单独固定。退出 1 时查看 `missing` 和 `unlocked_products`，分别表示缺少原件或已登记文件、缺少可复现的源码包成品锁。退出 2 表示输入不匹配或检查出错。返回 0 也只证明此处的包清单完整。还需核实工具链、源码、依赖解析、系统层、资产和原生执行，不能据此替换 `bench-libero` 正式镜像。
 
+用包含 packaging 的现有验证解释器运行[源码成品复核](../../scripts/dev/check_libero_products.py)。默认只校验三个原始归档的摘要、文件、构建声明及已登记依赖的索引，读取 setup.py 的字面量，不执行其中代码。
+
+```bash
+python3 -B -m scripts.dev.check_libero_products --commit "$COMMIT" \
+  --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256"
+```
+
+获得构建许可、使用固定工具链和不同干净目录完成两次离线构建后，可追加
+`--first "$FIRST" --repeat "$REPEAT" --output "$NEW" --min-free-bytes "$RESERVE"`。
+两个绝对路径各只放三个原始 wheel。复核全部原件和既有成品，再比对 RECORD、目标依赖、源码、脚本、许可和两个 EGL 可执行文件。
+仅剔除已识别的 CMake 中间文件，使用固定时间、顺序和模式重打包，任何保留内容不一致均拒绝。
+新目录中三个派生件及 `proposed.lock` 待独立复核，最后写出 `review.json`，缺该文件即为未完成。原始成品和正式锁不变。
+独立文件无法证明构建过程。仍需两份来源和工具链回执、目标镜像读回、动态链接及实际执行检查。
+
 ### 离线还原评测源码
 
 在已核对的工程提交中，用已有平台验证解释器从仓库根运行下面的检查。选择普通私有临时目录，

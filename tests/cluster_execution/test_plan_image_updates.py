@@ -206,8 +206,10 @@ def test_wheel_stage_selects_supported_python_roles_only(repo, module):
     assert not scope(result, "hold")
 
 
-def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo):
-    commit(repo, **{updates.SPECS + "libero/evaluation-inputs.lock.json": "new origin hashes"})
+@pytest.mark.parametrize("path", [updates.LIBERO_INPUTS, "scripts/dev/check_libero_materials.py",
+                                  "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"])
+def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo, path):
+    commit(repo, **{path: "new origin hashes"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result, "hold") == {"bench-libero"} and not scope(result)
 
@@ -263,7 +265,16 @@ def test_oft_candidate_only_holds_its_legacy_role(repo):
 def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(repo):
     commit(repo, **{"scripts/dev/material_targets.py": "marker change"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(result, "hold") == set(updates.WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa"}
+    assert scope(result, "hold") == set(updates.WHEEL_INPUTS) | {
+        "bench-libero", "policy-openpi", "policy-openpi-robocasa"
+    }
+    assert not scope(result)
+
+
+def test_shared_dependency_check_includes_the_libero_products(repo):
+    commit(repo, **{"scripts/dev/check_candidate_wheels.py": "dependency marker change"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result, "hold") == set(updates.WHEEL_INPUTS) | {"bench-libero"}
     assert not scope(result)
 
 
