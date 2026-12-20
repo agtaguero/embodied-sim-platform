@@ -526,6 +526,18 @@ python3 scripts/dev/check_offline_build.py --commit HEAD \
 退出码 0 表示所选检查通过，1 表示存在被阻塞角色，2 表示输入或命令错误。输出分列材料来源提交和目标提交。
 已索引的包仍需暂存校验。未查的构建器、实际构建、节点拉取与运行资格均不能据此判定通过。
 
+**按批暂存。** 在同一个检查命令中加 `--stage-directory "$NEW_RECEIPTS" --min-free-bytes "$RESERVE_BYTES"`。
+指定父目录已存在的全新绝对路径，避开符号链接、构件库的封存目录及正式数据根。
+每次只展开一个角色，在临时子目录内调用当前构建器的 `--check-materials`。
+构建器及目录读取代码必须与所选提交相符。每项开始前检查剩余字节至少能覆盖该角色去重对象大小和站点余量。
+该值只是下限，额外预留源码展开、重复包、工作树及文件系统开销。构建层和镜像在此之外另计。
+
+包和源码均通过、回执与所选提交、配方、锁及构件身份一致后才留下 `<角色>.json`，可用于后续配对。
+缺归档、未绑定或缺索引的角色先停。单项校验失败不妨碍其他独立角色。
+可见性检查发现 Docker 缺镜像时仍会暂存包，`blocked` 和退出码仍反映构建阻塞。
+核对逐项 `staging`、`staging_error` 及 `blockers`。`package_payloads_checked` 为真表示至少暂存了一项，
+且所有需处理的角色均已通过包检查。没有变更时不创建目录。重新运行使用新目录，保留先前证据。
+
 检查材料时，在构建命令中追加 `--check-materials` 并选择全新的 `--receipt` 路径。该命令仅暂存并核对 linux/amd64 目标需要的本地包和源码，不调用 Docker。不用构件库时，Python 角色需提供 `--wheelhouse`，Web 需提供 `--npm-cache`，有系统包锁时需提供 `--deb-cache`。按解释器和平台标签初筛 wheel，同一个哈希集合中的 CPython 3.10 专用包不能满足 3.11。原生锁的暂存包单列在每个运行时的 `staged_wheels`。检查清单不授予发布资格，不能证明基础镜像已经导入或 wheel 与镜像内的 Python ABI 兼容。
 
 正式离线构建时将该选项换成 `--offline`，另存构建回执。先将按摘要固定的基础镜像导入隔离的 Docker 主机，选用共享本地镜像库的 [Docker 驱动](https://docs.docker.com/build/builders/drivers/docker/)。构建器检查本地基础镜像、禁用 RUN 网络与包管理器的下载回退，并在目标解释器中复查 wheel 兼容性。Web 使用 [npm 离线模式](https://docs.npmjs.com/cli/v11/using-npm/config#offline)。[构建的网络参数](https://docs.docker.com/reference/cli/docker/buildx/build/#network)只限制 RUN 指令。验证完全断网时还需在宿主或网络层隔离构建器，防止解析 FROM 时访问上游。

@@ -1,7 +1,9 @@
 """The material store, its OCI layouts and the active Docker image store are separate checks."""
 
-from hashlib import sha256
+from base64 import b64encode
+from hashlib import sha256, sha512
 import json
+from pathlib import Path
 from types import SimpleNamespace
 import subprocess
 import sys
@@ -256,6 +258,138 @@ def test_absent_release_does_not_pass_even_with_a_good_archive(batch, monkeypatc
     assert result["not_indexed"] == 1
     assert result["roles"]["worker-data"]["blockers"] == ["not-indexed"]
     assert result["roles"]["worker-data"]["missing"] == ["wheel/foo==1"]
+
+
+@pytest.fixture
+def stage(batch):
+    """Exercise the real builder entry point, without any image or package installation."""
+    root = Path(__file__).resolve().parents[2]
+    for name in ("scripts/dev/build_capability_image.py", "scripts/dev/image_materials.py",
+                 updates.IMAGES + "Dockerfile.platform", updates.IMAGES + "Dockerfile.web"):
+        save(batch.repo / name, (root / name).read_bytes())
+    for name in build.COMMON:
+        save(batch.repo / name / "placeholder", b"")
+    build.git(batch.repo, "add", "--all")
+    batch.head = change(batch.repo, "README.md")
+    batch.dest = batch.repo.parent / "receipts"
+    batch.args = ["--python-image", batch.image.ref, "--stage-directory", str(batch.dest), "--min-free-bytes", "0"]
+    return batch
+
+
+def test_stage_uses_committed_materials_and_keeps_blockers_separate(stage, monkeypatch, capsys):
+    monkeypatch.setattr(check, "docker_driver", lambda: "unavailable")
+    save(stage.repo / updates.LOCKS / "local.lock.txt", b"work in progress")
+    r = cli(stage, monkeypatch, capsys, *stage.args, "--check-docker", expected=1)
+    assert r["blocked"] == ["bench-libero", "worker-data"]
+    assert r["staged"] == ["worker-data"] and not r["package_payloads_checked"] and not r["built"]
+    role = r["roles"]["worker-data"]
+    assert role["blockers"] == ["docker-unavailable:PYTHON_IMAGE"]
+    path, = stage.dest.iterdir()
+    assert path.name == role["staging"]["receipt"] == "worker-data.json"
+    assert sha256(path.read_bytes()).hexdigest() == role["staging"]["sha256"]
+    receipt = json.loads(path.read_bytes())
+    assert receipt["source_commit"] == stage.head and receipt["schema"] == "sim-platform-staged-materials.v1"
+    assert receipt["material_catalog"]["objects"] == [sha256(b"wheel").hexdigest()]
+    assert receipt["base_images"] == {"PYTHON_IMAGE": stage.image.ref}
+    assert receipt["base_images_checked"] is False and receipt["target_interpreter_checked"] is False
+    assert role["staging"]["object_bytes"] == 5
+    with pytest.raises(SystemExit, match="2"):
+        cli(stage, monkeypatch, capsys, *stage.args)
+    assert json.loads(path.read_bytes()) == receipt
+
+
+def test_no_work_has_no_stage_side_effects_and_explicit_first_build_can_stage(stage, monkeypatch, capsys):
+    monkeypatch.setattr(check, "_docker", lambda *args: pytest.fail("unexpected Docker access"))
+    result = cli(stage, monkeypatch, capsys, *stage.args, "--base", stage.head)
+    assert not result["staged"] and not stage.dest.exists() and not result["package_payloads_checked"]
+    result = cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", "--verify-layers")
+    assert result["package_payloads_checked"] and result["staged"] == ["worker-data"]
+    assert not result["built"] and not result["deployed"]
+
+
+def test_bad_web_payload_does_not_hide_independent_python_result(stage, monkeypatch, capsys):
+    npm = sha512(b"node")
+    digest = sha256(b"node").hexdigest()
+    relative = f"blobs/sha256/{digest[:2]}/{digest}"
+    save(stage.root / relative, b"torn")
+    store = inventory.read(stage.catalog)
+    store["objects"][digest] = {"path": relative, "bytes": 4}
+    store["items"]["two"] = {"kind": "npm", "state": "cached", "expected_sha512": npm.hexdigest(),
+                             "blob_sha256": digest}
+    index = inventory.read(stage.order)
+    index["catalog_sha256"] = save(stage.catalog, raw(store))
+    stage.pin = save(stage.order, raw(index))
+    save(stage.repo / "apps/web/package-lock.json", raw({"packages": {"node_modules/example": {
+        "version": "1.0.0", "resolved": "https://registry.npmjs.org/example/-/example-1.0.0.tgz",
+        "integrity": "sha512-" + b64encode(npm.digest()).decode(),
+    }}}))
+    save(stage.repo / "config/version.json", raw({}))
+    catalog = inventory.read(stage.repo / updates.CATALOG)
+    catalog["web"] = {"dockerfile": updates.IMAGES + "Dockerfile.web"}
+    save(stage.repo / updates.CATALOG, raw(catalog))
+    build.git(stage.repo, "add", "--all")
+    change(stage.repo, "docs/web.md")
+    report = cli(stage, monkeypatch, capsys, *stage.args, "--node-image", stage.image.ref,
+                 "--web-image", stage.image.ref, "--role", "worker-data", "--role", "web", expected=1)
+    assert report["not_indexed"] == 0 and report["blocked"] == ["web"]
+    assert report["roles"]["web"]["blockers"] == ["staging-failed"]
+    assert report["staged"] == ["worker-data"] and not report["package_payloads_checked"]
+    assert [f.name for f in stage.dest.iterdir()] == ["worker-data.json"]
+
+
+@pytest.mark.parametrize("field", ["source_commit", "role", "dockerfile_sha256", "base_images", "target",
+                                   "material_catalog", "local_wheels", "base_images_checked", "manifest_digest"])
+def test_stage_rechecks_child_receipt_before_publishing(stage, monkeypatch, capsys, field):
+    run = subprocess.run
+
+    def alter(args, **kw):
+        result = run(args, **kw)
+        if "--check-materials" in args:
+            path = Path(args[args.index("--receipt") + 1])
+            value = inventory.read(path)
+            value[field] = {} if field in {"local_wheels", "base_images", "material_catalog"} else "changed"
+            save(path, raw(value))
+        return result
+
+    monkeypatch.setattr(subprocess, "run", alter)
+    report = cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", expected=1)
+    assert not report["staged"] and report["roles"]["worker-data"]["blockers"] == ["staging-failed"]
+    assert not list(stage.dest.iterdir())
+
+
+@pytest.mark.parametrize("bad", ["corrupt", "capacity", "archive", "missing", "driver-code"])
+def test_staging_refuses_bad_inputs_without_publishing_a_receipt(stage, bad, monkeypatch, capsys):
+    if bad == "corrupt":
+        stage.path.write_bytes(b"torn!")
+    elif bad == "missing":
+        stage.path.unlink()
+    elif bad == "capacity":
+        stage.args[-1] = str(2**60)
+    elif bad == "archive":
+        stage.image.layer.unlink()
+    elif bad == "driver-code":
+        (stage.repo / "scripts/dev/build_capability_image.py").write_text("raise AssertionError('untrusted')")
+    r = cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", expected=1)
+    assert not r["package_payloads_checked"] and not r["staged"] and not r["built"]
+    assert not stage.dest.exists() or not list(stage.dest.iterdir())
+    role = r["roles"]["worker-data"]
+    if bad == "archive":
+        assert role["blockers"] == ["archive-invalid:PYTHON_IMAGE"]
+    else:
+        assert role["blockers"] == ["staging-failed"]
+        detail = role["staging_error"]
+        assert {"corrupt": "pinned bytes", "capacity": "space", "missing": "catalog blob",
+                "driver-code": "builder"}[bad] in detail
+
+
+def test_batch_rejects_indirect_or_incomplete_stage_paths(stage, capsys, monkeypatch):
+    alias = stage.repo.parent / "alias"
+    alias.symlink_to(stage.repo, target_is_directory=True)
+    for options in [stage.args[:-2], ["--min-free-bytes", "1"], stage.args[:-1] + ["-1"],
+                    ["--stage-directory", str(alias / "new"), "--min-free-bytes", "1"]]:
+        with pytest.raises(SystemExit, match="2"):
+            cli(stage, monkeypatch, capsys, *options)
+    assert not stage.dest.exists() and not (stage.repo / "new").exists()
 
 
 @pytest.mark.parametrize("outcome", [
