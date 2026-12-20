@@ -64,6 +64,12 @@ node apps/web/scripts/lazy-load-recovery.cjs
 最后一项在本机回环服务中模拟页面资源失效，验证会话探测、重新登录、显式重载与路由恢复。
 模块预加载和动态导入可能各请求一次同一文件，进入恢复后不得静默重试。
 静态检查覆盖 Python 错误、未用导入/变量、文档链接和验收 JSON 约定，不代替运行测试。
+
+退出重试测试可使用本机 Nginx 或已核验的本地 Web 镜像。使用后者时，在同一台 Linux 主机上以非 root
+用户运行，把完整镜像配置 ID（`sha256:` 后接 64 位小写十六进制）赋给 `SIM_PLATFORM_TEST_NGINX_IMAGE`，
+不要同时设置 `SIM_PLATFORM_TEST_NGINX`。测试用本机 Docker 临时启动该镜像，禁用网络与拉取，
+仅通过临时目录内的 Unix 套接字连接模拟身份服务。它不访问实际登录端点。未指定镜像且无本机程序时跳过该项。
+
 跨模块导出须显式声明；仅为有注册副作用的导入逐处注明忽略理由，生成 protobuf 文件单独豁免未用导入。
 前端 lint 只检查 React hooks 规则，不允许任何警告。以资源版本或 URL 键为身份的 effect 在键变化时
 运行，并经 `useEffectEvent` 读取最新值，不靠省略依赖；格式由 Prettier 统一（`npm --prefix apps/web run format` 写入）。

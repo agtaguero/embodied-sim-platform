@@ -4,6 +4,7 @@ from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler
 import os
 from pathlib import Path
+import re
 import shutil
 import socketserver
 import subprocess
@@ -15,10 +16,46 @@ import httpx
 import pytest
 
 
+def _nginx_command(config, sockets, fragments):
+    image = os.environ.get("SIM_PLATFORM_TEST_NGINX_IMAGE")
+    executable = os.environ.get("SIM_PLATFORM_TEST_NGINX")
+    if image is None:
+        nginx = executable or shutil.which("nginx")
+        if not nginx:
+            pytest.skip("Requires the project's Nginx runtime")
+        return [nginx]
+    if executable or not re.fullmatch("sha256:[a-f0-9]{64}", image):
+        raise ValueError("Select a local Nginx executable or a pinned web image ID")
+    if os.getuid() == 0:
+        raise ValueError("Run the local container test as an unprivileged user")
+    argv = ["docker", "run", "--rm", "--pull=never", "--network=none", "--read-only", "--cap-drop=ALL",
+            "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=128m", "--cpus=1",
+            "--user", f"{os.getuid()}:{os.getgid()}"]
+    for path, mode in ((config, ""), (sockets, ""), (fragments, ",readonly")):
+        if path.resolve() != path or not path.is_dir() or any(mark in str(path) for mark in (",", '"', "\n")):
+            raise ValueError("Expected an ordinary local test mount")
+        argv.extend(["--mount", f"type=bind,src={path},dst={path}{mode}"])
+    return [*argv, "--entrypoint", "nginx", image]
+
+
+@pytest.mark.parametrize("image", ["", "nginx:latest", "sha256:abcd", "sha256:" + "0" * 64 + " --extra"])
+def test_image_selection_cannot_fall_back_or_pull(monkeypatch, tmp_path, image):
+    monkeypatch.delenv("SIM_PLATFORM_TEST_NGINX", raising=False)
+    monkeypatch.setenv("SIM_PLATFORM_TEST_NGINX_IMAGE", image)
+    with pytest.raises(ValueError, match="pinned"):
+        _nginx_command(tmp_path, tmp_path, tmp_path)
+
+
+def test_explicit_executable_and_image_are_mutually_exclusive(monkeypatch, tmp_path):
+    monkeypatch.setenv("SIM_PLATFORM_TEST_NGINX", "/opt/test/nginx")
+    monkeypatch.delenv("SIM_PLATFORM_TEST_NGINX_IMAGE", raising=False)
+    assert _nginx_command(tmp_path, tmp_path, tmp_path) == ["/opt/test/nginx"]
+    monkeypatch.setenv("SIM_PLATFORM_TEST_NGINX_IMAGE", "sha256:" + "1" * 64)
+    with pytest.raises(ValueError, match="pinned"):
+        _nginx_command(tmp_path, tmp_path, tmp_path)
+
+
 def test_browser_can_retry_store_failure_with_same_ticket(tmp_path):
-    nginx = os.environ.get("SIM_PLATFORM_TEST_NGINX") or shutil.which("nginx")
-    if not nginx:
-        pytest.skip("Requires the project's Nginx runtime")
     fragments = Path(__file__).resolve().parents[2] / "config/kubernetes/session-only"
     # Keep Unix socket names below the platform limit even for long pytest paths.
     requests = []
@@ -37,6 +74,7 @@ def test_browser_can_retry_store_failure_with_same_ticket(tmp_path):
             pass
 
     with tempfile.TemporaryDirectory(prefix="logout-", dir="/tmp") as folder, ExitStack() as stack:
+        nginx = _nginx_command(tmp_path, Path(folder), fragments)
         front, upstream = (Path(folder) / name for name in ("front", "upstream"))
         server = stack.enter_context(socketserver.UnixStreamServer(str(upstream), IdentityProxy))
         thread = threading.Thread(target=server.serve_forever)
@@ -51,7 +89,8 @@ def test_browser_can_retry_store_failure_with_same_ticket(tmp_path):
             + f"include {fragments}/retry.server.conf; location = /oauth2/sign_out {{ "
             + f"include {fragments}/sign-out.location.conf; proxy_pass http://identity; }} location / {{ return 404; }} }} }}"
         )
-        process = subprocess.Popen([nginx, "-e", str(tmp_path / "errors"), "-p", str(tmp_path), "-c", str(conf), "-g", "daemon off;"])
+        process = subprocess.Popen([*nginx, "-e", str(tmp_path / "errors"), "-p", str(tmp_path),
+                                    "-c", str(conf), "-g", "daemon off;"])
         stack.callback(process.wait, 5)
         stack.callback(process.terminate)
         deadline = time.monotonic() + 5
