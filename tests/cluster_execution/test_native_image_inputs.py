@@ -187,6 +187,51 @@ def test_native_role_cannot_be_substituted_by_an_external_or_unrelated_recipe(tm
         build.native_recipe(args, build.ROOT)
 
 
+@pytest.mark.parametrize("name, expected", [
+    ("capture-mujoco", {"egl"}),
+    ("maniskill", {"egl", "vulkan"}),
+    ("generation-maniskill", {"egl", "vulkan"}),
+    ("simpler", {"egl", "vulkan"}),
+    ("generation-libero", set()),
+    ("policy-groot17", set()),
+    ("generation-robocasa-mimicgen", set()),
+])
+def test_headless_driver_discovery_uses_image_metadata_only(tmp_path, name, expected):
+    from config.kubernetes.images.native_graphics import write_manifests
+
+    root = tmp_path / "usr/share"
+    egl = root / "glvnd/egl_vendor.d/10_nvidia.json"
+    vk = root / "vulkan/icd.d/nvidia_icd.json"
+    mesa = egl.with_name("50_mesa.json")
+    mesa.parent.mkdir(parents=True)
+    mesa.write_text("retain")
+    inventory = {"runtimes": [{"name": name}]}
+    write_manifests(inventory, root)
+    write_manifests(inventory, root)
+    assert mesa.read_text() == "retain"
+    assert {p for p in root.rglob("*") if p.is_file()} == {mesa} | {
+        path for key, path in (("egl", egl), ("vulkan", vk)) if key in expected
+    }
+    if "egl" in expected:
+        assert json.loads(egl.read_bytes()) == {
+            "file_format_version": "1.0.0", "ICD": {"library_path": "libEGL_nvidia.so.0"}}
+    if "vulkan" in expected:
+        assert json.loads(vk.read_bytes()) == {
+            "file_format_version": "1.0.0", "ICD": {"library_path": "libGLX_nvidia.so.0", "api_version": "1.2.140"}}
+
+
+def test_conflicting_base_vendor_registration_is_preserved_and_stops_build(tmp_path):
+    from config.kubernetes.images.native_graphics import write_manifests
+
+    original = tmp_path / "glvnd/egl_vendor.d/10_nvidia.json"
+    original.parent.mkdir(parents=True)
+    original.write_text('{"ICD":{"library_path":"different.so"}}')
+    with pytest.raises(ValueError, match="conflicting graphics"):
+        write_manifests({"runtimes": [{"name": "simpler"}]}, tmp_path)
+    assert original.read_text() == '{"ICD":{"library_path":"different.so"}}'
+    assert not (tmp_path / "vulkan").exists()
+
+
 def test_all_registered_native_targets_use_committed_locks():
     catalog = json.loads((build.ROOT / CATALOG).read_bytes())
     for role, entry in catalog.items():

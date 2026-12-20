@@ -81,6 +81,14 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - 追加 `--site "$site"` 可离线核对当前修订记录的消费者、正式仓库地址及角色。只给 values 时只能根据其中列出的角色和摘要规划，无法证明工作负载与站点登记一致。计划不授予发布或执行资格。
 - 主发布仍保留已登记的旧镜像地址时，配合 `--state`、`--values`、`--site` 使用 `--observed`，传入站点先前确认的 `observed-<修订>.json`。计算命中范围前核对当前修订、完整镜像绑定摘要、消费者位置、原始来源与正式地址。不能从现有 values 临时生成例外，也不能将主发布的例外用于附属服务。
 
+### 无显示器节点的渲染
+
+[原生镜像](../../config/kubernetes/images/Dockerfile.native)按锁定环境写入[驱动发现清单](../../config/kubernetes/images/native_graphics.py)。
+MuJoCo 采集使用 EGL，ManiSkill 和 Simpler 所用的 SAPIEN 同时需要 EGL 与 Vulkan。
+保留 Mesa，遇到同名但内容不同的 NVIDIA 清单则中止构建。节点仍须向渲染容器提供驱动库和分配的设备。
+清单不指定物理卡号，也不改变推理容器的资源请求。验收时分别核对实际设备 UUID、图像解码和轨迹读回。
+只检测到 CUDA 设备无法证明无显示器渲染可用。
+
 ### 限制本机候选镜像
 
 在同一台构建机上先用 `python3 -B scripts/dev/local_build_inventory.py` 只读检查项目的构建标签、

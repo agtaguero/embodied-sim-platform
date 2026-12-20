@@ -41,6 +41,8 @@ RUN --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,r
     --mount=type=cache,id=sim-platform-locked-native-runtimes,target=/var/cache/native-wheels,sharing=locked \
     python /opt/native-build/install_native.py
 COPY --chmod=0444 native-materials/inventory.json /opt/native-build/inventory.json
+RUN --network=none --mount=type=bind,source=config/kubernetes/images/native_graphics.py,target=/opt/native-build/native_graphics.py,ro \
+    python -I -B /opt/native-build/native_graphics.py
 COPY local_platform /app/local_platform
 COPY config /app/config
 COPY scripts /app/scripts

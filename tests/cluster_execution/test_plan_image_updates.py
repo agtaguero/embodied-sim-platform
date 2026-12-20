@@ -70,6 +70,13 @@ def test_historical_export_alias_and_multiple_digests_require_review(repo):
     assert scope(result, "hold") == {"worker-data"}
 
 
+def test_graphics_metadata_belongs_to_the_native_builder_only(repo):
+    commit(repo, **{updates.IMAGES + "native_graphics.py": "changed"})
+    expected = {name for name, recipe in inventory.read(repo / updates.CATALOG).items()
+                if recipe.get("dockerfile") == updates.IMAGES + "Dockerfile.native"}
+    assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == expected
+
+
 def test_scope_uses_committed_blobs_and_both_sides_of_a_rename(repo):
     old = "local_platform/cluster_execution/executor.py"
     name = "apps/web/src/a file\nwith separators.ts"
