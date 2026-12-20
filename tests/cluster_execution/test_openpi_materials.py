@@ -106,12 +106,22 @@ def test_candidates_keep_extras_metadata_and_missing_fork_sources_separate():
     files = {"demo": dict(filename=wheel, version="1", sha256="a" * 64, bytes=10)}
     packages = {"demo": {"version": "1"}, "tree": {"version": "0.2.4"}}
     active = {"demo": ["cuda12"]}
-    catalog = check.candidate(packages, active, files, {"demo": True})
+    projects = {"pyproject.toml": b'[project]\nname="openpi"\nversion="1"\ndependencies=["lerobot==0.3.3"]',
+                check.CLIENT_PROJECT: b'[project]\nname="openpi-client"\nversion="1"\ndependencies=["tree>=0.2.4"]'}
+    packages.update({"openpi": {"version": "1"}, "openpi-client": {"version": "1"}, "lerobot": {"version": "0.1.0"}})
+    active.update({"openpi": [], "openpi-client": [], "lerobot": []})
+    catalog = check.candidate(packages, active, files, {"demo": True}, project_files=projects)
+    assert catalog["declaration_conflicts"] == {
+        "openpi": {"lerobot": {"installed_reference": "0.1.0", "requested": "==0.3.3"}},
+        "openpi-client": {"tree": {"installed_reference": None, "requested": ">=0.2.4"}}}
     line = "demo[cuda12]==1 --hash=sha256:" + "a" * 64
     assert catalog["wheel_requirements"] == [line]
     assert catalog["wheel_requirements_sha256"] == sha256((line + "\n").encode()).hexdigest()
     assert catalog["wheel_metadata_checked"] == 0 and not catalog["missing"]
     assert not catalog["independent_build_ready"]
+    with pytest.raises(ValueError, match="mismatch for openpi-client"):
+        check.candidate({**packages, "openpi-client": {"version": "2"}}, active, files, {"demo": True},
+                        project_files=projects)
     info = Message()
     info["Requires-Python"] = ">=3.12"
     info["Provides-Extra"] = "cuda12"
@@ -120,7 +130,8 @@ def test_candidates_keep_extras_metadata_and_missing_fork_sources_separate():
     info["Requires-Dist"] = 'tree[optional]; sys_platform=="linux"'
     archive = dict(filename="Tree-0.2.4.tar.gz", version="0.2.4", sha256="b" * 64, bytes=27)
     fork = check.candidate(packages, {**active, "tree": []}, {**files, "tree": archive},
-                           {"demo": info, "tree": False})
+                           {"demo": info, "tree": False}, project_files=projects)
+    assert fork["declaration_conflicts"] == {"openpi": catalog["declaration_conflicts"]["openpi"], "openpi-client": {}}
     assert fork["wheel_metadata_checked"] == fork["wheel_count"] == 1
     assert fork["missing"] == ["tree"] and fork["missing_bytes"] == 27
     assert fork["source_archives"] == {"tree": archive["filename"]}
@@ -131,10 +142,11 @@ def test_candidates_keep_extras_metadata_and_missing_fork_sources_separate():
     ]
     assert not fork["independent_build_ready"]
     with pytest.raises(ValueError, match="version"):
-        check.candidate({"demo": {"version": "2"}}, active, files, {"demo": False})
+        check.candidate({**packages, "demo": {"version": "2"}}, active, files, {"demo": False},
+                        project_files=projects)
     wrong = {"demo": {**files["demo"], "filename": wheel.replace("demo-", "other-")}}
     with pytest.raises(ValueError, match="wheel"):
-        check.candidate(packages, active, wrong, {"demo": False})
+        check.candidate(packages, active, wrong, {"demo": False}, project_files=projects)
 
 
 def test_fork_alternative_cannot_hide_a_different_digest_under_the_same_name():

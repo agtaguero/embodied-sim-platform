@@ -195,9 +195,17 @@ def fork_alternatives(store, packages, names, verify):
     return result, checked
 
 
-def candidate(packages, active, files, checked):
+def candidate(packages, active, files, checked, *, project_files):
     """Render just the wheel subset. Do not treat a source or a catalog entry as a built provider."""
     versions = {name: packages[name]["version"] for name in active}
+    # The fork's two editable projects are the same in both proposals. The
+    # dependencies selected for them are not. Only compare against active pins.
+    direct = {}
+    for name, path in (("openpi", "pyproject.toml"), ("openpi-client", CLIENT_PROJECT)):
+        project = tomllib.loads(project_files[path].decode())["project"]
+        if project["name"] != name or project["version"] != versions[name]:
+            raise ValueError("Candidate editable project mismatch for " + name)
+        direct[name] = workspace.project_mismatches(project, versions)
     lines, missing, sources, conflicts, filenames = [], [], {}, [], {}
     inspected = 0
     for name in sorted(active.keys() - {"openpi", "openpi-client", "lerobot"}):
@@ -230,7 +238,7 @@ def candidate(packages, active, files, checked):
         "selected_extras": {name: items for name, items in active.items() if items},
         "source_archives": sources, "unlocked_products": sorted([*sources, "lerobot"]),
         "missing": missing, "missing_bytes": sum(files[k]["bytes"] for k in missing),
-        "metadata_conflicts": conflicts, "independent_build_ready": False,
+        "metadata_conflicts": conflicts, "declaration_conflicts": direct, "independent_build_ready": False,
     }
 
 
@@ -357,6 +365,7 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
             "content_sha256": fork["content_sha256"], "repack_sha256": fork_digest,
             "upstream_archive_sha256": fork["archive_sha256"], "upstream_archive_verified": False,
             "uv_differences": differences,
+            "declaration_basis": "robocasa_reference",
             "declaration_conflicts": layout["projects"]["openpi"]["declaration_conflicts"],
             "reference_count": len(combined), "upstream_count": len(upstream_set),
             "upstream_only": sorted(additional), "reference_only": sorted(combined.keys() - upstream_set),
@@ -372,12 +381,12 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
         checked[name] = wheels.inspect(store, file["filename"], file["sha256"], verify, file["bytes"])
         if not checked[name]:
             missing.append(name)
-    candidates = {"base": candidate(pkgs, base, files, checked)}
+    candidates = {"base": candidate(pkgs, base, files, checked, project_files=base_files)}
     if fork_digest:
         report["robocasa"].update(fork_transfer(files, missing, report["robocasa"]))
-        candidates["robocasa_reference"] = candidate(pkgs, reference, files, checked)
+        candidates["robocasa_reference"] = candidate(pkgs, reference, files, checked, project_files=fork_files)
         candidates["robocasa_upstream"] = candidate(fork_pkgs, upstream_active, {**files, **alternatives},
-                                                    {**checked, **alternatives_checked})
+                                                    {**checked, **alternatives_checked}, project_files=fork_files)
     # Presence of a source commit alone would not prove a built LeRobot wheel.
     key = ("lerobot-source", lock["lerobot"])
     if key in store.packs:
@@ -415,7 +424,8 @@ def main(argv=None):
     other = report.get("robocasa", {})
     return int(bool(report["missing"] or report["unlocked_products"] or not report["lerobot"]["pack_present"]
                     or report["build_toolchain"]["unlocked"]
-                    or any(item["metadata_conflicts"] for item in report["candidates"].values())
+                    or any(item["metadata_conflicts"] or any(item["declaration_conflicts"].values())
+                           for item in report["candidates"].values())
                     or any(not item["native_path_accepted"] or item["declaration_conflicts"]
                            for source in (report["source"], other) for item in source.get("projects", {}).values())
                     or other.get("uv_differences")
