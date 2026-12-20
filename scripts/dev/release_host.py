@@ -42,7 +42,8 @@ def released_host_alias(receipt, ident, selected, current, local_ids, authority,
 
 
 def sync_host(state, authority, completed, holds, apply, catalog, release_tag, registry, *,
-              candidate_holds=None, candidate_authorities=(), previous_authority=None):
+              candidate_holds=None, candidate_authorities=(), previous_authority=None, candidate_only=False):
+    """A scoped discard may inspect active aliases, but never reconciles formal tags."""
     completed = tuple(completed)
     for receipt in completed:
         require_manifest(receipt)
@@ -63,7 +64,7 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
             by_digest[receipt["manifest_digest"]] = row["ID"]
     to_add = {}
     for tag, digest in current.items():
-        if digest not in by_digest:
+        if candidate_only or digest not in by_digest:
             continue
         ident = by_digest[digest]
         if tag in local and local[tag]["ID"] != ident:
@@ -77,7 +78,7 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
             if docker("image", "inspect", "--format", "{{.Id}}", tag).strip() != ident:
                 raise ValueError(f"Local tag verification failed: {tag}")
     selected = selected_host_images()
-    managed = {prefix + role for role in catalog}
+    managed = set() if candidate_only else {prefix + role for role in catalog}
     protected = selected.keys() | holds
     retired = {tag for tag, row in local.items() if row["Repository"] in managed and release_tag.fullmatch(row["Tag"])
                and tag not in current}
@@ -96,7 +97,7 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
         for name in names:
             if name in local:
                 row, digest = local[name], receipt["manifest_digest"]
-                if digest not in {row["ID"], row["Digest"]} and row["ID"] != receipt.get("local_id"):
+                if row["ID"] != receipt.get("local_id") and (candidate_only or digest not in {row["ID"], row["Digest"]}):
                     raise ValueError(f"Completed build tag no longer matches its receipt: {name}")
                 if not candidate_protection.isdisjoint({digest, row["ID"], row["Digest"]}):
                     deferred.add(tag)
@@ -120,7 +121,7 @@ def sync_host(state, authority, completed, holds, apply, catalog, release_tag, r
                 raise ValueError(f"Image changed before removal: {tag}")
             docker("image", "rm", "--no-prune", tag)
 
-    if previous_authority and previous_authority != authority:
+    if not candidate_only and previous_authority and previous_authority != authority:
         selected_refs = {ref for refs in selected.values() for ref in refs}
         for new, digest in current.items():
             old = previous_authority + "/" + new.removeprefix(authority + "/")

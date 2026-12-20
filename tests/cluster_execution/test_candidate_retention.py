@@ -1,11 +1,13 @@
 """A staged project build owns its receipt until the retention cycle has finished."""
 
 from argparse import Namespace
+import json
 from unittest.mock import Mock
 
 import pytest
 
 from scripts.dev import image_promotion as flow, release_host, release_inventory as inv
+from .test_release_images import RegistryFixture
 
 
 SHA = "sha256:" + "d" * 64
@@ -104,3 +106,161 @@ def test_local_only_receipt_cannot_authorize_cleanup(monkeypatch):
         release_host.sync_host({}, "local", [LOCAL], set(), True, {}, inv.RELEASE_TAG, None)
     with pytest.raises(ValueError, match="local configuration ID"):
         inv.sync(None, {}, {}, set(), True, receipts=[LOCAL])
+
+
+@pytest.fixture
+def discard(tmp_path, site, monkeypatch):
+    """Run the real discard, retention and host selection code against two in-memory inventories."""
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    candidate, formal = RegistryFixture(), RegistryFixture()
+    candidate.url = site.site["candidate"]["url"]
+    tag = flow.candidate_tag(FIRST)
+    candidate.tags_by_name = {tag: SHA}
+    candidate.tags = lambda repo: set(candidate.tags_by_name)
+    site.site["candidate"]["pull"] = "reader.invalid"
+    site.site.update(consumers=[["kubectl"]], previousDockerAuthority="old.invalid")
+    inv.write(site.path, site.site)
+    live = []
+    monkeypatch.setattr(flow, "client", lambda settings: candidate if settings["url"] == candidate.url else formal)
+    monkeypatch.setattr(flow, "check_receipt", lambda *_: ("web", SHA, "recipe"))
+    monkeypatch.setattr(flow, "collect", lambda *_: live)
+    state = tmp_path / "state"
+    proof = flow.proof_path(state, "web", SHA)
+    proof.parent.mkdir(parents=True)
+    inv.write(proof, {"receipt": FIRST})
+    def slot(revision, digest):
+        return {"revision": revision, "images": {"web": {"tag": revision, "source": "sim-platform-build/web@" + digest}}}
+    current, rollback = slot("r4", "sha256:" + "b" * 64), slot("r3", "sha256:" + "c" * 64)
+    inv.write(state / "releases.json", {"current": current, "rollback": rollback})
+    inv.write(state / "pending.json", {"current": slot("r5", "sha256:" + "e" * 64), "rollback": current})
+    formal.tags_by_name = {"r3": rollback["images"]["web"]["source"].split("@")[1]}
+    named = {prefix + FIRST["local_tag"] for prefix in ("", "reader.invalid/", "candidate.invalid/")}
+    images = {name: (FIRST["local_id"], "<none>") for name in named}
+    changed = []
+    def docker(*args):
+        if args[:2] == ("image", "ls"):
+            return "\n".join(json.dumps(dict(Repository=name.rsplit(":", 1)[0], Tag=name.rsplit(":", 1)[1],
+                                             ID=ident, Digest=digest)) for name, (ident, digest) in images.items())
+        if args[:2] == ("ps", "-aq"):
+            return ""
+        if args[:2] == ("image", "inspect"):
+            return images[args[-1]][0]
+        if args[:2] == ("image", "tag"):
+            images[args[-1]] = (args[-2], "<none>")
+        else:
+            assert args[:3] == ("image", "rm", "--no-prune")
+            del images[args[-1]]
+        changed.append(args[-1])
+        return ""
+    monkeypatch.setattr(release_host, "docker", docker)
+    def run(in_use=None):
+        args = Namespace(command="discard", site=site.path, completed_build=[tmp_path / "receipt"], in_use=in_use)
+        flow.run(args, {"web": {}, "control": {}})
+    return Namespace(run=run, images=images, named=named, live=live, candidate=candidate, tag=tag, proof=proof,
+                     entry=site.entry, changed=changed)
+
+
+def test_discard_only_removes_named_build_and_exact_candidate_aliases(discard):
+    untouched = {
+        # Current formal tag not yet reconciled, plus rollback, pending and unrelated tags.
+        "old.invalid/sim-platform/web:r4": ("current", "sha256:" + "b" * 64),
+        "formal.invalid/sim-platform/web:r3": ("rollback", "<none>"),
+        "formal.invalid/sim-platform/web:r5": ("pending", "<none>"),
+        "formal.invalid/sim-platform/control:r1": ("older", "<none>"),
+        OTHER["local_tag"]: (FIRST["local_id"], SHA),
+        "other.invalid/" + FIRST["local_tag"]: (FIRST["local_id"], SHA),
+        FIRST["local_tag"].replace("/web:", "/control:"): (FIRST["local_id"], SHA),
+    }
+    discard.images.update(untouched)
+    discard.run()
+    assert set(discard.changed) == discard.named
+    assert discard.images == untouched and discard.candidate.removed == [SHA]
+    assert not discard.proof.exists() and not discard.entry.exists()
+
+
+@pytest.mark.parametrize("held", ["consumer", "offline", "pending", "alias", "alias-without-original"])
+def test_discard_needs_exclusive_ownership_before_touching_host_or_receipts(discard, tmp_path, monkeypatch, held):
+    ref = "sim-platform-build/web@" + SHA
+    in_use = None
+    if held == "consumer":
+        discard.live.append(ref)
+    elif held == "offline":
+        in_use = tmp_path / "offline"
+        inv.write(in_use, [ref])
+    elif held == "pending":
+        path = tmp_path / "state/pending.json"
+        pending = inv.read(path)
+        pending["current"]["images"]["web"]["source"] = ref
+        inv.write(path, pending)
+    else:
+        discard.candidate.tags_by_name[flow.candidate_tag(OTHER)] = SHA
+        if held == "alias-without-original":
+            del discard.candidate.tags_by_name[discard.tag]
+    before = discard.entry.read_bytes(), discard.proof.read_bytes()
+    monkeypatch.setattr(release_host, "docker", lambda *_: pytest.fail("no completed local candidate"))
+    discard.run(in_use)
+    assert not discard.candidate.removed
+    assert before == (discard.entry.read_bytes(), discard.proof.read_bytes())
+
+
+def test_discard_defers_a_locally_selected_build_and_can_finish_without_registry_tags(discard, monkeypatch):
+    selected = {FIRST["local_id"]: {FIRST["local_tag"]}}
+    monkeypatch.setattr(release_host, "selected_host_images", lambda: selected)
+    discard.run()
+    assert not discard.changed and discard.candidate.removed == [SHA]
+    assert inv.read(discard.entry)["retireLocal"] and discard.proof.is_file()
+    selected.clear()
+    discard.run()
+    assert set(discard.changed) == discard.named and discard.candidate.removed == [SHA]
+    assert not discard.entry.exists() and not discard.proof.exists()
+
+
+@pytest.mark.parametrize("change", ["alias", "retag", "restage", "qualification"])
+def test_discard_rechecks_aliases_and_ownership_after_registry_walk(discard, monkeypatch, change):
+    def walk(repo, sha):
+        if change == "alias":
+            discard.candidate.tags_by_name[flow.candidate_tag(OTHER)] = sha
+        elif change == "retag":
+            discard.candidate.tags_by_name[discard.tag] = "sha256:" + "f" * 64
+        elif change == "restage":
+            inv.write(discard.entry, dict(inv.read(discard.entry), plannedRevision="r6"))
+        else:
+            inv.write(discard.proof, {"receipt": FIRST, "jobUID": "new"})
+        return [sha]
+    monkeypatch.setattr(discard.candidate, "retirement_order", walk)
+    with pytest.raises(ValueError, match="changed during discard"):
+        discard.run()
+    assert not discard.candidate.removed and not discard.changed
+    assert discard.entry.exists() and discard.proof.exists()
+
+
+def test_discard_cannot_untag_local_image_after_candidate_name_is_reused(discard, monkeypatch):
+    retire = discard.candidate.retire
+    def replace(repo, sha):
+        retire(repo, sha)
+        discard.candidate.tags_by_name[discard.tag] = "sha256:" + "f" * 64
+    monkeypatch.setattr(discard.candidate, "retire", replace)
+    with pytest.raises(ValueError, match="tag changed during discard"):
+        discard.run()
+    assert not discard.changed and discard.entry.exists() and discard.proof.exists()
+
+
+@pytest.mark.parametrize("change", ["conflicting-id", "inspect", "evidence"])
+def test_discard_keeps_evidence_if_host_cleanup_cannot_finish(discard, monkeypatch, change):
+    if change == "conflicting-id":
+        discard.images[FIRST["local_tag"]] = ("different", SHA)
+    original = release_host.docker
+    def changing(*args):
+        if change == "inspect" and args[:2] == ("image", "inspect"):
+            return "different"
+        if change == "evidence" and args[:2] == ("image", "rm"):
+            inv.write(discard.entry, dict(inv.read(discard.entry), plannedRevision="r6"))
+        return original(*args)
+    monkeypatch.setattr(release_host, "docker", changing)
+    with pytest.raises(ValueError, match="no longer matches|changed before removal|changed during discard"):
+        discard.run()
+    assert discard.entry.exists() and discard.proof.exists()
+    if change == "evidence":
+        assert inv.read(discard.entry)["plannedRevision"] == "r6"
+    else:
+        assert not discard.changed

@@ -462,6 +462,19 @@ def proof_path(base, role, digest):
     return base / "qualified" / role / (digest[7:] + ".json")
 
 
+def _discard_evidence(site, receipt):
+    """Check ownership of both records, including a restage of the same digest for a new plan."""
+    path = _candidate_path(site, receipt)
+    proof = proof_path(Path(site["stateDirectory"]), receipt["role"], receipt["manifest_digest"])
+    staged = inventory.read(path) if path.exists() else None
+    qualified = inventory.read(proof) if proof.exists() else None
+    if staged is not None:
+        _require_same_build(staged["receipt"], receipt)
+    if qualified is not None and "receipt" in qualified:
+        _require_same_build(qualified["receipt"], receipt)
+    return plan_image_release.fingerprint([staged, qualified])
+
+
 def legacy_bindings(site, state, values, legacy_pull):
     original = {legacy_pull + "/" + row["source"]: key for key, row in state["current"]["images"].items()}
     bindings = {}
@@ -1035,7 +1048,14 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             ledger = Path(site["candidateDirectory"])
             staged = [inventory.read(f) for f in ledger.glob("*/*.json")]
             receipts = list(completed) if completed is not None else _completed_builds(site, args.completed_build, catalog)
-            abandoned = {(r["role"], r["manifest_digest"]) for r in receipts} if args.command == "discard" else set()
+            discard = args.command == "discard"
+            abandoned = {(r["role"], r["manifest_digest"]): _discard_evidence(site, r)
+                         for r in receipts} if discard else {}
+
+            def check_discard(rec):
+                if discard and abandoned[rec["role"], rec["manifest_digest"]] != _discard_evidence(site, rec):
+                    raise ValueError("Candidate evidence changed during discard")
+
             current = revision_number(state["current"]["revision"]) if state else 0
             promotion = directory / "last-promoted.json"
             promoted = min(current, revision_number(inventory.read(promotion))) if promotion.exists() else 0
@@ -1098,24 +1118,36 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 if (repo, sha) in holds:
                     continue
                 tag = candidate_tag(rec)
-                pattern = inventory.CANDIDATE_TAG if "local_tag" in rec else re.compile(re.escape(tag) + r"\Z")
+                pattern = (inventory.CANDIDATE_TAG if not discard and "local_tag" in rec
+                           else re.compile(re.escape(tag) + r"\Z"))
                 old = candidate.manifest(repo, tag, missing=True)
                 if old and old[0] != sha:
                     raise ValueError(f"Candidate tag differs from its build receipt: {tag}")
-                for d in inventory.expired(candidate, repo, {}, holds, pattern=pattern, completed={sha}):
+                retiring = inventory.expired(candidate, repo, {}, holds, pattern=pattern, completed={sha})
+                # Distribution deletes by digest, including every alias. Recheck ownership after walking the index.
+                if discard and retiring and (not old or retiring != inventory.expired(
+                        candidate, repo, {}, holds, pattern=pattern, completed={sha})):
+                    raise ValueError("Candidate tags changed during discard")
+                check_discard(rec)
+                for d in retiring:
                     candidate.retire(repo, d)
                 if candidate.manifest(repo, sha, missing=True) is None:
+                    if discard and candidate.manifest(repo, tag, missing=True):
+                        raise ValueError("Candidate tag changed during discard")
+                    check_discard(rec)
                     finished.append(rec)
             local = [r for r in finished if "local_tag" in r]
             deferred = set()
-            if state or local:
+            if local or (state and not discard):
                 deferred = sync_host(state or {"current": {"images": {}}, "rollback": None},
                                      site["formal"].get("dockerPull", site["formal"]["pull"]) if state else urlsplit(candidate.url).netloc,
                                      local, {d for _, d in holds}, True, catalog, inventory.RELEASE_TAG, formal,
                                      candidate_holds={d for repo, d in holds if repo.startswith("sim-platform-build/")},
                                      candidate_authorities=(site["candidate"]["pull"], urlsplit(candidate.url).netloc),
-                                     previous_authority=site.get("previousDockerAuthority") if state else None)
+                                     previous_authority=site.get("previousDockerAuthority") if state else None,
+                                     candidate_only=discard)
             for rec in finished:
+                check_discard(rec)
                 path = ledger / rec["role"] / (rec["manifest_digest"][7:] + ".json")
                 if rec.get("local_tag") in deferred:
                     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

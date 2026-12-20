@@ -409,6 +409,11 @@ python3 "$release" rollback --site "$site" --from "$CURRENT_REVISION"
 python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 ```
 
+`discard` 只处理明确指定的候选、其本机原标签和本站读写地址下的同名候选别名。必须核对完整分发摘要、
+本机配置 ID 和登记回执。它不会同步正式标签、替换旧站地址或处理其他角色的过期版本。
+一个候选摘要还有其他库内标签，或仍有已知消费者时保留。回执、标签或引用在操作中改变时，先核对剩余状态再续做。
+清理期间须保持单一写端，其他集群、离线构建和恢复点的引用仍须登记。只有配置 ID 的测试镜像不能走这条路径。
+
 模型资格绑定最终正式地址。新镜像在候选验收后，可执行 `reserve --site "$site" plan.json --from "$CURRENT_REVISION" --values values.json`，使验收任务能够用正式地址拉取已验摘要。待发布记录保护候选和正式内容，两个已接受版本继续服务。模型取得目标配置下的资格后对同一份计划执行 `promote`。取消资格迁移可执行 `withdraw`。同一角色选用两个已接受版本中已有的摘要时，发布器复用正式库内的确切内容和构建来源。
 
 对象存储站点迁移已登记的模型时，使用[发布资格程序](../../scripts/dev/qualify_release_model.py)。向编排器内的程序传入包含完整 `clusterConfiguration`、已登记的 `model`、目标 `profile`、本轮 `trial` 和 `action` 的 JSON。先用 `submit` 提交，再用同一组参数和 `finish` 收取结果。中途断线可续查同一任务。任务以正式摘要启动原生工作负载，读取原登记的固定检查点，用真实前向验证后封存产物。
