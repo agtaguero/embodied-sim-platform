@@ -81,6 +81,9 @@ def test_plan_in_a_checkout_without_installed_tools(tmp_path):
     assert {'fixtures', 'benchmarks', 'models', 'generation', 'trajectories', 'reference-clients', 'benchmark-assets'} <= set(phases)
     assert plan('--profile', 'ci') == ['local', 'mesa', 'fixtures', 'browser']
     assert plan('--only', 'pusht-inputs') == ['local', 'pusht-inputs']
+    for group in (phases, plan('--only', 'benchmarks')):
+        assert {'libero', 'maniskill', 'robocasa', 'simpler', 'robotwin', 'robodojo'} <= set(group)
+        assert not {'isaaclab', 'isaacsim-6.2'}.intersection(group)
     assert plan('--only', 'isaaclab') == ['local', 'isaacsim-6.2', 'isaaclab']
     assert {'cpu', 'robosuite'} <= set(phases)
     for folder in ('.runtimes', '.venv', '.cache', '.models', '.local-data'):

@@ -28,7 +28,7 @@ PHASES = {
     'robodojo': ('local',),
     'isaacsim-6.2': ('local',),
     'isaaclab': ('isaacsim-6.2',),
-    'benchmarks': ('libero', 'maniskill', 'robocasa', 'simpler', 'robotwin', 'robodojo', 'isaaclab'),
+    'benchmarks': ('libero', 'maniskill', 'robocasa', 'simpler', 'robotwin', 'robodojo'),
     'generation-libero': ('libero', 'mesa'),
     'generation-maniskill': ('maniskill',),
     'generation-robocasa': ('sources', 'robocasa', 'mesa'),

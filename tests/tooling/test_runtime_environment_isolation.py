@@ -72,11 +72,13 @@ def test_cache_hardlink_is_detached_without_changing_cache(project, tmp_path, mo
     cached.parent.mkdir(parents=True)
     installed = site / "example/__init__.py"
     os.link(installed, cached)
+    original = cached.stat().st_ino
     plan = isolation.build_environment_plan(project, target)
     assert plan["changed"] and plan["detach_shared_inodes"]
     result = apply(plan, tmp_path, monkeypatch)
     assert result["changed"]
-    assert installed.stat().st_ino != cached.stat().st_ino
+    assert cached.stat().st_ino == original and not installed.samefile(cached)
+    assert not isolation.build_environment_plan(project, target)["changed"]
     installed.write_text("modified runtime")
     assert cached.read_text() == "original"
 

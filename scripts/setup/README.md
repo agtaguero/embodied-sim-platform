@@ -9,6 +9,10 @@
 
 第一条命令只列出阶段。第二条从发布方下载并校验项目工具链，创建控制面环境、构建前端，然后安装六个基准、独立生成与模型环境、固定提交的第三方源码、仿真资产、策略权重和已登记的公开轨迹。轨迹范围由 [config/generation](../../config/generation) 定义。权重、基准与资产的版本和下载规则见[运行规格](../../config/runtime-specs)。
 
+`full` 和 `--only benchmarks` 不再额外安装已退役的独立 Isaac Lab 基准。
+RoboDojo 继续使用其[专用锁和源码](../../config/runtime-specs/robodojo)及随源码提供的 Isaac Lab。
+历史回放或诊断如需独立环境，可按下表显式选择。
+
 全量安装需要可访问 PyPI、GitHub、Hugging Face、PyTorch、NVIDIA 及各基准的资产源，需预留数百 GiB 磁盘。GPU 基准依赖宿主 NVIDIA 驱动、C/C++ 编译器及 EGL。RoboTwin 构建 cuRobo 时优先使用已配置的 CUDA 工具链，缺少 `nvcc` 时会把固定的 NVIDIA 编译组件安装到 `.runtimes/tools/cuda-12.8.1`。编译默认同时运行两个作业，可用 `MAX_JOBS` 调整。受限文件需要发布方授权，ManiSkill 的 `AssemblingKits-v1` 源站状态见[工程状态](../../docs/status.md)。
 
 ManiSkill 在下载 Python 包前检查 OpenCV 注册任务所需的 OpenGL 和 GLib 运行库。Ubuntu 和 Debian 缺库时安装器会使用 root 或 sudo 安装 `libgl1` 和 `libglib2.0-0`。
@@ -30,7 +34,7 @@ ManiSkill、RoboTwin、RoboDojo 和 Isaac 的安装阶段默认最多同时下�
 | 控制面、锁定的 Python 依赖、前端构建 | `./scripts/setup/setup_local.sh` |
 | 软件回归环境、固定 Panda 模型与页面冒烟用 Chromium | `./scripts/setup/setup_local.sh --profile ci` |
 | PushT 官方轨迹、两个控制模式、收集版本控制器及三组 PPO 权重 | `./scripts/setup/setup_local.sh --only pusht-inputs` |
-| Isaac Sim 6.2 与基于它的 Isaac Lab 环境 | `./scripts/setup/setup_local.sh --only isaaclab` |
+| 历史独立 Isaac Sim 6.2 与 Isaac Lab 环境，仅显式选择 | `./scripts/setup/setup_local.sh --only isaaclab` |
 | 独立的 MuJoCo/Gymnasium 和 robosuite 环境 | `./scripts/setup/setup_local.sh --only cpu --only robosuite` |
 | 全部登记的模型及各自依赖 | `./scripts/setup/setup_local.sh --only models` |
 | 全部登记的轨迹及其原生转换环境 | `./scripts/setup/setup_local.sh --only trajectories` |

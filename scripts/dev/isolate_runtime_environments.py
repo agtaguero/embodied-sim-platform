@@ -237,32 +237,12 @@ def _donor_from_pth(root, target, site, envs):
     return next(iter(found), None), drop
 
 
-def _shared_with_sibling(target, envs):
-    target_inodes = set()
-    for parent, _, files in os.walk(target, followlinks=False):
-        for name in files:
-            info = (Path(parent) / name).lstat()
-            if stat.S_ISREG(info.st_mode) and info.st_nlink > 1:
-                target_inodes.add((info.st_dev, info.st_ino))
-    if not target_inodes:
-        return False
-    for env in envs:
-        if env == target or env.is_symlink():
-            continue
-        for parent, _, files in os.walk(env, followlinks=False):
-            for name in files:
-                info = (Path(parent) / name).lstat()
-                if stat.S_ISREG(info.st_mode) and (info.st_dev, info.st_ino) in target_inodes:
-                    return True
-    return False
-
-
 def build_environment_plan(root, target, donor=None):
     """Create a deterministic per-file plan; never mutate source or target.
 
     An absent target may be cloned from an explicit donor. Existing overlays are
     discovered from data-only parent .pth files. A symlink target is materialized.
-    For ordinary envs, shared sibling inodes trigger an independent full copy.
+    For ordinary envs, any hard-linked regular file triggers an independent full copy.
     """
     root = Path(root).resolve()
     if not (root / ".sim-platform-root").is_file():
