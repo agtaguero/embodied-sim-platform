@@ -708,7 +708,8 @@ def native_source_record(source, read):
         not {"family", "checkout", "name", "paths"}
         <= set(source)
         <= {"family", "checkout", "name", "paths", "component", "destination", "protocol"}
-        or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", source["family"])
+        # Keep build-only catalogs separate from runtime source.json files that bind native qualifications.
+        or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}(?:/image-inputs)?", source["family"])
         or not NAME.fullmatch(source["name"])
         or not isinstance(source["paths"], list)
     ):
@@ -717,7 +718,7 @@ def native_source_record(source, read):
     files = {}
     if "protocol" in source:
         protocol = source_path(source["protocol"])
-        if "/" in protocol or "component" in source:
+        if "/" in protocol or "/" in family or "component" in source:
             raise ValueError("Select one registered root source from the evaluation protocol")
         definition = json.loads(read("config/evaluation-protocols/" + protocol + ".json"))
         registered = [r for r in definition["sources"] if r["id"] == family]
@@ -834,7 +835,12 @@ def bind_editable(sources, records, package):
 
 def runtime_environment(runtime):
     """Fields shared by the installed runtime layer and its build receipt."""
-    keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
+    if "resolve_after_editables" in runtime and (
+        runtime["resolve_after_editables"] is not True or not editable_packages(runtime)
+    ):
+        raise ValueError("Late dependency resolution requires a pinned editable provider")
+    keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool",
+            "resolve_after_editables")
     return {key: runtime[key] for key in keys if key in runtime}
 
 
@@ -863,7 +869,10 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     for runtime in spec["runtimes"]:
         required = {"name", "python", "version", "lock", "lock_sha256", "imports"}
         if (
-            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility", "editable_source", "editable_sources", "vendor_wheels"}
+            not required <= set(runtime) <= required | {
+                "catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility", "editable_source",
+                "editable_sources", "vendor_wheels", "resolve_after_editables",
+            }
             or not NAME.fullmatch(runtime["name"])
         ):
             raise ValueError("Invalid native environment description")
@@ -888,6 +897,12 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         # Only ordinary exact pins and their approved hashes enter the dependency layer.
         # Source packages and CUDA runtimes can also be built upstream into a pinned base.
         lines = locked_wheel_requirements(content)
+        entry = runtime_environment(runtime)
+        if entry.get("resolve_after_editables"):
+            names = {re.sub("[-_.]+", "-", line.split("==")[0].partition("[")[0].lower()) for line in lines}
+            providers = {re.sub("[-_.]+", "-", pkg["distribution"].lower()) for pkg in editable_packages(runtime)}
+            if names & providers:
+                raise ValueError("An editable dependency cannot also be selected as a wheel")
         if offline and wheelhouse is None and store is None:
             raise ValueError("Offline native builds require --wheelhouse")
         vendor = {}
@@ -909,7 +924,6 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         dest.parent.mkdir(exist_ok=True)
         with dest.open("xb") as stream:
             stream.write(content)
-        entry = runtime_environment(runtime)
         # Source revisions and staged package filenames must not invalidate the installed runtime layer.
         environments.append(entry.copy())
         entry["staged_wheels"] = staged

@@ -231,6 +231,13 @@ def test_new_wheel_and_archive_locks_select_review_only_for_their_owner(repo, ro
     assert len(scope(result, "unchanged")) == 21
 
 
+def test_oft_candidate_only_holds_its_legacy_role(repo):
+    commit(repo, **{updates.SPECS + "policy-oft/" + path: "candidate"
+                    for path in ("candidate-image-build.json", "image-inputs/source.json")})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result, "hold") == {"policy-openvla-oft"} and not scope(result)
+
+
 def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(repo):
     commit(repo, **{"scripts/dev/material_targets.py": "marker change"})
     result = updates.plan(repo, "HEAD", base="HEAD^")

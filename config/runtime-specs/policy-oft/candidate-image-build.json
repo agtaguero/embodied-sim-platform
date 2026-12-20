@@ -1,0 +1,69 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:13cc673c11ee90d6ba92d95f35f4d8e59148937f1e3b4044788e93268bfe9d2e",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "runtimes": [
+    {
+      "name": "policy-oft",
+      "python": "/app/.runtimes/python/worker/bin/python3.10",
+      "version": "3.10",
+      "lock": "image-inputs/policy-linux-amd64-cp310.wheels.lock.txt",
+      "lock_sha256": "cadc124ef0bf44debb4013aeefc315670e16da5290bba10903ff64e958e3c036",
+      "editable_source": {
+        "directory": "oft-transformers-source",
+        "distribution": "transformers",
+        "version": "4.40.1"
+      },
+      "resolve_after_editables": true,
+      "imports": [
+        "torch",
+        "torchvision",
+        "transformers",
+        "tokenizers",
+        "peft",
+        "timm",
+        "numpy",
+        "tensorflow",
+        "safetensors",
+        "grpc",
+        "google.protobuf"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "family": "policy-oft/image-inputs",
+      "name": "oft-source",
+      "checkout": "oft-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "pyproject.toml",
+        "prismatic",
+        "experiments/robot/openvla_utils.py",
+        "experiments/robot/robot_utils.py",
+        "experiments/robot/libero/libero_utils.py",
+        "experiments/robot/libero/run_libero_eval.py"
+      ]
+    },
+    {
+      "family": "policy-oft/image-inputs",
+      "name": "oft-transformers-source",
+      "checkout": "oft-transformers-source",
+      "component": "source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "pyproject.toml",
+        "setup.py",
+        "src"
+      ]
+    }
+  ]
+}

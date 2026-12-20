@@ -176,6 +176,8 @@ def compare(root, base, target, catalog, roles):
                     locks.setdefault(name, set()).add(role)
 
     def affected(path):
+        if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json"}:
+            return {"policy-openvla-oft"}
         if path == "scripts/dev/material_targets.py":
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa"}
         if path == "scripts/dev/check_candidate_wheels.py":

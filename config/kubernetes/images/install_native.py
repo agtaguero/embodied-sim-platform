@@ -78,6 +78,13 @@ def system_packages():
     subprocess.run(["dpkg", "--install", *paths], check=True)
 
 
+def verify_imports(python, runtime):
+    subprocess.run(
+        [python, "-c", "import importlib,sys; [importlib.import_module(m) for m in sys.argv[1:]]",
+         *runtime["imports"]], check=True,
+    )
+
+
 def runtimes():
     base = Path("/opt/native-build")
     spec = json.loads((base / "dependencies.json").read_text())
@@ -97,8 +104,13 @@ def runtimes():
                    "--install", "--lock", str(lock), "--cache", "/opt/native-wheels", "--output", str(wheels)]
         if "pytorch_channel" in runtime:
             prepare.extend(["--pytorch-channel", runtime["pytorch_channel"]])
+        # Some locked wheels (e.g. peft) depend on an editable from a pinned checkout.
+        # Install only hashed inputs in this layer. Resolve the full lock once that provider exists.
+        if runtime.get("resolve_after_editables"):
+            prepare.append("--no-deps")
         subprocess.run(prepare, check=True)
-        subprocess.run([python, "-m", "pip", "check"], check=True)
+        if not runtime.get("resolve_after_editables"):
+            subprocess.run([python, "-m", "pip", "check"], check=True)
         if runtime.get("install_ffmpeg_tool"):
             binary = Path(subprocess.check_output(
                 [python, "-I", "-c", "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"],
@@ -109,15 +121,8 @@ def runtimes():
             target = Path("/app/.runtimes/tools/bin/ffmpeg")
             target.parent.mkdir(parents=True, exist_ok=True)
             os.link(binary, target)
-        subprocess.run(
-            [
-                python,
-                "-c",
-                "import importlib,sys; [importlib.import_module(m) for m in sys.argv[1:]]",
-                *runtime["imports"],
-            ],
-            check=True,
-        )
+        if not runtime.get("resolve_after_editables"):
+            verify_imports(python, runtime)
     bindings = {
         "runtimes": {
             key: {"python": "/app/.runtimes/envs/" + name + "/bin/python"}
@@ -141,8 +146,35 @@ def verify_editables(packages):
             raise ValueError("Installed editable differs from the pinned checkout: " + package["directory"])
 
 
+def late_resolutions(dependencies, inventory):
+    expected = {row["name"]: row for row in dependencies if row.get("resolve_after_editables")}
+    selected = {row["name"]: row for row in inventory if row.get("resolve_after_editables")}
+    if expected.keys() != selected.keys():
+        raise ValueError("Delayed native checks differ from the dependency layer")
+    for name, row in expected.items():
+        entry = selected[name]
+        if (row["resolve_after_editables"] is not True or entry["resolve_after_editables"] is not True
+                or sum(r["name"] == name for r in dependencies) != 1 or sum(r["name"] == name for r in inventory) != 1
+                or any(row[key] != entry.get(key) for key in row)
+                or not (entry.get("editable_source") or entry.get("editable_sources")) or "compatibility" in entry):
+            raise ValueError("Delayed native checks require matching runtime and editable source settings")
+    return set(expected)
+
+
+def resolve_installed(python, lock, runtime):
+    if hashlib.sha256(lock.read_bytes()).hexdigest() != runtime["lock_sha256"]:
+        raise ValueError("Runtime lock changed before editable dependency resolution")
+    # No index, no alternative wheel directory and no writes. All requirements and
+    # selected extras must be satisfied by the installed wheels and checked sources.
+    subprocess.run([python, "-I", "-m", "pip", "install", "--dry-run", "--no-index",
+                    "--no-cache-dir", "--require-hashes", "--only-binary=:all:", "-r", str(lock)], check=True)
+
+
 def install_registered_sources():
-    inventory = json.loads(Path("/opt/native-build/inventory.json").read_bytes())
+    base = Path("/opt/native-build")
+    inventory = json.loads((base / "inventory.json").read_bytes())
+    dependencies = json.loads((base / "dependencies.json").read_bytes())
+    late = late_resolutions(dependencies["runtimes"], inventory["runtimes"])
     for entry in inventory["runtimes"]:
         contract = entry.get("compatibility")
         packages = [entry["editable_source"]] if "editable_source" in entry else entry.get("editable_sources", [])
@@ -157,7 +189,11 @@ def install_registered_sources():
                         "--use-pep517", *selected], check=True)
         if packages:
             subprocess.run([python, "-I", __file__, "--verify-editables", json.dumps(packages)], check=True)
+            if entry["name"] in late:
+                resolve_installed(python, base / "locks" / (entry["name"] + ".txt"), entry)
             subprocess.run([python, "-m", "pip", "check"], check=True)
+            if entry["name"] in late:
+                verify_imports(python, entry)
 
 
 def check_mimicgen_diagnostics(status, output, contract):
