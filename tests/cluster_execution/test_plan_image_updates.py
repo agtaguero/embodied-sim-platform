@@ -243,6 +243,8 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
      set(updates.EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}),
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa"}),
+    ("scripts/dev/check_robotwin_inputs.py", {"bench-robotwin"}),
+    ("scripts/setup/cuda_build.py", {"bench-robotwin"}),
     (updates.IMAGES + "Dockerfile.vla", {"policy-openvla-oft"}),
     (updates.SPECS + "robotwin/image-inputs/source.json", {"bench-robotwin"}),
     (updates.SPECS + "robocasa/image-inputs/source.json", {"bench-robocasa"}),
