@@ -92,7 +92,8 @@ def cache_series(root, options, jobs, identifier, engine_fd, check):
     check()
     state = single.inventory.snapshot()
     origin = single.inventory.cache_snapshot(options.scratch_directory)
-    blocked = {b for job in jobs.values() for b in single.cache_blockers(origin, job, limits, state)}
+    pre_stage = getattr(options, "cache_origin", None)
+    blocked = {b for job in jobs.values() for b in single.cache_blockers(origin, job, limits, state, pre_stage)}
     report = dict(schema="sim-platform-cache-batch.v1", source_commit=options.commit,
                   event_id=identifier, limits_sha256=options.limits[1], inputs_sha256=options.inputs[1],
                   cache_limit_bytes=options.cache_only, before=origin, decision="hold", blockers=sorted(blocked),

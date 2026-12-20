@@ -114,7 +114,7 @@ def test_post_build_drift_never_passes(request_case, monkeypatch, after, reason)
     assert "local_id" not in report and not report["deployed"]
 
 
-def simulate_cache(monkeypatch, tmp_path):
+def simulate_cache(monkeypatch, tmp_path, *, engine_fd=55):
     engine = subprocess.run
     commands = []
     failures = []
@@ -122,7 +122,7 @@ def simulate_cache(monkeypatch, tmp_path):
     def run(cmd, **kwargs):
         if cmd[:3] != ["docker", "buildx", "build"]:
             return engine(cmd, **kwargs)
-        assert kwargs["pass_fds"] == (55,)
+        assert kwargs["pass_fds"] == (engine_fd,)
         assert "--output=type=cacheonly" in cmd and "--tag" not in cmd and "--load" not in cmd
         assert "--network=none" in cmd and "--pull=false" in cmd and "--build-context" in cmd
         assert cmd[cmd.index("--builder") + 1] == "synthetic"

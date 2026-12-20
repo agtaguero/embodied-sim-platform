@@ -366,8 +366,23 @@ python3 -B scripts/dev/local_main_event.py "${event[@]}"
 无法证明之后没有线下修改。仅准备、事后补做确认、多 Helm 发布和缺少记录的历史站点沿用原有保守比较。
 回退、撤回后的暂停流程保持不变。带标记的读回与站点、账本、提交或摘要不符时暂停，不猜测版本。
 
-只有打算在本机实际构建候选镜像时才加 `--build`。采用[本机限额](#限制本机候选镜像)和相同的离线基础镜像。
-`PEAKS` 为角色到峰值字节数的 JSON 对象，覆盖所有命中项，值须为正整数。按需逐项加 `--existing FILE SHA256`
+需要验证本次变更的 Dockerfile 时，可选择只写缓存。采用[本机限额](#限制本机候选镜像)和相同的离线基础镜像。
+`TOTAL_CACHE_BYTES` 限制当前构建器的总缓存，`PEAKS` 为命中角色各自的预计峰值字节数。
+
+```bash
+python3 -B scripts/dev/local_main_event.py "${event[@]}" --cache-only "$TOTAL_CACHE_BYTES" \
+  --limits "$LIMITS" "$LIMITS_SHA256" --peaks "$PEAKS" "$PEAKS_SHA256" \
+  --scratch-directory "$SCRATCH" --scratch-free-bytes "$SCRATCH_RESERVE"
+```
+
+此模式要求同样的回归证据、站点账本和完整角色选择，不能与 `--existing` 或 `--build` 混用。
+从暂存前到最后一个目标完成，持有本机构建锁，检查构建器和全部镜像绑定，逐项核对缓存与可用空间。
+标签和配置数已达上限时仍可验证，超限或峰值无法容纳时暂停。临时交接文件在正常退出时释放。
+`sim-platform-main-cache-check.v1` 的 `cache_batch.checked` 列出已检查角色，整批成功看顶层 `decision=cache-only`。
+每次调用都会重新核对当前输入，不认领正式事件，不产生镜像或发布回执。重复调用可命中构建缓存。
+
+生成本机候选镜像时显式加 `--build`。
+`PEAKS` 仍须为覆盖所有命中角色的正整数字节数 JSON 对象。按需逐项加 `--existing FILE SHA256`
 复核同一输入已保留的普通构建回执。未提供所需回执或容量不足时不会覆盖已有标签。
 
 ```bash

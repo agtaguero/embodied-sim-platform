@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 
 if __package__:
     from . import build_image_batch as batch, local_regression, site_build_evidence as evidence, site_delivery as site
@@ -140,6 +141,60 @@ def _options(args, request, directory, work, staged, existing, target):
     )
 
 
+def _stage(root, args, event, request, work, engine_fd, state, current, limits):
+    peaks = request["peak_bytes"]
+    reserve = args.scratch_free_bytes
+    if current["docker_device"] == args.scratch_directory.stat().st_dev:
+        reserve = max(reserve, limits["reserve_bytes"])
+    work.mkdir(mode=0o700)
+    report = offline.check(
+        root, args.commit, (), Path(args.inputs[0]), args.inputs[1], request["bases"], state=state,
+        extensions=args.extend_catalog, local_bases=True, verify_layers=True,
+        stage_directory=work / "staged", min_free_bytes=reserve, stage_peaks=peaks, engine_fd=engine_fd,
+    )
+    _write(work / "materials.json", report)
+    if report["blocked"] or report["staged"] != event["rebuild"] or not report["package_payloads_checked"]:
+        return None, dict(decision="hold", blockers=["material-check"],
+                          blocked={role: report["roles"][role]["blockers"] for role in report["blocked"]})
+    staged = dict(handoff_sha256=sha256(_encode(event)).hexdigest(),
+                  receipts={role: report["roles"][role]["staging"]["sha256"] for role in event["rebuild"]})
+    return staged, None
+
+
+def _cache_check(root, args, event, bases):
+    # Diagnostic only. Neither consume a one-shot publication claim nor write an
+    # ordinary receipt. A later official build must recheck its own full budget.
+    request = _request(args, event, bases)
+    with single.serial(args.scratch_directory) as engine_fd:
+        state = _guard(root, args.state, event)
+        limits = single.pinned(*args.limits)
+        current = single.inventory.snapshot()
+        before = single.inventory.cache_snapshot(args.scratch_directory)
+        largest = argparse.Namespace(peak_bytes=max(request["peak_bytes"].values()), cache_only=args.cache_only,
+                                     scratch_free_bytes=args.scratch_free_bytes)
+        blocked = single.cache_blockers(before, largest, limits, current)
+        if blocked:
+            return dict(decision="hold", blockers=sorted(blocked))
+        with tempfile.TemporaryDirectory(prefix=".main-cache-", dir=args.scratch_directory) as tmp:
+            directory = Path(tmp)
+            work = directory / "check"
+            _write(directory / "handoff.json", event)
+            staged, held = _stage(root, args, event, request, work, engine_fd, state, current, limits)
+            if held:
+                return held
+            options = _options(args, request, directory, work, staged, {}, None)
+            options.cache_only = args.cache_only
+            options.resume = None
+            options.cache_origin = before
+            result = batch.run_locked(root, options, engine_fd)
+            if result["decision"] == "cache-only":
+                evidence._same(event, _review(root, args, bases), "final cache handoff")
+                evidence._same(request, _request(args, event, bases), "final cache inputs")
+                local_regression.verify(root, args.commit, *args.regression)
+                _guard(root, args.state, event)
+            return dict(decision=result["decision"], blockers=result["blockers"], cache_batch=result)
+
+
 def _build(root, args, event, request, directory, work, engine_fd):
     state = _guard(root, args.state, event)
     limits = single.pinned(*args.limits)
@@ -152,21 +207,9 @@ def _build(root, args, event, request, directory, work, engine_fd):
     blocked.extend(single.inventory.workspace_blockers(current, limits, args, new.values(), staging=max(peaks.values())))
     if blocked:
         return dict(decision="hold", blockers=sorted(blocked), blocked={})
-    reserve = args.scratch_free_bytes
-    if current["docker_device"] == args.scratch_directory.stat().st_dev:
-        reserve = max(reserve, limits["reserve_bytes"])
-    work.mkdir(mode=0o700)
-    report = offline.check(
-        root, args.commit, (), Path(args.inputs[0]), args.inputs[1], request["bases"], state=state,
-        extensions=args.extend_catalog, local_bases=True, verify_layers=True,
-        stage_directory=work / "staged", min_free_bytes=reserve, stage_peaks=peaks, engine_fd=engine_fd,
-    )
-    _write(work / "materials.json", report)
-    if report["blocked"] or report["staged"] != event["rebuild"] or not report["package_payloads_checked"]:
-        return dict(decision="hold", blockers=["material-check"],
-                    blocked={role: report["roles"][role]["blockers"] for role in report["blocked"]})
-    staged = dict(handoff_sha256=sha256(_encode(event)).hexdigest(),
-                  receipts={role: report["roles"][role]["staging"]["sha256"] for role in event["rebuild"]})
+    staged, held = _stage(root, args, event, request, work, engine_fd, state, current, limits)
+    if held:
+        return held
     staged_pin = _write(directory / "staged.json", staged)
     output = work / "built"
     output.mkdir(mode=0o700)
@@ -216,6 +259,9 @@ def _repeat(root, args, event, request, directory, work):
 
 
 def run(root, args):
+    cache = getattr(args, "cache_only", None)
+    if cache is not None and (type(cache) is not int or cache <= 0 or args.build or args.existing):
+        raise ValueError("Use a positive cache limit without ordinary builds or reuse")
     site.current_main(root, args.commit)
     regression = local_regression.verify(root, args.commit, *args.regression)
     bases = {key: getattr(args, key.lower()) for key in offline.DEFAULTS}
@@ -224,6 +270,11 @@ def run(root, args):
                     regression_sha256=args.regression[1], passed=regression["passed"], skipped=regression["skipped"],
                     decision=event["decision"], rebuild=event["rebuild"], blocked=event["blocked"],
                     deployment_paths=event["deployment_paths"], duplicate=False, deployed=False)
+    if cache is not None:
+        response.update(schema="sim-platform-main-cache-check.v1", claimed=False, cache_limit_bytes=cache)
+        if event["decision"] == "build":
+            response.update(_cache_check(root, args, event, bases))
+        return response
     if not args.build or event["decision"] != "build":
         return response
     anchor = args.state.parent / "main-events"
@@ -287,7 +338,10 @@ def main(argv=None):
                             default=[] if repeated else None)
     parser.add_argument("--scratch-directory", type=Path)
     parser.add_argument("--scratch-free-bytes", type=int)
-    parser.add_argument("--build", action="store_true", help="Claim and build a new local event at most once")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--build", action="store_true", help="Claim and build a new local event at most once")
+    action.add_argument("--cache-only", type=int, metavar="TOTAL_CACHE_BYTES",
+                        help="Check this update in the build cache without claiming the publication event")
     args = parser.parse_args(argv)
     try:
         result = run(single.build.ROOT, args)

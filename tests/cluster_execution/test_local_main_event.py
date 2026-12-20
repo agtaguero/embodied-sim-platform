@@ -10,6 +10,7 @@ import tempfile
 import pytest
 
 from scripts.dev import local_main_event as events, local_regression as gate
+from . import test_cache_only_build as cache_cases
 from . import test_site_build_evidence as cases, test_image_handoff as handoffs
 from .test_plan_image_updates import commit
 
@@ -68,6 +69,59 @@ def invoke(update, capsys, *extra, expected=0, preview=False):
     code = events.main([*update.cli, *extra, *([] if preview else ["--build"])])
     assert code == expected
     return json.loads(capsys.readouterr().out)
+
+
+@pytest.fixture
+def main_cache(update, monkeypatch, tmp_path):
+    commands, failures, _ = cache_cases.simulate_cache(monkeypatch, tmp_path, engine_fd=update.engine_fd)
+    full = cases.engine.write(tmp_path / "no-room", dict(cases.engine.LIMITS, max_tags=0, max_ids=0,
+                                                        max_logical_bytes=0, max_role_builds=0))
+    update.cli += ["--limits", *full]
+    return commands, failures
+
+
+def test_full_image_budget_still_allows_an_isolated_main_cache_check(update, main_cache, capsys):
+    commands, _ = main_cache
+    ledger = update.path.read_bytes()
+    for count in (1, 2):
+        result = invoke(update, capsys, "--cache-only", "40", preview=True)
+        assert result["schema"] == "sim-platform-main-cache-check.v1"
+        assert result["decision"] == "cache-only" and not result["deployed"]
+        assert not result["claimed"] and "batch_sha256" not in result
+        batch = result["cache_batch"]
+        assert batch["event_id"] == result["event_id"] and result["cache_limit_bytes"] == 40
+        assert batch["decision"] == "cache-only" and batch["checked"] == result["rebuild"]
+        assert batch["additional_tags"] == 0 and not batch["built"]
+        assert len(commands) == 2 * count and update.calls == ["stage"] * (count * 2)
+        assert update.path.read_bytes() == ledger and not update.anchor.exists() and not update.tags
+        assert not list(update.scratch.iterdir())
+    held = invoke(update, capsys, expected=1)
+    assert "max_tags" in held["blockers"] and not held["duplicate"] and len(commands) == 4
+
+
+@pytest.mark.parametrize("fault,reason", [
+    ("limit", "cache-limit"), ("staging", "engine-images-changed"), ("failure", "cache-build-failed"),
+])
+def test_main_cache_refuses_unreserved_or_incomplete_work(update, main_cache, monkeypatch, capsys, fault, reason):
+    commands, failures = main_cache
+    if fault == "staging":
+        monkeypatch.setattr(events.single.inventory, "cache_snapshot",
+                            lambda _: cache_cases.sample(image_rows=7 if update.calls else 6))
+    if fault == "failure":
+        failures.append("interrupted")
+    result = invoke(update, capsys, "--cache-only", "39" if fault == "limit" else "40", preview=True, expected=1)
+    assert result["decision"] == "hold" and reason in result["blockers"]
+    assert len(commands) == int(fault == "failure") and len(update.calls) == (0 if fault == "limit" else 2)
+    assert not update.anchor.exists() and not update.tags and not list(update.scratch.iterdir())
+
+
+@pytest.mark.parametrize("extra", [
+    ["--build"], ["--existing", "unused", "0" * 64], ["--cache-only", "0"], ["--cache-only", "-2"],
+])
+def test_main_cache_cannot_mix_receipts_or_disable_limits(update, main_cache, capsys, extra):
+    with pytest.raises(SystemExit) as error:
+        invoke(update, capsys, "--cache-only", "40", *extra, preview=True)
+    assert error.value.code == 2 and not main_cache[0] and not update.calls and not update.anchor.exists()
 
 
 def test_staging_and_build_share_a_single_scratch_and_engine_reservation(update, capsys, monkeypatch):
@@ -286,8 +340,10 @@ def test_unchecked_tip_cannot_use_old_success_and_reverted_change_is_a_noop(upda
     git(update.repo, "rm", "--quiet", "local_platform/shared.py")
     changed(update, commit(update.repo), tmp_path)
     assert invoke(update, capsys)["decision"] == "noop"
+    assert invoke(update, capsys, "--cache-only", "40", preview=True)["decision"] == "noop"
     changed(update, commit(update.repo, **{handoffs.CHART: "replicas: 1\n"}), tmp_path)
     assert invoke(update, capsys, expected=1)["decision"] == "deployment-review"
+    assert invoke(update, capsys, "--cache-only", "40", preview=True, expected=1)["decision"] == "deployment-review"
     assert not update.calls and not update.anchor.exists()
 
 
@@ -338,12 +394,15 @@ def test_staging_failure_does_not_start_engine_or_turn_into_a_later_success(upda
 
 
 @pytest.mark.parametrize("move", ["main", "pause", "pending", "ledger", "regression"])
-def test_changed_authority_at_completion_never_finalizes_the_event(update, capsys, monkeypatch, move):
+@pytest.mark.parametrize("cache", [True, False])
+def test_changed_authority_at_completion_never_finalizes_the_event(update, capsys, monkeypatch, move, cache, tmp_path):
+    if cache:
+        commands, _, _ = cache_cases.simulate_cache(monkeypatch, tmp_path, engine_fd=update.engine_fd)
     run = events.batch.run_locked
 
     def race(*args):
         result = run(*args)
-        assert result["decision"] == "built"
+        assert result["decision"] == ("cache-only" if cache else "built")
         if move == "main":
             commit(update.repo, **{"next": "newer"})
         elif move == "pause":
@@ -359,7 +418,13 @@ def test_changed_authority_at_completion_never_finalizes_the_event(update, capsy
 
     monkeypatch.setattr(events.batch, "run_locked", race)
     with pytest.raises(SystemExit):
-        invoke(update, capsys)
+        if cache:
+            invoke(update, capsys, "--cache-only", "40", preview=True)
+        else:
+            invoke(update, capsys)
+    if cache:
+        assert len(commands) == 2 and not update.anchor.exists() and not list(update.scratch.iterdir())
+        return
     assert update.calls.count("build") == 2
     assert not list(update.anchor.rglob("result.json"))
     assert len(list(update.scratch.rglob(".batch-progress-*"))) == 2
