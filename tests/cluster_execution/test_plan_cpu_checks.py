@@ -1,0 +1,220 @@
+"""Use actual offline pilot evidence and synthetic Kubernetes observations. Nothing is submitted."""
+
+from copy import deepcopy
+from hashlib import sha256
+import json
+import subprocess
+
+import pytest
+
+from scripts.dev import pilot_image_checks, plan_cpu_checks as checks, review_cpu_pilot
+from . import test_cpu_pilot_review as initial
+
+
+batch, stage, pilot = initial.batch, initial.stage, initial.pilot
+ROLES = review_cpu_pilot.ROLES
+PULL = "candidate.invalid:5001"
+NAMESPACE = "cpu-checks"
+TOKEN = checks.image_promotion.QUALIFICATION_PLAN
+
+
+def save(path, data):
+    raw = (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
+    path.write_bytes(raw)
+    return str(path), sha256(raw).hexdigest()
+
+
+@pytest.fixture
+def reviewed(pilot, tmp_path, monkeypatch):
+    report = review_cpu_pilot.review(**pilot)
+    args = dict(review=save(tmp_path / "review.json", report), plan=save(tmp_path / "plan.json", report["plan"]),
+                candidate_pull=PULL, namespace=NAMESPACE)
+    run = subprocess.run
+
+    def local_git(cmd, **options):
+        assert cmd[0] == "git" and options["env"]["GIT_ALLOW_PROTOCOL"] == ""
+        assert options["env"]["GIT_NO_LAZY_FETCH"] == "1"
+        return run(cmd, **options)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("No live site, registry, candidate store or Docker calls")
+
+    monkeypatch.setattr(subprocess, "run", local_git)
+    monkeypatch.setattr(checks.image_promotion, "client", forbidden)
+    monkeypatch.setattr(checks.image_promotion, "command_json", forbidden)
+    monkeypatch.setattr(review_cpu_pilot.candidates, "review", forbidden)
+    monkeypatch.setattr(checks.release.build, "ROOT", pilot["root"])
+    return report, args
+
+
+def cli(capsys, review, plan, candidate_pull, namespace, replay=(), *, reject=False):
+    args = ["--review", *review, "--plan", *plan, "--candidate-pull", candidate_pull, "--namespace", namespace]
+    for row in replay:
+        args.extend(["--replay", *row])
+    if reject:
+        with pytest.raises(SystemExit) as exc:
+            checks.main(args)
+        assert exc.value.code == 2 and not capsys.readouterr().out
+        return
+    assert checks.main(args) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def test_only_three_unsubmitted_nonroot_jobs_from_reviewed_initial_release(reviewed, tmp_path, capsys):
+    report, args = reviewed
+    before = set(tmp_path.iterdir())
+    result = cli(capsys, **args)
+    assert result == cli(capsys, **args) and set(tmp_path.iterdir()) == before
+    assert result["status"] == "review-required" and result["replayed"] == []
+    assert result["plan_sha256"] == args["plan"][1] != report["plan_fingerprint"]
+    assert result["review_sha256"] == args["review"][1]
+    assert sorted(result["jobs"]) == list(ROLES)
+    for role, job in result["jobs"].items():
+        assert (job["apiVersion"], job["kind"]) == ("batch/v1", "Job")
+        assert "status" not in job and "uid" not in job["metadata"]
+        assert job["metadata"]["namespace"] == NAMESPACE and job["metadata"]["labels"][checks.ROLE] == role
+        spec = job["spec"]
+        assert spec["backoffLimit"] == 0 and spec["activeDeadlineSeconds"] > 0
+        for entry in (job, spec["template"]):
+            assert entry["metadata"]["annotations"][TOKEN] == args["plan"][1]
+        pod = spec["template"]["spec"]
+        assert pod["restartPolicy"] == "Never" and pod["automountServiceAccountToken"] is False
+        assert pod["securityContext"]["runAsNonRoot"] and pod["securityContext"]["runAsUser"] > 0
+        assert pod["securityContext"]["seccompProfile"]["type"] == "RuntimeDefault"
+        assert pod["volumes"] == [{"name": "scratch", "emptyDir": {"sizeLimit": "64Mi"}}]
+        container, = pod["containers"]
+        assert container["image"] == f"{PULL}/sim-platform-build/{role}@" + report["plan"]["images"][role]
+        assert container["command"] + container["args"] == pilot_image_checks.command(role)
+        assert container["securityContext"]["allowPrivilegeEscalation"] is False
+        assert container["securityContext"]["readOnlyRootFilesystem"] is True
+        assert container["securityContext"]["capabilities"] == {"drop": ["ALL"]}
+        assert {"memory", "cpu"} <= container["resources"]["limits"].keys()
+        assert container["volumeMounts"] == [{"name": "scratch", "mountPath": "/tmp"}]
+        assert not {"env", "envFrom", "lifecycle"} & container.keys()
+
+
+@pytest.mark.parametrize("target", [
+    "http://candidate.invalid", "user@candidate.invalid", "candidate.invalid/repo", "invalid",
+    "candidate.invalid:", "candidate.invalid:0", "candidate.invalid:65536", "127.0.0.300:5000",
+    "candidate.invalid\n", "bad..name:5000", "a" * 64 + ".invalid",
+])
+def test_ambiguous_registry_is_not_a_candidate_authority(target):
+    with pytest.raises(ValueError):
+        checks._target(target, NAMESPACE)
+
+
+def test_distinct_file_hashes_complete_oci_and_verified_r1_are_required(reviewed, tmp_path, capsys):
+    report, args = reviewed
+
+    def reject(**change):
+        cli(capsys, **{**args, **change}, reject=True)
+
+    reject(plan=(args["plan"][0], report["plan_fingerprint"]))
+    reject(review=(args["review"][0], args["plan"][1]))
+    reject(namespace="wrong.namespace")
+    reject(namespace="a" * 64)
+    reject(namespace="not-valid-")
+    reject(plan=save(tmp_path / "other", dict(report["plan"], revision="r2")))
+    for path, value in [
+        ("qualified", True), ("deployed", 0), ("approved", True), ("status", "accepted"),
+        ("oci.diff_ids_checked", False), ("oci.deleted", True),
+        ("oci.layer_digests_checked", False), ("oci.images", {}), ("evidence.receipts", {}),
+        ("evidence.receipts.control.sealed_sha256", "a" * 64), ("source_commit", "a" * 40),
+        ("plan_fingerprint", "f" * 64), ("plan.revision", "r2"), ("plan.images.web", "sha256:" + "1" * 64),
+        ("plan.rebuild.state_sha256", "f" * 64), ("plan.rebuild.builds", {}),
+    ]:
+        copy = deepcopy(report)
+        *fields, key = path.split(".")
+        target = copy
+        for name in fields:
+            target = target[name]
+        target[key] = value
+        if path.startswith("plan."):
+            copy["plan_fingerprint"] = checks.release.fingerprint(copy["plan"])
+        reject(review=save(tmp_path / "changed", copy), plan=save(tmp_path / "other", copy["plan"]))
+    plan = deepcopy(report["plan"])
+    plan["rebuild"]["state_sha256"] = "a" * 64
+    reject(review=save(tmp_path / "changed", dict(report, plan=plan)))
+
+
+def observe(job, config):
+    job = deepcopy(job)
+    meta = job["metadata"]
+    meta.update(uid="job-" + meta["name"])
+    job["status"] = dict(succeeded=1, conditions=[dict(type="Complete", status="True")])
+    pod = deepcopy(job["spec"]["template"])
+    owner = dict(apiVersion="batch/v1", kind="Job", name=meta["name"], uid=meta["uid"], controller=True)
+    pod["metadata"].update(uid="pod-" + meta["name"], namespace=NAMESPACE, ownerReferences=[owner])
+    pod["metadata"]["labels"]["batch.kubernetes.io/controller-uid"] = meta["uid"]
+    container = pod["spec"]["containers"][0]
+    container.update(terminationMessagePath="/dev/termination-log", terminationMessagePolicy="File")
+    pod["spec"].update(nodeName="synthetic", serviceAccountName="default", dnsPolicy="ClusterFirst")
+    observed = "containerd://" + config if config else container["image"]
+    status = dict(name=container["name"], restartCount=0, imageID=observed, state=dict(terminated=dict(exitCode=0)))
+    pod.update(apiVersion="v1", kind="Pod", status=dict(phase="Succeeded", containerStatuses=[status]))
+    return job, dict(apiVersion="v1", kind="PodList" if config else "List", items=[pod])
+
+
+def test_replay_checks_fixed_commands_even_when_job_and_pod_agree(reviewed, tmp_path, capsys):
+    report, args = reviewed
+    result = cli(capsys, **args)
+    configs = {r["role"]: r["config"] for r in report["oci"]["images"].values()}
+
+    def pin(role, job, pods):
+        return role, *save(tmp_path / (role + "-job"), job), *save(tmp_path / (role + "-pods"), pods)
+
+    rows = [pin(r, *observe(result["jobs"][r], configs[r] if i else None)) for i, r in enumerate(ROLES)]
+    checked = cli(capsys, **args, replay=rows[::-1])
+    assert checked == dict(result, replayed=list(ROLES))
+    assert not {"proof", "jobUID", "podUID", "podImages"}.intersection(checked)
+    for flag in ("qualified", "approved", "submitted", "deployed", "network_isolation_verified"):
+        assert checked[flag] is False
+    for bad in (rows[:-1], [rows[0], *rows[:2]], [(*rows[0][:-1], "a" * 64), *rows[1:]]):
+        cli(capsys, **args, replay=bad, reject=True)
+    for fault in ("skip", "empty", "foreign", "role", "extra", "token", "deadline", "uid", "digest", "same-pod",
+                  "exit", "another", "truncated", "changed", "mount", "env", "sidecar", "writable", "restarted"):
+        job, listing = observe(result["jobs"]["control"], configs["control"])
+        pod = listing["items"][0]
+        status = pod["status"]["containerStatuses"][0]
+        for entry in (job["spec"]["template"], pod):
+            spec = entry["spec"]
+            container = spec["containers"][0]
+            if fault == "skip":
+                container.update(command=["/bin/true"], args=[])
+            elif fault == "empty":
+                container.update(command=[], args=[])
+            elif fault == "foreign":
+                container["image"] = container["image"].replace(PULL, "other.invalid")
+            elif fault == "role":
+                container["image"] = container["image"].replace("/control@", "/web@")
+            elif fault == "token":
+                spec["automountServiceAccountToken"] = True
+            elif fault == "changed":
+                entry["metadata"]["annotations"][TOKEN] = report["plan_fingerprint"]
+            elif fault == "mount":
+                spec["volumes"][0] = dict(name="scratch", hostPath=dict(path="/tmp"))
+            elif fault == "env":
+                container["envFrom"] = [{"secretRef": {"name": "unrequested"}}]
+            elif fault == "sidecar":
+                spec["initContainers"] = [deepcopy(container)]
+            elif fault == "writable":
+                container["securityContext"]["readOnlyRootFilesystem"] = False
+        if fault == "extra":
+            listing["items"].append(deepcopy(pod))
+        elif fault == "truncated":
+            listing["metadata"] = {"continue": "next"}
+        elif fault == "deadline":
+            job["spec"].pop("activeDeadlineSeconds")
+        elif fault == "uid":
+            pod["metadata"]["ownerReferences"][0]["uid"] = "previous"
+        elif fault == "same-pod":
+            pod["metadata"]["uid"] = "pod-" + result["jobs"]["web"]["metadata"]["name"]
+        elif fault == "digest":
+            status["imageID"] = "containerd://" + configs["web"]
+        elif fault == "exit":
+            status["state"]["terminated"]["exitCode"] = 137
+        elif fault == "another":
+            job["metadata"]["namespace"] = "different"
+        elif fault == "restarted":
+            status["restartCount"] = 1
+        cli(capsys, **args, replay=[pin("control", job, listing), *rows[1:]], reject=True)

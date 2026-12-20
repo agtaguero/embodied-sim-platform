@@ -363,6 +363,20 @@ python3 -B scripts/dev/review_cpu_pilot.py --commit "$COMMIT" --store "$CANDIDAT
 命令本身只输出 JSON。实际检查使用非特权用户、只读根、可写的临时 `/tmp`，不联网、不挂载站点文件。
 容器退出码须为零，末行应包含对应的角色和检查项。它只检查入口、依赖或临时数据，不能替代业务和站点验收。
 
+用上一节的完整输出和其中的 `plan` 对象分别保存为文件，独立核对两份文件的字节摘要。
+以下命令只生成三份 Job 草案，目标地址和命名空间须取自拟用的候选库及隔离验收区。
+
+```bash
+python3 -B scripts/dev/plan_cpu_checks.py \
+  --review "$REVIEW" "$REVIEW_SHA256" --plan "$PLAN" "$PLAN_SHA256" \
+  --candidate-pull "$CANDIDATE_PULL" --namespace "$CHECK_NAMESPACE"
+```
+
+每个 Job 固定镜像清单摘要、命令、1 核、512 MiB、128 MiB 临时存储、64 MiB 临时卷和 180 秒上限。
+实际提交前另核实候选镜像可拉取、站点网络隔离及授权。若已有现场记录，按角色各追加一次
+`--replay ROLE JOB_FILE JOB_SHA256 POD_LIST_FILE POD_LIST_SHA256`，提供对应的完整 Job 与该 Job 的全部 Pod 列表。
+检查两侧模板、属主、运行镜像和成功退出，拒绝重启、额外容器及跨角色复用。回放不发放验收资格，也不能证明站点网络隔离。
+
 ### 从站点批次生成更新计划
 
 只供已有首个已验版本的站点使用。[交接](#核对本地主线事件)的决定须为 `build`，对应的
