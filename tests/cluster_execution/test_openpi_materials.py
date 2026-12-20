@@ -6,6 +6,7 @@ import json
 import subprocess
 import tarfile
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 
@@ -165,9 +166,11 @@ def test_source_pack_uses_commit_bytes_not_checkout_or_ignored_files(tmp_path):
 
     git("init", "--quiet", "--template=")
     contents = {"pyproject.toml": b"metadata", "uv.lock": b"lock", "src.py": b"no execution"}
-    for name, payload in contents.items():
+    packaging = {check.CLIENT_PROJECT: b"client", "README.md": b"readme", "LICENSE": b"license"}
+    for name, payload in (contents | packaging).items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_bytes(payload)
-    git("add", "--", *contents)
+    git("add", "--", *contents, *packaging)
     git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "frozen")
     revision = git("rev-parse", "HEAD").decode().strip()
     (tmp_path / "uv.lock").write_bytes(b"working tree")
@@ -175,6 +178,16 @@ def test_source_pack_uses_commit_bytes_not_checkout_or_ignored_files(tmp_path):
     spec = dict(repository="https://github.com/Physical-Intelligence/openpi.git", revision=revision,
                 files_sha256={name: sha256(data).hexdigest() for name, data in contents.items()})
     assert sources.base_files(store, spec)["uv.lock"] == b"lock"
+    pins = {name: sha256(raw).hexdigest() for name, raw in packaging.items()}
+    (tmp_path / check.CLIENT_PROJECT).write_bytes(b"uncommitted")
+    selected = sources.base_files(store, spec, build_files=pins)
+    assert packaging.items() <= selected.items() and spec["files_sha256"].keys() == contents.keys()
+    with pytest.raises(ValueError, match="digest mismatch"):
+        sources.base_files(store, spec, build_files={**pins, "LICENSE": "0" * 64})
+    with pytest.raises(ValueError, match="conflicts"):
+        sources.base_files(store, spec, build_files={"uv.lock": "0" * 64})
+    with pytest.raises(ValueError, match="Missing regular"):
+        sources.base_files(store, spec, build_files={"untracked": "0" * 64})
     spec["files_sha256"]["src.py"] = "a" * 64
     with pytest.raises(ValueError, match="digest mismatch"):
         sources.base_files(store, spec)
@@ -226,3 +239,102 @@ def test_repack_and_upstream_archive_are_distinct_and_both_content_and_bytes_are
     dest.write_bytes(b"modified")
     with pytest.raises(ValueError, match="independent digest"):
         sources.fork_files(tmp_path, digest, spec)
+
+
+@pytest.fixture
+def workspace():
+    backend = b'[build-system]\nrequires = ["hatchling"]\nbuild-backend = "hatchling.build"\n'
+    root = b"""
+        [project]
+        name = "openpi"
+        version = "0.1.0"
+        requires-python = ">=3.11"
+        dependencies = ["openpi-client"]
+        readme = "README.md"
+        license = {file = "LICENSE"}
+        [tool.uv.workspace]
+        members = ["packages/*"]
+        [tool.uv.sources]
+        openpi-client = {workspace = true}
+    """
+    client = b"""
+        [project]
+        name = "openpi-client"
+        version = "0.1.0"
+        requires-python = ">=3.7"
+        dependencies = ["numpy>=1.22.4,<2.0.0"]
+    """
+    files = {"pyproject.toml": root + backend, check.CLIENT_PROJECT: client + backend,
+             "README.md": b"readme", "LICENSE": b"license", "uv.lock": b"locked"}
+    packages = {name: {"source": {"editable": path}} for name, path in
+                (("openpi", "."), ("openpi-client", "packages/openpi-client"))}
+    versions = {"openpi": "0.1.0", "openpi-client": "0.1.0", "numpy": "1.26.4"}
+    registered = {"src/openpi/__init__.py", "packages/openpi-client/src/openpi_client/__init__.py"}
+    return files, packages, versions, registered
+
+
+def test_nested_editable_is_not_a_gitlink_and_the_two_clients_can_disagree(workspace):
+    base = check.build_projects(*workspace, "openpi-source")
+    assert base["projects"]["openpi"]["native_path_accepted"] is True
+    assert base["build_tools_in_uv_lock"] == {}
+    client = base["projects"]["openpi-client"]
+    assert client["native_path_accepted"] is False and client["declaration_conflicts"] == {}
+    assert client["directory"] == "openpi-source/packages/openpi-client"
+    assert client["build_system"] == {"requires": ["hatchling"], "build-backend": "hatchling.build"}
+    files = workspace[0]
+    files[check.CLIENT_PROJECT] = files[check.CLIENT_PROJECT].replace(b"numpy>=1.22.4,<2.0.0", b"tree>=0.2.4")
+    fork = check.build_projects(*workspace, "openpi-robocasa-source")
+    assert fork["packaging_sha256"][check.CLIENT_PROJECT] != base["packaging_sha256"][check.CLIENT_PROJECT]
+    assert fork["projects"]["openpi"]["declaration_conflicts"] == {}
+    assert fork["projects"]["openpi-client"]["declaration_conflicts"] == {
+        "tree": {"installed_reference": None, "requested": ">=0.2.4"}}
+
+
+@pytest.mark.parametrize("source,old,new", [
+    ("pyproject.toml", b"hatchling.build", b"unregistered"),
+    ("pyproject.toml", b"workspace = true", b"workspace = 1"),
+    ("pyproject.toml", b"README.md", b"../other"),
+    ("pyproject.toml", b">=3.11", b">=3.12"),
+    (check.CLIENT_PROJECT, b'hatchling"', b'hatchling", "extra-tool"'),
+    (check.CLIENT_PROJECT, b'[build-system]', b'[build-system]\nbackend-path = ["."]'),
+    (check.CLIENT_PROJECT, b"0.1.0", b"0.1.1"),
+    (check.CLIENT_PROJECT, b"openpi-client", b"other"),
+])
+def test_unknown_project_build_inputs_are_rejected(workspace, source, old, new):
+    files = workspace[0]
+    files[source] = files[source].replace(old, new)
+    with pytest.raises(ValueError, match="OpenPI"):
+        check.build_projects(*workspace, "openpi-source")
+
+
+@pytest.mark.parametrize("fault", ["license", "client", "layout"])
+def test_missing_or_misplaced_packaging_sources_block_the_layout(workspace, fault):
+    files, packages, _, registered = workspace
+    if fault == "license":
+        del files["LICENSE"]
+    elif fault == "client":
+        registered.remove("packages/openpi-client/src/openpi_client/__init__.py")
+    else:
+        packages["openpi-client"]["source"] = {"editable": "other"}
+    with pytest.raises(ValueError, match="OpenPI"):
+        check.build_projects(*workspace, "openpi-source")
+
+
+def test_matched_backend_wheel_remains_unlocked_and_cannot_prove_the_build_chain(tmp_path):
+    path = tmp_path / "candidate"
+    store = SimpleNamespace(wheels={"hatchling-1.0-cp312-cp312-linux_x86_64.whl": "1" * 64},
+                            blob=lambda digest: path)
+    missing = check.build_toolchain(store, True)
+    assert missing["missing_target_wheels"] == ["hatchling"] and missing["tag_matched_wheels"] == {}
+    with ZipFile(path, "w") as archive:
+        archive.writestr("hatchling-1.0.dist-info/WHEEL", "Wheel-Version: 1.0\nTag: py3-none-any\n")
+        archive.writestr("hatchling/build.py", "raise RuntimeError('verification must not import a backend')")
+    name = "hatchling-1.0-py3-none-any.whl"
+    store.wheels[name] = digest = sha256(path.read_bytes()).hexdigest()
+    found = check.build_toolchain(store, True)
+    assert found["tag_matched_wheels"] == {name: digest} and found["missing_target_wheels"] == []
+    assert found["unlocked"] == ["hatchling"] and not found["dependencies_checked"] and not found["installed"]
+    path.write_bytes(b"changed")
+    assert check.build_toolchain(store, False)["unlocked"] == ["hatchling"]
+    with pytest.raises(ValueError, match="digest"):
+        check.build_toolchain(store, True)

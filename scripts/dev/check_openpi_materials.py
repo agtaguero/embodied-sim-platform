@@ -14,6 +14,7 @@ import zlib
 
 from packaging.markers import Marker
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name, parse_sdist_filename, parse_wheel_filename
 
 try:
@@ -40,6 +41,15 @@ BASE_ROLE = "policy-openpi"
 FORK_ROLE = "policy-openpi-robocasa"
 GIT = "https://github.com/huggingface/lerobot"
 ENV = target_environment("3.11")
+CLIENT_DIR = "packages/openpi-client"
+CLIENT_PROJECT = CLIENT_DIR + "/pyproject.toml"
+# Packaging inputs at the pinned base commit, separate from the runtime identity.
+# The RoboCasa repack has its own hashes for these files in its full source manifest.
+BASE_BUILD_FILES = {
+    CLIENT_PROJECT: "cacd55394787338bef9d6e7c2e4ecaefd0bc90b3362ac48fe20d9a7f201147d6",
+    "README.md": "567fc57766bd736664f50126cab8145af4071ca16cc5e238f2b11e369169c3b5",
+    "LICENSE": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+}
 
 
 def selections(lock, packages, extra, transport):
@@ -109,7 +119,7 @@ def upstream(files, lock, versions):
     }:
         raise ValueError("Unexpected LeRobot Git source")
     for name, source in (
-        ("openpi", {"editable": "."}), ("openpi-client", {"editable": "packages/openpi-client"}),
+        ("openpi", {"editable": "."}), ("openpi-client", {"editable": CLIENT_DIR}),
         ("lerobot", {"git": f"{GIT}?rev={rev}#{rev}"}),
     ):
         if items[name]["source"] != source or items[name]["version"] != versions[name]:
@@ -189,6 +199,69 @@ def project_mismatches(project, versions):
     return conflicts
 
 
+def build_projects(files, packages, versions, registered, checkout):
+    """Inspect PEP 517 declarations and source layout without importing either project."""
+    if files.keys() != sources.PROJECT_FILES.union(BASE_BUILD_FILES):
+        raise ValueError("Incomplete OpenPI packaging files")
+    root = tomllib.loads(files["pyproject.toml"].decode())
+    client = tomllib.loads(files[CLIENT_PROJECT].decode())
+    uv = root["tool"]["uv"]
+    member = uv["sources"]["openpi-client"]
+    if (uv["workspace"] != {"members": ["packages/*"]}
+            or member.keys() != {"workspace"} or member["workspace"] is not True
+            or "openpi-client" not in root["project"]["dependencies"]
+            or root["project"].get("readme") != "README.md" or root["project"].get("license") != {"file": "LICENSE"}
+            or any(key in client["project"] for key in ("readme", "license"))):
+        raise ValueError("Unexpected OpenPI workspace or packaging files")
+
+    projects = {}
+    for name, directory, data in (("openpi", ".", root), ("openpi-client", CLIENT_DIR, client)):
+        project = data["project"]
+        prefix = "" if directory == "." else directory + "/"
+        module = prefix + "src/" + name.replace("-", "_") + "/__init__.py"
+        if (project["name"] != name or project["version"] != versions[name] or project.get("dynamic")
+                or not project.get("requires-python")
+                or not SpecifierSet(project["requires-python"]).contains(ENV["python_full_version"])
+                or packages[name]["source"] != {"editable": directory} or module not in registered):
+            raise ValueError("OpenPI editable metadata or source differs for " + name)
+        if (data.get("build-system") != {"requires": ["hatchling"], "build-backend": "hatchling.build"}
+                or "hatch" in data.get("tool", {})):
+            raise ValueError("Unreviewed OpenPI build backend or build requirements for " + name)
+        # A workspace member is an ordinary nested directory, not a Git submodule.
+        # Ask the recipe validator about its path without claiming a checkout or install.
+        editable = {"directory": checkout if not prefix else checkout + "/" + directory,
+                    "distribution": name, "version": project["version"]}
+        try:
+            build.editable_packages({"editable_source": editable})
+        except ValueError:
+            accepts_path = False
+        else:
+            accepts_path = True
+        projects[name] = dict(editable, source=directory, module=module, native_path_accepted=accepts_path,
+                              build_system=data["build-system"], requires_python=project["requires-python"],
+                              declaration_conflicts=project_mismatches(project, versions))
+    return {
+        "projects": projects, "packaging_sha256": {path: sha256(raw).hexdigest() for path, raw in files.items()},
+        "build_tools_in_uv_lock": {name: packages[name]["version"] for name in root["build-system"]["requires"]
+                                  if name in packages},
+    }
+
+
+def build_toolchain(store, verify):
+    """Neither project pins Hatchling. Report matching catalog entries without selecting a version."""
+    candidates = {}
+    for filename, digest in sorted(store.wheels.items()):
+        if not filename.lower().startswith("hatchling-"):
+            continue
+        name, _, _, tags = parse_wheel_filename(filename)
+        if (name == "hatchling" and tags.intersection(target_tags(ENV["python_version"]))
+                and available(store, filename, digest, verify)):
+            candidates[filename] = digest
+    return {"unlocked": ["hatchling"], "missing_target_wheels": [] if candidates else ["hatchling"],
+            "tag_matched_wheels": candidates, "wheel_requires_python_checked": False,
+            "dependencies_checked": False, "installed": False}
+
+
 def fork_transfer(files, missing, fork):
     """Count only absent files, excluding the shared Git source and any unpinned build tools."""
     reference = {files[k]["sha256"]: files[k]["bytes"] for k in missing}
@@ -211,24 +284,30 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
     if (spec["revision"] != lock["openpi"] or spec["python"] != ENV["python_version"]
             or not spec["core_dependencies"].items() <= versions.items()):
         raise ValueError("OpenPI source or core dependency mismatch")
-    project, pkgs = upstream(sources.base_files(store, spec), lock, versions)
+    base_files = sources.base_files(store, spec, build_files=BASE_BUILD_FILES)
+    _, pkgs = upstream(base_files, lock, versions)
     base = dependencies(pkgs, ["openpi", "grpcio"])
     if base != versions.keys():
         raise ValueError("Upstream OpenPI dependencies do not match the historical package set")
-    if project_mismatches(project, versions):
+    layout = build_projects(base_files, pkgs, versions, spec["files_sha256"], "openpi-source")
+    if any(p["declaration_conflicts"] for p in layout["projects"].values()):
         raise ValueError("OpenPI direct dependencies conflict with the reference")
     report = {
         "schema": "sim-platform-openpi-check.v1", "lock_sha256": sha256(raw).hexdigest(),
         "catalog_sha256": store.checksum, "verified_indexed_payloads": verify,
-        "source": {"revision": spec["revision"], "registered_files": len(spec["files_sha256"])},
+        "source": {"revision": spec["revision"], "registered_files": len(spec["files_sha256"]), **layout},
+        "build_toolchain": build_toolchain(store, verify),
         "roles": [BASE_ROLE], "base_package_count": len(base), "built": False, "installed": False, "deployed": False,
     }
     if fork_digest:
         fork = json.loads(read(sources.FORK / "source.json"))
         if fork["revision"] != lock["robocasa"]:
             raise ValueError("RoboCasa source revision mismatch")
-        other, fork_pkgs = upstream(sources.fork_files(store.root, fork_digest, fork), lock, versions)
+        fork_files = sources.fork_files(store.root, fork_digest, fork, include=BASE_BUILD_FILES)
+        _, fork_pkgs = upstream(fork_files, lock, versions)
         combined = {**versions, **{k: r["version"] for k, r in selected.items()}}
+        layout = build_projects(fork_files, fork_pkgs, combined, {p["path"] for p in fork["files"]},
+                                "openpi-robocasa-source")
         upstream_set = dependencies(fork_pkgs, ["openpi", "grpcio", "pytest", "iniconfig", "pluggy", "packaging"])
         differences = {}
         for name, row in selected.items():
@@ -242,10 +321,11 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
         alternatives = fork_alternatives(store, fork_pkgs, additional | differences.keys(), verify)
         report["roles"].append(FORK_ROLE)
         report["robocasa"] = {
-            "revision": fork["revision"], "registered_files": len(fork["files"]),
+            "revision": fork["revision"], "registered_files": len(fork["files"]), **layout,
             "content_sha256": fork["content_sha256"], "repack_sha256": fork_digest,
             "upstream_archive_sha256": fork["archive_sha256"], "upstream_archive_verified": False,
-            "uv_differences": differences, "declaration_conflicts": project_mismatches(other, combined),
+            "uv_differences": differences,
+            "declaration_conflicts": layout["projects"]["openpi"]["declaration_conflicts"],
             "reference_count": len(combined), "upstream_count": len(upstream_set),
             "upstream_only": sorted(additional), "reference_only": sorted(combined.keys() - upstream_set),
             "alternative_inputs": alternatives,
@@ -298,7 +378,10 @@ def main(argv=None):
     print(json.dumps(dict(report, source_commit=commit), indent=2, sort_keys=True))
     other = report.get("robocasa", {})
     return int(bool(report["missing"] or report["unlocked_products"] or not report["lerobot"]["pack_present"]
-                    or other.get("uv_differences") or other.get("declaration_conflicts")
+                    or report["build_toolchain"]["unlocked"]
+                    or any(not item["native_path_accepted"] or item["declaration_conflicts"]
+                           for source in (report["source"], other) for item in source.get("projects", {}).values())
+                    or other.get("uv_differences")
                     or other.get("upstream_only") or other.get("reference_only")))
 
 

@@ -30,7 +30,8 @@ def _path(name):
     return name
 
 
-def base_files(store, spec):
+def base_files(store, spec, *, build_files=None):
+    """Check the registered runtime plus any separately pinned packaging files at the same commit."""
     commit = spec["revision"]
     if spec["repository"] != "https://github.com/Physical-Intelligence/openpi.git" or not re.fullmatch(
             "[a-f0-9]{40}", commit):
@@ -46,17 +47,22 @@ def base_files(store, spec):
         mode, kind, oid = header.decode("ascii").split()
         if mode in {"100644", "100755"} and kind == "blob":
             blobs[name.decode("utf-8")] = oid
+    expected_files = dict(spec["files_sha256"])
+    if not PROJECT_FILES <= expected_files.keys():
+        raise ValueError("Missing registered OpenPI project files")
+    for name, digest in (build_files or {}).items():
+        if expected_files.setdefault(name, digest) != digest:
+            raise ValueError("OpenPI packaging pin conflicts with the registered source: " + name)
+    selected_names = PROJECT_FILES.union(build_files or {})
     selected = {}
-    for name, expected in spec["files_sha256"].items():
+    for name, expected in expected_files.items():
         if _path(name) not in blobs:
             raise ValueError("Missing regular OpenPI source file " + name)
         raw = git("cat-file", "blob", blobs[name])
         if sha256(raw).hexdigest() != expected:
             raise ValueError("OpenPI source digest mismatch for " + name)
-        if name in PROJECT_FILES:
+        if name in selected_names:
             selected[name] = raw
-    if selected.keys() != PROJECT_FILES:
-        raise ValueError("Missing registered OpenPI project files")
     return selected
 
 
