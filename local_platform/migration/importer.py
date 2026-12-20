@@ -230,7 +230,7 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
 
     source = ordinary_path(source, strict=True)
     manifest = read_manifest(ordinary_path(vault, strict=True))
-    with legacy_ownership(source), connect(credential) as db:
+    with legacy_ownership(source) as verify_ownership, connect(credential) as db:
         marker = source / MARKER
         selected = None
         with db.transaction():
@@ -268,6 +268,7 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
         # An interrupted abort can finish after the database is already ABORTED.
         # Never remove a different freeze, or allow SQLite to initialize a new empty store.
         if selected is not None:
+            verify_ownership()
             require_legacy_source(source)
             # Reopen after commit. Unchanged file sizes or timestamps cannot prove that
             # committed WAL rows still match the snapshot. No large artifacts are read.
@@ -275,6 +276,7 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
                 raise ValueError("Frozen SQLite source replaced during abort")
             if verify_frozen_records(source, manifest["files"]) != records:
                 raise ValueError("Frozen source records replaced during abort")
+            verify_ownership()
             if frozen_source(source, source_id, manifest["sha256"], instance) != selected:
                 raise ValueError("Frozen source selection changed while aborting")
             marker.unlink()

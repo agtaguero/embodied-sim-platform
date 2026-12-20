@@ -3,6 +3,7 @@
 from contextlib import closing, contextmanager, nullcontext
 from hashlib import sha256
 import json
+from shutil import copytree
 import sqlite3
 from unittest.mock import Mock
 from uuid import uuid4
@@ -14,6 +15,7 @@ from local_platform.migration.files import object_path
 from local_platform.migration.materialize import materialize
 from local_platform.migration.snapshot import capture, database_snapshot, historical_snapshot, verify_snapshot
 from local_platform.migration.tables import domain_tables, measure
+from local_platform.persistence.freeze import MARKER, OWNER, ownership
 
 
 @pytest.mark.parametrize("changed", ["document", "history", "line-order", "last-newline"])
@@ -231,6 +233,89 @@ def frozen_database(source, vault, live, monkeypatch):
         monkeypatch.setattr(reverse, "connect", lambda _: nullcontext(db))
         monkeypatch.setattr(reverse, "require_schema", lambda _: None)
         yield db, manifest
+
+
+@pytest.mark.parametrize("fault", ["busy", "legacy-freeze", "new-freeze", "new-lock", "volume", "identity"])
+def test_reverse_owns_the_exact_frozen_volume_until_publication(tmp_path, monkeypatch, fault):
+    source, vault, live, out, prior = [tmp_path / p for p in ("source", "vault", "live", "out", "prior")]
+    (source / "runs").mkdir(parents=True)
+    (source / "runs/a").write_bytes(b"old")
+    with frozen_database(source, vault, live, monkeypatch) as (db, manifest):
+        (live / "runs/a").write_bytes(b"current")
+        preserve = reverse.preserve
+
+        def interrupt(*args):
+            result = preserve(*args)
+            with pytest.raises(BlockingIOError):
+                ownership(live, exclusive=False).close()
+            if fault == "volume":
+                live.rename(prior)
+                copytree(prior, live)
+            elif fault == "new-lock":
+                (live / OWNER).rename(prior)
+                (live / OWNER).touch()
+            elif fault == "new-freeze":
+                (live / MARKER).touch()
+            elif fault == "identity":
+                (live / "database-authority.json").rename(prior)
+            return result
+
+        with monkeypatch.context() as patch:
+            patch.setattr(reverse, "preserve", interrupt)
+            if fault in {"busy", "legacy-freeze"}:
+                patch.setattr(reverse, "verify_snapshot", Mock(side_effect=AssertionError("unexpected vault read")))
+            if fault == "busy":
+                with ownership(live, exclusive=False), pytest.raises(BlockingIOError):
+                    reverse.reverse(None, vault, live, out)
+            else:
+                if fault == "legacy-freeze":
+                    (live / MARKER).touch()
+                with pytest.raises(ValueError, match="frozen|another database|changed"):
+                    reverse.reverse(None, vault, live, out)
+        assert not out.exists() and not list(tmp_path.glob(".domain-restore-*"))
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+        if fault == "volume":
+            live.rename(tmp_path / "other")
+            prior.rename(live)
+        elif fault in {"legacy-freeze", "new-freeze"}:
+            (live / MARKER).unlink()
+        elif fault == "identity":
+            prior.rename(live / "database-authority.json")
+        elif fault == "new-lock":
+            prior.replace(live / OWNER)
+        assert reverse.reverse(None, vault, live, out)["source_id"] == manifest["source_id"]
+        assert (out / "runs/a").read_bytes() == (live / "runs/a").read_bytes() == b"current"
+
+
+def test_freeze_rechecks_volume_after_object_checks(tmp_path, monkeypatch):
+    files = tmp_path / "volume"
+    files.mkdir()
+    instance = str(uuid4())
+    (files / "database-authority.json").write_text(json.dumps({
+        "schema": "sim-platform-database-root.v1", "instance_id": instance,
+    }))
+    written = []
+
+    class Domain:
+        transaction = nullcontext
+
+        def execute(self, query):
+            if isinstance(query, str) and "FROM domain_authority" in query:
+                return Mock(fetchone=lambda: ("ACTIVE", instance, None, None))
+            if isinstance(query, str) and query.startswith("UPDATE domain_authority"):
+                written.append(query)
+            return Mock(fetchone=lambda: None)
+
+    monkeypatch.setattr(reverse, "connect", lambda _: nullcontext(Domain()))
+    monkeypatch.setattr(reverse, "require_schema", lambda _: None)
+    monkeypatch.setattr(reverse, "require_recoverable_inventory", lambda _: (files / MARKER).touch())
+    with pytest.raises(ValueError, match="frozen"):
+        reverse.freeze_target(None, files)
+    assert not written
+    (files / MARKER).unlink()
+    monkeypatch.setattr(reverse, "require_recoverable_inventory", lambda _: None)
+    reverse.freeze_target(None, files)
+    assert len(written) == 1 and "FROZEN" in written[0]
 
 
 @pytest.mark.parametrize("prior", ["work", "events", "both"])

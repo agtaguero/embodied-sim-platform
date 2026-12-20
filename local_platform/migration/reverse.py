@@ -18,7 +18,7 @@ from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, or
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, generation_document
 from .history import preserve
-from .materialize import check_file_root, require_files, require_instance
+from .materialize import check_file_root, require_files
 from .object_recovery import require_recoverable_inventory
 from .snapshot import read_manifest, verify_snapshot
 from .tables import domain_tables, measure, measure_target, quote, verify_retained_tables
@@ -31,7 +31,7 @@ def require_idle_controller(db):
 
 def freeze_target(credential, files):
     files = ordinary_path(files, strict=True)
-    with legacy_ownership(files), connect(credential) as db, db.transaction():
+    with legacy_ownership(files) as verify_ownership, connect(credential) as db, db.transaction():
         require_schema(db)
         # Avoid queueing an exclusive authority lock behind an active controller.
         require_idle_controller(db)
@@ -65,6 +65,8 @@ def freeze_target(credential, files):
             raise RuntimeError("Drain or reconcile all pending executions before recovery")
         # Once frozen, a sealed import can no longer register any missing path bindings.
         require_recoverable_inventory(db)
+        verify_ownership()
+        check_file_root(files, instance, source, digest)
         db.execute("UPDATE domain_authority SET state='FROZEN',updated_at=clock_timestamp() WHERE singleton AND state='ACTIVE'")
 
 
@@ -155,7 +157,6 @@ def _legacy_artifacts(db, source, records, deletions):
 def reverse(credential, vault, current_files, destination):
     vault = ordinary_path(vault, strict=True)
     manifest = read_manifest(vault)
-    verify_snapshot(vault, manifest)
     destination = Path(destination).absolute()
     current_files = ordinary_path(current_files, strict=True)
     require_files(current_files, manifest)
@@ -168,7 +169,7 @@ def reverse(credential, vault, current_files, destination):
         or current_files in destination.parents
     ):
         raise ValueError("Reverse migration requires a separate new destination")
-    with connect(credential) as db, db.transaction():
+    with legacy_ownership(current_files) as verify_ownership, connect(credential) as db, db.transaction():
         require_schema(db)
         state, instance, source, digest = db.execute(
             "SELECT state,instance_id::text,source_id::text,snapshot_sha256 "
@@ -178,7 +179,7 @@ def reverse(credential, vault, current_files, destination):
             raise RuntimeError("Reverse migration requires this snapshot's frozen PostgreSQL authority")
         # Two roots can be hydrated from the same vault. Only an activated
         # instance can supply post-cutover files and intentional deletions.
-        require_instance(current_files, instance)
+        check_file_root(current_files, instance, source, digest)
         if db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone():
             raise ValueError("Versioned task history requires PostgreSQL restore; legacy SQLite cannot represent it")
         if db.execute("SELECT 1 FROM remote_attempts LIMIT 1").fetchone():
@@ -192,6 +193,7 @@ def reverse(credential, vault, current_files, destination):
             "SELECT 1 WHERE EXISTS (SELECT 1 FROM business_work) OR EXISTS (SELECT 1 FROM business_events)"
         ).fetchone():
             raise ValueError("New business queue history requires PostgreSQL restore; legacy SQLite cannot represent it")
+        verify_snapshot(vault, manifest)
         tmp = Path(tempfile.mkdtemp(dir=destination.parent, prefix=".domain-restore-"))
         try:
             count = 0
@@ -225,11 +227,11 @@ def reverse(credential, vault, current_files, destination):
                         verify_retained_tables(target, archived)
                         count += len(tables)
             deletions = set()
-            for namespace, name, data, digest in db.execute(
+            for namespace, name, data, document_digest in db.execute(
                 "SELECT namespace,name,contents,sha256 FROM domain_documents"
             ):
                 key = Path("generation") / (name if namespace == "generation" else Path(namespace) / name)
-                if not generation_document(key) or sha256(data).hexdigest() != digest:
+                if not generation_document(key) or sha256(data).hexdigest() != document_digest:
                     raise ValueError("Invalid current generation document")
                 if namespace == "dataset-deletions":
                     receipt = json.loads(data)
@@ -242,6 +244,8 @@ def reverse(credential, vault, current_files, destination):
                 now = inventory(current_files, Path(new_vault))
                 hydrate(Path(new_vault), tmp, _legacy_artifacts(db, source, now, deletions))
             historical = preserve(vault, tmp, manifest)
+            verify_ownership()
+            check_file_root(current_files, instance, source, digest)
             os.rename(tmp, destination)
         except BaseException:
             shutil.rmtree(tmp)

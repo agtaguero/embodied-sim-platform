@@ -149,7 +149,7 @@ def _new_destination(source, destination):
 def backup(credential, current_files, destination, *, object_credential=None, recovery_object_credential=None):
     files = ordinary_path(current_files, strict=True)
     destination = _new_destination(files, destination)
-    with legacy_ownership(files), TemporaryDirectory(dir=destination.parent, prefix=".pg-backup-") as staging:
+    with legacy_ownership(files) as verify_ownership, TemporaryDirectory(dir=destination.parent, prefix=".pg-backup-") as staging:
         vault = Path(staging) / "vault"
         vault.mkdir(mode=0o700)
         with connect(credential) as db, db.transaction():
@@ -201,6 +201,8 @@ def backup(credential, current_files, destination, *, object_credential=None, re
         )
         report["sha256"] = sha256(encoded(report)).hexdigest()
         write_document(vault / "recovery.json", report)
+        verify_ownership()
+        check_file_root(files, instance, source, digest)
         vault.rename(destination)
     return {"sha256": report["sha256"], "tables": len(report["tables"]), "files": len(report["files"]),
             "object_revisions": len(report["object_revisions"]), "replica_checked": replica_checked}

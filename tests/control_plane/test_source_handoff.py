@@ -289,12 +289,14 @@ def test_abort_rejects_an_invalid_source_even_after_an_interrupted_commit(pair, 
     assert pair.a.state == state and pair.marker.read_bytes() == original
 
 
-@pytest.mark.parametrize("failure", ["source", "freeze", "target"])
+@pytest.mark.parametrize("failure", ["source", "freeze", "target", "lock"])
 def test_abort_rechecks_the_marker_and_root_after_database_commit(pair, failure):
     def concurrent_change():
         if failure == "source":
             database = pair.source / "platform.sqlite3"
             database.rename(pair.source / "saved")
+        elif failure == "lock":
+            (pair.source / freeze.OWNER).rename(pair.source / "prior")
         else:
             changed = json.loads(pair.marker.read_bytes())
             if failure == "freeze":
@@ -305,7 +307,8 @@ def test_abort_rechecks_the_marker_and_root_after_database_commit(pair, failure)
             pair.marker.write_text(json.dumps(changed))
 
     pair.a.before_commit = concurrent_change
-    with pytest.raises(ValueError, match="run database|identities differ|selection changed"):
+    message = "ownership lock changed" if failure == "lock" else "run database|identities differ|selection changed"
+    with pytest.raises(ValueError, match=message):
         importer.abort_before_activation(pair.a, pair.source, pair.vault)
     assert pair.a.state == "ABORTED" and pair.marker.is_file()
 
