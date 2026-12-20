@@ -39,8 +39,25 @@ Dockerfile 消费者、锁引用、证据读取器及测试发现规则。无直
   与旧批次的包回执相比仅源码提交发生变化。当前 Docker 按完整引用配合配置摘要只识别 1 个基础镜像，首批所需 3 个均不可见。
   未构建或运行这些镜像。
 
-复核依据保存在本机维护目录 `workstation-audit-20261220-ec7ca2f78a`，分组清单由 `SHA256SUMS` 绑定。
-其中保留逐路径分类、执行清单和测试摘要。复查需同时核对源码提交与输入版本。运行材料和本机路径不随文档分发。
+复核依据保存在本机维护目录 `workstation-audit-20261220-ec7ca2f78a`，后续预检记录在 `workstation-preflight-20261220-fea941ec`。
+分组清单由 `SHA256SUMS` 绑定，保留逐路径分类、执行清单和测试摘要。运行材料和本机路径不随文档分发。
+
+## 独立构建与发布预检
+
+- 在 `f0139c29` 的同一组补丁上复验 13 个独立配方，786 条要求共引用 642 个不同对象、9,869,174,256 字节。
+  对照暂存工具初次加入时的旧目录，只有源码提交与目录摘要改变。新增 LIBERO 原件未被其他角色误选。
+  7 个基础镜像的 34 个层引用去重后为 33 层。压缩散列及按序展开的 diff ID 均匹配。
+  镜像层的展开总量按去重计为 907,772,928 字节，不含应用层、安装和构建缓存。
+- `web` 的 177 份压缩包与现有开发环境中的包名和版本相符，4 份原生载荷逐字节相符。
+  复核 269 条依赖和 113 条 Node 版本要求。锁中另 50 项是其他平台的可选项。未执行容器内离线安装。
+- 在缺失来源提交的模拟账本中复现预检暂停、自动发布却要求构建的问题。两者改用同一检查。
+  错误角色配方、缺历史、回退方向错误、变体冲突和待发布文件的符号链接均有反例。
+  专项 151 项通过，4 项因缺独立 Distribution 跳过。未执行实际推送镜像、更新或回滚。
+- 北京时间 15:49 记录系统盘可用 426.02 GiB。按[站点试算](../design/local-workstation-k3s.md#磁盘持久化和容量门槛)，
+  先排空再升级的最小空库试点距预警余量仍差 38.04 GiB，恢复历史后加导出及资源检查差 142.01 GiB。
+  启动前按实际空闲量和卷预算重算。软件测试与实际安装分开判断。
+- 本地复验的原始源码标识为 `998f5a72`，全量回归 10,625 项通过、234 项跳过、3 个警告。跳过类别与前一轮一致。
+  同步远端审计记录后，5 个提交逐项补丁相同。两棵树仅审计基点一行不同，原始回执仍按当时的提交标识保留。
 
 ## 对独立配方的影响
 
@@ -48,36 +65,55 @@ Dockerfile 消费者、锁引用、证据读取器及测试发现规则。无直
 按变更规划器的保守规则，本次列出 13 个可规划重建和 9 个待补配方。没有切换在用镜像。
 按已登记的执行源码，未发现仅因本轮整理需要重跑的原生组合。迁到干净镜像后仍须单独验证。
 
-按现有发行包元数据逐项核对 9 个待补角色。下表只计 Python 发行包。
-“目录候选”是当前构件目录中名称、版本和候选平台标签相符的文件。还须核对目标解释器、锁、来源和实际调用。
-“待取”按旧下载清单逐角色匹配，含源码输入，不同角色可共用。最后一列是可编辑安装，须找到对应的固定源码。
-这些环境只作比对，无一列可代替目标依赖锁。
+以 LIBERO 入库后的构件清单复查 9 个角色，共 1,426 条发行包记录。各列按环境计，同一原件可跨角色共用。
+目录中的 wheel 只按名称、版本和候选标签匹配。源码归档还要构建并锁定成品，可编辑安装须还原固定源码。
+历史候选在更早的材料库中，不在本批目录内。待取列不含额外的系统包或工具。
 
-| 角色 | 环境发行包 | 目录候选 | 历史候选另核 | 待取 | 可编辑 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `bench-libero` | 100 | 70 | 1 | 28 | 1 |
-| `bench-robocasa` | 70 | 52 | 1 | 15 | 2 |
-| `bench-robotwin` | 155 | 107 | 1 | 46 | 1 |
-| `bench-robodojo` | 301 | 84 | 2 | 209 | 6 |
-| `policy-openpi` | 203 | 79 | 0 | 122 | 2 |
-| `policy-openpi-robocasa` | 206 | 79 | 0 | 125 | 2 |
-| `policy-octo` | 101 | 47 | 0 | 53 | 1 |
-| `policy-openvla-oft` | 104 | 46 | 0 | 57 | 1 |
-| `policy-pi05-robodojo` | 186 | 81 | 2 | 101 | 2 |
+| 角色 | 环境发行包 | 目录 wheel | 仅源归档 | 历史候选 | 待取 | 可编辑 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `bench-libero` | 100 | 95 | 3 | 1 | 0 | 1 |
+| `bench-robocasa` | 70 | 52 | 0 | 1 | 15 | 2 |
+| `bench-robodojo` | 301 | 85 | 1 | 2 | 207 | 6 |
+| `bench-robotwin` | 155 | 107 | 0 | 1 | 46 | 1 |
+| `policy-octo` | 101 | 50 | 0 | 0 | 50 | 1 |
+| `policy-openpi` | 203 | 82 | 1 | 0 | 118 | 2 |
+| `policy-openpi-robocasa` | 206 | 82 | 1 | 0 | 121 | 2 |
+| `policy-openvla-oft` | 104 | 48 | 0 | 0 | 55 | 1 |
+| `policy-pi05-robodojo` | 186 | 84 | 0 | 2 | 98 | 2 |
 
-- 当前目录的 645 次匹配对应 263 个候选文件。历史候选另有 7 次匹配，对应 6 个现有 wheel，合计 8,136,389 字节。
+- 目录匹配 685 次 wheel、6 次仅源归档，共 292 个不同候选文件。历史候选另有 7 次匹配，对应 6 个 wheel，合计 8,136,389 字节。
   已对照 PyPI 发布文件名和 SHA-256，读回归档、包内 RECORD、名称、版本和标签。
   见 [cffi](https://pypi.org/project/cffi/1.17.1/#files)、[Pillow](https://pypi.org/project/pillow/11.3.0/#files)、
   [colorlog](https://pypi.org/project/colorlog/6.12.0/#files)、[threadpoolctl](https://pypi.org/project/threadpoolctl/3.8.0/#files)、
   [Gymnasium](https://pypi.org/project/gymnasium/1.3.0/#files) 和 [cuda-pathfinder](https://pypi.org/project/cuda-pathfinder/1.5.5/#files)。未改原目录状态。
-- 旧下载清单中 484 项对应 756 次发行包匹配，另有 10 个 Debian 包、3 个 CUDA 工具归档要对照实际基础层。
-  497 项估算 16.53 GB，含尚未核定大小的 Git 源码，未覆盖全部新构建工具和试错流量。上面 6 个文件从未计入此数。
-  LIBERO 与 OpenPI 合计 147 项约 684 MB，需核实源码构建和 LeRobot 固定提交。
+- 原 497 项候选扣除本批 29 项，余 468 项估算 16.47 GB。455 个 Python 包及源码候选对应 710 次匹配，另有 10 个 Debian 包和 3 个 CUDA 工具归档。
+  其中 OpenPI 追加 118 项约 628.7 MB，含 116 个 wheel、evdev 1.9.2 源码和 [LeRobot 固定提交](https://github.com/huggingface/lerobot/tree/0cf864870cf29f4738d3ade893e6fd13fbd7cdb5)。
+  Git 源码暂按 8 MiB 估算。估值不含新工具、额外资产、元数据与重试。不能由候选表直接生成安装指令。
   Octo 另有专用 jaxlib，[JAX 发布索引](https://storage.googleapis.com/jax-releases/jax_cuda_releases.html)可见对应文件名，尚未取得可用的原件摘要。
 - RoboCasa 原始回放的 `replay-imports.lock` 和基准评测的安装范围不同，不能按回放清单给评测批量补包。
   评测环境中检查到三条声明未满足，涉及 quadprog、lerobot、tianshou。
   RoboDojo 的 Isaac Sim 对 FastAPI 和其策略环境中的 LeRobot 对 rerun-sdk 另有版本冲突。
   这些是静态元数据差异，须以固定源码、实际导入路径和任务复验区分可选路径与必需依赖。
+
+## LIBERO 原件与构建风险
+
+按指定清单 `pending11-bench.csv` 核对 29 份原件，26 个 wheel、3 个源码包，共 55,561,530 字节。
+28 份来自 PyPI 文件服务，Torchvision 来自 PyTorch 文件服务。原网址、长度和 SHA-256 逐项相符，零重定向和替换。
+独立回读使用 `libero-29-20261220-b1a8a28cc7` 批次。保留原 671 项，新增 29 项，无安装和部署。
+
+- [核心约束](../../config/runtime-specs/libero/requirements.txt)和[评估约束](../../config/runtime-specs/libero/reference-requirements.txt)
+  共 117 条，去重 99 项。92 个发行 wheel、7 个源归档均有原件，含此前的 cffi。本批 28 项用于这些依赖，另 1 项是 CMake。
+  4 个源包还有已锁成品。96 个 wheel 的 26,706 个文件散列通过。144 条生效依赖的静态版本检查通过，含 3 个 setup.py 的字面声明。
+- 目标 Python 3.10.12 归档已核。对照现有虚拟环境的对应文件，26,700 个相同。Numba 脚本首行和 5 个元数据文件不同。
+  其中 bddl、easydict、future、gym 的构建器版本有别，gym 的 METADATA 字节不同但各字段相同。
+  现有环境中 CPU NMS 与两线程 OpenMP 求和通过。对 436 个 ELF，按基础镜像、72 个候选 Debian 包和 wheel 内文件名比对，
+  未匹配到 Numba 可选的 TBB 库。仍要在目标镜像验证动态加载、可编辑包、FFmpeg、渲染和配对执行。
+- antlr4-python3-runtime、egl-probe 和 robomimic 缺成品锁。egl-probe 声明 CMake 2.8.12，
+  [CMake 4 的兼容性变化](https://cmake.org/cmake/help/v4.0/command/cmake_minimum_required.html)要求单独验证
+  [外部策略版本](https://cmake.org/cmake/help/v4.0/variable/CMAKE_POLICY_VERSION_MINIMUM.html)。
+  [现有入口](../../scripts/setup/setup_libero_reference.sh)和旧缓存记录 3.5。本批 CMake 4.0.2 与旧目录的 3,867 个文件内容相符，未执行下载件。
+  egl-probe 的旧 build 子目录已登记的 54 个文件中有 21 个含主目录引用。保留源码要求的两个设备探测程序，
+  新构建另验并发、工具链、路径无关性和重复构建摘要。未改动旧环境。
 
 ## 迁移证据的适用范围
 
