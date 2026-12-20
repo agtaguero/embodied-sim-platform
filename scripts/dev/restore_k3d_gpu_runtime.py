@@ -132,8 +132,14 @@ def measured_labels(node, devices, registered):
             or len(models) != 1 or len(memory) != 1 or min(memory) <= 0):
         raise ValueError("Physical devices and homogeneous kubelet inventory differ")
     size = str(len(uuids))
-    if any(node["status"][field].get("nvidia.com/gpu") != size for field in ("allocatable", "capacity")):
-        raise ValueError("Kubelet exposes a different number of GPUs")
+    for field in ("allocatable", "capacity"):
+        resources = node["status"][field]
+        if resources.get("nvidia.com/gpu") != size:
+            raise ValueError("Kubelet exposes a different number of GPUs")
+        # This standalone recovery tool enrolls only the original whole-device pool.
+        if any(str(value) != "0" for key, value in resources.items()
+               if key == "nvidia.com/gpu.shared" or key.startswith("nvidia.com/mig-")):
+            raise ValueError("Exclusive GPU nodes must not advertise shared or partitioned devices")
     labels = node["metadata"]["labels"]
     product = models.pop().replace(" ", "-")
     if (labels.get("execution.sim-platform.io/gpu-sharing") != "exclusive"
@@ -236,6 +242,7 @@ def enroll_inventory(output, name, uid, plugin_image, enrolled):
     actual = json.loads(output(*kube, "get", "node", name, "-o", "json"))
     if actual["metadata"]["uid"] != uid or any(actual["metadata"]["labels"].get(k) != v for k, v in verified.items()):
         raise ValueError("GPU capacity labels failed readback")
+    measured_labels(actual, devices, registered)
     return {"labels": verified, "added": list(missing), "plugin": plugin_image, **running}
 
 

@@ -256,6 +256,9 @@ PY
 
 工作站的 GPU 恢复包与业务镜像分别保存在 data1。包中的 ELF 加载器、glibc、NVIDIA 工具、驱动库和 CDI 规格都有独立 SHA-256。工具逐一核对包内普通文件的实际目录、权限和内容。额外分配的驱动挂载可以是符号链接，其目标必须存在。
 
+恢复工具只支持原独占池。登记前和写入后都核对节点的 `capacity` 与 `allocatable`，存在非零共享卡或 MIG 分区时拒绝确认。
+新站同一任务双容器共享设备须单独验证，不能借用此流程登记为独占卡。
+
 先分配已登记的物理设备，并读取目标 Docker 容器的完整 ID 和 Kubernetes Node UID。在目标节点登记原独占池 `execution.sim-platform.io/gpu-sharing=exclusive`。用 `nvidia-smi --query-gpu=name --format=csv,noheader` 读取设备型号，把名称中的空格换成连字符后写入 `nvidia.com/gpu.product`，例如 `NVIDIA-GeForce-RTX-4090`。运行下列命令恢复用户态文件并读取 containerd 的 `runtimeHandlerReady`。若为 `false`，先在空恢复节点运行 `docker restart "$K3D_CONTAINER_ID"`，等同一 Node UID 就绪，重跑命令核对处理器已加载。再恢复原登记的 NVIDIA device plugin DaemonSet，等其滚动更新完成，用同一命令加上 `--plugin-image "$PLUGIN_DIGEST_REF"` 核对当前控制器修订下的就绪 Pod、实际镜像、kubelet 注册的 UUID 和显存。工具根据实测结果补全数量、显存和共享策略标签。[k3d GPU 恢复工具](../../scripts/dev/restore_k3d_gpu_runtime.py)
 
 ```bash

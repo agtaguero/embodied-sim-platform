@@ -110,6 +110,56 @@ def test_node_capacity_requires_physical_uuid_memory_and_exclusive_pool_to_agree
     with pytest.raises(ValueError, match="conflict"):
         gpu.measured_labels(node, cards, ["GPU-A", "GPU-B"])
 
+
+@pytest.mark.parametrize("field", ["capacity", "allocatable"])
+@pytest.mark.parametrize("resource", ["nvidia.com/gpu.shared", "nvidia.com/mig-1g.10gb"])
+def test_legacy_exclusive_pool_cannot_advertise_other_allocations(field, resource):
+    labels = {"nvidia.com/gpu.product": "Test", "execution.sim-platform.io/gpu-sharing": "exclusive"}
+    status = {key: {"nvidia.com/gpu": "1"} for key in ("capacity", "allocatable")}
+    node = {"metadata": {"labels": labels}, "status": status}
+    status[field][resource] = "0"
+    cards = "GPU-A, Test, 8192, Disabled"
+    assert gpu.measured_labels(node, cards, ["GPU-A"])["nvidia.com/gpu.count"] == "1"
+    for value in ("1", "invalid"):
+        status[field][resource] = value
+        with pytest.raises(ValueError, match="shared or partitioned"):
+            gpu.measured_labels(node, cards, ["GPU-A"])
+
+
+def test_label_readback_rechecks_exclusive_resources(monkeypatch):
+    image = "plugin@sha256:" + "a" * 64
+    labels = {"nvidia.com/gpu.product": "Test", "execution.sim-platform.io/gpu-sharing": "exclusive"}
+    status = {key: {"nvidia.com/gpu": "1"} for key in ("capacity", "allocatable")}
+    node = {"metadata": {"uid": "uid", "labels": labels, "resourceVersion": "9"}, "status": status}
+    cards = "GPU-A, Test, 8192, Disabled"
+    env = [{"name": "DEVICE_ID_STRATEGY", "value": "uuid"}, {"name": "DEVICE_LIST_STRATEGY", "value": "cdi-cri"}]
+    mounts = [{"mountPath": path} for path in ("/var/lib/kubelet/device-plugins", "/var/run/cdi")]
+    container = {"image": image, "env": env, "volumeMounts": mounts}
+    monkeypatch.setattr(gpu, "ready_plugin_pod", lambda *_: {"plugin_uid": "checked"})
+
+    def output(*args):
+        if "ds" in args:
+            pod = {"runtimeClassName": "nvidia", "containers": [container]}
+            return json.dumps({"spec": {"template": {"spec": pod}}})
+        if "runtimeclass" in args:
+            return json.dumps({"handler": "nvidia"})
+        if args[0] == "cat":
+            return json.dumps({"Data": {"RegisteredDevices": {"nvidia.com/gpu": ["GPU-A"]}}})
+        if args[0] == "nvidia-smi":
+            return cards
+        if "patch" in args:
+            labels.update(gpu.measured_labels(node, cards, ["GPU-A"]))
+            status["capacity"]["nvidia.com/gpu.shared"] = "2"
+            return ""
+        assert "get" in args and "node" in args
+        return json.dumps(node)
+
+    with pytest.raises(ValueError, match="shared or partitioned"):
+        gpu.enroll_inventory(output, "node", "uid", image, [cards])
+    status["capacity"]["nvidia.com/gpu.shared"] = "0"
+    assert gpu.enroll_inventory(output, "node", "uid", image, [cards])["added"] == []
+
+
 def test_limited_copy_exits_on_a_broken_or_stalled_install(tmp_path):
     from sys import executable
 
