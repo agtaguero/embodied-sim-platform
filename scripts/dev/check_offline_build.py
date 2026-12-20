@@ -41,6 +41,38 @@ def open_inputs(path, checksum):
     return inputs, store
 
 
+def extended_catalog(manifest, store, extensions):
+    """Accept only explicitly pinned additions to this batch, without changing the base archive ledger."""
+    chain = [store.checksum]
+    if not extensions:
+        return manifest, store, chain
+
+    def pinned(path, digest):
+        raw = path.read_bytes()
+        if sha256(raw).hexdigest() != digest:
+            raise ValueError("Catalog changed during extension check")
+        return json.loads(raw)
+
+    previous = pinned(manifest, store.checksum)
+    for path, checksum in extensions:
+        path = Path(path).absolute()
+        if path.parent.parent != store.root / "manifests" or path != path.resolve():
+            raise ValueError("Select an extension from the same material store")
+        candidate = MaterialCatalog(path, checksum, None)
+        current = pinned(path, checksum)
+        if current.get("parent_sha256") != store.checksum or current.get("superseded"):
+            raise ValueError("Expected a direct additive catalog extension")
+        for section in ("items", "objects"):
+            old, new = previous[section], current[section]
+            if not old.keys() <= new.keys() or any(
+                json.dumps(old[key], sort_keys=True) != json.dumps(new[key], sort_keys=True) for key in old
+            ):
+                raise ValueError("Catalog extension removed or changed earlier " + section)
+        previous, manifest, store = current, path, candidate
+        chain.append(checksum)
+    return manifest, store, chain
+
+
 def _docker(*args):
     return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=15, check=False)
 
@@ -78,7 +110,7 @@ def docker_image(reference, config):
 
 
 def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False,
-          base=None, state=None, stage_directory=None, min_free_bytes=None, max_tar_bytes=None):
+          base=None, state=None, stage_directory=None, min_free_bytes=None, max_tar_bytes=None, extensions=()):
     if max_tar_bytes is not None:
         if type(max_tar_bytes) is not int or max_tar_bytes <= 0:
             raise ValueError("--verify-diff-ids requires a positive per-base tar budget in bytes")
@@ -86,6 +118,7 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
     if (stage_directory is None) != (min_free_bytes is None):
         raise ValueError("Provide --stage-directory and --min-free-bytes together")
     inputs, store = open_inputs(path, checksum)
+    manifest, store, chain = extended_catalog(store.root / inputs["material_catalog"], store, extensions)
     plan = updates.automatic_plan(root, commit, roles=roles, base=base, state=state)
     review = updates.material_review(root, plan, store)
     driver = docker_driver() if check_docker and review["base_inputs"] else "not-checked"
@@ -131,8 +164,7 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         status.update(requirements=len(needed), missing=absent, base_images=arguments, blockers=blockers)
 
     if stage_directory is not None:
-        offline_staging.batch(root, plan, output, review, store, store.root / inputs["material_catalog"],
-                              stage_directory, min_free_bytes)
+        offline_staging.batch(root, plan, output, review, store, manifest, stage_directory, min_free_bytes)
     staged = sorted(role for role, status in output.items() if "staging" in status)
     selected = sorted(role for role, status in output.items() if status["action"] != "unchanged")
     return {
@@ -141,7 +173,7 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         "release_revision": state["current"]["revision"] if state else None,
         "deployment_paths": plan["deployment_paths"],
         "inputs_sha256": checksum, "inputs_source_commit": inputs.get("source_commit"),
-        "catalog_sha256": store.checksum, "requirements": len(review["requirements"]),
+        "catalog_sha256": store.checksum, "catalog_chain": chain, "requirements": len(review["requirements"]),
         "not_indexed": review["not_indexed"], "staged": staged,
         "package_payloads_checked": bool(staged) and staged == selected,
         "verify_layers": verify_layers, "max_tar_bytes": max_tar_bytes, "docker_driver": driver,
@@ -155,6 +187,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inputs", required=True, type=Path)
     parser.add_argument("--inputs-sha256", required=True, help="Independently recorded input digest")
+    parser.add_argument("--extend-catalog", action="append", nargs=2, metavar=("FILE", "SHA256"), default=[],
+                        help="Additive catalog and independent pin. Repeat in order from the original batch")
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--role", action="append", default=[])
     mode = parser.add_mutually_exclusive_group()
@@ -176,7 +210,7 @@ def main():
             {key: getattr(args, key.lower()) for key in DEFAULTS},
             verify_layers=args.verify_layers, check_docker=args.check_docker, base=args.base, state=state,
             stage_directory=args.stage_directory, min_free_bytes=args.min_free_bytes,
-            max_tar_bytes=args.verify_diff_ids,
+            max_tar_bytes=args.verify_diff_ids, extensions=args.extend_catalog,
         )
     except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))

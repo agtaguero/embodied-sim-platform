@@ -350,6 +350,82 @@ def stage(batch):
     return batch
 
 
+def extend(previous, name="new", *, root=None, **overrides):
+    data = previous.read_bytes()
+    extension = dict(json.loads(data), batch=name, parent_sha256=sha256(data).hexdigest(), superseded=[])
+    extension.update(overrides)
+    path = (root or previous.parents[2]) / "manifests" / name / "catalog.json"
+    return path, save(path, raw(extension))
+
+
+def test_appended_batch_supplies_missing_input_and_binds_only_the_final_catalog(stage, monkeypatch, capsys):
+    monkeypatch.setattr(check, "_docker", lambda *args: pytest.fail("unexpected Docker access"))
+    index = inventory.read(stage.order)
+    original = inventory.read(stage.catalog)
+    index["catalog_sha256"] = save(stage.catalog, raw(dict(original, items={}, objects={})))
+    stage.pin = save(stage.order, raw(index))
+    saved = stage.order.read_bytes(), stage.catalog.read_bytes()
+    one, first = extend(stage.catalog, "third", objects=original["objects"])
+    two, last = extend(one, "fourth", items=original["items"])
+    args = (*stage.args, "--role", "worker-data")
+    missing = cli(stage, monkeypatch, capsys, *args, expected=1)
+    assert missing["not_indexed"] == 1 and not stage.dest.exists()
+    report = cli(stage, monkeypatch, capsys, *args, "--extend-catalog", str(one), first,
+                 "--extend-catalog", str(two), last)
+    assert report["catalog_chain"] == [index["catalog_sha256"], first, last]
+    assert report["catalog_sha256"] == last and report["inputs_sha256"] == stage.pin
+    assert report["staged"] == ["worker-data"] and not report["built"]
+    receipt = inventory.read(stage.dest / "worker-data.json")
+    assert receipt["material_catalog"] == {"sha256": last, "objects": list(original["objects"])}
+    assert receipt["base_images"] == {"PYTHON_IMAGE": stage.image.ref}
+    assert saved == (stage.order.read_bytes(), stage.catalog.read_bytes())
+    assert missing["catalog_chain"] == [index["catalog_sha256"]]
+
+
+@pytest.mark.parametrize("failure", [
+    "store", "link", "parent", "skipped", "wrong-digest", "replaces", "drop-item", "object", "same-name",
+])
+def test_catalog_extension_refuses_unrelated_or_nonadditive_inputs(stage, monkeypatch, capsys, failure):
+    original = inventory.read(stage.catalog)
+    previous = stage.catalog
+    overrides = {}
+    if failure == "store":
+        overrides["root"] = stage.repo.parent / "elsewhere"
+    elif failure == "parent":
+        overrides["parent_sha256"] = "0" * 64
+    elif failure == "skipped":
+        previous, _ = extend(previous, "skipped")
+    elif failure == "replaces":
+        overrides["superseded"] = list(original["objects"])
+    elif failure == "drop-item":
+        overrides["items"] = {}
+    elif failure == "object":
+        objects = original["objects"]
+        objects[next(iter(objects))]["bytes"] += 1
+        overrides["objects"] = objects
+    elif failure == "same-name":
+        changed = "a" * 64
+        item = dict(original["items"]["one"], blob_sha256=changed, expected_sha256=changed)
+        overrides["items"] = {"one": item}
+        overrides["objects"] = {**original["objects"], changed: {"bytes": 5}}
+    path, pin = extend(previous, **overrides)
+    if failure == "link":
+        pointer = stage.root / "manifests" / "pointer"
+        pointer.symlink_to(path.parent, target_is_directory=True)
+        path = pointer / "catalog.json"
+    if failure == "wrong-digest":
+        pin = "f" * 64
+    with pytest.raises(SystemExit, match="2"):
+        cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", "--extend-catalog", str(path), pin)
+    error = capsys.readouterr().err.split("error: ")[-1]
+    expected = {
+        "store": "same material store", "link": "same material store", "wrong-digest": "digest mismatch",
+        "drop-item": "changed earlier items", "object": "changed earlier objects", "same-name": "changed earlier items",
+    }.get(failure, "direct additive catalog")
+    assert expected in error
+    assert not stage.dest.exists()
+
+
 def test_stage_uses_committed_materials_and_keeps_blockers_separate(stage, monkeypatch, capsys):
     monkeypatch.setattr(check, "docker_driver", lambda: "unavailable")
     save(stage.repo / updates.LOCKS / "local.lock.txt", b"work in progress")
