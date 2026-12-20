@@ -398,6 +398,16 @@ def test_a_private_file_from_an_abruptly_stopped_builder_is_not_reusable(request
     assert runner.run(root, options)["blockers"] == ["held-build-receipt"]
 
 
+def test_single_load_reserves_both_copies_before_writing_on_the_same_volume(request_case, monkeypatch):
+    root, options, _, _ = request_case
+    options.build = root / "result"
+    options.scratch_free_bytes = 25
+    monkeypatch.setattr(inv, "snapshot", lambda: dict(inventory({}, free=64), docker_device=root.stat().st_dev))
+    monkeypatch.setattr(runner.subprocess, "run", lambda *_args, **_kw: pytest.fail("Unreserved image load"))
+    assert runner.run(root, options)["blockers"] == ["shared-reserve"]
+    assert not options.build.exists()
+
+
 @pytest.mark.parametrize("reserve_ok", [True, False])
 def test_single_serialized_offline_command_and_capacity_readback(request_case, monkeypatch, reserve_ok):
     root, options, receipt, stage = request_case

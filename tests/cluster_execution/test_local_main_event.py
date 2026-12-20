@@ -1,9 +1,11 @@
 """One main event through real Git, offline staging and fake Docker, no live site."""
 
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -55,13 +57,76 @@ def update(site, monkeypatch, tmp_path):
                 "--export-python-image", site.options["bases"]["EXPORT_PYTHON_IMAGE"],
                 "--scratch-directory", str(site.scratch), "--scratch-free-bytes", "0"]
     site.anchor = tmp_path / "main-events"
-    return site
+    # The real staging child must inherit a valid descriptor from the simulated engine lock.
+    with tempfile.TemporaryFile(dir=tmp_path) as fd:
+        site.engine_fd = fd.fileno()
+        monkeypatch.setattr(events.single, "engine_lock", lambda: nullcontext(site.engine_fd))
+        yield site
 
 
 def invoke(update, capsys, *extra, expected=0, preview=False):
     code = events.main([*update.cli, *extra, *([] if preview else ["--build"])])
     assert code == expected
     return json.loads(capsys.readouterr().out)
+
+
+def test_staging_and_build_share_a_single_scratch_and_engine_reservation(update, capsys, monkeypatch):
+    run = subprocess.run
+    seen = []
+
+    def checked(cmd, **kwargs):
+        if cmd[0] == sys.executable and ("--check-materials" in cmd or "--expected-stage-sha256" in cmd):
+            assert kwargs["pass_fds"] == (update.engine_fd,)
+            with pytest.raises(BlockingIOError):
+                with events.single.serial(update.scratch):
+                    pytest.fail("Another build entered the workspace during staging")
+            seen.append("stage" if "--check-materials" in cmd else "build")
+        return run(cmd, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", checked)
+    assert invoke(update, capsys)["decision"] == "built"
+    assert seen == update.calls == ["stage", "stage", "build", "build"]
+
+
+def test_busy_engine_leaves_an_unclaimed_event_for_the_next_delivery(update, capsys):
+    with events.single.serial(update.scratch):
+        with pytest.raises(SystemExit):
+            invoke(update, capsys)
+    capsys.readouterr()
+    assert not update.anchor.exists() and not update.calls
+    assert invoke(update, capsys)["decision"] == "built"
+
+
+@pytest.mark.parametrize("limit", ["max_tags", "max_ids", "max_role_builds", "max_logical_bytes"])
+def test_full_project_stops_before_material_expansion(update, capsys, tmp_path, limit):
+    tight = cases.engine.write(tmp_path / "exhausted", dict(cases.engine.LIMITS, **{limit: 0}))
+    decision = invoke(update, capsys, "--limits", *tight, expected=1)
+    assert limit in decision["blockers"] and not update.calls
+    assert not list(update.scratch.iterdir()) and not update.tags
+
+
+def test_shared_volume_reserves_expansion_on_top_of_new_configs(update, capsys, monkeypatch):
+    original = events.single.inventory.snapshot
+    monkeypatch.setattr(events.single.inventory, "snapshot",
+                        lambda: dict(original(), docker_device=update.scratch.stat().st_dev))
+    # 30 bytes would exactly cover 2 x 10 plus the Docker reserve, but the second checkout coexists.
+    result = invoke(update, capsys, expected=1)
+    assert "shared-reserve" in result["blockers"] and not update.calls and not update.tags
+
+
+def test_each_staging_child_checks_the_role_peak_even_when_objects_are_small(update, capsys, monkeypatch):
+    disk = events.single.staging.shutil
+    original = disk.disk_usage
+
+    def changed(path):
+        if Path(path).name == "staged" and update.calls == ["stage"]:
+            return original(path)._replace(free=9)
+        return original(path)
+
+    monkeypatch.setattr(disk, "disk_usage", changed)
+    result = invoke(update, capsys, expected=1)
+    assert result["blockers"] == ["material-check"] and update.calls == ["stage"]
+    assert list(result["blocked"].values()) == [["staging-failed"]] and not update.tags
 
 
 def test_verified_update_runs_real_staging_then_rechecks_all_tags_without_rebuilding(update, capsys):
@@ -150,7 +215,7 @@ def test_held_batch_and_original_scratch_request_are_sticky_across_attempts(upda
     for args in [[], ["--limits", *limited, "--scratch-directory", str(alternate)]]:
         with pytest.raises(SystemExit):
             invoke(update, capsys, *args)
-    assert update.calls == ["stage", "stage"] and not list(alternate.iterdir()) and not update.tags
+    assert not update.calls and not list(alternate.iterdir()) and not update.tags
 
 
 def test_staging_failure_does_not_start_engine_or_turn_into_a_later_success(update, capsys):
@@ -167,7 +232,7 @@ def test_staging_failure_does_not_start_engine_or_turn_into_a_later_success(upda
 
 @pytest.mark.parametrize("move", ["main", "pause", "pending", "ledger", "regression"])
 def test_changed_authority_at_completion_never_finalizes_the_event(update, capsys, monkeypatch, move):
-    run = events.batch.run
+    run = events.batch.run_locked
 
     def race(*args):
         result = run(*args)
@@ -185,7 +250,7 @@ def test_changed_authority_at_completion_never_finalizes_the_event(update, capsy
             (update.path.parent / "regression/pytest.log").write_text("different")
         return result
 
-    monkeypatch.setattr(events.batch, "run", race)
+    monkeypatch.setattr(events.batch, "run_locked", race)
     with pytest.raises(SystemExit):
         invoke(update, capsys)
     assert update.calls.count("build") == 2

@@ -96,7 +96,8 @@ def docker_image(reference, config):
 
 
 def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False, local_bases=False,
-          base=None, state=None, stage_directory=None, min_free_bytes=None, max_tar_bytes=None, extensions=()):
+          base=None, state=None, stage_directory=None, min_free_bytes=None, max_tar_bytes=None, extensions=(),
+          stage_peaks=None, engine_fd=None):
     if max_tar_bytes is not None:
         if type(max_tar_bytes) is not int or max_tar_bytes <= 0:
             raise ValueError("--verify-diff-ids requires a positive per-base tar budget in bytes")
@@ -163,7 +164,8 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
 
     if stage_directory is not None:
         offline_staging.batch(root, plan, output, review, store, manifest, stage_directory, min_free_bytes,
-                              local_inputs=(path, checksum, bases) if local_bases else None)
+                              local_inputs=(path, checksum, bases) if local_bases else None,
+                              peaks=stage_peaks, engine_fd=engine_fd)
     staged = sorted(role for role, status in output.items() if "staging" in status)
     selected = sorted(role for role, status in output.items() if status["action"] != "unchanged")
     return {

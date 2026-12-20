@@ -108,13 +108,26 @@ def _options(args, request, directory, work, staged, existing, target):
     )
 
 
-def _build(root, args, event, request, directory, work):
+def _build(root, args, event, request, directory, work, engine_fd):
     state = _guard(root, args.state, event)
+    limits = single.pinned(*args.limits)
+    current = single.inventory.snapshot()
+    peaks = request["peak_bytes"]
+    new = {role: size for role, size in peaks.items() if role not in request["existing"]}
+    blocked = single.inventory.capacity_blockers(current, limits, len(new), sum(new.values()))
+    if any(current["roles"].get(role, {}).get("build", 0) >= limits["max_role_builds"] for role in new):
+        blocked.append("max_role_builds")
+    blocked.extend(single.inventory.workspace_blockers(current, limits, args, new.values(), staging=max(peaks.values())))
+    if blocked:
+        return dict(decision="hold", blockers=sorted(blocked), blocked={})
+    reserve = args.scratch_free_bytes
+    if current["docker_device"] == args.scratch_directory.stat().st_dev:
+        reserve = max(reserve, limits["reserve_bytes"])
     work.mkdir(mode=0o700)
     report = offline.check(
         root, args.commit, (), Path(args.inputs[0]), args.inputs[1], request["bases"], state=state,
         extensions=args.extend_catalog, local_bases=True, verify_layers=True,
-        stage_directory=work / "staged", min_free_bytes=args.scratch_free_bytes,
+        stage_directory=work / "staged", min_free_bytes=reserve, stage_peaks=peaks, engine_fd=engine_fd,
     )
     _write(work / "materials.json", report)
     if report["blocked"] or report["staged"] != event["rebuild"] or not report["package_payloads_checked"]:
@@ -126,7 +139,7 @@ def _build(root, args, event, request, directory, work):
     output = work / "built"
     output.mkdir(mode=0o700)
     options = _options(args, request, directory, work, staged, request["existing"], output)
-    result = batch.run(root, options)
+    result = batch.run_locked(root, options, engine_fd)
     digest = _write(work / "batch.json", result)
     if result["decision"] == "hold":
         return dict(decision="hold", blockers=result["blockers"], batch_sha256=digest)
@@ -138,6 +151,8 @@ def _build(root, args, event, request, directory, work):
 def _repeat(root, args, event, request, directory, work):
     # An interrupted or held attempt is never permission to rebuild. Even a
     # successful one can be reused only after checking all original local tags.
+    if directory != directory.resolve() or not directory.is_dir():
+        raise ValueError("Invalid prior main update")
     if not os.path.lexists(directory / "result.json"):
         return dict(decision="hold", blockers=["in-progress-or-interrupted"])
     claim_path = directory / "request.json"
@@ -182,9 +197,15 @@ def run(root, args):
     request = _request(args, event, bases)
     directory = args.state.parent / "main-events" / event["event_id"]
     work = args.scratch_directory / ("main-" + event["event_id"])
-    claimed = _claim(root, args, event, request, directory)
+    # Leave no sticky event when another task owns the engine. A duplicate can
+    # still observe a claim while its original build holds the workspace lock.
+    claimed = False
+    if not os.path.lexists(directory):
+        with single.serial(args.scratch_directory) as engine_fd:
+            claimed = _claim(root, args, event, request, directory)
+            if claimed:
+                result = _build(root, args, event, request, directory, work, engine_fd)
     if claimed:
-        result = _build(root, args, event, request, directory, work)
         claim = dict(request=request, regression_sha256=args.regression[1])
         result["claim_sha256"] = sha256(_encode(claim)).hexdigest()
     else:

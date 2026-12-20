@@ -91,14 +91,15 @@ def verify(root, receipt, commit, role, recipe, arguments, materials, bindings=N
         check_native_inputs(receipt, recipe)
 
 
-def stage(root, commit, role, selection, arguments, store, manifest, requirements, destination, reserve, local_inputs=None):
+def stage(root, commit, role, selection, arguments, store, manifest, requirements, destination, reserve,
+          local_inputs=None, *, peak=0, engine_fd=None):
     if not build.NAME.fullmatch(role):
         raise ValueError("Invalid role filename")
     script = builder(root, commit, local_bases=local_inputs is not None)
     materials = expected_materials(store, requirements)
     # This is a lower bound. Source expansion and repeated packages need separate site headroom.
     size = sum(store.blob(key).stat().st_size for key in materials["objects"])
-    if shutil.disk_usage(destination).free < reserve + size:
+    if shutil.disk_usage(destination).free < reserve + max(size, peak):
         raise ValueError("Insufficient space for the selected objects and free-space reserve")
     recipe = selection["recipe"]
     with tempfile.TemporaryDirectory(dir=destination) as scratch:
@@ -118,7 +119,8 @@ def stage(root, commit, role, selection, arguments, store, manifest, requirement
         else:
             for key, image in arguments.items():
                 command.extend(["--" + key.lower().replace("_", "-"), image])
-        result = subprocess.run(command, capture_output=True, text=True, env=build.local_git_env())
+        result = subprocess.run(command, capture_output=True, text=True, env=build.local_git_env(),
+                                pass_fds=() if engine_fd is None else (engine_fd,))
         if result.returncode:
             detail = result.stderr.strip().splitlines()
             raise ValueError(detail[-1] if detail else "Package staging failed")
@@ -132,7 +134,8 @@ def stage(root, commit, role, selection, arguments, store, manifest, requirement
             "objects": len(materials["objects"]), "object_bytes": size}
 
 
-def batch(root, plan, output, review, store, manifest, destination, reserve, *, local_inputs=None):
+def batch(root, plan, output, review, store, manifest, destination, reserve, *, local_inputs=None,
+          peaks=None, engine_fd=None):
     """Keep success and failure independent, including the optional Docker store check."""
     if (reserve < 0 or destination.exists() or destination.is_symlink() or destination != destination.resolve()
             or not destination.parent.is_dir() or any(
@@ -152,6 +155,7 @@ def batch(root, plan, output, review, store, manifest, destination, reserve, *, 
             status["staging"] = stage(
                 root, plan["source_commit"], role, plan["roles"][role], status["base_images"],
                 store, manifest, needed, destination, reserve, local_inputs,
+                peak=peaks[role] if peaks is not None else 0, engine_fd=engine_fd,
             )
         except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
             status["blockers"].append("staging-failed")

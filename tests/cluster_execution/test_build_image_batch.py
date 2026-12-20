@@ -74,6 +74,17 @@ def simulate_event(pair, monkeypatch):
     return current
 
 
+@pytest.mark.parametrize("free,blocked", [(39, True), (40, False)])
+def test_batch_on_one_volume_has_room_for_the_largest_concurrent_checkout(pair, monkeypatch, free, blocked):
+    device = pair.root.stat().st_dev
+    monkeypatch.setattr(single.inventory, "snapshot",
+                        lambda: dict(tools.inventory(pair.tags, free=free - 10 * len(pair.tags)), docker_device=device))
+    report = build(pair)
+    assert report["decision"] == ("hold" if blocked else "built")
+    assert report["blockers"] == (["shared-reserve"] if blocked else [])
+    assert len(pair.calls) == (0 if blocked else 2)
+
+
 @pytest.mark.parametrize("field,amount", [
     ("reserve_bytes", 11), ("max_ids", 1), ("max_tags", 1), ("max_logical_bytes", 19),
 ])

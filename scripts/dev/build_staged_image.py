@@ -326,8 +326,9 @@ def run_locked(root, options, *, snapshot=None, preflight=False, before_build=No
         raise ValueError("Choose a new receipt outside the material library")
     if options.scratch_free_bytes is None or options.scratch_free_bytes < 0:
         raise ValueError("Building requires a separate scratch free-space reserve")
-    if shutil.disk_usage(scratch).free < options.scratch_free_bytes + options.peak_bytes:
-        return dict(result, decision="hold", blockers=["scratch-reserve"])
+    workspace = inventory.workspace_blockers(state, limits, options, [options.peak_bytes])
+    if workspace:
+        return dict(result, decision="hold", blockers=workspace)
     if preflight:
         build_command(root, stage, recipe, manifest, options)
         return result

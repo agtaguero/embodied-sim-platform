@@ -81,7 +81,7 @@ def _inspect(ids):
     return result
 
 
-def summarize(tags, images, containers, free, *, untagged=()):
+def summarize(tags, images, containers, free, *, untagged=(), docker_device=None):
     aliases = defaultdict(list)
     for name, ident in tags.items():
         aliases[ident].append(name)
@@ -111,6 +111,7 @@ def summarize(tags, images, containers, free, *, untagged=()):
         "tags": sum(len(a["tags"]) for a in objects.values()), "ids": len(objects),
         # Keep unknown IDs in the engine comparison without billing them to any project role.
         "engine_ids": sorted(set(tags.values()).union(untagged)),
+        "docker_device": docker_device,
         "logical_bytes": sum(a["size"] for a in objects.values()), "docker_free_bytes": free,
         "roles": {k: {**v, "ids": len(v["ids"])} for k, v in sorted(roles.items())},
         "objects": objects, "local_references_only": True,
@@ -127,7 +128,8 @@ def snapshot():
     images = _inspect({ident for name, ident in tags.items() if name.startswith(PREFIX)})
     if (tags, untagged) != _references() or containers != _containers():
         raise ValueError("Docker inventory changed during observation")
-    return summarize(tags, images, containers, shutil.disk_usage(root).free, untagged=untagged)
+    return summarize(tags, images, containers, shutil.disk_usage(root).free,
+                     untagged=untagged, docker_device=Path(root).stat().st_dev)
 
 
 def capacity_blockers(state, limits, count, peak):
@@ -142,6 +144,24 @@ def capacity_blockers(state, limits, count, peak):
     if state["docker_free_bytes"] < limits["reserve_bytes"] + peak:
         blocked.append("reserve_bytes")
     return blocked
+
+
+def workspace_blockers(state, limits, options, peaks, *, staging=0):
+    """One temporary checkout at a time. Completed images can remain on the same disk."""
+    scratch = options.scratch_directory
+    if not peaks and not staging:
+        return []
+    checkout = max(peaks, default=0)
+    free = shutil.disk_usage(scratch).free
+    if state["docker_device"] == scratch.stat().st_dev:
+        # Initial staging finishes before any build. During a load reserve space for both copies.
+        required = max(staging, sum(peaks) + checkout)
+        reserve = max(limits["reserve_bytes"], options.scratch_free_bytes)
+        if min(free, state["docker_free_bytes"]) < reserve + required:
+            return ["shared-reserve"]
+    elif free < options.scratch_free_bytes + max(staging, checkout):
+        return ["scratch-reserve"]
+    return []
 
 
 def validate_limits(limits, peak):
