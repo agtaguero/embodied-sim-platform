@@ -596,8 +596,11 @@ def test_multipart_completion_recovers_same_upload_on_lost_transport(objects, co
 
 
 def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
-    objects, postgres_credentials, tmp_path, controllers
+    objects, postgres_credentials, tmp_path, controllers, monkeypatch
 ):
+    from local_platform.migration import artifacts as migration
+    from local_platform.migration.object_recovery import frozen_revisions
+    from local_platform.persistence.postgres import connect
     from local_platform.migration.artifacts import historical_reference, import_snapshot, verify_snapshot
     from local_platform.migration import importer
     from local_platform.migration.files import object_path
@@ -623,8 +626,23 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
     importer.activate(postgres_credentials[0], source_id=snapshot["source_id"], source=root, current_files=files)
     with pytest.raises(ValueError, match="mapping"):
         verify_snapshot(store, vault)
+    upload = migration._import_object
+
+    def interrupted(*args):
+        upload(*args)
+        raise OSError("lost first path")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migration, "_import_object", interrupted)
+        with pytest.raises(OSError, match="lost first path"):
+            import_snapshot(store, vault)
+    with connect(postgres_credentials[0]) as db, db.transaction():
+        with pytest.raises(ValueError, match="historical mapping"):
+            frozen_revisions(db)
     recorded = import_snapshot(store, vault)
     assert recorded == import_snapshot(store, vault)
+    with connect(postgres_credentials[0]) as db, db.transaction():
+        assert len(frozen_revisions(db)) == 1
     checked = verify_snapshot(store, vault)
     assert checked["versions"] == 1 and checked["content_bytes_read"] == len(data)
     assert checked["files"] == 2 and checked["bytes"] == 2 * len(data)

@@ -170,6 +170,8 @@ def backup(credential, current_files, destination, *, object_credential=None, re
             if state != "FROZEN":
                 raise RuntimeError("Freeze the drained database before a joint recovery point")
             check_file_root(files, instance, source, digest)
+            # Reject partial history before copying a large archive and its file tree.
+            revisions = frozen_revisions(db)
             snapshot = db.execute("SELECT pg_export_snapshot()").fetchone()[0]
             dump_path = vault / "control.dump"
             options = [f"--schema={schema}" for schema in SCHEMAS]
@@ -200,17 +202,17 @@ def backup(credential, current_files, destination, *, object_credential=None, re
                 "tables": table_evidence(db),
                 "sequences": sequence_evidence(db),
                 "files": inventory(files, vault),
-                "object_revisions": frozen_revisions(db),
+                "object_revisions": revisions,
             }
         source_credential = object_credential or os.environ.get("SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE")
-        verify_versions(report["object_revisions"], source_credential)
-        if recovery_object_credential is not None:
-            verify_versions(report["object_revisions"], recovery_object_credential)
+        replica_checked = verify_versions(
+            report["object_revisions"], source_credential, replica=recovery_object_credential
+        )
         report["sha256"] = sha256(encoded(report)).hexdigest()
         write_document(vault / "recovery.json", report)
         vault.rename(destination)
     return {"sha256": report["sha256"], "tables": len(report["tables"]), "files": len(report["files"]),
-            "object_revisions": len(report["object_revisions"]), "replica_checked": recovery_object_credential is not None}
+            "object_revisions": len(report["object_revisions"]), "replica_checked": replica_checked}
 
 
 def require_empty_target(db):

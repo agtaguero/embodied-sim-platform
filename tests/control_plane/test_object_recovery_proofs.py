@@ -1,0 +1,167 @@
+"""A second credential or a list of sealed bytes alone cannot establish recoverability."""
+
+from contextlib import nullcontext
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, call
+from uuid import uuid4
+
+import pytest
+
+from local_platform.cluster_execution.artifacts import digest
+from local_platform.migration import object_recovery as recovery, postgres_backup as backup
+
+
+def storage(url, bucket="data"):
+    return SimpleNamespace(client=SimpleNamespace(meta=SimpleNamespace(endpoint_url=url)),
+                           bucket=bucket, exact=Mock(), close=Mock())
+
+
+def member():
+    return {"path": "content", "object_key": "original", "version_id": "v-1", "size_bytes": 2,
+            "sha256": "c" * 64}
+
+
+@pytest.mark.parametrize("endpoint", ["https://one.invalid/", "https://ONE.INVALID.:443", "https://one.invalid"])
+def test_same_reader_and_bucket_cannot_supply_a_second_copy(monkeypatch, endpoint):
+    primary, replica = storage("https://one.invalid"), storage(endpoint)
+    monkeypatch.setattr(recovery, "S3Versions", Mock(side_effect=[primary, replica]))
+    with pytest.raises(ValueError, match="same"):
+        recovery.verify_versions([{"files": [member()]}], "first", replica="second")
+    for store in (primary, replica):
+        store.close.assert_called_once_with()
+        store.exact.assert_not_called()
+
+
+@pytest.mark.parametrize("revisions", [[], [{"files": []}]])
+def test_empty_revisions_do_not_certify_an_unread_replica(monkeypatch, revisions):
+    monkeypatch.setattr(recovery, "S3Versions", factory := Mock())
+    assert recovery.verify_versions(revisions, "first", replica="second") is False
+    factory.assert_not_called()
+
+
+@pytest.mark.parametrize("second", ["none", "bucket", "reader", "unavailable"])
+def test_replica_requires_the_exact_same_versions_from_both_locations(monkeypatch, second):
+    primary = storage("https://one.invalid")
+    replica = storage("https://one.invalid", "other") if second == "bucket" else storage("https://two.invalid")
+    monkeypatch.setattr(recovery, "S3Versions", Mock(side_effect=[primary, replica]))
+    revisions = [{"files": [member(), dict(member(), object_key="other", version_id="v-2")]}]
+    if second == "unavailable":
+        replica.exact.side_effect = [None, ValueError("missing version")]
+        with pytest.raises(ValueError, match="missing version"):
+            recovery.verify_versions(revisions, "first", replica="second")
+    elif second == "none":
+        assert recovery.verify_versions(revisions, "first") is False
+        replica.exact.assert_not_called()
+    else:
+        assert recovery.verify_versions(revisions, "first", replica="second") is True
+    checks = [call("original", "v-1", 2, "c" * 64), call("other", "v-2", 2, "c" * 64)]
+    for store in ([primary] if second == "none" else [primary, replica]):
+        assert store.exact.call_args_list == checks
+        store.close.assert_called_once_with()
+
+
+def catalogue():
+    source, artifact, upload = (str(uuid4()) for _ in range(3))
+    meta = {"source_id": source, "snapshot_sha256": "b" * 64}
+    entry = member()
+    manifest = {
+        "schema_version": 1, "artifact_id": artifact, "revision": 1, "project_id": "demo",
+        "provenance_kind": "IMPORT", "provenance": dict(meta, actor_id="domain-import", upload_session=upload),
+        "files": [entry],
+    }
+    row = ("demo", artifact, 1, upload, "domain-import", "IMPORT", meta, 1, 2, manifest, digest(manifest), [entry])
+    binding = dict(entry, digest=entry["sha256"], bytes=2, kind="artifact", project_id="demo", artifact_id=artifact,
+                   revision=1, file_path="content", bound_digest=entry["sha256"], manifest=manifest,
+                   manifest_sha256=digest(manifest), upload_id=upload, actor_id="domain-import",
+                   request_key="legacy:" + source + ":" + entry["sha256"], provenance_kind="IMPORT",
+                   provenance=meta, declared_bytes=2, file_count=1, member="content")
+    aliases = [dict(binding, path=name, legacy_path=name) for name in ("runs/a", "runs/b")]
+    return row, aliases
+
+
+def frozen_db(row, aliases):
+    db = MagicMock()
+    source = row[6]["source_id"]
+    def execute(query, *args):
+        result = MagicMock()
+        if "FROM domain_authority" in query:
+            result.fetchone.return_value = (source, row[6]["snapshot_sha256"])
+        elif "FROM historical_files" in query:
+            result.__iter__.return_value = [(path, "c" * 64, 2, "artifact") for path in ("runs/a", "runs/b")]
+        else:
+            result.fetchone.return_value = None
+        return result
+
+    def cursor(*, name, **kwargs):
+        rows = MagicMock()
+        rows.__enter__.return_value.__iter__.return_value = [row] if name == "frozen_object_revisions" else aliases
+        return rows
+
+    db.execute.side_effect = execute
+    db.cursor.side_effect = cursor
+    return db
+
+
+@pytest.mark.parametrize("fault", ["lost-alias", "missing-all", "unbound-file", "different-version", "wrong-project"])
+def test_frozen_import_must_cover_the_original_paths_even_when_objects_are_sealed(fault):
+    row, aliases = catalogue()
+    if fault == "lost-alias":
+        aliases.pop()
+    elif fault == "missing-all":
+        aliases.clear()
+    elif fault == "unbound-file":
+        aliases[-1]["legacy_path"] = None
+    elif fault == "different-version":
+        aliases[-1]["version_id"] = "changed"
+    else:
+        aliases[-1]["project_id"] = "other"
+    with pytest.raises(ValueError, match="Historical|historical"):
+        recovery.frozen_revisions(frozen_db(row, aliases))
+
+
+def test_two_paths_can_retain_one_exact_historical_object():
+    row, aliases = catalogue()
+    revision, = recovery.frozen_revisions(frozen_db(row, aliases))
+    assert revision["manifest_sha256"] == row[10]
+    assert revision["files"] == [member()]
+
+
+@pytest.mark.parametrize("mode", ["empty", "same", "complete", "partial", "bad-read"])
+def test_backup_receipt_and_publication_require_completed_checks(tmp_path, monkeypatch, mode):
+    source, destination = tmp_path / "files", tmp_path / "output"
+    source.mkdir()
+    db = MagicMock()
+    db.execute.return_value.fetchone.side_effect = [("FROZEN", str(uuid4()), None, None), ("point",)]
+    monkeypatch.setattr(backup, "connect", lambda _: nullcontext(db))
+    monkeypatch.setattr(backup, "require_schema", Mock())
+    monkeypatch.setattr(backup, "check_file_root", Mock())
+    monkeypatch.setattr(backup, "tool_environment", lambda _: nullcontext({}))
+    monkeypatch.setattr(backup, "pg_tool", lambda _: "mock-dump")
+    monkeypatch.setattr(backup, "table_evidence", lambda _: {})
+    monkeypatch.setattr(backup, "sequence_evidence", lambda _: {})
+
+    def dump(args, **kwargs):
+        assert mode != "partial"
+        Path(args[args.index("--file") + 1]).write_bytes(b"test archive")
+
+    monkeypatch.setattr(backup.subprocess, "run", dump)
+    if mode == "partial":
+        monkeypatch.setattr(backup, "frozen_revisions", Mock(side_effect=ValueError("partial history")))
+    else:
+        revisions = [] if mode == "empty" else [{"files": [member()]}]
+        monkeypatch.setattr(backup, "frozen_revisions", lambda _: revisions)
+    primary = storage("https://one.invalid")
+    replica = storage("https://one.invalid" if mode == "same" else "https://two.invalid")
+    if mode == "bad-read":
+        replica.exact.side_effect = ValueError("version changed")
+    monkeypatch.setattr(recovery, "S3Versions", Mock(side_effect=[primary, replica]))
+    options = {"object_credential": "first", "recovery_object_credential": "second"}
+    if mode in ("partial", "same", "bad-read"):
+        with pytest.raises(ValueError, match="partial history|same|version changed"):
+            backup.backup("mock", source, destination, **options)
+        assert not destination.exists()
+    else:
+        receipt = backup.backup("mock", source, destination, **options)
+        assert receipt["replica_checked"] is (mode == "complete")
+        assert backup.read_recovery(destination)[1] == receipt["sha256"]

@@ -175,6 +175,10 @@ py=.venv/bin/python
 
 已产生 v2 任务的实例使用 PostgreSQL 联合恢复点。先暂停接单，排空执行、回收和开放上传，停止编排器，执行上面的 `freeze`。对象存储环境还要在同一冻结窗口取得能保留 S3 version ID 的独立提供方快照。恢复清单逐项绑定表、序列、旧文件、artifact revision、对象键、version ID、长度和 SHA-256。以下变量指向本次隔离演练提供的凭据文件。
 
+已有历史对象导入的库还会逐条核对原始路径、别名、上传身份与版本。上传完成而路径未登记时，先用原快照补齐导入，重新排空后再备份。仍使用旧文件根、从未导入历史对象的库可以单独备份。
+
+`replica_checked=true` 表示两个不同的读取端点或桶都通过了全部非空版本清单的逐项读回。空清单或仅核验源端会返回 `false`。两个凭据指向同一个读取端点及桶时拒绝计作副本。不同域名也可能落到同一存储，仍需在演练中单独证明提供方快照、故障域与恢复过程。
+
 ```bash
 "$py" -m local_platform.migration backup-postgres --credential-file "$TEST_DB_CREDENTIAL" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERY_POINT" --object-credential-file "$SOURCE_OBJECT_CREDENTIAL" --recovery-object-credential-file "$RESTORED_OBJECT_CREDENTIAL"
 "$py" -m local_platform.migration restore-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --destination "$RECOVERED_FILE_ROOT" --object-credential-file "$RESTORED_OBJECT_CREDENTIAL"

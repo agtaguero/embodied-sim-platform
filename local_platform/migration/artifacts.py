@@ -90,6 +90,34 @@ def _versions(rows, manifest, project):
     return versions, digest(bindings)
 
 
+def verify_frozen_imports(db, imports):
+    """Check the original immutable path mapping inside the frozen database transaction."""
+    from local_platform.cluster_execution.ledger.postgres_attempts import ledger_rows
+
+    if not imports:
+        if db.execute("SELECT 1 FROM historical_artifact_refs LIMIT 1").fetchone():
+            raise ValueError("Historical references have no committed import")
+        return  # Legacy-only authorities have no imported object revisions.
+    source, checksum = db.execute(
+        "SELECT source_id::text,snapshot_sha256 FROM domain_authority WHERE singleton"
+    ).fetchone()
+    if not source or not checksum or len(imports) != 1 or db.execute(
+        "SELECT 1 FROM historical_artifact_refs WHERE source_id<>%s LIMIT 1", (source,)
+    ).fetchone():
+        raise ValueError("Historical imports do not belong to a single migrated authority")
+    project, = imports
+    entries = db.execute("SELECT path,digest,bytes,kind FROM historical_files WHERE source_id=%s", (source,))
+    manifest = {
+        "source_id": source, "sha256": checksum,
+        "files": ({"path": path, "sha256": sha, "bytes": size, "kind": kind} for path, sha, size, kind in entries),
+    }
+    with db.cursor(name="frozen_historical_bindings", row_factory=ledger_rows) as rows:
+        rows.execute(_BINDINGS, (source,))
+        versions, _ = _versions(rows, manifest, project)
+    if {identity[2] for identity in versions.values()} != imports[project]:
+        raise ValueError("Historical imports have missing or unreferenced object revisions")
+
+
 def verify_snapshot(store, vault, *, project="default", versions_only=False):
     """Check the frozen path inventory and exact provider versions without using the local object cache."""
     manifest = read_manifest(Path(vault))
