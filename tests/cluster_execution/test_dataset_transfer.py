@@ -4,36 +4,48 @@ Use the worker handlers and exact-version reader, with in-memory substitutes
 for the object transport, task ledger and PG domain bindings.
 """
 
-from contextlib import nullcontext
+from asyncio import CancelledError
+from contextlib import contextmanager, nullcontext
+import errno
 from hashlib import sha256
-from io import BytesIO
+from io import BufferedReader, BytesIO
+import json
+from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.cluster_execution import runner
+from local_platform.cluster_execution.artifact_store import transfers
+from local_platform.cluster_execution.artifact_store.bundles import freeze_inputs, validate_bundle
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
+from local_platform.cluster_execution.artifact_store.materialize import StreamInput
 from local_platform.cluster_execution.artifact_store.repository import artifact_ref
 from local_platform.cluster_execution.artifact_store.sealed_files import SealedFiles
-from local_platform.cluster_execution.artifact_store.storage import ObjectVersionMissing, S3Versions, version_identity
+from local_platform.cluster_execution.artifact_store.storage import (
+    MIB, ObjectVersionMissing, S3Versions, file_plan, version_identity,
+)
 from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
 from local_platform.cluster_execution.models import document_digest
 from local_platform.data_assets.dataset import export_dataset
 from local_platform.data_assets.published import PublishedDatasetAssets
+from local_platform.generation_control import download_sources
 from local_platform.generation_control.api import mount_generation_api
 from local_platform.generation_control.import_requests import DatasetImports
 from local_platform.generation_control.preview import mount_preview_api
 from local_platform.generation_control.service import GenerationService
-from local_platform.native.content import file_digest
+from local_platform.native.content import canonical, digest, file_digest
 from .cpu_dataset_transfer import check_download, check_frame, sample_dataset, worker
 
 
 def cpu_profile():
     return SimpleNamespace(id="cpu-data", image="example/worker-data@sha256:" + "a" * 64, sha256="b" * 64,
+                           resources=SimpleNamespace(ephemeral_storage_mib=8192),
                            handlers=("cli.dataset_transfer", "dataset.import_inspected", "dataset.inspect", "dataset.preview"))
 
 
@@ -73,6 +85,49 @@ class OfflineVersions(S3Versions):
             self.bodies[name, "latest"] = b"x" * row["size_bytes"]
             rows.append(dict(row, object_key=name, version_id="published"))
         return rows
+
+
+class OfflineInputs:
+    """In-memory sessions behind real bundle freezing, transfer and admission."""
+
+    db = None
+    max_bytes = 16 * 1024**3
+
+    def __init__(self):
+        self.objects = SimpleNamespace(ticket=lambda operation, key, ttl, **kwargs: key)
+        self.keys = []
+        self.data = {}
+        self.committed = False
+
+    def open_upload(self, project, actor, key, files, **kwargs):
+        assert actor == "input-staging" and key.startswith("inputs:")
+        if self.keys:
+            assert key == self.keys[0]
+        self.keys.append(key)
+        self.plan = {item["path"]: item for item in file_plan(files, self.max_bytes)}
+        return {"upload_id": "test", "ref": key, "state": "COMMITTED" if self.committed else "OPEN"}
+
+    def file(self, upload, project, actor, path, **kwargs):
+        return dict(self.plan[path], object_key=path, part_size=8 * MIB,
+                    version_id="frozen" if path in self.data else None), 1
+
+    def send(self, path, data):
+        assert path not in self.data
+        self.data[path] = data
+        return {"version_id": "frozen"}
+
+    def confirm(self, upload, project, actor, path, version, **kwargs):
+        assert version == "frozen" and sha256(self.data[path]).hexdigest() == self.plan[path]["sha256"]
+
+    def seal(self, upload, project, actor):
+        assert self.data.keys() == self.plan.keys()
+        self.committed = True
+        return {"ref": self.keys[-1]}
+
+    def resolve(self, project, ref):
+        assert self.committed and ref == self.keys[-1]
+        files = list(self.plan.values())
+        return {"sha256": document_digest(files), "files": files}
 
 
 @pytest.fixture(scope="module")
@@ -155,7 +210,10 @@ def published(tmp_path_factory):
 def cold_api(tmp_path, published, monkeypatch):
     objects = OfflineVersions()
     objects.bodies.update(published.bodies)
-    files = DomainFiles(SimpleNamespace(objects=objects, resolve=published.resolve), tmp_path / "empty-api")
+    frozen = OfflineInputs()
+    monkeypatch.setattr(transfers, "send_part", frozen.send)
+    files = DomainFiles(SimpleNamespace(objects=objects, resolve=published.resolve, max_bytes=frozen.max_bytes),
+                        tmp_path / "empty-api")
     files.lookup = published.lookup
     service = GenerationService(SimpleNamespace(directory=files.root, domain_files=files,
                                                 cluster_execution=published.cluster), list)
@@ -165,6 +223,7 @@ def cold_api(tmp_path, published, monkeypatch):
     mount_generation_api(app, service)
     mount_preview_api(app, service)
     calls = []
+    staged = []
 
     def run(scope, identifier, handler, invocation, *, inputs, route, **kwargs):
         assert scope == route
@@ -174,15 +233,24 @@ def cold_api(tmp_path, published, monkeypatch):
                                    "dataset/episodes/candidate-000001.npz"}
         else:
             assert scope == "dataset_download" and handler == "cli.dataset_transfer"
+            staged.append(dict(inputs))
+            if service.domain_files is not None:
+                storage = cpu_profile().resources.ephemeral_storage_mib
+                payload = freeze_inputs(frozen, inputs, invocation, storage_mib=storage)
+                assert validate_bundle(frozen, payload, storage) == payload
+                inputs = {name: frozen.data["files/" + name] for name in inputs}
         calls.append(scope)
         output, result, sealed = worker(tmp_path / identifier, handler, invocation, inputs)
+        handle = Mock(spec=runner.RemoteHandle)
+        handle.ownership_guard.side_effect = nullcontext
+        if service.domain_files is None:
+            return runner.VerifiedRemoteResult(handle, {}, result, output, sealed)
         rows = objects.seal(output, sealed)
-        return runner.VerifiedRemoteResult(Mock(spec=runner.RemoteHandle), {}, result, None, sealed,
-                                           _objects=SealedFiles(objects, rows))
+        return runner.VerifiedRemoteResult(handle, {}, result, None, sealed, _objects=SealedFiles(objects, rows))
 
     monkeypatch.setattr(runner, "RemoteWorkerRunner", lambda _: SimpleNamespace(run=run))
     with TestClient(app) as client:
-        yield SimpleNamespace(client=client, service=service, objects=objects, calls=calls,
+        yield SimpleNamespace(client=client, service=service, objects=objects, calls=calls, staged=staged, frozen=frozen,
                               base="/api/datasets/" + published.manifest["id"])
 
 
@@ -205,6 +273,142 @@ def test_cpu_transfer_after_api_restart(cold_api, published, tmp_path):
     assert ("dataset.zip", "published") in api.objects.reads
     assert {version for _, version in api.objects.reads} == {"published"}
     api.service.records.database.dataset_access.assert_called_once_with(published.manifest["id"], exclusive=False)
+    assert not list(api.service.datasets.iterdir())
+    assert all(isinstance(source, StreamInput) for source in api.staged[0].values())
+
+
+def test_download_uses_only_declared_inputs_and_preserves_existing_files(cold_api, published):
+    api = cold_api
+    dataset = published.manifest["id"]
+    directory = api.service.datasets / dataset
+    directory.mkdir()
+    stale = directory / "manifest.json"
+    stale.write_bytes(b"old bytes")
+    unrelated = directory / "local-note"
+    unrelated.write_bytes(b"not a worker input")
+    name = f"datasets/{dataset}/manifest.json"
+    extra = dict(published.lookup(name)[0], path=f"datasets/{dataset}/other.json")
+    api.service.domain_files.lookup = lambda name, tree=False: published.lookup(name, tree) + ([extra] if tree else [])
+    store = api.service.domain_files.store
+    store.resolve = Mock(wraps=store.resolve)
+    response = api.client.get(api.base + "/download")
+    assert response.status_code == 200
+    inputs, = api.staged
+    assert set(inputs) == {"dataset/manifest.json", *(f"dataset/episodes/candidate-{n:06d}.{ext}"
+                          for n in range(2) for ext in ("json", "npz"))}
+    assert all(isinstance(source, StreamInput) for source in inputs.values())
+    assert store.resolve.call_count == 1
+    assert len(api.objects.reads) == len(inputs) + 1  # The response ZIP is also versioned.
+    assert sorted(p.name for p in directory.iterdir()) == ["local-note", "manifest.json"]
+    assert stale.read_bytes() == b"old bytes" and unrelated.read_bytes() == b"not a worker input"
+
+
+def test_download_accepts_single_member_revisions_at_their_own_version(cold_api, published, tmp_path):
+    api = cold_api
+    files = api.service.domain_files
+    dataset = published.manifest["id"]
+    name = f"datasets/{dataset}/episodes/candidate-000001.npz"
+    row, = published.lookup(name)
+    artifact = str(uuid4())
+    previous = dict(row, file_path="content", artifact_id=artifact, revision=7)
+    member = {"path": "content", "object_key": "historical/episode", "version_id": "v7",
+              "size_bytes": row["size_bytes"], "sha256": row["sha256"]}
+    ref = artifact_ref("default", artifact, 7)
+    revision = {"project_id": "default", "artifact_id": artifact, "revision": 7, "files": [member]}
+    files.lookup = lambda path, tree=False: [previous if entry == row else entry for entry in published.lookup(path, tree)]
+    files.store.resolve = lambda project, target: revision if target == ref else published.resolve(project, target)
+    version = member["object_key"], member["version_id"]
+    api.objects.bodies[version] = api.objects.bodies.pop((row["file_path"], "published"))
+    response = api.client.get(api.base + "/download")
+    assert response.status_code == 200 and api.objects.reads.count(version) == 1
+    archive = tmp_path / "mixed.zip"
+    archive.write_bytes(response.content)
+    check_download(archive, tmp_path / "reopened", published.manifest)
+
+
+def test_warm_copy_cannot_mask_lost_retained_version(cold_api, published):
+    api = cold_api
+    dataset = published.manifest["id"]
+    directory = api.service.dataset_directory(dataset)
+    array = "episodes/candidate-000001.npz"
+    original = api.objects.bodies.pop((f"data/datasets/{dataset}/{array}", "published"))
+    assert api.client.get(api.base + "/download").status_code == 409
+    assert not api.calls and (directory / array).read_bytes() == original
+
+
+def test_download_matches_existing_frozen_tree_without_keeping_all_indexes(cold_api, published, monkeypatch):
+    api = cold_api
+    directory = api.service.dataset_directory(published.manifest["id"])
+    paths = runner.stage_tree(directory, "dataset")
+    original = freeze_inputs(api.frozen, paths, {}, storage_mib=8192)
+    assert original["artifact_ref"] == api.frozen.keys[0]
+    api.objects.reads.clear()
+    # Every index fits individually. The joint size exceeds the inline budget.
+    limit = max(path.stat().st_size for path in paths.values() if path.suffix == ".json")
+    monkeypatch.setattr(download_sources, "MAX_JSON", limit)
+    assert api.client.get(api.base + "/download").status_code == 200
+    assert api.frozen.keys == [original["artifact_ref"]] * 2
+    assert len([key for key, _ in api.objects.reads if key.endswith(".json")]) > 3
+    assert len([key for key, _ in api.objects.reads if key.endswith(".npz")]) == 2
+
+
+def test_cancel_mid_upload_closes_the_version_stream_and_can_retry(cold_api, published, monkeypatch):
+    api = cold_api
+    responses = []
+    original = api.objects._version_response
+    transfer = transfers.Transfers.put_stream
+
+    def record(operation, key, version):
+        response = original(operation, key, version)
+        if key.endswith(".npz"):
+            responses.append(response["Body"])
+        return response
+
+    def interrupt(self, upload, project, actor, path, stream):
+        if path.endswith(".npz"):
+            assert stream.read(2) == b"PK"
+            raise CancelledError()
+        return transfer(self, upload, project, actor, path, stream)
+
+    with monkeypatch.context() as changes:
+        changes.setattr(api.objects, "_version_response", record)
+        changes.setattr(transfers.Transfers, "put_stream", interrupt)
+        with pytest.raises(CancelledError):
+            api.service.download(published.manifest["id"], streaming=True)
+    assert len(responses) == 1 and responses[0].closed
+    assert not api.frozen.committed and not api.calls and not list(api.service.datasets.iterdir())
+    assert api.client.get(api.base + "/download").status_code == 200
+
+
+def test_volume_backed_download_keeps_local_source(cold_api, published, tmp_path):
+    api = cold_api
+    dataset = published.manifest["id"]
+    source = api.service.dataset_directory(dataset)
+    api.service.domain_files = None
+    api.service.records.database = None
+    api.objects.reads.clear()
+    response = api.client.get(api.base + "/download")
+    assert response.status_code == 200 and api.calls == ["dataset_download"]
+    assert not api.objects.reads
+    assert all(path.is_relative_to(source) and path.is_file() for path in api.staged[0].values())
+    path = api.service.root / "exports" / (dataset + ".zip")
+    assert path.read_bytes() == response.content
+    check_download(path, tmp_path / "reopened", published.manifest)
+
+
+@pytest.mark.parametrize("suffix", ["json", "npz"])
+def test_download_rejects_crossed_episode_bindings_before_array_transfer(cold_api, published, suffix):
+    api = cold_api
+    base = f"datasets/{published.manifest['id']}/episodes/"
+    first, = published.lookup(base + "candidate-000000." + suffix)
+    other = base + "candidate-000001." + suffix
+
+    def swapped(name, tree=False):
+        return [dict(first, path=other) if row["path"] == other else row for row in published.lookup(name, tree)]
+
+    api.service.domain_files.lookup = swapped
+    assert api.client.get(api.base + "/download").status_code == 409
+    assert not api.calls and not any(name.endswith(".npz") for name, _ in api.objects.reads)
 
 
 @pytest.mark.parametrize("fault", ["missing", "wrong_version", "corrupt"])
@@ -227,6 +431,189 @@ def test_cold_reader_rejects_invalid_second_array(cold_api, published, fault, mo
 
         monkeypatch.setattr(api.objects, "_version_response", wrong_version)
     assert api.client.get(api.base + "/episodes/candidate-000001").status_code == 409
-    with pytest.raises(ValueError, match="No such version|version or length differs|checksum differs"):
+    with pytest.raises(HTTPException) as rejected:
         api.service.download(dataset, streaming=True)
-    assert not api.calls and not list(api.service.datasets.rglob(".object-*"))
+    assert rejected.value.status_code == 409
+    cause = rejected.value.__cause__
+    message = {"missing": "No such version", "wrong_version": "version or length differs", "corrupt": "checksum differs"}
+    assert isinstance(cause, ValueError) and message[fault] in str(cause)
+    assert not api.calls and not list(api.service.datasets.iterdir())
+
+
+@pytest.mark.parametrize("limit", ["MAX_FILES", "max_bytes", "MAX_JSON"])
+def test_download_rejects_over_budget_before_array_transfer(cold_api, published, monkeypatch, limit):
+    api = cold_api
+    prefix = "data/datasets/" + published.manifest["id"] + "/"
+    size = sum(len(raw) for (key, version), raw in api.objects.bodies.items()
+               if key.startswith(prefix) and version == "published")
+    if limit == "max_bytes":
+        monkeypatch.setattr(api.service.domain_files.store, "max_bytes", size + 1)
+    else:
+        monkeypatch.setattr(download_sources, limit, 5 if limit == "MAX_FILES" else 1)
+    assert api.client.get(api.base + "/download").status_code == 413
+    assert not api.calls and not any(name.endswith(".npz") for name, _ in api.objects.reads)
+    assert not list(api.service.datasets.iterdir())
+
+
+@pytest.mark.parametrize("fault", ["full", "rebind", "stop", "dispatch"])
+def test_download_releases_own_inputs_and_lease_after_failure(cold_api, published, monkeypatch, fault):
+    api = cold_api
+    dataset = published.manifest["id"]
+    leases = []
+    staged = []
+
+    @contextmanager
+    def lease(name, *, exclusive):
+        assert name == dataset and not exclusive and not leases
+        leases.append(name)
+        try:
+            yield True
+        finally:
+            leases.pop()
+
+    def write(path, data):
+        if not path.parent.name.startswith("dataset-download-"):
+            return original(path, data)
+        assert leases == [dataset]
+        staged.append(path)
+        assert path.name == "manifest.json"
+        if fault == "full":
+            raise OSError(errno.ENOSPC, "disk full")
+        return original(path, data)
+
+    chunks = api.objects.chunks
+
+    def fetch_blocks(key, *args):
+        if key != "dataset.zip":
+            assert leases == [dataset]
+        for block in chunks(key, *args):
+            if key.endswith("candidate-000001.npz") and fault == "stop":
+                api.service.stop.set()
+            yield block
+
+    def interrupt(*args, inputs, **kwargs):
+        assert leases == [dataset] and all(isinstance(source, StreamInput) for source in inputs.values())
+        raise CancelledError()
+
+    def lookup(name, tree=False):
+        rows = published.lookup(name, tree)
+        if api.frozen.committed:
+            return [dict(row, revision=2) for row in rows]
+        return rows
+
+    original = Path.write_bytes
+    with monkeypatch.context() as changes:
+        changes.setattr(api.service.records.database, "dataset_access", lease)
+        changes.setattr(Path, "write_bytes", write)
+        changes.setattr(api.objects, "chunks", fetch_blocks)
+        changes.setattr(api.service, "stop", Event())
+        if fault == "dispatch":
+            changes.setattr(runner, "RemoteWorkerRunner", lambda _: SimpleNamespace(run=interrupt))
+            with pytest.raises(CancelledError):
+                api.service.download(dataset, streaming=True)
+        else:
+            if fault == "rebind":
+                changes.setattr(api.service.domain_files, "lookup", lookup)
+            status = {"full": 507, "rebind": 409, "stop": 503}[fault]
+            assert api.client.get(api.base + "/download").status_code == status
+    assert not leases and staged and not any(path.parent.exists() for path in staged)
+    assert not api.calls and not list(api.service.datasets.iterdir())
+    assert api.client.get(api.base + "/download").status_code == 200
+
+
+@pytest.mark.parametrize("committed", [True, False])
+def test_reused_input_requires_original_version_eof(cold_api, published, committed):
+    api = cold_api
+    assert api.client.get(api.base + "/download").status_code == 200
+    api.frozen.committed = committed  # An open upload may already have a version for every member.
+    key = f"data/datasets/{published.manifest['id']}/episodes/candidate-000001.npz"
+    api.objects.reads.clear()
+    api.objects.bodies[key, "published"] = api.objects.bodies[key, "latest"]
+    assert api.client.get(api.base + "/download").status_code == 409
+    assert api.objects.reads.count((key, "published")) == 1
+    assert api.calls == ["dataset_download"]
+    api.objects.bodies[key, "published"] = published.bodies[key, "published"]
+    assert api.client.get(api.base + "/download").status_code == 200
+    assert len(api.frozen.keys) == 3 and len(set(api.frozen.keys)) == 1
+    assert api.frozen.committed and not list(api.service.datasets.iterdir())
+
+
+def test_download_budget_tracks_profile_and_declared_bytes_before_array_get(cold_api, published, monkeypatch):
+    """Use synthetic declarations, not hundreds of MiB of real test data."""
+    api = cold_api
+    files = api.service.domain_files
+    prefix = "datasets/" + published.manifest["id"] + "/"
+    rows = {row["path"]: row.copy() for row in published.lookup(prefix[:-1], tree=True)}
+    first = next(iter(rows.values()))
+    ref = artifact_ref("default", first["artifact_id"], first["revision"])
+    revision = published.resolve("default", ref)
+    entries = {row["path"]: row.copy() for row in revision["files"]}
+
+    def resize(name, size, checksum):
+        row = rows[prefix + name]
+        for target in (row, entries[row["file_path"]]):
+            target.update(size_bytes=size, sha256=checksum)
+
+    def replace(name, document):
+        document["sha256"] = digest({k: v for k, v in document.items() if k != "sha256"})
+        raw = canonical(document)
+        api.objects.bodies["data/" + prefix + name, "published"] = raw
+        resize(name, len(raw), sha256(raw).hexdigest())
+
+    manifest = json.loads(api.objects.bodies["data/" + prefix + "manifest.json", "published"])
+    for episode in manifest["episodes"]:
+        name = episode["path"]
+        index = json.loads(api.objects.bodies["data/" + prefix + name, "published"])
+        manifest["size_bytes"] += 300 * MIB - index["size_bytes"]
+        index["size_bytes"] = 300 * MIB
+        resize(index["array_file"], index["size_bytes"], index["array_sha256"])
+        replace(name, index)
+        episode["sha256"] = index["sha256"]
+    replace("manifest.json", manifest)
+    files.lookup = lambda name, tree: list(rows.values())
+    files.store.resolve = lambda project, key: dict(revision, files=list(entries.values()))
+    profile = cpu_profile()
+    monkeypatch.setattr(published.cluster, "profile_for", lambda *args, **kwargs: profile)
+    # Reach the actual upload boundary above 512 MiB. The fake object's bytes
+    # deliberately do not claim to be large or provide a valid native result.
+    monkeypatch.setattr(api.frozen, "open_upload", Mock(side_effect=CancelledError))
+    with pytest.raises(CancelledError):
+        api.service.download(manifest["id"], streaming=True)
+    plan = api.frozen.open_upload.call_args.args[3]
+    assert sum(f["size_bytes"] for f in plan if f["path"].endswith(".npz")) == 600 * MIB
+    profile.resources.ephemeral_storage_mib = 1200
+    assert api.client.get(api.base + "/download").status_code == 413
+    assert api.frozen.open_upload.call_count == 1
+    assert not any(key.endswith(".npz") for key, _ in api.objects.reads)
+
+
+def test_streamed_multipart_reads_are_bounded_and_interleaved(monkeypatch):
+    events = []
+    part_size = 2 * MIB
+    raw = b"a" * part_size + b"b" * 19
+    source = OfflineVersions()
+    source.bodies["episode", "v1"] = raw
+
+    def blocks():
+        for block in source.chunks("episode", "v1", len(raw), sha256(raw).hexdigest()):
+            events.append(("read", len(block)))
+            yield block
+
+    def ticket(*args, part=None, **kwargs):
+        if not part:
+            return {"multipart": True, "parts": 2, "part_size": part_size}
+        return {"url": part, "size_bytes": part_size if part == 1 else 19}
+
+    def send(part, data):
+        assert data == raw[(part - 1) * part_size:part * part_size]
+        events.append(("sent", len(data)))
+
+    monkeypatch.setattr(transfers, "send_part", send)
+    transfer = transfers.Transfers(OfflineInputs(), controller=True)
+    transfer.ticket = ticket
+    transfer.progress = Mock(return_value={"state": "OPEN", "parts": []})
+    transfer.complete = Mock()
+    with BufferedReader(download_sources._VersionReader(blocks(), Event()), MIB) as stream:
+        transfer.put_stream("test", "default", "input-staging", "member", stream)
+    assert events == [("read", MIB), ("read", MIB), ("sent", part_size), ("read", 19), ("sent", 19)]
+    transfer.complete.assert_called_once()

@@ -1321,10 +1321,13 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             result.handle.cleanup_inputs()
             return manifest
 
-    def dataset_directory(self, dataset_id, *, manifest_only=False):
+    def _dataset_path(self, dataset_id):
         if not isinstance(dataset_id, str) or Path(dataset_id).name != dataset_id or dataset_id in {".", ".."}:
             raise HTTPException(404, "数据集不存在")
-        directory = safe_path(self.datasets, dataset_id)
+        return safe_path(self.datasets, dataset_id)
+
+    def dataset_directory(self, dataset_id, *, manifest_only=False):
+        directory = self._dataset_path(dataset_id)
         if self.domain_files is not None:
             if not self.domain_files.hydrate(directory / "manifest.json"):
                 raise HTTPException(404, "数据集不存在")
@@ -1392,15 +1395,21 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 'invalid_dataset_ids': sorted(invalid_ids)}
 
     def download(self, dataset_id, *, streaming=False):
-        with self._export_lease(dataset_id) as directory:
-            if getattr(self.manager, "cluster_execution", None) is not None:
+        cluster = getattr(self.manager, "cluster_execution", None)
+        if cluster is not None and self.domain_files is not None:
+            from .download_sources import download_source
+            lease = download_source(self, dataset_id)
+        else:
+            lease = self._export_lease(dataset_id)
+        with lease as source:
+            if cluster is not None:
                 from local_platform.cluster_execution.runner import RemoteWorkerRunner, stage_tree
                 exports = self.root / "exports"
-                exports.mkdir(exist_ok=True)
-                result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_download", identifier("download"),
+                inputs = source if self.domain_files is not None else stage_tree(source, "dataset")
+                result = RemoteWorkerRunner(cluster).run("dataset_download", identifier("download"),
                     "cli.dataset_transfer", {"request": {"operation": "download", "directory": {"$input": "dataset"},
                         "output": {"$output": "dataset.zip"}}, "result_path": {"$output": "result.json"}},
-                    inputs=stage_tree(directory, "dataset"), route="dataset_download", cancelled=self.stop.is_set)
+                    inputs=inputs, route="dataset_download", cancelled=self.stop.is_set)
                 if self.domain_files is not None and streaming:
                     try:
                         result.assert_current()
@@ -1412,6 +1421,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                         raise
                 temporary = exports / (identifier("download") + ".zip")
                 try:
+                    exports.mkdir(exist_ok=True)
                     result.copy_file("dataset.zip", temporary)
                     result.assert_current()
                     path = exports / (dataset_id + ".zip")
@@ -1431,7 +1441,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             temporary = exports / (export_id + ".zip")
             try:
                 with lease:
-                    export_dataset(directory, temporary)
+                    export_dataset(source, temporary)
                     lease.assert_current()
                     temporary.replace(path)
                 return path
