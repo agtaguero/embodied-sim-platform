@@ -100,6 +100,26 @@ def test_download_and_remote_preview_handlers_rebuild_only_control(repo):
     assert set(result["roles"]["control"]["paths"]) == paths
 
 
+def test_split_import_and_controller_changes_keep_worker_digests(repo):
+    # The API factory assembles these queues and publishers. The worker reads
+    # their sealed requests through separate handlers and shared service code.
+    first = build.git(repo, "rev-parse", "HEAD")
+    folder = "local_platform/generation_control/"
+    control = {folder + name + ".py" for name in (
+        "import_requests", "capture_requests", "capture_controller", "plan_checks", "validation_requests", "releases",
+    )}
+    panel = "apps/web/src/features/data/DataImportPanel.tsx"
+    commit(repo, **{path: "api" for path in control}, **{panel: "ui"})
+    result = updates.plan(repo, "HEAD", base=first)
+    assert scope(result) == {"control", "web"}
+    assert set(result["roles"]["control"]["paths"]) == control
+    assert result["roles"]["web"]["paths"] == [panel]
+    assert len(scope(result, "unchanged")) == 20 and not scope(result, "hold")
+    commit(repo, **{folder + "service.py": "shared", "local_platform/cluster_pod/dataset_transfer.py": "handler"})
+    shared = updates.plan(repo, "HEAD", base=first)
+    assert len(scope(shared)) == 13 and len(scope(shared, "hold")) == 9
+
+
 def test_chart_and_receipts_do_not_trigger_image_loops(repo):
     chart = "config/kubernetes/chart/values.yaml"
     commit(repo, **{chart: "new: true", "docs/guide.md": "notes", "tests/new.py": "test",

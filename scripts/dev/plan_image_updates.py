@@ -45,6 +45,12 @@ CONTROL_ONLY = (
 CONTROL_MODULES = {
     "local_platform/cluster_execution/" + name + ".py"
     for name in ("executor", "service", "gpu_placement", "watch", "protocol", "store", "api", "display_probes")
+} | {
+    # Only the split app factory assembles these queues and controllers.
+    # GenerationService, records and the worker registry remain shared.
+    "local_platform/generation_control/" + name + ".py"
+    for name in ("capture_controller", "capture_requests", "import_requests",
+                 "plan_checks", "releases", "validation_requests")
 }
 
 
