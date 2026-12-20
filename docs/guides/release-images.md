@@ -79,6 +79,22 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - 追加 `--site "$site"` 可离线核对当前修订记录的消费者、正式仓库地址及角色。只给 values 时只能根据其中列出的角色和摘要规划，无法证明工作负载与站点登记一致。计划不授予发布或执行资格。
 - 主发布仍保留已登记的旧镜像地址时，配合 `--state`、`--values`、`--site` 使用 `--observed`，传入站点先前确认的 `observed-<修订>.json`。计算命中范围前核对当前修订、完整镜像绑定摘要、消费者位置、原始来源与正式地址。不能从现有 values 临时生成例外，也不能将主发布的例外用于附属服务。
 
+### 核对本地主线事件
+
+首个站点版本验收后，给交接检查传入本地受控事件的完整提交号、站点绝对路径、已核对的材料索引和基础镜像摘要。在工程外选一个全新私有输出路径。两次检查之间不改参数。
+
+```bash
+args=(--expect-main "$MAIN_COMMIT" --state "$SITE/releases.json"
+      --inputs "$INPUTS" --inputs-sha256 "$INPUTS_SHA256"
+      --python-image "$PYTHON_IMAGE" --node-image "$NODE_IMAGE" --web-image "$WEB_IMAGE")
+(set -C && python3 scripts/dev/image_handoff.py "${args[@]}" > "$HANDOFF")
+python3 scripts/dev/image_handoff.py "${args[@]}" --verify "$HANDOFF"
+```
+
+按角色补充 `--export-python-image`，按顺序追加 `--extend-catalog FILE SHA256`。只检查 `refs/heads/main` 和全部在用自研角色。主线、站点、账本字节、材料索引及选择结果共同决定 `event_id`，供同一站点合并重复事件。已经存在 `pending.json`、主线移动或旧结果不符时，停止并重新对账。每次交接都要在使用前重算。
+
+退出 0 时仍须区分 `noop` 和 `build`。退出 1 的 `hold` 需先解决 `blocked`，`deployment-review` 要核对站点配置，即使 `rebuild` 有内容也须先复核。退出 2 表示检查条件无效。这里只查索引和基础镜像元数据，不能替代载荷校验、磁盘守卫、集群现状和发布锁。不写站点，不启动构建、监听器或发布。首次部署和人工回退另走原流程。
+
 原生构建回执按其源码提交核对系统锁、解释器、导入清单、运行时绑定和可编辑安装目录。
 MimicGen 兼容性清单和两份包锁按新旧配方选择使用者。构建源码包的公共工具变化还需重验 LIBERO CPU 回放。
 安装与协议目录的 README、本机安装编排入口 `scripts/setup/reproduce.py` 不触发镜像重建。
