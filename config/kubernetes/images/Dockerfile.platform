@@ -32,7 +32,8 @@ COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
-RUN python -c 'import local_platform.app.split_api, local_platform.app.orchestrator, psycopg, boto3'
+RUN --network=none --mount=type=tmpfs,target=/tmp \
+    python -c 'from scripts.dev.pilot_image_checks import check_in_image; check_in_image("control")'
 CMD ["python","-m","uvicorn","local_platform.app.split_api:create_api","--factory","--host","0.0.0.0","--port","8080"]
 
 FROM runtime AS cpu-resource
@@ -59,7 +60,8 @@ COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
-RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.cluster_pod.dataset_transfer'
+RUN --network=none --mount=type=tmpfs,target=/tmp \
+    python -c 'from scripts.dev.pilot_image_checks import check_in_image; check_in_image("worker-data")'
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 FROM ${EXPORT_PYTHON_IMAGE} AS export-reader
@@ -77,11 +79,11 @@ FROM runtime AS cpu-export
 COPY --from=export-reader /usr/local/lib/libpython3.11.so.1.0 /usr/local/lib/
 COPY --from=export-reader /usr/local/lib/python3.11 /usr/local/lib/python3.11
 COPY --from=export-reader /app/.runtimes/envs/lerobot-export /app/.runtimes/envs/lerobot-export
-RUN ldconfig \
- && /app/.runtimes/envs/lerobot-export/bin/python -c 'from importlib.metadata import version; from lerobot.datasets.lerobot_dataset import LeRobotDataset; assert version("lerobot")== "0.4.4"'
+RUN ldconfig
 COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
-RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.generation.export_worker'
+RUN --network=none --mount=type=tmpfs,target=/tmp \
+    HOME=/tmp OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -m scripts.dev.check_export_image
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

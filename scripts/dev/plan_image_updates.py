@@ -228,7 +228,13 @@ def compare(root, base, target, catalog, roles):
             return {"web", "control"}
         if path.startswith(("apps/web/tests/", "apps/web/scripts/")):
             return set()
-        if path.startswith("apps/web/") or path in {IMAGES + "install_web_packages.cjs", IMAGES + "nginx.conf"}:
+        if path == "scripts/dev/pilot_image_checks.py":
+            return {"control", "worker-data"}
+        if path == "scripts/dev/check_export_image.py":
+            return {"worker-lerobot-export"}
+        if path.startswith("apps/web/") or path in {
+            IMAGES + "install_web_packages.cjs", IMAGES + "nginx.conf", IMAGES + "check_web.sh",
+        }:
             return {"web"}
         if path == IMAGES + "install_native.py":
             return native | {"worker-resource"}

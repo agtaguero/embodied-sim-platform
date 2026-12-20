@@ -107,6 +107,18 @@ def test_download_and_remote_preview_handlers_rebuild_only_control(repo):
     assert set(result["roles"]["control"]["paths"]) == paths
 
 
+@pytest.mark.parametrize(("path", "expected"), [
+    ("scripts/dev/pilot_image_checks.py", {"control", "worker-data"}),
+    (updates.IMAGES + "check_web.sh", {"web"}),
+    ("scripts/dev/check_export_image.py", {"worker-lerobot-export"}),
+])
+def test_build_probe_changes_select_only_consuming_targets(repo, path, expected):
+    commit(repo, **{path: "check"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result) == expected
+    assert not scope(result, "hold")
+
+
 def test_cluster_admission_wiring_changes_only_controller(repo):
     wiring = {"local_platform/app/native_routing.py", "local_platform/cluster_execution/native_adapter.py",
               "local_platform/maniskill_execution/cluster.py"}

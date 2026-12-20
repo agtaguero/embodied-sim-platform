@@ -7,7 +7,64 @@ import sys
 
 import pytest
 
+from scripts.dev import check_export_image, pilot_image_checks
 from scripts.dev.pilot_image_checks import command, main
+
+
+@pytest.mark.parametrize(("role", "uid", "gid", "ok"), [
+    ("control", 1000, 1000, True), ("worker-data", 1000, 1000, True),
+    ("web", 1000, 1000, False), ("control", 0, 1000, False), ("worker-data", 1000, 0, False),
+])
+def test_python_build_stage_runs_the_pilot_as_the_final_user(role, uid, gid, ok, monkeypatch):
+    seen = []
+    monkeypatch.setattr(pilot_image_checks.os, "getuid", lambda: uid, raising=False)
+    monkeypatch.setattr(pilot_image_checks.os, "getgid", lambda: gid, raising=False)
+    monkeypatch.setattr(pilot_image_checks.os, "execv", lambda exe, argv: seen.append((exe, argv)))
+    if ok:
+        pilot_image_checks.check_in_image(role)
+        assert seen == [(command(role)[0], command(role))]
+    else:
+        with pytest.raises(RuntimeError, match="Python pilot"):
+            pilot_image_checks.check_in_image(role)
+        assert not seen
+
+
+@pytest.mark.parametrize("fault", [
+    None, "missing", "stale", "busy", "cli-failed", "wrong-reader", "leftover", "no-cleanup",
+])
+def test_export_image_requires_both_handlers_and_clean_scratch(monkeypatch, tmp_path, fault):
+    seen = []
+    good = {"lerobot_version": "0.4.4", "format_version": "v3.0"}
+
+    def handler(name, payload, context):
+        assert context.output == tmp_path and context.runtime_root == Path("/app")
+        assert not context.token and not context.control
+        context.check()
+        seen.append(name)
+        result = {"status": "succeeded", "cleanup_complete": fault != "no-cleanup"}
+        if name == "dataset.export_capabilities":
+            assert not payload
+            if fault == "busy":
+                (tmp_path / "cache").mkdir()
+            return dict(result, lerobot_v3={"available": fault != "missing", "version": "0.4.4",
+                                           "format_version": "v2" if fault == "stale" else "v3.0"})
+        assert name == "cli.lerobot_export" and payload == {"arguments": ["--check-runtime"]}
+        if fault == "leftover":
+            (tmp_path / "hf-cache").mkdir()
+        value = dict(good, lerobot_version="0.4.3") if fault == "wrong-reader" else good
+        (tmp_path / "worker.log").write_text(json.dumps(value))
+        return dict(result, returncode=3 if fault == "cli-failed" else 0)
+
+    monkeypatch.setattr(check_export_image, "run_handler", handler)
+    if fault:
+        with pytest.raises(RuntimeError):
+            check_export_image.check(tmp_path)
+    else:
+        assert check_export_image.check(tmp_path) == good
+    expected = ["dataset.export_capabilities"]
+    if fault not in {"missing", "stale", "busy", "no-cleanup"}:
+        expected.append("cli.lerobot_export")
+    assert seen == expected
 
 
 @pytest.mark.parametrize("role", ["control", "web", "worker-data"])
