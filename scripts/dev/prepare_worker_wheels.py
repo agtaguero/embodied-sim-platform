@@ -28,7 +28,7 @@ except ModuleNotFoundError as error:
     from pip._vendor.packaging.version import Version
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.dev.build_capability_image import locked_wheel_requirements, stage_local_wheel, stage_wheel
+from scripts.dev.wheel_inputs import locked_wheel_requirements, stage_local_wheel, stage_wheel
 
 MIRROR = "https://pypi.tuna.tsinghua.edu.cn/simple/"
 PYPI = "https://pypi.org/simple/"

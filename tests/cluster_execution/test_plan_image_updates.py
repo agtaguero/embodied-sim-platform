@@ -178,6 +178,14 @@ def test_material_reader_change_rechecks_all_supported_builds(repo, module):
     assert scope(result) == scope(updates.plan(repo, "HEAD", initial=True))
 
 
+@pytest.mark.parametrize("module", ["prepare_worker_wheels", "wheel_inputs"])
+def test_wheel_stage_selects_supported_python_roles_only(repo, module):
+    commit(repo, **{f"scripts/dev/{module}.py": "changed wheel handling"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result) == scope(updates.plan(repo, "HEAD", initial=True)) - {"web"}
+    assert not scope(result, "hold")
+
+
 def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     from local_platform.cluster_pod.handlers import source_files
     worker = set(source_files(build.ROOT))

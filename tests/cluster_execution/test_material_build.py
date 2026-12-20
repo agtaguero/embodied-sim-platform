@@ -15,10 +15,37 @@ import pytest
 
 from scripts.dev import build_capability_image as build
 from scripts.dev import prepare_worker_wheels as wheels
+from scripts.dev import wheel_inputs
 
 
 IMAGES = Path("config/kubernetes/images")
 BASE = "registry.invalid/runtime@sha256:" + "b" * 64
+
+
+@pytest.mark.parametrize("dockerfile", ["Dockerfile.native", "Dockerfile.platform"])
+def test_dependency_layer_runs_with_only_wheel_tools_and_ignores_host_builder_code(tmp_path, dockerfile):
+    body = (build.ROOT / IMAGES / dockerfile).read_text()
+    tools = [line.split()[1:-1] for line in body.splitlines() if line.endswith(" /opt/build-tools/scripts/dev/")]
+    assert len(tools) == (2 if dockerfile == "Dockerfile.platform" else 1)
+    for sources in tools:
+        assert set(sources) == {"scripts/dev/prepare_worker_wheels.py", "scripts/dev/wheel_inputs.py"}
+    for name in tools[0]:
+        dest = tmp_path / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(build.ROOT / name, dest)
+    local = tmp_path / "materials"
+    local.mkdir()
+    sample = local / "fixture-1.0-py3-none-any.whl"
+    sample.write_bytes(b"test wheel bytes")
+    lock = tmp_path / "requirements.txt"
+    lock.write_text("fixture==1.0 --hash=sha256:" + sha256(sample.read_bytes()).hexdigest())
+    output = tmp_path / "result"
+    command = [sys.executable, "-I", "-B", "scripts/dev/prepare_worker_wheels.py",
+               "--lock", str(lock), "--cache", str(local), "--output", str(output), "--offline"]
+    subprocess.run(command, cwd=tmp_path, capture_output=True, check=True)
+    assert (output / sample.name).read_bytes() == sample.read_bytes()
+    sample.write_bytes(b"wrong input")
+    assert subprocess.run(command, cwd=tmp_path, capture_output=True).returncode != 0
 
 
 def test_offline_export_requires_both_interpreters_even_when_locks_share_hashes(tmp_path):
@@ -82,7 +109,7 @@ def test_staging_reads_one_pinned_release_once_and_never_publishes_bad_bytes(tmp
     line = "sample==1.0 --hash=sha256:" + sha256(payload).hexdigest()
     lock = tmp_path / "lock.txt"
     lock.write_text(line)
-    digest = build.copy_digest
+    digest = wheel_inputs.copy_digest
     reads = []
 
     def count(reader, destination=None):
@@ -94,7 +121,7 @@ def test_staging_reads_one_pinned_release_once_and_never_publishes_bad_bytes(tmp
             return wheels.prepare(lock, [cache], output, offline=True)
         return build.stage_wheels(cache, [line], output, linux_python="3.10")
 
-    monkeypatch.setattr(build, "copy_digest", count)
+    monkeypatch.setattr(wheel_inputs, "copy_digest", count)
     stage()
     assert reads == [release] and target.read_bytes() == payload
     assert release.stat().st_ino != target.stat().st_ino

@@ -158,7 +158,7 @@ def compare(root, base, target, catalog, roles):
             return native | {"worker-resource"}
         if path in {"scripts/dev/prepare_mimicgen_sdists.py", LOCKS + "native-builder.lock.txt"}:
             return {role for role, _ in SOURCE_BUILDS.values()}
-        if path == "scripts/dev/prepare_worker_wheels.py":
+        if path in {"scripts/dev/prepare_worker_wheels.py", "scripts/dev/wheel_inputs.py"}:
             return native | (python & STANDARD.keys())
         if path.startswith(LOCKS):
             if path.endswith(".in"):

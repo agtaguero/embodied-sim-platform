@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 if __package__:
-    from . import build_capability_image as build, image_materials, image_promotion
+    from . import build_capability_image as build, image_materials, image_promotion, wheel_inputs
     from . import plan_image_updates as updates, plan_image_release as release
 else:
     import build_capability_image as build
@@ -18,6 +18,7 @@ else:
     import image_promotion
     import plan_image_updates as updates
     import plan_image_release as release
+    import wheel_inputs
 
 
 def expected_materials(store, requirements):
@@ -46,7 +47,7 @@ def expected_materials(store, requirements):
 
 def builder(root, commit, *, local_bases=False):
     # Execute only the known local tool, never a script extracted from the requested revision.
-    modules = [build, image_materials]
+    modules = [build, image_materials, wheel_inputs]
     if local_bases:
         if __package__:
             from . import offline_docker, offline_oci, release_inventory, release_oci, release_registry

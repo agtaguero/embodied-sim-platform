@@ -4,7 +4,7 @@ FROM ${PYTHON_IMAGE} AS runtime
 ARG SIM_BUILD_OFFLINE=0
 ARG PYTHON_IMAGE
 WORKDIR /app
-COPY scripts/dev/build_capability_image.py scripts/dev/prepare_worker_wheels.py /opt/build-tools/scripts/dev/
+COPY scripts/dev/wheel_inputs.py scripts/dev/prepare_worker_wheels.py /opt/build-tools/scripts/dev/
 COPY platform-materials/runtime.lock.txt /opt/requirements/runtime.lock.txt
 RUN python -c 'import os,re; assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["PYTHON_IMAGE"])' \
  && python -c 'import sys; assert sys.version_info[:2] == (3, 10)' \
@@ -65,7 +65,7 @@ ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 FROM ${EXPORT_PYTHON_IMAGE} AS export-reader
 ARG SIM_BUILD_OFFLINE=0
 ARG EXPORT_PYTHON_IMAGE
-COPY scripts/dev/build_capability_image.py scripts/dev/prepare_worker_wheels.py /opt/build-tools/scripts/dev/
+COPY scripts/dev/wheel_inputs.py scripts/dev/prepare_worker_wheels.py /opt/build-tools/scripts/dev/
 COPY platform-materials/export.lock.txt /opt/export.lock
 RUN --mount=type=bind,source=platform-materials/export,target=/opt/host-wheels,ro \
     --mount=type=cache,id=sim-platform-locked-cp311-cpu,target=/var/cache/platform-wheels,sharing=locked \

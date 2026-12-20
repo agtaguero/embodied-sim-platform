@@ -338,7 +338,7 @@ def test_absent_release_does_not_pass_even_with_a_good_archive(batch, monkeypatc
 def stage(batch):
     """Exercise the real builder entry point, without any image or package installation."""
     root = Path(__file__).resolve().parents[2]
-    for name in ("scripts/dev/build_capability_image.py", "scripts/dev/image_materials.py",
+    for name in ("scripts/dev/build_capability_image.py", "scripts/dev/image_materials.py", "scripts/dev/wheel_inputs.py",
                  "scripts/dev/offline_oci.py", "scripts/dev/offline_docker.py", "scripts/dev/release_oci.py",
                  "scripts/dev/release_inventory.py", "scripts/dev/release_registry.py",
                  updates.IMAGES + "Dockerfile.platform", updates.IMAGES + "Dockerfile.web"):
@@ -599,7 +599,7 @@ def test_stage_rechecks_child_receipt_before_publishing(stage, monkeypatch, caps
     assert not list(stage.dest.iterdir())
 
 
-@pytest.mark.parametrize("bad", ["corrupt", "capacity", "archive", "missing", "driver-code"])
+@pytest.mark.parametrize("bad", ["corrupt", "capacity", "archive", "missing", "driver-code", "wheel-code"])
 def test_staging_refuses_bad_inputs_without_publishing_a_receipt(stage, bad, monkeypatch, capsys):
     if bad == "corrupt":
         stage.path.write_bytes(b"torn!")
@@ -611,6 +611,8 @@ def test_staging_refuses_bad_inputs_without_publishing_a_receipt(stage, bad, mon
         stage.image.layer.unlink()
     elif bad == "driver-code":
         (stage.repo / "scripts/dev/build_capability_image.py").write_text("raise AssertionError('untrusted')")
+    elif bad == "wheel-code":
+        (stage.repo / "scripts/dev/wheel_inputs.py").write_text("raise AssertionError('untrusted')")
     r = cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", expected=1)
     assert not r["package_payloads_checked"] and not r["staged"] and not r["built"]
     assert not stage.dest.exists() or not list(stage.dest.iterdir())
@@ -621,7 +623,7 @@ def test_staging_refuses_bad_inputs_without_publishing_a_receipt(stage, bad, mon
         assert role["blockers"] == ["staging-failed"]
         detail = role["staging_error"]
         assert {"corrupt": "pinned bytes", "capacity": "space", "missing": "catalog blob",
-                "driver-code": "builder"}[bad] in detail
+                "driver-code": "builder", "wheel-code": "builder"}[bad] in detail
 
 
 def test_batch_rejects_indirect_or_incomplete_stage_paths(stage, capsys, monkeypatch):

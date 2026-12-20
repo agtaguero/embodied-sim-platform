@@ -12,9 +12,10 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform.cluster_pod.catalog_worker import image_runtimes
+from scripts.dev import build_capability_image
 
 ROOT = Path(__file__).resolve().parents[2]
-build = runpy.run_path(str(ROOT / "scripts/dev/build_capability_image.py"))
+build = vars(build_capability_image)
 
 
 @pytest.mark.parametrize("store", ["classic", "config-only", "containerd", "two-identities"])
