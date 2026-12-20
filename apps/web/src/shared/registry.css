@@ -20,25 +20,12 @@
   font-weight: 600;
   color: var(--text);
 }
-.registry-heading,
 .registry-toolbar,
 .registry-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-.registry-heading {
-  justify-content: space-between;
-}
-.registry-heading > div:first-child {
-  flex: 1;
-  min-width: 240px;
-}
-.registry-heading p {
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: var(--font-size-1);
 }
 .registry-notice {
   display: flex;
@@ -443,12 +430,6 @@
   }
   .registry-metadata {
     grid-template-columns: 88px minmax(0, 1fr);
-  }
-  .registry-heading {
-    align-items: flex-start;
-  }
-  .registry-heading > div:first-child {
-    min-width: 100%;
   }
   .registry-panel-header {
     flex-wrap: wrap;

@@ -61,7 +61,6 @@
   --danger-text: var(--red-11);
   --danger-soft: var(--red-3);
   --danger-border: var(--red-6);
-  --info-text: var(--indigo-11);
   /* Media and log surfaces use the Radix slate dark scale (steps 1, 2, 3, 6, 11, 12). */
   --console: #111113;
   --console-raised: #18191b;
@@ -80,9 +79,7 @@
   --radius-2: 6px;
   --radius-3: 8px;
   --radius-4: 12px;
-  --radius-sm: var(--radius-2);
   --radius: var(--radius-2);
-  --radius-lg: var(--radius-3);
   /* Only floating layers (dialogs, toasts, popovers) carry a shadow. */
   --shadow-overlay: 0 0 0 0.5px var(--slate-a6), 0 12px 32px -8px var(--black-a3);
   --focus-ring: 0 0 0 2px var(--indigo-a5);

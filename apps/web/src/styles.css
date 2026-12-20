@@ -2118,14 +2118,8 @@ h1 {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.batch-note,
-.batch-empty {
-  padding: 0 16px 24px;
-}
-.batch-empty {
-  padding: 0 22px 25px;
-}
 .batch-note {
+  padding: 0 16px 24px;
   margin-bottom: 12px;
 }
 .batch-error {
