@@ -44,15 +44,15 @@ INDEX_LINES = {
 }
 
 
-def versions(role, raw):
+def versions(role, raw, *, expect_editable=False):
     result = {}
     editable = False
     for line in raw.decode().splitlines():
         line = line.strip()
         if not line or line.startswith("#") or line == INDEX_LINES.get(role):
             continue
-        if (role == "policy-openvla-oft" and not editable and line.startswith("-e file:///")
-                and line.endswith("/oft-transformers-source")):
+        if (expect_editable and not editable
+                and re.fullmatch(r"-e file:///(?:[^/\s?#]+/)*oft-transformers-source", line)):
             editable = True
             continue
         if not re.fullmatch(r"[\w.-]+==[\w.+!-]+", line):
@@ -62,8 +62,8 @@ def versions(role, raw):
         if key in result:
             raise ValueError("Duplicate dependency " + key)
         result[key] = version
-    if not result:
-        raise ValueError("Empty package inventory")
+    if not result or editable != expect_editable:
+        raise ValueError("Incomplete package inventory for " + role)
     return result
 
 
@@ -117,11 +117,46 @@ def candidates(role, read):
     if len({*wheels.values(), *(r["sha256"] for r in archives.values())}) != len(wheels) + len(archives):
         raise ValueError("Conflicting source identities")
     for index, path in enumerate(names):
-        expected = versions(role, read(lock.parent.parent / path))
+        expected = versions(role, read(lock.parent.parent / path),
+                            expect_editable=role == "policy-openvla-oft" and index == 0)
         if ((index == 0 and role != "bench-robocasa" and expected != packages)
                 or not expected.items() <= packages.items()):
             raise ValueError("Material versions differ from " + path)
     return python, sha256(raw).hexdigest(), packages, wheels, archives, unresolved
+
+
+def oft_editable(read, checksum, versions):
+    """Check the proposed provider declaration, never the historical editable path or an installed checkout."""
+    directory = build.ROOT / updates.SPECS / "policy-oft"
+    recipe = json.loads(read(directory / "candidate-image-build.json"))
+    reference = json.loads(read(directory / "runtime-validation.json"))
+    runtime, = recipe["runtimes"]
+    provider, = build.editable_packages(runtime)
+    lock = build.ROOT / updates.WHEEL_INPUTS["policy-openvla-oft"][0]
+    if (recipe["schema"] != "sim-platform-runtime-build.v1" or runtime["name"] != "policy-oft"
+            or runtime["version"] != "3.10" or runtime.get("resolve_after_editables") is not True
+            or runtime["lock_sha256"] != checksum or runtime["lock"] != lock.relative_to(directory).as_posix()
+            or reference["versions"]["transformers"] != "4.40.1"
+            or "transformers" in versions or provider != {
+                "distribution": "transformers", "directory": "oft-transformers-source",
+                "version": reference["versions"]["transformers"]}):
+        raise ValueError("OFT editable provider differs from the reference runtime or wheel lock")
+    expected = (
+        ("oft-source", None, "openvla-oft", reference["source_revision"], {"prismatic"}),
+        (provider["directory"], "source", "transformers-openvla-oft", reference["transformers_source_revision"],
+         {"src", "setup.py", "pyproject.toml"}),
+    )
+    for source, (name, component, repository, revision, files) in zip(recipe["sources"], expected, strict=True):
+        if (source["family"] != "policy-oft/image-inputs" or source["checkout"] != name
+                or source["name"] != name or source.get("component") != component):
+            raise ValueError("Unexpected OFT source provider")
+        record, _ = build.native_source_record(source, lambda path: read(build.ROOT / path))
+        if (record["destination"] != name or record["commit"] != revision
+                or record["repository"] != f"https://github.com/moojink/{repository}.git"
+                or not files.issubset(record["paths"])):
+            raise ValueError("OFT checkout differs from its pinned source or installation layout")
+    return {"transformers": {"version": provider["version"], "directory": provider["directory"],
+                             "revision": reference["transformers_source_revision"]}}
 
 
 def inspect(store, filename, pin, verify, size=None):
@@ -161,6 +196,9 @@ def base_conflicts(name, info, versions, env):
 
 def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=inspect):
     python, checksum, versions, wheels, archives, unresolved = candidates(role, read)
+    editables = oft_editable(read, checksum, versions) if role == "policy-openvla-oft" else {}
+    # A declared editable can satisfy a version constraint, but is never a verified wheel or a source receipt.
+    providers = {**versions, **{name: item["version"] for name, item in editables.items()}}
     env = target_environment(python)
     conflicts = []
     by_digest = {}
@@ -183,7 +221,7 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
             raise ValueError("Missing indexed wheel " + name)
         found[name] = filename
         if verify:
-            conflicts.extend(base_conflicts(name, info, versions, env))
+            conflicts.extend(base_conflicts(name, info, providers, env))
     for name, row in archives.items():
         if inspect_object(store, row["filename"], row["sha256"], verify, row["bytes"]):
             found[name] = row["filename"]
@@ -194,6 +232,7 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
         "packages": len(versions), "wheel_pins": len(wheels), "unresolved": unresolved,
         "source_products_unlocked": sorted(archives), "present": found, "missing_sha256": missing,
         "base_dependency_conflicts": conflicts if verify else None,
+        **({"unverified_editables": editables} if editables else {}),
         "present_payloads_checked": verify, "source_checkouts_checked": False, "built": False,
     }
 

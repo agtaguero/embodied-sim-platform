@@ -1,20 +1,23 @@
 """Exercise candidate assembly without installing the runtime or enrolling it for deployment."""
 
+from email.message import Message
 from hashlib import sha256
 import json
 from pathlib import Path
 import runpy
+import shlex
 import subprocess
 from types import SimpleNamespace
 
 import pytest
 
 from local_platform.vla.oft import SOURCE_REVISION, TRANSFORMERS_REVISION
-from scripts.dev import build_capability_image as build, plan_image_updates as updates
+from scripts.dev import build_capability_image as build, check_candidate_wheels as wheels, plan_image_updates as updates
 
 
 SPEC = Path("config/runtime-specs/policy-oft/candidate-image-build.json")
 INSTALLER = build.ROOT / "config/kubernetes/images/install_native.py"
+ROLE = "policy-openvla-oft"
 
 
 def recipe():
@@ -60,6 +63,111 @@ def test_candidate_catalog_stays_outside_existing_policy_qualification():
     assert SPEC.as_posix() not in inputs
     assert (SPEC.parent / "image-inputs/source.json").as_posix() not in inputs
     assert {r["family"] for r in recipe()["sources"]} == {"policy-oft/image-inputs"}
+
+
+@pytest.mark.parametrize("dependency,conflict", [
+    ("transformers", None),
+    ("Transformers>=4.40,<4.41", None),
+    ("transformers>=4.41", ">=4.41"),
+    ("transformers @ https://example.invalid/fork.whl", "direct-reference"),
+])
+def test_peft_can_depend_on_the_declared_fork_without_counting_it_as_a_verified_wheel(dependency, conflict):
+    _, _, _, pins, *_ = wheels.candidates(ROLE, Path.read_bytes)
+    filename = "peft-0.11.1-py3-none-any.whl"
+    store = SimpleNamespace(wheels={filename: pins["peft"]})
+    metadata = Message()
+    metadata["Requires-Dist"] = dependency
+    report = wheels.check(store, ROLE, verify=True, inspect_object=lambda *args: metadata)
+    assert report["base_dependency_conflicts"] == (
+        [] if conflict is None else [["peft", "transformers", conflict, "4.40.1"]])
+    assert report["unverified_editables"] == {"transformers": {
+        "directory": "oft-transformers-source", "version": "4.40.1", "revision": TRANSFORMERS_REVISION}}
+    assert report["packages"] == report["wheel_pins"] == 103 and len(report["missing_sha256"]) == 102
+    assert report["present"] == {"peft": filename}
+    assert not report["source_checkouts_checked"] and not report["built"]
+
+
+@pytest.mark.parametrize("fault", [
+    "no-editable", "two-editables", "external-editable", "fake-version", "fake-reference-too", "wrong-provider", "wrong-source",
+    "unrelated-lock", "omitted-code", "moved-source", "wrong-revision", "wrong-origin", "no-late-resolution",
+])
+def test_untrusted_editable_cannot_mask_a_dependency_error(fault):
+    doc = recipe()
+    runtime, = doc["runtimes"]
+    if fault in {"fake-version", "fake-reference-too"}:
+        runtime["editable_source"]["version"] = "4.99.0"
+    elif fault == "wrong-provider":
+        runtime["editable_source"]["distribution"] = "peft"
+    elif fault == "wrong-source":
+        runtime["editable_source"]["directory"] = "oft-source"
+    elif fault == "unrelated-lock":
+        runtime["lock_sha256"] = "0" * 64
+    elif fault == "omitted-code":
+        doc["sources"][1]["paths"].remove("src")
+    elif fault == "moved-source":
+        doc["sources"][1]["destination"] = "different-source"
+    elif fault == "no-late-resolution":
+        runtime.pop("resolve_after_editables")
+
+    def read(path):
+        if path.name == SPEC.name:
+            return json.dumps(doc).encode()
+        data = path.read_bytes()
+        if path.name == "installed-packages.txt" and fault in {"no-editable", "two-editables", "external-editable"}:
+            lines = [line for line in data.splitlines() if not line.startswith(b"-e ")]
+            if fault == "two-editables":
+                lines.extend([b"-e file:///isolated/oft-transformers-source"] * 2)
+            elif fault == "external-editable":
+                lines.append(b"-e https://example.invalid/oft-transformers-source")
+            return b"\n".join(lines)
+        if path.name == "runtime-validation.json" and fault == "fake-reference-too":
+            return data.replace(b"4.40.1", b"4.99.0")
+        if path.name == "source.json" and fault in {"wrong-origin", "wrong-revision"}:
+            source = json.loads(data)
+            if fault == "wrong-origin":
+                source["source_url"] = "https://example.invalid/unrelated.git"
+            else:
+                source["source_revision"] = "a" * 40
+            return json.dumps(source).encode()
+        return data
+
+    with pytest.raises(ValueError):
+        wheels.check(SimpleNamespace(wheels={}), ROLE, read=read)
+
+
+def test_unregistered_final_stage_uses_pod_scratch_without_the_legacy_overlay(monkeypatch, tmp_path):
+    from local_platform.cluster_execution.pod import child_environment
+    from local_platform.native.environment import allowed_environment
+    from local_platform.vla.oft import _configure_offline_cache
+    from scripts.dev import image_promotion
+
+    catalog = json.loads((build.ROOT / updates.CATALOG).read_bytes())
+    recipe = catalog[ROLE]
+    assert recipe["target"] == "oft" and "policy-oft" not in catalog
+    dockerfile = (build.ROOT / recipe["dockerfile"]).read_text()
+    common, rest = dockerfile.split("FROM common AS oft-candidate\n")
+    candidate, legacy = rest.split("FROM common AS oft\n")
+    assert "COPY " not in common + candidate and "COPY runtime/env/" in legacy
+    assert "USER 1000:1000" in candidate and "--network=none --mount=type=tmpfs,target=/tmp" in candidate
+    code = candidate.split("<<'PY'\n")[1].split("\nPY\n")[0]
+    compile(code, recipe["dockerfile"], "exec")
+    environment = dict(item.split("=", 1) for line in (common + candidate).splitlines()
+                       if line.startswith("ENV ") for item in shlex.split(line)[1:])
+    child = child_environment(allowed_environment(environment))
+    assert child["HUGGINGFACE_HUB_CACHE"] == child["HF_HUB_CACHE"] == "/tmp/hub"
+    assert child["HOME"] == "/tmp" and child["HF_HUB_OFFLINE"] == child["TRANSFORMERS_OFFLINE"] == "1"
+    # Exercise the adapter's actual mkdir with only the simulated Pod scratch available.
+    scratch = tmp_path / "scratch"
+    cache = scratch / Path(child["HUGGINGFACE_HUB_CACHE"]).relative_to("/tmp")
+    monkeypatch.setenv("HUGGINGFACE_HUB_CACHE", str(cache))
+    _configure_offline_cache()
+    (cache / "probe").write_bytes(b"")
+    receipt = {"schema": "sim-platform-image-receipt.v1", "role": ROLE, "source_commit": "a" * 40,
+               "local_id": "sha256:" + "1" * 64, "manifest_digest": "sha256:" + "2" * 64,
+               "local_tag": f"sim-platform-build/{ROLE}:build-20261220-gaaaaaaaaaaaa-bbbbbbbbbbbb",
+               "dockerfile": recipe["dockerfile"], "target": "oft-candidate"}
+    with pytest.raises(ValueError, match="Unregistered Dockerfile or target"):
+        image_promotion.check_receipt(receipt, catalog)
 
 
 @pytest.mark.parametrize("family", ["../policy-oft", "other/subfolder", "other/image-inputs/..", "/image-inputs"])
