@@ -13,7 +13,8 @@ def downloader(monkeypatch):
     # These tests cover transport assembly; real downloads independently verify
     # native CRC32C and SHA-256 before installation.json is published.
     monkeypatch.setitem(sys.modules, "google_crc32c", SimpleNamespace())
-    spec = importlib.util.spec_from_file_location("pi05_download_under_test", Path(__file__).with_name("download_checkpoint.py"))
+    path = Path(__file__).resolve().parents[2] / "config/runtime-specs/policy-pi05/download_checkpoint.py"
+    spec = importlib.util.spec_from_file_location("pi05_download_under_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.setattr(module.time, "sleep", lambda seconds: None)
