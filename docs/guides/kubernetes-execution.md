@@ -466,6 +466,17 @@ python3 scripts/dev/ingest_image_materials.py --commit "$COMMIT" \
 - 同名 wheel 或源码包变更摘要时默认停止。确认新提交允许新原件，并复核其他角色仍需的版本后，按需追加 `--supersede-sha256 旧原件的64位摘要`。新目录只改变该文件名的引用，旧批次和原件仍可用。传入未发生对应变更的旧摘要会停止。
 - 后续显式选择新目录和独立保存的 SHA-256 重算缺件，仍按下面的方法完成构建前检查。退回原目录只需选回原路径及摘要。入库不启动构建、授予使用资格或变更已部署版本。
 
+若原始 wheel 已存在同一库的历史批次中，且只缺可信锁，先核对两个批次各自的独立摘要。以下预览要求历史记录为 `candidate`，按提交中的包名、版本、摘要和目标 Linux amd64 ABI 筛选，再核对原件及包内标签。锁用于确认具体归档，不继承该锁原来所属的运行环境。
+
+```bash
+python3 scripts/dev/recover_catalog_wheels.py --commit "$COMMIT" \
+  --material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256" \
+  --historical-catalog "$OLDER_CATALOG" --historical-sha256 "$OLDER_CATALOG_SHA256" \
+  --lock "$PINNED_LOCK" --python 3.10 --wheel-sha256 "$WHEEL_SHA256" --min-free-bytes "$RESERVED_BYTES"
+```
+
+`PINNED_LOCK` 使用仓库内以 `.lock.txt` 结尾的哈希锁相对路径。复核后追加 `--record`，只新增索引，沿用原对象并保留父索引全部条目。该索引不绑定镜像角色。构建仍须有目标自己的材料清单和完整环境锁。
+
 本地已有上游 Git 仓库时，另用 `--source-directory` 指向它们的父目录。以下示例同时选取共享 ManiSkill 源码的两个角色。只需要准备原始提交和选中的代码对象，不能用解压出的三个文件替代提交。
 
 ```bash
