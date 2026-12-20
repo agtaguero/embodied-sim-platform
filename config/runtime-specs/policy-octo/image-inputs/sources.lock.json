@@ -1,0 +1,38 @@
+{
+  "role": "policy-octo",
+  "schema": "sim-platform-evaluation-git.v1",
+  "sources": [
+    {
+      "checkout": "policy-octo-source",
+      "destination": "policy-octo-source",
+      "family": "policy-octo",
+      "name": "policy-octo-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "octo",
+        "pyproject.toml",
+        "requirements.txt",
+        "setup.py"
+      ]
+    },
+    {
+      "checkout": "simpler-source",
+      "destination": "simpler-source",
+      "family": "simpler",
+      "name": "simpler-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "simpler_env/__init__.py",
+        "simpler_env/policies/__init__.py",
+        "simpler_env/policies/octo/__init__.py",
+        "simpler_env/policies/octo/octo_model.py",
+        "simpler_env/utils/__init__.py",
+        "simpler_env/utils/action"
+      ]
+    }
+  ]
+}

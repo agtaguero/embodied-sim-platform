@@ -1,0 +1,69 @@
+{
+  "role": "bench-robotwin",
+  "schema": "sim-platform-evaluation-git.v1",
+  "sources": [
+    {
+      "checkout": "robotwin-source",
+      "destination": "robotwin-source",
+      "family": "robotwin",
+      "name": "robotwin-source",
+      "paths": [
+        ".gitignore",
+        ".gitmodules",
+        "LICENSE",
+        "README.md",
+        "description",
+        "env_cfg",
+        "envs",
+        "scripts/__init__.py",
+        "scripts/eval_policy_xpolicylab.py",
+        "scripts/update_embodiment_config_path.py"
+      ]
+    },
+    {
+      "checkout": "robotwin-source/XPolicyLab",
+      "component": "XPolicyLab",
+      "destination": "robotwin-source/XPolicyLab",
+      "family": "robotwin/image-inputs",
+      "name": "xpolicylab",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "__init__.py",
+        "client_server",
+        "pyproject.toml"
+      ]
+    },
+    {
+      "checkout": "robotwin-curobo-build-source",
+      "component": "curobo",
+      "destination": "robotwin-curobo-source",
+      "family": "robotwin",
+      "name": "robotwin-curobo-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "LICENSE_ASSETS",
+        "MANIFEST.in",
+        "README.md",
+        "pyproject.toml",
+        "setup.cfg",
+        "setup.py",
+        "src/curobo/__init__.py",
+        "src/curobo/content/configs",
+        "src/curobo/cuda_robot_model",
+        "src/curobo/curobolib",
+        "src/curobo/geom",
+        "src/curobo/graph",
+        "src/curobo/opt",
+        "src/curobo/py.typed",
+        "src/curobo/rollout",
+        "src/curobo/types",
+        "src/curobo/util",
+        "src/curobo/util_file.py",
+        "src/curobo/wrap"
+      ]
+    }
+  ]
+}

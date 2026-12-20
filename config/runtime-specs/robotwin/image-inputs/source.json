@@ -1,0 +1,8 @@
+{
+  "submodules": {
+    "XPolicyLab": {
+      "repository": "https://github.com/XPolicyLab/XPolicyLab.git",
+      "revision": "fa431ecd893ee706883e64fe5fe1464ec8cd928d"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "role": "bench-libero",
+  "schema": "sim-platform-evaluation-git.v1",
+  "sources": [
+    {
+      "checkout": "libero-source",
+      "destination": "libero-source",
+      "family": "libero",
+      "name": "libero-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "libero/configs",
+        "libero/libero/__init__.py",
+        "libero/libero/benchmark",
+        "libero/libero/envs",
+        "libero/libero/utils",
+        "libero/lifelong",
+        "requirements.txt",
+        "scripts",
+        "setup.py"
+      ]
+    }
+  ]
+}

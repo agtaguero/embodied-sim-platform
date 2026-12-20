@@ -31,6 +31,10 @@ SPECS = "config/runtime-specs/"
 LIBERO_INPUTS = SPECS + "libero/evaluation-inputs.lock.json"
 OPENPI_INPUTS = SPECS + "policy-pi05/image-inputs.lock.json"
 ROBODOJO_SOURCES = SPECS + "robodojo/image-inputs/sources.lock.json"
+EVALUATION_SOURCES = {
+    role: SPECS + role.removeprefix("bench-") + "/image-inputs/sources.lock.json"
+    for role in ("bench-libero", "bench-robocasa", "bench-robotwin", "policy-octo")
+}
 # Raw material locks do not enroll a role for building. Each one selects only its own review.
 WHEEL_INPUTS = {
     "bench-robocasa": (
@@ -177,8 +181,16 @@ def compare(root, base, target, catalog, roles):
                     locks.setdefault(name, set()).add(role)
 
     def affected(path):
-        if path in {ROBODOJO_SOURCES, "scripts/dev/check_robodojo_sources.py"}:
+        if path in {ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py"}:
             return {"bench-robodojo", "policy-pi05-robodojo"}
+        if path == "scripts/dev/check_candidate_sources.py":
+            return set(EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}
+        if path == "scripts/dev/evaluation_sources.py":
+            return set(EVALUATION_SOURCES)
+        for role, definition in EVALUATION_SOURCES.items():
+            if path == definition or (role in {"bench-robocasa", "bench-robotwin"}
+                                      and path == definition.removesuffix("sources.lock.json") + "source.json"):
+                return {role} | locks.get(path, set())
         if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json"}:
             return {"policy-openvla-oft"}
         if path == "scripts/dev/material_targets.py":
@@ -190,7 +202,9 @@ def compare(root, base, target, catalog, roles):
                 return {role} | locks.get(path, set())
         if path in {LIBERO_INPUTS, "scripts/dev/check_libero_materials.py"}:
             return {"bench-libero"}
-        if path in {OPENPI_INPUTS, "scripts/dev/check_openpi_materials.py", "scripts/dev/openpi_sources.py"}:
+        if path == "scripts/dev/openpi_sources.py":
+            return {"bench-robocasa", "policy-openpi", "policy-openpi-robocasa"}
+        if path in {OPENPI_INPUTS, "scripts/dev/check_openpi_materials.py"}:
             return {"policy-openpi", "policy-openpi-robocasa"}
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}

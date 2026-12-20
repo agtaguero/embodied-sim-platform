@@ -6,7 +6,7 @@ import json
 import pytest
 
 from local_platform.robodojo import contracts
-from scripts.dev import build_capability_image as build, check_robodojo_sources as audit
+from scripts.dev import build_capability_image as build, check_candidate_sources, robodojo_sources as audit
 from scripts.dev import ingest_image_materials as ingest, plan_image_updates as plan
 from scripts.dev.check_offline_build import extended_catalog
 from scripts.dev.image_materials import MaterialCatalog
@@ -100,11 +100,11 @@ def original(tmp_path, monkeypatch):
 def test_additive_recovery_uses_committed_blobs_and_reopens_both_layouts_without_host_sources(original, tmp_path):
     manifest, pin, checkouts = original
     with pytest.raises(ValueError, match="Missing registered"):
-        audit.check(manifest, pin, audit.BENCH, 0, scratch_root=tmp_path)
-    policy = audit.check(manifest, pin, audit.POLICY, 0, scratch_root=tmp_path)
+        check_candidate_sources.check(manifest, pin, audit.BENCH, 0, scratch_root=tmp_path)
+    policy = check_candidate_sources.check(manifest, pin, audit.POLICY, 0, scratch_root=tmp_path)
     assert set(policy["revisions"]) == {".", "XPolicyLab"}
     (checkouts / audit.ROOT / "XPolicyLab/client_server/client.py").write_text("uncommitted")
-    receipt = audit.check(manifest, pin, audit.BENCH, 0, checkouts)
+    receipt = check_candidate_sources.check(manifest, pin, audit.BENCH, 0, checkouts)
     batch = receipt.pop("extension")
     assert batch["inputs"] == 2 and batch["new_blob_bytes"] > 0 and not receipt["image_built"]
     before = MaterialCatalog(manifest, pin, None)
@@ -112,11 +112,11 @@ def test_additive_recovery_uses_committed_blobs_and_reopens_both_layouts_without
     checksum = batch["catalog_sha256"]
     _, after, _ = extended_catalog(manifest, before, [(path, checksum)])
     assert len(before.packs) == 4 and len(after.packs) == 6
-    assert "extension" not in audit.check(path, checksum, audit.BENCH, 0, checkouts)
+    assert "extension" not in check_candidate_sources.check(path, checksum, audit.BENCH, 0, checkouts)
     checkouts.rename(tmp_path / "absent")
-    assert audit.check(path, checksum, audit.BENCH, 0, scratch_root=tmp_path) == {
+    assert check_candidate_sources.check(path, checksum, audit.BENCH, 0, scratch_root=tmp_path) == {
         **receipt, "catalog_sha256": checksum}
-    assert audit.check(path, checksum, audit.POLICY, 0, scratch_root=tmp_path) == {
+    assert check_candidate_sources.check(path, checksum, audit.POLICY, 0, scratch_root=tmp_path) == {
         **policy, "catalog_sha256": checksum}
 
 
@@ -182,5 +182,5 @@ def test_bad_source_never_publishes_a_new_batch(original, tmp_path, fault, error
     elif fault == "checksum":
         pin = "1" * 64
     with pytest.raises(ValueError, match=error):
-        audit.check(manifest, pin, role, 2**64 if fault == "reserve" else 0, checkouts)
+        check_candidate_sources.check(manifest, pin, role, 2**64 if fault == "reserve" else 0, checkouts)
     assert list(manifest.parent.parent.iterdir()) == [manifest.parent]

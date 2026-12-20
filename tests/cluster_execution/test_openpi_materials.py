@@ -217,6 +217,8 @@ def test_pinned_repack_cannot_inject_or_substitute_files(tmp_path, change):
 def test_repack_and_upstream_archive_are_distinct_and_both_content_and_bytes_are_pinned(tmp_path):
     spec, digest, dest = repack(tmp_path)
     assert sources.fork_files(tmp_path, digest, spec)["uv.lock"] == b"uv.lock"
+    with pytest.raises(ValueError, match="inventory"):
+        sources.fork_files(tmp_path, digest, spec, include={"unregistered/evaluator.py"})
     with pytest.raises(ValueError, match="distinct"):
         sources.fork_files(tmp_path, digest, {**spec, "archive_sha256": digest})
     with pytest.raises(ValueError, match="inventory"):

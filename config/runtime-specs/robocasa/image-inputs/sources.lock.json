@@ -1,0 +1,72 @@
+{
+  "role": "bench-robocasa",
+  "schema": "sim-platform-evaluation-git.v1",
+  "sources": [
+    {
+      "checkout": "robocasa-evaluation-source",
+      "destination": "robocasa-source",
+      "family": "robocasa",
+      "name": "robocasa-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "MANIFEST.in",
+        "README.md",
+        "docs/benchmarking/benchmarking_overview.md",
+        "docs/benchmarking/foundation_model_learning.md",
+        "docs/benchmarking/multitask_learning.md",
+        "requirements.txt",
+        "robocasa/__init__.py",
+        "robocasa/demo_style_mapping.json",
+        "robocasa/demos",
+        "robocasa/environments",
+        "robocasa/macros.py",
+        "robocasa/models/__init__.py",
+        "robocasa/models/fixtures",
+        "robocasa/models/objects",
+        "robocasa/models/scenes",
+        "robocasa/scripts",
+        "robocasa/utils",
+        "robocasa/wrappers",
+        "setup.py"
+      ]
+    },
+    {
+      "checkout": "robocasa-robosuite-source",
+      "destination": "robocasa-robosuite-source",
+      "family": "robocasa/image-inputs",
+      "name": "robocasa-robosuite-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "MANIFEST.in",
+        "README.md",
+        "pyproject.toml",
+        "requirements-extra.txt",
+        "requirements.txt",
+        "robosuite/__init__.py",
+        "robosuite/controllers",
+        "robosuite/demos",
+        "robosuite/devices",
+        "robosuite/environments",
+        "robosuite/examples",
+        "robosuite/macros.py",
+        "robosuite/models/__init__.py",
+        "robosuite/models/arenas",
+        "robosuite/models/base.py",
+        "robosuite/models/bases",
+        "robosuite/models/grippers",
+        "robosuite/models/objects",
+        "robosuite/models/robots",
+        "robosuite/models/tasks",
+        "robosuite/models/world.py",
+        "robosuite/renderers",
+        "robosuite/robots",
+        "robosuite/scripts",
+        "robosuite/utils",
+        "robosuite/wrappers",
+        "setup.py"
+      ]
+    }
+  ]
+}

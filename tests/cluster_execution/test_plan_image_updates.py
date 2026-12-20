@@ -216,19 +216,33 @@ def test_openpi_raw_selection_targets_just_the_two_affected_policy_roles(repo):
     commit(repo, **{
         updates.OPENPI_INPUTS: "shared",
         "scripts/dev/check_openpi_materials.py": "inspect",
-        "scripts/dev/openpi_sources.py": "sources",
     })
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan, "hold") == {"policy-openpi", "policy-openpi-robocasa"}
     assert len(scope(plan, "unchanged")) == 20 and not scope(plan)
 
 
-@pytest.mark.parametrize("file", [updates.ROBODOJO_SOURCES, "scripts/dev/check_robodojo_sources.py"])
+@pytest.mark.parametrize("file", [updates.ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py"])
 def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, file):
     commit(repo, **{file: "revised projection"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result, "hold") == {"bench-robodojo", "policy-pi05-robodojo"}
     assert len(scope(result, "unchanged")) == 20 and not scope(result)
+
+
+@pytest.mark.parametrize("file,roles", [
+    ("scripts/dev/openpi_sources.py", {"bench-robocasa", "policy-openpi", "policy-openpi-robocasa"}),
+    ("scripts/dev/check_candidate_sources.py",
+     set(updates.EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}),
+    ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
+    (updates.SPECS + "robotwin/image-inputs/source.json", {"bench-robotwin"}),
+    (updates.SPECS + "robocasa/image-inputs/source.json", {"bench-robocasa"}),
+    *((path, {role}) for role, path in updates.EVALUATION_SOURCES.items()),
+])
+def test_evaluation_projection_changes_only_select_their_held_roles(repo, file, roles):
+    commit(repo, **{file: "updated source contract"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result, "hold") == roles and not scope(result)
 
 
 @pytest.mark.parametrize("role,paths", sorted(updates.WHEEL_INPUTS.items()))

@@ -60,7 +60,7 @@ def base_files(store, spec):
     return selected
 
 
-def fork_files(root, digest, spec):
+def fork_files(root, digest, spec, *, include=()):
     """A local repack has its own CAS digest. Only the registered file list proves content."""
     if (spec["schema"] != "robocasa-pi05-source.v1" or spec["repo"] != "https://github.com/robocasa-benchmark/openpi"
             or not re.fullmatch("[0-9a-f]{40}", spec["revision"])
@@ -69,8 +69,9 @@ def fork_files(root, digest, spec):
     items = spec["files"]
     identity = json.dumps(items, sort_keys=True, separators=(",", ":")).encode()
     expected = {_path(item["path"]): item for item in items}
+    selected_names = PROJECT_FILES.union(include)
     if (sha256(identity).hexdigest() != spec["content_sha256"] or len(expected) != len(items)
-            or not PROJECT_FILES <= expected.keys()):
+            or not selected_names <= expected.keys()):
         raise ValueError("Invalid RoboCasa source inventory")
     path = root / "blobs" / "sha256" / digest[:2] / digest
     if not path.is_file() or path.resolve() != path:
@@ -95,7 +96,7 @@ def fork_files(root, digest, spec):
                 payload = stream.read()
             if sha256(payload).hexdigest() != item["sha256"]:
                 raise ValueError("RoboCasa source digest mismatch for " + entry.name)
-            if entry.name in PROJECT_FILES:
+            if entry.name in selected_names:
                 selected[entry.name] = payload
         if expected or any(tar[archive.offset:]):
             raise ValueError("Missing files or trailing entries in RoboCasa source")
