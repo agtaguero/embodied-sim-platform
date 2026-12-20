@@ -8,9 +8,9 @@ import subprocess
 import tempfile
 
 if __package__:
-    from .build_capability_image import ROOT, git, pinned
+    from .build_capability_image import ROOT, git, pinned, result_identity
 else:
-    from build_capability_image import ROOT, git, pinned
+    from build_capability_image import ROOT, git, pinned, result_identity
 
 
 def main():
@@ -55,27 +55,28 @@ def main():
         result = json.loads(meta.read_bytes())
         digest = result["containerimage.digest"]
         pinned("result@" + digest)
-        local_id = result["containerimage.config.digest"]
+        local_id = result.get("containerimage.config.digest", digest)
         # Containerd and classic Docker stores expose different image IDs.
         fields = '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}'
         identity = subprocess.run(["docker", "image", "inspect", "--format", fields, digest],
                                   capture_output=True, text=True)
-        if identity.returncode != 0:
+        if identity.returncode != 0 and digest != local_id:
             identity = subprocess.run(["docker", "image", "inspect", "--format", fields, local_id],
                                       check=True, capture_output=True, text=True)
+        identity.check_returncode()
         image_id, _, observed_revision = identity.stdout.strip().partition(" ")
+        identifiers = result_identity(result, image_id)
         if observed_revision != rev:
             raise ValueError("Built image revision differs from the selected Git commit")
         tag = f"sim-platform-build/{args.role}:build-{date}-g{rev[:12]}-{digest[7:19]}"
         subprocess.run(["docker", "image", "tag", image_id, tag], check=True)
-        receipt = {"schema": "sim-platform-image-receipt.v1", "role": args.role, "source_commit": rev,
+        receipt = {**identifiers, "role": args.role, "source_commit": rev,
                    "dockerfile": recipe, "dockerfile_sha256": sha256(definition).hexdigest(), "target": target,
-                   "base_images": {"RUNTIME_IMAGE": base}, "local_tag": tag, "local_id": image_id,
-                   "manifest_digest": digest}
+                   "base_images": {"RUNTIME_IMAGE": base}, "local_tag": tag}
         with args.receipt.open("x") as stream:
             json.dump(receipt, stream, indent=2, sort_keys=True)
             stream.write("\n")
-        print(tag, digest)
+        print(tag, identifiers.get("manifest_digest", "config-only=" + image_id))
 
 
 if __name__ == "__main__":

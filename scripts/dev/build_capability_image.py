@@ -59,6 +59,20 @@ def pinned(image):
     return image
 
 
+def result_identity(details, local_id):
+    """Classic image stores can report the config ID as the only BuildKit digest."""
+    digest = details["containerimage.digest"]
+    config_id = details.get("containerimage.config.digest")
+    for value in (digest, local_id, *([config_id] if config_id is not None else [])):
+        if not isinstance(value, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
+            raise ValueError("Invalid image identity in Docker build result")
+    if config_id and local_id not in {digest, config_id}:
+        raise ValueError("The Docker image differs from its build metadata")
+    if digest == local_id and config_id in {None, local_id}:
+        return {"schema": "sim-platform-local-image.v1", "local_id": local_id}
+    return {"schema": "sim-platform-image-receipt.v1", "local_id": local_id, "manifest_digest": digest}
+
+
 def source_path(name):
     if (
         not isinstance(name, str)
@@ -1267,23 +1281,20 @@ def main():
         subprocess.run([*cmd, str(context)], check=True)
         elapsed = round(monotonic() - started, 3)
         details = json.loads(metadata.read_text())
-        digest = details["containerimage.digest"]
-        if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-            raise ValueError("The builder did not report a manifest digest")
         local_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", tag], text=True).strip()
+        identity = result_identity(details, local_id)
         if args.local_bases:
             if details.get("containerimage.config.digest", local_id) != local_id:
                 raise ValueError("Local tag differs from build metadata")
             offline_docker.check_build(inputs["local_bases"], arguments, tag, local_id)
-        result = {"schema": "sim-platform-image-receipt.v1", **inputs, "local_tag": tag, "manifest_digest": digest,
-                  "local_id": local_id}
+        result = {**identity, **inputs, "local_tag": tag}
         if args.cache_check:
             result["build_check"] = {"namespace": args.cache_check, "layers_disabled": args.cold,
                                      "source_date_epoch": int(epoch), "build_seconds": elapsed}
         with args.receipt.open("x") as stream:
             json.dump(result, stream, indent=2, sort_keys=True)
             stream.write("\n")
-        print(tag, digest, commit)
+        print(tag, identity.get("manifest_digest", "config-only=" + local_id), commit)
 
 
 if __name__ == "__main__":

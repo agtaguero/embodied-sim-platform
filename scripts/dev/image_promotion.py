@@ -118,6 +118,9 @@ def check_native_inputs(receipt, recipe):
 def check_receipt(receipt, catalog):
     role = receipt["role"]
     recipe = catalog[role]
+    if (receipt.get("schema") == "sim-platform-local-image.v1"
+            or "local_bases" in receipt and receipt.get("manifest_digest") == receipt.get("local_id")):
+        raise ValueError("A local configuration ID cannot be used as a release manifest")
     digest = receipt["manifest_digest"]
     if not DIGEST.fullmatch(digest):
         raise ValueError("Expected a manifest digest")

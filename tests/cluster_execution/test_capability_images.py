@@ -17,6 +17,36 @@ ROOT = Path(__file__).resolve().parents[2]
 build = runpy.run_path(str(ROOT / "scripts/dev/build_capability_image.py"))
 
 
+@pytest.mark.parametrize("store", ["classic", "config-only", "containerd", "two-identities"])
+def test_only_a_distinct_build_manifest_can_receive_a_release_identity(store):
+    from scripts.dev import image_promotion
+
+    config, manifest = ("sha256:" + c * 64 for c in "ab")
+    reported = config if store in {"classic", "config-only"} else manifest
+    metadata = {"containerimage.digest": reported}
+    if store != "config-only":
+        metadata["containerimage.config.digest"] = config
+    local = manifest if store == "containerd" else config
+    result = build["result_identity"](metadata, local)
+    if reported == config:
+        assert result == {"schema": "sim-platform-local-image.v1", "local_id": config}
+        with pytest.raises(ValueError, match="configuration ID"):
+            image_promotion.check_receipt({"role": "web", **result}, {"web": {}})
+    else:
+        assert result == {"schema": "sim-platform-image-receipt.v1", "manifest_digest": manifest, "local_id": local}
+
+
+def test_local_metadata_guards_block_old_config_aliases_and_moved_tags():
+    from scripts.dev import image_promotion
+
+    config, manifest, other = ("sha256:" + c * 64 for c in "abc")
+    with pytest.raises(ValueError, match="metadata"):
+        build["result_identity"]({"containerimage.digest": manifest, "containerimage.config.digest": config}, other)
+    with pytest.raises(ValueError, match="configuration ID"):
+        image_promotion.check_receipt({"role": "web", "schema": "sim-platform-image-receipt.v1",
+                                      "manifest_digest": config, "local_id": config, "local_bases": {}}, {"web": {}})
+
+
 @pytest.mark.parametrize("wrong_revision", [False, True])
 def test_release_layer_reads_its_own_revision_before_tagging(tmp_path, monkeypatch, wrong_revision):
     from scripts.dev import build_release_layer
