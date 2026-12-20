@@ -9,6 +9,8 @@
 
 ## 本机与平台
 
+[单人工作站基线复核](local-workstation-audit-20261220.md)记录旧实现分类、独立配方缺口与备份抽查的适用范围。
+
 本机工作台的 π0.5 权重、前向验证和评测记录见[本机评测与可迁移绑定](workbench-pi05-portable-bindings-20261209.md)。
 
 RoboDojo 准备耗时、单回合录像读回和 LIBERO 版本选择见[本机评测准备验收](evaluation-preparation-20261210.md)。
