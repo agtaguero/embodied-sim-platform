@@ -10,9 +10,13 @@ attempt、取消、回收与发布合同；Kubernetes 后端真实创建和观�
 
 ## 单机最终部署方案
 
-目标是在一台双 GPU 工作站上，用一个正式 K3s 集群承载当前主线全部业务。交付清单为 **28 个镜像角色**。其中 24 个使用项目构建，3 个采用厂商的基础服务镜像，OIDC 灾备接收器使用项目已归档的固定镜像。Web、数据库等服务常驻，仿真、推理和数据作业随任务启动。沿用工作站的镜像仓库、公网隧道、OIDC 身份提供方及 K3s 系统组件。以上计数按应用发布，不含节点安装包、系统镜像、镜像构建层或历史回退版本。
+本节保留原双卡站的设计与职责对照。目录共有 **28 个角色**，包括 24 个项目构建角色、3 个厂商服务和 1 个固定归档接收器。
+原站 [r45 与 r44 的发布清单](../../config/kubernetes/images/workstation-release.json)每槽启用 26 个角色。
+其中 22 个是自研构建，`policy-external-host` 和 `replay-robocasa` 未启用。发布计数不含系统镜像、构建层、安装包或回退副本。
 
-11 月 27 日正式站记录了 8 种业务镜像，已验证部分 LIBERO 评测、回放、数据操作和普通成员登录。11 月 28 日主线移除了站内训练入口，保留已有数据及 LeRobot 导出。下列 28 个角色是待交付的目标清单，实施进度和验收顺序集中在[单机部署实施计划](roadmap.md#单机部署实施计划)。[现场镜像清单](../validation/workstation-launch-20261127.md) · [当前主线范围](../validation/platform-review-fixes-20261128.md)
+[11 月 27 日的 8 种业务镜像](../validation/workstation-launch-20261127.md)是早期子集。
+[11 月 28 日移除站内训练入口](../validation/platform-review-fixes-20261128.md)时保留了原数据及 LeRobot 导出。
+下列副本、公网、身份、磁盘和资源安排只描述原站，本机实施见[单机部署实施计划](roadmap.md#单机部署实施计划)。
 
 ### 节点与服务
 
@@ -56,7 +60,7 @@ attempt、取消、回收与发布合同；Kubernetes 后端真实创建和观�
 | 27 | `oauth2-proxy` | 对接现有身份提供方，校验公网登录会话，再交给业务网关判定成员权限。 |
 | 28 | `oidc-recovery` | 为所有者的 OIDC 灾备工具运行固定摘要的接收器。原控制镜像从 data1 归档按摘要引入，Dockerfile 和原构建提交见镜像目录。 |
 
-模型镜像共 8 种，基准仿真 6 种，专用生成及回放 4 种，平台及工具 6 种，基础服务 3 种。Octo Small/Base、同入口的 26 组 PPO、RoboDojo 三份同系列权重可以只切换已登记的模型包及对应配置。LIBERO 与 RoboTwin 的 π0.5 还须切换内置适配器。兼容权重通过登记新版本和重新验证即可上线。原生任务顺序、复位、相机、动作、终止和计分归 benchmark。模型负责由观测算动作。[各基准输入输出](../guides/generic-policy-io.md) · [原生生成环境](../../local_platform/generation/catalog.py)
+模型镜像共 8 种，基准仿真 6 种，专用生成及回放 4 种，平台及工具 6 种，基础服务 3 种，归档接收器 1 种。Octo Small/Base、同入口的 26 组 PPO、RoboDojo 三份同系列权重可以只切换已登记的模型包及对应配置。LIBERO 与 RoboTwin 的 π0.5 还须切换内置适配器。兼容权重通过登记新版本和重新验证即可上线。原生任务顺序、复位、相机、动作、终止和计分归 benchmark。模型负责由观测算动作。[各基准输入输出](../guides/generic-policy-io.md) · [原生生成环境](../../local_platform/generation/catalog.py)
 
 ### 工作站磁盘与容器访问
 

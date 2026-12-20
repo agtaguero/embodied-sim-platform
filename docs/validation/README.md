@@ -7,6 +7,8 @@
 生成展示及历史身份/资产回归测试。JSON 内的原始哈希、状态和路径不因文档整理而改写。
 历史运行负载已退役，其中数组、录像与数据库路径可能不存在，不能据此声称当前读回通过。
 
+## 本机与平台
+
 本机工作台的 π0.5 权重、前向验证和评测记录见[本机评测与可迁移绑定](workbench-pi05-portable-bindings-20261209.md)。
 
 RoboDojo 准备耗时、单回合录像读回和 LIBERO 版本选择见[本机评测准备验收](evaluation-preparation-20261210.md)。
@@ -17,7 +19,23 @@ RoboDojo 准备耗时、单回合录像读回和 LIBERO 版本选择见[本机�
 
 2026-11-28 的[训练入口移除及七项审查修复](platform-review-fixes-20261128.md)记录了工作站和 PostgreSQL 双副本的验收结果。
 
-正式站六项评测的输入版本、只读挂载覆盖、公网会员回合与首动作耗时见[单机正式评测的素材覆盖](single-node-evaluation-assets-20261202.md)。
+## 原双卡工作站
+
+各条仅证明对应站点、版本与时间窗口。新站的空库、GPU 组合和恢复资格须重新取得。
+同一业务从隔离项目进入正式站时，先对照正式发布回执。
+
+- [首轮恢复点](single-node-step0-20261128.md)、[etcd 与运行时盘迁移](single-node-k3s-etcd-20261129.md)、
+  [原版本恢复和应用回退](single-node-deployment-gaps-20261129.md)。
+- [资产与场景](single-node-assets-20261128.md)、[注册和授权](single-node-registration-20261128.md)、
+  [会员试用](single-node-member-demo-20261128.md)、[登录迁接](single-node-login-handoff-20261130.md)、
+  [公网试用问题](single-node-public-trial-20261130.md)及[正式公网升级](single-node-formal-public-20261130.md)。
+- 双容器实跑及回收见 [LIBERO](single-node-paired-libero-20261128.md)、[RoboTwin](single-node-robotwin-20261128.md)、
+  [SimplerEnv](single-node-simpler-octo-20261129.md)、[RoboCasa](single-node-robocasa-20261129.md)、
+  [RoboDojo](single-node-robodojo-20261129.md) 和 ManiSkill 的
+  [ANYmal-C](single-node-maniskill-ppo-20261129.md)、[末端控制](single-node-maniskill-peg-20261129.md)、
+  [关节控制](single-node-maniskill-peg-joint-20261129.md)。
+- [正式评测及录像](single-node-formal-evaluations-20261130.md)、[准备和启动](single-node-formal-evaluation-startup-20261201.md)、
+  [生成、导出及恢复](single-node-prepared-generation-20261130.md)和[素材覆盖](single-node-evaluation-assets-20261202.md)。
 
 第二轮上线验收的精简记录：
 

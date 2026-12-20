@@ -1,7 +1,8 @@
 # Embodied Sim Platform
 
-本地机器人仿真工作台：管理资产与任务场景、运行原生 Benchmark 评测、生成和管理示范数据。
-React 前端、FastAPI 控制面、SQLite 持久化；仿真与模型在各自独立的 Python 进程中运行。
+本地机器人仿真工作台支持管理资产与任务场景、运行原生 Benchmark 评测、生成和管理示范数据。
+开发模式使用 React 前端、FastAPI 控制面和 SQLite，仿真与模型分进程运行。
+[Kubernetes 工作台](docs/design/local-workstation-k3s.md)的独立构建、数据服务、迁移和验收单独管理。
 
 ## 启动
 
@@ -38,7 +39,10 @@ RoboCasa MG60 的 60 个配方和 RoboTwin 的 100 个配方均有原生成功�
 
 ```bash
 ./scripts/dev/static_checks.sh
-.venv/bin/python -m pytest -q tests
+check_root="$(mktemp -d)" || exit 1
+SIM_PLATFORM_DATA="$check_root/data" .venv/bin/python -m pytest -q tests --basetemp="$check_root/pytest"
+source scripts/lib/runtime_paths.sh
+sim_platform_node_path "$PWD" || exit 1
 npm --prefix apps/web run build
 npm --prefix apps/web test
 ```

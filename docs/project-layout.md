@@ -26,7 +26,7 @@
 | `.cache/npm/_cacache/` | 前端 npm 锁文件对应的下载内容 |
 | `.cache/ms-playwright/` | 页面冒烟使用的锁定 Chromium 无头浏览器 |
 
-开发机上现有的目录不会自动上传到 GitHub。初次 CI 直接从发布方获取材料。原生 wheelhouse、HF 权重缓存、官方轨迹归档、渲染与 GPU 编译缓存服务于本机或原生验收。worker 镜像的构建上下文通过 `.dockerignore` 排除私有运行目录和字节码。
+开发机上现有的目录不会自动上传到 GitHub。初次 CI 直接从发布方获取材料。原生 wheelhouse、HF 权重缓存、官方轨迹归档、渲染与 GPU 编译缓存服务于本机或原生验收。[独立构建器](../scripts/dev/build_capability_image.py)通过 `git archive` 读取指定提交。Python 应用上下文限于 `local_platform`、`config`、`contracts`、`scripts` 和 `docs/validation`，Web 取 `apps/web`、`config/version.json` 和 `config/kubernetes/images`。核过的材料单独加入。直接使用工作区作为上下文时才依赖根目录 `.dockerignore`，不能用它代替固定提交和材料检查。
 
 ## 数据根
 

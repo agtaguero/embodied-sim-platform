@@ -1,6 +1,8 @@
 # 镜像构建、发布与回退
 
-工作站的 r45 现役和 r44 回退各启用 **26 个角色**。正式库共 **26 个仓库、27 个标签**，只有 Web 在两个发布槽使用不同的镜像。23 个角色可追溯到项目 Dockerfile，包括复用原归档内容的 `oidc-recovery`。PostgreSQL、SeaweedFS 和 OAuth2 Proxy 使用固定的厂商版本和 manifest 摘要。每个角色在一个发布槽内只用一个摘要，普通、预热和组合执行方式分别通过原生验收。目录还登记了 `policy-external-host` 和 `replay-robocasa`，本站暂未启用。逐角色的构建来源和两槽实际摘要分别见[职责目录](../../config/kubernetes/images/catalog.json)和[工作站发布清单](../../config/kubernetes/images/workstation-release.json)。
+原双卡工作站记录的 r45 现役和 r44 回退各启用 **26 个角色**。正式库共 **26 个仓库、27 个标签**，只有 Web 在两个发布槽使用不同的镜像。23 个角色可追溯到项目 Dockerfile，包括复用原归档内容的 `oidc-recovery`。PostgreSQL、SeaweedFS 和 OAuth2 Proxy 使用固定的厂商版本和 manifest 摘要。每个角色在一个发布槽内只用一个摘要，普通、预热和组合执行方式分别通过原生验收。目录还登记了 `policy-external-host` 和 `replay-robocasa`，当时未启用。逐角色的构建来源和两槽实际摘要分别见[职责目录](../../config/kubernetes/images/catalog.json)和[工作站发布清单](../../config/kubernetes/images/workstation-release.json)。
+
+以下地址、回执和命令示例绑定原站，不能套用到新集群。新站需独立确认站点配置、镜像和回退槽，见[交付计划](../design/local-workstation-k3s.md)。
 
 ## 工作站地址
 
@@ -317,6 +319,8 @@ data1 的 OCI 归档覆盖全部 71 个旧仓库、202 个原标签、176 个 ma
 data1 的独立清单位于 `sim-platform-backups/sim-owner-invite-registry-cutover-20261202/resume-r42-1796440659/independent-recovery.json`，SHA-256 为 `bd4aa954544e3ecc33ca885dfd7a6872cb23565490e1478fec3ea48d09a2e7a0`。逐项读回记录和原准入设置在同一目录。
 
 ### r44 预留与原节点 etcd 冷迁
+
+本节是 r43 在用、r42 回退期间的恢复记录。旧版本、设备名和操作窗口仅供原站复查。
 
 11:54 和 11:56（北京时间）控制器两次失租，原节点重启计数由 102 增至 104。失租前一次 etcd 请求耗时约 8 秒。12:21 读回时计数已达 110。从 r43 正式切换结束到此次读回，内核没有记录新的 SATA 复位、块 I/O 或 ext4 错误。业务和身份数据仍由原节点提供，正式和辅助站点保持各自原有的接单设置。data1 上已复制 108 个独立的演练卷文件，共 15,650,538,892 字节，后续传输可以从该进度继续。
 

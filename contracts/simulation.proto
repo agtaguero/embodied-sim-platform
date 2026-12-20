@@ -3,7 +3,7 @@ syntax = "proto3";
 package embodiedsim.v1;
 
 // Development baseline 0.6.1; service API v1. This file defines a contract, not a
-// running service. See ../docs/engineering_design.md for normative semantics.
+// running service. See README.md for the scope of this protocol.
 // All identifiers are opaque, nonempty UTF-8 strings of at most 128 characters,
 // except an explicitly documented empty episode ID for an uninitialized slot.
 // Authentication uses short-lived, project/shard/epoch-scoped gRPC metadata.

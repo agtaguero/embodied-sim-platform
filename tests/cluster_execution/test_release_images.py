@@ -12,17 +12,6 @@ CAT = release.read(release.CATALOG)
 A, B, C = ["sha256:" + c * 64 for c in "abc"]
 
 
-def test_project_dockerfiles_and_declared_targets_are_reachable():
-    recipes = {row["dockerfile"] for row in CAT.values() if "dockerfile" in row}
-    actual = {path.relative_to(release.ROOT).as_posix()
-              for path in (release.ROOT / "config/kubernetes").rglob("Dockerfile*") if path.is_file()}
-    assert actual == recipes | {release.LAYER}
-    for role, row in CAT.items():
-        if "target" in row and "archive" not in row:
-            lines = (release.ROOT / row["dockerfile"]).read_text().splitlines()
-            assert any(line.startswith("FROM ") and line.endswith(" AS " + row["target"]) for line in lines), role
-
-
 def accepted(revision, **images):
     return {"revision": revision, "images": {k: "workstation/candidate@" + v for k, v in images.items()}}
 
@@ -56,6 +45,10 @@ def test_catalog_points_at_real_stages_and_materials():
     design = (release.ROOT / "docs/design/scheduling-deployment-audit.md").read_text()
     assert set(re.findall(r"^\| \d\d \| `([\w-]+)`", design, re.M)) == set(CAT)
     assert sum("upstream" in item for item in CAT.values()) == 3
+    recipes = {row["dockerfile"] for row in CAT.values() if "dockerfile" in row}
+    actual = {path.relative_to(release.ROOT).as_posix()
+              for path in (release.ROOT / "config/kubernetes").rglob("Dockerfile*") if path.is_file()}
+    assert actual == recipes | {release.LAYER}
     for item in CAT.values():
         if "dockerfile" in item:
             source = (release.ROOT / item["dockerfile"]).read_text()

@@ -48,8 +48,10 @@ PASSW、CREDENTIAL、PRIVATE、API_KEY、ACCESS_KEY、AUTH、COOKIE 的变量即
 
 ```bash
 ./scripts/dev/static_checks.sh
-SIM_PLATFORM_DATA=/tmp/sim-platform-check-data .venv/bin/python -m pytest -q tests \
-  --basetemp=/tmp/sim-platform-check-pytest
+check_root="$(mktemp -d)" || exit 1
+SIM_PLATFORM_DATA="$check_root/data" .venv/bin/python -m pytest -q tests --basetemp="$check_root/pytest"
+source scripts/lib/runtime_paths.sh
+sim_platform_node_path "$PWD" || exit 1
 npm --prefix apps/web run build
 npm --prefix apps/web test
 npm --prefix apps/web run lint
@@ -57,7 +59,7 @@ npm --prefix apps/web run format:check
 npm --prefix apps/web run smoke
 ```
 
-示例中的两个临时路径须为本次独占目录，不能指向正式数据。完成后按[清理规则](../project-layout.md)删除。
+示例在本次独占的 `check_root` 下分开数据和测试目录，不能指向正式数据。完成后按[清理规则](../project-layout.md)清理。
 静态检查覆盖 Python 错误、未用导入/变量、文档链接和验收 JSON 约定，不代替运行测试。
 跨模块导出须显式声明；仅为有注册副作用的导入逐处注明忽略理由，生成 protobuf 文件单独豁免未用导入。
 前端 lint 只检查 React hooks 规则，不允许任何警告。以资源版本或 URL 键为身份的 effect 在键变化时
