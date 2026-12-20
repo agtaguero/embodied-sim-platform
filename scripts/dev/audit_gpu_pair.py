@@ -18,6 +18,7 @@ from scripts.dev.check_gpu_pair import (
     GPU, METRICS, MODE, SHARED, _pod_requests, claims_devices, has_device,
     inspect_pair, inspect_pods, inspect_trial_quota, pod_state,
 )
+from scripts.dev.gpu_pair_records import Review, inspect_bindings, inspect_jobs
 
 
 def _devices(profile, witness, physical):
@@ -265,26 +266,13 @@ def _init_contract(init, resources, image, blocked, missing):
             ClusterExecutor._validate_resources(init["resources"], resources)
         except AttemptFenced:
             blocked.add("init-reservation")
-    if init.get("envFrom"):
-        blocked.add("init-device-visibility")
-    expected = {"NVIDIA_VISIBLE_DEVICES": "void", "CUDA_VISIBLE_DEVICES": ""}
-    seen = set()
-    for entry in init.get("env", []):
-        key = entry["name"]
-        if key in {"SIM_PLATFORM_CONTAINER_GPU_COUNT", "NVIDIA_DRIVER_CAPABILITIES"}:
-            blocked.add("init-device-visibility")
-        if key in expected:
-            if key in seen or "valueFrom" in entry or entry.get("value", "") != expected[key]:
-                blocked.add("init-device-visibility")
-            seen.add(key)
-    if seen != expected.keys():
-        missing.add("init-device-visibility")
 
 
 def _trial_contract(profile, pods, quota, values, priority, max_objects):
     """Compare both observations with the projected trial, never a production admission."""
-    blocked, missing = set(), set()
-    image = None
+    review = Review()
+    blocked, missing = review.blocked, review.missing
+    image = dedicated_stage = None
     if quota is None:
         missing.add("trial-quota")
     else:
@@ -297,8 +285,10 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects):
         if quota["missing_metrics"]:
             missing.add("trial-quota")
         staging = values["clusterConfiguration"].get("input_staging_images", {})
+        dedicated_stage = bool(staging.get(profile.id))
         image = staging.get(profile.id) or profile.image
 
+    inspect_bindings(review, profile, pods, dedicated_stage)
     placement = effective_placement(profile)
     placement["nodeSelector"] = {**placement["nodeSelector"], MODE: "paired-time-slicing"}
     resources = _resources(profile.resources.to_dict())
@@ -323,12 +313,11 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects):
         if _different_allocation(pod["status"]["initContainerStatuses"][0], resources):
             blocked.add("init-reservation")
         _init_contract(spec["initContainers"][0], resources, image, blocked, missing)
-    state = "blocked" if blocked else "insufficient-evidence" if missing else "matches-observations"
-    return {"state": state, "blocked_by": sorted(blocked), "missing": sorted(missing)}
+    return review.report()
 
 
 def audit(node, plugin, document, reserve, witness, active, final_node, finished, *,
-          trial_values=None, priority_class=None, protected_namespaces=None):
+          trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None):
     """Cross-check operator-supplied records. No file here authenticates its own source."""
     binding = {"node_uid", "namespace", "job_uid", "pod_uid", "exclusive_profile_sha256", "gpu_uuid"}
     if (set(witness) != binding | {"evidence"}
@@ -372,6 +361,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
             "profile_sha256": before["exclusive_profile_sha256"], "same_physical_uuid_reported": True,
             "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,
                                               max(first_objects, last_objects)),
+            "job_contract": inspect_jobs(profile, (first, last), active_job, finished_job),
             "device_windows": _device_windows(first, last, active, finished),
             "reserved_margin_mib": budget["remaining"], "observed_free_mib": free,
             "min_free_minus_demand_mib": min(free.values()) - requested,
@@ -385,6 +375,8 @@ def main():
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--reserve-vram-mib", type=int, required=True)
     parser.add_argument("--trial-values", type=Path)
+    parser.add_argument("--active-job", type=Path, help="Optional batch/v1 Job snapshot while both containers ran")
+    parser.add_argument("--finished-job", type=Path, help="Optional batch/v1 Job snapshot after both containers exited")
     parser.add_argument("--priority-class", type=Path)
     parser.add_argument("--protect-namespace", action="append")
     args = parser.parse_args()
@@ -399,6 +391,8 @@ def main():
         result = audit(load(args.node), load(args.plugin), load(args.profile), args.reserve_vram_mib,
                        load(args.witness), load(args.active_pods), load(args.final_node), load(args.finished_pods),
                        trial_values=load(args.trial_values) if args.trial_values else None,
+                       active_job=load(args.active_job) if args.active_job else None,
+                       finished_job=load(args.finished_job) if args.finished_job else None,
                        priority_class=load(args.priority_class) if args.priority_class else None,
                        protected_namespaces=args.protect_namespace)
     except (OSError, ValueError, KeyError, AttributeError, TypeError, IndexError) as exc:

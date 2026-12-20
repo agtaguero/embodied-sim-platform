@@ -3,9 +3,15 @@
 from copy import deepcopy
 import json
 import sys
+from types import SimpleNamespace
 
 import pytest
 
+from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+from local_platform.cluster_execution.configuration import ClusterConfiguration, ClusterProfile
+from local_platform.cluster_execution.executor import ClusterExecutor
+from local_platform.cluster_execution.models import AttemptFenced
+from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev import audit_gpu_pair as audit, check_gpu_pair as preflight
 from tests.cluster_execution import test_gpu_pair_preflight as samples
 
@@ -207,21 +213,48 @@ def test_same_uid_cannot_be_a_different_pool_waiter_and_a_completed_local_task(o
     assert history["completed_others"] == 1 and result["exit_codes"] == {"worker": 0, "simulator": 0}
 
 
+def projected_job(observed):
+    """Render the real exclusive template in memory. Only the trial projection changes the GPU pool."""
+    profile = ClusterProfile.from_dict(observed[2])
+    config = ClusterConfiguration("validation", "https://controller.example/internal/v1", {profile.id: profile}, (),
+                                  artifact_backend="s3", token_path=None, ca_path=None)
+
+    class Renderer(ClusterExecutor):
+        def __init__(self):
+            self.configuration = config
+            self.store = SimpleNamespace(manifest=lambda _: None)
+            self.object_ca_config_map = None
+
+    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256,
+                "requirements": profile.resources.to_dict(), "callback_url": config.callback_url,
+                "image_digest": profile.image, "payload": {"schema": OBJECT_SCHEMA,
+                "source_inputs": {"layout": profile.source_artifact["layout"]}}}
+    attempt = {"attempt_id": "fixture-trial", "job_name": "sim-trial", "request_sha256": "a" * 64, "envelope": envelope}
+    renderer = Renderer()
+    job = renderer._manifest(attempt)
+    template = job["spec"]["template"]
+    renderer._validate_pod_spec(attempt, template)
+    job["metadata"].update(uid="trial-job", resourceVersion="r1")
+    job["status"] = {"active": 1}
+    template["spec"]["nodeSelector"][preflight.MODE] = "paired-time-slicing"
+    for container in template["spec"]["containers"]:
+        for amounts in container["resources"].values():
+            amounts[preflight.SHARED] = amounts.pop(preflight.GPU)
+    for snapshot in (observed[5], observed[7]):
+        pod = snapshot["items"][0]
+        pod["metadata"].update(deepcopy(template["metadata"]))
+        pod["metadata"]["ownerReferences"][0].update(name=job["metadata"]["name"], apiVersion="batch/v1")
+        pod["spec"] = deepcopy(template["spec"])
+        pod["spec"].update(nodeName="workstation", priority=100)
+    return job
+
+
 @pytest.fixture
 def qualified_records(observed, trial):
     _, values, priority, protected = trial
     values.update(workloadNamespace="validation")
     values["clusterConfiguration"].update(namespace="validation")
-    for snapshot in (observed[5], observed[7]):
-        spec = snapshot["items"][0]["spec"]
-        spec.update(nodeSelector={"pool": "test", "nvidia.com/gpu.product": "fixture",
-                                  preflight.MODE: "paired-time-slicing"},
-                    priorityClassName="batch", preemptionPolicy="Never", priority=100)
-        request = {"cpu": "6000m", "memory": "24Gi", "ephemeral-storage": "8192Mi"}
-        spec["initContainers"][0].update(
-            resources={"requests": request, "limits": dict(request)}, image=observed[2]["image"],
-            env=[{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"}, {"name": "CUDA_VISIBLE_DEVICES"}],
-        )
+    projected_job(observed)
     return observed, {"trial_values": values, "priority_class": priority, "protected_namespaces": protected}
 
 
@@ -232,6 +265,200 @@ def test_coherent_quota_and_actual_pod_are_evidence_only(qualified_records):
     assert result["trial_contract"] == {"state": "matches-observations", "blocked_by": [], "missing": []}
     assert not result["admission"] and not result["reuse_authorized"] and before == qualified_records
     assert audit.audit(*observed)["trial_contract"]["state"] == "insufficient-evidence"
+
+
+@pytest.mark.parametrize("which", [5, 7])
+@pytest.mark.parametrize("fault,reason", [
+    ("uid", "pod-uid"), ("duplicate", "pod-uid"), ("path", "request-envelope"),
+    ("ipc-private", "pair-ipc"), ("ipc-source", "pair-ipc"), ("ipc-shadow", "pair-ipc"),
+    ("envelope-write", "request-envelope"), ("envelope-source", "request-envelope"),
+    ("worker", "entrypoint"), ("device", "device-environment"), ("injected", "environment-source"),
+    ("token", "peer-credentials"), ("user", "process-identity"), ("override", "process-identity"),
+    ("privilege", "container-isolation"), ("host", "pod-isolation"), ("account", "pod-isolation"),
+    ("request", "request-binding"), ("owner", "job-owner"),
+])
+def test_trial_must_preserve_the_two_containers_shared_request_and_channel(qualified_records, which, fault, reason):
+    observed, evidence = qualified_records
+    pod = observed[which]["items"][0]
+    spec = pod["spec"]
+    worker, peer = spec["containers"]
+    init = spec["initContainers"][0]
+    env = {v["name"]: v for v in peer["env"]}
+    mounts = {m["name"]: m for m in peer["volumeMounts"]}
+    volumes = {v["name"]: v for v in spec["volumes"]}
+    if fault == "uid":
+        env["SIM_PLATFORM_POD_UID"]["valueFrom"]["fieldRef"]["fieldPath"] = "metadata.name"
+    elif fault == "duplicate":
+        peer["env"].append(deepcopy(env["SIM_PLATFORM_POD_UID"]))
+    elif fault == "path":
+        env["SIM_PLATFORM_JOB_ENVELOPE_PATH"]["value"] = "/tmp/different.json"
+    elif fault == "ipc-private":
+        mounts["execution-ipc"]["subPath"] = "peer-only"
+    elif fault == "ipc-source":
+        volumes["execution-ipc"].update(persistentVolumeClaim={"claimName": "other"})
+    elif fault == "ipc-shadow":
+        peer["volumeMounts"].append({"name": "simulator-scratch", "mountPath": "/run/sim-pair/control"})
+    elif fault == "envelope-write":
+        mounts["execution-request"]["readOnly"] = False
+    elif fault == "envelope-source":
+        volumes["execution-request"]["configMap"]["name"] = "unrelated"
+    elif fault == "worker":
+        worker["command"] = ["true"]
+    elif fault == "device":
+        worker["env"].append({"name": "NVIDIA_VISIBLE_DEVICES", "value": "all"})
+    elif fault == "injected":
+        peer["envFrom"] = [{"configMapRef": {"name": "unknown"}}]
+    elif fault == "token":
+        peer["env"].append({"name": "SIM_PLATFORM_WORKER_TOKEN", "value": "synthetic-redacted"})
+    elif fault == "user":
+        spec["securityContext"]["runAsUser"] = 0
+    elif fault == "override":
+        peer["securityContext"]["runAsGroup"] = 0
+    elif fault == "privilege":
+        init["securityContext"]["privileged"] = True
+    elif fault == "host":
+        spec["hostIPC"] = True
+    elif fault == "account":
+        spec["automountServiceAccountToken"] = True
+    elif fault == "request":
+        pod["metadata"]["annotations"]["execution.sim-platform.io/request-sha256"] = "f" * 64
+    else:
+        pod["metadata"]["ownerReferences"][0]["name"] = "other"
+    result = audit.audit(*observed, **evidence)
+    assert result["trial_contract"]["state"] == "blocked"
+    assert reason in result["trial_contract"]["blocked_by"]
+    assert result["exit_codes"] == {"worker": 0, "simulator": 0}
+    assert not result["admission"] and not result["reuse_authorized"]
+    assert "synthetic-redacted" not in json.dumps(result)
+
+
+def test_missing_lifecycle_fields_do_not_imply_a_match_or_discard_exit_codes(qualified_records):
+    observed, evidence = qualified_records
+    peer = observed[5]["items"][0]["spec"]["containers"][1]
+    peer["volumeMounts"] = [m for m in peer["volumeMounts"] if m["name"] != "execution-ipc"]
+    peer["env"] = [v for v in peer["env"] if v["name"] != "SIM_PLATFORM_POD_UID"]
+    observed[7]["items"][0]["spec"].pop("securityContext")
+    result = audit.audit(*observed, **evidence)
+    assert result["trial_contract"]["state"] == "insufficient-evidence"
+    assert {"pair-ipc", "pod-uid", "process-identity"} <= set(result["trial_contract"]["missing"])
+    assert result["exit_codes"] == {"worker": 0, "simulator": 0}
+
+
+def job_observations(observed):
+    active = projected_job(observed)
+    done = deepcopy(active)
+    done["metadata"]["resourceVersion"] = "r2"
+    done["status"] = {"succeeded": 1, "conditions": [{"type": "Complete", "status": "True"}]}
+    return {"active_job": active, "finished_job": done}
+
+
+@pytest.mark.parametrize("policy_peer", [False, True])
+def test_both_directions_bind_the_job_without_authorizing_the_device(qualified_records, policy_peer):
+    observed, evidence = qualified_records
+    if policy_peer:
+        doc, witness = observed[2], observed[4]
+        doc["id"] = "robodojo-pi05-seed0"
+        doc["source_artifact"].update(layout="robodojo-native/assets-stack-bowls-seed0",
+                                      file_count=274, expanded_bytes=464945233)
+        original = doc["topology"]
+        doc["topology"] = {
+            "kind": "simulator-policy", "adapter": "pi05-robodojo", "checkpoint_id": doc["id"],
+            "policy_image": original["simulator_image"], "policy_resources": original["simulator_resources"],
+        }
+        witness["exclusive_profile_sha256"] = ClusterProfile.from_dict(doc).sha256
+        witness["evidence"]["policy"] = witness["evidence"].pop("simulator")
+        for index in (5, 7):
+            for row in observed[index]["items"][0]["status"]["containerStatuses"]:
+                if row["name"] == "simulator":
+                    row["name"] = "policy"
+    jobs = job_observations(observed)
+    for index in (5, 7):
+        spec = observed[index]["items"][0]["spec"]
+        for container in (*spec["containers"], *spec["initContainers"]):
+            for entry in container["env"]:
+                if entry["name"] == "SIM_PLATFORM_POD_UID":
+                    entry["valueFrom"]["fieldRef"]["apiVersion"] = "v1"
+                if entry["name"] == "CUDA_VISIBLE_DEVICES":
+                    entry.pop("value", None)
+        spec["containers"][0]["resources"]["requests"]["cpu"] = "4000m"
+        spec["containers"].reverse()
+    before = deepcopy((observed, jobs))
+    result = audit.audit(*observed, **evidence, **jobs)
+    assert result["trial_contract"]["state"] == result["job_contract"]["state"] == "matches-observations"
+    assert not result["reuse_authorized"] and not result["admission"] and before == (observed, jobs)
+    profile = ClusterProfile.from_dict(observed[2])
+    envelope = {"profile_snapshot": profile.snapshot(), "requirements": profile.resources.to_dict(),
+                "image_digest": profile.image}
+    with pytest.raises(AttemptFenced, match="disjoint"):
+        AttemptProtocol._validate_evidence({"envelope": envelope}, observed[4]["evidence"])
+    assert audit.audit(*observed, **evidence)["job_contract"]["state"] == "insufficient-evidence"
+    del jobs["finished_job"]
+    assert audit.audit(*observed, **evidence, **jobs)["job_contract"]["missing"] == ["finished-job"]
+
+
+@pytest.mark.parametrize("when", ["active_job", "finished_job"])
+@pytest.mark.parametrize("fault", [
+    "parallelism", "completions", "backoffLimit", "suspend", "activeDeadlineSeconds", "uid", "namespace",
+    "request", "podFailurePolicy", "completionMode", "count", "condition", "template", "command", "resources",
+    "name", "deleted", "uncounted", "ready", "init-env", "version", "runtime",
+])
+def test_job_or_template_contradictions_do_not_erase_observed_exits(qualified_records, when, fault):
+    observed, evidence = qualified_records
+    jobs = job_observations(observed)
+    job = jobs[when]
+    spec = job["spec"]
+    peer = spec["template"]["spec"]["containers"][1]
+    if fault in {"uid", "namespace", "name"}:
+        job["metadata"][fault] = "other"
+    elif fault == "deleted":
+        job["metadata"]["deletionTimestamp"] = stamp(31)
+    elif fault == "version":
+        job["metadata"]["resourceVersion"] = "r2" if when == "active_job" else "r1"
+    elif fault == "request":
+        job["metadata"]["annotations"]["execution.sim-platform.io/request-sha256"] = "c" * 64
+    elif fault == "template":
+        spec["template"]["spec"]["nodeSelector"][preflight.MODE] = "exclusive"
+    elif fault == "runtime":
+        spec["template"]["spec"]["runtimeClassName"] = "unexpected"
+    elif fault == "init-env":
+        entries = spec["template"]["spec"]["initContainers"][0]["env"]
+        next(e for e in entries if e["name"] == "NVIDIA_VISIBLE_DEVICES")["value"] = "all"
+    elif fault == "command":
+        peer["command"] = ["python", "-m", "unknown"]
+    elif fault == "resources":
+        peer["resources"]["limits"][preflight.SHARED] = "2"
+    elif fault == "count":
+        job["status"]["active"] = 2
+    elif fault == "uncounted":
+        job["status"]["uncountedTerminatedPods"] = {"failed": ["unexpected-sibling"]}
+    elif fault == "ready":
+        job["status"]["ready"] = 2
+    elif fault == "condition":
+        job["status"]["conditions"] = [{"type": "Failed", "status": "True"}]
+    else:
+        spec[fault] = {"suspend": True, "podFailurePolicy": {}, "completionMode": "Indexed"}.get(fault, 2)
+    result = audit.audit(*observed, **evidence, **jobs)
+    assert result["job_contract"]["state"] == "blocked"
+    assert result["exit_codes"] == {"worker": 0, "simulator": 0}
+    assert not result["admission"] and not result["reuse_authorized"]
+
+
+def test_failed_job_is_a_valid_observation_and_gaps_are_reported(qualified_records):
+    observed, evidence = qualified_records
+    jobs = job_observations(observed)
+    status = observed[7]["items"][0]["status"]
+    status["phase"] = "Failed"
+    status["containerStatuses"][0]["state"]["terminated"]["exitCode"] = 143
+    end = jobs["finished_job"]
+    end["status"] = {"failed": 1, "conditions": [{"type": "Failed", "status": "True"}]}
+    result = audit.audit(*observed, **evidence, **jobs)
+    assert result["job_contract"]["state"] == "matches-observations" and result["exit_codes"]["simulator"] == 143
+    end["status"] = {"uncountedTerminatedPods": {"failed": [observed[4]["pod_uid"]]}}
+    result = audit.audit(*observed, **evidence, **jobs)
+    assert result["job_contract"]["state"] == "insufficient-evidence" and result["exit_codes"]["simulator"] == 143
+    end.pop("status")
+    result = audit.audit(*observed, **evidence, **jobs)
+    assert result["job_contract"]["state"] == "insufficient-evidence" and result["exit_codes"]["simulator"] == 143
 
 
 @pytest.mark.parametrize("which", [(5,), (7,), (5, 7)])
@@ -264,6 +491,7 @@ def test_trial_pod_must_really_use_the_checked_quota_and_cpu_initializer(qualifi
     observed, evidence = qualified_records
     spec = observed[which]["items"][0]["spec"]
     init = spec["initContainers"][0]
+    masks = {entry["name"]: entry for entry in init["env"]}
     if fault in {"priorityClassName", "priority", "preemptionPolicy"}:
         spec[fault] = {"priorityClassName": "other", "priority": 101, "preemptionPolicy": "PreemptLowerPriority"}[fault]
     elif fault in {"mode", "selector"}:
@@ -280,13 +508,13 @@ def test_trial_pod_must_really_use_the_checked_quota_and_cpu_initializer(qualifi
         row = observed[which]["items"][0]["status"]["initContainerStatuses"][0]
         row["resources"] = {"limits": {"memory": "25Gi"}}
     elif fault == "mask":
-        init["env"][0]["value"] = "all"
+        masks["NVIDIA_VISIBLE_DEVICES"]["value"] = "all"
     elif fault == "env-from":
         init["envFrom"] = [{"configMapRef": {"name": "injected"}}]
     elif fault == "duplicate":
-        init["env"].append(dict(init["env"][0]))
+        init["env"].append(dict(masks["NVIDIA_VISIBLE_DEVICES"]))
     elif fault == "unmasked":
-        init["env"][1]["valueFrom"] = {"fieldRef": {"fieldPath": "metadata.name"}}
+        masks["CUDA_VISIBLE_DEVICES"]["valueFrom"] = {"fieldRef": {"fieldPath": "metadata.name"}}
     elif fault == "image":
         init["image"] = observed[2]["topology"]["simulator_image"]
     else:
@@ -324,10 +552,12 @@ def test_projection_is_linked_to_the_trials_namespace_and_priority(qualified_rec
 
 def test_cli_checks_trial_evidence_without_printing_ids(qualified_records, monkeypatch, tmp_path, capsys):
     observed, evidence = qualified_records
+    jobs = job_observations(observed)
     args = ["audit", "--reserve-vram-mib", "4096"]
     keys = ["node", "plugin", "profile", "witness", "active-pods", "final-node", "finished-pods",
-            "trial-values", "priority-class"]
-    for key, data in zip(keys, (*observed[:3], *observed[4:], evidence["trial_values"], evidence["priority_class"])):
+            "trial-values", "priority-class", "active-job", "finished-job"]
+    for key, data in zip(keys, (*observed[:3], *observed[4:], evidence["trial_values"], evidence["priority_class"],
+                                jobs["active_job"], jobs["finished_job"]), strict=True):
         path = tmp_path / key
         path.write_text(json.dumps(data))
         args.extend(["--" + key, str(path)])
@@ -339,4 +569,6 @@ def test_cli_checks_trial_evidence_without_printing_ids(qualified_records, monke
     audit.main()
     report = capsys.readouterr().out
     assert json.loads(report)["trial_contract"]["state"] == "matches-observations"
+    assert json.loads(report)["job_contract"]["state"] == "matches-observations"
+    assert "sim-trial" not in report and observed[4]["job_uid"] not in report
     assert observed[4]["gpu_uuid"] not in report and "containerd://" not in report

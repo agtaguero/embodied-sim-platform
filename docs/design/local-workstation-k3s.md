@@ -223,7 +223,8 @@ namespaceQuota:
 
 `occupancy.bound_blockers` 包括分配到该节点仍在申请 GPU、正在删除或退出证据不全的 Pod。
 含初始化容器、额外容器、资源变更和未解析的设备声明。未分配节点的潜在竞争者另列为
-`unassigned`。没有清单时显示 `not-checked`。工具会拒绝明确未完的分页和重复身份，但无法
+`unassigned`。只有默认调度器、明确限定其他独占池且无混杂设备请求的未绑定整卡 Pending Pod
+另计入 `pending_exclusive_pool`，仍占命名空间对象名额。没有清单时显示 `not-checked`。工具会拒绝明确未完的分页和重复身份，但无法
 证明采集者的查询范围或快照仍然有效。零占用也不证明宿主进程、驱动或实际设备空闲。
 
 `request_headroom` 将快照内同节点已绑定且尚未确认结束的 Pod 请求从可分配量扣除，
@@ -257,6 +258,7 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 "$SITE_PY" -m scripts.dev.audit_gpu_pair --node "$RUNNING_NODE" --plugin "$PLUGIN_JSON" \
   --profile "$PAIR_JSON" --reserve-vram-mib "$GPU_RESERVE_MIB" --witness "$TRIAL_WITNESS" \
   --active-pods "$RUNNING_PODS" --final-node "$END_NODE" --finished-pods "$END_PODS" \
+  --active-job "$RUNNING_JOB" --finished-job "$END_JOB" \
   --trial-values "$TRIAL_VALUES_JSON" --priority-class "$PRIORITY_JSON" \
   --protect-namespace "$CONTROL_NS" --protect-namespace "$WORKER_NS"
 ```
@@ -266,7 +268,12 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 两次上报的运行时 `imageID` 分别比较，缺失记作不完整，仓库摘要仍需另查。节点结束后被封锁等情况单列，仍保留同一节点已确认的退出码。
 Pod 已消失、正在删除、同一 Job 下多 Pod、清单未取全或退出不明均不能用于本项复核。
 
-- `trial_contract` 比较两次 Pod 的优先级、禁止抢占、分时选择器、初始化镜像、CPU 初始化预算及设备屏蔽。上面最后三项参数应成组提供。未提供时仍可核对退出记录，配额证据标为不完整。每个应保护的命名空间都要列出。
+- `trial_contract` 比较两次 Pod 的优先级、禁止抢占、分时选择器、初始化镜像、CPU 初始化预算、设备屏蔽、进程身份、请求卷和通信卷。
+  依据两个时点中较高的命名空间对象数核对 `count/pods`，包括尚未回收的已退出 Pod。最后三项配额参数成组提供，
+  每个应保护的命名空间都要列出。省略时仍可检查退出记录。
+- `job_contract` 单独对照运行中和结束后的同一个 `batch/v1` Job。检查任务标识、模板、并发数、重试、期限及结束状态。
+  快照可能含私有信息，只留在站点。缺证标为 `insufficient-evidence`，明确矛盾标为 `blocked`。
+  同伴容器命令在两次 Pod 和 Job 模板间比对，未独立证明该命令匹配镜像内实现。
 - `device_windows` 比较同节点跨命名空间的已结束设备请求，按 UID 去重，计入初始化容器。明确重叠时保留冲突计数及原任务退出码，时间缺失、边界相等或重启导致证据不足时单列。即使两个样本都没发现重叠，期间被删除的 Pod 和宿主进程仍需连续的独立记录。
 
 `min_free_minus_demand_mib` 取两个启动读数中的较低可用显存减去合计需求。读数不保证同时，
