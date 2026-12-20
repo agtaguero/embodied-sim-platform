@@ -253,4 +253,6 @@ def verify_snapshot(vault, manifest, *, stage_artifacts=None):
     if stage_artifacts is not None:
         # hydrate verifies the stream of every new copy, including aliases of the same object.
         stage_artifacts.mkdir(mode=0o700)
-        hydrate(vault, stage_artifacts, copies)
+        stamps = {}
+        hydrate(vault, stage_artifacts, copies, stamps=stamps)
+        return stamps

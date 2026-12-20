@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import stat
@@ -41,7 +42,7 @@ def walk_sources(root):
             mode = folder.lstat().st_mode
         except FileNotFoundError:
             continue
-        if not stat.S_ISDIR(mode):
+        if not stat.S_ISDIR(mode) or (folder.parent != root and folder.parent.resolve() != folder.parent):
             raise ValueError("Migration source directory is not ordinary: " + str(folder.relative_to(root)))
         for base, subdirs, files in os.walk(folder, followlinks=False, onerror=_walk_error):
             base = Path(base)
@@ -72,14 +73,26 @@ def _stamp(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+def copy_stamp(path, digest, info):
+    """A checked copy is reusable only at this path, for these bytes and this inode."""
+    return sha256(json.dumps((path, digest, _stamp(info))).encode()).hexdigest()
+
+
 @contextmanager
-def measured_stream(path, sink=None):
-    """Hash a regular file, optionally copying it. Keep the same descriptor for transfer."""
+def regular_stream(path):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode):
             raise ValueError("Migration requires ordinary files")
+        yield stream, before
+
+
+@contextmanager
+def measured_stream(path, sink=None):
+    """Hash a regular file, optionally copying it. Keep the same descriptor for transfer."""
+    with regular_stream(path) as (stream, before):
+        fd = stream.fileno()
         digest = sha256()
         count = 0
         while chunk := stream.read(1024 * 1024):
@@ -133,7 +146,7 @@ def inventory(root, vault):
     return sorted(files, key=lambda v: v["path"])
 
 
-def hydrate(vault, root, records):
+def hydrate(vault, root, records, *, stamps=None):
     root = Path(root).resolve()
     for record in records:
         key = Path(record["path"])
@@ -158,3 +171,7 @@ def hydrate(vault, root, records):
                 os.link(tmp, path)
             finally:
                 tmp.unlink(missing_ok=True)
+            if stamps is not None:
+                # Unlinking the temporary name updates ctime. Stamp the actual writer,
+                # never a path reopened after the private staging root is published.
+                stamps[record["path"]] = copy_stamp(record["path"], record["sha256"], os.fstat(output.fileno()))

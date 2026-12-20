@@ -284,6 +284,46 @@ def test_restore_checks_each_copy_once_and_rechecks_the_vault_on_retry(restore_b
     assert (target / "runs/a").read_bytes() == b"later"
 
 
+@pytest.mark.parametrize("receipt", [
+    "intact", "replaced-file", "missing", "wrong-source", "damaged", "symlink", "hardlink", "non-private",
+    "directory", "oversized", "exposed-root",
+])
+def test_activation_reuses_only_the_exact_private_hydration_stamps(restore_batch, reads, receipt):
+    from local_platform.migration.materialize import STAMPS, check_hydrated_files, materialize
+
+    vault, target, manifest = restore_batch
+    materialize(vault, target)
+    rows = [(r["path"], r["sha256"], r["bytes"]) for r in manifest["files"] if r["kind"] == "artifact"]
+    stamps = target / STAMPS
+    if receipt == "replaced-file":
+        replacement = target / "new"
+        replacement.write_bytes(b"recording")
+        replacement.replace(target / "runs/b")
+    elif receipt == "missing":
+        stamps.unlink()
+    elif receipt == "wrong-source":
+        manifest["source_id"] = str(uuid4())
+    elif receipt == "damaged":
+        stamps.write_bytes(b"{")
+    elif receipt == "directory":
+        stamps.rename(target / "moved")
+        stamps.mkdir()
+    elif receipt == "oversized":
+        stamps.write_bytes(stamps.read_bytes() + b" " * 4096)
+    elif receipt == "exposed-root":
+        target.chmod(0o750)
+    elif receipt == "symlink":
+        stamps.symlink_to(stamps.rename(target / "redirect"))
+    elif receipt == "hardlink":
+        (target / "redirect").hardlink_to(stamps)
+    elif receipt == "non-private":
+        stamps.chmod(0o640)
+    reads.clear()
+    check_hydrated_files(target, manifest, rows)
+    expected = {"intact": [0, 0, 0], "replaced-file": [0, 1, 0]}.get(receipt, [1, 1, 1])
+    assert [reads.count(target / key) for key, _, _ in rows] == expected
+
+
 @pytest.mark.parametrize("failure", ["document", "artifact", "later", "conflict", "missing"])
 def test_failed_restore_never_publishes_a_partial_root(restore_batch, failure, monkeypatch):
     from local_platform.migration import files

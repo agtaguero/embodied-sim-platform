@@ -8,10 +8,60 @@ from uuid import uuid4
 
 import pytest
 
-from local_platform.migration import reverse
+from local_platform.migration import importer, reverse
+from local_platform.migration.files import object_path
 from local_platform.migration.materialize import materialize
-from local_platform.migration.snapshot import capture, database_snapshot, historical_snapshot
+from local_platform.migration.snapshot import capture, database_snapshot, historical_snapshot, verify_snapshot
 from local_platform.migration.tables import domain_tables, measure
+
+
+@pytest.mark.parametrize("changed", ["document", "history", "line-order", "last-newline"])
+def test_import_uses_only_the_bytes_checked_in_the_write_transaction(tmp_path, changed):
+    source, vault = tmp_path / "source", tmp_path / "vault"
+    (source / "generation").mkdir(parents=True)
+    document = b'{"value":"old"}'
+    (source / "generation/dataset-pins.json").write_bytes(document)
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
+        db.execute("PRAGMA user_version=1")
+    with closing(sqlite3.connect(source / "cluster-attempts.sqlite3")) as db, db:
+        db.execute("CREATE TABLE old_records(id INTEGER PRIMARY KEY, value TEXT)")
+        db.execute("INSERT INTO old_records VALUES(1, 'old'), (2, 'old')")
+    manifest = capture(source, vault)
+    verify_snapshot(vault, manifest)
+    path = (object_path(vault, manifest["files"][0]["sha256"]) if changed == "document"
+            else vault / manifest["history"]["cluster"]["snapshot"])
+    original = path.read_bytes()
+    replacement = original.replace(b'"old"', b'"new"')
+    if changed == "line-order":
+        replacement = b"".join(reversed(original.splitlines(keepends=True)))
+    elif changed == "last-newline":
+        replacement = original[:-1]
+    assert original != replacement
+    path.write_bytes(replacement)
+
+    class Target(sqlite3.Connection):
+        def execute(self, statement, parameters=()):
+            return super().execute(statement.replace("%s", "?"), parameters)
+
+    with closing(sqlite3.connect(":memory:", factory=Target)) as target:
+        target.executescript("""
+            CREATE TABLE historical_files(source_id, path, digest, bytes, kind, PRIMARY KEY(source_id, path));
+            CREATE TABLE domain_documents(namespace, name, contents, sha256, PRIMARY KEY(namespace, name));
+            CREATE TABLE historical_records(source_id, domain, collection, key, document, digest,
+                                             PRIMARY KEY(source_id, domain, collection, key));
+        """)
+        with pytest.raises(ValueError, match="bytes changed"), target:
+            importer.copy_files(target, vault, manifest)
+            importer.copy_history(target, vault, manifest)
+        for table in ("historical_files", "domain_documents", "historical_records"):
+            assert target.execute("SELECT 1 FROM " + table).fetchone() is None
+        path.write_bytes(original)
+        with target:
+            importer.copy_files(target, vault, manifest)
+            importer.copy_history(target, vault, manifest)
+        assert target.execute("SELECT contents FROM domain_documents").fetchone() == (document,)
+        rows = target.execute("SELECT document FROM historical_records ORDER BY key")
+        assert [json.loads(row[0]) for row in rows] == [{"id": i, "value": "old"} for i in (1, 2)]
 
 
 def test_literal_sqlite_prefix_is_not_a_wildcard(tmp_path):
@@ -47,6 +97,9 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
     (source / old).write_bytes(b"old")
     with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
         db.execute("PRAGMA user_version=1")
+    with closing(sqlite3.connect(source / "cluster-attempts.sqlite3")) as db, db:
+        db.execute("CREATE TABLE evidence(id INTEGER PRIMARY KEY, value TEXT)")
+        db.execute("INSERT INTO evidence VALUES(1, 'old')")
     manifest = capture(source, vault)
     for root in (live, spare):
         materialize(vault, root)
@@ -102,6 +155,18 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
         reverse.reverse(None, vault, live, restored)
     assert not restored.exists()
     authority["snapshot_sha256"] = manifest["sha256"]
+    history = vault / manifest["history"]["cluster"]["snapshot"]
+    original = history.read_bytes()
+    with monkeypatch.context() as patch:
+        def change_history(vault, manifest):
+            verify_snapshot(vault, manifest)
+            history.write_bytes(original.replace(b'"old"', b'"new"'))
+        patch.setattr(reverse, "verify_snapshot", change_history)
+        with pytest.raises(ValueError, match="bytes changed"):
+            reverse.reverse(None, vault, live, restored)
+        assert not restored.exists()
+    history.write_bytes(original)
     assert reverse.reverse(None, vault, live, restored)["source_id"] == manifest["source_id"]
+    assert (restored / "migration-history" / history.name).read_bytes() == original
     assert (restored / new).read_bytes() == b"after cutover"
     assert not (restored / old).exists()

@@ -35,7 +35,8 @@ def migrated(tmp_path, monkeypatch):
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(credential))
     authority = ["ACTIVE", str(uuid4()), manifest["source_id"], manifest["sha256"]]
     with ExitStack() as roots:
-        prepare_activation(roots, source, files, manifest["source_id"], manifest["sha256"], authority[1])
+        artifacts = [(r["path"], r["sha256"], r["bytes"]) for r in manifest["files"] if r["kind"] == "artifact"]
+        prepare_activation(roots, source, files, manifest["source_id"], manifest["sha256"], authority[1], artifacts)
     db = Mock(broken=False)
     db.execute.return_value.fetchone.side_effect = lambda: tuple(authority)
     monkeypatch.setattr(postgres, "connect", lambda _: nullcontext(db))

@@ -15,10 +15,10 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from local_platform.persistence.domain import DOMAIN_FILES
-from local_platform.persistence.freeze import MARKER, legacy_ownership
+from local_platform.persistence.freeze import legacy_ownership
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, stream_digest
-from .materialize import BINDING, binding, require_files, require_instance
+from .materialize import BINDING, binding, check_file_root
 from .object_recovery import frozen_revisions, verify_versions
 from .snapshot import encoded, write_document
 
@@ -130,20 +130,6 @@ def check_database(db, report, *, lock=False):
     require_frozen_identity(db, report, lock=lock)
     if table_evidence(db) != report["tables"] or sequence_evidence(db) != report["sequences"]:
         raise RuntimeError("Database differs from the frozen recovery point")
-
-
-def check_file_root(files, instance, source, digest):
-    """Check both handoff markers under the file lock, without adopting or repairing the root."""
-    require_instance(files, instance)
-    if os.path.lexists(files / MARKER):
-        raise ValueError("The PostgreSQL file root is frozen for legacy migration")
-    if source is None and digest is None:
-        if os.path.lexists(files / BINDING) or os.path.lexists(files / "platform.sqlite3"):
-            raise ValueError("An empty PostgreSQL authority cannot adopt a legacy file root")
-        return
-    if not source or not digest:
-        raise ValueError("Expected a complete migration source identity")
-    require_files(files, {"source_id": source, "sha256": digest})
 
 
 def check_catalogue(db, report):

@@ -10,6 +10,9 @@ import pytest
 
 from local_platform.cluster_execution.artifacts import digest
 from local_platform.migration import object_recovery as recovery, postgres_backup as backup
+from local_platform.migration.materialize import BINDING, binding
+from local_platform.migration.snapshot import write_document
+from local_platform.persistence.freeze import MARKER
 
 
 def storage(url, bucket="data"):
@@ -80,13 +83,17 @@ def catalogue():
     return row, aliases
 
 
-def frozen_db(row, aliases):
+def frozen_db(row, aliases, *, empty=False):
     db = MagicMock()
     source = row[6]["source_id"]
+    authority = {"state": "ACTIVE", "instance_id": "bound", "source_id": None if empty else source,
+                 "snapshot_sha256": None if empty else row[6]["snapshot_sha256"]}
+
     def execute(query, *args):
         result = MagicMock()
         if "FROM domain_authority" in query and "FOR UPDATE" in query:
-            result.fetchone.return_value = ("ACTIVE", "bound")
+            fields = query.partition(" FROM")[0].removeprefix("SELECT ").split(",")
+            result.fetchone.return_value = tuple(authority[name.strip().partition("::")[0]] for name in fields)
         elif "FROM domain_authority" in query:
             result.fetchone.return_value = (source, row[6]["snapshot_sha256"])
         elif "FROM historical_files" in query:
@@ -105,21 +112,43 @@ def frozen_db(row, aliases):
     return db
 
 
-@pytest.mark.parametrize("paths", [0, 1, 2])
-def test_freeze_preserves_import_repair_until_every_path_is_bound(tmp_path, monkeypatch, paths):
+def freeze_session(monkeypatch, db, root, row):
     from local_platform.migration import reverse
 
+    write_document(root / "database-authority.json", {"schema": "sim-platform-database-root.v1", "instance_id": "bound"})
+    write_document(root / BINDING, binding({"source_id": row[6]["source_id"], "sha256": row[6]["snapshot_sha256"]}))
+    monkeypatch.setattr(reverse, "connect", lambda _: nullcontext(db))
+    monkeypatch.setattr(reverse, "require_schema", lambda _: None)
+    monkeypatch.setattr(reverse, "DOMAIN_DRAIN", {})
+    return reverse
+
+
+@pytest.mark.parametrize("failure", ["missing", "wrong-digest", "legacy-freeze", "empty-binding", "empty-sqlite"])
+def test_freeze_rejects_a_root_that_could_not_enter_recovery(tmp_path, monkeypatch, failure):
+    row, aliases = catalogue()
+    db = frozen_db(row, aliases, empty=failure.startswith("empty"))
+    reverse = freeze_session(monkeypatch, db, tmp_path, row)
+    if failure in {"missing", "empty-sqlite"}:
+        (tmp_path / BINDING).unlink()
+    if failure == "empty-sqlite":
+        (tmp_path / "platform.sqlite3").touch()
+    elif failure == "wrong-digest":
+        write_document(tmp_path / BINDING, binding({"source_id": row[6]["source_id"], "sha256": "0" * 64}))
+    elif failure == "legacy-freeze":
+        (tmp_path / MARKER).touch()
+    with pytest.raises(ValueError, match="file root"):
+        reverse.freeze_target("target", tmp_path)
+    assert not any(c.args[0].startswith("UPDATE domain_authority") for c in db.execute.call_args_list)
+
+
+@pytest.mark.parametrize("paths", [0, 1, 2])
+def test_freeze_preserves_import_repair_until_every_path_is_bound(tmp_path, monkeypatch, paths):
     row, aliases = catalogue()
     # FULL JOIN retains rows from historical_files when the binding side is absent.
     for alias in aliases[paths:]:
         alias["legacy_path"] = None
     db = frozen_db(row, aliases)
-    monkeypatch.setattr(reverse, "connect", lambda _: nullcontext(db))
-    monkeypatch.setattr(reverse, "legacy_ownership", lambda _: nullcontext())
-    monkeypatch.setattr(reverse, "require_schema", lambda _: None)
-    monkeypatch.setattr(reverse, "require_instance", lambda *_: None)
-    monkeypatch.setattr(reverse, "unclosed_work", lambda _: False)
-    monkeypatch.setattr(reverse, "DOMAIN_DRAIN", {})
+    reverse = freeze_session(monkeypatch, db, tmp_path, row)
     if paths < 2:
         with pytest.raises(ValueError, match="historical mapping"):
             reverse.freeze_target("target", tmp_path)

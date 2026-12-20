@@ -2,6 +2,7 @@
 
 from contextlib import closing, contextmanager, nullcontext
 import json
+import os
 from pathlib import Path
 import sqlite3
 from types import SimpleNamespace
@@ -21,6 +22,7 @@ class Target:
         self.state = "VERIFIED"
         self.source = manifest["source_id"]
         self.digest = manifest["sha256"]
+        self.artifacts = [(r["path"], r["sha256"], r["bytes"]) for r in manifest["files"] if r["kind"] == "artifact"]
         self.instance = str(uuid4())
         self.before_commit = None
 
@@ -35,9 +37,12 @@ class Target:
             self.state = before
             raise
 
-    def execute(self, statement):
+    def execute(self, statement, params=()):
         if "pg_advisory_xact_lock" in statement:
             return
+        if "FROM historical_files" in statement:
+            assert "kind='artifact'" in statement and params == (self.source,)
+            return iter(self.artifacts)
         if "FOR UPDATE" in statement:
             assert "SELECT state,source_id::text,snapshot_sha256,instance_id::text" in statement
             return Mock(fetchone=lambda: (self.state, self.source, self.digest, self.instance))
@@ -53,6 +58,9 @@ def pair(tmp_path, monkeypatch):
     source.mkdir()
     with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
         db.execute("PRAGMA user_version=1")
+    (source / "runs").mkdir()
+    for name in ("a", "b"):
+        (source / "runs" / name).write_bytes(b"sealed")
     manifest = capture(source, vault)
     for files in (live, spare):
         materialize(vault, files)
@@ -64,6 +72,59 @@ def pair(tmp_path, monkeypatch):
     monkeypatch.delenv("SIM_PLATFORM_DOMAIN_BACKEND", raising=False)
     return SimpleNamespace(a=a, b=b, source=source, vault=vault, live=live, spare=spare,
                            marker=source / freeze.MARKER, selection={"source": source, "source_id": a.source})
+
+
+@pytest.mark.parametrize("fault", ["missing", "extra", "short", "same-size", "link", "hardlink", "database"])
+def test_activation_requires_the_exact_hydrated_artifacts_before_selection(pair, fault):
+    marker = pair.marker.read_bytes()
+    member = pair.live / "runs/a"
+    if fault == "missing":
+        member.unlink()
+    elif fault == "extra":
+        member.with_name("extra").write_bytes(b"sealed")
+    elif fault == "short":
+        member.write_bytes(b"short")
+    elif fault == "same-size":
+        previous = member.stat()
+        member.write_bytes(b"forged")
+        os.utime(member, ns=(previous.st_atime_ns, previous.st_mtime_ns))
+    elif fault in {"link", "hardlink"}:
+        member.unlink()
+        if fault == "link":
+            member.symlink_to(pair.spare / "runs/a")
+        else:
+            member.hardlink_to(pair.spare / "runs/a")
+    else:
+        pair.a.artifacts[0] = ("runs/a", "0" * 64, 6)
+    with pytest.raises(ValueError, match="artifact"):
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "VERIFIED" and pair.marker.read_bytes() == marker
+    assert not (pair.live / "migration-handoff.json").exists()
+    assert not (pair.live / "database-authority.json").exists()
+
+
+def test_activation_rejects_a_symlink_above_a_nested_file_root(pair):
+    (pair.spare / "resources/blobs").mkdir(parents=True)
+    (pair.live / "resources").symlink_to(pair.spare / "resources", target_is_directory=True)
+    with pytest.raises(ValueError, match="not ordinary"):
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "VERIFIED" and not (pair.live / "migration-handoff.json").exists()
+
+
+def test_interrupted_activation_rechecks_selected_files_before_commit(pair):
+    pair.a.before_commit = Mock(side_effect=OSError("disconnect"))
+    with pytest.raises(OSError, match="disconnect"):
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    pair.a.before_commit = None
+    marker = pair.marker.read_bytes()
+    member = pair.live / "runs/b"
+    member.write_bytes(b"forged")
+    with pytest.raises(ValueError, match="artifact"):
+        importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "VERIFIED" and pair.marker.read_bytes() == marker
+    member.write_bytes(b"sealed")
+    importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "ACTIVE" and pair.marker.read_bytes() == marker
 
 
 def test_abort_of_another_verified_target_cannot_release_sqlite(pair, monkeypatch):

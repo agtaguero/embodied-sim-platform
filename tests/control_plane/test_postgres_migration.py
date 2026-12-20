@@ -427,6 +427,35 @@ def test_interrupted_import_reuses_checked_progress_and_rejects_tampered_files(
         importer.import_snapshot(postgres_credentials[0], vault)
 
 
+def test_activation_rechecks_hydrated_bytes_under_the_verified_authority(tmp_path, postgres_credentials):
+    from local_platform.migration import importer, materialize
+    from local_platform.migration.snapshot import capture
+    from local_platform.persistence.postgres import connect
+    from local_platform.runs.repository import Store
+
+    credential, _ = postgres_credentials
+    root, vault, current = (tmp_path / p for p in ("legacy", "snapshot", "restored"))
+    Store(root).db.close()
+    artifact = root / "runs/example/result.json"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_bytes(b'{"run":1}')
+    manifest = capture(root, vault)
+    importer.import_snapshot(credential, vault)
+    materialize.materialize(vault, current)
+    request = dict(source=root, current_files=current, source_id=manifest["source_id"])
+    member = current / artifact.relative_to(root)
+    member.write_bytes(b'{"run":2}')
+    with pytest.raises(ValueError, match="hydrated artifact"):
+        importer.activate(credential, **request)
+    with connect(credential) as db:
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("VERIFIED",)
+    assert not (current / "migration-handoff.json").exists()
+    member.write_bytes(artifact.read_bytes())
+    importer.activate(credential, **request)
+    with connect(credential) as db:
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("ACTIVE",)
+
+
 def test_retired_attempt_is_readable_but_cannot_issue_a_new_worker_token(
     tmp_path, postgres_credentials, base_rig, monkeypatch
 ):

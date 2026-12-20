@@ -10,7 +10,7 @@ from pathlib import Path
 
 from local_platform.persistence.freeze import snapshot_connection
 from local_platform.persistence.postgres import connect, require_schema
-from .files import generation_document, object_path
+from .files import generation_document, object_path, regular_stream
 from .handoff import frozen_source, prepare_activation, sync_directory
 from .readback import verify_datasets, verify_documents
 from .snapshot import encoded, read_manifest, verify_snapshot
@@ -41,7 +41,12 @@ def copy_files(db, vault, manifest):
             raise ValueError("Changed historical file binding")
         if record["kind"] == "document":
             ident = sql_identity(record["path"])
-            payload = object_path(vault, record["sha256"]).read_bytes()
+            with regular_stream(object_path(vault, record["sha256"])) as (stream, info):
+                if info.st_size != record["bytes"]:
+                    raise ValueError("Generation document bytes changed")
+                payload = stream.read(record["bytes"] + 1)
+            if len(payload) != record["bytes"] or sha256(payload).hexdigest() != record["sha256"]:
+                raise ValueError("Generation document bytes changed")
             json.loads(payload)
             db.execute(
                 """INSERT INTO domain_documents(namespace,name,contents,sha256) VALUES(%s,%s,%s,%s)
@@ -57,27 +62,37 @@ def copy_files(db, vault, manifest):
 
 def copy_history(db, vault, manifest):
     for domain, record in manifest["history"].items():
-        with (vault / record["snapshot"]).open("rb") as stream:
+        # Bind the transaction to the raw rows it consumed, including JSONL order and framing.
+        checksum, size, count = sha256(), 0, 0
+        with regular_stream(vault / record["snapshot"]) as (stream, info):
+            if info.st_size != record["bytes"]:
+                raise ValueError("Historical snapshot bytes changed")
             for line in stream:
+                checksum.update(line)
+                size += len(line)
+                count += 1
                 item = json.loads(line)
                 raw = encoded(item["document"])
+                document = (raw.decode(), sha256(raw).hexdigest())
                 identity = (manifest["source_id"], domain, item["collection"], encoded(item["key"]).decode())
                 db.execute(
                     """INSERT INTO historical_records(source_id,domain,collection,key,document,digest)
                     VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
-                    (*identity, raw.decode(), sha256(raw).hexdigest()),
+                    (*identity, *document),
                 )
                 row = db.execute(
                     """SELECT document,digest FROM historical_records WHERE
                     source_id=%s AND domain=%s AND collection=%s AND key=%s""",
                     identity,
                 ).fetchone()
-                if row != (raw.decode(), sha256(raw).hexdigest()):
+                if row != document:
                     raise ValueError("Historical record differs from frozen evidence")
+        if size != record["bytes"] or checksum.hexdigest() != record["sha256"]:
+            raise ValueError("Historical snapshot bytes changed")
         n = db.execute(
             "SELECT count(*) FROM historical_records WHERE source_id=%s AND domain=%s", (manifest["source_id"], domain)
         ).fetchone()[0]
-        if n != record["count"]:
+        if n != record["count"] or count != record["count"]:
             raise ValueError("Historical row count differs from source")
 
 
@@ -190,7 +205,10 @@ def activate(credential, *, source_id=None, empty=False, scope="business", sourc
         elif state != "VERIFIED" or not source_id or current != source_id:
             raise RuntimeError("Activation requires the verified source identity")
         else:
-            prepare_activation(roots, source, current_files, source_id, digest, instance)
+            artifacts = db.execute(
+                "SELECT path,digest,bytes FROM historical_files WHERE source_id=%s AND kind='artifact'", (source_id,)
+            )
+            prepare_activation(roots, source, current_files, source_id, digest, instance, artifacts)
         db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
 
 

@@ -14,8 +14,8 @@ from psycopg import sql
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, snapshot_connection, unclosed_work
 from local_platform.persistence.postgres import connect, require_schema
-from .files import hydrate, inventory, generation_document
-from .materialize import require_files, require_instance
+from .files import hydrate, inventory, generation_document, stream_digest
+from .materialize import check_file_root, require_files, require_instance
 from .object_recovery import require_recoverable_inventory
 from .snapshot import read_manifest, verify_snapshot
 from .tables import domain_tables, measure, measure_target, quote, verify_retained_tables
@@ -32,13 +32,14 @@ def freeze_target(credential, files):
         require_schema(db)
         # Avoid queueing an exclusive authority lock behind an active controller.
         require_idle_controller(db)
-        state, instance = db.execute(
-            "SELECT state,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE"
+        state, instance, source, digest = db.execute(
+            "SELECT state,instance_id::text,source_id::text,snapshot_sha256 "
+            "FROM domain_authority WHERE singleton FOR UPDATE"
         ).fetchone()
         if state not in {"ACTIVE", "FROZEN"}:
             raise RuntimeError("Only an active domain authority can be frozen")
         require_idle_controller(db)
-        require_instance(files, instance)
+        check_file_root(files, instance, source, digest)
         if unclosed_work(files):
             raise RuntimeError("The active control file root still contains unreclaimed work")
         for domain, checks in DOMAIN_DRAIN.items():
@@ -211,7 +212,10 @@ def reverse(credential, vault, current_files, destination):
                 archive = tmp / "migration-history"
                 archive.mkdir()
                 for record in manifest["history"].values():
-                    shutil.copyfile(vault / record["snapshot"], archive / record["snapshot"])
+                    with (archive / record["snapshot"]).open("xb") as output:
+                        copied = stream_digest(vault / record["snapshot"], output)
+                    if copied != (record["sha256"], record["bytes"]):
+                        raise ValueError("Historical snapshot bytes changed before reverse migration")
             os.rename(tmp, destination)
         except BaseException:
             shutil.rmtree(tmp)
