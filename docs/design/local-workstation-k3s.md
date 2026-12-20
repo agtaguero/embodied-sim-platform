@@ -410,6 +410,23 @@ kubectl -n sim-local-system port-forward --address 127.0.0.1 svc/sim-local-web 1
 
 正式切换用最后一次冻结所得版本，空试点库的 `activate --empty` 与 `import` 目标分开。保留必要的原格式文件根和源端恢复点，逐项核实新增前端页面、运行比较、批次、场景编辑、采集和数据导出在分离式 API 也能操作。真实业务 Pod 的挂载清单应只含该任务的输入、输出与运行配置，确保没有宿主工程根、开发 SQLite、权重目录或 Docker socket。业务子路径或模型输入尚未满足时，在站点开放清单注明对应范围。
 
+#### 不打开业务文件的两次快照对账
+
+用独立回执中的逻辑快照摘要 `snapshot_sha256` 核对两份已有的 `snapshot.json`。文件自身的字节摘要另验。
+命令只读清单，不连接数据库或对象桶，不执行冻结。没有第二份快照时，自比仅能核验格式及统计口径。
+
+```bash
+.venv/bin/python -B -m scripts.dev.compare_migration_snapshots \
+  --before "$BEFORE_VAULT" --before-digest "$BEFORE_SNAPSHOT_SHA256" \
+  --after "$AFTER_VAULT" --after-digest "$AFTER_SNAPSHOT_SHA256"
+```
+
+退出码 0 表示逻辑快照摘要相同，1 表示两份有效清单不同，2 表示输入无效。另一次冻结可生成不同的 `source_id`。
+分别核对来源、工具版本、库文件摘要、表内容摘要及行数、历史集合、路径与去重对象。默认隐藏业务文件路径。
+仅在本机私有目录使用 `--include-paths` 查看路径差异。
+`added_object_bytes` 按后一份清单新增的内容摘要去重，控制卷按每条路径核算。
+该数不能当作实际传输量，已存在的对象也要核对目标版本和完整性。清单减少不授权删除，清单相同不授权切流。
+
 ## 验收、排期和切换决定
 
 下列人日只用于拆分首次试点的现场操作，前提是镜像、软件、容量和窗口均已具备。完整交付还包括独立配方改造、

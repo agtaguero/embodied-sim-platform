@@ -25,9 +25,9 @@ def quantity(value):
     return int(amount)
 
 
-def file_sizes(manifest):
+def file_sizes(by_path):
+    """Use the same validated path inventory for a single estimate and for snapshot comparisons."""
     objects, artifacts = {}, {}
-    by_path = {} if manifest is None else snapshot_files(manifest)
     expanded = 0
     for row in by_path.values():
         digest, size, kind = row["sha256"], row["bytes"], row["kind"]
@@ -116,7 +116,7 @@ def project(manifest, values, layout):
     if layout["schema"] != "sim-platform-workstation-storage.v1":
         raise ValueError("Unsupported storage layout")
     observed = observe(layout["volumes"])
-    files = file_sizes(manifest)
+    files = file_sizes({} if manifest is None else snapshot_files(manifest))
     scratch = workspace(values)
     transient = layout["ephemeral"]
     zones = layout["growth"]
