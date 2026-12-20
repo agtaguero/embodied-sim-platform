@@ -289,7 +289,7 @@ def test_restore_checks_each_copy_once_and_rechecks_the_vault_on_retry(restore_b
     "directory", "oversized", "exposed-root",
 ])
 def test_activation_reuses_only_the_exact_private_hydration_stamps(restore_batch, reads, receipt):
-    from local_platform.migration.materialize import STAMPS, check_hydrated_files, materialize
+    from local_platform.migration.materialize import BINDING, STAMPS, check_hydrated_files, materialize
 
     vault, target, manifest = restore_batch
     materialize(vault, target)
@@ -321,7 +321,38 @@ def test_activation_reuses_only_the_exact_private_hydration_stamps(restore_batch
     reads.clear()
     check_hydrated_files(target, manifest, rows)
     expected = {"intact": [0, 0, 0], "replaced-file": [0, 1, 0]}.get(receipt, [1, 1, 1])
+    cutoff = (target / BINDING).lstat().st_ctime_ns
+    for i, (key, _, _) in enumerate(rows):
+        if (target / key).lstat().st_ctime_ns >= cutoff:
+            expected[i] = 1
     assert [reads.count(target / key) for key, _, _ in rows] == expected
+
+
+def test_activation_never_trusts_the_same_timestamp_tick(restore_batch, monkeypatch, reads):
+    from local_platform.migration.materialize import BINDING, check_hydrated_files, materialize
+
+    vault, target, manifest = restore_batch
+    original = Path.lstat
+    old = {}
+
+    def same_tick(path):
+        if path.name == BINDING:
+            # The binding, copying and a post-publication update all fell on one filesystem tick.
+            return old.get("copy") or original(path.parent / "runs/b")
+        if path == target / "runs/b" and old:
+            return old["copy"]
+        return original(path)
+
+    monkeypatch.setattr(Path, "lstat", same_tick)
+    materialize(vault, target)
+    member = target / "runs/b"
+    old["copy"] = member.stat()
+    member.write_bytes(b"tampering")
+    rows = [(r["path"], r["sha256"], r["bytes"]) for r in manifest["files"] if r["kind"] == "artifact"]
+    reads.clear()
+    with pytest.raises(ValueError, match="Changed hydrated artifact"):
+        check_hydrated_files(target, manifest, rows)
+    assert reads.count(member) == 1
 
 
 @pytest.mark.parametrize("failure", ["document", "artifact", "later", "conflict", "missing"])

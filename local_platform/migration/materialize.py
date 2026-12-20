@@ -51,9 +51,12 @@ def materialize(vault, destination):
     with TemporaryDirectory(dir=destination.parent, prefix=".migration-files-") as scratch:
         staged = Path(scratch) / "root"
         stamps = verify_snapshot(vault, manifest, stage_artifacts=staged)
-        if stamps:
-            write_document(staged / STAMPS, {"source": binding(manifest), "files": stamps})
         write_document(staged / BINDING, binding(manifest))
+        if stamps:
+            # Capture this filesystem's clock after copying but before exposing the root.
+            # An update on the same timestamp tick may otherwise preserve the entire stamp.
+            write_document(staged / STAMPS, {"source": binding(manifest), "files": stamps,
+                                             "bound_ctime_ns": (staged / BINDING).lstat().st_ctime_ns})
         staged.rename(destination)
     return binding(manifest)
 
@@ -79,15 +82,16 @@ def _copy_stamps(root, manifest, expected):
             receipt = json.loads(raw)
     except (OSError, ValueError, RecursionError):
         return {}
-    if not isinstance(receipt, dict) or receipt.get("source") != binding(manifest):
+    if (not isinstance(receipt, dict) or receipt.get("source") != binding(manifest)
+            or receipt.get("bound_ctime_ns") != (root / BINDING).lstat().st_ctime_ns):
         return {}
-    return receipt["files"] if isinstance(receipt.get("files"), dict) else {}
+    return receipt if isinstance(receipt.get("files"), dict) else {}
 
 
 def check_hydrated_files(root, manifest, artifacts):
     """Only before ACTIVE, while both roots and the verified authority are locked."""
     expected = {key: (digest, size) for key, digest, size in artifacts}
-    stamps = _copy_stamps(root, manifest, expected)
+    receipt = _copy_stamps(root, manifest, expected)
     for path, kind in walk_sources(root):
         key = path.relative_to(root).as_posix()
         if kind != "artifact" or key not in expected:
@@ -96,7 +100,10 @@ def check_hydrated_files(root, manifest, artifacts):
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != size:
             raise ValueError("Invalid hydrated artifact: " + key)
-        if stamps.get(key) != copy_stamp(key, digest, info) and stream_digest(path) != (digest, size):
+        if (receipt and info.st_ctime_ns < receipt["bound_ctime_ns"]
+                and receipt["files"].get(key) == copy_stamp(key, digest, info)):
+            continue
+        if stream_digest(path) != (digest, size):
             raise ValueError("Changed hydrated artifact: " + key)
     if expected:
         raise ValueError("Missing hydrated artifact: " + next(iter(expected)))
