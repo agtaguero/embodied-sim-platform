@@ -102,19 +102,7 @@ class ManiSkillCapture(NativeCaptureSession):
                                     sim_backend='physx_cpu', render_backend='gpu', obs_mode='rgb', shader_pack='minimal',
                                     goal_threshold_m=float(self.native.goal_thresh), robot_static_threshold_rad_s=.2,
                                     physics_steps_per_control=self.substeps, reward_mode=task['default_reward_mode'],
-                                    end_condition='operator finish and current native evaluate()[success] with complete native RGB',
-                                    command_fields={
-                                        'command__environment_action': {'units': 'native normalized xyz and gripper'},
-                                        'command__device_velocity_world_m_s': {'units': 'm/s'},
-                                        'command__device_angular_velocity_world_rad_s': {'units': 'rad/s'},
-                                        'command__device_gripper_normalized': {'units': 'normalized [-1,1]'},
-                                        'command__arm_joint_position_target': {'units': 'rad'},
-                                        'command__gripper_joint_position_target': {'units': 'm'},
-                                        'command__drive_position_target': {'units': 'rad for arm, m for fingers'},
-                                        'command__drive_velocity_target': {'units': 'rad/s for arm, m/s for fingers'},
-                                        'command__ee_target_world_wxyz': {'units': 'm and unit quaternion wxyz'},
-                                        'command__device_arm': {'units': 'arm code'}, 'command__device_deadman': {'units': 'boolean'},
-                                        'command__device_sequence': {'units': 'sequence'}})
+                                    end_condition='operator finish and current native evaluate()[success] with complete native RGB')
         except BaseException:
             self.close()
             raise
@@ -166,6 +154,23 @@ class ManiSkillCapture(NativeCaptureSession):
         self.append(packet, commands, frame, float(scalar(reward)), bool(scalar(terminated)), bool(scalar(truncated)))
 
     def finish(self, directory):
+        # Attach the semantics of the recorded commands before either writer fingerprints the episode.
+        units = {
+            'command__environment_action': 'native normalized xyz and gripper',
+            'command__device_velocity_world_m_s': 'm/s',
+            'command__device_angular_velocity_world_rad_s': 'rad/s',
+            'command__device_gripper_normalized': 'normalized [-1,1]',
+            'command__arm_joint_position_target': 'rad',
+            'command__ee_target_world_wxyz': 'm and unit quaternion wxyz',
+            'command__device_arm': 'arm code',
+            'command__device_sequence': 'sequence',
+        }
+        if self.pickcube:
+            units.update(command__gripper_joint_position_target='m',
+                         command__drive_position_target='rad for arm, m for fingers',
+                         command__drive_velocity_target='rad/s for arm, m/s for fingers',
+                         command__device_deadman='boolean')
+        self.profile['command_fields'] = {name: {'units': unit} for name, unit in units.items()}
         if self.pickcube:
             return capture_pickcube.finish(self, directory)
         return super().finish(directory)

@@ -8,30 +8,34 @@
       "formal_target_episodes": 10,
       "target_reached": true,
       "quantity_shortfall": null,
-      "identity_sha256": "5dc9beac8d94109c339305a3196e65edc4a1f83b780e9e27f7d57a7de95317af",
-      "capture_code_sha256": "5545f1c52f5d43221b0e21c3ab0fb631f3f961821f962c24ae151b136afcedfd",
+      "identity_sha256": "b2d9855e7bfed86aa32e21b74fe424c28302ccade9e3dbd905edd1d18ef6e881",
+      "capture_code_sha256": "e944472936b5192358d9ca1d5e24131f1c8524fa18f0554f36df2f27cd8dab0e",
       "accepted_episodes": 10,
       "hardware_validated": [],
-      "scope": "Automated external-input native PushCube capture. Independent readback verified the cube position against the native goal radius and height thresholds at every step.",
+      "scope": "Native workstation automatic external-input PushCube-v1 capture. Checked the native success predicate at each step. Read back HDF5 and LeRobot v3 with a separate export worker. No physical device or cluster test.",
       "small_batch": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/diagnostic-2/report.json",
-        "sha256": "beaa297df3971a24a93f59624573247badc976a1ea5e96832d2fc0e6748fd6ad"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/host/pushcube/diagnostic-2/report.json",
+        "sha256": "64224515369a0b8882e8116154d18b115d35ec9a928d986d918ef6aa24200f07"
       },
       "formal_batch": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/formal-10/report.json",
-        "sha256": "85937d6985da3d2528c6833e2b8bb16095742aed935964386e6dbceeb5c4e4ec"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/host/pushcube/formal-10/report.json",
+        "sha256": "1e59607f98bd5e75789c3f8e9a342899b947444f80d14e87bd61265afa05ec57"
       },
       "independent_audit": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/independent-audit.json",
-        "sha256": "7433cfe2e48b83f87c331293658912b4c5757cd0d20afb2b59fed47d2539314a"
-      },
-      "predicate_readback": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/measured-readback.json",
-        "sha256": "6ec7eb55f3bd1b9366f10d54cba3c2a040bcb377e05e8aa099a049e92d6bf82a"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/host/pushcube/independent-audit.json",
+        "sha256": "95152d3a21b62674870ca042e4cef96f7a78b7b38d720212885258b5c9a21fed"
       },
       "source_bindings": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/maniskill-baseline.json",
-        "sha256": "5d80410830f856e1a3a5f67f9796f35ee69bbbc1d54a443255c44d9b0dcf6bc8"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/host/pushcube/source-bindings.json",
+        "sha256": "94bd6a00280fc7c5bd8415b3d4f67d8d24c4f8c8224ac8242385946110d14c45"
+      },
+      "predicate_readback": {
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/readbacks/host/pushcube/measured-readback.json",
+        "sha256": "6d8ae279dbbb1cfc6f9fb83a127370b456b3334e88b4dd51319328dd671520d8"
+      },
+      "export_readback": {
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/readbacks/host/pushcube/export-readback.json",
+        "sha256": "2a48be8fa3fabbbdc7cd5f42dff64a1e727d7558eaf6f19e4f2a4421bc1471a7"
       },
       "executions": {
         "8485a598b31fd267290fe1f4115968628f3f43fba93914b324a08d7c66052d97": {
@@ -108,6 +112,76 @@
             "path": ".local-data/validation/registry-native-gate-1cfd33e6/pushcube/maniskill-baseline.json",
             "sha256": "3d430d3a51f3594e2a1364b99a986f7b167566a8ba1714c4cebc4aa3040a5817"
           }
+        },
+        "5dc9beac8d94109c339305a3196e65edc4a1f83b780e9e27f7d57a7de95317af": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "5dc9beac8d94109c339305a3196e65edc4a1f83b780e9e27f7d57a7de95317af",
+          "capture_code_sha256": "5545f1c52f5d43221b0e21c3ab0fb631f3f961821f962c24ae151b136afcedfd",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Automated external-input native PushCube capture. Independent readback verified the cube position against the native goal radius and height thresholds at every step.",
+          "small_batch": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/diagnostic-2/report.json",
+            "sha256": "beaa297df3971a24a93f59624573247badc976a1ea5e96832d2fc0e6748fd6ad"
+          },
+          "formal_batch": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/formal-10/report.json",
+            "sha256": "85937d6985da3d2528c6833e2b8bb16095742aed935964386e6dbceeb5c4e4ec"
+          },
+          "independent_audit": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/independent-audit.json",
+            "sha256": "7433cfe2e48b83f87c331293658912b4c5757cd0d20afb2b59fed47d2539314a"
+          },
+          "predicate_readback": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/measured-readback.json",
+            "sha256": "6ec7eb55f3bd1b9366f10d54cba3c2a040bcb377e05e8aa099a049e92d6bf82a"
+          },
+          "source_bindings": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pushcube/maniskill-baseline.json",
+            "sha256": "5d80410830f856e1a3a5f67f9796f35ee69bbbc1d54a443255c44d9b0dcf6bc8"
+          }
+        },
+        "d2ea654449ab2cd6593a5aef8f34021e8398e818d29665aa51e84cbd9b649305": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "d2ea654449ab2cd6593a5aef8f34021e8398e818d29665aa51e84cbd9b649305",
+          "capture_code_sha256": "e944472936b5192358d9ca1d5e24131f1c8524fa18f0554f36df2f27cd8dab0e",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Local gen-maniskill container with pinned read-only source overlay automatic external-input PushCube-v1 capture. Checked the native success predicate at each step. Read back HDF5 and LeRobot v3 with a separate export worker. No physical device or cluster test.",
+          "small_batch": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/image/pushcube/diagnostic-2/report.json",
+            "sha256": "10c041c6b42b088f82422a1b802962ea205dcfbaa6b56e11b7545728568f4886"
+          },
+          "formal_batch": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/image/pushcube/formal-10/report.json",
+            "sha256": "7906f29963ed6f5039d47bc86202b6889643f83a1101706ae5012bcb045c40bb"
+          },
+          "independent_audit": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/image/pushcube/independent-audit.json",
+            "sha256": "e4c2d0046af62e4edcd29e75008f5b8fd0dfdf178476b11e6c9b11821a7394e0"
+          },
+          "source_bindings": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/image/pushcube/source-bindings.json",
+            "sha256": "f1227f60f89285d1189b785a2d6add50749bdb2747909c508136541f2c23416d"
+          },
+          "predicate_readback": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/readbacks/image/pushcube/measured-readback.json",
+            "sha256": "00864a86c05b3de811fb16b40bac27c303afbcbf693afbcbe7c6268cda2c1519"
+          },
+          "export_readback": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/readbacks/image/pushcube/export-readback.json",
+            "sha256": "42fff73db01206b9f57248bfb1ade1cefcd63cd6af100ca712309a010e136fd9"
+          }
         }
       }
     },
@@ -118,30 +192,34 @@
       "formal_target_episodes": 10,
       "target_reached": true,
       "quantity_shortfall": null,
-      "identity_sha256": "5c231395a4d2c1ece730c1cc260b2a985223f523cdc5bcbb88817971c2c75d97",
-      "capture_code_sha256": "5545f1c52f5d43221b0e21c3ab0fb631f3f961821f962c24ae151b136afcedfd",
+      "identity_sha256": "83ae3338e646147ec4693551d7ecc5565cdb3bc34e25f95eb9e2022fe1f7411f",
+      "capture_code_sha256": "e944472936b5192358d9ca1d5e24131f1c8524fa18f0554f36df2f27cd8dab0e",
       "accepted_episodes": 10,
       "hardware_validated": [],
-      "scope": "Automated external-input native PickCube capture. Independent readback verified seeded raw observations, recording digests, goal distance and arm velocity.",
+      "scope": "Native workstation automatic external-input PickCube-v1 capture. Checked the native success predicate at each step. Read back HDF5 and LeRobot v3 with a separate export worker. No physical device or cluster test.",
       "small_batch": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/diagnostic-2/report.json",
-        "sha256": "cdd80a34e7e61b547ae0ad54f017435b2c36fd79e261e90c50fa6cde24d407e1"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/host/pickcube/diagnostic-2/report.json",
+        "sha256": "cc2a9923d75429f2b5dc92e8a611dbe164aefde9e54cd1da1d028feb1cca4313"
       },
       "formal_batch": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/formal-10/report.json",
-        "sha256": "33479ef0da0c9d6a670794f21781c0e241bfa036e92760fee24be73f80ddad1c"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/host/pickcube/formal-10/report.json",
+        "sha256": "c564e41c64e61a9d4482f6669f8073e341813c5ce869391521d0f78ceed82197"
       },
       "independent_audit": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/independent-audit.json",
-        "sha256": "b37ea6311679ae33c9df2d5185fdc2351eb5672bfc13082cc8613a5354764f22"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/host/pickcube/independent-audit.json",
+        "sha256": "97d2587e1a36cad06218275954dcc0532b26362da33da00bf931ce2e8f6283dd"
       },
       "source_bindings": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/source-bindings.json",
-        "sha256": "437b0746f7f6064c70b9b3361f884654df61aed227f508d0c2a87f6dd3ba87fd"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/host/pickcube/source-bindings.json",
+        "sha256": "0b63976466e8bdb3a4179ebf9839bb2a439599924856e95d1ecd4668d6b21546"
       },
       "predicate_readback": {
-        "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/measured-readback.json",
-        "sha256": "0d91de8be23ac2516bee6fe87c3eaaf05e1bac21f7f3f1a951f2363d6d7646cc"
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/readbacks/host/pickcube/measured-readback.json",
+        "sha256": "175783c6cb38e1951654592563d461545240d21439e1305eff803a62f813e734"
+      },
+      "export_readback": {
+        "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/readbacks/host/pickcube/export-readback.json",
+        "sha256": "206c2f16994cb36f25306f787aaa0ddba9423d27fa3026d542535821afa6eb38"
       },
       "executions": {
         "9039d4f6f14e17772189ba30760a3256e21b9df02d4ec8e21da7e26403ec814d": {
@@ -217,6 +295,76 @@
           "predicate_readback": {
             "path": ".local-data/validation/registry-native-gate-1cfd33e6/pickcube/measured-readback.json",
             "sha256": "8c56d1de26e27af6c4c2242fdf28a2670713623d56255901344c565dcfe5eedb"
+          }
+        },
+        "5c231395a4d2c1ece730c1cc260b2a985223f523cdc5bcbb88817971c2c75d97": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "5c231395a4d2c1ece730c1cc260b2a985223f523cdc5bcbb88817971c2c75d97",
+          "capture_code_sha256": "5545f1c52f5d43221b0e21c3ab0fb631f3f961821f962c24ae151b136afcedfd",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Automated external-input native PickCube capture. Independent readback verified seeded raw observations, recording digests, goal distance and arm velocity.",
+          "small_batch": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/diagnostic-2/report.json",
+            "sha256": "cdd80a34e7e61b547ae0ad54f017435b2c36fd79e261e90c50fa6cde24d407e1"
+          },
+          "formal_batch": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/formal-10/report.json",
+            "sha256": "33479ef0da0c9d6a670794f21781c0e241bfa036e92760fee24be73f80ddad1c"
+          },
+          "independent_audit": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/independent-audit.json",
+            "sha256": "b37ea6311679ae33c9df2d5185fdc2351eb5672bfc13082cc8613a5354764f22"
+          },
+          "source_bindings": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/source-bindings.json",
+            "sha256": "437b0746f7f6064c70b9b3361f884654df61aed227f508d0c2a87f6dd3ba87fd"
+          },
+          "predicate_readback": {
+            "path": ".local-data/validation/local-migration-p1-20261209/capture-current/pickcube/measured-readback.json",
+            "sha256": "0d91de8be23ac2516bee6fe87c3eaaf05e1bac21f7f3f1a951f2363d6d7646cc"
+          }
+        },
+        "0c58e202d2c19b3d48327a6aca2ce3a5760f1166d1c29b328430c39ee4e94c55": {
+          "status": "passed",
+          "acceptance_policy": "generation-positive-success.v1",
+          "minimum_successful_episodes": 1,
+          "formal_target_episodes": 10,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "identity_sha256": "0c58e202d2c19b3d48327a6aca2ce3a5760f1166d1c29b328430c39ee4e94c55",
+          "capture_code_sha256": "e944472936b5192358d9ca1d5e24131f1c8524fa18f0554f36df2f27cd8dab0e",
+          "accepted_episodes": 10,
+          "hardware_validated": [],
+          "scope": "Local gen-maniskill container with pinned read-only source overlay automatic external-input PickCube-v1 capture. Checked the native success predicate at each step. Read back HDF5 and LeRobot v3 with a separate export worker. No physical device or cluster test.",
+          "small_batch": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/image/pickcube/diagnostic-2/report.json",
+            "sha256": "bc1df54330c49c3f6afa6a63b946560c39db61201124679bab9626df13b21c09"
+          },
+          "formal_batch": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/image/pickcube/formal-10/report.json",
+            "sha256": "16a1d37ffce0386337a282e16d41419478b20310db6eb919d46fdcf33ab1dd08"
+          },
+          "independent_audit": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/image/pickcube/independent-audit.json",
+            "sha256": "66c66a04f5d6a63ff7b3dba6561f3fb6d9f029aa66f2808d1259f63fa2343482"
+          },
+          "source_bindings": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/image/pickcube/source-bindings.json",
+            "sha256": "dc97899a15e0fd9598e328f60433738e860374d610739bc24806c4405275d41e"
+          },
+          "predicate_readback": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/readbacks/image/pickcube/measured-readback.json",
+            "sha256": "4b37facd235088f4d3f1e8ba40cbf1e1fa3b254e7f51f4ccbba75ddabcfa7a66"
+          },
+          "export_readback": {
+            "path": ".local-data/validation/workstation-20261221-capture-ef4b81ef/readbacks/image/pickcube/export-readback.json",
+            "sha256": "87ed48788d2d25ffd6254846f23a3c0ddc9a471708e434bfc43e1c98ff0b39ef"
           }
         }
       }
