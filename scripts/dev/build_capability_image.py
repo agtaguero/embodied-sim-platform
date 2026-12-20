@@ -780,11 +780,12 @@ def stage_registered_sources(sources, read, directory, materials, *, store=None,
 def editable_checkout(package):
     """A checkout identifies a Git tree. A workspace member installs a directory within that tree."""
     required = {"directory", "distribution", "version"}
-    if (not isinstance(package, dict) or not required <= package.keys() <= required | {"checkout"}
+    if (not isinstance(package, dict) or not required <= package.keys() <= required | {"checkout", "layout"}
+            or "layout" in package and (package["layout"] != "flat" or "checkout" not in package)
             or not all(isinstance(value, str) for value in package.values())):
         raise ValueError("Expected an editable project declaration")
     checkout = package.get("checkout", package["directory"])
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}(?:/[A-Za-z0-9][A-Za-z0-9_-]*)?", checkout):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}(?:/[A-Za-z0-9][A-Za-z0-9_-]*)*", checkout):
         raise ValueError("Expected a registered editable checkout")
     if "checkout" in package and not re.fullmatch(re.escape(checkout) + r"(?:/[A-Za-z0-9][A-Za-z0-9_-]*)+",
                                                   package["directory"]):
@@ -829,6 +830,8 @@ def editable_owner(records, package):
     if len(owners) != 1:
         raise ValueError("Editable package needs exactly one registered source checkout")
     record, = owners
+    if "/" in directory:
+        editable_parent(records, directory)
     if "checkout" in package:
         member = package["directory"]
         if any(row["destination"].startswith(directory + "/") and
@@ -836,45 +839,68 @@ def editable_owner(records, package):
             raise ValueError("Editable member crosses another checkout")
         prefix = member[len(directory) + 1:] + "/"
         module = package["distribution"].replace("-", "_")
-        files = [prefix + "pyproject.toml", prefix + "src/" + module + "/__init__.py"]
+        files = [prefix + "pyproject.toml"]
+        if package.get("layout") == "flat":
+            files.extend([prefix + "setup.py", prefix + module + "/__init__.py"])
+        else:
+            files.append(prefix + "src/" + module + "/__init__.py")
         if not all(any(name == p or name.startswith(p + "/") for p in record["paths"]) for name in files):
             raise ValueError("Select the workspace member's pyproject.toml and source module")
         return record, files
-    if not {"setup.py", "pyproject.toml"}.intersection(record["paths"]):
+    installers = sorted({"setup.py", "pyproject.toml"}.intersection(record["paths"]))
+    if not installers:
         raise ValueError("Editable package needs a selected installer from the pinned source checkout")
-    return record, []
+    return record, installers
+
+
+def editable_parent(records, directory):
+    """Use the nearest registered checkout, retaining the full gitlink path within it."""
+    for parent in PurePosixPath(directory).parents:
+        owners = [row for row in records if row["destination"] == parent.as_posix()]
+        if owners:
+            if len(owners) != 1 or ".gitmodules" not in owners[0]["paths"]:
+                break
+            return owners[0], directory[len(parent.as_posix()) + 1:]
+    raise ValueError("Editable submodule needs a unique registered parent with .gitmodules")
+
+
+def verify_editable_files(checkout, commit, files):
+    if (checkout.absolute() != checkout.resolve() or not (checkout / ".git").is_dir()
+            or (checkout / ".git").is_symlink() or git(checkout, "rev-parse", "HEAD") != commit):
+        raise ValueError("Expected an editable checkout at the selected commit")
+    for name in files:
+        file = checkout / name
+        if file.absolute() != file.resolve() or not file.is_file():
+            raise ValueError("Missing regular editable project file: " + name)
+        obj = git(checkout, "hash-object", "--no-filters", "--", name)
+        expected = git(checkout, "ls-tree", commit, "--", name).split("\t", 1)[0]
+        if expected not in {"100644 blob " + obj, "100755 blob " + obj}:
+            raise ValueError("Editable file differs from the registered tree: " + name)
 
 
 def bind_editable(sources, records, package):
     record, member_files = editable_owner(records, package)
     directory = record["destination"]
     checkout = sources / directory
-    if member_files:
-        project = sources / package["directory"]
-        if (project.absolute() != project.resolve() or not project.is_dir()
-                or Path(git(project, "rev-parse", "--show-toplevel")) != checkout.resolve()
-                or git(checkout, "rev-parse", "HEAD") != record["commit"]):
-            raise ValueError("Workspace member is not inside the registered checkout at the selected commit")
-        for name in member_files:
-            file = checkout / name
-            if file.absolute() != file.resolve() or not file.is_file():
-                raise ValueError("Missing regular editable project file: " + name)
-            obj = git(checkout, "hash-object", "--no-filters", "--", name)
-            expected = git(checkout, "ls-tree", "HEAD", "--", name).split("\t", 1)[0]
-            if expected not in {"100644 blob " + obj, "100755 blob " + obj}:
-                raise ValueError("Workspace member differs from the registered tree: " + name)
+    verify_editable_files(checkout, record["commit"], member_files)
+    project = sources / package["directory"]
+    if (project.absolute() != project.resolve() or not project.is_dir()
+            or Path(git(project, "rev-parse", "--show-toplevel")) != checkout.resolve()):
+        raise ValueError("Workspace member is not inside the registered checkout")
     repository = record["repository"]
     if "/" in directory:
-        parent, module = directory.split("/")
-        root = sources / parent
-        parents = [row for row in records if row["destination"] == parent and ".gitmodules" in row["paths"]]
-        if (len(parents) != 1 or member_files and git(root, "rev-parse", "HEAD") != parents[0]["commit"]
-                or git(root, "ls-tree", "HEAD", "--", module).split("\t", 1)[0] != "160000 commit " + record["commit"]):
+        parent, module = editable_parent(records, directory)
+        root = sources / parent["destination"]
+        verify_editable_files(root, parent["commit"], [".gitmodules"])
+        if (Path(git(checkout.parent, "rev-parse", "--show-toplevel")) != root.resolve()
+                or git(root, "ls-tree", parent["commit"], "--", module).split("\t", 1)[0]
+                != "160000 commit " + record["commit"]):
             raise ValueError("Editable submodule must match its selected parent gitlink")
-        options = ("config", "--no-includes", "--file", ".gitmodules", "--get")
+        options = ("config", "--no-includes", "--blob", parent["commit"] + ":.gitmodules", "--get-all")
         name = "submodule." + module
         registered = git(root, *options, name + ".url")
-        if git(root, *options, name + ".path") != module or (repository and registered != repository):
+        if (git(root, *options, name + ".path") != module or "\n" in registered
+                or (repository and registered != repository)):
             raise ValueError("Editable submodule differs from its parent's recorded path or origin")
         repository = registered
     origin = urlparse(repository or "")

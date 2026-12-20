@@ -641,8 +641,11 @@ gitlink 路径。构建使用本地 Git 提交、目录树和选定源码的文�
 `/app/.runtimes/sources` 的安装目录。仅在安装同一源码树内的子项目时，另给
 `checkout`，值为已选仓库的 `destination`。例如客户端使用
 `directory=openpi-source/packages/openpi-client` 和 `checkout=openpi-source`。
-成员须来自该提交，选入其 `pyproject.toml` 及 `src/<包名>/__init__.py`。
-所属仓库本身是子模块时仍校验父提交、gitlink 和登记来源，禁止跨越另一个 checkout。
+成员须来自该提交，默认选入其 `pyproject.toml` 及 `src/<包名>/__init__.py`。
+采用平铺布局并含 setup 脚本的成员显式指定 `layout=flat`，同时选入 `pyproject.toml`、
+`setup.py` 和 `<包名>/__init__.py`。核对实际文件与选定提交的对象一致，不能自动切换布局。
+所属仓库本身是子模块时，按最近的已登记父仓库检查完整相对路径。例如 `third_party/IsaacLab`
+是父仓库中的一个 gitlink。另核对父提交、已提交的 `.gitmodules` 和登记来源，禁止跨越另一个 checkout。
 安装记录须指向成员实际目录。项目选择只影响源码层，已有 wheel 依赖层继续共用。
 
 设置 `catalog_id` 后，worker 的配方查询和冻结会使用该镜像解释器。

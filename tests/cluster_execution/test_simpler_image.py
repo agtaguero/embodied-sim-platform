@@ -85,18 +85,28 @@ def test_gitlink_url_is_from_the_parent_checkout(tmp_path):
     remote = "https://example.invalid/child"
     spec.write_text(f'[submodule "{name}"]\n\tpath = {name}\n\turl = {remote}\n')
     build.git(root, "add", ".gitmodules")
-    commit = "a" * 40
+    (nested / "setup.py").write_bytes(b"")
+    build.git(nested, "add", "setup.py")
+    build.git(nested, "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+              "-c", "commit.gpgSign=false", "commit", "-qm", "child")
+    commit = build.git(nested, "rev-parse", "HEAD")
     build.git(root, "update-index", "--add", "--cacheinfo", f"160000,{commit},{name}")
     build.git(root, "-c", "user.name=test", "-c", "user.email=test@example.invalid",
               "-c", "commit.gpgSign=false", "commit", "-qm", "parent")
     record = {"destination": child["directory"], "commit": commit, "repository": None, "paths": ["setup.py"]}
-    records = [{"destination": parent["directory"], "paths": [".gitmodules"]}, record]
+    records = [{"destination": parent["directory"], "paths": [".gitmodules"],
+                "commit": build.git(root, "rev-parse", "HEAD")}, record]
     build.bind_editable(tmp_path, records, child)
     assert build.git(nested, "config", "remote.origin.url") == remote
     for change in ({"commit": "b" * 40}, {"repository": remote + "-other"}, {"paths": []}):
         with pytest.raises(ValueError):
             build.bind_editable(tmp_path, [records[0], dict(record, **change)], child)
     spec.write_text(spec.read_text().replace(remote, "file:///unknown"))
+    with pytest.raises(ValueError, match="registered tree"):
+        build.bind_editable(tmp_path, records, child)
+    build.git(root, "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+              "-c", "commit.gpgSign=false", "commit", "-qm", "untrusted URL", "--", ".gitmodules")
+    records[0]["commit"] = build.git(root, "rev-parse", "HEAD")
     with pytest.raises(ValueError, match="HTTPS"):
         build.bind_editable(tmp_path, records, child)
     assert build.git(nested, "config", "remote.origin.url") == remote

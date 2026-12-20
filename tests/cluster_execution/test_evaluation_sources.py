@@ -9,6 +9,7 @@ from local_platform.evaluation_protocols import catalog
 from local_platform.libero_execution.reference import REFERENCE_SOURCE_FILES
 from scripts.dev import build_capability_image as build, check_candidate_sources as check
 from scripts.dev import evaluation_sources as sources, plan_image_updates as plan
+from .test_ingest_image_materials import commit_source
 
 
 def read(path):
@@ -30,16 +31,22 @@ def test_evaluation_checkout_binds_real_editable_contract_without_running_setup(
     for record, (name, version) in zip(records, projects):
         checkout = root / record["destination"]
         checkout.mkdir(parents=True)
-        build.git(checkout, "init", "--quiet", "--template=")
         metadata = f"version={version!r}" if version else "packages=['octo']"
         (checkout / "setup.py").write_text(f"raise RuntimeError\nsetup(name={name!r}, {metadata})")
+        if "pyproject.toml" in record["paths"]:
+            (checkout / "pyproject.toml").write_text("[build-system]\n")
+        record["commit"] = commit_source(checkout, ".")
     # Exercise the real origin and project checks independently of the benchmark assets.
     monkeypatch.setattr(sources, "_verify_files", lambda directory, expected: None)
     monkeypatch.setattr(sources, "_protocol", lambda *args: {})
     sources.verify(tmp_path, records, read, role, evaluator={} if role == "bench-robocasa" else None)
     for record in records[:len(projects)]:
         assert build.git(root / record["destination"], "config", "--local", "remote.origin.url") == record["repository"]
-    (root / records[0]["destination"] / "setup.py").write_text("setup(name='other', version='0.1.0')")
+    installer = root / records[0]["destination"] / "setup.py"
+    installer.write_text(installer.read_text() + "\n# different code, same metadata")
+    with pytest.raises(ValueError, match="registered tree"):
+        sources.verify(tmp_path, records, read, role, evaluator={} if role == "bench-robocasa" else None)
+    installer.write_text("setup(name='other', version='0.1.0')")
     with pytest.raises(ValueError, match="changed"):
         sources.verify(tmp_path, records, read, role, evaluator={} if role == "bench-robocasa" else None)
 

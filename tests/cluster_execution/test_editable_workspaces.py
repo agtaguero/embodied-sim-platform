@@ -99,10 +99,10 @@ def test_member_needs_its_own_selected_code_and_installer_from_the_right_tree(wo
         build.bind_editable(sources, records, package)
 
 
-def test_members_inside_a_registered_submodule_keep_the_real_gitlink(tmp_path):
+@pytest.mark.parametrize("name", ["XPolicyLab", "third_party/IsaacLab"])
+def test_members_inside_a_registered_submodule_keep_the_real_gitlink(tmp_path, name):
     root = tmp_path / "root"
     repo = tmp_path / "vendor"
-    name = "XPolicyLab"
     member = "policy/Pi_05/openpi"
     project(repo / member, "openpi")
     project(repo / member / MEMBER, "openpi-client")
@@ -128,6 +128,49 @@ def test_members_inside_a_registered_submodule_keep_the_real_gitlink(tmp_path):
                             dict(packages[0], checkout="root"))
     with pytest.raises(ValueError):
         build.bind_editable(tmp_path, [dict(records[0], commit="c" * 40), records[1]], packages[0])
+    with pytest.raises(ValueError):
+        build.bind_editable(tmp_path, [dict(records[0], paths=[]), records[1]], packages[0])
+    if "/" in name:
+        skipped = dict(destination="root/third_party", paths=[], commit="b" * 40)
+        with pytest.raises(ValueError):
+            build.bind_editable(tmp_path, [*records, skipped], packages[0])
+    modules = root / ".gitmodules"
+    modules.write_text(modules.read_text() + "# changed after staging\n")
+    with pytest.raises(ValueError, match="registered tree"):
+        build.bind_editable(tmp_path, records, packages[0])
+
+
+def test_flat_setup_package_is_explicit_and_requires_all_three_pinned_files(tmp_path):
+    repo = tmp_path / "origin"
+    name = "source/isaaclab_tasks"
+    path = repo / name
+    (path / "isaaclab_tasks").mkdir(parents=True)
+    (path / "isaaclab_tasks/__init__.py").write_bytes(b"")
+    (path / "pyproject.toml").write_bytes(b"[build-system]\n")
+    (path / "setup.py").write_bytes(b"raise AssertionError('must not run')\n")
+    build.git(repo, "init", "-q", "--template=")
+    record = dict(destination=PARENT, repository=SITE, paths=[name], commit=commit(repo))
+    sources = tmp_path / "copy"
+    build.sparse_source(repo, record["commit"], [name], sources / PARENT)
+    package = dict(checkout=PARENT, directory=PARENT + "/" + name, layout="flat",
+                   distribution="isaaclab-tasks", version="0.11.14")
+    assert build.editable_packages({"editable_source": package}) == [package]
+    build.bind_editable(sources, [record], package)
+    for bad in (dict(package, layout="whatever"), dict(ROOT, layout="flat")):
+        with pytest.raises(ValueError):
+            build.editable_packages({"editable_source": bad})
+    with pytest.raises(ValueError):
+        build.bind_editable(sources, [record], {k: v for k, v in package.items() if k != "layout"})
+    required = [name + "/" + f for f in ("pyproject.toml", "setup.py", "isaaclab_tasks/__init__.py")]
+    for entry in required:
+        with pytest.raises(ValueError):
+            build.bind_editable(sources, [dict(record, paths=[p for p in required if p != entry])], package)
+        selected = sources / PARENT / entry
+        initial = selected.read_bytes()
+        selected.write_bytes(initial + b"# changed\n")
+        with pytest.raises(ValueError, match="registered tree"):
+            build.bind_editable(sources, [record], package)
+        selected.write_bytes(initial)
 
 
 def test_installed_metadata_must_name_the_member_not_its_parent(tmp_path, monkeypatch):
