@@ -452,6 +452,101 @@ def test_progress_never_uses_a_held_suffix_even_if_the_tag_disappears(pair, monk
     assert pair.calls == ["worker-data", "control"] and not list(pair.args.build_directory.iterdir())
 
 
+@pytest.mark.parametrize("fault", ["post-build-capacity", "concurrent-tag-change", "incomplete-readback",
+                                   "missing-directory", "later-checkpoint"])
+def test_old_prefix_cannot_skip_a_different_resume_directory(pair, monkeypatch, capsys, fault):
+    simulate_event(pair, monkeypatch)
+    interrupted(pair, monkeypatch, capsys)
+    second = pair.args.build_directory
+    inventory = single.inventory.snapshot
+
+    def changed():
+        if len(pair.calls) == 2:
+            if fault in {"post-build-capacity", "missing-directory"}:
+                return tools.inventory(pair.tags, free=9)
+            if fault == "concurrent-tag-change":
+                return tools.inventory({**pair.tags, tools.name(role="web"): tools.IDENT})
+        return inventory()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(single.inventory, "snapshot", changed)
+        if fault == "incomplete-readback":
+            def interrupt(*args):
+                raise OSError("interrupted")
+            patch.setattr(single, "growth_blockers", interrupt)
+            with pytest.raises(OSError, match="interrupted"):
+                runner.run(pair.root, pair.args)
+        else:
+            result = runner.run(pair.root, pair.args)
+            assert result["decision"] == ("built" if fault == "later-checkpoint" else "hold")
+    if fault != "later-checkpoint":
+        held = json.loads((second / "control.json").read_bytes())
+        assert held["schema"] == single.HELD
+        assert held["blockers"] == ["post-build-capacity" if fault == "missing-directory" else fault]
+    if fault == "missing-directory":
+        second.rename(pair.root / "offline")
+    pair.tags.pop(pair.receipts["control"]["local_tag"])
+    pair.args.build_directory = pair.root / "third"
+    pair.args.build_directory.mkdir()
+    with pytest.raises(ValueError, match="resume|continuation"):
+        runner.run(pair.root, pair.args)
+    assert pair.calls == ["worker-data", "control"] and not list(pair.args.build_directory.iterdir())
+
+
+def test_repeated_missing_intent_is_recoverable_when_no_tag_was_created(pair, monkeypatch, capsys):
+    interrupted(pair, monkeypatch, capsys)
+    second = pair.args.build_directory
+
+    def fail(command, **kwargs):
+        raise subprocess.CalledProcessError(1, command)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(single.subprocess, "run", fail)
+        with pytest.raises(subprocess.CalledProcessError):
+            runner.run(pair.root, pair.args)
+    raw = (second / "control.json").read_bytes()
+    assert json.loads(raw)["blockers"] == ["missing-build-receipt"]
+    pair.args.build_directory = pair.root / "next"
+    pair.args.build_directory.mkdir()
+    result = runner.run(pair.root, pair.args)
+    assert result["built"] == ["control"] and pair.calls == ["worker-data", "control"]
+    assert (second / "control.json").read_bytes() == raw
+    pair.args.resume = checkpoint(capsys)
+    pair.args.build_directory = pair.root / "readback"
+    pair.args.build_directory.mkdir()
+    assert runner.run(pair.root, pair.args)["decision"] == "reuse"
+    assert not list(pair.args.build_directory.iterdir())
+
+
+@pytest.mark.parametrize("failure", ["before-launch", "changed-index", "link"])
+def test_resume_records_attempt_durably_before_starting_builder(pair, monkeypatch, capsys, failure):
+    interrupted(pair, monkeypatch, capsys)
+    begin = runner.build_batch_progress.Progress.before_build
+
+    def crash(self, *args):
+        begin(self, *args)
+        index, = pair.root.glob(".batch-resume-*")
+        entry, = index.iterdir()
+        assert entry.read_text() == str(pair.args.build_directory)
+        if failure == "changed-index":
+            entry.write_text(str(pair.root / "out"))
+        elif failure == "link":
+            index.rename(pair.root / "moved-index")
+            index.symlink_to(pair.root / "moved-index", target_is_directory=True)
+        raise OSError("interrupted before builder")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runner.build_batch_progress.Progress, "before_build", crash)
+        with pytest.raises(OSError, match="interrupted before builder"):
+            runner.run(pair.root, pair.args)
+    assert not list(pair.args.build_directory.iterdir())
+    pair.args.build_directory = pair.root / "next"
+    pair.args.build_directory.mkdir()
+    with pytest.raises(ValueError, match="resume|continuation"):
+        runner.run(pair.root, pair.args)
+    assert pair.calls == ["worker-data"] and not list(pair.args.build_directory.iterdir())
+
+
 def test_progress_respects_original_explicit_reuse_on_every_attempt(pair, capsys):
     reuse(pair, "worker-data")
     pair.args.record_progress = True

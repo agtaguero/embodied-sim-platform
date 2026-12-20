@@ -122,9 +122,14 @@ def run(root, options):
             return single.growth_blockers(initial, final, single.pinned(*options.limits), options,
                                           outputs, report["reserved_bytes"])
 
+        def before_build():
+            check()
+            if progress:
+                progress.before_build(root, jobs)
+
         for role in requested:
             job = jobs[role]
-            result = single.run_locked(root, job, before_build=check, engine_fd=engine_fd,
+            result = single.run_locked(root, job, before_build=before_build, engine_fd=engine_fd,
                                        finish_batch=finish if role == requested[-1] else None)
             report["roles"][role] = result
             if result["built"]:

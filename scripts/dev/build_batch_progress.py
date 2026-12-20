@@ -1,6 +1,7 @@
 """Pin verified prefixes of one offline batch. A checkpoint alone conveys no build or release authority."""
 
 from hashlib import sha256
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -33,6 +34,22 @@ def _name(count):
     return f".batch-progress-{count:04d}"
 
 
+def _sync(directory):
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _missing(root, role, job, path):
+    request = json.loads(single._read(path), object_pairs_hook=single._unique)
+    stage = single.pinned(*job.staged)
+    return request == dict(schema=single.HELD, blockers=["missing-build-receipt"], role=role,
+                           source_commit=stage["source_commit"], expected_tag=single.expected_tag(root, stage),
+                           staged_sha256=job.staged[1], limits_sha256=job.limits[1])
+
+
 def _receipt(path, role, pin, ident):
     if (path.name != role + ".json" or single.inventory.pending_receipt(path)
             or not single.inventory.ID.fullmatch(ident)):
@@ -52,9 +69,12 @@ class Progress:
         self.request = _request(options, jobs, event_id)
         self.order = [role for role, job in jobs.items() if not job.existing]
         self.receipts = []
+        self.continuations = None
         if getattr(options, "resume", None):
             try:
                 self._restore(root, jobs, *options.resume)
+                prefix = single.release.fingerprint(self._record())
+                self.continuations = options.scratch_directory / (".batch-resume-" + prefix)
             except (AttributeError, KeyError, TypeError) as exc:
                 raise ValueError("Missing or malformed batch checkpoint fields") from exc
 
@@ -91,16 +111,37 @@ class Progress:
         # consume it. If the tag exists the regular preflight will block the new build.
         if len(rows) < len(self.order):
             role = self.order[len(rows)]
-            job = jobs[role]
             failed = checkpoint.parent / (role + ".json")
-            if actual == expected | {failed.name}:
-                request = json.loads(single._read(failed), object_pairs_hook=single._unique)
-                stage = single.pinned(*job.staged)
-                if request == dict(schema=single.HELD, blockers=["missing-build-receipt"], role=role,
-                                   source_commit=stage["source_commit"], expected_tag=single.expected_tag(root, stage),
-                                   staged_sha256=job.staged[1], limits_sha256=job.limits[1]):
-                    return
+            if actual == expected | {failed.name} and _missing(root, role, jobs[role], failed):
+                return
         raise ValueError("Stale checkpoint or unaccounted batch output. Review the original directory")
+
+    def before_build(self, root, jobs):
+        """Under the scratch lock, account for every attempted continuation of this exact prefix."""
+        index = self.continuations
+        if index is None:
+            return
+        role = self.order[len(self.receipts)]
+        if index.resolve() != index or index == self.directory:
+            raise ValueError("Invalid batch resume directory")
+        index.mkdir(mode=0o700, exist_ok=True)
+        _sync(index.parent)
+        # A resumed batch can stop before emitting its own checkpoint. Its hold must
+        # still be visible if a later attempt selects the original prefix again.
+        for entry in index.iterdir():
+            raw = single._read(entry)
+            directory = Path(os.fsdecode(raw))
+            intent = directory / (role + ".json")
+            if (sha256(raw).hexdigest() != entry.name or directory.resolve() != directory
+                    or not directory.is_dir() or list(islice(directory.iterdir(), 2)) != [intent]
+                    or not _missing(root, role, jobs[role], intent)):
+                raise ValueError("Stale checkpoint or unaccounted continuation. Review the previous resume directory")
+        raw = os.fsencode(self.directory)
+        single._write_new(index / sha256(raw).hexdigest(), raw)
+        _sync(index)
+        # Further roles in this attempt share the same output directory. Each new
+        # checkpoint checks that directory and has its own distinct prefix.
+        self.continuations = None
 
     def record(self, path, result):
         role = self.order[len(self.receipts)]
@@ -116,9 +157,5 @@ class Progress:
             out.flush()
             os.fsync(out.fileno())
             os.link(out.name, target)
-        fd = os.open(self.directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        _sync(self.directory)
         print(json.dumps(dict(batch_progress=str(target), sha256=sha256(raw).hexdigest())), file=sys.stderr, flush=True)
