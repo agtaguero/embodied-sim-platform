@@ -36,6 +36,50 @@ def binding(reference, image):
     }
 
 
+def resolve_bindings(path, checksum, arguments, root):
+    inputs, store = open_inputs(path, checksum)
+    if store.root != root:
+        raise ValueError("The base archive and the selected materials must belong to the same store")
+    resolved = {}
+    for reference in sorted(set(arguments.values())):
+        if reference not in inputs["known_bases"]:
+            raise ValueError("Missing pinned base " + reference)
+        image = resolve_base(root, reference, inputs["known_bases"][reference])
+        resolved[reference] = binding(reference, image)
+    return {"inputs_sha256": checksum, "bindings": resolved}
+
+
+def validate_bindings(data, arguments):
+    """Validate a receipt even on a host without the material store."""
+    if (not isinstance(data, dict) or data.keys() != {"inputs_sha256", "bindings"}
+            or not isinstance(data["inputs_sha256"], str) or not re.fullmatch("[0-9a-f]{64}", data["inputs_sha256"])
+            or not isinstance(data["bindings"], dict) or data["bindings"].keys() != set(arguments.values())):
+        raise ValueError("Inconsistent local base inventory")
+    for ref, item in data["bindings"].items():
+        if (not isinstance(item, dict) or item.keys() != {"source", "manifest", "config", "diff_ids", "local_tag"}
+                or ref != item["source"] or not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", ref)
+                or not isinstance(item["diff_ids"], list) or not item["diff_ids"]
+                or not all(isinstance(i, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", i)
+                           for i in (item["manifest"], item["config"], *item["diff_ids"]))
+                or item["local_tag"] != local_tag(item["manifest"])):
+            raise ValueError("Invalid local base binding")
+
+
+def build_contexts(data, arguments):
+    """Route FROM through named contexts. A missing context can only fall back to loopback port zero."""
+    validate_bindings(data, arguments)
+    options, routed, contexts = [], {}, {}
+    for key, reference in arguments.items():
+        context = "127.0.0.1:0/sim-platform-source@" + reference.partition("@")[2]
+        tag = data["bindings"][reference]["local_tag"]
+        if contexts.setdefault(context, tag) != tag:
+            raise ValueError("Conflicting local image contexts")
+        routed[key] = context
+    for name, tag in sorted(contexts.items()):
+        options.extend(["--build-context", name + "=docker-image://" + tag])
+    return options, routed
+
+
 def require_local_engine():
     host = os.environ.get("DOCKER_HOST")
     if not host or os.environ.get("DOCKER_CONTEXT"):
@@ -44,6 +88,14 @@ def require_local_engine():
         ).strip()
     if not host.startswith("unix:///"):
         raise ValueError("Select a local Docker engine on a Unix socket")
+
+
+def current_builder():
+    require_local_engine()
+    context = subprocess.check_output(["docker", "context", "show"], text=True, timeout=15).strip()
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", context):
+        raise ValueError("Select a local Docker context")
+    return context
 
 
 def inspect_local(tag):
@@ -66,6 +118,17 @@ def matches(item, *, missing_ok=False):
     if state != (item["config"], "linux/amd64", item["diff_ids"]):
         raise ValueError("Missing or conflicting local base: " + tag)
     return True
+
+
+def check_build(data, arguments, tag, local_id):
+    for item in data["bindings"].values():
+        matches(item)
+    parent = arguments["WEB_IMAGE"] if "WEB_IMAGE" in arguments else arguments["PYTHON_IMAGE"]
+    prefix = data["bindings"][parent]["diff_ids"]
+    result = inspect_local(tag)
+    if (not result or result[:2] != (local_id, "linux/amd64") or not isinstance(result[2], list)
+            or result[2][:len(prefix)] != prefix):
+        raise ValueError("Built image does not descend from the selected local base")
 
 
 def _member(archive, name, stream, size):

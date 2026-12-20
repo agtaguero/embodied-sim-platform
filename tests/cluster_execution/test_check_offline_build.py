@@ -339,6 +339,8 @@ def stage(batch):
     """Exercise the real builder entry point, without any image or package installation."""
     root = Path(__file__).resolve().parents[2]
     for name in ("scripts/dev/build_capability_image.py", "scripts/dev/image_materials.py",
+                 "scripts/dev/offline_oci.py", "scripts/dev/offline_docker.py", "scripts/dev/release_oci.py",
+                 "scripts/dev/release_inventory.py", "scripts/dev/release_registry.py",
                  updates.IMAGES + "Dockerfile.platform", updates.IMAGES + "Dockerfile.web"):
         save(batch.repo / name, (root / name).read_bytes())
     for name in build.COMMON:
@@ -448,6 +450,96 @@ def test_stage_uses_committed_materials_and_keeps_blockers_separate(stage, monke
     assert json.loads(path.read_bytes()) == receipt
 
 
+@pytest.mark.parametrize("status", ["visible", "missing", "unverified", "unavailable"])
+def test_local_staging_binds_ordered_layers_and_probes_only_the_selected_alias(stage, monkeypatch, capsys, status):
+    calls = []
+    monkeypatch.setattr(check.offline_docker, "current_builder", lambda: "here")
+
+    def probe(*args):
+        assert args == ("buildx", "inspect", "here")
+        return subprocess.CompletedProcess(args, int(status == "unavailable"), "Driver: docker\nStatus: running")
+
+    def inspect(tag):
+        calls.append(tag)
+        if status == "missing":
+            return None
+        return stage.image.config, "linux/amd64", [] if status == "unverified" else ["sha256:" + "f" * 64]
+
+    monkeypatch.setattr(check, "_docker", probe)
+    monkeypatch.setattr(check.offline_docker, "inspect_local", inspect)
+    r = cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", "--local-bases", "--check-docker",
+            expected=int(status != "visible"))
+    item = r["bases"][stage.image.ref]
+    assert r["local_bases"] is True and r["staged"] == ["worker-data"]
+    assert item["docker"] == (status if status != "unavailable" else "not-checked")
+    assert calls == ([] if status == "unavailable" else [check.offline_docker.local_tag(stage.image.record["manifest"])])
+    staged = inventory.read(stage.dest / "worker-data.json")
+    assert staged["base_images"] == {"PYTHON_IMAGE": stage.image.ref} and not staged["base_images_checked"]
+    assert staged["local_bases"] == {"inputs_sha256": stage.pin, "bindings": {stage.image.ref: item["binding"]}}
+
+
+@pytest.mark.parametrize("fault", ["none", "existing", "replaced", "wrong-output", "wrong-parent", "missing", "wrong-pin"])
+def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monkeypatch, capsys, fault):
+    output = stage.repo.parent / "output.json"
+    cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", "--local-bases")
+    staged = inventory.read(stage.dest / "worker-data.json")
+    item = staged["local_bases"]["bindings"][stage.image.ref]
+    identity = "sha256:" + "a" * 64
+    calls = []
+    original = subprocess.run
+
+    def run(cmd, **kwargs):
+        if cmd[0] != "docker":
+            return original(cmd, **kwargs)
+        if cmd[1:3] == ["buildx", "inspect"]:
+            assert cmd[-1] == "here"
+            return subprocess.CompletedProcess(cmd, 0, "Driver: docker\n")
+        if cmd[1:3] == ["image", "inspect"]:
+            assert calls and cmd[-1] == calls[0]
+            return subprocess.CompletedProcess(cmd, 0, identity)
+        assert cmd[1:3] == ["buildx", "build"]
+        assert {"--network=none", "--pull=false", "--platform=linux/amd64", "SIM_BUILD_OFFLINE=1"} <= set(cmd)
+        assert cmd[cmd.index("--builder") + 1] == "here"
+        ref = "127.0.0.1:0/sim-platform-source@" + stage.image.ref.split("@")[1]
+        assert cmd[cmd.index("--build-context") + 1] == ref + "=docker-image://" + item["local_tag"]
+        assert "PYTHON_IMAGE=" + ref in cmd and stage.image.ref not in " ".join(cmd)
+        calls.append(cmd[cmd.index("--tag") + 1])
+        save(Path(cmd[cmd.index("--metadata-file") + 1]), raw({
+            "containerimage.digest": "sha256:" + "c" * 64,
+            "containerimage.config.digest": identity if fault != "wrong-output" else "sha256:" + "b" * 64,
+        }))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    def inspect(tag):
+        if tag == item["local_tag"]:
+            if fault == "missing":
+                return None
+            return item["config"], "linux/amd64", [] if calls and fault == "replaced" else item["diff_ids"]
+        if not calls and fault != "existing":
+            return None
+        return identity, "linux/amd64", [] if fault == "wrong-parent" else item["diff_ids"] + ["sha256:" + "d" * 64]
+
+    monkeypatch.setattr(check.offline_docker, "current_builder", lambda: "here")
+    monkeypatch.setattr(check.offline_docker, "inspect_local", inspect)
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(sys, "argv", ["build", "cpu-data", "--offline", "--python-image", stage.image.ref,
+                                     "--material-catalog", str(stage.catalog), "--catalog-sha256",
+                                     staged["material_catalog"]["sha256"], "--receipt", str(output),
+                                     "--local-bases", str(stage.order), stage.pin if fault != "wrong-pin" else "0" * 64])
+    if fault != "none":
+        with pytest.raises(ValueError):
+            build.main()
+        assert not output.exists()
+        assert bool(calls) == (fault in {"replaced", "wrong-output", "wrong-parent"})
+        return
+    build.main()
+    receipt = inventory.read(output)
+    assert [receipt["local_tag"]] == calls and receipt["local_id"] == identity
+    for key, obj in staged.items():
+        if key not in {"schema", "base_images_checked", "target_interpreter_checked"}:
+            assert receipt[key] == obj
+
+
 def test_no_work_has_no_stage_side_effects_and_explicit_first_build_can_stage(stage, monkeypatch, capsys):
     monkeypatch.setattr(check, "_docker", lambda *args: pytest.fail("unexpected Docker access"))
     result = cli(stage, monkeypatch, capsys, *stage.args, "--base", stage.head)
@@ -487,7 +579,7 @@ def test_bad_web_payload_does_not_hide_independent_python_result(stage, monkeypa
     assert [f.name for f in stage.dest.iterdir()] == ["worker-data.json"]
 
 
-@pytest.mark.parametrize("field", ["source_commit", "role", "dockerfile_sha256", "base_images", "target",
+@pytest.mark.parametrize("field", ["source_commit", "role", "dockerfile_sha256", "base_images", "local_bases", "target",
                                    "material_catalog", "local_wheels", "base_images_checked", "manifest_digest"])
 def test_stage_rechecks_child_receipt_before_publishing(stage, monkeypatch, capsys, field):
     run = subprocess.run

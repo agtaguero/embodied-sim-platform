@@ -170,8 +170,9 @@ def test_compare_effective_requirement_groups_instead_of_installing_them(repo):
     assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == {"worker-lerobot-export"}
 
 
-def test_material_reader_change_rechecks_all_supported_builds(repo):
-    commit(repo, **{"scripts/dev/image_materials.py": "new staging policy"})
+@pytest.mark.parametrize("module", ["image_materials", "offline_oci", "offline_docker"])
+def test_material_reader_change_rechecks_all_supported_builds(repo, module):
+    commit(repo, **{f"scripts/dev/{module}.py": "new staging policy"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert not scope(result, "unchanged")
     assert scope(result) == scope(updates.plan(repo, "HEAD", initial=True))

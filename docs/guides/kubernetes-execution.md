@@ -564,6 +564,16 @@ python3 scripts/dev/offline_docker.py --inputs "$SIM_MATERIAL_INPUTS" --inputs-s
 复用时核对 Docker 中的架构、配置及完整层序列，`archive_checked=false` 表示此次没有重读归档层。
 按上游原名的可见性、节点拉取和发布资格仍须分别判断。
 
+使用该模式时，在 `check_offline_build.py` 命令中加 `--local-bases`，需要检测本地镜像时同时加
+`--check-docker`。暂存和实际构建必须选取相同批次。在 `build_capability_image.py` 的构件库参数后追加
+`--local-bases "$SIM_MATERIAL_INPUTS" "$SIM_INPUTS_SHA256"`。上游引用仍按原值传入。暂存和构建回执的
+`base_images` 保留上游摘要，`local_bases` 另记输入清单摘要和各平台镜像的身份。
+构建器通过 [BuildKit 命名上下文](https://docs.docker.com/reference/cli/docker/buildx/build/#build-context)
+将每个 FROM 映射到本地别名，预期映射缺失时只指向本机回环端口 0。
+构建前后均核对基础镜像，并检查结果的初始层与最终阶段的基础镜像一致。
+此模式使用当前本地 Docker 上下文自带的构建器，拒绝已有结果标签。冷热验证共用缓存命名空间，
+分别以 `-cold` 和 `-warm` 区分标签。重复实验另选未用名称。
+
 检查材料时，在构建命令中追加 `--check-materials` 并选择全新的 `--receipt` 路径。该命令仅暂存并核对 linux/amd64 目标需要的本地包和源码，不调用 Docker。不用构件库时，Python 角色需提供 `--wheelhouse`，Web 需提供 `--npm-cache`，有系统包锁时需提供 `--deb-cache`。按解释器和平台标签初筛 wheel，同一个哈希集合中的 CPython 3.10 专用包不能满足 3.11。原生锁的暂存包单列在每个运行时的 `staged_wheels`。检查清单不授予发布资格，不能证明基础镜像已经导入或 wheel 与镜像内的 Python ABI 兼容。
 
 正式离线构建时将该选项换成 `--offline`，另存构建回执。先将按摘要固定的基础镜像导入隔离的 Docker 主机，选用共享本地镜像库的 [Docker 驱动](https://docs.docker.com/build/builders/drivers/docker/)。构建器检查本地基础镜像、禁用 RUN 网络与包管理器的下载回退，并在目标解释器中复查 wheel 兼容性。Web 使用 [npm 离线模式](https://docs.npmjs.com/cli/v11/using-npm/config#offline)。[构建的网络参数](https://docs.docker.com/reference/cli/docker/buildx/build/#network)只限制 RUN 指令。验证完全断网时还需在宿主或网络层隔离构建器，防止解析 FROM 时访问上游。

@@ -53,6 +53,12 @@ def verify_packages(root, inputs, role, recipe):
             raise ValueError("Incorrect base image set for " + role)
     for image in bases.values():
         build.pinned(image)
+    if "local_bases" in inputs:
+        if __package__:
+            from .offline_docker import validate_bindings
+        else:
+            from offline_docker import validate_bindings
+        validate_bindings(inputs["local_bases"], bases)
     releases = {}
     if capability == "web":
         lock = json.loads(read("apps/web/package-lock.json"))

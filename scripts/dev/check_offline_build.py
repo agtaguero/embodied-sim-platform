@@ -11,15 +11,16 @@ import re
 import subprocess
 
 if __package__:
-    from . import build_capability_image as build, offline_staging, plan_image_updates as updates
+    from . import build_capability_image as build, offline_docker, offline_staging, plan_image_updates as updates
     from .image_materials import MaterialCatalog
-    from .offline_oci import inspect_base, open_inputs
+    from .offline_oci import inspect_image, open_inputs, resolve_base
 else:
     import build_capability_image as build
+    import offline_docker
     import offline_staging
     import plan_image_updates as updates
     from image_materials import MaterialCatalog
-    from offline_oci import inspect_base, open_inputs
+    from offline_oci import inspect_image, open_inputs, resolve_base
 
 
 DEFAULTS = ("PYTHON_IMAGE", "NODE_IMAGE", "WEB_IMAGE", "EXPORT_PYTHON_IMAGE")
@@ -61,10 +62,11 @@ def _docker(*args):
     return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=15, check=False)
 
 
-def docker_driver():
+def docker_driver(*, local=False):
     try:
-        result = _docker("buildx", "inspect")
-    except (OSError, subprocess.TimeoutExpired):
+        builder = [offline_docker.current_builder()] if local else []
+        result = _docker("buildx", "inspect", *builder)
+    except (OSError, ValueError, subprocess.SubprocessError):
         return "unavailable"
     if result.returncode:
         return "unavailable"
@@ -93,7 +95,7 @@ def docker_image(reference, config):
     return "visible" if fields[1] == config else "wrong-config"
 
 
-def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False,
+def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False, local_bases=False,
           base=None, state=None, stage_directory=None, min_free_bytes=None, max_tar_bytes=None, extensions=()):
     if max_tar_bytes is not None:
         if type(max_tar_bytes) is not int or max_tar_bytes <= 0:
@@ -105,7 +107,9 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
     manifest, store, chain = extended_catalog(store.root / inputs["material_catalog"], store, extensions)
     plan = updates.automatic_plan(root, commit, roles=roles, base=base, state=state)
     review = updates.material_review(root, plan, store)
-    driver = docker_driver() if check_docker and review["base_inputs"] else "not-checked"
+    driver = "not-checked"
+    if check_docker and review["base_inputs"]:
+        driver = docker_driver(local=True) if local_bases else docker_driver()
     bases = {}
     output = {}
 
@@ -114,10 +118,20 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         if record is None:
             return {"archive": "missing", "docker": "not-checked"}
         try:
-            metadata = inspect_base(store.root, reference, record, verify_layers=verify_layers, max_tar_bytes=max_tar_bytes)
+            image = resolve_base(store.root, reference, record)
+            metadata = inspect_image(image, verify_layers=verify_layers, max_tar_bytes=max_tar_bytes)
         except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError) as exc:
             return {"archive": "invalid", "error": str(exc), "docker": "not-checked"}
-        docker = docker_image(reference, metadata["config"]) if driver == "running" else "not-checked"
+        docker = "not-checked"
+        if local_bases:
+            item = metadata["binding"] = offline_docker.binding(reference, image)
+            if driver == "running":
+                try:
+                    docker = "visible" if offline_docker.matches(item, missing_ok=True) else "missing"
+                except (OSError, ValueError, subprocess.SubprocessError):
+                    docker = "unverified"
+        elif driver == "running":
+            docker = docker_image(reference, metadata["config"])
         return {"archive": "verified" if verify_layers else "metadata-only", "docker": docker, **metadata}
 
     for role, selection in plan["roles"].items():
@@ -148,7 +162,8 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         status.update(requirements=len(needed), missing=absent, base_images=arguments, blockers=blockers)
 
     if stage_directory is not None:
-        offline_staging.batch(root, plan, output, review, store, manifest, stage_directory, min_free_bytes)
+        offline_staging.batch(root, plan, output, review, store, manifest, stage_directory, min_free_bytes,
+                              local_inputs=(path, checksum, bases) if local_bases else None)
     staged = sorted(role for role, status in output.items() if "staging" in status)
     selected = sorted(role for role, status in output.items() if status["action"] != "unchanged")
     return {
@@ -161,7 +176,7 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         "not_indexed": review["not_indexed"], "staged": staged,
         "package_payloads_checked": bool(staged) and staged == selected,
         "verify_layers": verify_layers, "max_tar_bytes": max_tar_bytes, "docker_driver": driver,
-        "bases": bases, "roles": output,
+        "local_bases": local_bases, "bases": bases, "roles": output,
         "blocked": sorted(role for role, status in output.items() if status["blockers"]),
         "built": False, "deployed": False,
     }
@@ -186,6 +201,7 @@ def main():
     parser.add_argument("--stage-directory", type=Path, help="New absolute scratch and receipt folder for serial staging")
     parser.add_argument("--min-free-bytes", type=int, help="Free-space reserve to check before staging each role")
     parser.add_argument("--check-docker", action="store_true", help="Probe current buildx driver and image store")
+    parser.add_argument("--local-bases", action="store_true", help="Bind verified local aliases instead of upstream names")
     args = parser.parse_args()
     try:
         state = updates.accepted_state(args.state)
@@ -194,7 +210,7 @@ def main():
             {key: getattr(args, key.lower()) for key in DEFAULTS},
             verify_layers=args.verify_layers, check_docker=args.check_docker, base=args.base, state=state,
             stage_directory=args.stage_directory, min_free_bytes=args.min_free_bytes,
-            max_tar_bytes=args.verify_diff_ids, extensions=args.extend_catalog,
+            max_tar_bytes=args.verify_diff_ids, extensions=args.extend_catalog, local_bases=args.local_bases,
         )
     except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))

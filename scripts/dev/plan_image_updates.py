@@ -145,7 +145,8 @@ def compare(root, base, target, catalog, roles):
     def affected(path):
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}
-        if path in {".dockerignore", ".gitattributes", "scripts/dev/build_capability_image.py", "scripts/dev/image_materials.py"}:
+        if path in {".dockerignore", ".gitattributes", "scripts/dev/build_capability_image.py",
+                    "scripts/dev/image_materials.py", "scripts/dev/offline_oci.py", "scripts/dev/offline_docker.py"}:
             return roles
         if path == "config/version.json":
             return {"web", "control"}

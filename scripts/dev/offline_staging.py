@@ -44,9 +44,20 @@ def expected_materials(store, requirements):
     return expected
 
 
-def builder(root, commit):
+def builder(root, commit, *, local_bases=False):
     # Execute only the known local tool, never a script extracted from the requested revision.
-    for module in (build, image_materials):
+    modules = [build, image_materials]
+    if local_bases:
+        if __package__:
+            from . import offline_docker, offline_oci, release_inventory, release_oci, release_registry
+        else:
+            import offline_docker
+            import offline_oci
+            import release_inventory
+            import release_oci
+            import release_registry
+        modules.extend([offline_docker, offline_oci, release_oci, release_registry, release_inventory])
+    for module in modules:
         source = Path(module.__file__).resolve()
         name = "scripts/dev/" + source.name
         local = root / name
@@ -57,12 +68,13 @@ def builder(root, commit):
     return root / "scripts/dev/build_capability_image.py"
 
 
-def verify(root, receipt, commit, role, recipe, arguments, materials):
+def verify(root, receipt, commit, role, recipe, arguments, materials, bindings=None):
     path = recipe["dockerfile"]
     if (receipt.get("schema") != "sim-platform-staged-materials.v1" or receipt["role"] != role
             or receipt["source_commit"] != commit or receipt["dockerfile"] != path
             or receipt["dockerfile_sha256"] != sha256(updates.git(root, "cat-file", "blob", commit + ":" + path)).hexdigest()
             or receipt.get("target") != recipe.get("target") or receipt["base_images"] != arguments
+            or receipt.get("local_bases") != bindings
             or receipt["material_catalog"] != materials or receipt["base_images_checked"] is not False
             or receipt["target_interpreter_checked"] is not False
             or receipt["offline_materials"] != {"platform": "linux/amd64", "run_network": "none"}
@@ -73,10 +85,10 @@ def verify(root, receipt, commit, role, recipe, arguments, materials):
         image_promotion.check_native_inputs(receipt, recipe)
 
 
-def stage(root, commit, role, selection, arguments, store, manifest, requirements, destination, reserve):
+def stage(root, commit, role, selection, arguments, store, manifest, requirements, destination, reserve, local_inputs=None):
     if not build.NAME.fullmatch(role):
         raise ValueError("Invalid role filename")
-    script = builder(root, commit)
+    script = builder(root, commit, local_bases=local_inputs is not None)
     materials = expected_materials(store, requirements)
     # This is a lower bound. Source expansion and repeated packages need separate site headroom.
     size = sum(store.blob(key).stat().st_size for key in materials["objects"])
@@ -90,6 +102,11 @@ def stage(root, commit, role, selection, arguments, store, manifest, requirement
             "--check-materials", "--commit", commit, "--role", role, "--material-catalog", str(manifest),
             "--catalog-sha256", store.checksum, "--scratch-directory", scratch, "--receipt", str(path),
         ]
+        bindings = None
+        if local_inputs:
+            inventory_path, checksum, bases = local_inputs
+            command.extend(["--local-bases", str(inventory_path), checksum])
+            bindings = {"inputs_sha256": checksum, "bindings": {ref: bases[ref]["binding"] for ref in arguments.values()}}
         if selection["capability"] == "native":
             command.extend(["--native-build", recipe["materials"]])
         else:
@@ -102,14 +119,14 @@ def stage(root, commit, role, selection, arguments, store, manifest, requirement
         if not path.is_file() or path.is_symlink():
             raise ValueError("Expected an ordinary material staging receipt")
         raw = path.read_bytes()
-        verify(root, json.loads(raw), commit, role, recipe, arguments, materials)
+        verify(root, json.loads(raw), commit, role, recipe, arguments, materials, bindings)
         target = destination / (role + ".json")
         os.link(path, target)
     return {"receipt": target.name, "sha256": sha256(raw).hexdigest(),
             "objects": len(materials["objects"]), "object_bytes": size}
 
 
-def batch(root, plan, output, review, store, manifest, destination, reserve):
+def batch(root, plan, output, review, store, manifest, destination, reserve, *, local_inputs=None):
     """Keep success and failure independent, including the optional Docker store check."""
     if (reserve < 0 or destination.exists() or destination.is_symlink() or destination != destination.resolve()
             or not destination.parent.is_dir() or any(
@@ -128,7 +145,7 @@ def batch(root, plan, output, review, store, manifest, destination, reserve):
         try:
             status["staging"] = stage(
                 root, plan["source_commit"], role, plan["roles"][role], status["base_images"],
-                store, manifest, needed, destination, reserve,
+                store, manifest, needed, destination, reserve, local_inputs,
             )
         except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
             status["blockers"].append("staging-failed")

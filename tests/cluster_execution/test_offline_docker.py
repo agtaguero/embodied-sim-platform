@@ -126,3 +126,29 @@ def test_archive_rejects_config_or_wrong_diff_ids(base, tmp_path):
                        (replace(image, diff_ids=tuple(sorted(image.diff_ids))), "diff ID")):
         with pytest.raises(ValueError, match=error):
             docker.write_archive(io.BytesIO(), bad, tmp_path, sum(map(len, layers)))
+
+
+def test_alias_contexts_deduplicate_exact_input_and_preserve_original_pin(base):
+    source, image, _ = base
+    args = {"PYTHON_IMAGE": source.ref, "NATIVE_PYTHON_IMAGE": source.ref}
+    data = {"inputs_sha256": "a" * 64, "bindings": {source.ref: docker.binding(source.ref, image)}}
+    opts, routed = docker.build_contexts(data, args)
+    key = "127.0.0.1:0/sim-platform-source@" + source.ref.split("@")[1]
+    assert routed == dict.fromkeys(args, key)
+    assert opts == ["--build-context", key + "=docker-image://" + docker.local_tag(image.manifest)]
+    assert args == dict.fromkeys(args, source.ref)
+
+
+@pytest.mark.parametrize("fault", ["pin", "extra", "source", "manifest", "config", "diff_ids", "local_tag"])
+def test_local_base_receipt_structure_cannot_redirect_builds(base, fault):
+    source, image, _ = base
+    item = docker.binding(source.ref, image)
+    data = {"inputs_sha256": "a" * 64, "bindings": {source.ref: item}}
+    if fault == "pin":
+        data["inputs_sha256"] = 0
+    elif fault == "extra":
+        data["bindings"]["unexpected"] = item
+    else:
+        item[fault] = [] if fault == "diff_ids" else "elsewhere.invalid/image:other"
+    with pytest.raises(ValueError, match="local base"):
+        docker.build_contexts(data, {"PYTHON_IMAGE": source.ref})

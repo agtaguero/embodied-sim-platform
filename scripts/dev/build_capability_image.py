@@ -1031,9 +1031,9 @@ def native_recipe(args, context):
     return descriptor, role, entry["target"]
 
 
-def offline_builder(images):
+def offline_builder(images, *, builder=None):
     """Check the active Docker store. A disconnected builder is required for full network isolation."""
-    description = subprocess.check_output(["docker", "buildx", "inspect"], text=True)
+    description = subprocess.check_output(["docker", "buildx", "inspect", *([builder] if builder else [])], text=True)
     drivers = [line.partition(":")[2].strip() for line in description.splitlines() if line.startswith("Driver:")]
     if drivers != ["docker"]:
         raise ValueError("Offline builds require the Docker driver sharing the local image store")
@@ -1057,6 +1057,8 @@ def main():
     parser.add_argument("--native-build", type=Path, help="Recipe path in the selected Git commit")
     parser.add_argument("--material-catalog", type=Path, help="Read sealed releases and source packs offline")
     parser.add_argument("--catalog-sha256", help="Independent digest of the offline catalog")
+    parser.add_argument("--local-bases", nargs=2, metavar=("INPUTS", "SHA256"),
+                        help="Use verified local Docker tags from a sealed base inventory with --material-catalog")
     parser.add_argument("--scratch-directory", type=Path,
                         help="Existing absolute directory for checked-out sources and staged packages")
     parser.add_argument("--source-directory", type=Path, help="Directory containing the recipe's registered native source checkouts")
@@ -1081,6 +1083,8 @@ def main():
         parser.error("--material-catalog and --catalog-sha256 must be supplied together")
     if args.material_catalog:
         args.offline = True
+    elif args.local_bases:
+        parser.error("--local-bases requires --material-catalog")
     if args.offline and args.capability != "web" and args.wheelhouse is None and not args.material_catalog:
         parser.error("Offline Python builds require --wheelhouse")
     if args.capability != "native" and (args.native_build or args.source_directory):
@@ -1170,6 +1174,14 @@ def main():
         }
         if store:
             inputs["material_catalog"] = store.receipt()
+        if args.local_bases:
+            # This script is also used inside a small wheel staging layer without the host OCI tools.
+            if __package__:
+                from . import offline_docker
+            else:
+                import offline_docker
+            path, checksum = args.local_bases
+            inputs["local_bases"] = offline_docker.resolve_bindings(Path(path), checksum, arguments, store.root)
         if args.capability == "native":
             inputs["native_recipe"] = {"path": descriptor.relative_to(context).as_posix(),
                                        "sha256": sha256(descriptor.read_bytes()).hexdigest()}
@@ -1209,6 +1221,8 @@ def main():
         purpose = "build"
         if args.cache_check:
             purpose = "check-" + args.cache_check
+            if args.local_bases:
+                purpose += "-cold" if args.cold else "-warm"
         tag = f"{repository}:{purpose}-{source_date}-g{commit[:12]}-{key}"
         metadata = tmp / "build.json"
         cmd = [
@@ -1225,8 +1239,19 @@ def main():
             str(definition),
             *target,
         ]
-        if args.offline:
+        build_arguments = arguments
+        if args.local_bases:
+            builder = offline_docker.current_builder()
+            offline_builder((), builder=builder)
+            if offline_docker.inspect_local(tag) is not None:
+                raise ValueError("Local result tag already exists: " + tag)
+            options, build_arguments = offline_docker.build_contexts(inputs["local_bases"], arguments)
+            for item in inputs["local_bases"]["bindings"].values():
+                offline_docker.matches(item)
+            cmd.extend(["--builder", builder, *options])
+        elif args.offline:
             offline_builder(arguments.values())
+        if args.offline:
             cmd.extend(["--platform=linux/amd64", "--pull=false", "--network=none", "--build-arg", "SIM_BUILD_OFFLINE=1"])
         if "NATIVE_PYTHON_IMAGE" in arguments:
             cmd.extend(["--build-arg", "NATIVE_RUNTIME_STAGE=native-with-python"])
@@ -1236,15 +1261,20 @@ def main():
                         "--build-arg", "SOURCE_DATE_EPOCH=" + epoch])
             if args.cold:
                 cmd.append("--no-cache")
-        for name, value in {**arguments, **build_sources, "SOURCE_COMMIT": commit}.items():
+        for name, value in {**build_arguments, **build_sources, "SOURCE_COMMIT": commit}.items():
             cmd.extend(["--build-arg", name + "=" + value])
         started = monotonic()
         subprocess.run([*cmd, str(context)], check=True)
         elapsed = round(monotonic() - started, 3)
-        digest = json.loads(metadata.read_text())["containerimage.digest"]
+        details = json.loads(metadata.read_text())
+        digest = details["containerimage.digest"]
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise ValueError("The builder did not report a manifest digest")
         local_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", tag], text=True).strip()
+        if args.local_bases:
+            if details.get("containerimage.config.digest", local_id) != local_id:
+                raise ValueError("Local tag differs from build metadata")
+            offline_docker.check_build(inputs["local_bases"], arguments, tag, local_id)
         result = {"schema": "sim-platform-image-receipt.v1", **inputs, "local_tag": tag, "manifest_digest": digest,
                   "local_id": local_id}
         if args.cache_check:

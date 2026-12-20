@@ -182,12 +182,15 @@ def resolve_base(root: Path, reference, record):
     )
 
 
-def inspect_base(root: Path, reference, record, *, verify_layers=False, max_tar_bytes=None):
+def inspect_base(root: Path, reference, record, **kwargs):
+    return inspect_image(resolve_base(root, reference, record), **kwargs)
+
+
+def inspect_image(image, *, verify_layers=False, max_tar_bytes=None):
     """Read the pinned metadata and optionally hash compressed layers or also their uncompressed diff IDs."""
     if max_tar_bytes is not None:
         _require(type(max_tar_bytes) is int and max_tar_bytes > 0, "Expected a positive tar budget")
         verify_layers = True
-    image = resolve_base(root, reference, record)
     expanded = 0
     if verify_layers:
         for (path, digest), diff_id in zip(image.layers, image.diff_ids, strict=True):
