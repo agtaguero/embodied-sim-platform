@@ -1,4 +1,4 @@
-"""Compare one isolated time-slicing trial with two Pod inventories. No dispatch or clearance."""
+"""Review a time-slicing trial and, for cancellation, a third Pod inventory. No dispatch or clearance."""
 
 import argparse
 from collections import defaultdict
@@ -16,7 +16,7 @@ from local_platform.cluster_execution.profile_v2 import (
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev.check_gpu_pair import (
     GPU, METRICS, MODE, SHARED, _pod_requests, claims_devices, has_device,
-    inspect_pair, inspect_pods, inspect_trial_quota, pod_state,
+    inspect_pair, inspect_pods, inspect_trial_quota, pod_exit_evidence, pod_state,
 )
 from scripts.dev.gpu_pair_records import PeerLaunch, Review, inspect_bindings, inspect_jobs
 
@@ -49,9 +49,10 @@ def _devices(profile, witness, physical):
     return plans, free
 
 
-def _observed_pod(node, inventory, witness, *, done):
+def _observed_pod(node, inventory, witness, *, done, deleting=False):
     occupancy = inspect_pods(node, inventory)
-    if occupancy.get("bound_blockers") != int(not done) or occupancy["pods"]["unassigned"]:
+    # The original Pod is still a blocker at the deletion sample, even after both exits.
+    if occupancy.get("bound_blockers") != int(not done or deleting) or occupancy["pods"]["unassigned"]:
         raise ValueError("Unexpected device occupancy or unassigned GPU requests during trial")
     matches = [pod for pod in inventory["items"] if pod["metadata"]["uid"] == witness["pod_uid"]]
     if len(matches) != 1:
@@ -73,8 +74,11 @@ def _observed_pod(node, inventory, witness, *, done):
             or pod_state(item)[1] != "completed"
         ):
             raise ValueError("Extra trial Job Pod or competing Pod in the dedicated namespace")
-    if (pod_state(pod) != (True, "completed" if done else "active")
-            or not done and status.get("phase") != "Running"):
+    if deleting:
+        if (not _instant(meta.get("deletionTimestamp")) or pod_exit_evidence(pod) != (True, True)):
+            raise ValueError("Cancellation requires complete exit evidence for the original deleting Pod")
+    elif (pod_state(pod) != (True, "completed" if done else "active")
+          or not done and status.get("phase") != "Running"):
         raise ValueError("Trial needs a running Pod followed by complete exit evidence")
     return pod, objects
 
@@ -147,14 +151,16 @@ def _running_window(first, last):
     return start, end, complete
 
 
-def _device_windows(first, trial, active, finished):
+def _device_windows(first, trial, active, finished, *, drained=None):
     # A competing Pod can start and finish between the two samples. Count it once
     # by UID. Its terminal status establishes exit, not the absence of contention.
     uid, node = trial["metadata"]["uid"], trial["spec"]["nodeName"]
     start, end, complete = _running_window(first, trial)
     others = defaultdict(set)
     initial = {}
-    for snapshot in (active, finished):
+    for snapshot in (active, finished, drained):
+        if snapshot is None:
+            continue
         for item in snapshot["items"]:
             meta = item["metadata"]
             other = meta["uid"]
@@ -163,16 +169,16 @@ def _device_windows(first, trial, active, finished):
             placement = item["spec"].get("nodeName")
             local_exit = (not placement or placement == node) and pod_state(item) == (True, "completed")
             identity = meta["namespace"], meta["name"], placement
-            if snapshot is active:
+            if other not in initial:
                 initial[other] = identity
-            elif other in initial and (local_exit or other in others):
+            elif local_exit or other in others:
                 # The same UID cannot exit here and also be queued for an incompatible pool.
                 if not local_exit or other not in others or initial[other] != identity:
                     others[other].add((None, None, False))
             if local_exit:
                 others[other].add(_window(item) if placement else (None, None, False))
 
-    overlap = unknown = 0
+    overlap = unknown = later = 0
     for windows in others.values():
         if any(start and low and start < high and low < end for low, high, _ in windows):
             overlap += 1
@@ -181,9 +187,14 @@ def _device_windows(first, trial, active, finished):
         # Equal timestamps may have been rounded to the same second.
         if not complete or len(windows) != 1 or not observed or start == high or low == end:
             unknown += 1
+        elif end < low:
+            later += 1
     state = "insufficient-evidence" if unknown or not complete else "no-overlap-in-snapshots"
-    return {"state": "overlap-observed" if overlap else state, "trial_window_complete": complete,
-            "completed_others": len(others), "overlap": overlap, "unknown": unknown}
+    report = {"state": "overlap-observed" if overlap else state, "trial_window_complete": complete,
+              "completed_others": len(others), "overlap": overlap, "unknown": unknown}
+    if drained is not None:
+        report["completed_after_trial"] = later
+    return report
 
 
 def _different_allocation(row, expected):
@@ -316,10 +327,35 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects, launch)
     return review.report()
 
 
+def _drain(review, drained, original, history):
+    """The foreground delete must not hide a retry, a retained UID or another request."""
+    version = drained["metadata"]["resourceVersion"]
+    if any(version == prior["metadata"]["resourceVersion"] for prior in history):
+        review.blocked.add("repeated-pod-list")
+    meta = original["metadata"]
+    owner = next(o for o in meta["ownerReferences"] if o.get("controller") is True)
+    retained = {(p["metadata"]["uid"], p["metadata"]["name"]) for p in history[0]["items"]
+                if p["metadata"]["namespace"] == meta["namespace"]}
+    for inventory in (history[1], drained):
+        for item in inventory["items"]:
+            other = item["metadata"]
+            if other["uid"] == meta["uid"]:
+                if inventory is drained:
+                    review.blocked.add("original-pod-present")
+                continue
+            if (any(o.get("uid") == owner["uid"] for o in other.get("ownerReferences", []))
+                    or other["namespace"] == meta["namespace"] and (other["uid"], other["name"]) not in retained):
+                review.blocked.add("replacement-pod")
+    if "repeated-pod-list" not in review.blocked:
+        return "original-pod-present" not in review.blocked
+
+
 def audit(node, plugin, document, reserve, witness, active, final_node, finished, *,
           trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None,
-          expected_warmup_seconds=None):
+          expected_warmup_seconds=None, cancelled=False, drained_node=None, drained_pods=None):
     """Cross-check operator-supplied records. No file here authenticates its own source."""
+    if type(cancelled) is not bool or (not cancelled and (drained_node is not None or drained_pods is not None)):
+        raise ValueError("Use --cancelled to review post-deletion samples")
     binding = {"node_uid", "namespace", "job_uid", "pod_uid", "exclusive_profile_sha256", "gpu_uuid"}
     if (set(witness) != binding | {"evidence"}
             or any(not isinstance(witness[k], str) or not witness[k].strip() for k in binding)):
@@ -344,7 +380,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
         profile = ClusterProfile.from_dict(document)
         plans, free = _devices(profile, witness, budget["physical"])
         first, first_objects = _observed_pod(node, active, witness, done=False)
-        last, last_objects = _observed_pod(final_node, finished, witness, done=True)
+        last, last_objects = _observed_pod(final_node, finished, witness, done=True, deleting=cancelled)
         start_ids, start_images, _ = _containers(first, plans, done=False)
         end_ids, end_images, exits = _containers(last, plans, done=True)
     except AttemptFenced as exc:
@@ -359,16 +395,60 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     # The measurements may be asynchronous. Do not sum free memory or charge the reserve twice.
     requested = sum(resources["gpu_memory_mib"] for _, resources in plans.values())
     launch = PeerLaunch(profile, trial_values, expected_warmup_seconds)
-    return {"check": "offline-paired-observations", "admission": False, "reuse_authorized": False,
-            "profile_sha256": before["exclusive_profile_sha256"], "same_physical_uuid_reported": True,
-            "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,
-                                              max(first_objects, last_objects), launch),
-            "job_contract": inspect_jobs(profile, (first, last), active_job, finished_job, launch),
-            "device_windows": _device_windows(first, last, active, finished),
-            "reserved_margin_mib": budget["remaining"], "observed_free_mib": free,
-            "min_free_minus_demand_mib": min(free.values()) - requested,
-            "runtime_image_ids": "stable" if len(start_images) == len(end_images) == 2 else "incomplete",
-            "final_node_projection": final_status, "terminal_phase": last["status"]["phase"], "exit_codes": exits}
+    result = {"check": "offline-paired-observations", "admission": False, "reuse_authorized": False,
+              "profile_sha256": before["exclusive_profile_sha256"], "same_physical_uuid_reported": True,
+              "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,
+                                                max(first_objects, last_objects), launch),
+              "job_contract": inspect_jobs(profile, (first, last), active_job, finished_job, launch, cancelled=cancelled),
+              "reserved_margin_mib": budget["remaining"], "observed_free_mib": free,
+              "min_free_minus_demand_mib": min(free.values()) - requested,
+              "runtime_image_ids": "stable" if len(start_images) == len(end_images) == 2 else "incomplete",
+              "final_node_projection": final_status, "terminal_phase": last["status"]["phase"], "exit_codes": exits}
+    if not cancelled:
+        result["device_windows"] = _device_windows(first, last, active, finished)
+        return result
+
+    # Container termination, a later all-namespace inventory and physical
+    # release are separate facts. These files cannot establish the last one.
+    review = Review(launch)
+    for name in ("trial_contract", "job_contract"):
+        review.blocked.update(result[name]["blocked_by"])
+        review.missing.update(result[name]["missing"])
+    if final_status != "matches":
+        review.blocked.add("exit-node")
+    if result["runtime_image_ids"] != "stable":
+        review.missing.add("runtime-images")
+    if finished_job is not None and "malformed-job" not in review.blocked:
+        if not _instant(finished_job.get("metadata", {}).get("deletionTimestamp")):
+            review.blocked.add("job-deletion")
+    headroom, windows, absent = "unknown", None, None
+    if drained_node is None or drained_pods is None:
+        review.missing.add("drain-snapshot")
+    else:
+        try:
+            projection = inspect_pair(drained_node, plugin, document, reserve, pod_inventory=drained_pods,
+                                      trial_quota=quota)
+            if (drained_node["metadata"]["name"] != node["metadata"]["name"]
+                    or projection["node_uid"] != before["node_uid"] or projection["vram_mib"] != budget):
+                review.blocked.add("drain-node")
+            else:
+                absent = _drain(review, drained_pods, last, (active, finished))
+            windows = _device_windows(first, last, active, finished, drained=drained_pods)
+            balance = projection["request_headroom"]
+            review.blocked.update(balance["blocked_by"])
+            review.missing.update(balance["unknown"])
+            if absent is not None:
+                headroom = balance["state"]
+        except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+            review.blocked.add("invalid-drain-snapshot")
+    windows = windows or _device_windows(first, last, active, finished)
+    result["device_windows"] = windows
+    if windows["overlap"] or windows.get("completed_after_trial"):
+        review.blocked.add("competing-device-use")
+    if windows["unknown"] or not windows["trial_window_complete"]:
+        review.missing.add("device-windows")
+    result["cancellation"] = {**review.report(), "original_pod_absent": absent, "request_headroom": headroom}
+    return result
 
 
 def main():
@@ -381,6 +461,9 @@ def main():
                         help="Frozen request's warmup idle seconds, or 0 for an ordinary evaluation")
     parser.add_argument("--active-job", type=Path, help="Optional batch/v1 Job snapshot while both containers ran")
     parser.add_argument("--finished-job", type=Path, help="Optional batch/v1 Job snapshot after both containers exited")
+    parser.add_argument("--cancelled", action="store_true", help="Review a foreground cancellation and its Pod drain")
+    parser.add_argument("--drained-node", type=Path, help="Same Node after removal of the original Pod")
+    parser.add_argument("--drained-pods", type=Path, help="Full all-namespace PodList after removal of the original Pod")
     parser.add_argument("--priority-class", type=Path)
     parser.add_argument("--protect-namespace", action="append")
     args = parser.parse_args()
@@ -396,6 +479,9 @@ def main():
                        load(args.witness), load(args.active_pods), load(args.final_node), load(args.finished_pods),
                        trial_values=load(args.trial_values) if args.trial_values else None,
                        expected_warmup_seconds=args.expected_warmup_seconds,
+                       cancelled=args.cancelled,
+                       drained_node=load(args.drained_node) if args.drained_node else None,
+                       drained_pods=load(args.drained_pods) if args.drained_pods else None,
                        active_job=load(args.active_job) if args.active_job else None,
                        finished_job=load(args.finished_job) if args.finished_job else None,
                        priority_class=load(args.priority_class) if args.priority_class else None,

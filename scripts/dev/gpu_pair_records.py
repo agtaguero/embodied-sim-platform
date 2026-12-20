@@ -327,14 +327,23 @@ def _template(review, profile, template, pod, name):
     _pod_spec(review, profile, spec, name, None)
 
 
-def _status(review, status, pod):
+def _status(review, status, pod, *, deleting):
     phase = pod["status"]["phase"]
     running = phase == "Running"
-    for key, target in (("active", running), ("succeeded", phase == "Succeeded"),
-                        ("failed", phase == "Failed"), ("terminating", False)):
-        if target or key in status:  # Zero-valued Job counters are normally omitted.
-            review.require(status, key, int(target), "job-counts")
-    if "ready" in status and (type(status["ready"]) is not int or not 0 <= status["ready"] <= int(running)):
+    if deleting:
+        # A foreground delete can retain pre-cancellation counters. They can
+        # describe at most one Pod and never override either container's exit.
+        counts = [status.get(key, 0) for key in ("active", "terminating", "failed", "succeeded")]
+        other = "succeeded" if phase == "Failed" else "failed"
+        if (any(type(n) is not int or n < 0 for n in counts) or sum(counts) > 1 or status.get(other)):
+            review.blocked.add("job-counts")
+    else:
+        for key, target in (("active", running), ("succeeded", phase == "Succeeded"),
+                            ("failed", phase == "Failed"), ("terminating", False)):
+            if target or key in status:  # Zero-valued Job counters are normally omitted.
+                review.require(status, key, int(target), "job-counts")
+    active = status.get("active", 0) if deleting else int(running)
+    if "ready" in status and (type(status["ready"]) is not int or not 0 <= status["ready"] <= active):
         review.blocked.add("job-counts")
     for outcome in ("failed", "succeeded"):
         pending = status.get("uncountedTerminatedPods", {}).get(outcome, [])
@@ -351,11 +360,11 @@ def _status(review, status, pod):
         expected = "Complete" if phase == "Succeeded" else "Failed"
         if signals & ({"FailureTarget", "Failed"} if expected == "Complete" else {"SuccessCriteriaMet", "Complete"}):
             review.blocked.add("job-condition")
-        elif expected not in signals:
+        elif not deleting and expected not in signals:
             review.missing.add("job-condition")
 
 
-def inspect_jobs(profile, pods, active_job, finished_job, launch):
+def inspect_jobs(profile, pods, active_job, finished_job, launch, *, cancelled=False):
     """Compare Job observations to the single-attempt limits in ClusterExecutor._gpu_start_blocker."""
     review = Review(launch)
     budgets = profile.policy["budgets"]
@@ -384,7 +393,14 @@ def inspect_jobs(profile, pods, active_job, finished_job, launch):
                     review.missing.add("job-request")
                 elif _binding(record) != _binding(pod["metadata"]):
                     review.blocked.add("job-request")
-            if (meta.get("deletionTimestamp") or spec.get("suspend", False) is not False
+            deleting = cancelled and label == "finished-job"
+            if deleting:
+                finalizers = meta.get("finalizers", [])
+                if not isinstance(finalizers, list):
+                    review.blocked.add("foreground-deletion")
+                elif "foregroundDeletion" not in finalizers:
+                    review.missing.add("foreground-deletion")
+            if (bool(meta.get("deletionTimestamp")) != deleting or spec.get("suspend", False) is not False
                     or spec.get("completionMode", "NonIndexed") != "NonIndexed"
                     or spec.get("podFailurePolicy") is not None):
                 review.blocked.add("job-policy")
@@ -392,7 +408,7 @@ def inspect_jobs(profile, pods, active_job, finished_job, launch):
                                  ("activeDeadlineSeconds", deadline)):
                 review.require(spec, field, value, "job-policy")
             _template(review, profile, template, pod, owner.get("name"))
-            _status(review, job.get("status", {}), pod)
+            _status(review, job.get("status", {}), pod, deleting=deleting)
         except (AttributeError, KeyError, IndexError, TypeError, ValueError):
             review.blocked.add("malformed-job")
     if len(versions) == 2 and versions[0] == versions[1]:

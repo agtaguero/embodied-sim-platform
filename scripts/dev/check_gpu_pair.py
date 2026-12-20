@@ -94,8 +94,8 @@ def claims_devices(resources):
             or has_device(resources.get("limits", {})))
 
 
-def pod_state(pod):
-    """Conservatively count declared device use, including init, restart and resize state."""
+def pod_exit_evidence(pod):
+    """Separate the declared device requests and recorded exits from pending garbage collection."""
     spec = pod["spec"]
     status = pod.get("status", {})
     requested = (bool(spec.get("resourceClaims") or status.get("resourceClaimStatuses"))
@@ -122,11 +122,18 @@ def pod_state(pod):
             if (set(state) != {"terminated"} or type(exit_state.get("exitCode")) is not int
                     or exit_state.get("reason") in {"NodeLost", "ContainerStatusUnknown"}):
                 finished = False
+    return requested, finished
+
+
+def pod_state(pod):
+    """A deleting Pod remains a blocker even when all containers have stopped."""
+    requested, finished = pod_exit_evidence(pod)
     if pod["metadata"].get("deletionTimestamp"):
         return requested, "deleting"
     if finished:
         return requested, "completed"
-    return requested, "unconfirmed" if status.get("phase") in {"Failed", "Succeeded", "Unknown"} else "active"
+    phase = pod.get("status", {}).get("phase")
+    return requested, "unconfirmed" if phase in {"Failed", "Succeeded", "Unknown"} else "active"
 
 
 def _pod_requests(pod):
