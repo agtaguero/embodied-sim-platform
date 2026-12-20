@@ -1,0 +1,211 @@
+"""Cancellation across the two one-GPU ManiSkill profiles, with a simulated Kubernetes API."""
+
+from contextlib import closing
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from local_platform.cluster_execution import AttemptStore, ClusterExecutor, ClusterProfile
+from local_platform.cluster_execution.artifacts import MANIFEST_FILE, OBJECT_SCHEMA, digest
+from local_platform.cluster_execution.models import POD_FINALIZER, AttemptConflict, AttemptFenced
+from local_platform.cluster_execution.protocol import AttemptProtocol
+from tests.cluster_execution import test_executor as cluster
+from tests.cluster_execution.test_gpu_grants import evidence
+from tests.cluster_execution.test_profile_v2 import maniskill_profile_document
+
+rig = cluster.rig
+
+
+@pytest.fixture
+def pairs(rig, monkeypatch):
+    profiles = {}
+    for adapter, checkpoint in (
+        ("maniskill-ppo", "maniskill-ppo.LiftPegUpright-v1.pd_joint_delta_pos"),
+        ("maniskill-rgb-sac", "rgb-sac"),
+    ):
+        doc = maniskill_profile_document(rig, adapter, checkpoint)
+        doc.update(id=adapter, placement={"priorityClassName": "sim-batch"})
+        profiles[adapter] = ClusterProfile.from_dict(doc)
+    rig.config = replace(
+        rig.config, profiles=profiles, volumes=(), artifact_backend="s3", callback_url="https://api/internal/v1"
+    )
+    rig.kube.objects["priorityclasses"] = {"sim-batch": {"preemptionPolicy": "Never"}}
+    sim = profiles["maniskill-ppo"]
+    rig.kube.save(
+        "nodes",
+        {
+            "metadata": {
+                "name": "worker-node",
+                "labels": {
+                    **sim.gpu_class.node_selector,
+                    "nvidia.com/gpu.memory": "24564",
+                    "nvidia.com/gpu.count": "1",
+                },
+            },
+            "status": {
+                "capacity": {"nvidia.com/gpu": "1"},
+                "allocatable": {"nvidia.com/gpu": "1"},
+                "conditions": [{"type": "Ready", "status": "True"}],
+            },
+        },
+    )
+    rig.bootstrap = evidence(image=sim.image, cpu=4, ram=12288)
+    rig.bootstrap["policy"] = evidence(None, image=sim.policy["topology"]["policy_image"], cpu=1, ram=2048)
+
+    # Stub object resolution only. Exercise bundle validation and freeze the actual paired Job.
+    ref = "artifact://default/00000000-0000-4000-8000-000000000002@1"
+    descriptor = {"path": MANIFEST_FILE, "size_bytes": 128, "sha256": "e" * 64}
+    revisions = {
+        ref: {"sha256": "a" * 64, "files": [descriptor]},
+        sim.model_artifact["ref"]: {
+            "sha256": sim.model_artifact["sha256"],
+            "files": [{"path": "checkpoints/fixture", "size_bytes": 16, "sha256": "d" * 64}],
+        },
+    }
+    objects = SimpleNamespace(resolve=lambda project, name: revisions[name])
+    monkeypatch.setattr("local_platform.cluster_execution.artifact_store.api.configured_artifacts", lambda _: objects)
+    rig.payload = {
+        "schema": OBJECT_SCHEMA,
+        "artifact_ref": ref,
+        "artifact_manifest_sha256": revisions[ref]["sha256"],
+        "input_subdirectory": "bundle",
+        "input_manifest_sha256": digest([]),
+        "inputs": descriptor,
+        "invocation": {"source": "maniskill_native"},
+    }
+    return rig
+
+
+def assigned(rig, executor, attempt):
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    pod = rig.kube.pod(job, name=attempt["job_name"] + "-pod")
+    assert {c["name"] for c in pod["spec"]["containers"]} == {"worker", "policy"}
+    pod["status"]["containerStatuses"].append({"name": "policy", "state": {"running": {}}})
+    executor.reconcile(attempt["attempt_id"])
+    auth = {
+        "fencing_token": attempt["fencing_token"],
+        "pod_uid": pod["metadata"]["uid"],
+        "token": executor.store.worker_token(attempt["attempt_id"]),
+    }
+    return job, pod, auth
+
+
+def cancel_with_policy_running(rig, executor):
+    first = executor.submit("native", "lift", handler="service.native", profile_id="maniskill-ppo", payload=rig.payload)
+    key = first["attempt_id"]
+    job, pod, auth = assigned(rig, executor, first)
+    assert executor.start_worker(key, evidence=rig.bootstrap, **auth)["accepted"]
+    assert executor.cancel(key)["state"] == "cancelling"
+    assert executor.heartbeat(key, **auth)["cancelled"]
+    pod["metadata"]["deletionTimestamp"] = job["metadata"]["deletionTimestamp"]
+    pod["status"]["containerStatuses"][0]["state"] = {"terminated": {"exitCode": 143}}
+    assert not executor.reconcile(key)["cleanup_complete"]
+    assert POD_FINALIZER in pod["metadata"]["finalizers"]
+    return key, job, pod, auth
+
+
+def assert_no_publication(rig, executor, key, auth):
+    result = {"status": "succeeded", "bootstrap": rig.bootstrap, "cleanup_complete": True}
+    with pytest.raises(AttemptFenced, match="cannot publish"):
+        executor.publish(key, result=result, **auth)
+    assert executor.store.get(key)["result_sha256"] is None
+
+
+def test_cpu_policy_exit_and_foreground_cleanup_fence_the_card_across_restart(pairs, monkeypatch, tmp_path):
+    # SQLite checks placement synchronously. Capture split-callback invalidations here;
+    # the PostgreSQL test below exercises the actual observation lease and queue.
+    def controller(store):
+        monkeypatch.setattr(store, "invalidate_absent_pods", Mock(), raising=False)
+        return ClusterExecutor(store, pairs.client, pairs.config)
+
+    executor = controller(pairs.store)
+    key, job, pod, auth = cancel_with_policy_running(pairs, executor)
+    pairs.store.invalidate_absent_pods.assert_called_with(key, [])
+    pairs.store.close()
+    with closing(AttemptStore(tmp_path)) as store:
+        executor = controller(store)
+        assert_no_publication(pairs, executor, key, auth)
+        with pytest.raises(AttemptConflict, match="cleanup"):
+            executor.submit(
+                "native",
+                "lift",
+                handler="service.native",
+                profile_id="maniskill-ppo",
+                payload=pairs.payload,
+                retry=True,
+            )
+
+        # Simulate a premature allocation by the plugin after the GPU side exited.
+        other = executor.submit(
+            "native", "cube", handler="service.native", profile_id="maniskill-rgb-sac", payload=pairs.payload
+        )
+        _, _, next_auth = assigned(pairs, executor, other)
+        other_key = other["attempt_id"]
+
+        def blocked():
+            assert not executor.reconcile(key)["cleanup_complete"]
+            with pytest.raises(AttemptFenced, match="GPU reservation"):
+                executor.start_worker(other_key, evidence=pairs.bootstrap, **next_auth)
+            assert store.get(other_key)["pod_uid"] is None
+
+        blocked()
+        pod["status"]["phase"] = "Failed"
+        policy = pod["status"]["containerStatuses"].pop()
+        blocked()
+        assert not store.pods(key)[0]["terminal"]
+        assert POD_FINALIZER in pod["metadata"]["finalizers"]
+        policy["state"] = {"terminated": {"exitCode": 0}}
+        pod["status"]["containerStatuses"].append(policy)
+        blocked()
+        assert store.pods(key)[0]["terminal"]
+        assert POD_FINALIZER not in pairs.kube.objects["pods"][pod["metadata"]["name"]]["metadata"]["finalizers"]
+        job["metadata"]["finalizers"].remove("foregroundDeletion")
+        result = executor.reconcile(key)
+        assert result["state"] == "cancelled" and result["cleanup_complete"]
+        assert executor.start_worker(other_key, evidence=pairs.bootstrap, **next_auth)["accepted"]
+        assert_no_publication(pairs, executor, key, auth)
+
+
+def test_postgres_single_slot_waits_for_cpu_policy_and_reclaims_original_uid(pairs, postgres_credentials, tmp_path):
+    with closing(AttemptStore.from_environment(tmp_path)) as store:
+        store.db.execute(
+            "UPDATE execution_pools SET active_capacity=1,gpu_profile_digests=%s WHERE id='gpu'",
+            ([p.sha256 for p in pairs.config.profiles.values()],),
+        )
+        executor = ClusterExecutor(store, pairs.client, pairs.config)
+        key, job, pod, auth = cancel_with_policy_running(pairs, executor)
+        request = executor.frozen_request(
+            handler="service.native", profile_id="maniskill-rgb-sac", payload=pairs.payload
+        )
+        queued = store.accept_task("native", "cube", "cube", request)
+        assert store.prepare_queued(pairs.config.namespace) is None
+
+    with closing(AttemptStore.from_environment(tmp_path)) as store:
+        executor = ClusterExecutor(store, pairs.client, pairs.config)
+        assert_no_publication(pairs, executor, key, auth)
+        job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+        assert not executor.reconcile(key)["cleanup_complete"]
+        assert store.prepare_queued(pairs.config.namespace) is None
+        waiting = store.task_detail(queued["id"], project="default")
+        assert waiting["status"] == "QUEUED" and waiting["dispatch_blocker"] == "ACTIVE_POOL_FULL"
+        assert waiting["attempts"] == []
+        lease = store.db.execute("SELECT state FROM worker_leases WHERE attempt_id=%s", (key,)).fetchone()
+        assert lease["state"] == "REVOKED"
+        pod["status"]["phase"] = "Failed"
+        pod["status"]["containerStatuses"][1]["state"] = {"terminated": {"exitCode": 0}}
+        stopped = executor.reconcile(key)
+        assert stopped["state"] == "cancelled" and stopped["cleanup_complete"]
+        assert_no_publication(pairs, executor, key, auth)
+        proof = store.db.execute("SELECT evidence FROM reclamation_evidence WHERE attempt_id=%s", (key,)).fetchone()[0]
+        assert (proof["job_uid"], proof["pod_uid"]) == (job["metadata"]["uid"], auth["pod_uid"])
+        assert {c["name"]: c["exit"] for c in proof["containerStatuses"]} == {"worker": 143, "policy": 0}
+        assert not store.db.execute("SELECT 1 FROM result_candidates").fetchone()
+        assert not store.db.execute("SELECT 1 FROM publications").fetchone()
+        next_attempt = store.prepare_queued(pairs.config.namespace)
+        assert next_attempt["task_id"] == queued["id"]
+        other = executor.dispatch_attempt(next_attempt["attempt_id"])
+        _, _, next_auth = assigned(pairs, executor, other)
+        api = AttemptProtocol(store, pairs.config)
+        assert api.start_worker(other["attempt_id"], evidence=pairs.bootstrap, **next_auth)["accepted"]

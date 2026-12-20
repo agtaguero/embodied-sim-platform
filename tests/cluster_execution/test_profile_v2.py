@@ -496,13 +496,7 @@ def test_robodojo_uses_one_policy_image_and_mounts_only_the_selected_checkpoint(
         ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unknown"}})
 
 
-@pytest.mark.parametrize(("adapter", "binding"), [
-    ("maniskill-ppo", "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos"), ("maniskill-rgb-sac", "rgb-sac"),
-])
-def test_maniskill_cpu_policy_mounts_only_checkpoints_and_sees_no_gpu(rig, adapter, binding):
-    from unittest.mock import patch
-    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
-
+def maniskill_profile_document(rig, adapter, binding):
     ref = {"ref": "artifact://default/00000000-0000-4000-8000-000000000001@1", "sha256": "c" * 64}
     peer = {"cpu_slots": 1, "memory_mib": 2048, "ephemeral_storage_mib": 1024, "gpu_memory_mib": 0}
     topology = {"kind": "simulator-policy", "adapter": adapter, "checkpoint_id": binding,
@@ -511,6 +505,18 @@ def test_maniskill_cpu_policy_mounts_only_checkpoints_and_sees_no_gpu(rig, adapt
     doc.update(topology=topology, handlers=["service.native", "service.native_preflight"], model_artifact=ref,
                resources={"cpu_slots": 5, "memory_mib": 14336, "ephemeral_storage_mib": 8192, "gpu_memory_mib": 6144},
                gpu_class={"product": "fixture", "memory_mib": 24564})
+    return doc
+
+
+@pytest.mark.parametrize(("adapter", "binding"), [
+    ("maniskill-ppo", "maniskill-ppo.AnymalC-Reach-v1.pd_joint_delta_pos"), ("maniskill-rgb-sac", "rgb-sac"),
+])
+def test_maniskill_cpu_policy_mounts_only_checkpoints_and_sees_no_gpu(rig, adapter, binding):
+    from unittest.mock import patch
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+
+    doc = maniskill_profile_document(rig, adapter, binding)
+    topology = doc["topology"]
     profile = ClusterProfile.from_dict(doc)
     rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(), artifact_backend="s3",
                                          callback_url="https://api/internal/v1")
