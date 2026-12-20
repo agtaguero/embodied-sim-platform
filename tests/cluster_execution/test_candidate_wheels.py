@@ -19,7 +19,7 @@ def test_build_only_inputs_do_not_change_the_robotwin_native_identity():
 
 
 @pytest.mark.parametrize("role, packages, wheels, sources, unresolved", [
-    ("bench-robocasa", 68, 68, 0, {}),
+    ("bench-robocasa", 69, 69, 0, {}),
     ("bench-robotwin", 154, 153, 1, {}),
     ("bench-robodojo", 295, 288, 6, {"triton": "origin-conflict"}),
     ("policy-octo", 100, 98, 1, {"jaxlib": "missing-digest"}),
@@ -56,7 +56,7 @@ def test_loaded_wheels_need_matching_digests_names_and_target_tags(fault):
             audit.check(store, "bench-robocasa")
     else:
         result = audit.check(store, "bench-robocasa")
-        assert result["present"] == {"evdev": filename} and len(result["missing_sha256"]) == 67
+        assert result["present"] == {"evdev": filename} and len(result["missing_sha256"]) == 68
         assert result["base_dependency_conflicts"] is None
 
 

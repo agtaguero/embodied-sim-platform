@@ -197,6 +197,8 @@ def compare(root, base, target, catalog, roles):
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
         if path == "scripts/dev/check_candidate_wheels.py":
             return set(WHEEL_INPUTS) | {"bench-libero"}
+        if path == "scripts/dev/check_robocasa_inputs.py":
+            return {"bench-robocasa"}
         for role, candidates in WHEEL_INPUTS.items():
             if path in candidates:
                 return {role} | locks.get(path, set())
