@@ -245,6 +245,23 @@ RoboCasa 仿真端本身会载入评测入口及客户端。另给已留存的�
 若遇原包损坏、仓库或子模块不符，先停止这批入库。最后在无本机检出目录的工作区重跑默认检查。
 成功仅说明源码可还原。[本站核验范围](../validation/local-workstation-audit-20261220.md#六个角色的源码还原)另列缺失的运行条件。
 
+### 生成本地软件回归回执
+
+用已核验的开发解释器在干净工作树运行，输出路径取仓库外尚不存在的私有目录。
+测试使用独立临时数据根。与 CI 软件任务相同，设置已固定的 Panda 素材路径。
+
+```bash
+export SIM_PLATFORM_TEST_PANDA_ASSETS="$PWD/.runtimes/assets/mujoco-menagerie-b0655057a9df/franka_emika_panda"
+.venv/bin/python -B scripts/dev/local_regression.py --commit "$MAIN_COMMIT" --output "$CHECK_DIR"
+```
+
+[入口](../../scripts/dev/local_regression.py)分别在测试前后核对完整提交和工作树。
+固定运行 `tests` 中排除 `native`、`gpu`、`egl` 标记后的套件。保留通过与跳过数，
+不继承数据库和对象存储连接配置。单独验证[专用环境](local-development.md#软件检查)、前端和原生任务。
+进程失败、无通过项、JUnit 结果不一致或源码变化时，不产生成功回执。
+保留 `regression.json`、`pytest.xml` 和 `pytest.log` 在本机，日志可能含本地路径或测试内容。
+从受信任运行器单独取得 `receipt_sha256`。哈希可检查内容是否变化，无法证明回执来源。
+
 ### 核对本地主线事件
 
 首个站点版本验收后，给交接检查传入本地受控事件的完整提交号、站点绝对路径、已核对的材料索引和基础镜像摘要。在工程外选一个全新私有输出路径。两次检查之间不改参数。
