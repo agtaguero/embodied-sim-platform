@@ -8,6 +8,14 @@ import uuid
 import pytest
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    """Mark direct and transitive database consumers before pytest applies -m."""
+    for item in items:
+        if {"postgres_credentials", "empty_postgres_target"}.intersection(getattr(item, "fixturenames", ())):
+            item.add_marker(pytest.mark.postgres)
+
+
 @pytest.fixture
 def postgres_credentials(tmp_path, monkeypatch):
     admin_file = os.environ.get("SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE")

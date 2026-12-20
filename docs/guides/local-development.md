@@ -93,6 +93,10 @@ bash scripts/dev/test_postgres.sh
 
 脚本以当前用户创建临时数据库目录，通过私有 Unix socket 运行真实 PostgreSQL，每个用例使用独立数据库。可用 `PG_BINDIR` 和 `PG_SHAREDIR` 指定已安装的服务端工具与初始化资料。
 
+隔离阶段按 `postgres` 标记选择整个测试目录中直接或间接依赖两种数据库夹具的用例，包含其他模块的迁移与调度测试。
+可先用 `.venv/bin/python -B -m pytest --collect-only -q -m postgres tests` 复核选集。收集阶段不启动数据库。
+同时依赖对象存储的用例还需单独满足其条件。其他软件检查仍覆盖不需要数据库的用例。
+
 为独立 Kubernetes 控制实例启用 PostgreSQL 时，将 libpq 连接串文件挂载为 `SIM_PLATFORM_DATABASE_CREDENTIAL_FILE`，将至少 32 字节的随机密钥文件挂载为 `SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE`。控制面各次启动使用同一份密钥来恢复同一 attempt 的回调令牌。数据库仅保存令牌散列。初始化或升级选定的数据库使用以下命令。
 
 ```bash
