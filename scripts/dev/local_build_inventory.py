@@ -14,9 +14,15 @@ else:
 
 
 PREFIX = "sim-platform-build/"
+PENDING = ".build-pending-"
 ID = re.compile(r"sha256:[0-9a-f]{64}")
 ROLE = re.compile("[a-z0-9][a-z0-9-]{0,62}")
 TAG = re.compile(r"(build|check-[a-z0-9-]+-(?:cold|warm))-[0-9]{8}-g([0-9a-f]{12})-[0-9a-f]{12}")
+
+
+def pending_receipt(path):
+    """A killed builder may leave a complete-looking JSON file before its inventory readback."""
+    return any(part.startswith(PENDING) for part in Path(path).absolute().parts[:-1])
 
 
 def docker(*args):

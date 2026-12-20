@@ -111,6 +111,31 @@ def test_mixed_reuse_and_build_only_charge_new_role(pair, monkeypatch):
     assert not (pair.args.build_directory / "worker-data.json").exists()
 
 
+@pytest.mark.parametrize("failure", ["post-build-capacity", "concurrent-tag-change"])
+@pytest.mark.parametrize("phase", ["last-build", "final-readback"])
+def test_final_held_build_cannot_make_a_failed_batch_reusable(pair, monkeypatch, failure, phase):
+    last = []
+
+    def snapshot():
+        tags = dict(pair.tags)
+        if len(pair.calls) == 2:
+            last.append(True)
+        changed = len(last) >= (2 if phase == "final-readback" else 1)
+        if changed and failure == "concurrent-tag-change":
+            tags[tools.name(role="web")] = tools.IDENT
+        free = 9 if changed and failure == "post-build-capacity" else 30
+        return tools.inventory(tags, free)
+
+    monkeypatch.setattr(single.inventory, "snapshot", snapshot)
+    result = build(pair)
+    assert result["decision"] == "hold" and result["roles"]["control"]["blockers"] == [failure]
+    pair.args.existing = [(str(pair.args.build_directory / (role + ".json")), row["receipt_sha256"])
+                          for role, row in result["roles"].items()]
+    pair.args.build_directory = None
+    replay = runner.run(pair.root, pair.args)
+    assert replay["decision"] == "hold" and pair.calls == ["worker-data", "control"]
+
+
 @pytest.mark.parametrize("change", ["missing", "role-cap", "stale-digest", "unknown", "repeated-stage",
                                      "repeat-receipt", "commit", "scratch", "output", "initial", "negative", "zero"])
 def test_reject_before_creating_any_image_or_overwriting_a_file(pair, change):
@@ -217,6 +242,8 @@ def test_first_result_must_still_exist_during_the_final_readback(pair, monkeypat
     with pytest.raises(ValueError, match="no matching local image"):
         build(pair)
     assert pair.calls == ["worker-data", "control"]
+    last = json.loads((pair.args.build_directory / "control.json").read_bytes())
+    assert last["schema"] == single.HELD and last["blockers"] == ["incomplete-readback"]
 
 
 def test_actual_handoff_uses_the_accepted_release_and_rejects_an_older_commit(site, tmp_path):

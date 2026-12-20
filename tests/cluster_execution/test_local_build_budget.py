@@ -1,12 +1,18 @@
 """Bound new workstation builds. All commands and images in the tests are synthetic."""
 
+from contextlib import nullcontext
+import errno
 from hashlib import sha256
 import json
+import os
+from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
 
-from scripts.dev import build_staged_image as runner, local_build_inventory as inv
+from scripts.dev import build_staged_image as runner, local_build_inventory as inv, local_image_store as store
 
 
 COMMIT = "a" * 40
@@ -105,6 +111,8 @@ def write(path, data):
 
 @pytest.fixture
 def request_case(tmp_path, monkeypatch):
+    # No Docker or system-wide build slot is needed for these simulated inventories.
+    monkeypatch.setattr(runner, "engine_lock", lambda: nullcontext(55))
     stage = dict(schema="sim-platform-staged-materials.v1", source_commit=COMMIT, role="worker-data",
                  capability="cpu-data", base_images=BASE, material_catalog={"sha256": "c" * 64},
                  local_bases={"inputs_sha256": "f" * 64}, base_images_checked=False, target_interpreter_checked=False)
@@ -184,6 +192,124 @@ def test_builds_require_explicit_target_and_scratch_lock(request_case, monkeypat
     assert runner.run(root, options)["blockers"] == ["reserve_bytes"]
 
 
+def test_same_workstation_lock_across_processes_and_scratch_directories(tmp_path, monkeypatch):
+    second = tmp_path / "another"
+    second.mkdir()
+    identity = b"\0sim-platform.build.test." + os.urandom(16)
+    monkeypatch.setattr(runner, "ENGINE_LOCK", identity)
+    check = """from scripts.dev import build_staged_image as runner
+import sys
+from pathlib import Path
+runner.ENGINE_LOCK = bytes.fromhex(sys.argv[2])
+try:
+    with runner.serial(Path(sys.argv[1])):
+        pass
+except BlockingIOError:
+    sys.exit(23)
+"""
+    command = [sys.executable, "-B", "-c", check, str(second), identity.hex()]
+    env = dict(os.environ, TMPDIR=str(second), XDG_RUNTIME_DIR=str(second), HOME=str(second))
+    with runner.serial(tmp_path):
+        assert subprocess.run(command, env=env, cwd=runner.build.ROOT, timeout=10).returncode == 23
+    assert subprocess.run(command, env=env, cwd=runner.build.ROOT, timeout=10).returncode == 0
+    assert not list(second.iterdir())
+
+
+@pytest.mark.parametrize("reason", [errno.EADDRINUSE, errno.EPERM])
+def test_engine_lock_cannot_fall_back_to_only_a_directory_lock(tmp_path, monkeypatch, reason):
+    class Occupied:
+        def bind(self, name):
+            assert name == runner.ENGINE_LOCK and name.startswith(b"\0")
+            raise OSError(reason, "unavailable")
+
+    backend = SimpleNamespace(AF_UNIX=1, SOCK_DGRAM=2, socket=lambda *_: nullcontext(Occupied()))
+    monkeypatch.setattr(runner, "socket", backend)
+    with pytest.raises(BlockingIOError if reason == errno.EADDRINUSE else PermissionError):
+        with runner.serial(tmp_path):
+            pytest.fail("Cannot work without the system-wide build slot")
+
+
+@pytest.mark.parametrize("failure", ["post-build-capacity", "concurrent-tag-change"])
+def test_a_stopped_build_cannot_be_replayed_as_existing(request_case, monkeypatch, failure):
+    root, options, receipt, _ = request_case
+    path = options.build = root / "new"
+    calls = []
+
+    def fake_build(command, **kwargs):
+        calls.append(command)
+        write(Path(command[command.index("--receipt") + 1]), receipt)
+
+    def snapshot():
+        if not calls:
+            return inventory({})
+        tags = {receipt["local_tag"]: IDENT}
+        if failure == "concurrent-tag-change":
+            tags[name(role="web")] = OTHER
+        return inventory(tags, free=9 if failure == "post-build-capacity" else 30)
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_build)
+    monkeypatch.setattr(inv, "snapshot", snapshot)
+    first = runner.run(root, options)
+    assert first["decision"] == "hold" and first["blockers"] == [failure]
+    evidence = runner.pinned(path, first["receipt_sha256"])
+    assert evidence["schema"] == runner.HELD and evidence["blockers"] == [failure]
+    assert json.loads(evidence["original_json"]) == receipt
+    assert sha256(evidence["original_json"].encode()).hexdigest() == evidence["original_sha256"]
+    with pytest.raises(ValueError, match="Only a local build receipt"):
+        store.seal(root, evidence, 1024, 0)
+    options.build = None
+    options.existing = str(path), first["receipt_sha256"]
+    again = runner.run(root, options)
+    assert again["decision"] == "hold" and not again["verified"] and len(calls) == 1
+
+
+@pytest.mark.parametrize("failure", ["builder", "interrupted", "inventory", "destination"])
+def test_no_ordinary_receipt_visible_before_readback_or_after_an_error(request_case, monkeypatch, failure):
+    root, options, receipt, _ = request_case
+    target = options.build = root / "checked.json"
+    provisional = []
+
+    def fake_build(command, **kwargs):
+        path = Path(command[command.index("--receipt") + 1])
+        assert path.parent != root and not target.exists()
+        provisional.append(write(path, receipt))
+        if failure == "builder":
+            raise subprocess.CalledProcessError(1, command)
+
+    def snapshot():
+        assert not target.exists()
+        if not provisional:
+            return inventory({})
+        if failure == "inventory":
+            raise ValueError("Unavailable inventory")
+        if failure == "interrupted":
+            raise KeyboardInterrupt
+        target.write_bytes(b"keep the other invocation")
+        return inventory({receipt["local_tag"]: IDENT})
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_build)
+    monkeypatch.setattr(inv, "snapshot", snapshot)
+    error = {"builder": subprocess.CalledProcessError, "interrupted": KeyboardInterrupt,
+             "inventory": ValueError, "destination": FileExistsError}
+    with pytest.raises(error[failure]):
+        runner.run(root, options)
+    assert not Path(provisional[0][0]).exists()
+    if failure == "destination":
+        assert target.read_bytes() == b"keep the other invocation"
+    else:
+        evidence = json.loads(target.read_bytes())
+        assert evidence["schema"] == runner.HELD and evidence["blockers"] == ["incomplete-readback"]
+        assert evidence["original_sha256"] == provisional[0][1]
+
+
+def test_a_private_file_from_an_abruptly_stopped_builder_is_not_reusable(request_case):
+    root, options, receipt, _ = request_case
+    interrupted = root / (runner.inventory.PENDING + "interrupted")
+    interrupted.mkdir()
+    options.existing = write(interrupted / "unverified", receipt)
+    assert runner.run(root, options)["blockers"] == ["held-build-receipt"]
+
+
 @pytest.mark.parametrize("reserve_ok", [True, False])
 def test_single_serialized_offline_command_and_capacity_readback(request_case, monkeypatch, reserve_ok):
     root, options, receipt, _ = request_case
@@ -196,7 +322,9 @@ def test_single_serialized_offline_command_and_capacity_readback(request_case, m
         assert command[command.index("--local-bases") + 2] == "f" * 64
         assert command[command.index("--python-image") + 1] == BASE["PYTHON_IMAGE"]
         assert kwargs["check"]
-        write(options.build, receipt)
+        assert kwargs["pass_fds"] == (55,)
+        write(Path(command[command.index("--receipt") + 1]), receipt)
+        assert not options.build.exists()
 
     monkeypatch.setattr(runner.subprocess, "run", build_command)
     states = iter([inventory({}), inventory({receipt["local_tag"]: IDENT}, 10 if reserve_ok else 9)])
@@ -205,6 +333,16 @@ def test_single_serialized_offline_command_and_capacity_readback(request_case, m
     assert len(seen) == 1 and output["built"] and output["verified"]
     assert output["decision"] == ("built" if reserve_ok else "hold")
     assert output["blockers"] == ([] if reserve_ok else ["post-build-capacity"])
+    if reserve_ok:
+        assert runner.pinned(options.build, output["receipt_sha256"]) == receipt
+        prior = options.build.read_bytes()
+        options.existing = str(options.build), output["receipt_sha256"]
+        options.build = None
+        options.limits = write(root / "lower-limits", dict.fromkeys(LIMITS, 0))
+        monkeypatch.setattr(inv, "snapshot", lambda: inventory({receipt["local_tag"]: IDENT}))
+        reused = runner.run(root, options)
+        assert reused["decision"] == "reuse" and reused["receipt_sha256"] == output["receipt_sha256"]
+        assert Path(options.existing[0]).read_bytes() == prior and len(seen) == 1
 
 
 def test_concurrent_build_held_even_within_global_limit(request_case, monkeypatch):
@@ -213,7 +351,7 @@ def test_concurrent_build_held_even_within_global_limit(request_case, monkeypatc
     now = inventory({receipt["local_tag"]: IDENT, name(role="web"): OTHER})
     states = iter([inventory({}), now])
     monkeypatch.setattr(inv, "snapshot", lambda: next(states))
-    monkeypatch.setattr(runner.subprocess, "run", lambda *args, **kwargs: write(options.build, receipt))
+    monkeypatch.setattr(runner.subprocess, "run", lambda cmd, **kw: write(Path(cmd[cmd.index("--receipt") + 1]), receipt))
     result = runner.run(root, options)
     assert result["built"] and result["decision"] == "hold"
     assert result["blockers"] == ["concurrent-tag-change"] and options.build.is_file()

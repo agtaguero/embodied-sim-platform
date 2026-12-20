@@ -63,8 +63,7 @@ def event(root, options, jobs):
     return current["event_id"]
 
 
-def preflight(root, options, jobs):
-    state = single.inventory.snapshot()
+def preflight(root, options, jobs, state):
     limits = single.pinned(*options.limits)
     rows = {k: single.run_locked(root, job, snapshot=state, preflight=True) for k, job in jobs.items()}
     existing = {tag for item in state["objects"].values() for tag in item["tags"]}
@@ -81,7 +80,7 @@ def preflight(root, options, jobs):
 
 
 def run(root, options):
-    with single.serial(options.scratch_directory):
+    with single.serial(options.scratch_directory) as engine_fd:
         target = options.build_directory
         if target and (target != target.resolve() or not target.is_dir() or any(target.iterdir())):
             raise ValueError("Use an ordinary, absolute, empty output directory")
@@ -92,15 +91,37 @@ def run(root, options):
             if event(root, options, jobs) != identifier:
                 raise ValueError("The site event changed during the batch")
 
-        report = preflight(root, options, jobs)
+        initial = single.inventory.snapshot()
+        report = preflight(root, options, jobs, initial)
         report.update(event_id=identifier, limits_sha256=options.limits[1], inputs_sha256=options.inputs[1])
         check()
         if report["decision"] != "build" or not target:
             return report
-        for role, job in jobs.items():
-            if job.existing:
-                continue
-            result = single.run_locked(root, job, before_build=check)
+        # Keep the last receipt private until the entire batch is accounted for.
+        # A retry with --existing must not convert a held batch into an all-reuse success.
+        requested = [role for role, job in jobs.items() if not job.existing]
+
+        def finish(row, receipt):
+            final = single.inventory.snapshot()
+            outputs = {}
+            for name, item in jobs.items():
+                if name == row["role"]:
+                    stage = single.pinned(*item.staged)
+                    single.inspect_stage(root, stage, item.inputs, item.extend_catalog)
+                    single.verify_result(root, stage, receipt, final, item, row["tag"])
+                elif single.run_locked(root, item, snapshot=final, preflight=True)["decision"] != "reuse":
+                    return ["readback-failed"]
+                if name in requested:
+                    built = row if name == row["role"] else report["roles"][name]
+                    outputs[built["tag"]] = built["local_id"]
+            check()
+            return single.growth_blockers(initial, final, single.pinned(*options.limits), options,
+                                          outputs, report["reserved_bytes"])
+
+        for role in requested:
+            job = jobs[role]
+            result = single.run_locked(root, job, before_build=check, engine_fd=engine_fd,
+                                       finish_batch=finish if role == requested[-1] else None)
             report["roles"][role] = result
             if result["built"]:
                 report["built"].append(role)
@@ -109,13 +130,7 @@ def run(root, options):
                 return report
             job.existing = (str(job.build), result["receipt_sha256"])
             job.build = None
-        # A build that initially succeeded might have moved or disappeared while another ran.
-        final = preflight(root, options, jobs)
-        check()
-        if final["decision"] != "reuse":
-            report.update(decision="hold", blockers=["readback-failed"])
-        else:
-            report.update(decision="built")
+        report.update(decision="built")
         return report
 
 

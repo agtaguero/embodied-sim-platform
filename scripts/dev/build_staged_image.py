@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import contextmanager
+import errno
 import fcntl
 from hashlib import sha256
 import json
@@ -9,8 +10,10 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
+import tempfile
 
 if __package__:
     from . import check_offline_build as offline, local_build_inventory as inventory, plan_image_release as release
@@ -26,6 +29,8 @@ updates = offline.updates
 docker = offline.offline_docker
 OUTPUTS = {"schema", "local_id", "local_tag", "build_check"}
 MARKERS = {"schema", "base_images_checked", "target_interpreter_checked"}
+HELD = "sim-platform-held-image.v1"
+ENGINE_LOCK = b"\0sim-platform.workstation-image-build.v1"
 
 
 def _unique(entries):
@@ -35,20 +40,33 @@ def _unique(entries):
     return obj
 
 
-def pinned(path, checksum):
+def _read(path):
     path = Path(path)
     if path.resolve() != path or not path.is_file() or path.stat().st_size > 8 * 1024**2:
         raise ValueError("Expected an ordinary absolute local receipt")
-    data = path.read_bytes()
+    return path.read_bytes()
+
+
+def pinned(path, checksum):
+    data = _read(path)
     if sha256(data).hexdigest() != checksum:
         raise ValueError("Receipt changed")
     return json.loads(data, object_pairs_hook=_unique)
 
 
-def _local_receipt(path):
-    if path.resolve() != path or not path.is_file() or path.stat().st_size > 8 * 1024**2:
-        raise ValueError("Expected an ordinary absolute local receipt")
-    return sha256(path.read_bytes()).hexdigest()
+def _publish(work, target, raw, role, blockers):
+    """Install only verified successes as ordinary receipts. Never overwrite a racing output."""
+    if blockers:
+        evidence = dict(schema=HELD, role=role, blockers=blockers, original_sha256=sha256(raw).hexdigest(),
+                        original_json=raw.decode("utf-8", errors="surrogateescape"))
+        raw = (json.dumps(evidence, sort_keys=True, indent=2) + "\n").encode()
+    ready = work / "checked"
+    with ready.open("xb") as out:
+        out.write(raw)
+        out.flush()
+        os.fsync(out.fileno())
+    os.link(ready, target)
+    return sha256(raw).hexdigest()
 
 
 def inspect_stage(root, stage, inputs, extensions):
@@ -108,25 +126,42 @@ def verify_result(root, stage, receipt, state, options, tag):
 
 
 @contextmanager
+def engine_lock():
+    """Serialize cooperating Linux builds even across different users, contexts and scratch directories."""
+    if sys.platform != "linux":
+        raise ValueError("Local build locking requires Linux")
+    # One abstract name per network namespace, no listener, filesystem entry or configurable lock path.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as guard:
+        try:
+            guard.bind(ENGINE_LOCK)
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            raise BlockingIOError(errno.EAGAIN, "Another local image build is active") from exc
+        yield guard.fileno()
+
+
+@contextmanager
 def serial(directory):
     if directory.resolve() != directory or not directory.is_dir():
         raise ValueError("Select the site's ordinary absolute scratch directory")
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
-    finally:
-        os.close(fd)
+    with engine_lock() as engine_fd:
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield engine_fd
+        finally:
+            os.close(fd)
 
 
-def build_command(root, stage, recipe, manifest, options):
+def build_command(root, stage, recipe, manifest, options, *, target=None):
     script = staging.builder(root, stage["source_commit"], local_bases=True)
     command = [
         sys.executable, "-E", "-s", "-S", "-B", str(script), stage["capability"],
         "--commit", stage["source_commit"], "--role", stage["role"], "--offline",
         "--material-catalog", str(manifest), "--catalog-sha256", stage["material_catalog"]["sha256"],
         "--local-bases", *options.inputs, "--scratch-directory", str(options.scratch_directory),
-        "--receipt", str(options.build),
+        "--receipt", str(target or options.build),
     ]
     if stage["capability"] == "native":
         command.extend(["--native-build", recipe["materials"]])
@@ -143,11 +178,11 @@ def build_command(root, stage, recipe, manifest, options):
 
 
 def run(root, options):
-    with serial(options.scratch_directory):
-        return run_locked(root, options)
+    with serial(options.scratch_directory) as engine_fd:
+        return run_locked(root, options, engine_fd=engine_fd)
 
 
-def run_locked(root, options, *, snapshot=None, preflight=False, before_build=None):
+def run_locked(root, options, *, snapshot=None, preflight=False, before_build=None, engine_fd=None, finish_batch=None):
     """Use one workstation lock for the full batch, rechecking at execution time."""
     stage = pinned(*options.staged)
     limits = pinned(*options.limits)
@@ -169,6 +204,8 @@ def run_locked(root, options, *, snapshot=None, preflight=False, before_build=No
             result.update(decision="hold", blockers=["existing-receipt-required"])
         else:
             receipt = pinned(*options.existing)
+            if receipt.get("schema") == HELD or inventory.pending_receipt(options.existing[0]):
+                return dict(result, decision="hold", blockers=["held-build-receipt"])
             verify_result(root, stage, receipt, state, options, tag)
             result.update(decision="reuse", verified=True, receipt_sha256=options.existing[1])
         return result
@@ -177,37 +214,59 @@ def run_locked(root, options, *, snapshot=None, preflight=False, before_build=No
     if result["decision"] != "build" or not options.build:
         return result
     path = options.build
-    if (path.resolve() != path or os.path.lexists(path) or not path.parent.is_dir()
+    if (path.resolve() != path or os.path.lexists(path) or not path.parent.is_dir() or inventory.pending_receipt(path)
             or path.is_relative_to(store / "blobs") or path.is_relative_to(store / "manifests")):
         raise ValueError("Choose a new receipt outside the material library")
     if options.scratch_free_bytes is None or options.scratch_free_bytes < 0:
         raise ValueError("Building requires a separate scratch free-space reserve")
-    command = build_command(root, stage, recipe, manifest, options)
     if shutil.disk_usage(scratch).free < options.scratch_free_bytes + options.peak_bytes:
         return dict(result, decision="hold", blockers=["scratch-reserve"])
     if preflight:
+        build_command(root, stage, recipe, manifest, options)
         return result
-    if snapshot is not None:
-        raise ValueError("Cannot build from a preflight snapshot")
-    if before_build is not None:
-        before_build()
-    subprocess.run(command, check=True, stdout=sys.stderr)
-    digest = _local_receipt(path)
-    after = inventory.snapshot()
-    ident = verify_result(root, stage, pinned(path, digest), after, options, tag)
-    result.update(decision="built", built=True, verified=True, local_id=ident, receipt_sha256=digest)
+    if snapshot is not None or engine_fd is None:
+        raise ValueError("A build requires the engine lock and a fresh inventory")
+    with tempfile.TemporaryDirectory(prefix=inventory.PENDING, dir=path.parent) as temporary:
+        work = Path(temporary)
+        pending = work / "unverified"
+        command = build_command(root, stage, recipe, manifest, options, target=pending)
+        if before_build is not None:
+            before_build()
+        try:
+            # Keep the engine reservation while the builder finishes even if the parent is interrupted.
+            subprocess.run(command, check=True, stdout=sys.stderr, pass_fds=(engine_fd,))
+            raw = _read(pending)
+            receipt = json.loads(raw, object_pairs_hook=_unique)
+            after = inventory.snapshot()
+            ident = verify_result(root, stage, receipt, after, options, tag)
+            result.update(decision="built", built=True, verified=True, local_id=ident)
+            blocked = growth_blockers(state, after, limits, options, {tag: ident}, options.peak_bytes)
+            if not blocked and finish_batch is not None:
+                blocked = finish_batch(result, receipt)
+            if blocked:
+                result.update(decision="hold", blockers=blocked)
+        except BaseException:
+            if pending.is_file() and not pending.is_symlink() and not os.path.lexists(path):
+                _publish(work, path, _read(pending), stage["role"], ["incomplete-readback"])
+            raise
+        result["receipt_sha256"] = _publish(work, path, raw, stage["role"], result["blockers"])
+    return result
+
+
+def growth_blockers(state, after, limits, options, outputs, peak):
+    """Compare the actual tag changes and space left after single and aggregate builds."""
     before_tags = {t: i for i, item in state["objects"].items() for t in item["tags"]}
     after_tags = {t: i for i, item in after["objects"].items() for t in item["tags"]}
-    if after_tags != {**before_tags, tag: ident}:
-        result.update(decision="hold", blockers=["concurrent-tag-change"])
+    blocked = []
+    if after_tags != {**before_tags, **outputs}:
+        blocked.append("concurrent-tag-change")
     if (after["ids"] > limits["max_ids"] or after["tags"] > limits["max_tags"]
             or after["logical_bytes"] > limits["max_logical_bytes"]
-            or after["logical_bytes"] - state["logical_bytes"] > options.peak_bytes
+            or after["logical_bytes"] - state["logical_bytes"] > peak
             or after["docker_free_bytes"] < limits["reserve_bytes"]
-            or shutil.disk_usage(scratch).free < options.scratch_free_bytes):
-        result["decision"] = "hold"
-        result["blockers"].append("post-build-capacity")
-    return result
+            or shutil.disk_usage(options.scratch_directory).free < options.scratch_free_bytes):
+        blocked.append("post-build-capacity")
+    return blocked
 
 
 def main(argv=None):

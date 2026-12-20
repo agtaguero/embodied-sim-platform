@@ -86,7 +86,9 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 不能直接视为磁盘用量或删除收益。用 `docker system df` 核实宿主总量、`docker system df -v` 检查独占层。
 
 工作站按暂存回执从[受限构建入口](../../scripts/dev/build_staged_image.py)处理单个目标。
-默认只做判定。同一 Docker 引擎的所有调用应选择同一个专用暂存根，使用目录锁串行。站点提供绝对路径和独立摘要。
+默认只做判定。单次和批量入口先用同一个 Linux 抽象 Unix 套接字互斥，再对所选暂存根加目录锁。
+同一网络命名空间内即使选择不同暂存根，也只有一个入口可以继续。构建子进程继承本机互斥锁。
+不同网络命名空间、旧工具和其他 Docker 写入者仍须单独协调。站点提供绝对路径和独立摘要。
 原件目录有追加批次时，按预检顺序传入相同的 `--extend-catalog FILE SHA256`。
 
 ```bash
@@ -111,7 +113,12 @@ python3 -B scripts/dev/build_staged_image.py \
 
 ### 先核对整批构建
 
-同一源码提交有多个目标时，通过[批量入口](../../scripts/dev/build_image_batch.py)共用上述限额和目录锁。
+新回执在私有目录内先核验，末个目标还要等全批读回。通过后原子发布到新路径。
+出现并发标签变化、峰值超限、读回未完成等情况，保留能取得的原始内容、摘要和原因。
+`sim-platform-held-image.v1` 或 `.build-pending-*` 内的文件不可复用、封存或发布。
+旧版回执缺少当时的暂停记录，须按原有构建证据复核，不可从现有标签补签。
+
+同一源码提交有多个目标时，通过[批量入口](../../scripts/dev/build_image_batch.py)共用上述限额和互斥锁。
 每个目标追加一次 `--staged FILE SHA256 PEAK_BYTES`，要复用的已有普通构建另传 `--existing FILE SHA256`。
 首次可显式选取角色。以下例子只对首批三个角色做试算，所有文件均传绝对路径及独立保管的摘要。
 

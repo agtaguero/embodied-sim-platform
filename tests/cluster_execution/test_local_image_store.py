@@ -96,6 +96,27 @@ def seal(image, **changes):
     return store.seal(image.root, {**image.receipt, **changes}, 2**20, 0)
 
 
+@pytest.mark.parametrize("nested", [False, True])
+def test_unverified_private_build_cannot_be_sealed(image, tmp_path, monkeypatch, nested):
+    parent = tmp_path / ".build-pending-interrupted"
+    if nested:
+        parent /= "subdir"
+    parent.mkdir(parents=True)
+    source = parent / "unverified"
+    result = tmp_path / "build.json"
+    raw = store.encode(image.receipt)
+    source.write_bytes(raw)
+    monkeypatch.setattr(sys, "argv", [
+        "store", "--store", str(image.root), "--max-tar-bytes", str(2**20),
+        "--min-free-bytes", "0", "--output", str(result), "--receipt", str(source),
+        "--receipt-sha256", sha256(raw).hexdigest(),
+    ])
+    with pytest.raises(SystemExit) as exc:
+        store.main()
+    assert exc.value.code == 2 and not image.calls
+    assert source.read_bytes() == raw and not result.exists()
+
+
 def test_cli_seals_and_independently_verifies_the_layout(image, tmp_path, monkeypatch, capsys):
     source = tmp_path / "local.json"
     result = tmp_path / "build.json"

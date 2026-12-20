@@ -14,10 +14,11 @@ import tarfile
 import tempfile
 
 if __package__:
-    from . import candidate_store_budget as budget, offline_docker, offline_oci, release_oci
+    from . import candidate_store_budget as budget, local_build_inventory, offline_docker, offline_oci, release_oci
     from .release_registry import DIGEST
 else:
     import candidate_store_budget as budget
+    import local_build_inventory
     import offline_docker
     import offline_oci
     import release_oci
@@ -328,6 +329,8 @@ def main():
     parser.add_argument("--output", type=Path, help="New sealed build receipt, outside the store")
     parser.add_argument("--verify", action="store_true", help="Verify a sealed receipt and its OCI layers, without Docker")
     args = parser.parse_args()
+    if not args.verify and local_build_inventory.pending_receipt(args.receipt):
+        parser.error("An unconfirmed private build receipt cannot be sealed")
     with ordinary(args.receipt.absolute()).open("rb") as stream:
         raw = stream.read(release_oci.MAX_JSON + 1)
     if len(raw) > release_oci.MAX_JSON or sha256(raw).hexdigest() != args.receipt_sha256:
