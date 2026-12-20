@@ -51,7 +51,8 @@
   数据导入与普通下载先验，专用导出单独验收。首个 GPU 任务不要求先完成所有导出。
 - `bench-maniskill` 和 `policy-maniskill-torch` 已完成[本机 GPU 仿真与 CPU 推理](../validation/local-workstation-audit-20261220.md#单侧使用-gpu-的原生检查)。
   站点另验每个检查点的路由、模型目录、预检与任务分别启动、两侧退出后释放卡。模型未达到目标与任务执行失败分别记录。
-  同步准备 `bench-libero`、`policy-openpi` 的独立配方，验 CPU 仿真与 GPU 推理。再接 `policy-openvla-oft`、`policy-groot`。
+  已用现有 CPU 回放镜像和 `policy-groot` [联调 LIBERO-10](../validation/local-workstation-audit-20261220.md#libero-10-与-gr00t-的隔离联调)。
+  正式 `bench-libero` 和 `policy-openpi` 仍需独立构建，随后用正式仿真镜像逐一验证 OpenPI、OFT 和 GR00T。
   这两个方向均不能证明两侧共享一张 GPU。
 - 双侧 GPU 分别验证 `bench-simpler` 与 `policy-octo`、`bench-robotwin` 与 `policy-openpi`、
   `bench-robocasa` 与 `policy-openpi-robocasa`、`bench-robodojo` 与 `policy-pi05-robodojo`。
@@ -182,7 +183,7 @@ worker 的 CPU、RAM、ephemeral-storage 均设置相等的 requests 和 limits�
 | CPU 数据任务 | 0 | 首批从已有文件导入、查询、预览和下载，按[离线试点](../guides/kubernetes-execution.md)关闭联网采集。第二批增加专用导出及能力检查，使用真实读取器重开 HDF5、LeRobot 和对应轨迹。CPU 回放和原生场景检查分别验收 |
 | LIBERO＋π0.5 | CPU Mesa / 1 卡 | 首个 GPU 试点候选。旧站起点是仿真 2 CPU / 4 GiB / 5 GiB 临时盘，推理 4 CPU / 24 GiB / 27 GiB，合计 6 CPU / 28 GiB / 32 GiB。新节点须重做目标镜像前向、llvmpipe 双相机、真实回合、录像和取消。[成对任务回执](../validation/single-node-paired-libero-20261128.md) |
 | ManiSkill 的已登记 PPO、兼容 RGB 策略 | 1 卡 / CPU | 若材料先齐可先验本组。先取 LiftPegUpright 的一种固定控制模式。旧站示例为仿真 4 CPU / 12 GiB，策略 1 CPU / 2 GiB。逐步核对动作和原生得分，RGB 另验真图像。[PPO 回执](../validation/single-node-maniskill-peg-joint-20261129.md) |
-| LIBERO-10＋OFT、GR00T | CPU Mesa / 1 卡 | 每个模型独立登记、校验适配器、权重和实际峰值。GR00T 模型最低值 16,384 MiB。还要用本机 24,564 MiB 整卡完成实际前向和原生任务。[历史资格与分配](../validation/single-node-deployment-gaps-20261129.md) |
+| LIBERO-10＋OFT、GR00T | CPU Mesa / 1 卡 | 每个模型独立登记、校验适配器、权重和实际峰值。GR00T 模型最低值 16,384 MiB。本机 24,564 MiB 整卡已有 GR00T 前向和抽样任务证据，正式镜像、完整协议及站点资格另验。[历史资格与分配](../validation/single-node-deployment-gaps-20261129.md) |
 | RoboTwin＋π0.5、RoboCasa＋专用 π0.5、RoboDojo＋π0.5、SimplerEnv＋Octo 的现有双 GPU 评测 profile | 1 卡 / 1 卡，同一 Pod | 本站暂不开这些 profile 的提交通路。可读已有结果。现有独占池的开放条件为有同节点两张合格整卡，或某一侧正式支持 CPU 并以新身份验过观测、动作、评分和耗时。两个单卡节点也无法放置该 Pod。[双卡实跑](../validation/single-node-formal-evaluations-20261130.md) · [Octo 实跑](../validation/single-node-simpler-octo-20261129.md) |
 | 合成、交互采集、自建场景、外部模型 | 按具体 provider、机器人、渲染器和权重 | 逐条开放已验路由。单卡专家生成与同一基准的双卡评测各自核算。键鼠采集须验证同 Pod 会话、断连、取消、保存和回放。站内训练已退役，保留数据导出 |
 
