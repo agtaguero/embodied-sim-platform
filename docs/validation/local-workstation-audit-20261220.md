@@ -554,6 +554,13 @@ python -B scripts/dev/check_candidate_wheels.py --commit HEAD \
   命令返回 1，非法输入返回 2。实际返回 1。RoboDojo 的 LeRobot 要求 rerun-sdk 在 0.24 至 0.27
   之间且不含上限，候选环境固定 0.22.1。Octo 的 jaxlib 缺摘要。RoboDojo 的 Triton 3.3.0 在
   PyTorch 和 PyPI 有同名不同摘要的文件，保留来源待匹配，不按文件名替换。
+- 两个 RoboDojo 角色的 `profile_review` 单独对照[原生运行配置](../../config/runtime-specs/dependency-profiles.json)。
+  只在声明方与目标包的选择版本、原始依赖声明和实际冲突都一致时标为 `recorded-conflict`。
+  LeRobot 0.4.4 已读回，rerun-sdk 的冲突与配置相符。Isaac Sim Kernel 5.1.0.0 的目标 wheel 缺失，
+  其 FastAPI 规则仍为 `issuer-unverified`。历史元数据不能替代缺包。原冲突及失败返回值保留。
+  另从原有两个环境只读提取 301、186 份分发元数据。其中外部发行版本与 295、184 项锁逐项一致。
+  以目标 Python 环境标记执行既有依赖检查，每侧恰好排除上述一条已登记的声明，未发现其他版本冲突。
+  这只适用于原生配置所列范围，未验新镜像的启动、服务或模型行为。
 - 六组缺 420 份共 15,835,365,599 字节。与两套 OpenPI 的参考方案重叠 88 份。合并后 443 个 wheel
   和 9 个源码包共 16,085,497,847 字节。再计 2 个待判定包、1 个 Git 源码估算、10 个条件性 Debian 包和
   3 个 CUDA 工具归档，仍为 468 项约 16.47 GB。未向外请求这些文件。

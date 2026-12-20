@@ -204,6 +204,47 @@ def base_conflicts(name, info, versions, env, *, extras=None):
                 yield [name, target, "missing-extra", extra]
 
 
+PROFILES = {"bench-robodojo": "robodojo", "policy-pi05-robodojo": "policy-robodojo-pi05"}
+
+
+def profile_evidence(role, read, versions, metadata, conflicts):
+    """Explain a pinned compatibility exception. Keep the original conflict and all build holds."""
+    if role not in PROFILES:
+        return {}
+    raw = read(build.ROOT / "config/runtime-specs/dependency-profiles.json")
+    spec = json.loads(raw)
+    if spec["schema_version"] != "runtime-dependency-profiles.v1":
+        raise ValueError("Unknown runtime dependency profile format")
+    profile = spec["profiles"][PROFILES[role]]
+    expected = {}
+    for req in map(Requirement, profile["require"]):
+        key = canonicalize_name(req.name)
+        if key in expected or req.url or req.extras or req.marker or not re.fullmatch(r"==[\w.+!-]+", str(req.specifier)):
+            raise ValueError("Expected exact independent runtime profile pins")
+        expected[key] = str(req.specifier)[2:]
+    observations = []
+    for issuer, rules in profile["upstream_compatibility_exceptions"].items():
+        owner = canonicalize_name(issuer)
+        for rule in map(Requirement, rules):
+            target = canonicalize_name(rule.name)
+            selected = versions.get(target)
+            if (not {owner, target} <= expected.keys() or versions.get(owner) != expected[owner]
+                    or selected != expected[target]):
+                status = "profile-pin-mismatch"
+            elif owner not in metadata:
+                status = "issuer-unverified"
+            else:
+                declared = map(Requirement, metadata[owner].get_all("Requires-Dist", []))
+                relevant = [str(req) for req in declared if canonicalize_name(req.name) == target]
+                row = [owner, target, str(rule.specifier), selected]
+                matches = relevant == [str(rule)] and row in conflicts
+                status = "recorded-conflict" if matches else "declaration-differs"
+            observations.append({"package": owner, "version": versions.get(owner), "requirement": str(rule),
+                                 "selected": selected, "status": status})
+    return {"profile_review": {"profile": PROFILES[role], "sha256": sha256(raw).hexdigest(),
+                               "exceptions": observations}}
+
+
 def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=inspect):
     python, checksum, versions, wheels, archives, unresolved = candidates(role, read)
     editables = oft_editable(read, checksum, versions) if role == "policy-openvla-oft" else {}
@@ -211,6 +252,7 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
     providers = {**versions, **{name: item["version"] for name, item in editables.items()}}
     env = target_environment(python)
     conflicts = []
+    metadata = {}
     by_digest = {}
     for filename, pin in store.wheels.items():
         if pin in by_digest and pin in wheels.values():
@@ -232,6 +274,8 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
         found[name] = filename
         if verify:
             conflicts.extend(base_conflicts(name, info, providers, env))
+            if role in PROFILES:
+                metadata[name] = info
     for name, row in archives.items():
         if inspect_object(store, row["filename"], row["sha256"], verify, row["bytes"]):
             found[name] = row["filename"]
@@ -242,6 +286,7 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
         "packages": len(versions), "wheel_pins": len(wheels), "unresolved": unresolved,
         "source_products_unlocked": sorted(archives), "present": found, "missing_sha256": missing,
         "base_dependency_conflicts": conflicts if verify else None,
+        **profile_evidence(role, read, providers, metadata, conflicts),
         **({"unverified_editables": editables} if editables else {}),
         "present_payloads_checked": verify, "source_checkouts_checked": False, "built": False,
     }

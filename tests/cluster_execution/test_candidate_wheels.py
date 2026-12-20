@@ -121,6 +121,42 @@ def test_payload_verification_reads_wheel_metadata_without_importing(tmp_path, n
         audit.inspect(store, filename, digest, True)
 
 
+@pytest.mark.parametrize("role,owner,version,target,locked,requested", [
+    ("bench-robodojo", "isaacsim-kernel", "5.1.0.0", "fastapi", "0.121.3", "==0.115.7"),
+    ("policy-pi05-robodojo", "lerobot", "0.4.4", "rerun-sdk", "0.22.1", "<0.27.0,>=0.24.0"),
+])
+def test_matching_runtime_exception_explains_but_does_not_clear_a_conflict(
+        role, owner, version, target, locked, requested):
+    _, _, pins, wheels, *_ = audit.candidates(role, Path.read_bytes)
+    name = owner.replace("-", "_") + "-" + version + "-py3-none-any.whl"
+    store = SimpleNamespace(wheels={name: wheels[owner]})
+    info = Message()
+    info["Requires-Dist"] = target + requested
+
+    def inspect(store, filename, *args):
+        return info if filename == name else False
+
+    def status(report):
+        return report["profile_review"]["exceptions"][0]["status"]
+
+    assert status(audit.check(store, role, inspect_object=inspect)) == "issuer-unverified"
+    checked = audit.check(store, role, verify=True, inspect_object=inspect)
+    assert status(checked) == "recorded-conflict"
+    assert checked["base_dependency_conflicts"] == [[owner, target, requested, locked]]
+    assert not checked["built"]
+    for package in (owner, target):
+        review = audit.profile_evidence(role, Path.read_bytes, {**pins, package: "9.9.9"},
+                                        {}, checked["base_dependency_conflicts"])
+        assert status(review) == "profile-pin-mismatch"
+    for changed in (target + requested + '; python_version >= "3.11"', target + "<0.0.1",
+                    target + "[extra]" + requested):
+        info.replace_header("Requires-Dist", changed)
+        report = audit.check(store, role, verify=True, inspect_object=inspect)
+        assert status(report) == "declaration-differs" and report["base_dependency_conflicts"]
+    info["Requires-Dist"] = target + requested
+    assert status(audit.check(store, role, verify=True, inspect_object=inspect)) == "declaration-differs"
+
+
 def test_dependency_checks_use_target_markers_and_report_actual_versions():
     info = Message()
     info["Requires-Python"] = ">=3.11.16"
