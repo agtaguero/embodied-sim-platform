@@ -59,6 +59,22 @@ def read_manifest(vault):
     return {**body, "sha256": expected}
 
 
+def _database_tables(db, domain):
+    if db.execute("PRAGMA quick_check").fetchall() != [("ok",)] or db.execute("PRAGMA foreign_key_check").fetchone():
+        raise ValueError("Inconsistent SQLite snapshot: " + domain)
+    tables = {}
+    for name, _ in db.execute(SQLITE_TABLES + " ORDER BY rowid"):
+        cols = db.execute("PRAGMA table_info(" + quote(name) + ")").fetchall()
+        keys = tuple(row[1] for row in sorted((c for c in cols if c[5]), key=lambda c: c[5]))
+        if not keys:
+            raise ValueError("No stable domain key: " + domain + "." + name)
+        table = DomainTable(
+            "sim_" + domain, name, tuple((r[1], r[2]) for r in cols), keys, name in ORDINALS.get(domain, ())
+        )
+        tables[name] = measure(db.execute(table.source_query()))
+    return tables
+
+
 def database_snapshot(root, vault, domain, relative):
     folder = vault / "databases"
     folder.mkdir(mode=0o700, exist_ok=True)
@@ -68,21 +84,7 @@ def database_snapshot(root, vault, domain, relative):
     try:
         with closing(snapshot_connection(root / relative)) as source, closing(sqlite3.connect(tmp)) as backup:
             source.backup(backup)
-            if (
-                backup.execute("PRAGMA quick_check").fetchall() != [("ok",)]
-                or backup.execute("PRAGMA foreign_key_check").fetchone()
-            ):
-                raise ValueError("Inconsistent SQLite snapshot: " + domain)
-            tables = {}
-            for name, _ in backup.execute(SQLITE_TABLES + " ORDER BY rowid"):
-                cols = backup.execute("PRAGMA table_info(" + quote(name) + ")").fetchall()
-                keys = tuple(row[1] for row in sorted((c for c in cols if c[5]), key=lambda c: c[5]))
-                if not keys:
-                    raise ValueError("No stable domain key: " + domain + "." + name)
-                table = DomainTable(
-                    "sim_" + domain, name, tuple((r[1], r[2]) for r in cols), keys, name in ORDINALS.get(domain, ())
-                )
-                tables[name] = measure(backup.execute(table.source_query()))
+            tables = _database_tables(backup, domain)
         with tmp.open("rb") as stream:
             os.fsync(stream.fileno())
         digest, size = stream_digest(tmp)
@@ -98,6 +100,23 @@ def database_snapshot(root, vault, domain, relative):
         tmp.unlink(missing_ok=True)
 
 
+def _history_lines(db):
+    for name, _ in db.execute(SQLITE_TABLES + " ORDER BY name"):
+        columns = db.execute("PRAGMA table_info(" + quote(name) + ")").fetchall()
+        names = [c[1] for c in columns if c[1] not in LOCAL_ONLY]
+        keys = [c[1] for c in sorted((col for col in columns if col[5]), key=lambda col: col[5])]
+        if not keys or not set(keys) <= set(names):
+            raise ValueError("Historical collection has no portable key: " + name)
+        query = (
+            "SELECT " + ",".join(map(quote, names)) + " FROM " + quote(name)
+            + " ORDER BY " + ",".join(map(quote, keys))
+        )
+        for row in db.execute(query):
+            document = dict(zip(names, row))
+            key = [document[k] for k in keys]
+            yield encoded({"collection": name, "key": key, "document": document}) + b"\n"
+
+
 def historical_snapshot(root, vault, domain, relative):
     path = vault / (domain + "-history.jsonl")
     count = 0
@@ -107,25 +126,9 @@ def historical_snapshot(root, vault, domain, relative):
     ):
         tmp = Path(stream.name)
         try:
-            for name, _ in db.execute(SQLITE_TABLES + " ORDER BY name"):
-                columns = db.execute("PRAGMA table_info(" + quote(name) + ")").fetchall()
-                names = [c[1] for c in columns if c[1] not in LOCAL_ONLY]
-                keys = [c[1] for c in sorted((col for col in columns if col[5]), key=lambda col: col[5])]
-                if not keys or not set(keys) <= set(names):
-                    raise ValueError("Historical collection has no portable key: " + name)
-                query = (
-                    "SELECT "
-                    + ",".join(map(quote, names))
-                    + " FROM "
-                    + quote(name)
-                    + " ORDER BY "
-                    + ",".join(map(quote, keys))
-                )
-                for row in db.execute(query):
-                    document = dict(zip(names, row))
-                    key = [document[k] for k in keys]
-                    stream.write(encoded({"collection": name, "key": key, "document": document}) + b"\n")
-                    count += 1
+            for line in _history_lines(db):
+                stream.write(line)
+                count += 1
             stream.flush()
             os.fsync(stream.fileno())
             tmp.replace(path)
@@ -133,6 +136,63 @@ def historical_snapshot(root, vault, domain, relative):
             tmp.unlink(missing_ok=True)
     digest, size = stream_digest(path)
     return {"source": relative, "snapshot": path.name, "bytes": size, "sha256": digest, "count": count}
+
+
+def _database_identity(path):
+    try:
+        info = ordinary_path(path).lstat()
+    except FileNotFoundError as exc:
+        raise ValueError("Missing frozen SQLite database: " + path.name) from exc
+    if not stat.S_ISREG(info.st_mode) or not info.st_size:
+        raise ValueError("Expected a nonempty frozen SQLite database: " + path.name)
+    if info.st_nlink != 1:
+        raise ValueError("Cannot reopen a hard-linked SQLite database for writes: " + path.name)
+    return info.st_dev, info.st_ino
+
+
+def _database_inventory(root):
+    """Only registered SQLite paths, including domains created or removed during capture."""
+    paths = [ordinary_path(root / name) for group in (DOMAIN_FILES, HISTORY) for name in group.values()]
+    identities = {path: _database_identity(path) for path in paths if path.exists()}
+    if root / DOMAIN_FILES["runs"] not in identities:
+        raise ValueError("Missing SQLite run database")
+    return identities
+
+
+def _history_matches(db, record):
+    checksum, size, count = sha256(), 0, 0
+    for line in _history_lines(db):
+        checksum.update(line)
+        size += len(line)
+        count += 1
+    return (checksum.hexdigest(), size, count) == (record["sha256"], record["bytes"], record["count"])
+
+
+def verify_frozen_databases(root, manifest):
+    """Check the original databases under legacy ownership, including committed WAL rows."""
+    if "runs" not in manifest["databases"]:
+        raise ValueError("The frozen source has no run database in its snapshot")
+    identities = {}
+    # retained_history is already archived JSONL, never an active SQLite ledger.
+    for group, paths in (("databases", DOMAIN_FILES), ("history", HISTORY)):
+        for domain, record in manifest[group].items():
+            if domain not in paths or record["source"] != paths[domain]:
+                raise ValueError("Unrecognized frozen SQLite source: " + domain)
+            path = root / paths[domain]
+            identities[path] = _database_identity(path)
+            try:
+                with closing(snapshot_connection(path)) as db:
+                    if group == "databases":
+                        matches = _database_tables(db, domain) == record["tables"]
+                    else:
+                        matches = _history_matches(db, record)
+            except sqlite3.DatabaseError as exc:
+                raise ValueError("Unreadable frozen SQLite database: " + domain) from exc
+            if not matches:
+                raise ValueError("Frozen source differs from the snapshot: " + domain)
+    if _database_inventory(root) != identities:
+        raise ValueError("Frozen SQLite source replaced during readback")
+    return identities
 
 
 @contextmanager
@@ -189,13 +249,16 @@ def capture(root, vault, *, source_commit=None, history_from=None):
 def _publish_snapshot(root, destination, source_id, source_commit, prior):
     with tempfile.TemporaryDirectory(dir=destination, prefix=".capture-") as staging:
         vault = Path(staging)
+        # A new snapshot must retain a viable abort path. Recheck only the registered
+        # file identities after the potentially slow transfer of application data.
+        databases = _database_inventory(root)
         domains = {
             d: database_snapshot(root, vault, d, path)
-            for d, path in DOMAIN_FILES.items() if ordinary_path(root / path).exists()
+            for d, path in DOMAIN_FILES.items() if root / path in databases
         }
         history = {
             d: historical_snapshot(root, vault, d, path)
-            for d, path in HISTORY.items() if ordinary_path(root / path).exists()
+            for d, path in HISTORY.items() if root / path in databases
         }
         value = {
             "schema": archive.LEGACY,
@@ -211,6 +274,8 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
             value.update(schema=archive.RETAINED, history_parent=archive.parent(prior),
                          retained_history=archive.carry(root, vault, prior))
             list(archive.entries(value))
+        if databases != _database_inventory(root):
+            raise ValueError("Registered SQLite databases changed during snapshot")
         value["sha256"] = sha256(encoded(value)).hexdigest()
         write_document(vault / "snapshot.json", value)
         # File bytes were synced during capture. Persist the directory entries

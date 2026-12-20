@@ -14,7 +14,7 @@ from .files import generation_document, object_path, regular_stream
 from .handoff import frozen_source, prepare_activation, sync_directory
 from .history import entries
 from .readback import verify_datasets, verify_documents
-from .snapshot import encoded, read_manifest, verify_snapshot
+from .snapshot import encoded, read_manifest, verify_frozen_databases, verify_snapshot
 from .tables import domain_tables, import_table
 
 
@@ -260,12 +260,18 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
                     selected = frozen_source(source, source_id, digest, instance)
                 elif state != "ABORTED":
                     raise RuntimeError("The matching frozen source marker is missing")
-                if state != "ABORTED":
-                    db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
+            if selected is not None:
+                identities = verify_frozen_databases(source, manifest)
+            if not unimported and state != "ABORTED":
+                db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
         # An interrupted abort can finish after the database is already ABORTED.
         # Never remove a different freeze, or allow SQLite to initialize a new empty store.
         if selected is not None:
             require_legacy_source(source)
+            # Reopen after commit. Unchanged file sizes or timestamps cannot prove that
+            # committed WAL rows still match the snapshot. No large artifacts are read.
+            if verify_frozen_databases(source, manifest) != identities:
+                raise ValueError("Frozen SQLite source replaced during abort")
             if frozen_source(source, source_id, manifest["sha256"], instance) != selected:
                 raise ValueError("Frozen source selection changed while aborting")
             marker.unlink()

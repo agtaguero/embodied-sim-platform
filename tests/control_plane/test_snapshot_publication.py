@@ -37,6 +37,39 @@ def writable(source):
             assert db.execute("PRAGMA user_version").fetchone() == (7,)
 
 
+@pytest.mark.parametrize("fault", ["empty", "shared", "new-database", "replacement"])
+def test_a_new_freeze_must_have_databases_safe_to_reopen(source, tmp_path, monkeypatch, fault):
+    path = source / "models.sqlite3"
+    vault = tmp_path / "vault"
+
+    def create():
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE owned (id INTEGER PRIMARY KEY)")
+
+    if fault == "empty":
+        path.touch()
+    elif fault == "shared":
+        create()
+        (tmp_path / "linked").hardlink_to(path)
+    else:
+        if fault == "replacement":
+            create()
+        original = snapshot.inventory
+
+        def race(root, staging):
+            result = original(root, staging)
+            if fault == "replacement":
+                path.rename(tmp_path / "original")
+            create()
+            return result
+
+        monkeypatch.setattr(snapshot, "inventory", race)
+    with pytest.raises(ValueError, match="SQLite"):
+        snapshot.capture(source, vault)
+    assert not (vault / "snapshot.json").exists() and path.is_file()
+    writable(source)
+
+
 @pytest.mark.parametrize("member", [
     "protocol-plans", "composed-evaluations", "external-model-validations", "resources",
     "generation-batches", "generation", "capture/cap-one", "external-session-owners",

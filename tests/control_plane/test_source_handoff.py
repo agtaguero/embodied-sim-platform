@@ -59,7 +59,15 @@ class Target:
 
 
 @pytest.fixture
-def pair(tmp_path, monkeypatch):
+def offline_targets(monkeypatch):
+    for module in (postgres, importer):
+        monkeypatch.setattr(module, "connect", lambda target: nullcontext(target))
+        monkeypatch.setattr(module, "require_schema", lambda *args, **kwargs: None)
+    monkeypatch.delenv("SIM_PLATFORM_DOMAIN_BACKEND", raising=False)
+
+
+@pytest.fixture
+def pair(tmp_path, monkeypatch, offline_targets):
     source, vault, live, spare = [tmp_path / k for k in ("source", "vault", "live", "spare")]
     source.mkdir()
     with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
@@ -71,11 +79,7 @@ def pair(tmp_path, monkeypatch):
     for files in (live, spare):
         materialize(vault, files)
     a, b = Target(manifest), Target(manifest)
-    for module in (postgres, importer):
-        monkeypatch.setattr(module, "connect", lambda target: nullcontext(target))
-        monkeypatch.setattr(module, "require_schema", lambda *args, **kwargs: None)
     monkeypatch.setattr(postgres, "credential_path", lambda: a)
-    monkeypatch.delenv("SIM_PLATFORM_DOMAIN_BACKEND", raising=False)
     return SimpleNamespace(a=a, b=b, source=source, vault=vault, live=live, spare=spare,
                            marker=source / freeze.MARKER, selection={"source": source, "source_id": a.source})
 
@@ -305,9 +309,151 @@ def test_abort_rechecks_the_marker_and_root_after_database_commit(pair, failure)
     assert pair.a.state == "ABORTED" and pair.marker.is_file()
 
 
+@pytest.fixture
+def sealed_databases(tmp_path, offline_targets):
+    source, vault = tmp_path / "source", tmp_path / "vault"
+    paths = {"runs": source / "platform.sqlite3", "resources": source / "resources/resources.sqlite3",
+             "capacity": source / "execution-capacity.sqlite3", "cluster": source / "cluster-attempts.sqlite3"}
+    paths["resources"].parent.mkdir(parents=True)
+    for name, path in paths.items():
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("PRAGMA user_version=1")
+            if name == "resources":
+                db.execute("CREATE TABLE versions(id TEXT PRIMARY KEY, value BLOB)")
+                db.execute("INSERT INTO versions VALUES('b',X'00'),('a',X'01')")
+            elif name == "cluster":
+                db.execute("CREATE TABLE attempts(id TEXT PRIMARY KEY, value TEXT, pid INTEGER)")
+                db.execute("INSERT INTO attempts VALUES('b','old',1),('a','old',2)")
+    (source / "runs").mkdir()
+    (source / "runs/log").write_bytes(b"artifact")
+    manifest = capture(source, vault)
+    return SimpleNamespace(source=source, vault=vault, paths=paths, marker=source / freeze.MARKER,
+                           target=Target(manifest), manifest=manifest)
+
+
+@pytest.mark.parametrize("at_commit", [False, True])
+@pytest.mark.parametrize("state,member,fault", [
+    ("EMPTY", "runs", "truncate"), ("IMPORTING", "resources", "missing"),
+    ("VERIFIED", "runs", "corrupt"), ("VERIFIED", "resources", "missing-table"),
+    ("VERIFIED", "resources", "link"), ("VERIFIED", "resources", "parent-link"),
+    ("VERIFIED", "resources", "hardlink"),
+    ("VERIFIED", "resources", "content"), ("ABORTED", "resources", "ordinal"),
+    ("EMPTY", "cluster", "missing"), ("ABORTED", "cluster", "content"),
+    ("IMPORTING", "cluster", "journal-link"), ("VERIFIED", "capacity", "truncate"),
+])
+def test_abort_keeps_all_sealed_databases_frozen_on_damage(sealed_databases, at_commit, state, member, fault):
+    site = sealed_databases
+    marker, path = site.marker.read_bytes(), site.paths[member]
+    target = site.target
+    target.state = state
+    if state == "EMPTY":
+        target.source = target.digest = None
+
+    def damage():
+        if fault == "truncate":
+            path.write_bytes(b"")
+        elif fault == "corrupt":
+            path.write_bytes(b"invalid" * 512)
+        elif fault == "missing":
+            path.rename(path.with_suffix(".saved"))
+        elif fault == "hardlink":
+            path.with_suffix(".saved").hardlink_to(path)
+        elif fault in {"link", "parent-link"}:
+            location = path if fault == "link" else path.parent
+            saved = location.rename(location.with_suffix(".saved"))
+            location.symlink_to(saved)
+        elif fault == "journal-link":
+            path.with_name(path.name + "-wal").symlink_to(path.with_suffix(".missing"))
+        else:
+            size = path.stat().st_size
+            with closing(sqlite3.connect(path)) as db, db:
+                if member == "cluster":
+                    db.execute("UPDATE attempts SET value='new'")
+                elif fault == "missing-table":
+                    db.execute("DROP TABLE versions")
+                elif fault == "ordinal":
+                    db.execute("UPDATE versions SET rowid=rowid+10")
+                else:
+                    db.execute("UPDATE versions SET value=X'ff'")
+            assert path.stat().st_size == size
+
+    if at_commit:
+        target.before_commit = damage
+    else:
+        damage()
+    with pytest.raises(ValueError):
+        importer.abort_before_activation(target, site.source, site.vault, unimported=state == "EMPTY")
+    assert target.state == ("ABORTED" if at_commit and state != "EMPTY" else state)
+    assert site.marker.read_bytes() == marker
+
+
+def test_a_new_unrecorded_domain_cannot_join_the_frozen_root(sealed_databases):
+    site = sealed_databases
+    with closing(sqlite3.connect(site.source / "models.sqlite3")) as db:
+        db.execute("PRAGMA user_version=9")
+    with pytest.raises(ValueError, match="SQLite"):
+        importer.abort_before_activation(site.target, site.source, site.vault)
+    assert site.marker.is_file() and site.target.state == "VERIFIED"
+
+
+def test_abort_does_not_release_an_identical_replacement_during_commit(sealed_databases):
+    site = sealed_databases
+    path = site.paths["resources"]
+
+    def replace():
+        saved = path.rename(path.with_suffix(".saved"))
+        path.write_bytes(saved.read_bytes())
+
+    site.target.before_commit = replace
+    with pytest.raises(ValueError):
+        importer.abort_before_activation(site.target, site.source, site.vault)
+    assert site.target.state == "ABORTED" and site.marker.is_file()
+    site.target.before_commit = None
+    importer.abort_before_activation(site.target, site.source, site.vault)
+    assert not site.marker.exists()
+
+
+def test_abort_reads_wal_history_without_rechecking_artifacts_or_process_ids(sealed_databases, monkeypatch):
+    from local_platform.migration import snapshot
+
+    site = sealed_databases
+    monkeypatch.setattr(snapshot, "stream_digest", Mock(side_effect=AssertionError("unexpected byte scan")))
+    path = site.paths["cluster"]
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+        with db:
+            db.execute("UPDATE attempts SET value='new', pid=42")
+        assert path.with_name(path.name + "-wal").stat().st_size > 0
+        with pytest.raises(ValueError):
+            importer.abort_before_activation(site.target, site.source, site.vault)
+        assert site.target.state == "VERIFIED" and site.marker.is_file()
+        with db:
+            db.execute("UPDATE attempts SET value='old'")
+        importer.abort_before_activation(site.target, site.source, site.vault)
+    assert not site.marker.exists()
+
+
+def test_abort_does_not_expect_retired_history_to_be_live_databases(sealed_databases, tmp_path):
+    from local_platform.migration.history import preserve
+
+    site = sealed_databases
+    recovered, vault = tmp_path / "recovered", tmp_path / "vault2"
+    recovered.mkdir()
+    with closing(sqlite3.connect(recovered / "platform.sqlite3")) as db:
+        db.execute("PRAGMA user_version=1")
+    assert preserve(site.vault, recovered, site.manifest)
+    current = capture(recovered, vault, history_from=(site.vault, site.manifest["sha256"]))
+    assert current["retained_history"] and not current["history"]
+    importer.abort_before_activation(Target(current), recovered, vault)
+    assert not (recovered / freeze.MARKER).exists()
+    assert not (recovered / "cluster-attempts.sqlite3").exists()
+
+
 def test_already_released_abort_does_not_unlink_a_later_marker(pair):
     importer.abort_before_activation(pair.a, pair.source, pair.vault)
     assert pair.a.state == "ABORTED" and not pair.marker.exists()
+    with closing(sqlite3.connect(pair.source / "platform.sqlite3")) as db:
+        db.execute("CREATE TABLE later(id INTEGER PRIMARY KEY)")
     pair.a.before_commit = lambda: pair.marker.write_bytes(b"later")
     importer.abort_before_activation(pair.a, pair.source, pair.vault)
     assert pair.marker.read_bytes() == b"later"
