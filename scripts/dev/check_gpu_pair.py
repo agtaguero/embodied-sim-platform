@@ -237,6 +237,34 @@ class _RequestBalance:
                 "trial_namespace": {"objects": self.objects, "live": self.live} if self.namespace else None}
 
 
+def _pending_exclusive_pool(node, pod):
+    """A still-unbound whole-GPU Pod with a hard selector excluding this trial node."""
+    spec, status = pod["spec"], pod.get("status", {})
+    if (node["metadata"].get("labels", {}).get(MODE) != "paired-time-slicing"
+            or spec.get("nodeSelector", {}).get(MODE) != "exclusive"
+            or spec.get("schedulerName", "default-scheduler") != "default-scheduler"
+            or status.get("phase") != "Pending" or set(status) - {"phase", "conditions", "qosClass"}
+            or any(c.get("type") != "PodScheduled" or c.get("status") != "False"
+                   for c in status.get("conditions", []))
+            or spec.get("resourceClaims") or spec.get("resources") or spec.get("ephemeralContainers")
+            or set(spec.get("overhead", {})) - METRICS.keys()):
+        return False
+    # Do not infer placement from a product name or disregard a mixed/unknown device request.
+    whole = False
+    for group in ("initContainers", "containers"):
+        for container in spec.get(group, []):
+            resources = container.get("resources", {})
+            requests, limits = resources.get("requests", {}), resources.get("limits", {})
+            if (set(resources) - {"requests", "limits"}
+                    or (requests.keys() | limits.keys()) - METRICS.keys() - {GPU}):
+                return False
+            count = resource_quantity(limits.get(GPU, 0))
+            if count != int(count) or resource_quantity(requests.get(GPU, count)) != count:
+                return False
+            whole |= count > 0
+    return whole
+
+
 def inspect_pods(node, pods, *, balance=None):
     """Use one whole all-namespace snapshot. It cannot prove availability or reserve a device."""
     if pods is None:
@@ -248,7 +276,7 @@ def inspect_pods(node, pods, *, balance=None):
             or not isinstance(pods.get("items"), list) or not isinstance(revision, str) or not revision
             or meta.get("namespace") or meta.get("continue") or meta.get("remainingItemCount", 0)):
         raise ValueError("Expected a named node and a complete all-namespace v1 PodList with resourceVersion")
-    counts = dict(active=0, deleting=0, unconfirmed=0, completed=0, unassigned=0)
+    counts = dict(active=0, deleting=0, unconfirmed=0, completed=0, unassigned=0, pending_exclusive_pool=0)
     uids, names = set(), set()
     for pod in pods["items"]:
         identity = pod.get("metadata", {})
@@ -271,6 +299,8 @@ def inspect_pods(node, pods, *, balance=None):
             continue
         if placement:
             counts[state] += 1
+        elif state == "active" and _pending_exclusive_pool(node, pod):
+            counts["pending_exclusive_pool"] += 1
         elif state != "completed":
             counts["unassigned"] += 1
     occupied = counts["active"] + counts["deleting"] + counts["unconfirmed"]

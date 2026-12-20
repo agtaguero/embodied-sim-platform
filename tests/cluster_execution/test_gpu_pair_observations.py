@@ -145,6 +145,68 @@ def test_both_sides_must_have_a_common_running_period(observed, inconsistent):
     assert not result["device_windows"]["trial_window_complete"]
 
 
+@pytest.mark.parametrize("which", [5, 7])
+def test_both_initializer_snapshots_preserve_conflicts(observed, which):
+    init = observed[which]["items"][0]["status"]["initContainerStatuses"][0]
+    init["state"]["terminated"]["startedAt"] = "2026-01-01T00:00:08.500Z"
+    observed[-1]["items"].append(competitor(6, 8))
+    result = audit.audit(*observed)
+    history = result["device_windows"]
+    assert history["state"] == "overlap-observed" and history["overlap"] == 1
+    assert not history["trial_window_complete"]
+    assert result["exit_codes"] == {"worker": 0, "simulator": 0}
+    assert not result["admission"] and not result["reuse_authorized"]
+
+
+@pytest.mark.parametrize("fault", ["missing", "restart", "late", "changed", "conflicting-id"])
+def test_initializer_must_be_the_same_completed_stage_before_both_workers(observed, fault):
+    init, final = (s["items"][0]["status"]["initContainerStatuses"][0] for s in (observed[5], observed[7]))
+    if fault == "missing":
+        init["state"]["terminated"].pop("finishedAt")
+    elif fault == "restart":
+        init["restartCount"] = 1
+    elif fault == "late":
+        for row in (init, final):
+            row["state"]["terminated"]["finishedAt"] = stamp(11)
+    elif fault == "conflicting-id":
+        init["containerID"] = final["containerID"] = "containerd://first"
+        init["state"]["terminated"]["containerID"] = "containerd://changed"
+    else:
+        init["containerID"], final["containerID"] = "containerd://first", "containerd://changed"
+    result = audit.audit(*observed)
+    assert result["device_windows"]["state"] == "insufficient-evidence"
+    assert not result["device_windows"]["trial_window_complete"]
+
+
+def test_other_pool_queue_can_run_elsewhere_without_hiding_a_binding_here(observed):
+    pending = samples.exclusive_waiter()
+    observed[5]["items"].append(pending)
+    actual = deepcopy(pending)
+    actual["spec"]["nodeName"] = "multi-card"
+    actual["status"] = {"phase": "Running"}
+    observed[-1]["items"].append(actual)
+    result = audit.audit(*observed)
+    assert result["device_windows"]["state"] == "no-overlap-in-snapshots"
+    assert result["exit_codes"] == {"worker": 0, "simulator": 0}
+    assert not result["admission"] and not result["reuse_authorized"]
+    actual["spec"]["nodeName"] = "workstation"
+    with pytest.raises(ValueError, match="occupancy"):
+        audit.audit(*observed)
+
+
+@pytest.mark.parametrize("queued,completed", [(5, 7), (7, 5)])
+def test_same_uid_cannot_be_a_different_pool_waiter_and_a_completed_local_task(observed, queued, completed):
+    pending = samples.exclusive_waiter()
+    ended = competitor(1, 5)
+    ended["metadata"] = deepcopy(pending["metadata"])
+    observed[queued]["items"].append(pending)
+    observed[completed]["items"].append(ended)
+    result = audit.audit(*observed)
+    history = result["device_windows"]
+    assert history["state"] == "insufficient-evidence" and history["unknown"] == 1
+    assert history["completed_others"] == 1 and result["exit_codes"] == {"worker": 0, "simulator": 0}
+
+
 @pytest.fixture
 def qualified_records(observed, trial):
     _, values, priority, protected = trial
@@ -170,6 +232,23 @@ def test_coherent_quota_and_actual_pod_are_evidence_only(qualified_records):
     assert result["trial_contract"] == {"state": "matches-observations", "blocked_by": [], "missing": []}
     assert not result["admission"] and not result["reuse_authorized"] and before == qualified_records
     assert audit.audit(*observed)["trial_contract"]["state"] == "insufficient-evidence"
+
+
+@pytest.mark.parametrize("which", [(5,), (7,), (5, 7)])
+def test_object_count_includes_retained_pods_once_per_snapshot_even_on_other_nodes(qualified_records, which):
+    observed, evidence = qualified_records
+    for index in which:
+        observed[index]["items"].append(competitor(1, 5, namespace="validation", host="other"))
+    quota = evidence["trial_values"]["namespaceQuota"]
+    assert audit.audit(*observed, **evidence)["trial_contract"]["state"] == "matches-observations"
+    quota["count/pods"] = 2
+    assert audit.audit(*observed, **evidence)["trial_contract"]["state"] == "matches-observations"
+    quota["count/pods"] = 1
+    result = audit.audit(*observed, **evidence)
+    assert result["trial_contract"]["blocked_by"] == ["trial-namespace-pod-objects"]
+    assert result["trial_contract"]["state"] == "blocked"
+    assert result["exit_codes"] == {"worker": 0, "simulator": 0}
+    assert not result["admission"] and not result["reuse_authorized"]
 
 
 @pytest.mark.parametrize("which", [5, 7])

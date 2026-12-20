@@ -61,9 +61,13 @@ def _observed_pod(node, inventory, witness, *, done):
     if (meta["namespace"] != witness["namespace"] or spec.get("nodeName") != node["metadata"]["name"]
             or len(owners) != 1 or owners[0].get("kind") != "Job" or owners[0].get("uid") != witness["job_uid"]):
         raise ValueError("Trial namespace, Job owner or node differs")
+    objects = 0
     for item in inventory["items"]:
         other = item["metadata"]
-        if other["uid"] != meta["uid"] and other["namespace"] == meta["namespace"] and (
+        if other["namespace"] != meta["namespace"]:
+            continue
+        objects += 1  # count/pods includes retained objects, even on a different node.
+        if other["uid"] != meta["uid"] and (
             any(o.get("uid") == witness["job_uid"] for o in other.get("ownerReferences", []))
             or pod_state(item)[1] != "completed"
         ):
@@ -71,7 +75,7 @@ def _observed_pod(node, inventory, witness, *, done):
     if (pod_state(pod) != (True, "completed" if done else "active")
             or not done and status.get("phase") != "Running"):
         raise ValueError("Trial needs a running Pod followed by complete exit evidence")
-    return pod
+    return pod, objects
 
 
 def _instant(value):
@@ -88,6 +92,17 @@ def _instant(value):
         return None
 
 
+def _interval(row):
+    record = row["state"]["terminated"]
+    start, end = _instant(record.get("startedAt")), _instant(record.get("finishedAt"))
+    if not start or not end or start >= end:
+        return None, None, False
+    # A previous instance may have started earlier, but keep any visible overlap.
+    complete = (type(row.get("restartCount")) is int and row["restartCount"] == 0 and not row.get("lastState")
+                and record.get("containerID", row.get("containerID")) == row.get("containerID"))
+    return start, end, complete
+
+
 def _window(pod):
     """Bound this Pod's observed occupancy, including initialization and any debug containers."""
     status = pod["status"]
@@ -95,14 +110,10 @@ def _window(pod):
     complete = True
     for group in ("initContainerStatuses", "containerStatuses", "ephemeralContainerStatuses"):
         for row in status.get(group, []):
-            record = row["state"]["terminated"]
-            start, end = _instant(record.get("startedAt")), _instant(record.get("finishedAt"))
-            if not start or not end or start >= end:
-                complete = False
-                continue
-            if type(row.get("restartCount")) is not int or row["restartCount"] or row.get("lastState"):
-                complete = False  # A previous instance may have started earlier.
-            intervals.append((start, end))
+            start, end, intact = _interval(row)
+            complete &= intact
+            if start:
+                intervals.append((start, end))
     if not intervals:
         return None, None, False
     return min(start for start, _ in intervals), max(end for _, end in intervals), complete
@@ -110,6 +121,15 @@ def _window(pod):
 
 def _running_window(first, last):
     start, end, complete = _window(last)
+    # The CPU initializer ran while the Pod already held both device requests. A
+    # changed final record cannot erase an earlier observation of contention.
+    before, after = (pod["status"]["initContainerStatuses"][0] for pod in (first, last))
+    init_start, init_end, intact = _interval(before)
+    if (not intact or (init_start, init_end, intact) != _interval(after)
+            or any(before.get(key) != after.get(key) for key in ("containerID", "imageID"))):
+        complete = False
+    if init_start and (not start or init_start < start):
+        start, end = init_start, end or init_end
     final = {row["name"]: row["state"]["terminated"] for row in last["status"]["containerStatuses"]}
     intervals = []
     for record in first["status"]["containerStatuses"]:
@@ -117,7 +137,7 @@ def _running_window(first, last):
         low = _instant(terminated.get("startedAt"))
         high = _instant(terminated.get("finishedAt"))
         running = _instant(record["state"]["running"].get("startedAt"))
-        if not running or low != running or not high:
+        if not running or low != running or not high or (init_end and init_end > running):
             complete = False
         else:
             intervals.append((low, high))
@@ -132,13 +152,24 @@ def _device_windows(first, trial, active, finished):
     uid, node = trial["metadata"]["uid"], trial["spec"]["nodeName"]
     start, end, complete = _running_window(first, trial)
     others = defaultdict(set)
+    initial = {}
     for snapshot in (active, finished):
         for item in snapshot["items"]:
-            other = item["metadata"]["uid"]
-            placement = item["spec"].get("nodeName")
-            if other == uid or (placement and placement != node) or pod_state(item) != (True, "completed"):
+            meta = item["metadata"]
+            other = meta["uid"]
+            if other == uid:
                 continue
-            others[other].add(_window(item) if placement else (None, None, False))
+            placement = item["spec"].get("nodeName")
+            local_exit = (not placement or placement == node) and pod_state(item) == (True, "completed")
+            identity = meta["namespace"], meta["name"], placement
+            if snapshot is active:
+                initial[other] = identity
+            elif other in initial and (local_exit or other in others):
+                # The same UID cannot exit here and also be queued for an incompatible pool.
+                if not local_exit or other not in others or initial[other] != identity:
+                    others[other].add((None, None, False))
+            if local_exit:
+                others[other].add(_window(item) if placement else (None, None, False))
 
     overlap = unknown = 0
     for windows in others.values():
@@ -250,7 +281,7 @@ def _init_contract(init, resources, image, blocked, missing):
         missing.add("init-device-visibility")
 
 
-def _trial_contract(profile, pods, quota, values, priority):
+def _trial_contract(profile, pods, quota, values, priority, max_objects):
     """Compare both observations with the projected trial, never a production admission."""
     blocked, missing = set(), set()
     image = None
@@ -259,6 +290,8 @@ def _trial_contract(profile, pods, quota, values, priority):
     else:
         if quota["namespace"] != pods[0]["metadata"]["namespace"]:
             blocked.add("trial-namespace")
+        elif "count/pods" in quota["namespace_pod_limits"] and max_objects > quota["namespace_pod_limits"]["count/pods"]:
+            blocked.add("trial-namespace-pod-objects")
         if quota["blocked_by"]:
             blocked.add("trial-quota")
         if quota["missing_metrics"]:
@@ -320,8 +353,8 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     try:
         profile = ClusterProfile.from_dict(document)
         plans, free = _devices(profile, witness, budget["physical"])
-        first = _observed_pod(node, active, witness, done=False)
-        last = _observed_pod(final_node, finished, witness, done=True)
+        first, first_objects = _observed_pod(node, active, witness, done=False)
+        last, last_objects = _observed_pod(final_node, finished, witness, done=True)
         start_ids, start_images, _ = _containers(first, plans, done=False)
         end_ids, end_images, exits = _containers(last, plans, done=True)
     except AttemptFenced as exc:
@@ -337,7 +370,8 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     requested = sum(resources["gpu_memory_mib"] for _, resources in plans.values())
     return {"check": "offline-paired-observations", "admission": False, "reuse_authorized": False,
             "profile_sha256": before["exclusive_profile_sha256"], "same_physical_uuid_reported": True,
-            "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class),
+            "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,
+                                              max(first_objects, last_objects)),
             "device_windows": _device_windows(first, last, active, finished),
             "reserved_margin_mib": budget["remaining"], "observed_free_mib": free,
             "min_free_minus_demand_mib": min(free.values()) - requested,

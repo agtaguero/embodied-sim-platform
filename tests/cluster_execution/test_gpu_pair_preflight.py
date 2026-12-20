@@ -150,7 +150,8 @@ def test_device_occupancy_never_proves_exclusive_access(candidate, capsys, monke
     assert "redact-fixture" not in text and "another-namespace" not in text
     assert not result["admission"] and result["occupancy"] == {
         "pod_list_version": "v10", "state": "device-requests-observed", "bound_blockers": 3,
-        "pods": {"active": 1, "unconfirmed": 1, "deleting": 1, "unassigned": 1, "completed": 1},
+        "pods": {"active": 1, "unconfirmed": 1, "deleting": 1, "unassigned": 1, "completed": 1,
+                 "pending_exclusive_pool": 0},
     }
     assert result == check.inspect_pair(*candidate, 1024, pod_inventory=data)
     assert before == data
@@ -357,6 +358,84 @@ def test_active_and_unbound_device_contention_remain_distinct(candidate):
     assert check.inspect_pair(*candidate, 4096)["request_headroom"]["unknown"] == ["pod-inventory"]
     candidate[2]["placement"]["runtimeClassName"] = "gpu-runtime"
     assert headroom(candidate)["unknown"] == ["trial-runtime-overhead"]
+
+
+def exclusive_waiter():
+    row = pod("queued", host="", namespace="other-pool", phase="Pending")
+    del row["spec"]["nodeName"]
+    row["spec"]["nodeSelector"] = {check.MODE: "exclusive"}
+    row["status"]["conditions"] = [{"type": "PodScheduled", "status": "False"}]
+    for item in row["spec"]["containers"]:
+        item["resources"] = {"requests": {check.GPU: "1"}, "limits": {check.GPU: "1"}}
+    return row
+
+
+@pytest.mark.parametrize("gpu_peer", [True, False])
+def test_pending_whole_gpu_pod_requires_an_explicitly_different_pool(candidate, gpu_peer):
+    node = candidate[0]
+    node["metadata"]["name"] = "workstation"
+    waiting = exclusive_waiter()
+    if not gpu_peer:
+        waiting["spec"]["containers"][1]["resources"] = {"requests": {"cpu": "1"}}
+        waiting["spec"]["containers"][0]["resources"].pop("requests")
+    waiting["spec"]["initContainers"] = [{"name": "stage-inputs", "resources": {"limits": {"memory": "8Gi"}}}]
+    before = deepcopy(waiting)
+    result = check.inspect_pair(*candidate, 4096, pod_inventory=inventory(waiting))
+    assert result["request_headroom"]["state"] == "fits-snapshot-requests"
+    assert result["request_headroom"]["unassigned_pods"] == 1
+    assert result["occupancy"]["pods"]["pending_exclusive_pool"] == 1
+    assert result["occupancy"]["pods"]["unassigned"] == 0
+    assert not result["admission"] and waiting == before
+    del node["metadata"]["labels"][check.MODE]
+    assert check.inspect_pods(node, inventory(waiting))["pods"]["unassigned"] == 1
+
+
+def test_other_pool_selector_does_not_waive_dedicated_namespace_limits(candidate, trial):
+    waiting = exclusive_waiter()
+    waiting["metadata"]["namespace"] = trial[1]["workloadNamespace"]
+    result = headroom(candidate, waiting, trial=trial)
+    assert result["blocked_by"] == ["trial-namespace-live-pods"]
+    assert result["trial_namespace"] == {"objects": 1, "live": 1}
+
+
+@pytest.mark.parametrize("fault", [
+    "no-selector", "deleting", "bound", "mixed", "claims", "init", "mig", "assigned", "unknown", "nominated",
+    "other-scheduler", "invalid-count", "custom-device",
+])
+def test_ambiguous_or_bound_whole_card_requests_still_count(candidate, fault):
+    waiting = exclusive_waiter()
+    spec = waiting["spec"]
+    if fault == "no-selector":
+        spec.pop("nodeSelector")
+    elif fault == "deleting":
+        waiting["metadata"]["deletionTimestamp"] = "2026-01-01T00:00:00Z"
+    elif fault == "bound":
+        spec["nodeName"] = "workstation"
+    elif fault == "mixed":
+        spec["containers"][0]["resources"]["limits"][check.SHARED] = 1
+    elif fault == "claims":
+        spec["resourceClaims"] = [{"name": "gpu"}]
+    elif fault == "init":
+        spec["initContainers"] = [{"name": "init", "resources": {"limits": {check.SHARED: "1"}}}]
+    elif fault == "mig":
+        spec["containers"][0]["resources"]["requests"]["nvidia.com/mig-1g.5gb"] = "1"
+    elif fault == "assigned":
+        waiting["status"]["containerStatuses"] = [{"name": "primary", "allocatedResources": {check.GPU: "1"}}]
+    elif fault == "unknown":
+        waiting["status"]["phase"] = "Unknown"
+    elif fault == "other-scheduler":
+        spec["schedulerName"] = "custom"
+    elif fault == "invalid-count":
+        spec["containers"][0]["resources"]["requests"][check.GPU] = "2"
+    elif fault == "custom-device":
+        spec["containers"][0]["resources"]["limits"]["example.com/other"] = "1"
+    else:
+        waiting["status"]["nominatedNodeName"] = "workstation"
+    result = headroom(candidate, waiting)
+    if fault == "bound":
+        assert result["blocked_by"] == ["bound-device-requests"]
+    else:
+        assert result["unknown"] == ["unassigned-device-requests"]
 
 
 @pytest.fixture
