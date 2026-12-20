@@ -1,15 +1,115 @@
 """Read-only checks for the private channel of a paired GPU trial. No credentials or client."""
 
 import re
+from types import SimpleNamespace
 
+from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+from local_platform.cluster_execution.configuration import ClusterConfiguration
 from local_platform.cluster_execution.executor import ClusterExecutor
 from local_platform.cluster_execution.models import AttemptFenced, resource_quantity
+from local_platform.cluster_execution.profile_v2 import peer_role
+from local_platform.native.evaluation_warmup import ADAPTERS
+
+
+def _peer_vector(profile, role, *, warmup=None):
+    """Render from a frozen profile only. No client, stored manifest or observed container is consulted."""
+    config = ClusterConfiguration("offline", "https://controller.invalid/internal/v1", {profile.id: profile}, (),
+                                  artifact_backend="s3", token_path=None, ca_path=None,
+                                  evaluation_warmup_seconds=warmup or {})
+
+    class Renderer(ClusterExecutor):
+        def __init__(self):
+            self.configuration = config
+            self.store = SimpleNamespace(manifest=lambda _: None)
+            self.object_ca_config_map = None
+
+    # _manifest selects the peer command by presence of the warmup key.
+    # With no site evidence we can check this shape without inventing a timeout.
+    invocation = {}
+    if warmup is not None:
+        invocation["warmup"] = {"idle_seconds": warmup[profile.id]} if warmup else {}
+    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256,
+                "requirements": profile.resources.to_dict(), "callback_url": config.callback_url,
+                "image_digest": profile.image, "payload": {"schema": OBJECT_SCHEMA, "invocation": invocation}}
+    job = Renderer()._manifest({"attempt_id": "offline", "job_name": "offline", "request_sha256": "0" * 64,
+                                "envelope": envelope})
+    peer, = [row for row in job["spec"]["template"]["spec"]["containers"] if row["name"] == role]
+    return peer["command"], peer.get("args", [])
+
+
+class PeerLaunch:
+    """Independent allowed commands and, where known, the intended invocation."""
+
+    def __init__(self, profile, values, expected):
+        if expected is not None and (type(expected) is not int or not 0 <= expected <= 3600):
+            raise ValueError("Use zero for an ordinary trial or 1..3600 frozen warmup idle seconds")
+        topology = profile.policy["topology"]
+        self.role = peer_role(topology)
+        self.vectors = {False: _peer_vector(profile, self.role)}
+        self.expected = None if expected is None else bool(expected)
+        self.unknown_site = values is None and topology["adapter"] in ADAPTERS and "service.native" in profile.handlers
+        settings = values["clusterConfiguration"].get("evaluation_warmup_seconds", {}) if values is not None else {}
+        self.invalid = not isinstance(settings, dict)
+        if self.invalid:
+            return
+        if self.unknown_site:
+            self.vectors[True] = _peer_vector(profile, self.role, warmup={profile.id: expected} if expected else {})
+            return
+        if profile.id in settings:
+            try:
+                # Let the site's normal configuration validator enforce adapter, handler and timeout limits.
+                self.vectors[True] = _peer_vector(profile, self.role, warmup={profile.id: settings[profile.id]})
+            except ValueError:
+                self.invalid = True
+        if expected and expected != settings.get(profile.id):
+            self.invalid = True
+
+    def check(self, review, spec):
+        if self.invalid:
+            review.blocked.add("warmup")
+        if self.unknown_site and self.expected is not False:
+            review.missing.add("warmup-configuration")
+        if self.expected is None and True in self.vectors:
+            review.missing.add("expected-warmup-seconds")
+        modes = set()
+        for container in (*spec["containers"], *spec["initContainers"]):
+            marks = [e for e in container.get("env", []) if e["name"] == "SIM_PLATFORM_EVALUATION_WARMUP"]
+            if container["name"] == "stage-inputs":
+                if marks:
+                    review.blocked.add("warmup")
+                continue
+            if "env" not in container:
+                review.missing.add("warmup")
+                continue
+            if marks and (len(marks) != 1 or marks[0].get("value") != "1" or "valueFrom" in marks[0]):
+                review.blocked.add("warmup")
+            modes.add(bool(marks))
+        review.modes.update(modes)
+        if (len(review.modes) > 1 or (self.expected is not None and modes - {self.expected})
+                or (True in modes and True not in self.vectors)):
+            review.blocked.add("warmup")
+        peer = review.one(spec["containers"], self.role, "entrypoint")
+        if peer is None:
+            return
+        if self.expected is not None:
+            modes = {self.expected}
+        # Even if the environment or command is missing, supplied fields
+        # must agree with at least one independently rendered invocation.
+        command = peer.get("command")
+        if "command" not in peer:
+            review.missing.add("entrypoint")
+        candidates = modes & self.vectors.keys() or self.vectors.keys()
+        if not any(("command" not in peer or command == self.vectors[k][0])
+                   and peer.get("args", []) == self.vectors[k][1] for k in candidates):
+            review.blocked.add("entrypoint")
 
 
 class Review:
     """Collect independent omissions and contradictions without copying evidence into the report."""
 
-    def __init__(self):
+    def __init__(self, launch):
+        self.launch = launch
+        self.modes = set()
         self.blocked = set()
         self.missing = set()
 
@@ -104,6 +204,7 @@ def _channel(review, container):
 
 
 def _pod_spec(review, profile, spec, job, staging):
+    review.launch.check(review, spec)
     volumes = spec.get("volumes", [])
     ipc = review.one(volumes, "execution-ipc", "pair-ipc")
     if ipc is not None:
@@ -142,7 +243,7 @@ def _pod_spec(review, profile, spec, job, staging):
         if security.get("privileged") or caps.get("add") or container.get("volumeDevices"):
             review.blocked.add("container-isolation")
         _channel(review, container)
-        if container.get("args"):
+        if container["name"] != review.launch.role and container.get("args", []) != []:
             review.blocked.add("entrypoint")
         if container["name"] == "worker":
             review.require(container, "command", list(profile.command), "entrypoint")
@@ -150,14 +251,12 @@ def _pod_spec(review, profile, spec, job, staging):
             python = "python" if staging else profile.command[0]
             command = [python, "-m", "local_platform.cluster_execution.artifact_store.worker_io"]
             review.require(container, "command", command, "entrypoint")
-        elif not container.get("command"):
-            review.missing.add("entrypoint")
-        # The peer command can vary with the adapter and warmup. Compare its full
-        # vector across observations and with the Job, without inventing a new registry.
-        elif (not isinstance(container["command"], list) or len(container["command"]) < 2
-              or any(not isinstance(arg, str) or not arg for arg in container["command"])
-              or (container["name"] != "stage-inputs" and container["command"][0] != "python")):
-            review.blocked.add("entrypoint")
+        elif container["name"] == "stage-inputs":
+            command = container.get("command")
+            if not command:
+                review.missing.add("entrypoint")
+            elif not isinstance(command, list) or len(command) < 2 or any(not isinstance(v, str) or not v for v in command):
+                review.blocked.add("entrypoint")
 
 
 def inspect_bindings(review, profile, pods, staging):
@@ -198,6 +297,7 @@ def _template(review, profile, template, pod, name):
         review.missing.add("job-template")
         return
     spec, actual = template["spec"], pod["spec"]
+    review.launch.check(review, actual)
     if spec.get("nodeName") or spec.get("resourceClaims") or spec.get("ephemeralContainers"):
         review.blocked.add("job-template")
     for field in ("restartPolicy", "nodeSelector", "priorityClassName"):
@@ -255,9 +355,9 @@ def _status(review, status, pod):
             review.missing.add("job-condition")
 
 
-def inspect_jobs(profile, pods, active_job, finished_job):
+def inspect_jobs(profile, pods, active_job, finished_job, launch):
     """Compare Job observations to the single-attempt limits in ClusterExecutor._gpu_start_blocker."""
-    review = Review()
+    review = Review(launch)
     budgets = profile.policy["budgets"]
     deadline = profile.wall_seconds + budgets["startup_seconds"] + budgets["termination_seconds"]
     versions = []

@@ -11,6 +11,7 @@ from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
 from local_platform.cluster_execution.configuration import ClusterConfiguration, ClusterProfile
 from local_platform.cluster_execution.executor import ClusterExecutor
 from local_platform.cluster_execution.models import AttemptFenced
+from local_platform.cluster_execution.paired_peer_source import transport_sha256
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev import audit_gpu_pair as audit, check_gpu_pair as preflight
 from tests.cluster_execution import test_gpu_pair_preflight as samples
@@ -213,11 +214,12 @@ def test_same_uid_cannot_be_a_different_pool_waiter_and_a_completed_local_task(o
     assert history["completed_others"] == 1 and result["exit_codes"] == {"worker": 0, "simulator": 0}
 
 
-def projected_job(observed):
+def projected_job(observed, *, warmup=0):
     """Render the real exclusive template in memory. Only the trial projection changes the GPU pool."""
     profile = ClusterProfile.from_dict(observed[2])
     config = ClusterConfiguration("validation", "https://controller.example/internal/v1", {profile.id: profile}, (),
-                                  artifact_backend="s3", token_path=None, ca_path=None)
+                                  artifact_backend="s3", token_path=None, ca_path=None,
+                                  evaluation_warmup_seconds={profile.id: warmup} if warmup else {})
 
     class Renderer(ClusterExecutor):
         def __init__(self):
@@ -229,6 +231,8 @@ def projected_job(observed):
                 "requirements": profile.resources.to_dict(), "callback_url": config.callback_url,
                 "image_digest": profile.image, "payload": {"schema": OBJECT_SCHEMA,
                 "source_inputs": {"layout": profile.source_artifact["layout"]}}}
+    if warmup:
+        envelope["payload"]["invocation"] = {"warmup": {"idle_seconds": warmup}}
     attempt = {"attempt_id": "fixture-trial", "job_name": "sim-trial", "request_sha256": "a" * 64, "envelope": envelope}
     renderer = Renderer()
     job = renderer._manifest(attempt)
@@ -344,34 +348,60 @@ def test_missing_lifecycle_fields_do_not_imply_a_match_or_discard_exit_codes(qua
     assert result["exit_codes"] == {"worker": 0, "simulator": 0}
 
 
-def job_observations(observed):
-    active = projected_job(observed)
+def job_observations(observed, *, warmup=0):
+    active = projected_job(observed, warmup=warmup)
     done = deepcopy(active)
     done["metadata"]["resourceVersion"] = "r2"
     done["status"] = {"succeeded": 1, "conditions": [{"type": "Complete", "status": "True"}]}
     return {"active_job": active, "finished_job": done}
 
 
-@pytest.mark.parametrize("policy_peer", [False, True])
-def test_both_directions_bind_the_job_without_authorizing_the_device(qualified_records, policy_peer):
-    observed, evidence = qualified_records
-    if policy_peer:
-        doc, witness = observed[2], observed[4]
+def select_pair(observed, adapter):
+    if adapter == "octo-simpler":
+        return
+    doc, witness = observed[2], observed[4]
+    original = doc["topology"]
+    topology = doc["topology"] = {
+        "kind": "simulator-policy", "adapter": adapter,
+        "policy_image": original["simulator_image"], "policy_resources": original["simulator_resources"],
+    }
+    if adapter == "pi05-robodojo":
         doc["id"] = "robodojo-pi05-seed0"
+        topology["checkpoint_id"] = doc["id"]
         doc["source_artifact"].update(layout="robodojo-native/assets-stack-bowls-seed0",
                                       file_count=274, expanded_bytes=464945233)
-        original = doc["topology"]
-        doc["topology"] = {
-            "kind": "simulator-policy", "adapter": "pi05-robodojo", "checkpoint_id": doc["id"],
-            "policy_image": original["simulator_image"], "policy_resources": original["simulator_resources"],
-        }
-        witness["exclusive_profile_sha256"] = ClusterProfile.from_dict(doc).sha256
-        witness["evidence"]["policy"] = witness["evidence"].pop("simulator")
-        for index in (5, 7):
-            for row in observed[index]["items"][0]["status"]["containerStatuses"]:
-                if row["name"] == "simulator":
-                    row["name"] = "policy"
-    jobs = job_observations(observed)
+    else:
+        family = adapter.removeprefix("pi05-")
+        doc["id"] = adapter
+        doc["qualification"] = {family: {"binding_path": "$model/binding.json", "native_source": "source",
+                                        "native_python": "bench/bin/python", "model_python": "openpi/bin/python"}}
+        if family == "robotwin":
+            topology["transport_sha256"] = transport_sha256()
+            doc["source_artifact"]["layout"] = "robotwin-native/serial-easy-v4"
+        else:
+            doc["source_artifact"]["layout"] = "robocasa-native/pretrain-v4"
+    witness["exclusive_profile_sha256"] = ClusterProfile.from_dict(doc).sha256
+    witness["evidence"]["policy"] = witness["evidence"].pop("simulator")
+    for index in (5, 7):
+        for row in observed[index]["items"][0]["status"]["containerStatuses"]:
+            if row["name"] == "simulator":
+                row["name"] = "policy"
+
+
+PAIRED_MODES = [
+    ("octo-simpler", 0), ("pi05-robodojo", 0), ("pi05-robotwin", 0), ("pi05-robotwin", 30),
+    ("pi05-robocasa", 0), ("pi05-robocasa", 30),
+]
+
+
+@pytest.mark.parametrize("adapter,warmup", PAIRED_MODES)
+def test_both_directions_bind_the_job_without_authorizing_the_device(qualified_records, adapter, warmup):
+    observed, evidence = qualified_records
+    select_pair(observed, adapter)
+    if warmup:
+        evidence["trial_values"]["clusterConfiguration"]["evaluation_warmup_seconds"] = {observed[2]["id"]: warmup}
+        evidence["expected_warmup_seconds"] = warmup
+    jobs = job_observations(observed, warmup=warmup)
     for index in (5, 7):
         spec = observed[index]["items"][0]["spec"]
         for container in (*spec["containers"], *spec["initContainers"]):
@@ -394,6 +424,136 @@ def test_both_directions_bind_the_job_without_authorizing_the_device(qualified_r
     assert audit.audit(*observed, **evidence)["job_contract"]["state"] == "insufficient-evidence"
     del jobs["finished_job"]
     assert audit.audit(*observed, **evidence, **jobs)["job_contract"]["missing"] == ["finished-job"]
+
+
+def four_specs(observed, jobs):
+    return [observed[index]["items"][0]["spec"] for index in (5, 7)] + [
+        job["spec"]["template"]["spec"] for job in jobs.values()]
+
+
+@pytest.mark.parametrize("adapter,warmup", PAIRED_MODES)
+@pytest.mark.parametrize("fault", ["command", "args"])
+def test_consistent_wrong_peer_in_both_jobs_and_pods_is_not_a_reference(qualified_records, adapter, warmup, fault):
+    observed, evidence = qualified_records
+    select_pair(observed, adapter)
+    jobs = job_observations(observed, warmup=warmup)
+    if warmup:
+        evidence["trial_values"]["clusterConfiguration"]["evaluation_warmup_seconds"] = {observed[2]["id"]: warmup}
+        evidence["expected_warmup_seconds"] = warmup
+    for spec in four_specs(observed, jobs):
+        peer = spec["containers"][1]
+        if fault == "command":
+            peer["command"] = ["python", "-m", "local_platform.libero_execution.paired"]
+        else:
+            peer["args"] = ["extra"]
+    result = audit.audit(*observed, **evidence, **jobs)
+    for key in ("trial_contract", "job_contract"):
+        assert "entrypoint" in result[key]["blocked_by"]
+    assert not result["admission"] and not result["reuse_authorized"] and not any(result["exit_codes"].values())
+
+
+@pytest.mark.parametrize("fault", ["unsupported", "unregistered", "changed", "one-side", "duplicate", "indirect", "init"])
+def test_warmup_cannot_be_derived_from_observed_peer_commands(qualified_records, fault):
+    observed, evidence = qualified_records
+    if fault != "unsupported":
+        select_pair(observed, "pi05-robotwin")
+    jobs = job_observations(observed)
+    if fault not in {"unsupported", "unregistered"}:
+        evidence["trial_values"]["clusterConfiguration"]["evaluation_warmup_seconds"] = {observed[2]["id"]: 30}
+    for index, spec in enumerate(four_specs(observed, jobs)):
+        mark = {"name": "SIM_PLATFORM_EVALUATION_WARMUP", "value": "1"}
+        if fault == "changed" and index in (0, 2):
+            continue
+        if fault == "indirect":
+            mark = {"name": mark["name"], "valueFrom": {"fieldRef": {"fieldPath": "metadata.name"}}}
+        if fault == "init":
+            spec["initContainers"][0]["env"].append(mark)
+            continue
+        for row in spec["containers"]:
+            if fault == "one-side" and row["name"] == "worker":
+                continue
+            row["env"].append(mark)
+            if fault == "duplicate":
+                row["env"].append(dict(mark))
+    result = audit.audit(*observed, **evidence, **jobs)
+    for key in ("trial_contract", "job_contract"):
+        assert "warmup" in result[key]["blocked_by"]
+
+
+@pytest.mark.parametrize("adapter", ["pi05-robotwin", "pi05-robocasa"])
+@pytest.mark.parametrize("warmup", [0, 30])
+def test_optional_warmup_needs_the_original_intent(qualified_records, adapter, warmup):
+    observed, evidence = qualified_records
+    select_pair(observed, adapter)
+    jobs = job_observations(observed, warmup=warmup)
+    evidence["trial_values"]["clusterConfiguration"]["evaluation_warmup_seconds"] = {observed[2]["id"]: 30}
+    for expected, state in ((None, "insufficient-evidence"), (warmup, "matches-observations"),
+                            (30 - warmup, "blocked"), (31, "blocked")):
+        result = audit.audit(*observed, **evidence, **jobs, expected_warmup_seconds=expected)
+        assert result["trial_contract"]["state"] == result["job_contract"]["state"] == state
+        assert result["admission"] is result["reuse_authorized"] is False
+
+
+@pytest.mark.parametrize("settings", [[], {"pi05-robotwin": 0}, {"pi05-robotwin": True}, {"pi05-robotwin": 3601}])
+def test_invalid_site_warmup_is_not_an_ordinary_profile(qualified_records, settings):
+    observed, evidence = qualified_records
+    select_pair(observed, "pi05-robotwin")
+    jobs = job_observations(observed)
+    evidence["trial_values"]["clusterConfiguration"]["evaluation_warmup_seconds"] = settings
+    result = audit.audit(*observed, **evidence, **jobs)
+    assert result["job_contract"]["state"] == result["trial_contract"]["state"] == "blocked"
+    assert not any(result["exit_codes"].values())
+
+
+def test_warmup_snapshot_alone_cannot_authorize_a_site(qualified_records):
+    observed, _ = qualified_records
+    select_pair(observed, "pi05-robocasa")
+    jobs = job_observations(observed, warmup=30)
+    for expected in (None, 30):
+        result = audit.audit(*observed, **jobs, expected_warmup_seconds=expected)
+        for key in ("trial_contract", "job_contract"):
+            assert "warmup-configuration" in result[key]["missing"]
+            assert result[key]["state"] == "insufficient-evidence"
+    for invalid in (True, -1, 3601):
+        with pytest.raises(ValueError, match="warmup idle"):
+            audit.audit(*observed, **jobs, expected_warmup_seconds=invalid)
+
+
+def test_missing_environment_does_not_hide_unrelated_commands(qualified_records):
+    observed, evidence = qualified_records
+    jobs = job_observations(observed)
+    for spec in four_specs(observed, jobs):
+        for row in spec["containers"]:
+            del row["env"]
+        spec["containers"][1]["command"] = ["python", "-m", "local_platform.robocasa_execution.paired"]
+    result = audit.audit(*observed, **evidence, **jobs)
+    assert "entrypoint" in result["trial_contract"]["blocked_by"]
+    assert "entrypoint" in result["job_contract"]["blocked_by"]
+
+
+@pytest.mark.parametrize("fault", ["no-command", "non-python", "arguments", "wrong-mode", "wrong-peer"])
+def test_missing_site_does_not_hide_peer_contradictions(qualified_records, fault):
+    observed, _ = qualified_records
+    select_pair(observed, "pi05-robocasa")
+    jobs = job_observations(observed, warmup=30)
+    for spec in four_specs(observed, jobs):
+        peer = spec["containers"][1]
+        if fault == "wrong-mode":
+            for row in spec["containers"]:
+                del row["env"]
+            peer["command"] = ["python", "-m", "local_platform.robocasa_execution.paired"]
+        elif fault == "wrong-peer":
+            peer["command"] = ["python", "-m", "local_platform.libero_execution.paired"]
+        elif fault == "non-python":
+            peer["command"][0] = "other"
+        else:
+            peer["args"] = ["extra"]
+            if fault == "no-command":
+                del peer["command"]
+    result = audit.audit(*observed, **jobs, expected_warmup_seconds=30 if fault == "wrong-mode" else None)
+    for key in ("trial_contract", "job_contract"):
+        assert "entrypoint" in result[key]["blocked_by"]
+        assert "warmup-configuration" in result[key]["missing"]
 
 
 @pytest.mark.parametrize("when", ["active_job", "finished_job"])
@@ -550,9 +710,13 @@ def test_projection_is_linked_to_the_trials_namespace_and_priority(qualified_rec
     assert audit.audit(*observed, **evidence)["trial_contract"]["state"] == "blocked"
 
 
-def test_cli_checks_trial_evidence_without_printing_ids(qualified_records, monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize("warmup", [0, 30])
+def test_cli_checks_trial_evidence_without_printing_ids(qualified_records, monkeypatch, tmp_path, capsys, warmup):
     observed, evidence = qualified_records
-    jobs = job_observations(observed)
+    if warmup:
+        select_pair(observed, "pi05-robocasa")
+        evidence["trial_values"]["clusterConfiguration"]["evaluation_warmup_seconds"] = {observed[2]["id"]: warmup}
+    jobs = job_observations(observed, warmup=warmup)
     args = ["audit", "--reserve-vram-mib", "4096"]
     keys = ["node", "plugin", "profile", "witness", "active-pods", "final-node", "finished-pods",
             "trial-values", "priority-class", "active-job", "finished-job"]
@@ -566,6 +730,10 @@ def test_cli_checks_trial_evidence_without_printing_ids(qualified_records, monke
         audit.main()
     assert not capsys.readouterr().out
     args.extend(["--protect-namespace", "production"])
+    if warmup:
+        audit.main()
+        assert json.loads(capsys.readouterr().out)["trial_contract"]["state"] == "insufficient-evidence"
+        args.extend(["--expected-warmup-seconds", str(warmup)])
     audit.main()
     report = capsys.readouterr().out
     assert json.loads(report)["trial_contract"]["state"] == "matches-observations"

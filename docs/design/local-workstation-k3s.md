@@ -263,6 +263,7 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
   --profile "$PAIR_JSON" --reserve-vram-mib "$GPU_RESERVE_MIB" --witness "$TRIAL_WITNESS" \
   --active-pods "$RUNNING_PODS" --final-node "$END_NODE" --finished-pods "$END_PODS" \
   --active-job "$RUNNING_JOB" --finished-job "$END_JOB" \
+  --expected-warmup-seconds "$FROZEN_WARMUP_SECONDS" \
   --trial-values "$TRIAL_VALUES_JSON" --priority-class "$PRIORITY_JSON" \
   --protect-namespace "$CONTROL_NS" --protect-namespace "$WORKER_NS"
 ```
@@ -277,7 +278,10 @@ Pod 已消失、正在删除、同一 Job 下多 Pod、清单未取全或退出�
   每个应保护的命名空间都要列出。省略时仍可检查退出记录。
 - `job_contract` 单独对照运行中和结束后的同一个 `batch/v1` Job。检查任务标识、模板、并发数、重试、期限及结束状态。
   快照可能含私有信息，只留在站点。缺证标为 `insufficient-evidence`，明确矛盾标为 `blocked`。
-  同伴容器命令在两次 Pod 和 Job 模板间比对，未独立证明该命令匹配镜像内实现。
+  从冻结的 profile 和站点配置独立生成同伴容器的命令和参数，逐次对照 Pod、Job 模板与两侧预热标志。
+  `FROZEN_WARMUP_SECONDS` 取自试验前另存的请求，普通执行为 0，预热须等于该 profile 的
+  `clusterConfiguration.evaluation_warmup_seconds` 配置值（1 至 3,600 秒）。两种模式都合法却无请求证据时按缺证处理。
+  核对启动参数无法证明镜像内实际实现，后者另以镜像摘要、进程和业务输出验证。
 - `device_windows` 比较同节点跨命名空间的已结束设备请求，按 UID 去重，计入初始化容器。明确重叠时保留冲突计数及原任务退出码，时间缺失、边界相等或重启导致证据不足时单列。即使两个样本都没发现重叠，期间被删除的 Pod 和宿主进程仍需连续的独立记录。
 
 `min_free_minus_demand_mib` 取两个启动读数中的较低可用显存减去合计需求。读数不保证同时，

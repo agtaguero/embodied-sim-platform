@@ -18,7 +18,7 @@ from scripts.dev.check_gpu_pair import (
     GPU, METRICS, MODE, SHARED, _pod_requests, claims_devices, has_device,
     inspect_pair, inspect_pods, inspect_trial_quota, pod_state,
 )
-from scripts.dev.gpu_pair_records import Review, inspect_bindings, inspect_jobs
+from scripts.dev.gpu_pair_records import PeerLaunch, Review, inspect_bindings, inspect_jobs
 
 
 def _devices(profile, witness, physical):
@@ -268,9 +268,9 @@ def _init_contract(init, resources, image, blocked, missing):
             blocked.add("init-reservation")
 
 
-def _trial_contract(profile, pods, quota, values, priority, max_objects):
+def _trial_contract(profile, pods, quota, values, priority, max_objects, launch):
     """Compare both observations with the projected trial, never a production admission."""
-    review = Review()
+    review = Review(launch)
     blocked, missing = review.blocked, review.missing
     image = dedicated_stage = None
     if quota is None:
@@ -317,7 +317,8 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects):
 
 
 def audit(node, plugin, document, reserve, witness, active, final_node, finished, *,
-          trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None):
+          trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None,
+          expected_warmup_seconds=None):
     """Cross-check operator-supplied records. No file here authenticates its own source."""
     binding = {"node_uid", "namespace", "job_uid", "pod_uid", "exclusive_profile_sha256", "gpu_uuid"}
     if (set(witness) != binding | {"evidence"}
@@ -357,11 +358,12 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
         raise ValueError("Expected two snapshots of the same Pod and container instances")
     # The measurements may be asynchronous. Do not sum free memory or charge the reserve twice.
     requested = sum(resources["gpu_memory_mib"] for _, resources in plans.values())
+    launch = PeerLaunch(profile, trial_values, expected_warmup_seconds)
     return {"check": "offline-paired-observations", "admission": False, "reuse_authorized": False,
             "profile_sha256": before["exclusive_profile_sha256"], "same_physical_uuid_reported": True,
             "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,
-                                              max(first_objects, last_objects)),
-            "job_contract": inspect_jobs(profile, (first, last), active_job, finished_job),
+                                              max(first_objects, last_objects), launch),
+            "job_contract": inspect_jobs(profile, (first, last), active_job, finished_job, launch),
             "device_windows": _device_windows(first, last, active, finished),
             "reserved_margin_mib": budget["remaining"], "observed_free_mib": free,
             "min_free_minus_demand_mib": min(free.values()) - requested,
@@ -375,6 +377,8 @@ def main():
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--reserve-vram-mib", type=int, required=True)
     parser.add_argument("--trial-values", type=Path)
+    parser.add_argument("--expected-warmup-seconds", type=int,
+                        help="Frozen request's warmup idle seconds, or 0 for an ordinary evaluation")
     parser.add_argument("--active-job", type=Path, help="Optional batch/v1 Job snapshot while both containers ran")
     parser.add_argument("--finished-job", type=Path, help="Optional batch/v1 Job snapshot after both containers exited")
     parser.add_argument("--priority-class", type=Path)
@@ -391,6 +395,7 @@ def main():
         result = audit(load(args.node), load(args.plugin), load(args.profile), args.reserve_vram_mib,
                        load(args.witness), load(args.active_pods), load(args.final_node), load(args.finished_pods),
                        trial_values=load(args.trial_values) if args.trial_values else None,
+                       expected_warmup_seconds=args.expected_warmup_seconds,
                        active_job=load(args.active_job) if args.active_job else None,
                        finished_job=load(args.finished_job) if args.finished_job else None,
                        priority_class=load(args.priority_class) if args.priority_class else None,
