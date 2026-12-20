@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+import re
 import zipfile
 
 from fastapi import HTTPException
@@ -17,7 +18,7 @@ from local_platform.data_assets.registry import canonical
 from local_platform.data_assets.service import BindingUnavailable, identifier, now
 from local_platform.data_assets.manifest import read_manifest
 from local_platform.execution_errors import AdmissionPaused, QueueFull, UploadTooLarge, VersionReadUnavailable
-from local_platform.native.content import safe_path
+from local_platform.native.content import digest, safe_path
 
 
 class _InspectionRequired(ValueError):
@@ -31,6 +32,57 @@ class _RejectedInspection(ValueError):
         super().__init__("托管文件缺失" if availability == "MISSING" else "托管文件、摘要、格式或来源家族不一致")
         self.availability = availability
         self.receipt = receipt
+
+
+def _inspection_inventory(manifest, files, metadata, families):
+    """Bind every declared episode to its index, array and split before reading payloads."""
+    from .dataset import DATASET_SCHEMA, EPISODE_SCHEMA, validate_metadata
+
+    split, episodes = manifest["split"], manifest["episodes"]
+    if (manifest["status"] not in ("READY", "PARTIAL") or split not in ("TRAIN", "DEV", "TEST")
+            or not episodes or not isinstance(metadata, list) or len(metadata) != len(episodes)
+            or not isinstance(files, list) or len(files) != 1 + 2 * len(episodes) or not isinstance(families, dict)):
+        raise ValueError("Incomplete dataset inspection")
+    inventory = {row["path"]: row for row in files}
+    if (len(inventory) != len(files)
+            or any(set(row) != {"path", "format", "size_bytes", "sha256"}
+                   or type(row["size_bytes"]) is not int for row in files)):
+        raise ValueError("Invalid or repeated inspected file")
+    expected, candidates, declared = {"manifest.json": DATASET_SCHEMA}, set(), set()
+    for entry, item in zip(episodes, metadata, strict=True):
+        validate_metadata(item)
+        family = entry["source_family_id"]
+        if (not isinstance(family, str) or not family or item["schema_version"] != EPISODE_SCHEMA
+                or item["task_id"] != manifest["task_id"] or item["split"] != split
+                or any(item[key] != entry[key] for key in ("sha256", "candidate_id", "T", "source_family_id", "split"))
+                or item["candidate_id"] in candidates or type(item["size_bytes"]) is not int
+                or digest({k: v for k, v in item.items() if k != "sha256"}) != item["sha256"]):
+            raise ValueError("Inspected episode differs from the manifest")
+        array = inventory[item["array_file"]]
+        if (array["sha256"], array["size_bytes"]) != (item["array_sha256"], item["size_bytes"]):
+            raise ValueError("Inspected array differs from its episode")
+        candidates.add(item["candidate_id"])
+        declared.add(family)
+        expected[entry["path"]] = EPISODE_SCHEMA
+        expected[item["array_file"]] = "npz"
+    if expected != {name: row["format"] for name, row in inventory.items()}:
+        raise ValueError("Inspection does not cover the dataset files")
+
+    # Only the worker decodes arrays. Identical episodes can share a fingerprint,
+    # including a fingerprint already used as the declared family.
+    required = declared | {"file-sha256-" + row["sha256"] for row in files}
+    sources = {key for key in families if re.fullmatch(r"source-[a-f0-9]{64}", key)}
+    if manifest.get("composition"):
+        groups = manifest["composition"]["episodes"]
+        if not isinstance(groups, list) or len(groups) != len(episodes):
+            raise ValueError("Incomplete composition mapping")
+        sources = {"source-" + group["fingerprint"] for group in groups}
+        if any(item["provenance"]["composition"]["sources"] != group["sources"]
+               for item, group in zip(metadata, groups, strict=True)):
+            raise ValueError("Composition sources differ from their inspection")
+    if (not sources or len(sources - declared) > len(episodes)
+            or families != dict.fromkeys(required | sources, split)):
+        raise ValueError("Inspected source families differ from the dataset")
 
 
 class PublishedDatasetAssets:
@@ -112,16 +164,21 @@ class PublishedDatasetAssets:
 
     def _verify_inspected_files(self, dataset_id, manifest_sha256, inspection):
         from local_platform.cluster_execution.artifacts import file_identity, ordinary
-        manifest, files, _metadata, _families = inspection
+        from .dataset import read_json
+        manifest, files, metadata, families = inspection
         directory = self.generation.dataset_directory(dataset_id)
-        if manifest['id'] != dataset_id or manifest['sha256'] != manifest_sha256 or read_manifest(directory) != manifest:
-            raise ValueError('Dataset manifest changed after inspection')
-        names = set()
+        ordinary(directory, "manifest.json")
+        if (not isinstance(manifest, dict) or manifest["id"] != dataset_id or manifest["sha256"] != manifest_sha256
+                or digest(read_manifest(directory)) != digest(manifest)):
+            raise ValueError("Dataset manifest changed after inspection")
+        _inspection_inventory(manifest, files, metadata, families)
+        for episode, item in zip(manifest["episodes"], metadata, strict=True):
+            if digest(read_json(ordinary(directory, episode["path"]))) != digest(item):
+                raise ValueError("Inspected metadata differs from the episode file")
         for entry in files:
-            if entry['path'] in names or file_identity(ordinary(directory, entry['path'])) != {
-                    key: entry[key] for key in ('size_bytes', 'sha256')}:
-                raise ValueError('Dataset bytes changed after inspection')
-            names.add(entry['path'])
+            if file_identity(ordinary(directory, entry["path"])) != {
+                    key: entry[key] for key in ("size_bytes", "sha256")}:
+                raise ValueError("Dataset bytes changed after inspection")
 
     def validation_inspection(self, dataset_id, manifest_sha256, registration_id):
         with self.data_assets.repository.lock:
@@ -165,8 +222,9 @@ class PublishedDatasetAssets:
 
     def _read_inspection(self, verified, report, dataset_id, manifest_sha256, receipt):
         response = verified.json(report, 32 * 1024**2)
-        value = response['result']
-        if response.get('ok') is not True or value.get('implementation_sha256') != receipt['implementation_sha256']:
+        value = response.get("result") if isinstance(response, dict) else None
+        if (not isinstance(value, dict) or response.get("ok") is not True
+                or value.get("implementation_sha256") != receipt["implementation_sha256"]):
             raise ValueError('Dataset inspection report differs from its frozen implementation')
         if 'failure' in value:
             if (value['failure'] not in ('MISSING', 'CORRUPT') or value.get('dataset_id') != dataset_id
@@ -215,6 +273,9 @@ class PublishedDatasetAssets:
         if code_field is None:
             raise ValueError('Attempt was not an enrolled dataset inspection')
         request = attempt['envelope']['payload']['invocation']['request']
+        if (attempt["scope"] == "dataset_inspection" and
+                (request.get("dataset_id"), request.get("manifest_sha256")) != (dataset_id, manifest_sha256)):
+            raise ValueError("Inspection request belongs to a different dataset")
         if request[code_field] != receipt['implementation_sha256']:
             raise ValueError('Dataset inspection receipt differs from its frozen request')
         profile = cluster.profile_for('dataset.inspect', route='dataset_inspection')
@@ -361,9 +422,17 @@ class PublishedDatasetAssets:
             if existing and (existing["manifest_sha256"] != manifest_sha256 or
                     self.data_assets._version(db, existing["version_id"])["descriptor"]["files"] != files):
                 raise HTTPException(409, "检查期间数据集绑定发生变化")
-            self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
-            if state.get("remote_inspection"):
-                self._sealed_inspection(dataset_id, manifest_sha256, state["remote_inspection"])
+            try:
+                if state.get("remote_inspection"):
+                    # Reopen the fenced report inside the transaction. This verifies all
+                    # managed files again, including changes since the worker returned.
+                    current = self._sealed_inspection(dataset_id, manifest_sha256, state["remote_inspection"])
+                    if current != inspection:
+                        raise HTTPException(409, "检查期间数据集报告发生变化")
+                else:
+                    self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
+            except (FileNotFoundError, ValueError, KeyError, TypeError) as exc:
+                raise HTTPException(409, "检查期间托管文件或核验报告发生变化") from exc
             self.reserve_families(families)
             if existing:
                 version_id = existing["version_id"]

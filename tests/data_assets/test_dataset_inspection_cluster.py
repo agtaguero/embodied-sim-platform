@@ -1,5 +1,6 @@
 """Dataset publication verifies sealed remote inspection without controller NPZ work."""
 from dataclasses import replace
+import json
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
@@ -67,6 +68,124 @@ def cloud_dataset(services, remote, monkeypatch):  # noqa: F811 - imported pytes
     monkeypatch.setattr(generation.manager.compute_lock, 'cluster_execution', cluster, raising=False)
     monkeypatch.setattr('numpy.load', lambda *a, **k: pytest.fail('Controller must never decompress dataset arrays'))
     return generation, assets, bridge, manifest, calls, runner
+
+
+@pytest.mark.parametrize("change", [
+    "missing-array", "no-files", "extra", "metadata", "profile", "format", "family", "split",
+    "alias", "unrelated", "missing-source", "index-bytes", "wrong-length", "wrong-body", "wrong-files",
+    "foreign-source", "bad-size-type", "lost-format", "foreign-path", "foreign-field",
+])
+def test_incomplete_inspection_cannot_create_a_managed_binding(cloud_dataset, monkeypatch, change):
+    generation, assets, bridge, manifest, calls, _ = cloud_dataset
+    original = run_cli
+
+    def incomplete(handler, invocation, context):
+        # Model a worker returning an internally incomplete report *before* transport sealing.
+        original(handler, invocation, context)
+        path = Path(invocation["result_path"])
+        report = json.loads(path.read_bytes())
+        result = report["result"]
+        files, metadata, families = (result[key] for key in ("files", "metadata", "families"))
+        declared = manifest["episodes"][0]["source_family_id"]
+        if change == "missing-array":
+            files.pop()
+        elif change == "no-files":
+            files.clear()
+        elif change == "extra":
+            files.append(files[-1])
+        elif change == "metadata":
+            metadata.clear()
+        elif change == "profile":
+            metadata[0]["profile"]["robot_id"] = "wrong"
+        elif change == "format":
+            files[-1]["format"] = "local-generation-episode.v1"
+        elif change == "family":
+            families.pop(declared)
+        elif change == "split":
+            families[declared] = "TEST"
+        elif change == "alias":
+            families.pop("file-sha256-" + files[-1]["sha256"])
+        elif change == "unrelated":
+            families["unrelated"] = manifest["split"]
+        elif change == "missing-source":
+            families.pop(next(k for k in families if k.startswith("source-") and k != declared))
+        elif change == "index-bytes":
+            metadata[0]["array_sha256"] = "a" * 64
+        elif change == "wrong-length":
+            metadata[0]["size_bytes"] += 1
+        elif change == "wrong-body":
+            report["result"] = []
+        elif change == "wrong-files":
+            result["files"] = {}
+        elif change == "foreign-source":
+            families["source-" + "f" * 64] = manifest["split"]
+        elif change == "bad-size-type":
+            files[-1]["size_bytes"] = float(files[-1]["size_bytes"])
+        elif change == "lost-format":
+            del files[-1]["format"]
+        elif change == "foreign-path":
+            files[-1]["path"] = "episodes/other.npz"
+        elif change == "foreign-field":
+            files[-1]["worker_internal"] = "private detail"
+        path.write_bytes(canonical(report))
+
+    monkeypatch.setattr(__name__ + ".run_cli", incomplete)
+    before = generation._families()
+    with pytest.raises(HTTPException) as refused:
+        bridge.ensure_published(manifest)
+    assert refused.value.status_code == 409 and len(calls) == 1
+    assert generation._families() == before
+    with assets.repository.lock:
+        assert not assets.repository.db.execute(
+            "SELECT 1 FROM managed_bindings WHERE dataset_id=?", (manifest["id"],)
+        ).fetchone()
+
+
+@pytest.mark.parametrize("which", ["array", "json", "request", "report"])
+def test_remote_inspection_rechecked_before_commit(cloud_dataset, monkeypatch, which):
+    generation, assets, bridge, manifest, calls, runner = cloud_dataset
+    original = bridge._associate_inspection
+    before = generation._families()
+    directory = generation.dataset_directory(manifest["id"])
+
+    def changed(manifest, state, inspection, **kwargs):
+        if which in ("array", "json"):
+            path = directory / ("episodes/episode-one." + ("npz" if which == "array" else "json"))
+            path.write_bytes(b"changed since worker inspection")
+        elif which == "request":
+            attempt_id = state["remote_inspection"]["attempt_id"]
+            request = runner.executor.store.get(attempt_id)["envelope"]["payload"]["invocation"]["request"]
+            request["dataset_id"] = "other"
+        else:
+            inspection[3]["other"] = manifest["split"]
+        return original(manifest, state, inspection, **kwargs)
+
+    monkeypatch.setattr(bridge, "_associate_inspection", changed)
+    with pytest.raises(HTTPException) as refused:
+        bridge.ensure_published(manifest)
+    assert refused.value.status_code == 409 and len(calls) == 1
+    assert not bridge.active_checks and generation._families() == before
+    with assets.repository.lock:
+        assert not assets.repository.db.execute("SELECT 1 FROM managed_bindings").fetchone()
+
+
+def test_binding_reads_each_array_once_per_verification_boundary(cloud_dataset, monkeypatch):
+    from local_platform.cluster_execution import artifacts
+
+    generation, assets, bridge, manifest, calls, _ = cloud_dataset
+    directory = generation.dataset_directory(manifest["id"])
+    reads = []
+
+    def count(path):
+        if path.suffix == ".npz" and directory in path.parents:
+            reads.append(assets.repository.db.in_transaction)
+        return file_identity(path)
+
+    monkeypatch.setattr(artifacts, "file_identity", count)
+    linked = bridge.ensure_published(manifest)
+    assert linked["version_id"] and len(calls) == 1
+    # Revalidate at the commit boundary. A sealed receipt already does this.
+    assert reads == [False, True]
 
 
 def test_cloud_publication_and_refresh_reuse_verified_metadata_without_npz_work(cloud_dataset, monkeypatch):

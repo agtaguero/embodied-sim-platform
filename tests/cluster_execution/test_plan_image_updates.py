@@ -92,7 +92,7 @@ def test_download_and_remote_preview_handlers_rebuild_only_control(repo):
     paths = {"local_platform/" + key + ".py" for key in (
         "generation_control/api", "generation_control/export_download", "generation_control/retained",
         "generation_control/preview", "generation_control/preview_sources",
-        "resource_files/api", "downloads",
+        "resource_files/api", "downloads", "data_assets/published",
     )}
     commit(repo, **{path: "HTTP" for path in paths})
     result = updates.plan(repo, "HEAD", base="HEAD^")
