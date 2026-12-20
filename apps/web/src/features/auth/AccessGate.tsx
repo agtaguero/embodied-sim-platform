@@ -216,6 +216,12 @@ export function useResourceRegistrationAllowed() {
   return session?.mode !== 'oidc' || session.can_register_resources !== false
 }
 
+// The invited workbench routes expose cancellation but no task retry endpoint.
+export function useTaskRetryAvailable() {
+  const session = useContext(IdentityContext)
+  return session?.authenticated === true && session.mode !== 'oidc'
+}
+
 export function ProjectSelector() {
   const session = useContext(IdentityContext)
   if (session?.mode !== 'oidc' || !session.projects?.length) return null

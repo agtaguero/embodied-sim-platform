@@ -68,9 +68,21 @@ class DatasetImports:
         return self.get(request_id)
 
     def get(self, request_id):
+        # One snapshot for the phase, optimistic command revision and retry hint.
+        # Check attempt reclamation only for terminal, unpublished failures.
+        # The command still locks and rechecks the task, publication and quota.
         with self.store.unit_of_work(read_only=True):
             row = self.store.db.execute("""SELECT i.task_id,i.dataset_id,i.registration_warning,i.error,i.retry_at,
-                i.publication_deadline,t.status,t.current_attempt_id,t.stop_reason
+                i.publication_deadline,t.status,t.current_attempt_id,t.stop_reason,t.revision,t.desired_state,
+                CASE WHEN i.dataset_id IS NULL AND i.error IS NULL AND t.status IN ('FAILED','CANCELLED','EXPIRED')
+                    THEN CASE
+                        WHEN EXISTS (SELECT 1 FROM publications p WHERE p.task_id=t.id) THEN 'committed'
+                        WHEN EXISTS (SELECT 1 FROM task_attempts a WHERE a.task_id=t.id AND NOT a.reclaimed)
+                            OR (t.current_attempt_id IS NOT NULL AND NOT EXISTS (
+                                SELECT 1 FROM remote_attempts r WHERE r.attempt_id=t.current_attempt_id
+                                    AND r.task_id=t.id AND r.cleanup_complete=1)) THEN 'cleanup'
+                        ELSE 'ready' END
+                END AS retry_state
                 FROM dataset_import_requests i JOIN tasks t ON t.id=i.task_id
                 WHERE i.request_id=%s AND t.project_id='default' AND t.scope=%s AND t.source_id=i.request_id""",
                 (request_id, self.scope)).fetchone()
@@ -85,7 +97,14 @@ class DatasetImports:
             phase = "FAILED"
         elif phase == "SUCCEEDED":
             phase = "FINALIZING"
+        action = None
+        if phase in {"QUEUED", "STARTING", "RUNNING"} and row["desired_state"] == "RUN":
+            action = "cancel"
+        elif row["retry_state"] == "ready":
+            action = "retry"
         return {"id": request_id, "task_id": row["task_id"], "attempt_id": row["current_attempt_id"],
+                "task_status": row["status"], "task_revision": row["revision"], "task_action": action,
+                "cleanup_pending": row["retry_state"] == "cleanup",
                 "status": phase, "error": error, "dataset_id": row["dataset_id"],
                 "data_asset_registration_error": row["registration_warning"], "retry_at": row["retry_at"],
                 "publication_deadline": row["publication_deadline"], "status_url": "/api/dataset-imports/" + request_id}

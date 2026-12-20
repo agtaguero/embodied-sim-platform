@@ -106,6 +106,7 @@ type Props = {
   showNotice: (message: string, error?: boolean) => void
   refreshToken?: number
   singleImportTrial?: boolean
+  canRetryImport?: boolean
 }
 const purposeNames: Record<Purpose, string> = {
   PRETRAIN: '预训练',
@@ -1380,6 +1381,7 @@ export default function DataAssetCenter({
   navigation,
   mode = 'sources',
   singleImportTrial = false,
+  canRetryImport = false,
 }: Props) {
   const route = useWorkspaceRoute()
   const selectedId = route.params.get('asset_id') || '',
@@ -1605,7 +1607,12 @@ export default function DataAssetCenter({
         </section>
       )}
       {action === 'import' && (
-        <DataImportPanel navigation={navigation} showNotice={showNotice} singleImportTrial={singleImportTrial} />
+        <DataImportPanel
+          navigation={navigation}
+          showNotice={showNotice}
+          singleImportTrial={singleImportTrial}
+          canRetryImport={canRetryImport}
+        />
       )}
       {action === 'compose' && (
         <>

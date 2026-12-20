@@ -22,7 +22,12 @@ import { dataReturnParams } from './features/data/data-workspace-state'
 import type { GenerationDestination, GenerationNavigation } from './features/generation/generation-navigation'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
 import { WarmupNotice } from './features/evaluation/EvaluationWarmup'
-import { LogoutButton, ProjectSelector, useResourceRegistrationAllowed } from './features/auth/AccessGate'
+import {
+  LogoutButton,
+  ProjectSelector,
+  useResourceRegistrationAllowed,
+  useTaskRetryAvailable,
+} from './features/auth/AccessGate'
 import {
   navigateWorkspace,
   useWorkspaceRoute,
@@ -113,6 +118,7 @@ function readGenerationContext(value: string | null): GenerationDestination | nu
 export default function App() {
   const route = useWorkspaceRoute()
   const canRegisterResources = useResourceRegistrationAllowed()
+  const canRetryImport = useTaskRetryAvailable()
   const { section, view } = route
   const visitedEvaluation = useRef(section === 'evaluation')
   if (section === 'evaluation') visitedEvaluation.current = true
@@ -514,6 +520,7 @@ export default function App() {
               ['sources', 'datasets'].includes(view) ? (
                 <DataAssetCenter
                   mode={view === 'datasets' ? 'datasets' : 'sources'}
+                  canRetryImport={canRetryImport}
                   navigation={generationNavigation}
                   showNotice={showNotice}
                   refreshToken={modelsRefreshToken}

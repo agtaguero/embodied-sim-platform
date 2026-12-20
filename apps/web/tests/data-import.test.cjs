@@ -207,3 +207,158 @@ test('a navigation guard lets trial users read their accepted receipt again', as
   assert.equal(new URLSearchParams(h.hash.split('?')[1]).get('import_id'), id)
   h.unmount()
 })
+
+const taskId = 'abac0001-2222-4000-b000-000000000123'
+const taskAddress = '/api/v2/tasks/' + taskId
+const receiptHash = '#/data/sources?action=import&import_id=' + trialId
+const queued = {
+  id: trialId, task_id: taskId, task_revision: 2, status: 'QUEUED',
+  task_status: 'QUEUED', task_action: 'cancel', cleanup_pending: false,
+}
+const cancelled = {
+  ...queued, task_revision: 3, status: 'FAILED', task_status: 'CANCELLED', task_action: 'retry', error: 'USER_CANCELLED',
+}
+const button = (h, name) => nodes(h.tree).find(n => n?.type === 'button' && text(n) === name)
+const openImport = async (receipt, props = {}) => {
+  const {h} = create({routeHash: receiptHash, canRetryImport: true, ...props})
+  assert.equal(h.requests[0].url, trialLocation)
+  h.requests[0].resolve(Response.json(receipt))
+  await h.flush()
+  return h
+}
+
+test('cancel and retry use the receipt revision, ignore a late poll and never re-upload the archive', async () => {
+  const h = await openImport(queued)
+  await h.advance(450)
+  const late = h.requests[1]
+  const cancel = button(h, '取消导入')
+  cancel.props.onClick()
+  cancel.props.onClick()
+  await h.flush()
+  assert.equal(h.requests.length, 3)
+  assert.equal(late.init.signal.aborted, true)
+  late.resolve(Response.json({...queued, status:'READY', dataset_id:'stale'}))
+  await h.flush()
+  assert.doesNotMatch(h.hash, /dataset_id=/)
+  assert.match(text(h.tree), /正在请求取消/)
+  const stop = h.requests[2]
+  assert.equal(stop.url, taskAddress + '/cancel')
+  assert.equal(stop.init.method, 'POST')
+  assert.deepEqual(JSON.parse(stop.init.body), {expected_revision: 2})
+  assert.equal(stop.init.headers['Content-Type'], 'application/json')
+  assert.ok(stop.init.headers['Idempotency-Key'])
+  stop.resolve(Response.json({task_id: taskId, revision:3}, {status:202}))
+  await h.flush()
+  assert.equal(h.requests[3].url, trialLocation)
+  h.requests[3].resolve(Response.json(cancelled))
+  await h.flush()
+  assert.match(text(h.tree), /导入已取消/)
+  assert.doesNotMatch(text(h.tree), /USER_CANCELLED|取消导入/)
+  button(h, '重试导入').props.onClick()
+  await h.flush()
+  const retry = h.requests[4]
+  assert.equal(retry.url, taskAddress + '/retry')
+  assert.deepEqual(JSON.parse(retry.init.body), {expected_revision: 3})
+  assert.notEqual(retry.init.headers['Idempotency-Key'], stop.init.headers['Idempotency-Key'])
+  retry.resolve(Response.json({task_id: taskId, revision:4}, {status:202}))
+  await h.flush()
+  assert.equal(h.requests[5].url, trialLocation)
+  h.requests[5].resolve(Response.json({...queued, task_revision: 4}))
+  await h.flush()
+  assert.ok(button(h, '取消导入'))
+  await h.advance(450)
+  h.requests[6].resolve(Response.json({id: trialId, status: 'READY', dataset_id:'saved'}))
+  await h.flush()
+  assert.match(h.hash, /dataset_id=saved/)
+  assert.deepEqual(Array.from(h.requests.filter(r => r.init.method === 'POST'), r => r.url),
+    [taskAddress + '/cancel', taskAddress + '/retry'])
+  h.unmount()
+})
+
+test('unknown, stale, cross-task and forbidden command responses require explicit readback', async () => {
+  for (const [failure, message] of [
+    [new Error('network'), /待确认/],
+    [Response.json({detail:'conflict'}, {status:409}), /任务状态已变化/],
+    [Response.json({detail:'denied'}, {status:403}), /不允许/],
+    [Response.json({task_id:'other', revision:5}, {status:202}), /待确认/],
+    [Response.json({task_id:taskId, revision:3}, {status:202}), /待确认/],
+  ]) {
+    const h = await openImport(cancelled)
+    button(h, '重试导入').props.onClick()
+    const post = h.requests[1]
+    if (failure instanceof Error) post.reject(failure)
+    else post.resolve(failure)
+    await h.flush()
+    await h.advance(1000)
+    assert.equal(h.requests.length, 2)
+    assert.match(text(h.tree), message)
+    assert.equal(button(h, '重试导入'), undefined)
+    button(h, '重新读取状态').props.onClick()
+    await h.flush()
+    assert.equal(h.requests[2].url, trialLocation)
+    assert.equal(h.requests[2].init.method, undefined)
+    h.requests[2].resolve(Response.json(cancelled))
+    await h.flush()
+    button(h, '重试导入').props.onClick()
+    assert.equal(h.requests[3].init.headers['Idempotency-Key'], post.init.headers['Idempotency-Key'])
+    h.unmount()
+    assert.equal(h.requests[3].init.signal.aborted, true)
+  }
+})
+
+test('a changed import route aborts a command and does not follow the old response', async () => {
+  const h = await openImport(queued)
+  button(h, '取消导入').props.onClick()
+  await h.flush()
+  const otherId = 'import-' + 'a'.repeat(32)
+  h.route(receiptHash.replace(trialId, otherId))
+  await h.flush()
+  assert.equal(h.requests[1].init.signal.aborted, true)
+  h.requests[1].resolve(Response.json({task_id: taskId, revision:3}, {status:202}))
+  h.requests[2].resolve(Response.json({...queued, id:otherId, status:'FINALIZING', task_status:'SUCCEEDED'}))
+  await h.flush()
+  assert.match(text(h.tree), /正在发布数据集/)
+  assert.doesNotMatch(text(h.tree), /取消导入|重试导入/)
+  assert.equal(h.requests.length, 3)
+  h.unmount()
+})
+
+test('cleanup, expired queues, gateway limits, trial sessions and legacy receipts gate commands', async () => {
+  const expired = {...cancelled, task_status:'EXPIRED', cleanup_pending:true}
+  const h = await openImport(expired)
+  assert.match(text(h.tree), /排队超时.*资源仍在回收/)
+  assert.equal(button(h, '重试导入'), undefined)
+  button(h, '重新读取状态').props.onClick()
+  await h.flush()
+  h.requests[1].resolve(Response.json({...expired, cleanup_pending:false}))
+  await h.flush()
+  assert.ok(button(h, '重试导入'))
+  h.unmount()
+  for (const [receipt, props] of [
+    [queued, {singleImportTrial:true}], [cancelled, {singleImportTrial:true}], [cancelled, {canRetryImport:false}],
+    [{...queued, id:'another'}], [{id:trialId, status:'RUNNING'}], [{...queued, task_id:'../another'}],
+    [{...queued, task_revision:0}], [{...queued, task_revision:'2'}], [{...queued, task_revision:2**53}],
+    [{...queued, status:'RECOVERY_REQUIRED'}], [{...queued, task_status:'CANCELLING'}],
+    [{...cancelled, task_status:'SUCCEEDED'}], [{...cancelled, task_action:null}], [{...cancelled, dataset_id:'owned'}],
+  ]) {
+    const blocked = await openImport(receipt, props)
+    assert.doesNotMatch(text(blocked.tree), /取消导入|重试导入/)
+    assert.equal(blocked.requests.length, 1)
+    blocked.unmount()
+  }
+  const invited = await openImport(queued, {canRetryImport:false})
+  assert.ok(button(invited, '取消导入'))
+  invited.unmount()
+})
+
+test('unrecognized and incomplete terminal receipts stop polling and keep a manual readback', async () => {
+  for (const status of ['READY','UNRECOGNIZED','constructor']) {
+    const h = await openImport({...queued, status})
+    assert.ok(button(h, '重新读取状态'))
+    assert.equal(button(h, '取消导入'), undefined)
+    await h.advance(1800)
+    assert.equal(h.requests.length, 1)
+    assert.equal(h.hash, receiptHash)
+    h.unmount()
+  }
+})

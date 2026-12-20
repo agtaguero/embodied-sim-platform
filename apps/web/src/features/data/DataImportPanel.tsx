@@ -21,14 +21,59 @@ function trialImportId(location: unknown) {
     : undefined
 }
 
+type ImportCommand = {
+  importId: string
+  task: string
+  revision: number
+  action: 'cancel' | 'retry'
+}
+
+function importCommand(
+  receipt: {
+    id: string
+    status: string
+    task_id?: string
+    task_revision?: number
+    task_status?: string
+    task_action?: string
+    cleanup_pending?: boolean
+    dataset_id?: string
+  },
+  canRetry: boolean,
+): ImportCommand | null {
+  const { task_id: task, task_revision: revision, task_action: action, task_status: state } = receipt
+  if (
+    typeof task !== 'string' ||
+    !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(task) ||
+    typeof revision !== 'number' ||
+    !Number.isSafeInteger(revision) ||
+    revision < 1 ||
+    receipt.cleanup_pending !== false ||
+    receipt.dataset_id ||
+    !state
+  )
+    return null
+  if (
+    (action === 'cancel' && receipt.status === state && ['QUEUED', 'STARTING', 'RUNNING'].includes(state)) ||
+    (canRetry &&
+      action === 'retry' &&
+      receipt.status === 'FAILED' &&
+      ['FAILED', 'EXPIRED', 'CANCELLED'].includes(state))
+  )
+    return { importId: receipt.id, task, revision, action }
+  return null
+}
+
 export default function DataImportPanel({
   navigation,
   showNotice,
   singleImportTrial = false,
+  canRetryImport = false,
 }: {
   navigation?: GenerationNavigation | null
   showNotice: (text: string, error?: boolean) => void
   singleImportTrial?: boolean
+  canRetryImport?: boolean
 }) {
   const route = useWorkspaceRoute()
   const [file, setFile] = useState<File | null>(null),
@@ -36,10 +81,13 @@ export default function DataImportPanel({
     [error, setError] = useState(''),
     [submissionError, setSubmissionError] = useState(''),
     [phase, setPhase] = useState(''),
+    [command, setCommand] = useState<ImportCommand | null>(null),
     [retry, setRetry] = useState(0),
     [pendingReceipt, setPendingReceipt] = useState(''),
     [trialScope, setTrialScope] = useState<'checking' | 'ready' | 'error'>('checking')
   const request = useRef<AbortController | null>(null)
+  const reading = useRef<AbortController | null>(null)
+  const sending = useRef<AbortController | null>(null)
   const submissionKey = useRef('')
   const notice = useRef(showNotice)
   notice.current = showNotice
@@ -97,16 +145,21 @@ export default function DataImportPanel({
     return () => controller.abort()
   }, [importId, retry, openReceipt, route.view, singleImportTrial])
   useEffect(() => {
+    setCommand(null)
+    setPhase('')
+    setBusy(false)
     if (!importId) return
     if (!/^import-(?:[a-f0-9]{32}|[a-f0-9]{64})$/.test(importId)) {
       setError('导入请求编号无效')
       return
     }
     const controller = new AbortController()
+    reading.current = controller
     let timer: number | undefined
     setBusy(true)
     setError('')
     const poll = async () => {
+      if (controller.signal.aborted) return
       try {
         const response = await fetchApi('/api/dataset-imports/' + importId, { signal: controller.signal })
         if (singleImportTrial && response.status === 404)
@@ -115,9 +168,27 @@ export default function DataImportPanel({
         if (controller.signal.aborted) return
         if (!response.ok || status.id !== importId) throw new Error(status.detail || '未读到该导入请求')
         setSubmissionError('')
-        if (status.status === 'FAILED') throw new Error(status.error || '示范导入失败')
-        if (status.status === 'READY' && status.dataset_id) {
+        setCommand(singleImportTrial ? null : importCommand(status, canRetryImport))
+        if (status.status === 'FAILED') {
+          const failure =
+            status.task_status === 'CANCELLED'
+              ? '导入已取消'
+              : status.task_status === 'EXPIRED'
+                ? '导入排队超时'
+                : (typeof status.error === 'string' && status.error) || '示范导入失败'
+          setPhase('本次执行已结束')
+          setError(
+            !singleImportTrial && status.cleanup_pending
+              ? failure + '。上次执行的资源仍在回收，请稍后重新读取状态。'
+              : failure,
+          )
           setBusy(false)
+          return
+        }
+        if (status.status === 'READY') {
+          if (typeof status.dataset_id !== 'string' || !status.dataset_id) throw new Error('未读到已发布的数据集编号')
+          setBusy(false)
+          setPhase('已完成')
           if (status.data_asset_registration_error)
             notice.current(
               `数据已导入，资产关联失败：${status.data_asset_registration_error}。${
@@ -137,10 +208,14 @@ export default function DataImportPanel({
           if (navigated === false) setError(`数据集 ${status.dataset_id} 已就绪，允许离开当前页面后可重新读取。`)
           return
         }
-        setPhase(importPhases[status.status] || String(status.status))
+        if (typeof status.status !== 'string' || !Object.hasOwn(importPhases, status.status))
+          throw new Error('导入进度无法识别，请重新读取状态。')
+        setPhase(importPhases[status.status])
         timer = window.setTimeout(() => void poll(), 450)
       } catch (err) {
         if (controller.signal.aborted) return
+        setCommand(null)
+        setPhase('状态待读取')
         setError(err instanceof Error ? err.message : '读取导入状态失败')
         setBusy(false)
       }
@@ -148,9 +223,67 @@ export default function DataImportPanel({
     void poll()
     return () => {
       controller.abort()
+      reading.current = null
+      sending.current?.abort()
+      sending.current = null
       window.clearTimeout(timer)
     }
-  }, [importId, retry, returnTo, singleImportTrial])
+  }, [importId, retry, returnTo, singleImportTrial, canRetryImport])
+  const sendCommand = async () => {
+    if (
+      !command ||
+      command.importId !== importId ||
+      singleImportTrial ||
+      (command.action === 'retry' && !canRetryImport) ||
+      !reading.current ||
+      reading.current.signal.aborted ||
+      sending.current
+    )
+      return
+    reading.current.abort()
+    const controller = new AbortController()
+    sending.current = controller
+    const { task, revision, action } = command
+    setCommand(null)
+    setBusy(true)
+    setError('')
+    setPhase(action === 'cancel' ? '正在请求取消' : '正在请求重试')
+    try {
+      const response = await fetchApi('/api/v2/tasks/' + task + '/' + action, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': `dataset-import-${task}-${action}-${revision}`,
+        },
+        body: JSON.stringify({ expected_revision: revision }),
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
+      if (response.status !== 202) {
+        setError(
+          response.status === 409
+            ? '任务状态已变化或暂时无法执行，请重新读取状态。'
+            : response.status === 403
+              ? '当前入口不允许此操作，可重新读取状态。'
+              : `操作结果待确认（HTTP ${response.status}），请重新读取状态。`,
+        )
+        return
+      }
+      const value = await response.json()
+      if (controller.signal.aborted) return
+      if (value.task_id !== task || !Number.isSafeInteger(value.revision) || value.revision <= revision)
+        throw new Error('Invalid task receipt')
+      setRetry((attempt) => attempt + 1)
+    } catch {
+      if (!controller.signal.aborted) setError('操作结果待确认，请重新读取状态。')
+    } finally {
+      if (sending.current === controller) {
+        sending.current = null
+        setBusy(false)
+        setPhase('状态待读取')
+      }
+    }
+  }
   const select = (value?: File) => {
     if (!canChooseFile) return
     setPendingReceipt('')
@@ -267,7 +400,7 @@ export default function DataImportPanel({
           />
         </label>
         {file && (
-          <p>
+          <p className="registry-card-id">
             {shown(file.name)} /{' '}
             {singleImportTrial ? `${(file.size / 1024).toFixed(1)} KiB` : `${(file.size / 1024 ** 2).toFixed(1)} MiB`}
           </p>
@@ -281,11 +414,20 @@ export default function DataImportPanel({
           <p role="status">正在核对本次试用的导入回执…</p>
         )}
         {importId && (
-          <p role="status">
-            导入请求 {importId} · {phase || '读取进度'}
-          </p>
+          <>
+            <p role="status">{phase || '正在读取导入进度'}</p>
+            <p className="registry-section-note registry-card-id">导入请求 {importId}</p>
+          </>
+        )}
+        {!singleImportTrial && command?.importId === importId && command.action === 'retry' && canRetryImport && (
+          <p className="registry-section-note">重试使用本次上传的 ZIP，无需重新选择文件。</p>
         )}
         <div className="registry-actions">
+          {!singleImportTrial && command?.importId === importId && (command.action === 'cancel' || canRetryImport) && (
+            <button className="button" onClick={() => void sendCommand()}>
+              {command.action === 'cancel' ? '取消导入' : '重试导入'}
+            </button>
+          )}
           {canReadAgain && (
             <button
               className="button"
@@ -302,14 +444,12 @@ export default function DataImportPanel({
               重新读取状态
             </button>
           )}
-          <button
-            className="button primary"
-            disabled={!file || busy || !!importId || !canChooseFile}
-            onClick={() => void upload()}
-          >
-            {busy ? <LoaderCircle size={16} className="spin" /> : <Upload size={16} />}{' '}
-            {busy ? '正在导入并检查…' : '确认导入'}
-          </button>
+          {!importId && (
+            <button className="button primary" disabled={!file || busy || !canChooseFile} onClick={() => void upload()}>
+              {busy ? <LoaderCircle size={16} className="spin" /> : <Upload size={16} />}{' '}
+              {busy ? '正在导入并检查…' : '确认导入'}
+            </button>
+          )}
         </div>
       </div>
     </section>

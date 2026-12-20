@@ -85,6 +85,27 @@ def test_import_zip_receipt_is_atomic_and_replayable_across_public_replicas(
             assert db.execute("SELECT has_column_privilege(%s,'dataset_import_requests','dataset_id','UPDATE')",
                               (api_db[1],)).fetchone() == (False,)
 
+        assert first["task_status"] == "QUEUED" and first["task_action"] == "cancel"
+        task = "/api/v2/tasks/" + first["task_id"]
+        cancel = {"Authorization": headers["Authorization"], "Idempotency-Key": "cancel-import"}
+        queued_revision = {"expected_revision": first["task_revision"]}
+        stopped = clients[0].post(task + "/cancel", headers=cancel, json=queued_revision)
+        assert stopped.status_code == 202 and stopped.json()["status"] == "CANCELLED"
+        assert clients[1].post(task + "/cancel", headers=cancel, json=queued_revision).json() == stopped.json()
+        failed = clients[1].get(first["status_url"], headers=headers).json()
+        assert failed["status"] == "FAILED" and failed["task_status"] == "CANCELLED"
+        assert failed["task_revision"] == stopped.json()["revision"] and failed["task_action"] == "retry"
+        assert not failed["cleanup_pending"]
+        retry = {**cancel, "Idempotency-Key": "retry-import"}
+        assert clients[0].post(task + "/retry", headers=retry, json=queued_revision).status_code == 409
+        revision = {"expected_revision": failed["task_revision"]}
+        resumed = clients[1].post(task + "/retry", headers=retry, json=revision)
+        assert resumed.status_code == 202 and resumed.json()["status"] == "QUEUED"
+        assert clients[0].post(task + "/retry", headers=retry, json=revision).json() == resumed.json()
+        active = clients[0].get(first["status_url"], headers=headers).json()
+        assert active["task_action"] == "cancel" and active["task_revision"] > failed["task_revision"]
+        assert active["task_id"] == first["task_id"] and active["id"] == first["id"]
+
 
 def test_import_can_publish_after_replica_cache_repair(postgres_credentials, tmp_path):
     from local_platform.cluster_execution.artifact_store.cache import entry_size
