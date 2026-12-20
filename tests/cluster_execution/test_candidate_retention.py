@@ -1,6 +1,7 @@
 """A staged project build owns its receipt until the retention cycle has finished."""
 
 from argparse import Namespace
+from hashlib import sha256
 import json
 from unittest.mock import Mock
 
@@ -13,7 +14,10 @@ from .test_release_images import RegistryFixture
 SHA = "sha256:" + "d" * 64
 LOCAL = {"role": "web", "schema": "sim-platform-local-image.v1", "local_id": "sha256:" + "a" * 64,
          "local_tag": "sim-platform-build/web:build-20261201-g111111111111-123456789abc"}
-FIRST = dict(LOCAL, schema="sim-platform-image-receipt.v1", manifest_digest=SHA)
+DOCKERFILE = b"FROM scratch\n"
+CATALOG = {"web": {"dockerfile": "recipe"}}
+FIRST = dict(LOCAL, schema="sim-platform-image-receipt.v1", manifest_digest=SHA, source_commit="1" * 40,
+             dockerfile="recipe", dockerfile_sha256=sha256(DOCKERFILE).hexdigest())
 OTHER = dict(FIRST, local_tag=FIRST["local_tag"][:-12] + "2" * 12)
 
 
@@ -30,8 +34,28 @@ def site(tmp_path, monkeypatch):
     inv.write(tmp_path / "receipt", FIRST)
     inv.write(tmp_path / "other", OTHER)
     inv.write(tmp_path / "local", LOCAL)
+
+    def committed(commit, path):
+        assert (commit, path) == ("1" * 40, "recipe")
+        return DOCKERFILE
+
+    monkeypatch.setattr(flow, "committed_file", committed)
     monkeypatch.setattr(flow, "client", lambda *_: pytest.fail("reached registry"))
     return Namespace(path=tmp_path / "site.json", site=location, entry=entry)
+
+
+@pytest.mark.parametrize("check", ["check-trial", "check-trial-cold", "check-trial-warm"])
+def test_completed_checks_require_matching_build_proof_even_for_retirement(site, tmp_path, check):
+    receipt = dict(FIRST, local_tag=FIRST["local_tag"].replace(":build-", ":" + check + "-"))
+    path = tmp_path / "receipt"
+    inv.write(path, receipt)
+    inv.write(site.entry, {"receipt": receipt})
+    with pytest.raises(ValueError, match="cache check"):
+        flow.check_receipt(receipt, CATALOG)
+    assert flow._completed_builds(site.site, [path], CATALOG) == [receipt]
+    inv.write(path, dict(receipt, dockerfile_sha256="f" * 64))
+    with pytest.raises(ValueError, match="committed Dockerfile"):
+        flow._completed_builds(site.site, [path], CATALOG)
 
 
 @pytest.mark.parametrize("command", ["promote", "rollback", "sweep", "discard"])
@@ -39,13 +63,12 @@ def test_invalid_completion_cannot_start_an_operation(tmp_path, site, monkeypatc
     monkeypatch.setattr(flow, "operate", lambda *a, **kw: pytest.fail("reached site operation"))
     args = Namespace(command=command, site=site.path, completed_build=[tmp_path / "local"])
     with pytest.raises(ValueError, match="local configuration ID"):
-        flow.run(args, {"web": {}})
+        flow.run(args, CATALOG)
 
 
 @pytest.mark.parametrize("command", ["promote", "rollback", "sweep", "discard"])
 @pytest.mark.parametrize("recorded", [False, True])
 def test_same_digest_cannot_abandon_another_build(tmp_path, site, monkeypatch, command, recorded):
-    monkeypatch.setattr(flow, "check_receipt", lambda *_: ("web", SHA, "recipe"))
     monkeypatch.setattr(flow, "operate", lambda *a, **kw: pytest.fail("reached site operation"))
     before = site.entry.read_bytes()
     files = [tmp_path / "other"]
@@ -54,7 +77,7 @@ def test_same_digest_cannot_abandon_another_build(tmp_path, site, monkeypatch, c
         files.insert(0, tmp_path / "receipt")
     args = Namespace(command=command, site=site.path, completed_build=files)
     with pytest.raises(ValueError, match="different.*receipt"):
-        flow.run(args, {"web": {}})
+        flow.run(args, CATALOG)
     if recorded:
         assert site.entry.read_bytes() == before
 
@@ -84,7 +107,6 @@ def test_restaging_exact_project_receipt_retains_original_time_and_can_reschedul
 
 def test_rollback_sweeps_only_the_prechecked_snapshot(tmp_path, site, monkeypatch):
     checked = []
-    monkeypatch.setattr(flow, "check_receipt", lambda *_: ("web", SHA, "recipe"))
 
     def operate(args, catalog, location, **kwargs):
         checked.append(args.command)
@@ -95,7 +117,7 @@ def test_rollback_sweeps_only_the_prechecked_snapshot(tmp_path, site, monkeypatc
 
     monkeypatch.setattr(flow, "operate", operate)
     args = Namespace(command="rollback", site=site.path, completed_build=[tmp_path / "receipt"])
-    flow.run(args, {"web": {}})
+    flow.run(args, CATALOG)
     assert checked == ["rollback", "sweep"]
 
 
@@ -122,7 +144,6 @@ def discard(tmp_path, site, monkeypatch):
     inv.write(site.path, site.site)
     live = []
     monkeypatch.setattr(flow, "client", lambda settings: candidate if settings["url"] == candidate.url else formal)
-    monkeypatch.setattr(flow, "check_receipt", lambda *_: ("web", SHA, "recipe"))
     monkeypatch.setattr(flow, "collect", lambda *_: live)
     state = tmp_path / "state"
     proof = flow.proof_path(state, "web", SHA)
@@ -155,7 +176,7 @@ def discard(tmp_path, site, monkeypatch):
     monkeypatch.setattr(release_host, "docker", docker)
     def run(in_use=None):
         args = Namespace(command="discard", site=site.path, completed_build=[tmp_path / "receipt"], in_use=in_use)
-        flow.run(args, {"web": {}, "control": {}})
+        flow.run(args, {**CATALOG, "control": {}})
     return Namespace(run=run, images=images, named=named, live=live, candidate=candidate, tag=tag, proof=proof,
                      entry=site.entry, changed=changed)
 
