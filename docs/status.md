@@ -6,7 +6,8 @@
 
 当前工作台保留本地开发环境。新 K3s 站点尚未部署。离线索引、暂存、基础镜像可见性和实际任务分开验收。
 [完整交付计划](design/local-workstation-k3s.md#从当前状态到完整交付)列出首批三个自研镜像、后续角色和切换条件。
-[构建记录](validation/local-workstation-audit-20261220.md#本地镜像实测)中 22 个自研角色有 13 个在 `6b912eb3` 离线构建并封存，包含首批三项。11 个通过隔离检查，LeRobot 导出和 MimicGen 仍有依赖诊断。下一批先复核输入和[本机镜像限额](guides/release-images.md#限制本机候选镜像)。
+[构建记录](validation/local-workstation-audit-20261220.md#本地镜像实测)中 22 个自研角色有 13 个在 `6b912eb3` 离线构建并封存，包含首批三项。11 个通过隔离检查，LeRobot 导出和 MimicGen 仍有依赖诊断。
+`8ab19e34` 的控制镜像已在[单项限额内完成构建和封存](validation/local-workstation-audit-20261220.md#限额内的控制镜像增量构建)。[两条官方 LIBERO 示范](validation/local-workstation-audit-20261220.md#两项官方-libero-示范的原生回放)在 CPU 镜像原生回放通过。尚未部署或登记集群资格。
 其余 9 个仍缺独立配方，其中 [6 个角色的源码](validation/local-workstation-audit-20261220.md#六个角色的源码还原)已在无本机源码目录时离线还原。LIBERO 评测 99 份原件已核对，3 个源码包待锁定成品。以上均未授予正式资格。
 
 ## 2026-12-11 数据合成
