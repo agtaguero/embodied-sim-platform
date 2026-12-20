@@ -1342,6 +1342,11 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
             if details.get("containerimage.config.digest", details["containerimage.digest"]) != local_id:
                 raise ValueError("Local tag differs from build metadata")
             offline_docker.check_build(inputs["local_bases"], arguments, tag, local_id)
+            if args.expected_stage_sha256 is not None and "manifest_digest" in identity:
+                # Staged loads bind the inspected config. Sealing computes the manifest
+                # from the exported bytes, which can differ from BuildKit's descriptor.
+                print(tag, "buildkit-manifest=" + identity["manifest_digest"], file=sys.stderr)
+                identity = {"schema": "sim-platform-local-image.v1", "local_id": local_id}
         result = {**identity, **inputs, "local_tag": tag}
         if args.cache_check:
             result["build_check"] = {"namespace": args.cache_check, "layers_disabled": args.cold,

@@ -27,7 +27,7 @@ def pin(path):
     return str(path), sha256(path.read_bytes()).hexdigest()
 
 
-def synthetic_engine(monkeypatch, commit, parent, layer):
+def synthetic_engine(monkeypatch, commit, parent, layer, *, distinct_manifest=False):
     """Run the real builder in process. Only the Docker operations and machine inventory are simulated."""
     tags, contents = {}, {}
     diff_ids = [oci.checksum(layer)]
@@ -54,7 +54,10 @@ def synthetic_engine(monkeypatch, commit, parent, layer):
         })
         key = tags[tag] = oci.checksum(config)
         contents[key] = {key: config, diff_ids[0]: layer}
-        engine.write(Path(cmd[cmd.index("--metadata-file") + 1]), {"containerimage.digest": key})
+        metadata = {"containerimage.digest": key}
+        if distinct_manifest:
+            metadata = {"containerimage.digest": "sha256:" + "b" * 64, "containerimage.config.digest": key}
+        engine.write(Path(cmd[cmd.index("--metadata-file") + 1]), metadata)
         return subprocess.CompletedProcess(cmd, 0)
 
     def inspect(tag):
@@ -87,7 +90,7 @@ def seal(root, path, objects):
 
 
 @pytest.fixture
-def site(stage, monkeypatch, tmp_path, capsys):
+def site(stage, monkeypatch, tmp_path, capsys, request):
     repo, git = stage.repo, single.build.git
     monkeypatch.setattr(ledger, "ROOT", repo)
     if git(repo, "branch", "--show-current") != "main":
@@ -136,9 +139,13 @@ def site(stage, monkeypatch, tmp_path, capsys):
     output, archive = tmp_path / "built", tmp_path / "archive"
     output.mkdir()
     archive.mkdir()
-    tags, objects = synthetic_engine(monkeypatch, commit, parent, layer)
+    tags, objects = synthetic_engine(monkeypatch, commit, parent, layer,
+                                    distinct_manifest=getattr(request, "param", False))
     assert runner.main([*args, "--build-directory", str(output)]) == 0
-    report = json.loads(capsys.readouterr().out)
+    captured = capsys.readouterr()
+    if getattr(request, "param", False):
+        assert captured.err.count("buildkit-manifest=sha256:" + "b" * 64) == len(roles)
+    report = json.loads(captured.out)
     assert report["built"] == roles
     receipts = []
     for role in roles:
@@ -174,9 +181,14 @@ def test_real_receipts_feed_the_offline_release_plan_and_preserve_all_three_byte
     assert pins["release_revision"] == "r2" and pins["delivery_epoch"] == "0" * 64
 
 
+@pytest.mark.parametrize("site", [False, True], indirect=True, ids=["config-only", "distinct-manifest"])
 def test_reuse_and_mixed_batches_preserve_their_distinct_capacity_accounting(site, tmp_path, capsys):
     args = site.args.copy()
-    for _, _, path, _, _ in site.options["receipts"]:
+    for _, _, path, sealed, _ in site.options["receipts"]:
+        local = ledger.read(path)
+        assert local["schema"] == "sim-platform-local-image.v1" and "manifest_digest" not in local
+        assert local["local_id"] == site.tags[local["local_tag"]]
+        assert ledger.read(Path(sealed))["manifest_digest"] != "sha256:" + "b" * 64
         args.extend(["--existing", *pin(path)])
     lower = engine.write(tmp_path / "zero", dict.fromkeys(engine.LIMITS, 0))
     offset = args.index("--limits") + 1
