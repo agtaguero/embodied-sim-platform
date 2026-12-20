@@ -317,6 +317,29 @@ python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
 只在获准向站点候选库传输后，为原有的 `stage` 命令显式指定 `--oci-store "$CANDIDATES"`。
 本机封存、仓库读回与集群资格分别记录。
 
+### 评审空站的首批三个镜像
+
+用 [review_cpu_pilot.py](../../scripts/dev/review_cpu_pilot.py) 复核同一提交上以 `--initial` 完成的整批结果。
+选定 `control`、`web`、`worker-data` 三个角色。使用构建时独立保存的输入摘要、站点预算和批次摘要。
+每组回执依次为材料暂存、本机普通镜像、封存镜像及封存文件的 SHA-256。清单扩展须按顺序追加
+`--extend-catalog FILE SHA256`。基础镜像参数传入上游固定引用，禁止用本机标签替代。
+
+```bash
+python3 -B scripts/dev/review_cpu_pilot.py --commit "$COMMIT" --store "$CANDIDATES" \
+  --inputs "$INPUTS" "$INPUTS_SHA256" --limits "$LIMITS" "$LIMITS_SHA256" \
+  --batch "$BATCH" "$BATCH_SHA256" --max-tar-bytes "$LIMIT_BYTES" \
+  --python-image "$PYTHON_IMAGE" --node-image "$NODE_IMAGE" --web-image "$WEB_IMAGE" \
+  --role-receipt control "$CS" "$CL" "$CO" "$CO_SHA256" \
+  --role-receipt web "$WS" "$WL" "$WO" "$WO_SHA256" \
+  --role-receipt worker-data "$DS" "$DL" "$DO" "$DO_SHA256"
+```
+
+评审时重新匹配配方、依赖、基础镜像和回执，按镜像限制展开量，流式复核最终 OCI 层和 diff ID。
+只在首装评审、恢复或材料有变化时做此项检查。退出 0 表示可评审，结果内的 `plan` 为 `r1` 草案。
+`plan_fingerprint` 仅用于对照标准化内容。文件字节摘要须单独保存。命令不读取旧站、Docker 或主线事件，
+不会提交 Job 或写入发布账本。目标仓库、空站初始化、实际配置、模型绑定、运行证据和回退条件仍须另验。
+已有站点使用下方更新流程。
+
 ### 从站点批次生成更新计划
 
 只供已有首个已验版本的站点使用。[交接](#核对本地主线事件)的决定须为 `build`，对应的

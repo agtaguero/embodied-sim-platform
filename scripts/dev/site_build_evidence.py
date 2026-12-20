@@ -129,6 +129,24 @@ def _pair(root, event, role, row, paths, inputs, extensions):
                                   sealed_sha256=sealed_hash)
 
 
+def verify_batch(root, selection, *, batch, inputs, limits, receipts, extensions):
+    """Match a complete batch against an independently selected initial set or accepted-site event."""
+    report = _read(*batch)
+    _batch(report, selection, _read(*limits), limits[1])
+    sources = {}
+    for role, *files in receipts:
+        if role in sources or len(files) != 4:
+            raise ValueError("Supply each role's three receipts and sealed file digest exactly once")
+        sources[role] = files
+    if sorted(sources) != selection["rebuild"]:
+        raise ValueError("Site evidence must cover exactly the roles of the selection")
+    pairs, pins = [], {}
+    for role in sorted(sources):
+        pair, pins[role] = _pair(root, selection, role, report["roles"][role], sources[role], inputs, extensions)
+        pairs.append(pair)
+    return pairs, pins
+
+
 def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, receipts, extensions=()):
     """Return sorted (stage, sealed) pairs for assemble() and a path-free record of the pinned files.
 
@@ -138,22 +156,11 @@ def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, r
     try:
         extensions = tuple(extensions)
         event = _read(*handoff)
-        report = _read(*batch)
         if (event["decision"] != "build" or event["source_commit"] != commit
                 or event["inputs_sha256"] != inputs[1] or not re.fullmatch("[a-f0-9]{40}", commit)):
             raise ValueError("Expected the selected main build event and inputs")
-        _batch(report, event, _read(*limits), limits[1])
-        sources = {}
-        for role, *files in receipts:
-            if role in sources or len(files) != 4:
-                raise ValueError("Supply each role's three receipts and sealed file digest exactly once")
-            sources[role] = files
-        if sorted(sources) != event["rebuild"]:
-            raise ValueError("Site evidence must cover exactly the roles of the event")
-        pairs, pins = [], {}
-        for role in sorted(sources):
-            pair, pins[role] = _pair(root, event, role, report["roles"][role], sources[role], inputs, extensions)
-            pairs.append(pair)
+        pairs, pins = verify_batch(root, event, batch=batch, inputs=inputs, limits=limits,
+                                   receipts=receipts, extensions=extensions)
         # Re-read main, the accepted site and the complete handoff after the per-role work.
         current = image_handoff.review(root, commit, Path(state_path), Path(inputs[0]), inputs[1], bases,
                                        extensions=extensions)
