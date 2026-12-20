@@ -1,15 +1,17 @@
-"""Compare pinned workstation inventory and candidate reports without accessing Docker or authorizing deletion."""
+"""Compare pinned workstation reports offline. Optionally inspect live local Docker layer metadata."""
 
 import argparse
 from collections import defaultdict
 import json
 import re
+import subprocess
 
 if __package__:
-    from . import check_candidate_store as candidates, local_build_inventory as inventory
+    from . import check_candidate_store as candidates, local_build_inventory as inventory, local_image_layers
 else:
     import check_candidate_store as candidates
     import local_build_inventory as inventory
+    import local_image_layers
 
 
 LIMITS = {"max_tags", "max_ids", "max_logical_bytes", "max_role_builds", "max_role_checks", "reserve_bytes"}
@@ -137,7 +139,7 @@ def _protection(objects, index, images, manifests, joined, keep):
     return holds, unresolved
 
 
-def review(state, report, *, limits=None, keep=()):
+def review(state, report, *, limits=None, keep=(), inspect_layers=False):
     """Retain every ordinary tag. Source dates do not establish build or publication order."""
     if limits is not None and (not isinstance(limits, dict) or limits.keys() != LIMITS
                                or any(type(n) is not int or n < 0 for n in limits.values())):
@@ -203,6 +205,11 @@ def review(state, report, *, limits=None, keep=()):
             omit.update(tags.values())
 
     after = _counts(objects, state["docker_free_bytes"], limits, omit)
+    simulation = dict(check_tags=len(omit), affected_ids=len({index[k] for k in omit}),
+                      ids_without_project_tags=before["ids"] - after["ids"],
+                      physical_bytes_reclaimable=None, after=after)
+    if inspect_layers:
+        simulation["layers"] = local_image_layers.inspect_simulation(state, omit)
     return dict(
         schema="sim-platform-local-image-retention-review.v1", read_only=True, deletion_authorized=False,
         external_references_checked=False, external_checks_required=["clusters", "rollback", "backups", "offline-users"],
@@ -211,9 +218,7 @@ def review(state, report, *, limits=None, keep=()):
         coverage=joined, verification="layers-and-diff-ids" if verified else "metadata-only",
         holds={k: sorted(v) for k, v in holds.items() if v}, blockers=blockers, roles=roles, before=before, limits=limits,
         docker_free_bytes=state["docker_free_bytes"],
-        simulation=dict(check_tags=len(omit), affected_ids=len({index[k] for k in omit}),
-                        ids_without_project_tags=before["ids"] - after["ids"],
-                        physical_bytes_reclaimable=None, after=after),
+        simulation=simulation,
     )
 
 
@@ -222,14 +227,15 @@ def main(argv=None):
     for option in ("inventory", "coverage", "limits"):
         parser.add_argument("--" + option, metavar=("FILE", "SHA256"), nargs=2, required=option != "limits")
     parser.add_argument("--keep", action="append", default=[], help="Protect a full local tag, configuration or manifest digest")
+    parser.add_argument("--inspect-layers", action="store_true", help="Read local layer chains and numeric history sizes")
     args = parser.parse_args(argv)
     try:
         read = candidates.staged.pinned
-        result = review(read(*args.inventory), read(*args.coverage), keep=args.keep,
+        result = review(read(*args.inventory), read(*args.coverage), keep=args.keep, inspect_layers=args.inspect_layers,
                         limits=read(*args.limits) if args.limits else None)
         result.update(inventory_sha256=args.inventory[1], coverage_sha256=args.coverage[1],
                       limits_sha256=args.limits[1] if args.limits else None)
-    except (KeyError, TypeError, AttributeError, ValueError, OSError) as exc:
+    except (KeyError, TypeError, AttributeError, ValueError, OSError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
     return int(bool(result["blockers"] or result["before"]["over_limits"]

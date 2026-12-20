@@ -220,3 +220,95 @@ def test_malformed_or_inconsistent_inputs_do_not_produce_plans(fault):
         coverage["images"][BUILD]["manifest"] = NORMAL
     with pytest.raises(ValueError):
         audit.review(state, coverage, limits=limits)
+
+
+BASE, APP, OTHER = ("sha256:" + ch * 64 for ch in "abc")
+
+
+def engine(monkeypatch, state, roots, histories, *, after=None):
+    snapshots = iter((state, after or dict(state, docker_free_bytes=999)))
+    monkeypatch.setattr(inv, "snapshot", lambda: next(snapshots))
+    queried = []
+
+    def docker(*args):
+        if args[:2] == ("image", "inspect"):
+            assert args[2:5] == ("--format", "{{.Id}} {{.Size}} {{.RootFS.Type}} {{json .RootFS.Layers}}", "--")
+            assert set(args[5:]) == set(state["engine_ids"])
+            return [f"{ident} {size} layers {json.dumps(seq)}" for ident, (size, seq) in roots.items()]
+        assert args[:-1] == ("image", "history", "--no-trunc", "--human=false", "--format", "{{.Size}}", "--")
+        queried.append(args[-1])
+        return list(map(str, reversed(histories[args[-1]])))
+
+    monkeypatch.setattr(inv, "docker", docker)
+    return queried
+
+
+def test_inspection_compares_engine_wide_chains_without_adding_disk_credit(monkeypatch, tmp_path, capsys):
+    state, report = reports()
+    state["engine_ids"].append(OTHER)
+    roots = {NORMAL: (10, [APP]), CHECK: (10, [BASE, APP]), OTHER: (7, [BASE])}
+    queried = engine(monkeypatch, state, roots, {CHECK: [0, 7, 3]})
+    assert audit.main(["--inventory", *write(tmp_path / "i", state), "--coverage", *write(tmp_path / "c", report),
+                       "--inspect-layers"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    simulation = result.pop("simulation")
+    layers = simulation.pop("layers")
+    assert layers == dict(engine_ids=3, simulated_ids=1, fully_shared_ids=0, unique_chain_prefixes=1,
+                          unique_diff_ids=0, logical_bytes_lower=3, logical_bytes_upper=3)
+    assert queried == [CHECK]
+    assert simulation == audit.review(state, report)["simulation"]
+    assert simulation["physical_bytes_reclaimable"] is None
+    assert not result["deletion_authorized"] and not result["external_references_checked"]
+
+
+@pytest.mark.parametrize("source", ["held", "alias", "same-chain"])
+def test_protected_or_fully_shared_images_do_not_contribute(monkeypatch, source):
+    same = source == "same-chain"
+    state, report = reports(containers=[CHECK] if source == "held" else [],
+                            tags={BUILD: NORMAL, COLD: NORMAL, WARM: NORMAL} if source == "alias" else None)
+    roots = {k: (10, [BASE, APP]) for k in state["engine_ids"]}
+    queried = engine(monkeypatch, state, roots, {CHECK: [7, 3]})
+    result = audit.review(state, report, inspect_layers=True)["simulation"]["layers"]
+    assert not result["logical_bytes_upper"] and not result["unique_chain_prefixes"]
+    assert result["fully_shared_ids"] == result["simulated_ids"] == int(same)
+    assert NORMAL not in queried and (same or CHECK not in queried)
+
+
+@pytest.mark.parametrize("fault", ["before", "after", "id", "size", "missing", "history", "order", "conflict"])
+def test_layer_inspection_rejects_incomplete_or_changing_inputs(monkeypatch, fault):
+    state, report = reports()
+    changed = dict(state, docker_device=1)
+    roots = {NORMAL: (10, [BASE]), CHECK: (10, [BASE, APP])}
+    history = [10, 0]
+    if fault == "id":
+        roots[CHECK] = (10, ["invalid"])
+    elif fault == "size":
+        roots[NORMAL] = (12, [BASE])
+    elif fault == "missing":
+        del roots[NORMAL]
+    elif fault == "history":
+        history = [9, 0]
+    elif fault == "order":
+        history = [3, 4, 3]
+    elif fault == "conflict":
+        history = [6, 4]
+    engine(monkeypatch, changed if fault == "before" else state, roots, {CHECK: history},
+           after=changed if fault == "after" else None)
+    with pytest.raises(ValueError):
+        audit.review(state, report, inspect_layers=True)
+
+
+@pytest.mark.parametrize("ambiguous", [True, False])
+def test_nested_simulated_chains_count_shared_prefix_once_and_bound_zero_history(monkeypatch, ambiguous):
+    cold = tag("check-resume-cold")
+    warm = tag("check-resume-warm")
+    state, report = reports({BUILD: NORMAL, COLD: CHECK, WARM: CHECK, cold: OTHER, warm: OTHER})
+    roots = {NORMAL: (10, [MANIFEST]), CHECK: (10, [BASE, APP]), OTHER: (10, [BASE, MANIFEST])}
+    histories = {CHECK: [0, 10, 0], OTHER: [0, 10, 0] if ambiguous else [0, 10]}
+    engine(monkeypatch, state, roots, histories)
+    result = audit.review(state, report, inspect_layers=True)["simulation"]["layers"]
+    # Zero rows can be real empty layers or metadata. Both images constrain
+    # the size of their common prefix, including the one counted first.
+    assert result["unique_chain_prefixes"] == 3 and result["unique_diff_ids"] == 2
+    assert result["logical_bytes_lower"] == (10 if ambiguous else 20)
+    assert result["logical_bytes_upper"] == 20
