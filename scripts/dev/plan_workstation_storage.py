@@ -1,4 +1,4 @@
-"""Project a first single-node S3 workstation restore without opening any stored payload."""
+"""Project an empty S3 workstation or a first restore without opening any stored payload."""
 
 import argparse
 from collections import Counter
@@ -11,6 +11,7 @@ from local_platform.execution_capacity.resources import Resources
 from local_platform.migration.artifacts import snapshot_files
 from local_platform.migration.snapshot import read_manifest
 from scripts.dev.check_workstation_disk import check_mount, physical_disks
+from scripts.dev.cluster_quota import quota_limit
 
 
 ROLES = ("api", "orchestrator", "web")
@@ -26,7 +27,7 @@ def quantity(value):
 
 def file_sizes(manifest):
     objects, artifacts = {}, {}
-    by_path = snapshot_files(manifest)
+    by_path = {} if manifest is None else snapshot_files(manifest)
     expanded = 0
     for row in by_path.values():
         digest, size, kind = row["sha256"], row["bytes"], row["kind"]
@@ -63,6 +64,8 @@ def workspace(values):
 
     profiles = config["profiles"]
     worker = values.get("workerQuota", {})
+    if not isinstance(worker, dict) or set(worker) - {"priorityClasses", "hard"}:
+        raise ValueError("Expected workerQuota.priorityClasses and workerQuota.hard")
     classes = worker.get("priorityClasses", [])
     namespace = values.get("namespaceQuota", {})
     hard = worker.get("hard", {})
@@ -70,6 +73,9 @@ def workspace(values):
             or not isinstance(hard, dict) or not isinstance(classes, list) or (hard and not classes)
             or not all(isinstance(k, str) and k.strip() for k in classes)):
         raise ValueError("Expected worker profiles, scoped priority classes and flat quota maps")
+    for group, entries in (("workerQuota", hard), ("namespaceQuota", namespace)):
+        for key, value in entries.items():
+            quota_limit(group, key, value)
     requests = [Resources.from_dict(p["resources"]).ephemeral_storage_mib * 2**20 for p in profiles]
     pod_caps = [quantity(namespace[k]) for k in ("pods", "count/pods") if k in namespace]
     if "pods" in hard:
@@ -138,20 +144,29 @@ def project(manifest, values, layout):
         "overlap": scratch["steady"] + scratch["worker_budget"] + scratch["additional_rollout"],
     }
     disks = {}
+    drained_ok = not shared and not undersized
     for name, current in observed.items():
         projected = {stage: current["free"] - fixed[name] - (size if name == transient else 0)
                      for stage, size in demands.items()}
+        warning = {stage: max(0, current["warning"] - free) for stage, free in projected.items()}
+        stop = {stage: max(0, current["stop"] - free) for stage, free in projected.items()}
+        drained_ok = drained_ok and not any(warning[stage] for stage in ("idle", "jobs", "drained_rollout"))
         disks[name] = {
             "available_bytes": current["free"], "fixed_budget_bytes": fixed[name],
             "free_after_budget_bytes": projected, "stop_bytes": current["stop"], "warning_bytes": current["warning"],
-            "needed_to_warning_bytes": max(0, current["warning"] - min(projected.values())),
-            "needed_to_stop_bytes": max(0, current["stop"] - min(projected.values())),
+            "required_free_to_warning_bytes": {
+                stage: current["free"] - free + current["warning"] for stage, free in projected.items()
+            },
+            "shortfall_to_warning_bytes": warning, "shortfall_to_stop_bytes": stop,
+            "needed_to_warning_bytes": max(warning.values()), "needed_to_stop_bytes": max(stop.values()),
         }
     return {
-        "schema": "sim-platform-workstation-storage-report.v1", "snapshot_sha256": manifest["sha256"],
+        "schema": "sim-platform-workstation-storage-report.v1", "mode": "empty" if manifest is None else "restore",
+        "snapshot_sha256": None if manifest is None else manifest["sha256"],
         "admission": False, "payloads_checked": False, "files": files, "ephemeral_bytes": scratch,
         "backup_shares_disks_with": shared, "zone_shortfall_bytes": undersized, "minimum_bytes": minimum, "volumes": disks,
-        "within_budget": not shared and not undersized and all(
+        "within_budget_if_drained": drained_ok,
+        "within_budget": drained_ok and all(
             not disk["needed_to_warning_bytes"] for disk in disks.values()
         ),
     }
@@ -159,13 +174,15 @@ def project(manifest, values, layout):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vault", type=Path, required=True, help="Directory containing a sealed snapshot.json")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--vault", type=Path, help="Directory containing a sealed snapshot.json")
+    source.add_argument("--empty", action="store_true", help="Isolated pilot without importing existing business data")
     parser.add_argument("--values", type=Path, required=True, help="Complete site Helm values as JSON")
     parser.add_argument("--layout", type=Path, required=True, help="Mount identities and new growth budgets as JSON")
     args = parser.parse_args()
     try:
-        result = project(read_manifest(args.vault), json.loads(args.values.read_bytes()),
-                         json.loads(args.layout.read_bytes()))
+        manifest = None if args.empty else read_manifest(args.vault)
+        result = project(manifest, json.loads(args.values.read_bytes()), json.loads(args.layout.read_bytes()))
     except (OSError, ValueError, ArithmeticError, TypeError, KeyError, AttributeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2))

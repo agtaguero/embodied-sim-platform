@@ -24,6 +24,10 @@
       "volume": "fast",
       "budget": "8Gi"
     },
+    "data-service-margin": {
+      "volume": "fast",
+      "budget": "8Gi"
+    },
     "controller": {
       "volume": "fast",
       "budget": "64Gi"

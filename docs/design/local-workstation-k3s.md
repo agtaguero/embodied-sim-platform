@@ -284,6 +284,9 @@ Pod 已消失、正在删除、同一 Job 下多 Pod、清单未取全或退出�
 **首次恢复前**，从[容量示例](../../config/kubernetes/workstation-storage.example.json)复制站点私有配置。替换真实挂载点和 UUID。填写相对当前空闲空间的**新增预算**，已落盘的备份和材料不用重复扣减。单机 S3 试点需要完整的 Helm values JSON，独立作业命名空间使用临时盘，所有作业受 Pod 数或临时盘配额约束。先给试点单作业上限，按最大 profile 设置临时盘配额并用派发上限限制并发。
 
 ```bash
+python -m scripts.dev.plan_workstation_storage --empty \
+  --layout "$EMPTY_STORAGE_JSON" --values "$SITE_VALUES_JSON"
+
 python -m scripts.dev.plan_workstation_storage --vault "$MIGRATION_VAULT" \
   --layout "$SITE_STORAGE_JSON" --values "$SITE_VALUES_JSON"
 ```
@@ -292,7 +295,22 @@ python -m scripts.dev.plan_workstation_storage --vault "$MIGRATION_VAULT" \
 
 比较常驻、作业、排空后滚动升级和作业与升级重叠四种状态。按一次升级中所有旧副本仍在退出、所有新副本已启动估算。试算假定升级串行，已结束作业的残留、系统组件和数据服务临时写入另计入节点预算。相同文件系统只登记一次。备份与权威数据共用物理盘、任一分区低于估算下限或峰值侵入告警线时返回 1，参数和挂载核验失败返回 2。通过只代表当前假设下的静态预算，不授予派发资格或更改生产水位。
 
-本站按 400 GiB 告警余量、16 GiB 节点新增、8 GiB 数据库、8 GiB 单独的数据服务临时盘与误差、上述两套卷预算试算。三种应用各一份，排空后串行更新。首批空库数据任务建议至少 465 GiB 空闲，加入导出后 473 GiB。历史恢复分别为 561 和 569 GiB。它们是不同阶段的独占预算，若保留两套就要按实际新增量再算。调整上限前要检查实际镜像解包与卷增长。
+选择对应场景执行一条命令。`--empty` 完全跳过业务快照，仍扣除站点布局里的卷和备份预算。
+按卷查看 `required_free_to_warning_bytes` 和 `shortfall_to_warning_bytes`，前者为每个场景的总空闲要求，后者为当前缺口。
+`within_budget_if_drained` 要求作业与升级分开时各自达到告警余量，分区容量和备份隔离也须通过。
+升级前须看到旧作业已退出并清回暂存空间。总判定 `within_budget` 与退出码仍按重叠峰值计算。
+
+本站按 400 GiB 告警余量、16 GiB 节点新增、8 GiB 数据库、8 GiB 数据服务临时盘与误差
+（`growth.data-service-margin`）、上述两套卷预算试算。三种应用各一份。下表按系统盘空闲 GiB 向上取整。
+
+| 独占场景 | 先排空再升级 | 作业与升级重叠 |
+| --- | ---: | ---: |
+| 空库数据任务 | 465 | 473 |
+| 空库加导出和资源检查 | 473 | 481 |
+| 历史恢复后数据任务 | 561 | 569 |
+| 历史恢复加导出和资源检查 | 569 | 577 |
+
+若保留两套就要按实际新增量再算。调整上限前要检查实际镜像解包与卷增长。
 
 NVMe 初始水位建议告警 400 GiB、停止 350 GiB，机械盘分别 1 TiB 和 512 GiB。停止线须高于实际 kubelet 驱逐线加在途任务剩余写入峰值。部署后用 [check_workstation_disk](../../scripts/dev/check_workstation_disk.py) 检查目录权限和实际水位。通过专用监测角色定期写入已登记的 `workstation_storage_guard`，验证心跳过期、挂错盘或低于停止线时停止新派发。控制副本默认 4 GiB 临时盘中仅 40% 给对象缓存，须测最大实际物化对象和并发读者。[存储守卫和缓存水位](../guides/kubernetes-execution.md#工作站持久盘和接单水位)
 

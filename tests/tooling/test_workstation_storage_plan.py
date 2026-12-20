@@ -60,6 +60,8 @@ def test_snapshot_header_only_and_distinct_usage_by_path_and_content(inputs, tmp
     assert plan.main() == 0
     result = json.loads(capsys.readouterr().out)
     assert result["within_budget"] and not result["admission"] and not result["payloads_checked"]
+    assert result["mode"] == "restore" and result["snapshot_sha256"] == manifest["sha256"]
+    assert result["within_budget_if_drained"]
     assert result["files"]["controller_bytes"] == 24 * GIB
     assert result["files"]["object_bytes"] == 12 * GIB + 14
     assert result["files"]["controller_unique_bytes"] == 12 * GIB
@@ -92,11 +94,68 @@ def test_small_claim_and_shared_backup_disk_are_reported_even_with_enough_free_s
     result = plan.project(manifest, values, layout)
     assert result["zone_shortfall_bytes"] == {"controller": 4 * GIB, "objects": 14, "backup": 8 * GIB + 14}
     assert result["backup_shares_disks_with"] == list(plan.ACTIVE)
-    assert not result["within_budget"] and values == before
+    assert not result["within_budget"] and not result["within_budget_if_drained"] and values == before
     layout["volumes"]["cold"]["mount"] = "/"
     layout["volumes"]["cold"]["uuid"] = layout["volumes"]["fast"]["uuid"]
     with pytest.raises(ValueError, match="each filesystem"):
         plan.project(manifest, values, layout)
+
+
+def test_empty_trial_requires_no_vault_and_keeps_the_overlap_gate(inputs, tmp_path, monkeypatch, capsys):
+    _, values, layout, stats = inputs
+    for zone in ("controller", "objects"):
+        layout["growth"][zone]["budget"] = "8Gi"
+    stats["fast"] = 466 * GIB
+    (tmp_path / "values").write_bytes(encoded(values))
+    (tmp_path / "layout").write_bytes(encoded(layout))
+    common = ["plan", "--values", str(tmp_path / "values"), "--layout", str(tmp_path / "layout")]
+    for invalid in ([], ["--empty", "--vault", str(tmp_path)]):
+        monkeypatch.setattr(sys, "argv", common + invalid)
+        with pytest.raises(SystemExit, match="2"):
+            plan.main()
+    monkeypatch.setattr(plan, "read_manifest", lambda _: pytest.fail("empty trials never open a vault"))
+    monkeypatch.setattr(sys, "argv", common + ["--empty"])
+    assert plan.main() == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["mode"] == "empty" and result["snapshot_sha256"] is None
+    assert not any(result["files"].values())
+    assert result["minimum_bytes"] == {"controller": 0, "objects": 0, "backup": 8 * GIB}
+    assert result["within_budget_if_drained"] and not result["within_budget"]
+    assert not result["admission"] and not result["payloads_checked"]
+    disk = result["volumes"]["fast"]
+    assert disk["fixed_budget_bytes"] == 48 * GIB
+    assert disk["required_free_to_warning_bytes"] == {
+        "idle": 452 * GIB, "jobs": 466 * GIB, "drained_rollout": 456 * GIB, "overlap": 470 * GIB,
+    }
+    assert disk["shortfall_to_warning_bytes"] == {"idle": 0, "jobs": 0, "drained_rollout": 0, "overlap": 4 * GIB}
+    assert disk["needed_to_warning_bytes"] == 4 * GIB
+    stats["fast"] -= 51 * GIB
+    result = plan.project(None, values, layout)
+    assert not result["within_budget_if_drained"]
+    assert result["volumes"]["fast"]["shortfall_to_stop_bytes"] == {
+        "idle": 0, "jobs": GIB, "drained_rollout": 0, "overlap": 5 * GIB,
+    }
+    stats["fast"] = 480 * GIB
+    stats["cold"] = 1024 * GIB
+    result = plan.project(None, values, layout)
+    assert not result["within_budget_if_drained"] and not result["within_budget"]
+    assert len(set(result["volumes"]["cold"]["required_free_to_warning_bytes"].values())) == 1
+
+
+@pytest.mark.parametrize("group,key,limit", [
+    ("workerQuota", "requests.ephemeral-storage", "8Gi"),
+    ("workerQuota", "count/pods", 2),
+    ("workerQuota", "requests.memory", "-1Gi"),
+    ("namespaceQuota", "requests.nvidia.com/gpu", "0.5"),
+    ("namespaceQuota", "count/pods", 0),
+    ("namespaceQuota", "request.ephemeral-storage", "1Gi"),
+])
+def test_unusable_quotas_fail_even_with_another_valid_cap(inputs, group, key, limit):
+    _, values, _, _ = inputs
+    quota = values[group] if group == "namespaceQuota" else values[group]["hard"]
+    quota[key] = limit
+    with pytest.raises(ValueError):
+        plan.workspace(values)
 
 
 def test_scoped_quota_cannot_silently_omit_a_worker(inputs):
@@ -108,6 +167,8 @@ def test_scoped_quota_cannot_silently_omit_a_worker(inputs):
         plan.workspace(values)
     values["namespaceQuota"]["pods"] = 1
     assert plan.workspace(values)["worker_budget"] == 8 * GIB
+    values["namespaceQuota"] = {"count/pods": 2, "requests.nvidia.com/gpu": "0"}
+    assert plan.workspace(values)["worker_budget"] == 16 * GIB
     values["namespaceQuota"]["limits.ephemeral-storage"] = "7Gi"
     with pytest.raises(ValueError, match="largest job"):
         plan.workspace(values)
