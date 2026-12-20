@@ -311,6 +311,46 @@ python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
 只在获准向站点候选库传输后，为原有的 `stage` 命令显式指定 `--oci-store "$CANDIDATES"`。
 本机封存、仓库读回与集群资格分别记录。
 
+### 从站点批次生成更新计划
+
+只供已有首个已验版本的站点使用。[交接](#核对本地主线事件)的决定须为 `build`，对应的
+[整批结果](#先核对整批构建)须为 `built` 或 `reuse`。每个重建角色都要有材料、普通本机构建和封存三份回执。
+输入文件取绝对路径，摘要取独立保存的原始文件 SHA-256。站点配置、已确认修订的完整 Helm 生效值
+（`helm get values --all -o json`）和 `observed-rN.json` 保存在私有目录。不要把这些文件、原始站点记录或计划提交到仓库。
+
+以仅一项重建为例。沿用交接时的基础镜像和所有 `--extend-catalog FILE SHA256` 参数。
+多角色重复 `--role-receipt`，每组最后一个值是封存回执文件的摘要。目标必须是当前修订的下一号。
+
+```bash
+(set -C && python3 -B scripts/dev/plan_image_release.py --state "$SITE/releases.json" \
+  --commit "$MAIN_COMMIT" --revision "$NEXT_REVISION" \
+  --handoff "$HANDOFF" "$HANDOFF_SHA256" --batch "$BATCH" "$BATCH_SHA256" \
+  --inputs "$INPUTS" "$INPUTS_SHA256" --limits "$LIMITS" "$LIMITS_SHA256" \
+  --site "$SITE_CONFIG" "$SITE_SHA256" --accepted-values "$ACCEPTED" "$ACCEPTED_SHA256" \
+  --observed-sha256 "$OBSERVED_SHA256" --python-image "$PYTHON_IMAGE" \
+  --role-receipt worker-data "$STAGED" "$LOCAL" "$SEALED" "$SEALED_SHA256" > "$PLAN")
+```
+
+命令只在本地生成计划。仅保留成功结果并独立记录 `PLAN_SHA256`。它固定账本、暂停记录、原生效值、观察结果、完整构建提交、
+提交中的 Chart 和本批回执。后续从旧值派生新值，只改已登记的镜像位置及其绑定，包括配对容器、输入准备和已登记辅助消费者。
+外部 Chart、无法确定的绑定、需合并的变体和手工管理的变更应走单独复核。文件摘要用于检出变化，不证明发布人身份。
+
+以下为获准操作隔离站点后才使用的[发布器](../../scripts/dev/manage_release_images.py)参数。
+所有步骤使用同一个站点文件和计划。首次部署、旧版人工计划仍按下面的独立流程办理。
+
+| 步骤 | 固定参数和验收条件 |
+| --- | --- |
+| `stage` | `--site "$SITE_CONFIG" --for-plan "$PLAN" --plan-sha256 "$PLAN_SHA256" --oci-store "$CANDIDATES" "$SEALED"`。候选库读回一致 |
+| `qualify` | `--site "$SITE_CONFIG" --for-plan "$PLAN" --plan-sha256 "$PLAN_SHA256" --job "$JOB" "$SEALED"`。须先单独完成该摘要对应的真实资格 Job。逐角色检查容器、Pod UID、运行时镜像和退出码 |
+| `reserve`、`prepare`、`promote` | `--site "$SITE_CONFIG" --plan-sha256 "$PLAN_SHA256" --accepted-values "$ACCEPTED" --from "$ACCEPTED_REVISION" "$PLAN"`。可直接 `promote`。需要预留正式镜像或分步发布时再用前两项。发布前另核对消费者、恢复点及 `--in-use`，成功确认后会进入清理流程 |
+
+发布器核对现场 Helm 版本、完整设置、集群配置和 ConfigMap UID。配置有变化、主线前移或已暂停时停止新增操作。
+已经复制的镜像、已准备的日志和原版本继续保留。主发布成功但确认中断时，先按目标修订执行 `confirm` 读回。
+已恢复原站且读回一致时，才可用 `withdraw` 撤回并复核暂停记录。原计划不能接管其他计划的日志。
+绑定核验不会阻止外部工具同时写站点。正式更新要保证单一写端，并保留实际业务读回证据。
+
+### 手工配对生成待验计划
+
 对每个需要重建的角色，用同一提交、基础镜像摘要和本地材料，先执行构建器的 `--check-materials`，再执行 `--offline`。两次使用不同的回执路径。假设本次只有 worker-data 发生变化，可按下面的命令生成待验计划。
 
 ```bash
@@ -322,7 +362,7 @@ python3 scripts/dev/plan_image_release.py --commit "$COMMIT" --state "$SITE/rele
 
 后续 `stage --for-plan plan.json` 和 `prepare` 或 `promote` 使用同一份含 `rebuild` 的计划。暂存前与准备发布时都按已确认版本重算变更范围，核对完整提交、构建输入和回执摘要。验收 Job 仍需使用实际候选摘要。人工复用已有版本、上游镜像和历史回退继续用原发布入口，不用材料检查代替构建或验收。
 
-可在计划命令上追加 `--material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256"`。
+在[变更分析](#比较已提交的构建输入)的 `plan_image_updates.py` 上可追加 `--material-catalog "$SIM_MATERIAL_CATALOG" --catalog-sha256 "$SIM_CATALOG_SHA256"`。
 `materials.requirements` 汇总此次 `build` 角色的 wheel、npm、Debian 包和外部 Git 提交，列出各自的使用角色。
 相同要求只列一行。Python 版本、允许的哈希集合或专用文件名不同会分行，一份通用 wheel 可能满足多行。
 `not_indexed` 是未匹配的要求数。另行提供的目录和基础镜像不纳入该数字，`base_inputs` 中的空值表示基础镜像由站点指定。

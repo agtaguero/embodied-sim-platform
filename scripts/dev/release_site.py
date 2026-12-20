@@ -242,7 +242,7 @@ def auxiliary_readback(site, registry, selections):
                        "configMapUID": uid, "models": models, "readyPods": pods}
     return result
 
-def live_readback(site, state, registry, legacy=None, *, require_bindings=False):
+def live_readback(site, state, registry, legacy=None, *, require_bindings=False, values_fingerprint=None):
     release = site["release"]
     helm = [*site["helm"], "-n", site["namespace"]]
     kubectl = [*site["kubectl"], "-n", site["namespace"]]
@@ -252,6 +252,13 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False)
             raise ValueError("The deployed Helm revision differs from the proposed release")
     status()
     values = command_json([*helm, "get", "values", release, "--all", "-o", "json"])
+    if values_fingerprint is not None:
+        if __package__:
+            from .plan_image_release import fingerprint
+        else:
+            from plan_image_release import fingerprint
+        if fingerprint(values) != values_fingerprint:
+            raise ValueError("Live Helm settings differ from the prepared site plan")
     if not require_bindings:
         site = site_for_revision(site, values)
     remaining = check_values(site, state, values, legacy)

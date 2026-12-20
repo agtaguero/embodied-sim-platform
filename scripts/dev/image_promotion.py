@@ -17,7 +17,7 @@ if __package__:
     )
     from .plan_image_updates import native_lock_path
     from . import local_image_store, plan_image_release, release_oci, release_inventory as inventory
-    from . import release_helm, release_workloads, site_delivery
+    from . import release_chart, release_helm, release_workloads, site_delivery, site_promotion
     from .collect_image_references import collect
     from .release_gc import compact
     from .release_host import sync_host
@@ -37,7 +37,9 @@ else:
     import release_inventory as inventory
     import release_workloads
     import release_helm
+    import release_chart
     import site_delivery
+    import site_promotion
     from collect_image_references import collect
     from release_gc import compact
     from release_host import sync_host
@@ -213,18 +215,18 @@ def manual_plan(path):
     return plan
 
 
-def stage_record(site, args, catalog):
-    receipt = inventory.read(args.receipt)
+def stage_record(site, args, catalog, *, request=None):
+    receipt = request.sealed(args.receipt) if request else inventory.read(args.receipt)
     inventory.require_manifest(receipt)
     planned = None
     plan_path = getattr(args, "for_plan", None)
     if plan_path:
-        plan = manual_plan(plan_path)
+        plan = request.plan if request else manual_plan(plan_path)
         planned = plan["revision"]
         state_file = Path(site["stateDirectory"]) / "releases.json"
         state = inventory.read(state_file) if state_file.exists() else None
         current = revision_number(state["current"]["revision"]) if state else 0
-        if "rebuild" in plan:
+        if "rebuild" in plan and request is None:
             changes = plan_image_release.verify_plan(inventory.ROOT, state, plan)
             plan_image_release.verify_receipt(inventory.ROOT, plan, receipt, changes)
         if (revision_number(planned) <= current
@@ -245,6 +247,11 @@ def stage_record(site, args, catalog):
         record["receipt"] = receipt
     if planned is not None:
         record["plannedRevision"] = planned
+        if not request:
+            record.pop("deliveryPlanSha256", None)
+    if request:
+        record["deliveryPlanSha256"] = request.token
+        request.guard()
     ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None),
                 oci_archive=getattr(args, "oci_archive", None), oci_store=getattr(args, "oci_store", None))
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -556,7 +563,11 @@ def transition(helm, release, previous, requested, deploy_auxiliaries, recover_a
 
 
 def run(args, catalog):
-    site = inventory.read(args.site)
+    request = site_promotion.select(args)
+    if request:
+        site, catalog = request.site, request.catalog
+    else:
+        site = inventory.read(args.site)
     directory = Path(site["stateDirectory"])
     if args.command == "resume-updates" and not directory.is_dir():
         raise ValueError("Select an existing site to resume local updates")
@@ -572,22 +583,32 @@ def run(args, catalog):
             args.command = "sweep"
             return operate(args, catalog, site, completed=completed)
         if args.command != "promote":
-            return operate(args, catalog, site, completed=completed)
-        plan = manual_plan(args.plan)
-        values = inventory.read(args.values)
+            return operate(args, catalog, site, completed=completed, request=request)
+        plan = request.plan if request else manual_plan(args.plan)
         rev = plan["revision"]
         helm = [*site["helm"], "-n", site["namespace"]]
         state_path = Path(site["stateDirectory"]) / "releases.json"
         recorded = inventory.read(state_path)["current"]["revision"] if state_path.exists() else None
+        if request and recorded == rev:
+            bindings = request.confirmed(inventory.read(state_path))
+        else:
+            values = request.derived() if request else inventory.read(args.values)
+            bindings = bindings_digest(rev, image_overlay(values))
         if recorded != rev:
             # Prepare and deploy the same private snapshot even if the input files change.
             with tempfile.TemporaryDirectory() as tmp:
+                chart = inventory.ROOT / release_chart.CHART
+                application = site
+                if request:
+                    chart = release_chart.snapshot(inventory.ROOT, request.commit, request.binding["chart_sha256"],
+                                                   Path(tmp).resolve() / "chart")
+                    application = release_chart.consumer_site(site, chart)
                 args.plan, args.values = Path(tmp) / "plan.json", Path(tmp) / "values.json"
                 values["releaseImageBindings"] = image_bindings(values)
                 inventory.write(args.plan, plan)
                 inventory.write(args.values, values)
                 args.command = "prepare"
-                operate(args, catalog, site)
+                operate(args, catalog, site, request=request)
                 current = command_json([*helm, "status", site["release"], "-o", "json"])
                 if current["info"]["status"] != "deployed":
                     raise ValueError("Another rollout or recovery is active")
@@ -598,21 +619,27 @@ def run(args, catalog):
                 if "r" + str(current["version"]) != rev:
                     if not inventory.REVISION.fullmatch(rev) or int(rev[1:]) != current["version"] + 1:
                         raise ValueError("Plan the next Helm revision from the actual deployment")
+                    if request:
+                        request.live(pending=True)
                     def deploy_auxiliaries():
                         release_workloads.apply(site, before, external)
-                        release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
-                    recovery = [("Helm", partial(release_helm.restore, site, prior_helm, auxiliaries, image_bindings)),
+                        release_helm.apply(application, prior_helm, auxiliaries, image_bindings)
+                        if request:
+                            request.live(pending=True)
+                    recovery = [("Helm", partial(release_helm.restore, application, prior_helm, auxiliaries, image_bindings)),
                                 ("workloads", partial(release_workloads.restore, site, state_path.parent, args.expected, external, before))]
                     transition(helm, site["release"], current["version"], int(rev[1:]), deploy_auxiliaries, recovery,
-                               [*helm, "upgrade", site["release"], str(inventory.ROOT / "config/kubernetes/chart"),
+                               [*helm, "upgrade", site["release"], str(chart),
                                 "--values", str(args.values), "--atomic", "--wait", "--timeout", site["timeout"]])
                 else:
+                    if request:
+                        raise ValueError("Reconcile the live revision with confirm before retrying a site update")
                     release_workloads.apply(site, before, external)
                     release_helm.apply(site, prior_helm, auxiliaries, image_bindings)
         elif records(inventory.read(state_path)) != plan["images"]:
             raise ValueError("Confirmed revision differs from the supplied plan")
         args.command, args.revision = "confirm", rev
-        operate(args, catalog, site, requested_bindings=bindings_digest(rev, image_overlay(values)))
+        operate(args, catalog, site, requested_bindings=bindings, request=request)
         args.command = "sweep"
         operate(args, catalog, site, completed=completed)
 
@@ -651,18 +678,24 @@ def _check_committed_rollback(site, directory, state, formal, legacy, target, ta
         raise ValueError("The deployed rollback differs from its verified bindings")
 
 
-def operate(args, catalog, site, *, requested_bindings=None, completed=None):
+def operate(args, catalog, site, *, requested_bindings=None, completed=None, request=None):
     if (site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
             or site["formal"]["pull"] == site["candidate"]["pull"]):
         raise ValueError("Candidates and formal releases require separate registries")
     if args.command == "stage":
-        return stage_record(site, args, catalog)
+        return stage_record(site, args, catalog, request=request)
     directory = Path(site["stateDirectory"])
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     state_file, pending_file = directory / "releases.json", directory / "pending.json"
     with inventory.lock(str(directory.resolve())):
         state = inventory.read(state_file) if state_file.exists() else None
+        if request:
+            request.check_journal()
         pending = inventory.read(pending_file) if pending_file.exists() else None
+        delivery_fields = site_promotion.journal(pending, getattr(args, "site", None))
+        if pending and (args.command in {"reserve", "prepare"} or request) and (
+                delivery_fields != (request.fields if request else {})):
+            raise ValueError("Finish the original site plan before using a different plan")
         qualification_only = pending is not None and pending.pop("qualificationOnly", False)
         rollback_target = pending.pop("rollbackTarget", None) if pending else None
         prepared_digest = pending.pop("preparedBindingsDigest", None) if pending else None
@@ -674,7 +707,17 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
             enroll(site, directory, catalog, args.legacy_registry, args.legacy_pull)
             return
         if args.command == "qualify":
-            result = qualify(site, inventory.read(args.receipt), catalog, args.job)
+            receipt = request.sealed(args.receipt) if request else inventory.read(args.receipt)
+            if request:
+                staged = inventory.read(_candidate_path(site, receipt))
+                _require_same_build(staged["receipt"], receipt)
+                if (staged.get("deliveryPlanSha256") != request.token or staged.get("retireLocal")
+                        or staged.get("plannedRevision") != request.plan["revision"]):
+                    raise ValueError("Stage the candidate for this site plan before qualification")
+            result = qualify(site, receipt, catalog, args.job)
+            if request:
+                request.guard()
+                result["deliveryPlanSha256"] = request.token
             dest = proof_path(directory, result["role"], result["digest"])
             dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             inventory.write(dest, result)
@@ -685,6 +728,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
             return compact(site, directory, {"candidate": candidate, "formal": formal})
         def proof(role, sha):
             result = inventory.read(proof_path(directory, role, sha))
+            if request and result.get("deliveryPlanSha256") != request.token:
+                raise ValueError("The qualification is not bound to this site plan")
             rec = result["receipt"]
             if check_receipt(rec, catalog) != (role, sha, result["recipe"]):
                 raise ValueError(f"Qualified receipt does not match the planned image for {role}")
@@ -813,11 +858,11 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
         if args.command in {"reserve", "prepare"}:
             if rollback_target:
                 raise ValueError("Finish or withdraw the pending rollback first")
-            plan = manual_plan(args.plan)
+            plan = request.plan if request else manual_plan(args.plan)
             proposed_state = proposed(state, plan, args.expected, catalog, proof)
             if pending and pending != proposed_state:
                 raise ValueError("Finish or withdraw the pending release first")
-            values = inventory.read(args.values)
+            values = request.derived() if request else inventory.read(args.values)
             values["releaseImageBindings"] = image_bindings(values)
             check_values(site, proposed_state, values, legacy)
             external = release_workloads.selected(site, proposed_state, values)
@@ -836,6 +881,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
                     prepared_digest = bindings_digest(revision, inventory.read(prepared_path))
                 if fingerprint != prepared_digest:
                     raise ValueError("Different image bindings for the same pending release")
+            fields = request.fields if request else {}
+            journal = dict(proposed_state, **fields)
             if args.command == "prepare":
                 verify_models(site, values)
                 check_auxiliary_models(site, auxiliaries)
@@ -846,12 +893,22 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
                                                previous.get("releaseWorkloadImages", {}), external)
                     release_helm.snapshot(site, directory, args.expected, previous.get("releaseHelmValues", {}), auxiliaries)
                 # Freeze the same overlay before copying tags or updating any consumer.
+                if request:
+                    request.live(pending=pending is not None)
                 inventory.write(prepared_path, overlay)
-                inventory.write(pending_file, dict(proposed_state, preparedBindingsDigest=fingerprint))
-            elif not pending:
-                inventory.write(pending_file, dict(proposed_state, qualificationOnly=True))
+                journal["preparedBindingsDigest"] = fingerprint
+            else:
+                if request:
+                    request.live(pending=pending is not None)
+                journal["qualificationOnly"] = True
+            if args.command == "prepare" or not pending:
+                inventory.write(pending_file, journal)
+            if request:
+                request.remember(journal)
             accepted = accepted_builds(state)
             for key, row in proposed_state["current"]["images"].items():
+                if request:
+                    request.guard(pending=True)
                 role = key.partition("/")[0]
                 repo = "sim-platform/" + role
                 source, digest = split_ref(row["source"])
@@ -861,11 +918,14 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
                     if source != "sim-platform-build/" + key:
                         raise ValueError(f"Existing accepted image is missing from formal storage: {key}")
                     formal.copy(source, digest, repo, row["tag"], origin=candidate)
+            if request:
+                request.guard(pending=True)
             return
         if args.command in {"confirm", "withdraw"}:
             if not pending or pending["current"]["revision"] != args.revision:
                 if args.command == "confirm" and state and state["current"]["revision"] == args.revision:
-                    live = live_readback(site, state, formal, legacy)
+                    match = {"values_fingerprint": request.binding["next_values_fingerprint"]} if request else {}
+                    live = live_readback(site, state, formal, legacy, **match)
                     prior = _observed_bindings(directory, args.revision)
                     if any(d and d != live.get("imageBindingsDigest") for d in (requested_bindings, prior)):
                         raise ValueError("Confirmed release differs from the requested or previously observed bindings")
@@ -877,7 +937,11 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
                 if rollback_target:
                     raise ValueError("Resume the pending rollback to confirm its original enrollment")
                 overlay = _prepared_overlay(prepared_path, args.revision, prepared_digest)
-                observed = live_readback(site, pending, formal, legacy, require_bindings=True)
+                match = {"values_fingerprint": delivery_fields["deliveryValuesSha256"]} if delivery_fields else {}
+                observed = live_readback(site, pending, formal, legacy, require_bindings=True, **match)
+                observed.update(delivery_fields)
+                if request:
+                    request.check_journal()
                 if (observed.get("imageBindingsDigest") != prepared_digest
                         or requested_bindings and requested_bindings != prepared_digest):
                     raise ValueError("Deployed image bindings differ from the prepared release")
@@ -900,6 +964,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None):
                 raise ValueError("Cannot withdraw initial enrollment without an accepted deployment")
             else:
                 # A failed Helm upgrade may have rolled back under a new revision.
+                if delivery_fields and state == pending:
+                    raise ValueError("Finish confirmation of the committed site plan before rollback")
                 # Check actual values and Pods before unprotecting the prepared artifacts.
                 previous = json.loads(json.dumps(state))
                 helm = [*site["helm"], "-n", site["namespace"]]
@@ -1077,8 +1143,10 @@ def configure(commands):
             source.add_argument("--archive-registry", help="Loopback Distribution restored from the registered OCI archive")
             source.add_argument("--oci-archive", type=Path, help="Verified upstream OCI tar for one platform")
             source.add_argument("--oci-store", type=Path, help="Verified local OCI store for a project build")
-            parser.add_argument("--for-plan", type=Path, help="Keep this candidate until the revision in this release plan")
+        if name in {"stage", "qualify", "reserve", "prepare", "promote"}:
+            parser.add_argument("--plan-sha256", help="Required byte digest of a local main event release plan")
         if name in {"stage", "qualify"}:
+            parser.add_argument("--for-plan", type=Path, help="Planned build. Qualification requires --plan-sha256")
             parser.add_argument("receipt", type=Path)
         if name == "rollback":
             parser.add_argument("--from", dest="expected", required=True)
@@ -1090,7 +1158,9 @@ def configure(commands):
         if name in {"reserve", "prepare", "promote"}:
             parser.add_argument("plan", type=Path)
             parser.add_argument("--from", dest="expected", required=True)
-            parser.add_argument("--values", type=Path, required=True)
+            values = parser.add_mutually_exclusive_group(required=True)
+            values.add_argument("--values", type=Path, help="Next values for a manual plan")
+            values.add_argument("--accepted-values", type=Path, help="Full previous values for a pinned local main event")
         if name in {"confirm", "withdraw"}:
             parser.add_argument("revision")
         if name in {"promote", "sweep", "discard", "rollback"}:

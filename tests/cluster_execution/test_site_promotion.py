@@ -1,0 +1,423 @@
+"""Offline promotion rehearsal with real Git and OCI bytes, simulated registry, Jobs and Helm."""
+
+import argparse
+from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from scripts.dev import image_promotion as promotion, plan_image_release as release
+from scripts.dev import release_chart, release_helm, release_inventory as ledger, release_site, site_delivery
+from . import test_site_release_plan as setup
+
+
+batch, stage, site, station = setup.batch, setup.stage, setup.site, setup.station
+write, pin = setup.write, setup.pin
+DATA, EXPORT = setup.flow.DATA, setup.flow.EXPORT
+
+
+@pytest.mark.parametrize("tool", [
+    "check_offline_build", "image_handoff", "build_image_batch", "plan_image_release", "manage_release_images",
+])
+def test_staging_and_publishing_commands_start_independently(tool):
+    root = Path(__file__).resolve().parents[2]
+    for args in (["scripts/dev/" + tool + ".py"], ["-m", "scripts.dev." + tool]):
+        result = subprocess.run([sys.executable, "-B", *args, "--help"], cwd=root, check=True,
+                                stdout=subprocess.PIPE, text=True)
+        assert "usage:" in result.stdout
+
+
+class Registry:
+    def __init__(self, url):
+        self.url = url
+        self.index = {}
+        self.copies = []
+
+    def manifest(self, repo, name, missing=False):
+        return self.index.get((repo, name)) if missing else self.index[repo, name]
+
+    def copy(self, source, digest, repo, tag, origin=None):
+        if isinstance(origin, promotion.local_image_store.StoredImage):
+            assert origin.verify(2**20)["diff_ids_checked"]
+        row = (origin or self).manifest(source, digest)
+        assert row[0] == digest
+        assert self.index.get((repo, tag), row) == row
+        self.index[repo, tag] = self.index[repo, digest] = row
+        self.copies.append((repo, tag, digest))
+
+    def closure(self, repo, digest):
+        assert (repo, digest) in self.index
+        return {digest}
+
+
+class Trial:
+    def __init__(self, station):
+        self.station = station
+        self.base = station.path.parent
+        self.site = dict(ledger.read(station.settings), qualificationNamespace="test-jobs")
+        write(station.settings, self.site)
+        self.plan = setup.assemble(station)
+        self.file = self.base / "site-plan.json"
+        _, self.token = write(self.file, self.plan)
+        self.pending = self.base / "pending.json"
+        self.revision = 2
+        self.values = ledger.read(station.values)
+        self.cm = dict(metadata={"uid": "worker-config"}, data={"cluster.json": json.dumps(self.values["clusterConfiguration"])})
+        self.receipts = {name: Path(sealed) for name, _, _, sealed, _ in station.options["receipts"]}
+        self.registries = {self.site[key]["url"]: Registry(self.site[key]["url"]) for key in ("candidate", "formal")}
+        self.formal = self.registries[self.site["formal"]["url"]]
+        self.candidate = self.registries[self.site["candidate"]["url"]]
+        self.commands = argparse.ArgumentParser()
+        promotion.configure(self.commands.add_subparsers(dest="command", required=True))
+        self.exit = 0
+        self.actions = []
+        self.fail_upgrade = self.fail_readback = False
+
+    def call(self, name, role=None, *, token=True, extra=(), source=None):
+        argv = [name, "--site", str(self.station.settings)]
+        if name in {"stage", "qualify", "reserve", "prepare", "promote"}:
+            if token:
+                argv.extend(["--plan-sha256", self.token])
+            if name in {"stage", "qualify"}:
+                argv.extend(["--for-plan", str(self.file), str(source or self.receipts[role])])
+                if name == "stage":
+                    argv.extend(["--oci-store", str(self.base / "archive")])
+                else:
+                    argv.extend(["--job", role])
+            else:
+                argv.extend([str(self.file), "--from", "r2", "--accepted-values", str(self.station.values)])
+        else:
+            argv.append("r3")
+        args = self.commands.parse_args([*argv, *extra])
+        # An unrelated catalog on the publishing checkout cannot substitute for the one pinned to the event.
+        promotion.run(args, {} if token and name not in {"withdraw", "confirm"} else self.station.catalog)
+
+    def status(self, cmd):
+        if cmd[0] == "helm":
+            assert "status" in cmd
+            return dict(version=self.revision, info={"status": "deployed"})
+        assert cmd[:4] == ["kubectl", "-n", "test-jobs", "get"]
+        role = cmd[5] if cmd[4] == "job" else cmd[6].split("=job-")[1]
+        digest = self.plan["images"][role]
+        spec = {"containers": [{"name": "test", "image": "stage.invalid/sim-platform-build/" + role + "@" + digest}]}
+        owner = dict(name=role, uid="job-" + role)
+        if cmd[4] == "job":
+            return dict(kind="Job", metadata=dict(**owner, namespace="test-jobs", labels={
+                "sim-platform.io/qualification-role": role}),
+                status=dict(succeeded=1, conditions=[dict(type="Complete", status="True")]),
+                spec={"template": {"spec": spec}})
+        status = dict(name="test", state={"terminated": {"exitCode": self.exit}}, imageID=digest)
+        return {"items": [dict(metadata=dict(namespace="test-jobs", uid="pod-" + role,
+                                            ownerReferences=[dict(**owner, controller=True, kind="Job")]),
+                               status=dict(phase="Succeeded", containerStatuses=[status]), spec=spec)]}
+
+    def readback(self, site, state, formal, legacy, *, require_bindings=False, values_fingerprint=None):
+        self.actions.append("readback")
+        if self.fail_readback:
+            raise ValueError("Interrupted readback")
+        if values_fingerprint:
+            assert values_fingerprint == release.fingerprint(self.values)
+        revision = state["current"]["revision"]
+        assert revision == "r" + str(self.revision)
+        assert not release_site.check_values(site, state, self.values, legacy)
+        if self.revision == 3:
+            assert all(formal.manifest("sim-platform/" + k, revision)[0] == v for k, v in self.plan["images"].items())
+        return dict(ledger.read(self.station.observed), revision=revision, imageBindingsDigest=release_site.bindings_digest(
+            revision, release_site.image_overlay(self.values)))
+
+    def upgrade(self, cmd):
+        self.actions.append("upgrade")
+        assert self.pending.is_file()
+        assert cmd[1:5] == ["-n", "workspace", "upgrade", "single"] and "--atomic" in cmd and "--wait" in cmd
+        chart = Path(cmd[5])
+        assert chart != self.station.repo / release_chart.CHART and (chart / "values.yaml").read_bytes() == b"{}\n"
+        values = ledger.read(Path(cmd[cmd.index("--values") + 1]))
+        assert values["notes"] == setup.EXAMPLE and setup.EXAMPLE not in " ".join(cmd)
+        assert release.fingerprint(values) == self.plan["rebuild"]["delivery"]["next_values_fingerprint"]
+        if self.fail_upgrade:
+            raise subprocess.CalledProcessError(1, cmd)
+        self.values = values
+        self.revision = 3
+
+    def ready(self):
+        for role in self.receipts:
+            self.call("stage", role)
+            self.call("qualify", role)
+        assert not self.pending.exists()
+        assert not self.formal.copies
+
+
+@pytest.fixture
+def trial(station, monkeypatch):
+    test = Trial(station)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(test.base))
+    command = subprocess.run
+    original = promotion.operate
+
+    def operate(args, *other, **kwargs):
+        if args.command == "sweep":
+            assert not test.pending.exists()
+            test.actions.append("sweep")
+            return
+        return original(args, *other, **kwargs)
+
+    def run(cmd, **kwargs):
+        if cmd[0] == "git":
+            return command(cmd, **kwargs)
+        assert cmd[0] == "helm" and kwargs == {"check": True}
+        test.upgrade(cmd)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    def cm(cmd):
+        assert cmd == ["kubectl", "-n", "workspace", "get", "configmap", "workers", "-o", "json"]
+        return test.cm
+
+    monkeypatch.setattr(promotion, "operate", operate)
+    monkeypatch.setattr(promotion, "client", lambda cfg: test.registries[cfg["url"]])
+    monkeypatch.setattr(promotion, "command_json", test.status)
+    monkeypatch.setattr(promotion, "verify_models", lambda *args: None)
+    monkeypatch.setattr(promotion, "live_readback", test.readback)
+    monkeypatch.setattr(release_helm, "read", lambda settings: (test.revision, deepcopy(test.values)))
+    monkeypatch.setattr(release_site, "command_json", cm)
+    monkeypatch.setattr(subprocess, "run", run)
+    return test
+
+
+def test_one_site_delivery_follows_the_original_batch_through_retries(trial):
+    for name in ("stage", "qualify", "reserve", "prepare", "promote"):
+        with pytest.raises(ValueError, match="Pin|pinned"):
+            trial.call(name, DATA, token=False)
+    trial.ready()
+    original = pin(trial.station.path)
+    trial.call("reserve")
+    assert ledger.read(trial.pending)["qualificationOnly"] is True
+    trial.call("prepare")
+    with pytest.raises(ValueError, match="already prepared"):
+        trial.call("reserve")
+    assert pin(trial.station.path) == original
+    journal = ledger.read(trial.pending)
+    assert journal["deliveryPlanSha256"] == trial.token and setup.EXAMPLE not in json.dumps(journal)
+    (trial.station.repo / release_chart.CHART / "values.yaml").write_text("unreviewed: true")
+    trial.call("promote")
+    assert trial.actions == ["upgrade", "readback", "sweep"]
+    assert not trial.pending.exists() and not (trial.base / "prepared-image-values.json").exists()
+    result = ledger.read(trial.station.path)
+    assert result["rollback"] == trial.station.state["current"] and result["current"]["revision"] == "r3"
+    assert set(result) == {"current", "rollback"} and trial.plan["images"] == release_site.records(result)
+    assert all(v["source_commit"] == trial.station.commit for v in result["current"]["images"].values())
+    assert ledger.read(trial.base / "observed-r3.json")["deliveryPlanSha256"] == trial.token
+    count = len(trial.formal.copies)
+    trial.call("promote")
+    assert len(trial.formal.copies) == count
+    assert trial.actions[-2:] == ["readback", "sweep"] and trial.actions.count("upgrade") == 1
+    trial.file.write_bytes(trial.file.read_bytes() + b"\n")
+    trial.token = pin(trial.file)[1]
+    with pytest.raises(ValueError, match="different site plan"):
+        trial.call("promote")
+
+
+@pytest.mark.parametrize("target", ["site", "observed", "legacy", "ledger", "plan", "receipt", "chart", "move",
+                                    "pause", "digest", "manual"])
+def test_no_candidate_on_mismatched_build_or_site(trial, target):
+    station = trial.station
+    if target in {"site", "observed", "ledger", "plan", "receipt"}:
+        path = dict(site=station.settings, observed=station.observed, ledger=station.path, plan=trial.file,
+                    receipt=trial.receipts[DATA])[target]
+        path.write_bytes(path.read_bytes() + b" ")
+    elif target == "legacy":
+        write(trial.base / "legacy-bindings.json", {"unrelated": {}})
+    elif target == "move":
+        setup.flow.materials.change(station.repo, "docs/other.md")
+    elif target == "pause":
+        site_delivery.pause(trial.base, "withdraw", "r3")
+    else:
+        if target == "chart":
+            trial.plan["rebuild"]["delivery"]["chart_sha256"] = "0" * 64
+        elif target == "digest":
+            trial.plan["images"][DATA] = trial.plan["images"][EXPORT]
+        else:
+            del trial.plan["rebuild"]["delivery"]
+        _, trial.token = write(trial.file, trial.plan)
+    with pytest.raises(ValueError):
+        trial.call("stage", DATA)
+    assert not trial.candidate.copies and not trial.pending.exists()
+
+
+def test_no_proof_for_an_unstaged_build_or_unsuccessful_qualification(trial):
+    with pytest.raises(FileNotFoundError):
+        trial.call("qualify", DATA)
+    trial.call("stage", DATA)
+    trial.exit = 1
+    with pytest.raises(ValueError, match="successful exit"):
+        trial.call("qualify", DATA)
+    with pytest.raises(FileNotFoundError):
+        trial.call("prepare")
+    trial.exit = 0
+    trial.call("qualify", DATA)
+    trial.call("stage", EXPORT)
+    trial.call("qualify", EXPORT)
+    key = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
+    write(key, dict(ledger.read(key), deliveryPlanSha256="7" * 64))
+    with pytest.raises(ValueError, match="qualification"):
+        trial.call("reserve")
+    assert not trial.formal.copies and not trial.pending.exists()
+
+
+@pytest.mark.parametrize("fault", ["cm", "cm-data", "prior", "values", "next", "observed", "binding", "revision", "move"])
+def test_live_or_private_settings_stale_before_tag_publication(trial, fault, monkeypatch):
+    trial.ready()
+    if fault in {"next", "binding"}:
+        key = "next_values_fingerprint" if fault == "next" else "bindings_digest"
+        trial.plan["rebuild"]["delivery"][key] = ("sha256:" if fault == "binding" else "") + "9" * 64
+        _, trial.token = write(trial.file, trial.plan)
+    elif fault == "cm":
+        trial.cm["metadata"]["uid"] += "-another"
+    elif fault == "cm-data":
+        trial.cm["data"]["cluster.json"] = "{}"
+    elif fault == "prior":
+        trial.values["replicas"] = 3
+    elif fault == "values":
+        trial.station.values.write_bytes(trial.station.values.read_bytes() + b"\n")
+    elif fault == "revision":
+        trial.revision += 1
+    elif fault == "observed":
+        trial.station.observed.write_text("{}")
+    else:
+        monkeypatch.setattr(promotion, "verify_models", lambda *_: setup.flow.materials.change(
+            trial.station.repo, "docs/during-preparation.md"))
+    with pytest.raises(ValueError):
+        trial.call("promote")
+    assert trial.actions == [] and not trial.formal.copies and not trial.pending.exists()
+
+
+@pytest.mark.parametrize("fault", ["new-plan", "manual", "missing", "other-site", "manual-values"])
+def test_only_the_identical_pinned_plan_can_complete_a_reservation(trial, fault):
+    trial.ready()
+    trial.call("reserve")
+    if fault == "missing":
+        row = ledger.read(trial.pending)
+        del row["deliverySiteSha256"]
+        write(trial.pending, row)
+    if fault == "other-site":
+        trial.station.settings.write_bytes(trial.station.settings.read_bytes() + b" ")
+    previous = pin(trial.pending)
+    count = len(trial.formal.copies)
+    if fault == "new-plan":
+        trial.file.write_bytes(trial.file.read_bytes() + b"\n")
+        trial.token = pin(trial.file)[1]
+    if fault == "manual":
+        del trial.plan["rebuild"]["delivery"]
+        write(trial.file, trial.plan)
+    with pytest.raises(ValueError):
+        if fault in {"manual", "manual-values"}:
+            args = ["prepare", "--site", str(trial.station.settings), "--from", "r2", "--values",
+                    str(trial.station.values), str(trial.file)]
+            if fault == "manual-values":
+                args.extend(["--plan-sha256", trial.token])
+            promotion.run(trial.commands.parse_args(args), trial.station.catalog)
+        else:
+            trial.call("prepare")
+    assert trial.actions == [] and pin(trial.pending) == previous and count == len(trial.formal.copies)
+
+
+@pytest.mark.parametrize("before", ["copies", "upgrade", "primary"])
+def test_pending_journal_survives_branch_advance_until_reconciled(trial, before, monkeypatch):
+    trial.ready()
+    original = pin(trial.station.path)
+    if before == "primary":
+        def changed(*args, **kwargs):
+            setup.flow.materials.change(trial.station.repo, "docs/after-consumers.md")
+        monkeypatch.setattr(promotion.release_helm, "apply", changed)
+    else:
+        copy = trial.formal.copy
+
+        def interrupt(*args, **kwargs):
+            copy(*args, **kwargs)
+            if len(trial.formal.copies) == (1 if before == "copies" else 2):
+                setup.flow.materials.change(trial.station.repo, "docs/new-main.md")
+
+        monkeypatch.setattr(trial.formal, "copy", interrupt)
+    with pytest.raises(ValueError, match="main"):
+        trial.call("promote")
+    assert len(trial.formal.copies) == (1 if before == "copies" else 2)
+    assert trial.pending.exists() and pin(trial.station.path) == original and not trial.actions
+    with pytest.raises(ValueError, match="main"):
+        trial.call("promote")
+    trial.call("withdraw")
+    assert pin(trial.station.path) == original and not trial.pending.exists()
+    with pytest.raises(ValueError, match="paused"):
+        site_delivery.epoch(trial.base)
+
+
+def test_failed_atomic_upgrade_preserves_accepted_slots_and_requires_reconciliation(trial):
+    trial.ready()
+    original = pin(trial.station.path)
+    trial.fail_upgrade = True
+    with pytest.raises(subprocess.CalledProcessError):
+        trial.call("promote")
+    assert trial.pending.exists() and original == pin(trial.station.path)
+    assert trial.actions == ["upgrade"] and not (trial.base / "observed-r3.json").exists()
+    trial.call("withdraw")
+    assert original == pin(trial.station.path) and not trial.pending.exists() and trial.revision == 2
+    with pytest.raises(ValueError, match="paused"):
+        trial.call("promote")
+
+
+def test_reconcile_after_live_success_and_lost_response_does_not_roll_the_same_images_twice(trial):
+    trial.ready()
+    original = pin(trial.station.path)
+    trial.fail_readback = True
+    with pytest.raises(ValueError, match="Interrupted"):
+        trial.call("promote")
+    assert pin(trial.station.path) == original and trial.pending.exists() and trial.revision == 3
+    trial.fail_readback = False
+    with pytest.raises(ValueError, match="Reconcile pending"):
+        trial.call("promote")
+    assert trial.actions == ["upgrade", "readback"]
+    setup.flow.materials.change(trial.station.repo, "docs/later.md")
+    trial.call("confirm")
+    assert not trial.pending.exists() and release_site.records(ledger.read(trial.station.path)) == trial.plan["images"]
+    assert trial.actions.count("upgrade") == 1 and "sweep" not in trial.actions
+
+
+def test_confirm_reads_back_more_than_image_digests(station, monkeypatch):
+    settings = ledger.read(station.settings)
+    original = ledger.read(station.values)
+    live = dict(original, changed_replica_count=True)
+
+    def check(cmd):
+        if "status" in cmd:
+            return {"info": {"status": "deployed"}, "version": 2}
+        assert "values" in cmd
+        return live
+
+    monkeypatch.setattr(release_site, "command_json", check)
+    with pytest.raises(ValueError, match="settings"):
+        release_site.live_readback(settings, station.state, None, values_fingerprint=release.fingerprint(original))
+
+
+@pytest.mark.parametrize("when", ["publish", "last", "observe"])
+def test_reject_mutated_journal_even_when_the_plan_digest_matches(trial, when, monkeypatch):
+    trial.ready()
+    original = pin(trial.station.path)
+    owner = promotion if when == "observe" else trial.formal
+    operation = "live_readback" if when == "observe" else "copy"
+    apply = getattr(owner, operation)
+
+    def replace(*args, **kwargs):
+        result = apply(*args, **kwargs)
+        if when == "last" and len(trial.formal.copies) < 2:
+            return result
+        current = ledger.read(trial.pending)
+        current["current"]["images"][DATA]["source_commit"] = "a" * 40
+        write(trial.pending, current)
+        return result
+
+    monkeypatch.setattr(owner, operation, replace)
+    with pytest.raises(ValueError, match="changed"):
+        trial.call("prepare" if when == "last" else "promote")
+    assert trial.pending.is_file() and pin(trial.station.path) == original and "sweep" not in trial.actions
+    assert trial.revision == (3 if when == "observe" else 2)

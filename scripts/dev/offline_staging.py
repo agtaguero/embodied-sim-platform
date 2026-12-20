@@ -10,12 +10,11 @@ import sys
 import tempfile
 
 if __package__:
-    from . import build_capability_image as build, image_materials, image_promotion, wheel_inputs
+    from . import build_capability_image as build, image_materials, wheel_inputs
     from . import plan_image_updates as updates, plan_image_release as release
 else:
     import build_capability_image as build
     import image_materials
-    import image_promotion
     import plan_image_updates as updates
     import plan_image_release as release
     import wheel_inputs
@@ -83,7 +82,13 @@ def verify(root, receipt, commit, role, recipe, arguments, materials, bindings=N
         raise ValueError("Staging receipt differs from selected offline inputs for " + role)
     release.verify_packages(root, receipt, role, recipe)
     if receipt["capability"] == "native":
-        image_promotion.check_native_inputs(receipt, recipe)
+        # The publisher replays the offline build check. Load its native receipt validator
+        # after the staging and publication modules have both finished initializing.
+        if __package__:
+            from .image_promotion import check_native_inputs
+        else:
+            from image_promotion import check_native_inputs
+        check_native_inputs(receipt, recipe)
 
 
 def stage(root, commit, role, selection, arguments, store, manifest, requirements, destination, reserve, local_inputs=None):

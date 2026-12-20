@@ -64,7 +64,7 @@ def verify_binding(root, state, plan):
         raise ValueError("Invalid site release binding") from exc
 
 
-def _site(site, path):
+def check_site(site, path):
     def command(key):
         cmd = site[key]
         return isinstance(cmd, list) and cmd and all(isinstance(arg, str) and arg for arg in cmd)
@@ -88,7 +88,7 @@ def observation(state, directory, expected):
 
 
 def derive(root, path, state, site, values, observed, plan):
-    _site(site, path)
+    check_site(site, path)
     if not isinstance(values["clusterConfigMap"], str) or not values["clusterConfigMap"]:
         raise ValueError("Missing registered cluster ConfigMap")
     updated = site_image_values.derive(site, state, values, observed, plan["images"])
