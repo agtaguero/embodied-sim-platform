@@ -165,6 +165,11 @@ def test_freeze_is_control_only_but_shared_domain_access_remains_a_worker_input(
 
 def test_chart_and_receipts_do_not_trigger_image_loops(repo):
     chart = "config/kubernetes/chart/values.yaml"
+    actual = "config/kubernetes/cluster.json"
+    commit(repo, **{actual: "{}", "config/kubernetes/cluster.example.json": "{}"})
+    review = updates.plan(repo, "HEAD", base="HEAD^")
+    assert review["deployment_paths"] == [actual]
+    assert len(scope(review, "unchanged")) == 22
     commit(repo, **{chart: "new: true", "docs/guide.md": "notes", "tests/new.py": "test",
                     "scripts/dev/plan_image_updates.py": "tools", "apps/web/tests/smoke.test.cjs": "unit",
                     "contracts/README.md": "scope", "scripts/setup/README.md": "host",

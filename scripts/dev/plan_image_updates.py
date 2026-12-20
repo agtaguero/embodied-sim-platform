@@ -275,7 +275,9 @@ def compare(root, base, target, catalog, roles):
             return {"control"}
         if path.startswith("config/kubernetes/") and path.rsplit("/", 1)[-1].startswith("Dockerfile"):
             return {r for r in roles if catalog[r].get("dockerfile") == path}
-        if path == WORKSTATION:
+        # The chart reads the site's clusterConfiguration values. This one
+        # documentation template is never selected by the release tool.
+        if path in {WORKSTATION, "config/kubernetes/cluster.example.json"}:
             return set()
         if path.startswith("config/kubernetes/") and path != "config/kubernetes/runtime-bindings.json":
             deployment.append(path)

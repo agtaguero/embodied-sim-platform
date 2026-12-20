@@ -14,6 +14,7 @@ from . import test_check_offline_build as materials
 batch = materials.batch
 DATA = "local_platform/data_assets/worker.py"
 CHART = "config/kubernetes/chart/values.yaml"
+EXAMPLE = "config/kubernetes/cluster.example.json"
 
 
 @pytest.fixture
@@ -34,6 +35,7 @@ def plan(site, head, **kw):
 
 @pytest.mark.parametrize("paths,decision", [
     (["docs/change.md"], "noop"), ([DATA], "build"), ([CHART], "deployment-review"),
+    ([EXAMPLE], "noop"), ([EXAMPLE, DATA], "build"), ([EXAMPLE, CHART], "deployment-review"),
     ([CHART, DATA], "deployment-review"),
 ])
 def test_change_and_deployment_decisions_are_separate_and_repeatable(site, paths, decision):
