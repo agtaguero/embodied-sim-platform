@@ -470,26 +470,40 @@ def test_platform_locks_reject_incomplete_partition_or_control_drift(tmp_path, c
         build["platform_requirements"](locks, "control")
 
 
-def test_mimicgen_profiles_match_registered_cpu_providers_and_do_not_reserve_a_gpu():
+@pytest.mark.parametrize("profile_id,pattern", [
+    ("generation-robocasa-mimicgen", "robocasa_mimicgen*.json"),
+    ("generation-libero-replay", "libero*replay.json"),
+    ("generation-robocasa-replay", "robocasa*replay.json"),
+    ("generation-maniskill", "maniskill*.json"),
+    ("generation-robotwin", "robotwin*.json"),
+])
+def test_generation_profiles_match_provider_modes_and_pod_requests(profile_id, pattern):
     from local_platform.cluster_execution.configuration import ClusterProfile
     from local_platform.cluster_execution.executor import _resources
     from local_platform.cluster_execution.protocol import AttemptProtocol
     from local_platform.generation.provider_registry import resource_mode
 
     example = json.loads((ROOT / "config/kubernetes/cluster.example.json").read_bytes())
-    row = next(p for p in example["profiles"] if p["id"] == "generation-robocasa-mimicgen")
+    row = next(p for p in example["profiles"] if p["id"] == profile_id)
     providers = ROOT / "local_platform/generation/providers"
-    routes = {name for name, target in example["routes"].items() if target == row["id"]}
-    assert routes == {"generation." + path.stem for path in providers.glob("robocasa_mimicgen*.json")}
-    assert routes and {resource_mode(name.removeprefix("generation.")) for name in routes} == {"cpu_shared"}
+    routes = {name for name, target in example["routes"].items() if target == profile_id}
+    expected_names = {path.stem for path in providers.glob(pattern)}
+    assert {r.removeprefix("generation.") for r in routes if r.startswith("generation.")} == expected_names
+    modes = {resource_mode(name) for name in expected_names}
+    assert modes in ({"cpu_shared"}, {"gpu"})
     digest = sha256(row["image"].encode()).hexdigest()
     profile = ClusterProfile.from_dict({**row, "image": "repo/worker@sha256:" + digest})
-    protocol = AttemptProtocol(None, SimpleNamespace(profiles={row["id"]: profile}, routes=example["routes"]))
+    protocol = AttemptProtocol(None, SimpleNamespace(profiles={profile_id: profile}, routes=example["routes"]))
     for route in routes:
-        for handler in ("generation.freeze", "generation.catalog", "cli.generation"):
+        for handler in ("generation.freeze", "generation.catalog", "cli.generation",
+                        "capture.freeze", "capture.catalog", "capture"):
             assert protocol.resolve_profile(route, handler) == profile
-    assert profile.gpu_class is None and profile.resources.gpu_count == 0
+    needs_gpu = modes == {"gpu"}
+    assert (profile.gpu_class is not None) == needs_gpu
+    assert profile.resources.gpu_count == int(needs_gpu)
     expected = {"cpu": "8", "memory": "32768Mi", "ephemeral-storage": "32768Mi"}
+    if needs_gpu:
+        expected["nvidia.com/gpu"] = "1"
     assert _resources(row["resources"]) == {"requests": expected, "limits": expected}
 
 
