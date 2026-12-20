@@ -100,7 +100,7 @@
 | CPU、内存、系统 | i9-13900K，24 核、32 个逻辑 CPU，125 GiB RAM。Ubuntu 22.04.5、内核 6.8、cgroup v2。2 GiB swap 已启用，约 1.6 GiB 在用 | 按节点实际 Allocatable 核算，给桌面、开发进程及系统守护进程留量。在维护窗口验证 kubelet 的 swap 策略 |
 | GPU | 1 × NVIDIA GeForce RTX 4090，24,564 MiB，驱动 580.196.07，NVIDIA Container Toolkit 1.20.2 | 一次最多调度一个需要整卡的作业。宿主开发任务和 Docker 容器也能占卡，GPU 验收须协调排空 |
 | NVMe | 根文件系统 ext4，约 1.8 TiB，可用约 578 GiB。工程、开发数据、Docker 当前共盘 | 热数据库、etcd、首批对象和作业工作集用 SSD，设置根盘水位 |
-| 机械盘 | 独立 ext4，约 7.3 TiB，可用约 5.1 TiB，已挂载在 `/media/byd/` 下的卷标识目录，fstab 有该挂载点 | 建立站点专属子目录，放私库、联合备份和隔离恢复卷。启动时校验实际 UUID、物理盘和读写状态 |
+| 机械盘 | 独立 ext4，约 7.3 TiB，可用约 5.1 TiB，通过 fstab 按卷标识挂载 | 建立站点专属子目录，放私库、联合备份和隔离恢复卷。启动时校验实际 UUID、物理盘和读写状态 |
 | 运行服务 | `127.0.0.1:8080/` 返回 HTTP 200，实例内有 SQLite 和 WAL。Docker 27.5.1 与宿主 containerd 活跃，Docker 已登记 NVIDIA runtime，默认 context 未列出容器。k3s、kubelet 服务未运行，宿主 PATH 未发现 kubectl、Helm、k3s、k3d | 按空集群首次安装设计。K3s 自带 containerd。为它单独验证私库、CRI 和 GPU 注入 |
 | 已有材料 | `.local-data/platform/` 约 28 GiB，官方源 `.local-data/source-replay/` 约 106 GiB，`.models/` 合计约 97 GiB，`.runtimes/assets/` 约 42 GiB，`.runtimes/envs/` 约 137 GiB | 按首批任务选资产和权重，先算重复版本、展开及恢复空间。原生环境由固定镜像重建 |
 
