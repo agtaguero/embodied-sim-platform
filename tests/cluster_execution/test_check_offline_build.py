@@ -478,7 +478,7 @@ def test_local_staging_binds_ordered_layers_and_probes_only_the_selected_alias(s
     assert staged["local_bases"] == {"inputs_sha256": stage.pin, "bindings": {stage.image.ref: item["binding"]}}
 
 
-@pytest.mark.parametrize("fault", ["none", "existing", "replaced", "wrong-output", "no-config", "wrong-parent",
+@pytest.mark.parametrize("fault", ["none", "cold", "warm", "existing", "replaced", "wrong-output", "no-config", "wrong-parent",
                                     "missing", "wrong-pin", "stage-type", "extra-field"])
 def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monkeypatch, capsys, fault):
     output = stage.repo.parent / "output.json"
@@ -533,6 +533,17 @@ def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monke
                                      "--material-catalog", str(stage.catalog), "--catalog-sha256",
                                      staged["material_catalog"]["sha256"], "--receipt", str(output),
                                      "--local-bases", str(stage.order), stage.pin if fault != "wrong-pin" else "0" * 64])
+    if fault in {"cold", "warm"}:
+        flags = ["--cache-check", "compare"] + (["--cold"] if fault == "cold" else [])
+        build.main([*sys.argv[1:], *flags])
+        row = inventory.read(output)
+        assert calls == [row["local_tag"]] and ":check-compare-" + fault + "-" in calls[0]
+        assert row["build_check"]["layers_disabled"] is (fault == "cold")
+        retry = output.with_name("retry.json")
+        with pytest.raises(ValueError, match="already exists"):
+            build.main([*(str(retry) if a == str(output) else a for a in sys.argv[1:]), *flags])
+        assert not retry.exists() and len(calls) == 1
+        return
     if fault != "none":
         with pytest.raises(ValueError) as caught:
             build.main()

@@ -120,6 +120,9 @@ python3 -B scripts/dev/build_staged_image.py \
 - 同一目标已有标签时，追加 `--existing "$LOCAL_RECEIPT" "$LOCAL_SHA256"` 复核原始本机构建回执。
   只有标签、角色、配置、提交、暂存内容、基座及本机读回均相符才返回 `reuse`。缓存对照另传原有
   `--cache-check` 名称，冷构建追加 `--cold`。普通和测试回执不可互换。
+  直接构建与受限入口均按 `check-<名称>-cold` 和 `check-<名称>-warm` 分开标记。
+  目标标签已存在时拒绝重新加载。带 `build_check` 或 `check-*` 标签的回执不可进入候选、
+  验收或新发布。历史测试标签仍可盘点及按原规则退役。
 - 允许构建时返回 `build`。仅在已获构建许可后追加 `--build "$NEW_RECEIPT" --scratch-free-bytes "$SCRATCH_RESERVE"`，
   由入口在同一把锁内重新判断并调用现有断网构建器。新目标按最坏情况各占一个标签和 ID。
   构建后再核对配置、标签变化和空间。此入口面向经典 Docker 本机构建回执，尚需另行封存和验收。

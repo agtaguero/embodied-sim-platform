@@ -14,6 +14,7 @@ import sys
 import pytest
 
 from scripts.dev import build_capability_image as build
+from scripts.dev import local_build_inventory, offline_docker
 from scripts.dev import prepare_worker_wheels as wheels
 from scripts.dev import wheel_inputs
 
@@ -295,7 +296,7 @@ def test_offline_web_installer_never_retries_the_registry(tmp_path):
     assert call[:3] == ["npm", "ci", "--offline"] and "https://mirror.invalid" not in call
 
 
-@pytest.mark.parametrize("action", ["check", "missing", "build", "other-builder", "wrong-arch"])
+@pytest.mark.parametrize("action", ["check", "missing", "build", "cache", "other-builder", "wrong-arch"])
 def test_offline_build_boundary(tmp_path, monkeypatch, action):
     receipt, cache = tmp_path / "receipt.json", tmp_path / "wheels"
     cache.mkdir()
@@ -337,10 +338,36 @@ def test_offline_build_boundary(tmp_path, monkeypatch, action):
         }))
 
     monkeypatch.setattr(build, "archive", archive)
-    monkeypatch.setattr(build, "git", lambda root, *args: "a" * 40 if "rev-parse" in args else "2026-12-10")
+    def git(root, *args):
+        if "rev-parse" in args:
+            return "a" * 40
+        return "123456789" if "--format=%ct" in args else "2026-12-10"
+
+    tags = {}
+    monkeypatch.setattr(build, "git", git)
+    monkeypatch.setattr(offline_docker, "inspect_local", tags.get)
     monkeypatch.setattr(subprocess, "check_output", inspect)
     monkeypatch.setattr(subprocess, "run", fake_build)
     flag = "--check-materials" if action == "check" else "--offline"
+    if action == "cache":
+        for mode in ("cold", "warm"):
+            path = tmp_path / (mode + ".json")
+            flags = ["--cold"] if mode == "cold" else []
+            args = ["cpu-data", "--offline", "--python-image", BASE, "--wheelhouse", str(cache),
+                    "--cache-check", "bench", *flags, "--receipt"]
+            build.main([*args, str(path)])
+            row = json.loads(path.read_bytes())
+            tag = row["local_tag"]
+            assert tag.startswith("sim-platform-build/worker-data:check-bench-" + mode + "-")
+            assert local_build_inventory.TAG.fullmatch(tag.split(":")[1])
+            tags[tag] = (row["local_id"], "linux/amd64", [])
+            assert row["build_check"]["layers_disabled"] is (mode == "cold")
+            attempt = tmp_path / ("again-" + mode)
+            with pytest.raises(ValueError, match="already exists"):
+                build.main([*args, str(attempt)])
+            assert not attempt.exists()
+        assert len(tags) == len([c for c in calls if c[1:3] == ["buildx", "build"]]) == 2
+        return
     monkeypatch.setattr(sys, "argv", ["builder", "cpu-data", flag, "--python-image", BASE,
                                      "--wheelhouse", str(cache), "--receipt", str(receipt)])
     failures = {"missing": "wheel for sample", "other-builder": "Docker driver", "wrong-arch": "linux/amd64"}

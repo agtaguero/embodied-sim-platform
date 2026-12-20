@@ -79,6 +79,9 @@ def builder(repo, monkeypatch, capsys):
     def fake_build(cmd, **kw):
         if cmd[0] != "docker":
             return run(cmd, **kw)
+        if cmd[1:3] == ["image", "inspect"]:
+            assert cmd[-2] == "--" and cmd[-1].startswith("sim-platform-build/")
+            return subprocess.CompletedProcess(cmd, 1, "", "No such image")
         assert cmd[1:3] == ["buildx", "build"] and "--network=none" in cmd
         tag = cmd[cmd.index("--tag") + 1]
         Path(cmd[cmd.index("--metadata-file") + 1]).write_text(json.dumps({

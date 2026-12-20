@@ -121,10 +121,13 @@ def check_native_inputs(receipt, recipe):
             raise ValueError("Native runtime settings or locks differ from the build commit")
 
 
-def check_receipt(receipt, catalog):
+def check_receipt(receipt, catalog, *, retiring=False):
     role = receipt["role"]
     recipe = catalog[role]
     digest = inventory.require_manifest(receipt)
+    # Keep the historical check-* grammar for retirement only, including pre cold/warm tags.
+    if not retiring and ("build_check" in receipt or ":check-" in str(receipt.get("local_tag", ""))):
+        raise ValueError("A cache check cannot enter a release")
     if "local_oci" in receipt and (
         receipt["local_oci"] != local_image_store.MARKER or "build_check" in receipt
         or "archive" in recipe or "upstream" in recipe or receipt.get("local_id") == receipt.get("manifest_digest")
@@ -202,7 +205,7 @@ def _completed_builds(site, paths, catalog):
     selected = {}
     for supplied in paths:
         receipt = inventory.read(supplied)
-        check_receipt(receipt, catalog)
+        check_receipt(receipt, catalog, retiring=True)
         path = _candidate_path(site, receipt)
         if path.exists():
             _require_same_build(inventory.read(path)["receipt"], receipt)
@@ -1204,7 +1207,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                         receipts.append(rec)
             finished = []
             for rec in receipts:
-                role, sha, recipe = check_receipt(rec, catalog)
+                role, sha, recipe = check_receipt(rec, catalog, retiring=True)
                 repo = "sim-platform-build/" + role
                 if (repo, sha) in holds:
                     continue

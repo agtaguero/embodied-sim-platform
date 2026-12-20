@@ -1034,6 +1034,13 @@ def _cache_build(command, metadata, builder, engine_fd):
     return dict(builder=builder, build_ref=ref, seconds=round(monotonic() - started, 3))
 
 
+def result_label(commit, date, key, check=None, cold=False):
+    if (cold and not check) or (check is not None and not NAME.fullmatch(check)):
+        raise ValueError("A cold build needs a named check")
+    purpose = "build" if not check else f"check-{check}-{'cold' if cold else 'warm'}"
+    return f"{purpose}-{date}-g{commit[:12]}-{key[:12]}"
+
+
 def main(argv=None, *, cache_stage=None, engine_fd=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capability", choices=[*STANDARD_ROLES, "native"])
@@ -1173,12 +1180,13 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
         }
         if store:
             inputs["material_catalog"] = store.receipt()
-        if args.local_bases:
+        if args.local_bases or not args.check_materials:
             # This script is also used inside a small wheel staging layer without the host OCI tools.
             if __package__:
                 from . import offline_docker
             else:
                 import offline_docker
+        if args.local_bases:
             path, checksum = args.local_bases
             inputs["local_bases"] = offline_docker.resolve_bindings(Path(path), checksum, arguments, store.root)
         if args.capability == "native":
@@ -1224,12 +1232,7 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
             return
         source_date = git(ROOT, "show", "-s", "--format=%cs", commit).replace("-", "")
         repository = f"sim-platform-build/{role}"
-        purpose = "build"
-        if args.cache_check:
-            purpose = "check-" + args.cache_check
-            if args.local_bases:
-                purpose += "-cold" if args.cold else "-warm"
-        tag = f"{repository}:{purpose}-{source_date}-g{commit[:12]}-{key}"
+        tag = repository + ":" + result_label(commit, source_date, key, args.cache_check, args.cold)
         metadata = tmp / "build.json"
         cmd = [
             "docker",
@@ -1247,8 +1250,6 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
         if args.local_bases:
             builder = offline_docker.current_builder()
             offline_builder((), builder=builder)
-            if cache_stage is None and offline_docker.inspect_local(tag) is not None:
-                raise ValueError("Local result tag already exists: " + tag)
             options, build_arguments = offline_docker.build_contexts(inputs["local_bases"], arguments)
             for item in inputs["local_bases"]["bindings"].values():
                 offline_docker.matches(item)
@@ -1272,6 +1273,8 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
             for item in inputs["local_bases"]["bindings"].values():
                 offline_docker.matches(item)
             return result
+        if offline_docker.inspect_local(tag) is not None:
+            raise ValueError("Local result tag already exists: " + tag)
         started = monotonic()
         subprocess.run([*cmd, str(context)], check=True)
         elapsed = round(monotonic() - started, 3)

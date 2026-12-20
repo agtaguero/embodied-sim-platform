@@ -135,13 +135,10 @@ def inspect_stage(root, stage, inputs, extensions):
 
 
 def expected_tag(root, stage, check=None, cold=False):
-    if (cold and not check) or (check is not None and not build.NAME.fullmatch(check)):
-        raise ValueError("A cold build needs a named check")
-    purpose = "build" if not check else f"check-{check}-{'cold' if cold else 'warm'}"
     payload = {k: v for k, v in stage.items() if k not in MARKERS}
     commit = stage["source_commit"]
     date = build.git(root, "show", "-s", "--format=%cs", commit).replace("-", "")
-    label = f"{purpose}-{date}-g{commit[:12]}-{release.fingerprint(payload)[:12]}"
+    label = build.result_label(commit, date, release.fingerprint(payload), check, cold)
     if not inventory.TAG.fullmatch(label) or len(label) > 128:
         raise ValueError("Invalid build label")
     return inventory.PREFIX + stage["role"] + ":" + label

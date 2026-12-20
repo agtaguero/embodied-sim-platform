@@ -67,6 +67,8 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
         if command[0] != "docker":
             return run(command, **kwargs)
         if command[1:3] == ["image", "inspect"]:
+            if command[-2] == "--":
+                return subprocess.CompletedProcess(command, 1, "", "No such image")
             return subprocess.CompletedProcess(command, 0, "sha256:" + "a" * 64)
         assert command[1:3] == ["buildx", "build"]
         commands.append(command[command.index("--target") + 1])
@@ -97,6 +99,14 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
         assert row["native"]["catalog_bindings"] == {}
         assert row["native"]["sources"][0]["commit"] == revision
         assert promotion.check_receipt(row, catalog)[2] == NATIVE.as_posix() + "#" + commands[-1]
+        for extra in ({"build_check": {}}, {"build_check": None},
+                      {"local_tag": row["local_tag"].replace(":build-", ":check-trial-warm-")},
+                      {"local_tag": row["local_tag"].replace(":build-", ":check-legacy-")}):
+            check = {**row, **extra}
+            for action in (promotion.stage, promotion.qualify):
+                with pytest.raises(ValueError, match="cache check"):
+                    action({}, check, catalog, **({"job": "test"} if action is promotion.qualify else {}))
+            assert promotion.check_receipt(check, catalog, retiring=True)[0] == role
         with pytest.raises(ValueError, match="recipe"):
             promotion.check_receipt({**row, "native_recipe": {**expected, "sha256": "f" * 64}}, catalog)
         with pytest.raises(ValueError, match="locks"):
