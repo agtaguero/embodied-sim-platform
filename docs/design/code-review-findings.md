@@ -11,6 +11,6 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: bf4b9306027beb3a9e3a2bf540cbf7827b502bfb
+reviewed-through: fea941ecffc2becc7133afdcf6d6c52d1c3f24f4
 
 专项复核已处理 R-306 至 R-334。修复和本机验证见[联合评审验收](../validation/platform-review-fixes-20261210.md)。
