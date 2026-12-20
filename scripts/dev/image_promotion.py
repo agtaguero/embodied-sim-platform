@@ -597,6 +597,21 @@ def transition(helm, release, previous, requested, deploy_auxiliaries, recover_a
         raise
 
 
+def _check_seed(site, revision, status):
+    """Without an accepted slot the publisher can only upgrade an existing, deployed seed."""
+    version = status.get("version") if isinstance(status, dict) else None
+    if (type(version) is not int or version < 1 or not isinstance(status.get("info"), dict)
+            or status["info"].get("status") != "deployed"
+            or status.get("name") != site["release"] or status.get("namespace") != site["namespace"]):
+        raise ValueError("Initial publication requires a deployed Helm seed at the selected site")
+    target = revision_number(revision)
+    if version == target:
+        raise ValueError("Helm is already at the target. Review a pending deployment with confirm, "
+                         "or plan the revision after the seed")
+    if version + 1 != target:
+        raise ValueError("Plan the next Helm revision after the deployed seed. Reconcile any pending recovery first")
+
+
 def run(args, catalog):
     request = site_promotion.select(args)
     if request:
@@ -645,7 +660,10 @@ def run(args, catalog):
                 args.command = "prepare"
                 operate(args, catalog, site, request=request)
                 current = command_json([*helm, "status", site["release"], "-o", "json"])
-                if current["info"]["status"] != "deployed":
+                if recorded is None:
+                    # Preparation can take time. A concurrent transition is never evidence of our own upgrade.
+                    _check_seed(site, rev, current)
+                elif current["info"]["status"] != "deployed":
                     raise ValueError("Another rollout or recovery is active")
                 external = values.get("releaseWorkloadImages", {})
                 before = release_workloads.previous(state_path.parent, args.expected, external)
@@ -904,6 +922,13 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             overlay = image_overlay(values)
             revision = proposed_state["current"]["revision"]
             fingerprint = bindings_digest(revision, overlay)
+            if state is None:
+                # There is no prior enrollment to snapshot for auxiliary consumers or withdraw to on failure.
+                if external or auxiliaries:
+                    raise ValueError("Enroll the primary Helm release before adding auxiliary consumers")
+                _check_seed(site, revision, command_json(
+                    [*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"]
+                ))
             if pending and not qualification_only:
                 if args.command == "reserve":
                     raise ValueError("The pending release is already prepared")
