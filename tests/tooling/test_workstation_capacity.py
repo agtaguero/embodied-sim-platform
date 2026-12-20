@@ -1,6 +1,7 @@
 from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 from unittest.mock import Mock, call
@@ -12,17 +13,23 @@ import pytest
 
 from local_platform.cluster_execution.configuration import ClusterProfile, GPUClass
 from local_platform.execution_capacity.resources import Resources
-from scripts.dev.check_workstation_disk import check_mount
+from scripts.dev import check_workstation_disk as disk
 from scripts.dev.configure_cluster_pools import capacity_plan
 
 
-def test_mount_checks_real_open_directory_identity_watermark_and_symlinks(tmp_path, monkeypatch):
-    uuid = uuid4()
+@pytest.fixture
+def mounted_volume(tmp_path, monkeypatch):
+    fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        info = Path(f"/proc/self/fdinfo/{fd}").read_text()
+    finally:
+        os.close(fd)
     dev = tmp_path.stat().st_dev
     entry = {
+        "id": int(info.split("mnt_id:")[1].split()[0]),
         "target": str(tmp_path),
         "source": "/dev/test-volume",
-        "uuid": str(uuid),
+        "uuid": str(uuid4()),
         "fsroot": "/",
         "fstype": "ext4",
         "maj:min": f"{os.major(dev)}:{os.minor(dev)}",
@@ -30,27 +37,67 @@ def test_mount_checks_real_open_directory_identity_watermark_and_symlinks(tmp_pa
     }
 
     def find_mount(args, **kwargs):
-        assert args[:5] == ["findmnt", "--kernel", "--json", "--mountpoint", str(tmp_path)]
-        return SimpleNamespace(stdout=json.dumps({"filesystems": [entry]}))
+        assert args[:5] == ["findmnt", "--kernel", "--json", "--mountpoint", entry["target"]]
+        columns = args[args.index("--output") + 1].lower().split(",")
+        return SimpleNamespace(stdout=json.dumps({"filesystems": [{key: entry[key] for key in columns}]}))
 
-    monkeypatch.setattr("scripts.dev.check_workstation_disk.subprocess.run", find_mount)
-    directory = tmp_path / "objects"
-    directory.mkdir()
-    observation = check_mount(tmp_path, uuid, 1, 2**61, [directory])
+    monkeypatch.setattr(disk.subprocess, "run", find_mount)
+    return entry
+
+
+def test_mount_checks_real_open_directory_identity_watermark_and_symlinks(tmp_path, mounted_volume):
+    entry = mounted_volume
+    uuid = entry["uuid"]
+    directory = tmp_path / "data" / "objects"
+    directory.mkdir(parents=True)
+    observation = disk.check_mount(tmp_path, uuid, 1, 2**61, [directory.parent, directory])
     assert observation["below_warning"] and observation["available_bytes"] > 0
     with pytest.raises(ValueError, match="enrolled volume"):
-        check_mount(tmp_path, uuid, 1, 2, [tmp_path.parent])
+        disk.check_mount(tmp_path, uuid, 1, 2, [tmp_path.parent])
     with pytest.raises(ValueError, match="watermark"):
-        check_mount(tmp_path, uuid, 2**61, 2**62)
+        disk.check_mount(tmp_path, uuid, 2**61, 2**62)
     with pytest.raises(ValueError, match="identity"):
-        check_mount(tmp_path, uuid4(), 1, 2)
+        disk.check_mount(tmp_path, uuid4(), 1, 2)
     entry["options"] = "ro"
     with pytest.raises(ValueError, match="write mode"):
-        check_mount(tmp_path, uuid, 1, 2)
+        disk.check_mount(tmp_path, uuid, 1, 2)
     linked = tmp_path / "linked"
     linked.symlink_to(tmp_path, target_is_directory=True)
     with pytest.raises(ValueError, match="symbolic link"):
-        check_mount(linked, uuid, 1, 2)
+        disk.check_mount(linked, uuid, 1, 2)
+
+
+@pytest.mark.parametrize("changed", ["root", "data", "missing-id"])
+def test_same_device_mount_replacement_cannot_report_healthy(tmp_path, mounted_volume, monkeypatch, capsys, changed):
+    directory = tmp_path / "data" / "objects"
+    directory.mkdir(parents=True)
+    # A bind can redirect objects to another mount without changing st_dev.
+    changed_path = tmp_path if changed == "root" else directory
+    changed_id = mounted_volume["id"] + 1
+    read_text = Path.read_text
+
+    def fd_info(path, *args, **kwargs):
+        if path.parent == Path("/proc/self/fdinfo") and os.path.samestat(os.fstat(int(path.name)), changed_path.stat()):
+            return "pos:\t0\n" if changed == "missing-id" else f"mnt_id:\t{changed_id}\n"
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", fd_info)
+    monkeypatch.setattr(sys, "argv", [
+        "check", "--mount", str(tmp_path), "--uuid", mounted_volume["uuid"], "--directory", str(directory),
+        "--stop-bytes", "1", "--warn-bytes", "2", "--report-to", "/monitor",
+    ])
+    report = Mock()
+    monkeypatch.setattr(disk, "report_observation", report)
+    assert disk.main() == 1
+    report.assert_called_once_with(Path("/monitor"), None)
+    console = capsys.readouterr()
+    assert not console.out and "Storage preflight failed" in console.err
+
+    if changed == "data":
+        # A volume mounted at its filesystem root can be checked independently in its own namespace.
+        mounted_volume.update(target=str(directory), id=str(changed_id))
+        result = disk.check_mount(directory, mounted_volume["uuid"], 1, 2, [directory])
+        assert result["mount"] == str(directory)
 
 
 def pool_node(name, devices=3):

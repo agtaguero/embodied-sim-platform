@@ -9,6 +9,27 @@ import sys
 from uuid import UUID
 
 
+def _mount_id(fd):
+    # A bind mount from another directory on the same filesystem keeps st_dev.
+    for line in Path(f"/proc/self/fdinfo/{fd}").read_text().splitlines():
+        key, _, value = line.partition(":")
+        if key == "mnt_id" and value.strip().isdigit():
+            return value.strip()
+    raise ValueError("Cannot determine the kernel mount ID of an open storage directory")
+
+
+def _writable_on_mount(directory, device, mount_id):
+    fd = os.open(directory, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        return (
+            os.fstat(fd).st_dev == device
+            and _mount_id(fd) == mount_id
+            and os.access(".", os.W_OK | os.X_OK, dir_fd=fd, effective_ids=True)
+        )
+    finally:
+        os.close(fd)
+
+
 def check_mount(path, expected_uuid, stop_bytes, warn_bytes, directories=()):
     path = Path(path)
     if not path.is_absolute() or path.resolve(strict=True) != path:
@@ -25,7 +46,7 @@ def check_mount(path, expected_uuid, stop_bytes, warn_bytes, directories=()):
                 "--mountpoint",
                 str(path),
                 "--output",
-                "TARGET,SOURCE,UUID,FSTYPE,FSROOT,MAJ:MIN,OPTIONS",
+                "TARGET,SOURCE,UUID,FSTYPE,FSROOT,MAJ:MIN,OPTIONS,ID",
             ],
             check=True,
             capture_output=True,
@@ -33,9 +54,11 @@ def check_mount(path, expected_uuid, stop_bytes, warn_bytes, directories=()):
         )
         (entry,) = json.loads(result.stdout)["filesystems"]
         device = os.fstat(fd).st_dev
+        mount_id = _mount_id(fd)
         major_minor = f"{os.major(device)}:{os.minor(device)}"
         if (
             entry["target"] != str(path)
+            or str(entry["id"]) != mount_id
             or entry["fsroot"] != "/"
             or UUID(entry["uuid"] or "") != UUID(str(expected_uuid))
             or entry["maj:min"] != major_minor
@@ -47,10 +70,9 @@ def check_mount(path, expected_uuid, stop_bytes, warn_bytes, directories=()):
                 not directory.is_relative_to(path)
                 or directory.resolve(strict=True) != directory
                 or not directory.is_dir()
-                or directory.stat().st_dev != device
-                or not os.access(directory, os.W_OK | os.X_OK, effective_ids=True)
+                or not _writable_on_mount(directory, device, mount_id)
             ):
-                raise ValueError(f"Storage directory must be writable on the enrolled volume: {directory}")
+                raise ValueError(f"Storage directory must be writable on the enrolled volume's exact mount: {directory}")
         usage = os.fstatvfs(fd)
         available = usage.f_bavail * usage.f_frsize
         if available < stop_bytes:
@@ -94,14 +116,15 @@ def main():
     parser.add_argument("--stop-bytes", type=int, required=True)
     parser.add_argument("--warn-bytes", type=int, required=True)
     parser.add_argument(
-        "--directory", type=Path, action="append", default=[], help="Required writable directory on this mount"
+        "--directory", type=Path, action="append", default=[],
+        help="Required writable directory on this exact mount. Check nested mounts separately.",
     )
     parser.add_argument("--distinct-mount", type=Path)
     parser.add_argument("--distinct-uuid", type=UUID)
     parser.add_argument("--distinct-stop-bytes", type=int, help="Backup stop threshold, paired with --distinct-warn-bytes")
     parser.add_argument("--distinct-warn-bytes", type=int, help="Backup warning threshold, paired with --distinct-stop-bytes")
     parser.add_argument("--distinct-directory", type=Path, action="append", default=[],
-                        help="Required writable directory on the backup mount")
+                        help="Required writable directory on the exact backup mount. Check nested mounts separately.")
     parser.add_argument("--report-to", type=Path, help="Database credential of the enrolled storage monitor")
     args = parser.parse_args()
     if bool(args.distinct_mount) != bool(args.distinct_uuid):
