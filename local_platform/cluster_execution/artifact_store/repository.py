@@ -93,6 +93,30 @@ class ArtifactStore:
             "expires_at": row["expires_at"],
         }
 
+    def _volume_inputs(self, attempt):
+        # Read only on a would-be overrun. The ledger verifies the frozen manifest digest.
+        if not attempt.get("job_manifest_sha256"):
+            return False
+        job = self.ledger.manifest(attempt["attempt_id"])
+        if not job:
+            return False
+        metadata = job.get("metadata", {})
+        annotations = metadata.get("annotations", {})
+        if (metadata.get("labels", {}).get("execution.sim-platform.io/attempt") != attempt["attempt_id"]
+                or annotations.get("execution.sim-platform.io/request-sha256") != attempt["request_sha256"]
+                or annotations.get("execution.sim-platform.io/volume-inputs") != attempt["request_sha256"]):
+            return False
+        payload = attempt["envelope"]["payload"]
+        prepared = payload.get("prepared_generation")
+        volumes = job["spec"]["template"]["spec"]["volumes"]
+        claims = {v["name"]: v["persistentVolumeClaim"] for v in volumes if "persistentVolumeClaim" in v}
+        if prepared:
+            cache = claims.get("generation-cache", {})
+            publishing = attempt["envelope"]["handler"] == "generation.freeze"
+            return cache.get("claimName") == prepared["claim"] and cache.get("readOnly") is (not publishing)
+        return all(claims.get("published-" + area, {}).get("readOnly") is True
+                   for area in ("source", "model") if payload.get(area + "_inputs"))
+
     def open_upload(
         self,
         project,
@@ -138,14 +162,17 @@ class ArtifactStore:
                 resource_bytes = attempt["envelope"]["requirements"]["ephemeral_storage_mib"] * MIB - sum(
                     f["size_bytes"] for f in frozen["files"]
                 )
+                fixed_bytes = 0
                 if payload.get("model_inputs"):
-                    resource_bytes -= payload["model_inputs"]["size_bytes"]
+                    fixed_bytes += payload["model_inputs"]["size_bytes"]
                     metadata["model_inputs"] = payload["model_inputs"]
                 if payload.get("source_inputs"):
                     source = payload["source_inputs"]
-                    resource_bytes -= source["size_bytes"] + source["expanded_bytes"]
+                    fixed_bytes += source["size_bytes"] + source["expanded_bytes"]
                     metadata["source_inputs"] = source
-                if sum(row["size_bytes"] for row in plan) > resource_bytes:
+                output_bytes = sum(row["size_bytes"] for row in plan)
+                if (output_bytes > resource_bytes
+                        or output_bytes + fixed_bytes > resource_bytes and not self._volume_inputs(attempt)):
                     raise ValueError("Worker output exceeds its frozen byte budget")
                 metadata.update(
                     task_id=task["id"],

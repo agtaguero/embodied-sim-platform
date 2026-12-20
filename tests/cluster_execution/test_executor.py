@@ -1296,3 +1296,137 @@ def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
     claim["storageClassName"] = "wrong"
     with pytest.raises(AttemptFenced):
         rig.executor._validate_pod_spec(attempt, pod)
+
+
+def _input_job(rig, mode, areas, model_bytes=640 * 1024**2):
+    from local_platform.cluster_execution.artifact_store.bundles import validate_bundle
+    from local_platform.cluster_execution.artifact_store.storage import MIB
+    from local_platform.cluster_execution.artifacts import MANIFEST_FILE, OBJECT_SCHEMA, digest
+
+    ref = "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@"
+    model = {"ref": ref + "2", "sha256": "a" * 64} if "model" in areas else None
+    source = ({"ref": ref + "3", "sha256": "c" * 64, "file_count": 3, "expanded_bytes": 128 * MIB,
+               "layout": "robocasa-mimicgen/OpenFridgeDrawer"} if "source" in areas else None)
+    descriptor = {"path": MANIFEST_FILE, "size_bytes": 329, "sha256": "f" * 64}
+    revisions = {
+        ref + "1": {"sha256": "b" * 64, "files": [descriptor]},
+        ref + "2": {"sha256": "a" * 64, "files": [
+            {"path": "params", "size_bytes": model_bytes, "sha256": "e" * 64}]},
+        ref + "3": {"sha256": "c" * 64, "files": [
+            {"path": "runtime-data.zip", "size_bytes": 64 * MIB, "sha256": "8" * 64}]},
+    }
+    prepared = mode in {"freeze", "generation", "wrong-cache"}
+    handler = "generation.freeze" if mode == "freeze" else "cli.generation" if prepared else "service.native"
+    profile = replace(rig.profile, model_artifact=model, source_artifact=source, handlers=(handler,))
+    replica = mode not in {"model-claim", "staged"} and not prepared
+    seals = {area: "d" * 64 for area in areas}
+    if source:
+        seals["claim"] = "inputs"
+    cfg = replace(rig.config, artifact_backend="s3", volumes=(), profiles={profile.id: profile},
+                  callback_url="https://api/internal/v1",
+                  model_input_claims={profile.id: "published"} if model and (replica or mode == "model-claim") else {},
+                  evaluation_input_replicas={profile.id: seals} if replica else {})
+    rig.executor.configuration = cfg
+    payload = validate_bundle(SimpleNamespace(resolve=lambda project, name: revisions[name]),
+        {"schema": OBJECT_SCHEMA, "artifact_ref": ref + "1", "artifact_manifest_sha256": "b" * 64,
+         "invocation": {}, "input_subdirectory": "bundle", "input_manifest_sha256": digest([]), "inputs": descriptor},
+        profile.resources.ephemeral_storage_mib, model, source, fixed_on_volume=prepared or replica)
+    if prepared:
+        payload["prepared_generation"] = {"key": "d" * 64, "claim": "gen"}
+    request = {"profile_id": profile.id, "profile_sha256": profile.sha256, "image_digest": profile.image,
+               "handler": handler, "payload": payload, "callback_url": cfg.callback_url,
+               "deadline_seconds": profile.wall_seconds, "requirements": profile.resources.to_dict()}
+    attempt = rig.store.create(scope="tests", run_id="upload-budget", namespace=cfg.namespace, request=request)
+    key = attempt["attempt_id"]
+    manifest = rig.executor._manifest(attempt)
+    annotation = "execution.sim-platform.io/volume-inputs"
+    meta = manifest["metadata"]
+    assert (annotation in meta["annotations"]) == (prepared or replica)
+    volumes = manifest["spec"]["template"]["spec"]["volumes"]
+    if mode == "legacy":
+        meta["annotations"].pop(annotation)
+    elif mode == "wrong-attempt":
+        meta["labels"]["execution.sim-platform.io/attempt"] = "other"
+    elif mode == "wrong-request":
+        meta["annotations"][annotation] = "0" * 64
+    elif mode == "partial":
+        volumes.remove(next(v for v in volumes if v["name"] == "published-source"))
+    elif mode == "wrong-cache":
+        cache = next(v for v in volumes if v["name"] == "generation-cache")
+        cache["persistentVolumeClaim"]["claimName"] = "other"
+    rig.store.freeze_manifest(key, manifest)
+    return rig.store.get(key), revisions[ref + "1"], annotation
+
+
+@pytest.mark.parametrize("areas", [("model",), ("source",), ("model", "source")])
+@pytest.mark.parametrize("mode", ["replica", "freeze", "generation", "staged", "legacy", "wrong-attempt",
+                                  "wrong-request", "wrong-cache"])
+def test_fixed_input_capacity_comes_only_from_the_frozen_job(rig, mode, areas, monkeypatch):
+    _check_fixed_upload_limit(rig, mode, areas, monkeypatch)
+
+
+@pytest.mark.parametrize("mode", ["model-claim", "partial"])
+def test_partial_mount_does_not_exempt_unsealed_inputs(rig, mode, monkeypatch):
+    _check_fixed_upload_limit(rig, mode, ("model", "source"), monkeypatch)
+
+
+def test_replica_larger_than_scratch_can_return_a_small_result(rig, monkeypatch):
+    model_bytes = 12 * 1024**3
+    with pytest.raises(ValueError, match="Frozen model"):
+        _input_job(rig, "staged", ("model",), model_bytes)
+    _check_fixed_upload_limit(rig, "replica", ("model",), monkeypatch, model_bytes)
+
+
+def _check_fixed_upload_limit(rig, mode, areas, monkeypatch, model_bytes=640 * 1024**2):
+    from contextlib import nullcontext
+    from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+    from local_platform.cluster_execution.artifact_store.storage import MIB
+
+    attempt, frozen, annotation = _input_job(rig, mode, areas, model_bytes)
+    key = attempt["attempt_id"]
+
+    class Accepted(Exception):
+        pass
+
+    class NoDatabase:
+        def execute(self, sql, params):
+            assert sql.startswith("SELECT pg_advisory_xact_lock(")
+            raise Accepted()
+
+    store = object.__new__(ArtifactStore)
+    store.db, store.ledger, store.max_bytes = NoDatabase(), rig.store, 16 * 1024**3
+    store.resolve = lambda project, ref: frozen
+    store._authorize = lambda *args, **kw: ({"project_id": "default", "id": "task"}, attempt)
+    monkeypatch.setattr(rig.store, "unit_of_work", lambda **kw: nullcontext(), raising=False)
+    worker = {"attempt_id": key, "pod_uid": "pod"}
+    calls = []
+    original = rig.store.manifest
+
+    def read(attempt_id):
+        calls.append(attempt_id)
+        return original(attempt_id)
+
+    monkeypatch.setattr(rig.store, "manifest", read)
+
+    def upload(size):
+        store.open_upload("default", "worker", "frame", [{"path": "result", "sha256": "8" * 64, "size_bytes": size}],
+                          provenance_kind="ATTEMPT", worker=worker, metadata={annotation: attempt["request_sha256"]})
+
+    available = rig.profile.resources.ephemeral_storage_mib * MIB - 329
+    charged = (model_bytes if "model" in areas else 0) + (192 * MIB if "source" in areas else 0)
+    if available > charged:
+        with pytest.raises(Accepted):
+            upload(available - charged)
+    with pytest.raises(ValueError, match="frozen byte budget"):
+        upload(available + 1)
+    assert not calls
+    expected = Accepted if mode in {"replica", "freeze", "generation"} else ValueError
+    for output in (max(1, available - charged + 1), available):
+        with pytest.raises(expected):
+            upload(output)
+    assert calls == [key, key]
+
+    with rig.store.transaction():
+        rig.store.database.execute("UPDATE remote_attempts SET job_manifest_sha256=? WHERE attempt_id=?", ("f" * 64, key))
+    with pytest.raises(AttemptFenced, match="manifest digest"):
+        upload(available)

@@ -420,6 +420,9 @@ class ClusterExecutor(AttemptProtocol):
                 security["fsGroupChangePolicy"] = "OnRootMismatch"
             pod_spec["securityContext"] = security
         metadata = self._metadata(attempt, attempt["job_name"])
+        if objects and (prepared or replica) and (model or envelope["payload"].get("source_inputs")):
+            # Only these two staging paths keep every fixed input on a separate volume.
+            metadata["annotations"]["execution.sim-platform.io/volume-inputs"] = attempt["request_sha256"]
         metadata["finalizers"] = [JOB_FINALIZER]
         return {"apiVersion": "batch/v1", "kind": "Job", "metadata": metadata,
             "spec": {"parallelism": 1, "completions": 1, "backoffLimit": 0,
