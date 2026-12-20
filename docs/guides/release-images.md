@@ -79,6 +79,36 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - 追加 `--site "$site"` 可离线核对当前修订记录的消费者、正式仓库地址及角色。只给 values 时只能根据其中列出的角色和摘要规划，无法证明工作负载与站点登记一致。计划不授予发布或执行资格。
 - 主发布仍保留已登记的旧镜像地址时，配合 `--state`、`--values`、`--site` 使用 `--observed`，传入站点先前确认的 `observed-<修订>.json`。计算命中范围前核对当前修订、完整镜像绑定摘要、消费者位置、原始来源与正式地址。不能从现有 values 临时生成例外，也不能将主发布的例外用于附属服务。
 
+### 限制本机候选镜像
+
+在同一台构建机上先用 `python3 -B scripts/dev/local_build_inventory.py` 只读检查项目的构建标签、
+不同配置 ID、各角色占用、全部本机容器和其他标签的引用。逻辑大小按每个 ID 计一次，跨 ID 的共享层仍计入，
+不能直接视为磁盘用量或删除收益。用 `docker system df` 核实宿主总量、`docker system df -v` 检查独占层。
+
+工作站按暂存回执从[受限构建入口](../../scripts/dev/build_staged_image.py)处理单个目标。
+默认只做判定。同一 Docker 引擎的所有调用应选择同一个专用暂存根，使用目录锁串行。站点提供绝对路径和独立摘要。
+原件目录有追加批次时，按预检顺序传入相同的 `--extend-catalog FILE SHA256`。
+
+```bash
+python3 -B scripts/dev/build_staged_image.py \
+  --staged "$STAGED" "$STAGED_SHA256" --inputs "$INPUTS" "$INPUTS_SHA256" \
+  --limits "$LIMITS" "$LIMITS_SHA256" --peak-bytes "$PEAK" --scratch-directory "$SCRATCH"
+```
+
+站点预算文件是仅含六个非负整数的 JSON 对象。全局项目上限为 `max_tags`、`max_ids`、`max_logical_bytes`，
+每个角色的正常与测试标签上限分别为 `max_role_builds`、`max_role_checks`，Docker 文件系统保留 `reserve_bytes`。
+单次 `PEAK` 以字节数覆盖完整目标逻辑大小和实测构建峰值中较大的一项，另留并发活动余量。
+并发外部写入及峰值误估仍可能超限。容量保护和站点发布前检查独立生效。
+
+- 同一目标已有标签时，追加 `--existing "$LOCAL_RECEIPT" "$LOCAL_SHA256"` 复核原始本机构建回执。
+  只有标签、角色、配置、提交、暂存内容、基座及本机读回均相符才返回 `reuse`。缓存对照另传原有
+  `--cache-check` 名称，冷构建追加 `--cold`。普通和测试回执不可互换。
+- 允许构建时返回 `build`。仅在已获构建许可后追加 `--build "$NEW_RECEIPT" --scratch-free-bytes "$SCRATCH_RESERVE"`，
+  由入口在同一把锁内重新判断并调用现有断网构建器。新目标按最坏情况各占一个标签和 ID。
+  构建后再核对配置、标签变化和空间。此入口面向经典 Docker 本机构建回执，尚需另行封存和验收。
+- 退出 1 为暂停，退出 2 为检查错误。超过预算、重复标签缺回执或并发变更均不能继续发布。
+  直接运行底层构建器不会自动套用本站限额。本工具不删除对象。退役须另核对所有集群、离线引用、备份和回退版本。
+
 ### LIBERO 评测原件
 
 评测和历史回放使用独立环境。[评测原件锁](../../config/runtime-specs/libero/evaluation-inputs.lock.json)按 Linux amd64、CPython 3.10.12 固定两份需求的并集。核对原件时使用已记下的目录摘要，不执行归档代码。以下命令默认只对索引，首次复核构件或有损坏迹象时追加 `--verify-payloads` 核验内容和 wheel 标签。

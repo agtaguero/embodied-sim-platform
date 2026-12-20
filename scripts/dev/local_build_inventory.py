@@ -1,0 +1,151 @@
+"""Count workstation build tags and unique local config IDs. No network, registry, prune or deletion."""
+
+from collections import defaultdict
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+if __package__:
+    from . import offline_docker
+else:
+    import offline_docker
+
+
+PREFIX = "sim-platform-build/"
+ID = re.compile(r"sha256:[0-9a-f]{64}")
+ROLE = re.compile("[a-z0-9][a-z0-9-]{0,62}")
+TAG = re.compile(r"(build|check-[a-z0-9-]+-(?:cold|warm))-[0-9]{8}-g([0-9a-f]{12})-[0-9a-f]{12}")
+
+
+def docker(*args):
+    return subprocess.check_output(["docker", *args], text=True, timeout=90).splitlines()
+
+
+def _chunks(values):
+    ids = sorted(values)
+    for i in range(0, len(ids), 64):
+        yield ids[i:i + 64]
+
+
+def _tags():
+    result = {}
+    for line in docker("image", "ls", "-a", "--no-trunc", "--format", "{{json .}}"):
+        row = json.loads(line)
+        if row["Tag"] == "<none>":
+            continue
+        name = row["Repository"] + ":" + row["Tag"]
+        if not ID.fullmatch(row["ID"]) or result.setdefault(name, row["ID"]) != row["ID"]:
+            raise ValueError("Ambiguous local image identity")
+    return result
+
+
+def _containers():
+    ids = set(docker("container", "ls", "-aq", "--no-trunc"))
+    if not all(re.fullmatch("[0-9a-f]{64}", x) for x in ids):
+        raise ValueError("Invalid container identity")
+    images = []
+    for chunk in _chunks(ids):
+        images.extend(docker("container", "inspect", "--format", "{{.Image}}", "--", *chunk))
+    if len(images) != len(ids) or any(not ID.fullmatch(x) for x in images):
+        raise ValueError("Incomplete local container observation")
+    return set(images)
+
+
+def _inspect(ids):
+    result = {}
+    fmt = ('{{.Id}} {{.Size}} {{.Os}}/{{.Architecture}} {{json .Config.User}} '
+           '{{if .Config.Labels}}{{json (index .Config.Labels "org.opencontainers.image.revision")}}{{else}}null{{end}}')
+    for chunk in _chunks(ids):
+        for line in docker("image", "inspect", "--format", fmt, "--", *chunk):
+            ident, size, platform, rest = line.split(" ", 3)
+            user, offset = json.JSONDecoder().raw_decode(rest)
+            revision = json.loads(rest[offset:])
+            if ident not in ids or ident in result or not size.isdecimal() or int(size) < 1:
+                raise ValueError("Unexpected image detail")
+            result[ident] = dict(size=int(size), platform=platform, user=user, revision=revision)
+    if result.keys() != ids:
+        raise ValueError("Incomplete local image observation")
+    return result
+
+
+def summarize(tags, images, containers, free):
+    aliases = defaultdict(list)
+    for name, ident in tags.items():
+        aliases[ident].append(name)
+    roles, objects = {}, {}
+    for ident, record in sorted(images.items()):
+        names = sorted(tag for tag in aliases[ident] if tag.startswith(PREFIX))
+        if not names:
+            raise ValueError("Image has no project build tag")
+        bound = isinstance(record["revision"], str) and re.fullmatch("[0-9a-f]{40}", record["revision"])
+        valid = bool(bound and record["platform"] == "linux/amd64" and record["user"] == "1000:1000")
+        for tag in names:
+            role, label = tag[len(PREFIX):].split(":", 1)
+            match = TAG.fullmatch(label)
+            if not ROLE.fullmatch(role):
+                raise ValueError("Unexpected local build repository")
+            if not match or not (bound and record["revision"].startswith(match[2])):
+                valid = False
+            row = roles.setdefault(role, {"build": 0, "check": 0, "unknown": 0, "ids": set()})
+            row["ids"].add(ident)
+            kind = "unknown" if not match else ("build" if match[1] == "build" else "check")
+            row[kind] += 1
+        objects[ident] = dict(tags=names, size=record["size"], expected_metadata=valid,
+                              revision=record["revision"] if bound else None, container=ident in containers,
+                              other_aliases=len(aliases[ident]) - len(names))
+    return {
+        "schema": "sim-platform-local-build-inventory.v1",
+        "tags": sum(len(a["tags"]) for a in objects.values()), "ids": len(objects),
+        "logical_bytes": sum(a["size"] for a in objects.values()), "docker_free_bytes": free,
+        "roles": {k: {**v, "ids": len(v["ids"])} for k, v in sorted(roles.items())},
+        "objects": objects, "local_references_only": True,
+    }
+
+
+def snapshot():
+    offline_docker.require_local_engine()
+    root, = docker("info", "--format", "{{.DockerRootDir}}")
+    if not Path(root).is_absolute() or not Path(root).is_dir():
+        raise ValueError("Cannot measure the local Docker filesystem")
+    tags = _tags()
+    containers = _containers()
+    images = _inspect({ident for name, ident in tags.items() if name.startswith(PREFIX)})
+    if tags != _tags() or containers != _containers():
+        raise ValueError("Docker inventory changed during observation")
+    return summarize(tags, images, containers, shutil.disk_usage(root).free)
+
+
+def decide(state, tag, limits, peak):
+    """Check before a single serialized build. Logical sizes never estimate recoverable bytes."""
+    keys = {"max_tags", "max_ids", "max_logical_bytes", "max_role_builds", "max_role_checks", "reserve_bytes"}
+    if (set(limits) != keys or type(peak) is not int or peak <= 0
+            or any(type(x) is not int or x < 0 for x in limits.values())):
+        raise ValueError("Specify complete nonnegative site limits and a positive build peak")
+    role, _, label = tag.removeprefix(PREFIX).partition(":")
+    match = TAG.fullmatch(label)
+    if not tag.startswith(PREFIX) or not ROLE.fullmatch(role) or not match:
+        raise ValueError("Expected a single project build tag")
+    blocked = []
+    for ident, item in state["objects"].items():
+        if tag in item["tags"]:
+            if not item["expected_metadata"]:
+                return {"decision": "hold", "blockers": ["unexpected-image-metadata"]}
+            return {"decision": "existing", "local_id": ident, "blockers": []}
+        if not item["expected_metadata"] and any(name.startswith(PREFIX + role + ":") for name in item["tags"]):
+            blocked.append("unexpected-image-metadata")
+    row = state["roles"].get(role, {})
+    kind = "build" if match[1] == "build" else "check"
+    for key, requested in (("max_role_" + kind + "s", row.get(kind, 0) + 1),
+                           ("max_ids", state["ids"] + 1), ("max_tags", state["tags"] + 1),
+                           ("max_logical_bytes", state["logical_bytes"] + peak)):
+        if requested > limits[key]:
+            blocked.append(key)
+    if state["docker_free_bytes"] < limits["reserve_bytes"] + peak:
+        blocked.append("reserve_bytes")
+    return {"decision": "hold" if blocked else "build", "blockers": sorted(set(blocked))}
+
+
+if __name__ == "__main__":
+    print(json.dumps(snapshot(), sort_keys=True, indent=2))
