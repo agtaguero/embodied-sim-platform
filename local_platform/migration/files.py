@@ -12,10 +12,11 @@ import tempfile
 
 
 from local_platform.persistence.file_paths import FILE_ROOTS, private_file
-from local_platform.persistence.freeze import ordinary_path
+from local_platform.persistence.freeze import ordinary_path, unclosed_files
 
 DOCUMENT_DIRS = {"plans", "jobs", "keys", "dataset-bindings", "dataset-deletions"}
 DOCUMENT_NAMES = {"source-families.json", "source-family-aliases.json", "archived-plans.json", "dataset-pins.json"}
+VALIDATION_ROOTS = ("generation/native-validations", "generation/native-validation-records")
 
 
 def generation_document(path):
@@ -40,8 +41,12 @@ def _walk_error(error):
 
 
 def walk_sources(root):
+    yield from _walk_sources(root, FILE_ROOTS)
+
+
+def _walk_sources(root, artifact_roots):
     ordinary_path(root)
-    directories = [(root / p, "artifact") for p in FILE_ROOTS]
+    directories = [(root / p, "artifact") for p in artifact_roots]
     directories.extend((root / "generation" / p, "document") for p in sorted(DOCUMENT_DIRS))
     for folder, kind in directories:
         if folder.parent != root and folder.parent.is_symlink():
@@ -128,6 +133,48 @@ def measured_stream(path, sink=None):
 def stream_digest(path, sink=None):
     with measured_stream(path, sink) as (_, identity):
         return identity
+
+
+def _record_paths(root):
+    # Do not descend into output datasets, recordings or model directories.
+    for path, kind in _walk_sources(root, VALIDATION_ROOTS):
+        if kind == "document" or path.name.endswith(".json"):
+            yield path, kind
+    for path in ordinary_path(root / "capture").glob("cap-*/session.json"):
+        if not private_file(path.parent.name):
+            yield ordinary_path(path), "artifact"
+
+
+def verify_frozen_records(root, entries):
+    """Check the closed file-backed state before publishing a vault or reopening the original writer."""
+    prefixes = tuple(folder + "/" for folder in VALIDATION_ROOTS)
+    expected = {}
+    for row in entries:
+        key = row["path"]
+        if (row["kind"] == "document" or key.startswith(prefixes) and key.endswith(".json")
+                or key.startswith("capture/cap-") and key.endswith("/session.json") and key.count("/") == 2):
+            if key in expected:
+                raise ValueError("Duplicate frozen record: " + key)
+            expected[key] = row
+
+    stamps = {}
+    for path, kind in _record_paths(root):
+        key = path.relative_to(root).as_posix()
+        row = expected.pop(key, None)
+        if not row or kind != row["kind"] or path.lstat().st_size != row["bytes"]:
+            raise ValueError("Unexpected or resized frozen record: " + key)
+        with measured_stream(path) as (stream, measured):
+            if measured != (row["sha256"], row["bytes"]):
+                raise ValueError("Frozen record differs from the snapshot: " + key)
+            stamps[key] = _stamp(os.fstat(stream.fileno()))
+    if expected:
+        raise ValueError("Missing frozen record: " + min(expected))
+    # Process ownership files are local and excluded from the vault. Check their state separately.
+    if unclosed_files(root):
+        raise ValueError("Frozen source has unfinished file-backed work")
+    if stamps != {path.relative_to(root).as_posix(): _stamp(path.lstat()) for path, _ in _record_paths(root)}:
+        raise ValueError("Frozen record replaced during readback")
+    return stamps
 
 
 def inventory(root, vault):

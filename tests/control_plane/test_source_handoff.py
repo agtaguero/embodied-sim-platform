@@ -413,6 +413,119 @@ def test_abort_does_not_release_an_identical_replacement_during_commit(sealed_da
     assert not site.marker.exists()
 
 
+@pytest.fixture
+def sealed_records(tmp_path, offline_targets):
+    from local_platform.generation_control.records import GenerationRecords
+
+    source, vault = tmp_path / "records", tmp_path / "vault"
+    source.mkdir()
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as db:
+        db.execute("PRAGMA user_version=1")
+    generation = source / "generation"
+    records = GenerationRecords(generation)
+    for name, value in (
+        ("plans/p", {"id": "p"}),
+        ("jobs/j", {"plan_id": "p", "status": "failed"}),
+        ("native-validation-records/j", {"job_id": "j"}),
+        ("native-validations/index", {"job_id": "j"}),
+        ("native-validations/older", {"job_id": "originally-absent"}),
+        ("dataset-pins", {"pins": []}),
+    ):
+        records.write(generation / (name + ".json"), value)
+    session = source / "capture/cap-one/session.json"
+    session.parent.mkdir(parents=True)
+    session.write_text('{"status":"saved"}')
+    for key in ("models/large.bin", "generation/outputs/batch/episode.npz", "capture/cap-one/video.mp4"):
+        file = source / key
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(b"unchanged")
+    manifest = capture(source, vault)
+    return SimpleNamespace(source=source, vault=vault, marker=source / freeze.MARKER, target=Target(manifest))
+
+
+@pytest.mark.parametrize("at_commit", [False, True])
+@pytest.mark.parametrize("state,member,change", [
+    ("EMPTY", "generation/plans/p.json", "missing"),
+    ("ABORTED", "generation/native-validation-records/j.json", "missing"),
+    ("IMPORTING", "generation/native-validations/index.json", "edit"),
+    ("VERIFIED", "generation/jobs/j.json", "queued"),
+    ("VERIFIED", "generation/jobs/new.json", "new"),
+    ("VERIFIED", "generation/native-validation-records/new.json", "new"),
+    ("VERIFIED", "generation/dataset-pins.json", "link"),
+    ("VERIFIED", "capture/cap-one/session.json", "missing"),
+    ("VERIFIED", "external-session-owners/new.json", "open"),
+])
+def test_abort_rechecks_frozen_records(sealed_records, state, member, change, at_commit):
+    site = sealed_records
+    marker, path = site.marker.read_bytes(), site.source / member
+    target = site.target
+    target.state = state
+    if state == "EMPTY":
+        target.source = target.digest = None
+
+    def alter():
+        if change == "missing":
+            path.rename(site.source.parent / "held")
+        elif change == "link":
+            path.symlink_to(path.rename(site.source.parent / "held"))
+        elif change == "new":
+            path.write_text('{"status":"failed"}')
+        elif change == "open":
+            path.parent.mkdir()
+            path.write_text('{"state":"RUNNING"}')
+        else:
+            info = path.stat()
+            value = path.read_bytes()
+            updated = value.replace(b"failed", b"queued") if change == "queued" else value.replace(b'"j"', b'"x"')
+            assert updated != value and len(value) == len(updated)
+            path.write_bytes(updated)
+            os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
+
+    if at_commit:
+        target.before_commit = alter
+    else:
+        alter()
+    with pytest.raises(ValueError):
+        importer.abort_before_activation(target, site.source, site.vault, unimported=state == "EMPTY")
+    assert target.state == ("ABORTED" if at_commit and state != "EMPTY" else state)
+    assert site.marker.read_bytes() == marker
+    with pytest.raises(RuntimeError, match="frozen"):
+        freeze.claim_application_root(site.source)
+
+
+def test_abort_rechecks_only_frozen_records_and_keeps_preexisting_gaps(sealed_records, monkeypatch):
+    from local_platform.migration import files
+
+    site = sealed_records
+    accessed = set()
+    regular = files.regular_stream
+
+    def observe(path):
+        accessed.add(path.relative_to(site.source).as_posix())
+        return regular(path)
+
+    monkeypatch.setattr(files, "regular_stream", observe)
+    pointer = site.source / "generation/native-validations/index.json"
+
+    def replace():
+        original = pointer.rename(site.source.parent / "held")
+        pointer.write_bytes(original.read_bytes())
+
+    site.target.before_commit = replace
+    with pytest.raises(ValueError, match="replaced"):
+        importer.abort_before_activation(site.target, site.source, site.vault)
+    assert site.marker.is_file() and site.target.state == "ABORTED"
+    site.target.before_commit = None
+    importer.abort_before_activation(site.target, site.source, site.vault)
+    assert not site.marker.exists()
+    assert accessed == {
+        "generation/plans/p.json", "generation/jobs/j.json", "generation/native-validation-records/j.json",
+        "generation/native-validations/index.json", "generation/native-validations/older.json",
+        "generation/dataset-pins.json", "capture/cap-one/session.json",
+    }
+    assert not (site.source / "generation/native-validation-records/originally-absent.json").exists()
+
+
 def test_abort_reads_wal_history_without_rechecking_artifacts_or_process_ids(sealed_databases, monkeypatch):
     from local_platform.migration import snapshot
 

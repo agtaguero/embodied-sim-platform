@@ -17,7 +17,7 @@ from local_platform.version import VERSION
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import freeze_for_snapshot, ordinary_path, snapshot_connection, sync_directory
 from . import history as archive
-from .files import inventory, object_path, stream_digest
+from .files import inventory, object_path, stream_digest, verify_frozen_records
 from .history import HISTORY
 from .tables import SQLITE_TABLES, DomainTable, measure, quote
 
@@ -249,8 +249,8 @@ def capture(root, vault, *, source_commit=None, history_from=None):
 def _publish_snapshot(root, destination, source_id, source_commit, prior):
     with tempfile.TemporaryDirectory(dir=destination, prefix=".capture-") as staging:
         vault = Path(staging)
-        # A new snapshot must retain a viable abort path. Recheck only the registered
-        # file identities after the potentially slow transfer of application data.
+        # A new snapshot must retain a viable abort path. Recheck the registered database
+        # identities and small records after the potentially slow transfer of application data.
         databases = _database_inventory(root)
         domains = {
             d: database_snapshot(root, vault, d, path)
@@ -274,6 +274,7 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
             value.update(schema=archive.RETAINED, history_parent=archive.parent(prior),
                          retained_history=archive.carry(root, vault, prior))
             list(archive.entries(value))
+        verify_frozen_records(root, value["files"])
         if databases != _database_inventory(root):
             raise ValueError("Registered SQLite databases changed during snapshot")
         value["sha256"] = sha256(encoded(value)).hexdigest()

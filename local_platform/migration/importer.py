@@ -10,7 +10,7 @@ from pathlib import Path
 
 from local_platform.persistence.freeze import ordinary_path, snapshot_connection
 from local_platform.persistence.postgres import connect, require_schema
-from .files import generation_document, object_path, regular_stream
+from .files import generation_document, object_path, regular_stream, verify_frozen_records
 from .handoff import frozen_source, prepare_activation, sync_directory
 from .history import entries
 from .readback import verify_datasets, verify_documents
@@ -262,6 +262,7 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
                     raise RuntimeError("The matching frozen source marker is missing")
             if selected is not None:
                 identities = verify_frozen_databases(source, manifest)
+                records = verify_frozen_records(source, manifest["files"])
             if not unimported and state != "ABORTED":
                 db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
         # An interrupted abort can finish after the database is already ABORTED.
@@ -272,6 +273,8 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
             # committed WAL rows still match the snapshot. No large artifacts are read.
             if verify_frozen_databases(source, manifest) != identities:
                 raise ValueError("Frozen SQLite source replaced during abort")
+            if verify_frozen_records(source, manifest["files"]) != records:
+                raise ValueError("Frozen source records replaced during abort")
             if frozen_source(source, source_id, manifest["sha256"], instance) != selected:
                 raise ValueError("Frozen source selection changed while aborting")
             marker.unlink()

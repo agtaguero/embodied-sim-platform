@@ -70,6 +70,25 @@ def test_a_new_freeze_must_have_databases_safe_to_reopen(source, tmp_path, monke
     writable(source)
 
 
+def test_generation_record_modified_while_capturing_prevents_publication(source, tmp_path, monkeypatch):
+    job = source / "generation/jobs/job.json"
+    job.parent.mkdir(parents=True)
+    job.write_text('{"status":"failed"}')
+    inventory = snapshot.inventory
+
+    def changed(root, vault):
+        files = inventory(root, vault)
+        job.write_text('{"status":"queued"}')
+        return files
+
+    monkeypatch.setattr(snapshot, "inventory", changed)
+    vault = tmp_path / "vault"
+    with pytest.raises(ValueError):
+        snapshot.capture(source, vault)
+    assert not (vault / "snapshot.json").exists()
+    writable(source)
+
+
 @pytest.mark.parametrize("member", [
     "protocol-plans", "composed-evaluations", "external-model-validations", "resources",
     "generation-batches", "generation", "capture/cap-one", "external-session-owners",
