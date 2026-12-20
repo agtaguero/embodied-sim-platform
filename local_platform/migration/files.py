@@ -82,13 +82,13 @@ class SourceChanged(ValueError):
     """An in-flight transfer cannot rely on this measured input anymore."""
 
 
-def _stamp(info):
+def file_stamp(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
 def copy_stamp(path, digest, info):
     """A checked copy is reusable only at this path, for these bytes and this inode."""
-    return sha256(json.dumps((path, digest, _stamp(info))).encode()).hexdigest()
+    return sha256(json.dumps((path, digest, file_stamp(info))).encode()).hexdigest()
 
 
 @contextmanager
@@ -113,9 +113,9 @@ def measured_stream(path, sink=None):
             count += len(chunk)
             if sink is not None:
                 sink.write(chunk)
-        if count != before.st_size or _stamp(before) != _stamp(os.fstat(fd)):
+        if count != before.st_size or file_stamp(before) != file_stamp(os.fstat(fd)):
             raise ValueError("A file changed during migration")
-        if _stamp(before) != _stamp(os.lstat(path)):
+        if file_stamp(before) != file_stamp(os.lstat(path)):
             raise ValueError("A path changed during migration")
         try:
             yield stream, (digest.hexdigest(), count)
@@ -126,7 +126,7 @@ def measured_stream(path, sink=None):
                 current = os.lstat(path)
             except (FileNotFoundError, NotADirectoryError) as exc:
                 raise SourceChanged("A path changed before migration completed") from exc
-            if _stamp(before) != _stamp(os.fstat(fd)) or _stamp(before) != _stamp(current):
+            if file_stamp(before) != file_stamp(os.fstat(fd)) or file_stamp(before) != file_stamp(current):
                 raise SourceChanged("A file changed before migration completed")
 
 
@@ -166,13 +166,13 @@ def verify_frozen_records(root, entries):
         with measured_stream(path) as (stream, measured):
             if measured != (row["sha256"], row["bytes"]):
                 raise ValueError("Frozen record differs from the snapshot: " + key)
-            stamps[key] = _stamp(os.fstat(stream.fileno()))
+            stamps[key] = file_stamp(os.fstat(stream.fileno()))
     if expected:
         raise ValueError("Missing frozen record: " + min(expected))
     # Process ownership files are local and excluded from the vault. Check their state separately.
     if unclosed_files(root):
         raise ValueError("Frozen source has unfinished file-backed work")
-    if stamps != {path.relative_to(root).as_posix(): _stamp(path.lstat()) for path, _ in _record_paths(root)}:
+    if stamps != {path.relative_to(root).as_posix(): file_stamp(path.lstat()) for path, _ in _record_paths(root)}:
         raise ValueError("Frozen record replaced during readback")
     return stamps
 

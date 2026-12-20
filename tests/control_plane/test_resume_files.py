@@ -2,22 +2,26 @@
 
 from contextlib import nullcontext
 from hashlib import sha256
+import os
+from shutil import copytree
 from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 
-from local_platform.migration import postgres_backup as recovery
+from local_platform.migration import materialize, postgres_backup as recovery
 from local_platform.migration.materialize import BINDING, binding
 from local_platform.migration.snapshot import encoded, write_document
 from local_platform.persistence import postgres
-from local_platform.persistence.freeze import MARKER, claim_application_root, ownership
+from local_platform.persistence.freeze import MARKER, OWNER, claim_application_root, ownership
 
 
 @pytest.mark.parametrize("failure", [
     "valid", "missing", "wrong-source", "wrong-digest", "symlink", "legacy-freeze", "empty",
     "empty-with-binding", "empty-with-sqlite", "wrong-instance", "db-digest", "changed-on-check",
     "domain-mismatch", "replaced-instance",
+    "added", "missing-file", "resized", "rewritten", "replaced", "aliased", "swapped-volume",
+    "replaced-lock", "stale-document", "duplicate-record", "wrong-bytes",
 ])
 def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, failure):
     vault = tmp_path / "vault"
@@ -32,6 +36,16 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
         "schema": "sim-platform-pg-backup.v2", "instance_id": instance, "source_id": source,
         "snapshot_sha256": digest, "tables": {}, "sequences": {}, "files": [], "object_revisions": [],
     }
+    member = files / "runs/run/result.bin"
+    if migrated and failure != "swapped-volume":
+        member.parent.mkdir(parents=True)
+        member.write_bytes(b"stable")
+        row = {"path": "runs/run/result.bin", "kind": "artifact", "sha256": sha256(b"stable").hexdigest(), "bytes": 6}
+        recovery_record["files"] = [row] * (2 if failure == "duplicate-record" else 1)
+        if failure == "wrong-bytes":
+            member.write_bytes(b"broken")
+    measured = Mock(wraps=materialize.measured_stream)
+    monkeypatch.setattr(materialize, "measured_stream", measured)
     write_document(vault / "recovery.json", {
         **recovery_record, "sha256": sha256(encoded(recovery_record)).hexdigest(),
     })
@@ -89,6 +103,32 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
     monkeypatch.delenv("SIM_PLATFORM_EXECUTION_BACKEND", raising=False)
 
     def jobs():
+        if failure == "added":
+            member.with_name("other").write_bytes(b"extra")
+        if failure == "missing-file":
+            member.unlink()
+        if failure == "resized":
+            member.write_bytes(b"x")
+        if failure == "rewritten":
+            before = member.stat()
+            member.write_bytes(b"edited")
+            os.utime(member, ns=(before.st_atime_ns, before.st_mtime_ns))
+        if failure == "replaced":
+            replacement = tmp_path / "replacement"
+            replacement.write_bytes(b"stable")
+            replacement.replace(member)
+        if failure == "aliased":
+            (tmp_path / "alias").hardlink_to(member)
+        if failure == "stale-document":
+            stale = files / "generation/jobs/entry.json"
+            stale.parent.mkdir(parents=True)
+            stale.write_text("{}")
+        if failure == "swapped-volume":
+            prior = files.rename(tmp_path / "prior")
+            copytree(prior, files)
+        if failure == "replaced-lock":
+            (files / OWNER).rename(tmp_path / "prior-owner")
+            (files / OWNER).touch()
         if failure == "changed-on-check":
             marker.unlink()
         if failure == "domain-mismatch":
@@ -100,11 +140,14 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
     client = Mock(namespace="jobs", list_jobs=jobs, list_pods=lambda: [])
     if failure in {"valid", "empty"}:
         assert recovery.resume(None, vault, files, clients=[client])["state"] == "ACTIVE"
+        assert measured.call_count == int(migrated)
         with claim_application_root(files):
             assert authority["state"] == "ACTIVE"
     else:
         with pytest.raises((ValueError, RuntimeError)):
             recovery.resume(None, vault, files, clients=[client])
         assert authority["state"] == "FROZEN"
+        if failure in {"added", "missing-file", "resized", "rewritten", "replaced", "aliased", "wrong-bytes"}:
+            measured.assert_called_once_with(member)
     with ownership(files, exclusive=True):
         pass

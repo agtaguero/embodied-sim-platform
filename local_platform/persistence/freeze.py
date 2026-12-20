@@ -44,7 +44,9 @@ def ownership(root, *, exclusive):
 def legacy_ownership(root):
     root = ordinary_path(root)
     with ExitStack() as stack:
-        stack.enter_context(ownership(root, exclusive=True))
+        owner = stack.enter_context(ownership(root, exclusive=True))
+        identity = root.lstat()
+        handles = {root / OWNER: owner}
         for name in (
             "execution-capacity.owner.lock",
             "cluster-attempts.owner.lock",
@@ -59,7 +61,22 @@ def legacy_ownership(root):
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 raise RuntimeError("Legacy service or an inherited worker still owns the selected root") from exc
-        yield
+            handles[path] = handle
+
+        def verify_ownership():
+            """A renamed directory or replaced lock can leave the process locking another volume."""
+            try:
+                if os.path.samestat(identity, ordinary_path(root).lstat()) and all(
+                    os.path.samestat(os.fstat(handle.fileno()), ordinary_path(path).lstat())
+                    for path, handle in handles.items()
+                ):
+                    return
+            except (FileNotFoundError, NotADirectoryError):
+                pass
+            raise ValueError("Migration root or ownership lock changed while held")
+
+        verify_ownership()
+        yield verify_ownership
 
 
 def snapshot_connection(path):

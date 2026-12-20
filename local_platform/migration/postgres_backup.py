@@ -18,7 +18,7 @@ from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import legacy_ownership, ordinary_path
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, stream_digest
-from .materialize import BINDING, binding, check_file_root
+from .materialize import BINDING, binding, check_file_root, check_hydrated_files, recheck_hydrated_files
 from .object_recovery import frozen_revisions, verify_versions
 from .snapshot import encoded, write_document
 
@@ -290,13 +290,11 @@ def restore(credential, vault, destination, *, object_credential=None):
 
 def resume(credential, vault, files, *, clients=(), configurations=(), object_credential=None):
     """Resume only a verified joint restore after checking affected Kubernetes namespaces."""
-    from .files import walk_sources
-
     vault = ordinary_path(vault, strict=True)
     files = ordinary_path(files, strict=True)
     report, expected = read_recovery(vault)
     instance = report["instance_id"]
-    with legacy_ownership(files), connect(credential) as db:
+    with legacy_ownership(files) as verify_ownership, connect(credential) as db:
         check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
         with db.transaction():
             db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -308,12 +306,8 @@ def resume(credential, vault, files, *, clients=(), configurations=(), object_cr
                 "UNION SELECT DISTINCT document::jsonb->>'namespace' FROM historical_attempts"
             )}
         verify_versions(revisions, object_credential)
-        artifact_keys = {r["path"]: (r["sha256"], r["bytes"]) for r in report["files"] if r["kind"] == "artifact"}
-        current_keys = {
-            p.relative_to(files).as_posix(): stream_digest(p) for p, kind in walk_sources(files) if kind == "artifact"
-        }
-        if current_keys != artifact_keys:
-            raise ValueError("Restored files differ from the common recovery point")
+        artifacts = ((r["path"], r["sha256"], r["bytes"]) for r in report["files"] if r["kind"] == "artifact")
+        checked = check_hydrated_files(files, None, artifacts)
         from local_platform.cluster_execution.configuration import ClusterConfiguration
         from local_platform.cluster_execution.kubernetes import KubernetesClient
 
@@ -333,8 +327,9 @@ def resume(credential, vault, files, *, clients=(), configurations=(), object_cr
                 check_remote_reclamation(client)
         with db.transaction():
             check_database(db, report, lock=True)
-            # Object and cluster readback can take time. Recheck the small
-            # identity documents at the point of admission under both locks.
+            # Cluster readback can take time. Keep the file and authority locks through commit.
+            recheck_hydrated_files(files, checked)
+            verify_ownership()
             check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
             db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
     return {"state": "ACTIVE", "instance_id": instance, "recovery_sha256": expected, "object_revisions": len(revisions)}

@@ -9,7 +9,7 @@ import stat
 from tempfile import TemporaryDirectory
 
 from local_platform.persistence.freeze import MARKER, ordinary_path
-from .files import copy_stamp, regular_stream, stream_digest, walk_sources
+from .files import copy_stamp, file_stamp, measured_stream, regular_stream, walk_sources
 from .snapshot import read_manifest, verify_snapshot, write_document
 
 BINDING = "migration-file-source.json"
@@ -89,9 +89,13 @@ def _copy_stamps(root, manifest, expected):
 
 
 def check_hydrated_files(root, manifest, artifacts):
-    """Only before ACTIVE, while both roots and the verified authority are locked."""
-    expected = {key: (digest, size) for key, digest, size in artifacts}
-    receipt = _copy_stamps(root, manifest, expected)
+    """A joint recovery has no hydration receipt. Record exactly the bytes verified under the lock."""
+    expected, checked = {}, {}
+    for key, digest, size in artifacts:
+        if key in expected:
+            raise ValueError("Duplicate hydrated artifact: " + key)
+        expected[key] = (digest, size)
+    receipt = _copy_stamps(root, manifest, expected) if manifest is not None else {}
     for path, kind in walk_sources(root):
         key = path.relative_to(root).as_posix()
         if kind != "artifact" or key not in expected:
@@ -102,11 +106,28 @@ def check_hydrated_files(root, manifest, artifacts):
             raise ValueError("Invalid hydrated artifact: " + key)
         if (receipt and info.st_ctime_ns < receipt["bound_ctime_ns"]
                 and receipt["files"].get(key) == copy_stamp(key, digest, info)):
+            checked[key] = file_stamp(info)
             continue
-        if stream_digest(path) != (digest, size):
-            raise ValueError("Changed hydrated artifact: " + key)
+        with measured_stream(path) as (stream, measured):
+            stamp = file_stamp(os.fstat(stream.fileno()))
+            if stamp != file_stamp(info) or measured != (digest, size):
+                raise ValueError("Changed hydrated artifact: " + key)
+            checked[key] = stamp
     if expected:
         raise ValueError("Missing hydrated artifact: " + next(iter(expected)))
+    return checked
+
+
+def recheck_hydrated_files(root, checked):
+    """Revisit metadata after slow remote checks, without a second payload read."""
+    count = 0
+    for path, kind in walk_sources(root):
+        key = path.relative_to(root).as_posix()
+        if kind != "artifact" or file_stamp(path.lstat()) != checked.get(key):
+            raise ValueError("Restored file set changed before admission: " + key)
+        count += 1
+    if count != len(checked):
+        raise ValueError("Missing restored file before admission")
 
 
 def require_instance(root, instance):

@@ -173,7 +173,7 @@ def test_retry_invalidates_only_confirmed_dirty_uploads(committed, tmp_path, mon
 
     blob, rows = prepare_snapshot(tmp_path, committed)
     if failure == "coarse-clock":
-        monkeypatch.setattr(files, "_stamp", lambda st: (st.st_ino, st.st_size))
+        monkeypatch.setattr(files, "file_stamp", lambda st: (st.st_ino, st.st_size))
     receipt = committed.open_upload.return_value
     active = {"state": "OPEN", "upload_id": "first"}
     stored, attempts, discarded = {}, [], []
