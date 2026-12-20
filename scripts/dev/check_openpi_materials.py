@@ -24,11 +24,13 @@ except ModuleNotFoundError:
 
 if __package__:
     from . import build_capability_image as build, openpi_sources as sources, plan_image_updates as updates
+    from . import check_candidate_wheels as wheels
     from .image_materials import MaterialCatalog
     from .ingest_image_materials import available
     from .material_targets import target_environment, target_tags
 else:
     import build_capability_image as build
+    import check_candidate_wheels as wheels
     import openpi_sources as sources
     import plan_image_updates as updates
     from image_materials import MaterialCatalog
@@ -159,12 +161,16 @@ def dependencies(packages, roots):
                 raise ValueError("OpenPI dependency branch differs for " + dep)
             pending.append((dep, None))
             pending.extend((dep, key) for key in edge.get("extra", []))
-    return {name for name, _ in seen}
+    active = {name: set() for name, _ in seen}
+    for name, extra in seen:
+        if extra is not None:
+            active[name].add(canonicalize_name(extra))
+    return {name: sorted(active[name]) for name in sorted(active)}
 
 
 def fork_alternatives(store, packages, names, verify):
     """Report upstream-only candidates separately. They cannot silently replace observed inputs."""
-    tags, result = target_tags(ENV["python_version"]), {}
+    tags, result, checked = target_tags(ENV["python_version"]), {}, {}
     for name in sorted(names):
         pkg = packages[name]
         candidates = []
@@ -183,9 +189,50 @@ def fork_alternatives(store, packages, names, verify):
         if name != distribution or str(version) != pkg["version"] or not re.fullmatch("sha256:[a-f0-9]{64}", file["hash"]):
             raise ValueError("Unexpected fork distribution " + name)
         row = resolve(dict(filename=filename, version=str(version), sha256=file["hash"][7:]), pkg)
-        row["indexed"] = available(store, filename, row["sha256"], verify, row["bytes"])
+        info = wheels.inspect(store, filename, row["sha256"], verify, row["bytes"])
+        row["indexed"] = bool(info)
+        checked[name] = info
         result[name] = row
-    return result
+    return result, checked
+
+
+def candidate(packages, active, files, checked):
+    """Render just the wheel subset. Do not treat a source or a catalog entry as a built provider."""
+    versions = {name: packages[name]["version"] for name in active}
+    lines, missing, sources, conflicts, filenames = [], [], {}, [], {}
+    inspected = 0
+    for name in sorted(active.keys() - {"openpi", "openpi-client", "lerobot"}):
+        row = files[name]
+        filename, info = row["filename"], checked[name]
+        if row["version"] != versions[name]:
+            raise ValueError("Candidate version mismatch for " + name)
+        if not info:
+            missing.append(name)
+        if not filename.endswith(".whl"):
+            distribution, version = parse_sdist_filename(filename)
+            if distribution != name or str(version) != versions[name]:
+                raise ValueError("Unexpected source distribution for " + name)
+            sources[name] = filename
+            continue
+        filenames[filename] = row["sha256"]
+        option = "[" + ",".join(active[name]) + "]" if active[name] else ""
+        lines.append(f'{name}{option}=={row["version"]} --hash=sha256:{row["sha256"]}')
+        if info and info is not True:
+            inspected += 1
+            conflicts.extend(wheels.base_conflicts(name, info, versions, ENV, extras=active))
+    raw = ("\n".join(lines) + "\n").encode()
+    requirements = build.locked_wheel_requirements(raw)
+    for spec, hashes, matches in build.wheel_matches(requirements, filenames, ENV["python_version"]):
+        if len(matches) != 1 or hashes != {filenames[matches[0]]}:
+            raise ValueError("No unique candidate wheel for " + spec)
+    return {
+        "package_count": len(versions), "wheel_count": len(lines), "wheel_requirements": requirements,
+        "wheel_requirements_sha256": sha256(raw).hexdigest(), "wheel_metadata_checked": inspected,
+        "selected_extras": {name: items for name, items in active.items() if items},
+        "source_archives": sources, "unlocked_products": sorted([*sources, "lerobot"]),
+        "missing": missing, "missing_bytes": sum(files[k]["bytes"] for k in missing),
+        "metadata_conflicts": conflicts, "independent_build_ready": False,
+    }
 
 
 def project_mismatches(project, versions):
@@ -286,8 +333,9 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
         raise ValueError("OpenPI source or core dependency mismatch")
     base_files = sources.base_files(store, spec, build_files=BASE_BUILD_FILES)
     _, pkgs = upstream(base_files, lock, versions)
-    base = dependencies(pkgs, ["openpi", "grpcio"])
-    if base != versions.keys():
+    roots = ["openpi", "grpcio"]
+    base = dependencies(pkgs, roots)
+    if base.keys() != versions.keys():
         raise ValueError("Upstream OpenPI dependencies do not match the historical package set")
     layout = build_projects(base_files, pkgs, versions, spec["files_sha256"], "openpi-source")
     if any(p["declaration_conflicts"] for p in layout["projects"].values()):
@@ -308,7 +356,12 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
         combined = {**versions, **{k: r["version"] for k, r in selected.items()}}
         layout = build_projects(fork_files, fork_pkgs, combined, {p["path"] for p in fork["files"]},
                                 "openpi-robocasa-source")
-        upstream_set = dependencies(fork_pkgs, ["openpi", "grpcio", "pytest", "iniconfig", "pluggy", "packaging"])
+        supplement = [*roots, "pytest", "iniconfig", "pluggy", "packaging"]
+        reference = dependencies(pkgs, supplement)
+        if reference.keys() != combined.keys():
+            raise ValueError("RoboCasa supplement is not closed over the base package set")
+        upstream_active = dependencies(fork_pkgs, supplement)
+        upstream_set = upstream_active.keys()
         differences = {}
         for name, row in selected.items():
             if name not in upstream_set:
@@ -318,7 +371,8 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
             elif resolve(row, fork_pkgs[name]) != resolve(row, pkgs[name]):
                 raise ValueError("OpenPI fork changed a distribution for " + name)
         additional = upstream_set - combined.keys()
-        alternatives = fork_alternatives(store, fork_pkgs, additional | differences.keys(), verify)
+        alternatives, alternatives_checked = fork_alternatives(
+            store, fork_pkgs, additional | differences.keys(), verify)
         report["roles"].append(FORK_ROLE)
         report["robocasa"] = {
             "revision": fork["revision"], "registered_files": len(fork["files"]), **layout,
@@ -332,17 +386,20 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
             "alternative_missing_bytes": sum(v["bytes"] for v in alternatives.values() if not v["indexed"]),
         }
 
-    files, missing, products = {}, [], []
+    files, missing, checked = {}, [], {}
     for name, row in sorted(selected.items()):
         if row["group"] != "shared" and not fork_digest:
             continue
         file = files[name] = resolve(row, pkgs[name])
-        if not available(store, file["filename"], file["sha256"], verify, file["bytes"]):
+        checked[name] = wheels.inspect(store, file["filename"], file["sha256"], verify, file["bytes"])
+        if not checked[name]:
             missing.append(name)
-        if not file["filename"].endswith(".whl"):
-            products.append(name)
+    candidates = {"base": candidate(pkgs, base, files, checked)}
     if fork_digest:
         report["robocasa"].update(fork_transfer(files, missing, report["robocasa"]))
+        candidates["robocasa_reference"] = candidate(pkgs, reference, files, checked)
+        candidates["robocasa_upstream"] = candidate(fork_pkgs, upstream_active, {**files, **alternatives},
+                                                    {**checked, **alternatives_checked})
     # Presence of a source commit alone would not prove a built LeRobot wheel.
     key = ("lerobot-source", lock["lerobot"])
     if key in store.packs:
@@ -350,7 +407,8 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
     report.update(
         lerobot={"revision": key[1], "repository": GIT, "pack_present": key in store.packs},
         distributions=files, missing=missing, missing_bytes=sum(files[k]["bytes"] for k in missing),
-        indexed=len(files) - len(missing), unlocked_products=sorted([*products, "lerobot"]),
+        indexed=len(files) - len(missing), candidates=candidates,
+        unlocked_products=sorted({key for item in candidates.values() for key in item["unlocked_products"]}),
     )
     return report
 
@@ -379,6 +437,7 @@ def main(argv=None):
     other = report.get("robocasa", {})
     return int(bool(report["missing"] or report["unlocked_products"] or not report["lerobot"]["pack_present"]
                     or report["build_toolchain"]["unlocked"]
+                    or any(item["metadata_conflicts"] for item in report["candidates"].values())
                     or any(not item["native_path_accepted"] or item["declaration_conflicts"]
                            for source in (report["source"], other) for item in source.get("projects", {}).values())
                     or other.get("uv_differences")

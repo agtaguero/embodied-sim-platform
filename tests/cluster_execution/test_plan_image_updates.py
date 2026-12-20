@@ -302,19 +302,13 @@ def test_oft_candidate_only_holds_its_legacy_role(repo):
     assert scope(result, "hold") == {"policy-openvla-oft"} and not scope(result)
 
 
-def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(repo):
-    commit(repo, **{"scripts/dev/material_targets.py": "marker change"})
+@pytest.mark.parametrize("checker", ["material_targets", "check_candidate_wheels"])
+def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(repo, checker):
+    commit(repo, **{"scripts/dev/" + checker + ".py": "marker change"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result, "hold") == set(updates.WHEEL_INPUTS) | {
         "bench-libero", "policy-openpi", "policy-openpi-robocasa"
     }
-    assert not scope(result)
-
-
-def test_shared_dependency_check_includes_the_libero_products(repo):
-    commit(repo, **{"scripts/dev/check_candidate_wheels.py": "dependency marker change"})
-    result = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(result, "hold") == set(updates.WHEEL_INPUTS) | {"bench-libero"}
     assert not scope(result)
 
 

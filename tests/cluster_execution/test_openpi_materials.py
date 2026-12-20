@@ -1,5 +1,6 @@
 """Offline OpenPI selection, two source identities and the alternative fork graph."""
 
+from email.message import Message
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -80,7 +81,9 @@ def test_linux_closure_includes_nested_extras_and_pinned_sources_once():
         "plugin": {"optional-dependencies": {"libs": [{"name": "runtime"}]}},
         "runtime": {"dependencies": [{"name": "jax"}]}, "driver": {"version": "1", "source": source},
     }
-    assert check.dependencies(packages, ["openpi"]) == packages.keys()
+    active = check.dependencies(packages, ["openpi"])
+    assert active.keys() == packages.keys()
+    assert {k: v for k, v in active.items() if v} == {"jax": ["cuda12"], "plugin": ["libs"]}
     packages["driver"]["version"] = "2"
     with pytest.raises(ValueError, match="dependency branch"):
         check.dependencies(packages, ["openpi"])
@@ -94,6 +97,51 @@ def test_fork_budget_deduplicates_bytes_and_does_not_add_a_replaced_wheel_twice(
         "found": {"sha256": "e", "bytes": 8, "indexed": True},
     }}
     assert check.fork_transfer(files, list(files), fork) == {"upstream_missing_bytes": 11, "union_missing_bytes": 22}
+
+
+def test_candidates_keep_extras_metadata_and_missing_fork_sources_separate():
+    wheel = "demo-1-cp311-cp311-manylinux_2_17_x86_64.whl"
+    files = {"demo": dict(filename=wheel, version="1", sha256="a" * 64, bytes=10)}
+    packages = {"demo": {"version": "1"}, "tree": {"version": "0.2.4"}}
+    active = {"demo": ["cuda12"]}
+    catalog = check.candidate(packages, active, files, {"demo": True})
+    line = "demo[cuda12]==1 --hash=sha256:" + "a" * 64
+    assert catalog["wheel_requirements"] == [line]
+    assert catalog["wheel_requirements_sha256"] == sha256((line + "\n").encode()).hexdigest()
+    assert catalog["wheel_metadata_checked"] == 0 and not catalog["missing"]
+    assert not catalog["independent_build_ready"]
+    info = Message()
+    info["Requires-Python"] = ">=3.12"
+    info["Provides-Extra"] = "cuda12"
+    info["Requires-Dist"] = 'driver; extra=="cuda12"'
+    info["Requires-Dist"] = 'skip; extra=="cpu"'
+    info["Requires-Dist"] = 'tree[optional]; sys_platform=="linux"'
+    archive = dict(filename="Tree-0.2.4.tar.gz", version="0.2.4", sha256="b" * 64, bytes=27)
+    fork = check.candidate(packages, {**active, "tree": []}, {**files, "tree": archive},
+                           {"demo": info, "tree": False})
+    assert fork["wheel_metadata_checked"] == fork["wheel_count"] == 1
+    assert fork["missing"] == ["tree"] and fork["missing_bytes"] == 27
+    assert fork["source_archives"] == {"tree": archive["filename"]}
+    assert fork["unlocked_products"] == ["lerobot", "tree"] and catalog["unlocked_products"] == ["lerobot"]
+    assert fork["metadata_conflicts"] == [
+        ["demo", "python", ">=3.12", "3.11.16"], ["demo", "driver", "", None],
+        ["demo", "tree", "missing-extra", "optional"],
+    ]
+    assert not fork["independent_build_ready"]
+    with pytest.raises(ValueError, match="version"):
+        check.candidate({"demo": {"version": "2"}}, active, files, {"demo": False})
+    wrong = {"demo": {**files["demo"], "filename": wheel.replace("demo-", "other-")}}
+    with pytest.raises(ValueError, match="wheel"):
+        check.candidate(packages, active, wrong, {"demo": False})
+
+
+def test_fork_alternative_cannot_hide_a_different_digest_under_the_same_name():
+    name = "demo-1-py3-none-any.whl"
+    url = "https://files.pythonhosted.org/packages/ab/cd/" + "c" * 60 + "/" + name
+    packages = {"demo": {"source": {"registry": "https://pypi.org/simple"}, "version": "1",
+                         "wheels": [{"url": url, "hash": "sha256:" + "d" * 64, "size": 8}]}}
+    with pytest.raises(ValueError, match="digest"):
+        check.fork_alternatives(SimpleNamespace(wheels={name: "e" * 64}), packages, {"demo"}, False)
 
 
 def test_upstream_marker_and_git_revision_fail_closed():
@@ -153,7 +201,8 @@ def test_compatible_release_still_requires_unique_identity_and_official_origin()
         with pytest.raises(ValueError):
             check.resolve(item, {**pkg, **wrong})
     store = SimpleNamespace(wheels={}, sdists={})
-    alternate = check.fork_alternatives(store, {"demo": pkg}, {"demo"}, False)
+    alternate, checked = check.fork_alternatives(store, {"demo": pkg}, {"demo"}, False)
+    assert checked == {"demo": False}
     assert not alternate["demo"]["indexed"] and alternate["demo"]["sha256"] == item["sha256"]
     assert check.project_mismatches({"dependencies": ["demo==2", "other; python_version<'3.11'"]}, {"demo": "1"}) == {
         "demo": {"installed_reference": "1", "requested": "==2"},

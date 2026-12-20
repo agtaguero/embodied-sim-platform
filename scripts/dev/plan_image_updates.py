@@ -197,10 +197,8 @@ def compare(root, base, target, catalog, roles):
                 return {role} | locks.get(path, set())
         if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json"}:
             return {"policy-openvla-oft"}
-        if path == "scripts/dev/material_targets.py":
+        if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
-        if path == "scripts/dev/check_candidate_wheels.py":
-            return set(WHEEL_INPUTS) | {"bench-libero"}
         if path == "scripts/dev/check_robocasa_inputs.py":
             return {"bench-robocasa"}
         if path in {"scripts/dev/check_robotwin_inputs.py", "scripts/setup/cuda_build.py"}:

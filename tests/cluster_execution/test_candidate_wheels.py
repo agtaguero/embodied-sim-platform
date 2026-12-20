@@ -132,3 +132,18 @@ def test_dependency_checks_use_target_markers_and_report_actual_versions():
     assert result == [["lerobot", "rerun-sdk", "<0.27.0,>=0.24.0", "0.22.1"], ["lerobot", "missing", "", None]]
     result = list(audit.base_conflicts("demo", info, {"missing": "1.0"}, audit.target_environment("3.10")))
     assert result == [["demo", "python", ">=3.11.16", "3.10.12"]]
+
+
+def test_extras_must_be_declared_and_transitive_extras_request_matching_targets():
+    meta = Message()
+    meta["Provides-Extra"] = "cuda_support"
+    meta["Requires-Dist"] = 'runtime[gpu_libs]; extra == "cuda-support"'
+    meta["Requires-Dist"] = 'disabled; extra == "cuda-support" and sys_platform == "win32"'
+    versions = {"model": "1", "runtime": "2"}
+    active = {"model": ["cuda-support", "other"], "runtime": ["gpu-libs"]}
+    env = audit.target_environment("3.11")
+    assert list(audit.base_conflicts("model", meta, versions, env, extras=active)) == [
+        ["model", "model", "undeclared-extra", "other"]
+    ]
+    assert env["extra"] == ""
+    assert not list(audit.base_conflicts("model", meta, versions, env))

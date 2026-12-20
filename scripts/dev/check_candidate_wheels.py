@@ -179,19 +179,29 @@ def inspect(store, filename, pin, verify, size=None):
     return info
 
 
-def base_conflicts(name, info, versions, env):
-    """Only unconditional or target-specific dependencies. Extras and editable sources need a separate audit."""
+def base_conflicts(name, info, versions, env, *, extras=None):
+    """Check the target and, when supplied, the extras selected by a pinned dependency graph."""
+    contexts = [env]
+    if extras is not None:
+        enabled = set(extras[name])
+        declared = {canonicalize_name(key) for key in info.get_all("Provides-Extra", [])}
+        for extra in sorted(enabled - declared):
+            yield [name, name, "undeclared-extra", extra]
+        contexts.extend({**env, "extra": key} for key in sorted(enabled))
     requires = info.get("Requires-Python")
     if requires and not SpecifierSet(requires).contains(env["python_full_version"]):
         yield [name, "python", requires, env["python_full_version"]]
     for raw in info.get_all("Requires-Dist", []):
         req = Requirement(raw)
-        if req.marker and not req.marker.evaluate(env):
+        if req.marker and not any(req.marker.evaluate(context) for context in contexts):
             continue
         target = canonicalize_name(req.name)
         observed = versions.get(target)
         if req.url or not observed or not req.specifier.contains(observed, prereleases=True):
             yield [name, target, "direct-reference" if req.url else str(req.specifier), observed]
+        elif extras is not None:
+            for extra in sorted({canonicalize_name(key) for key in req.extras} - set(extras[target])):
+                yield [name, target, "missing-extra", extra]
 
 
 def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=inspect):
