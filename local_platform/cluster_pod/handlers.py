@@ -1,9 +1,11 @@
 """Image-owned execution entry points. A job cannot select a module or shell."""
+from contextlib import nullcontext
 import importlib
 import json
 import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import threading
 import time
 from types import MappingProxyType, SimpleNamespace
@@ -153,8 +155,17 @@ def run_cli(handler, invocation, context):
     if handler == "cli.resource_execution" or handler == "cli.composed_tasks" and invocation.get("request", {}).get("render"):
         from local_platform.native.software_egl_driver import software_environment
         environment.update(software_environment())
+    cache = nullcontext()
+    if handler == "cli.lerobot_export":
+        from local_platform.runtime_paths import runtime_python
+        executable = image_python(str(runtime_python(context.runtime_root, "lerobot-export")), context)
+        cache = TemporaryDirectory(prefix="lerobot-cache-", dir=context.output)
     process = None
-    with log_path.open("xb") as log:
+    with cache as scratch, log_path.open("xb") as log:
+        if scratch is not None:
+            environment.pop("PYTHONPATH", None)
+            environment.update(HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1", HF_HOME=scratch,
+                               HF_LEROBOT_HOME=scratch, TOKENIZERS_PARALLELISM="false")
         try:
             context.check()
             process = subprocess.Popen([executable, "-u", "-m", module, *arguments],

@@ -14,6 +14,58 @@ from local_platform.generation.lerobot_export import inspect_source
 from tests.generation.test_generation_dataops import dataset
 
 
+@pytest.mark.parametrize("exit_code", [0, 3])
+def test_direct_export_uses_the_image_reader_and_cleans_its_cache(tmp_path, exit_code):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from local_platform.cluster_pod.handlers import run_handler
+
+    root = tmp_path / "image"
+    reader = root / ".runtimes/envs/lerobot-export/bin/python"
+    reader.parent.mkdir(parents=True)
+    reader.symlink_to(sys.executable)
+    module = root / "local_platform/generation"
+    module.mkdir(parents=True)
+    (module.parent / "__init__.py").touch()
+    (module / "__init__.py").touch()
+    (module / "lerobot_export.py").write_text("""
+import json, os, sys
+from pathlib import Path
+cache = Path(os.environ["HF_HOME"])
+assert cache.is_dir() and os.environ["HF_LEROBOT_HOME"] == str(cache)
+assert os.environ["HF_HUB_OFFLINE"] == os.environ["HF_DATASETS_OFFLINE"] == "1"
+assert "PYTHONPATH" not in os.environ
+(cache / "reader.tmp").write_bytes(b"test")
+print(json.dumps([sys.executable, sys.argv[1:], str(cache)]))
+""" + f"raise SystemExit({exit_code})\n")
+    output = tmp_path / "output"
+    output.mkdir()
+    original = {"PYTHONPATH": str(tmp_path / "other"), "HF_HOME": str(tmp_path / "unused")}
+    context = SimpleNamespace(runtime_root=root, output=output, check=lambda: None,
+                              environment=original.copy(), log_bytes=8192)
+    invocation = {"arguments": ["--check-runtime"]}
+    if exit_code:
+        with pytest.raises(RuntimeError, match=r"cli\.lerobot_export exited \(3\)"):
+            run_handler("cli.lerobot_export", invocation, context)
+    else:
+        assert run_handler("cli.lerobot_export", invocation, context)["cleanup_complete"]
+    executable, args, cache = json.loads((output / "worker.log").read_bytes())
+    assert executable == str(reader) and args == invocation["arguments"]
+    assert Path(cache).parent == output and not Path(cache).exists()
+    assert context.environment == original and not (tmp_path / "unused").exists()
+
+
+def test_direct_export_does_not_fall_back_to_the_platform_interpreter(tmp_path):
+    from types import SimpleNamespace
+    from local_platform.cluster_pod.handlers import run_handler
+
+    context = SimpleNamespace(runtime_root=tmp_path, output=tmp_path, check=lambda: None,
+                              environment={}, log_bytes=8192)
+    with pytest.raises(ValueError, match="immutable runtime image"):
+        run_handler("cli.lerobot_export", {"arguments": ["--check-runtime"]}, context)
+    assert not list(tmp_path.iterdir())
+
+
 def test_missing_reader_evidence_is_specific_to_the_image(tmp_path):
     from types import SimpleNamespace
     from local_platform.generation.exports import reader_capabilities
