@@ -104,6 +104,8 @@ def test_chart_and_receipts_do_not_trigger_image_loops(repo):
     chart = "config/kubernetes/chart/values.yaml"
     commit(repo, **{chart: "new: true", "docs/guide.md": "notes", "tests/new.py": "test",
                     "scripts/dev/plan_image_updates.py": "tools", "apps/web/tests/smoke.test.cjs": "unit",
+                    "contracts/README.md": "scope", "scripts/setup/README.md": "host",
+                    "scripts/setup/reproduce.py": "host profiles",
                     updates.WORKSTATION: (repo / updates.WORKSTATION).read_text() + "\n"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert len(scope(result, "unchanged")) == 22
@@ -181,7 +183,8 @@ def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     assert not {path for path in worker if updates.control_only(path)}
     files = {"local_platform/cluster_execution/configuration.py", "local_platform/generation_control/service.py",
              "docs/validation/validation-capture-capabilities.json", "scripts/validation/validate_libero_registry.py",
-             "contracts/policy.proto", "local_platform/future.py", "local_platform/data_assets/episode_preview.py"}
+             "contracts/policy.proto", "scripts/lib/runtime_paths.sh", "scripts/setup/new_input.py",
+             "local_platform/future.py", "local_platform/data_assets/episode_preview.py"}
     commit(repo, **{p: "shared" for p in files})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result, "unchanged") == {"web"}

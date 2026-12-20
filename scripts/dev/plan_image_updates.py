@@ -198,6 +198,7 @@ def compare(root, base, target, catalog, roles):
             return python
         if path.startswith(("docs/", "tests/", ".github/", "scripts/dev/", "scripts/QA/")) or path in {
             "README.md", "AGENTS.md", "config/README.md", "ruff.toml", "pytest.ini", ".gitignore",
+            "contracts/README.md", "scripts/setup/README.md", "scripts/setup/reproduce.py",
         }:
             return set()
         # The worker registry includes several control-named modules and validation scripts.

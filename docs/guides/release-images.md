@@ -59,7 +59,7 @@ python3 scripts/dev/resolve_recovery_oidc.py "$slot_manifest" --issuer "$registe
 
 ## 比较已提交的构建输入
 
-在工程根目录用本地 Git 对象生成 JSON 计划。首次部署可多次传 `--role`。未指定角色时，`--initial` 和 `--base` 取工作站现役的 22 个自研角色，`--state` 取本站已验收的角色。厂商镜像与归档恢复镜像单独核对。指定的 `$SITE` 是本站私有目录。
+在工程根目录用本地 Git 对象生成 JSON 计划。首次部署可多次传 `--role`。未指定角色时，`--initial` 和 `--base` 取仓库中原站发布清单的 22 个自研角色，`--state` 取本站已验收的角色。厂商镜像与归档恢复镜像单独核对。指定的 `$SITE` 是本站私有目录。
 
 ```bash
 python3 scripts/dev/plan_image_updates.py --initial --role web --role control --role worker-data
@@ -78,7 +78,8 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 
 原生构建回执按其源码提交核对系统锁、解释器、导入清单、运行时绑定和可编辑安装目录。
 MimicGen 兼容性清单和两份包锁按新旧配方选择使用者。构建源码包的公共工具变化还需重验 LIBERO CPU 回放。
-任务定义和无法归属的共享执行输入仍按全部相关 Python 角色复核。
+安装与协议目录的 README、本机安装编排入口 `scripts/setup/reproduce.py` 不触发镜像重建。
+任务定义、共享运行路径脚本、协议文件和无法归属的共享执行输入仍按全部相关 Python 角色复核。
 MimicGen 的四棵源码树由登记任务确定。构建和发布共用
 [mimicgen-image-compatibility.json](../../config/runtime-specs/robocasa/mimicgen-image-compatibility.json)
 的 `source_inventory_sha256`。摘要覆盖 `native.sources` 完整数组，保留组件和 Git 文件顺序，
