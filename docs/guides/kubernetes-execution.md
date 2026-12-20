@@ -86,7 +86,13 @@ profile 的 `routes` 为可信业务
 
 模型的资格、预检和执行不能通过不同 profile 复用证明；模型路由来自已登记的资格记录，
 客户端无权指定 profile。管理员修改 profile/image 后，需要重新资格验证并冻结新任务。
-多个 VLA 算法不必修改同一全局 route 来切换；算法专用 override 在注册时选择并保存。
+多个 VLA 算法不必修改同一全局 route 来切换。算法专用 override 在注册时选择并保存。
+
+控制器从已校验的计划和可信配对配置检查任务范围，再决定是否创建远程预检。
+Simpler Bridge 使用计划内的检查点，Visual Matching 必须选模型。
+LIBERO 的 GR00T 和 OpenVLA-OFT 配对仅接收 LIBERO-10 任务，π0.5 保留四个默认套件。
+检查逐条读取冻结的任务 ID，即使同一计划只有一条流越界，也会在排队前拒绝。
+此步骤不读取权重或重扫资产，worker 仍要验证模型、原生协议和实际挂载的输入。
 
 固定实例工作台向 `POST /api/resource-evaluation/plans` 发送 `Prefer: respond-async`。
 在 PostgreSQL 集群部署中，新请求返回 HTTP 202 和校验编号。可从响应的 `Location` 重读进度，

@@ -12,6 +12,13 @@ def execution_profile(cluster, service, request, *, plan=None):
     from local_platform.robodojo.contract import MODEL_IDS
     model_id = request.get("model_id")
     routed = service.source == "simpler_native" or (service.source == "robodojo_native" and model_id in MODEL_IDS.values())
+    if service.source == "simpler_native" and plan is not None:
+        from local_platform.simpler_execution.contract import MATCHING, PROTOCOL_ID
+        protocol = plan["protocol"]["id"]
+        if protocol == PROTOCOL_ID and model_id:
+            raise ValueError("Simpler Bridge plans use their frozen checkpoints")
+        if protocol == MATCHING and not model_id:
+            raise ValueError("Select a registered model for Simpler Visual Matching")
     if service.source == "maniskill_native" and request.get("plan_id"):
         from .maniskill_routes import for_plan
         return for_plan(cluster, service, request, plan)
@@ -48,6 +55,12 @@ def check_scene_inputs(source, profile, streams, request):
     """Check the selected streams against the image-owned source mount before admission."""
     from .artifact_store import robodojo_inputs, robotwin_inputs
 
+    if source == "libero_native":
+        topology = (getattr(profile, "policy", None) or {}).get("topology")
+        if isinstance(topology, dict):
+            from local_platform.libero_execution.native import validate_checkpoint_tasks
+            # The frozen contract already contains task IDs. No weights, asset scans or GPU needed.
+            validate_checkpoint_tasks(topology["adapter"], (task for row in streams for task in row["task_ids"]))
     binding = profile.source_artifact
     if not binding:
         return  # Image-owned installations are checked by the native preflight.
