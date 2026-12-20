@@ -186,6 +186,12 @@ def test_wheel_stage_selects_supported_python_roles_only(repo, module):
     assert not scope(result, "hold")
 
 
+def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo):
+    commit(repo, **{updates.SPECS + "libero/evaluation-inputs.lock.json": "new origin hashes"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result, "hold") == {"bench-libero"} and not scope(result)
+
+
 def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     from local_platform.cluster_pod.handlers import source_files
     worker = set(source_files(build.ROOT))

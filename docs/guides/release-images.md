@@ -79,6 +79,17 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
 - 追加 `--site "$site"` 可离线核对当前修订记录的消费者、正式仓库地址及角色。只给 values 时只能根据其中列出的角色和摘要规划，无法证明工作负载与站点登记一致。计划不授予发布或执行资格。
 - 主发布仍保留已登记的旧镜像地址时，配合 `--state`、`--values`、`--site` 使用 `--observed`，传入站点先前确认的 `observed-<修订>.json`。计算命中范围前核对当前修订、完整镜像绑定摘要、消费者位置、原始来源与正式地址。不能从现有 values 临时生成例外，也不能将主发布的例外用于附属服务。
 
+### LIBERO 评测原件
+
+评测和历史回放使用独立环境。[评测原件锁](../../config/runtime-specs/libero/evaluation-inputs.lock.json)按 Linux amd64、CPython 3.10.12 固定两份需求的并集。核对原件时使用已记下的目录摘要，不执行归档代码。以下命令默认只对索引，首次复核构件或有损坏迹象时追加 `--verify-payloads` 核验内容和 wheel 标签。
+
+```bash
+python3 scripts/dev/check_libero_materials.py --commit "$COMMIT" \
+  --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256"
+```
+
+检查同时核对回放环境已登记的相同源码包和成品、独立的构建后端锁和 CMake。运行环境使用的 setuptools 单独固定。退出 1 时查看 `missing` 和 `unlocked_products`，分别表示缺少原件或已登记文件、缺少可复现的源码包成品锁。退出 2 表示输入不匹配或检查出错。返回 0 也只证明此处的包清单完整。还需核实工具链、源码、依赖解析、系统层、资产和原生执行，不能据此替换 `bench-libero` 正式镜像。
+
 ### 核对本地主线事件
 
 首个站点版本验收后，给交接检查传入本地受控事件的完整提交号、站点绝对路径、已核对的材料索引和基础镜像摘要。在工程外选一个全新私有输出路径。两次检查之间不改参数。
