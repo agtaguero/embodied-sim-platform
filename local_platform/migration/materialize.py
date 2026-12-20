@@ -9,7 +9,7 @@ import stat
 from tempfile import TemporaryDirectory
 
 from local_platform.persistence.freeze import MARKER, ordinary_path
-from .files import copy_stamp, file_stamp, measured_stream, regular_stream, walk_sources
+from .files import copy_stamp, file_stamp, measured_stream, recheck_files, regular_stream, walk_sources
 from .snapshot import read_manifest, verify_snapshot, write_document
 
 BINDING = "migration-file-source.json"
@@ -125,14 +125,7 @@ def check_hydrated_files(root, manifest, artifacts):
 
 def recheck_hydrated_files(root, checked):
     """Revisit metadata after slow remote checks, without a second payload read."""
-    count = 0
-    for path, kind in walk_sources(root):
-        key = path.relative_to(root).as_posix()
-        if kind != "artifact" or file_stamp(path.lstat()) != checked.get(key):
-            raise ValueError("Restored file set changed before admission: " + key)
-        count += 1
-    if count != len(checked):
-        raise ValueError("Missing restored file before admission")
+    recheck_files(((path, path.relative_to(root).as_posix()) for path, _ in walk_sources(root)), checked)
 
 
 def require_instance(root, instance):

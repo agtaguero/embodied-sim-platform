@@ -86,6 +86,17 @@ def file_stamp(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+def recheck_files(members, checked):
+    """Compare the final path set and identities without opening payloads again."""
+    count = 0
+    for path, key in members:
+        if key not in checked or file_stamp(path.lstat()) != checked[key]:
+            raise ValueError("Restored file set changed before publication: " + key)
+        count += 1
+    if count != len(checked):
+        raise ValueError("Missing restored file before publication")
+
+
 def copy_stamp(path, digest, info):
     """A checked copy is reusable only at this path, for these bytes and this inode."""
     return sha256(json.dumps((path, digest, file_stamp(info))).encode()).hexdigest()

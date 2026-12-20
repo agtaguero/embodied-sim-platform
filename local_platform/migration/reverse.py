@@ -16,7 +16,8 @@ from psycopg import sql
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, ordinary_path, snapshot_connection, unclosed_work
 from local_platform.persistence.postgres import connect, require_schema
-from .files import hydrate, inventory, generation_document
+from . import files as transfer
+from .files import file_stamp, generation_document
 from .history import preserve
 from .materialize import check_file_root, require_files
 from .object_recovery import require_recoverable_inventory
@@ -127,10 +128,9 @@ def require_template_tables(db, domain, represented):
             raise ValueError(f"A new populated domain table has no verified legacy template: {domain}.{name}")
 
 
-def _legacy_artifacts(db, source, records, deletions):
-    """SQLite reads these files directly. The controller copy can lag a retained object."""
-    current = {r["path"]: r for r in records if r["kind"] == "artifact"}
-    withdrawn = set()
+def _retained_paths(db, source, deletions):
+    """Resolve publication and deletion evidence before copying any controller files."""
+    retained, withdrawn = {}, set()
     # Use the visible binding, including later publications. Mutable local files
     # (e.g. per-run output and regenerated download caches) follow the file root.
     for path, digest, size in db.execute(
@@ -146,12 +146,42 @@ def _legacy_artifacts(db, source, records, deletions):
             # Published deletion withdraws the reference but leaves cached bytes behind.
             withdrawn.add(dataset)
             continue
-        row = current.get(path)
-        if row is None or (row["sha256"], row["bytes"]) != (digest, size):
-            raise ValueError("Controller files differ from a retained dataset or training export: " + path)
-    for path, row in current.items():
-        if not path.startswith("datasets/") or path.split("/", 2)[1] not in withdrawn:
-            yield row
+        if digest is None or retained.setdefault(path, (digest, size)) != (digest, size):
+            raise ValueError("Invalid retained dataset or training export: " + path)
+    return retained, withdrawn
+
+
+def _current_artifacts(root, withdrawn):
+    for path, kind in transfer.walk_sources(root):
+        if kind != "artifact":
+            # Generation documents are supplied by the frozen database.
+            continue
+        key = path.relative_to(root).as_posix()
+        if not key.startswith("datasets/") or key.split("/", 2)[1] not in withdrawn:
+            yield path, key
+
+
+def _stage_artifacts(current, scratch, retained, withdrawn):
+    """Write one independent copy directly into the unpublished recovery tree."""
+    originals, copies = {}, {}
+    for source, key in _current_artifacts(current, withdrawn):
+        target = ordinary_path(scratch / key)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        originals[key] = file_stamp(source.lstat())
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "wb") as output:
+            identity = transfer.stream_digest(source, output)
+            if key in retained and retained.pop(key) != identity:
+                raise ValueError("Controller files differ from a retained dataset or training export: " + key)
+            output.flush()
+            os.fsync(fd)
+            written = file_stamp(os.fstat(fd))
+        if transfer.stream_digest(target) != identity or file_stamp(target.lstat()) != written:
+            raise ValueError("Reverse migration copy failed readback: " + key)
+        copies[key] = written
+    if retained:
+        raise ValueError("Missing retained dataset or training export: " + min(retained))
+    return originals, copies
 
 
 def reverse(credential, vault, current_files, destination):
@@ -240,10 +270,11 @@ def reverse(credential, vault, current_files, destination):
                 path = tmp / key
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
-            with tempfile.TemporaryDirectory(dir=tmp.parent, prefix=".domain-files-") as new_vault:
-                now = inventory(current_files, Path(new_vault))
-                hydrate(Path(new_vault), tmp, _legacy_artifacts(db, source, now, deletions))
+            retained_paths, withdrawn = _retained_paths(db, source, deletions)
+            originals, copies = _stage_artifacts(current_files, tmp, retained_paths, withdrawn)
             historical = preserve(vault, tmp, manifest)
+            transfer.recheck_files(_current_artifacts(current_files, withdrawn), originals)
+            transfer.recheck_files(_current_artifacts(tmp, set()), copies)
             verify_ownership()
             check_file_root(current_files, instance, source, digest)
             os.rename(tmp, destination)

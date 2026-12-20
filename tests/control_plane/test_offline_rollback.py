@@ -337,6 +337,53 @@ def test_reverse_preserves_business_history_without_worker_tasks(tmp_path, monke
         assert db.execute("SELECT count(*) FROM business_events").fetchone() == (0 if prior == "work" else 2,)
 
 
+@pytest.mark.parametrize("fault", ["added", "removed", "replaced", "late-copy", "copy-readback", "interrupted"])
+def test_reverse_failure_never_publishes_incomplete_files(tmp_path, monkeypatch, fault):
+    from local_platform.migration import files
+
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    source.mkdir()
+    with frozen_database(source, vault, live, monkeypatch) as (db, _):
+        (live / "runs").mkdir()
+        member = live / "runs/log"
+        member.write_bytes(b"prior")
+        original_digest, preserve = files.stream_digest, reverse.preserve
+
+        def measure(path, sink=None):
+            if path == member and fault == "interrupted":
+                sink.write(b"partial")
+                raise OSError("transfer interrupted")
+            if path.name == "log" and path != member and fault == "copy-readback":
+                path.write_bytes(b"other")
+            return original_digest(path, sink)
+
+        def change(vault, root, manifest):
+            result = preserve(vault, root, manifest)
+            if fault == "added":
+                member.with_name("late").touch()
+            elif fault == "removed":
+                member.rename(tmp_path / "held")
+            elif fault == "replaced":
+                member.rename(tmp_path / "held")
+                member.write_bytes(b"prior")
+            elif fault == "late-copy":
+                (root / "runs/log").write_bytes(b"other")
+            return result
+
+        with monkeypatch.context() as patch:
+            patch.setattr(files, "stream_digest", measure)
+            patch.setattr(reverse, "preserve", change)
+            with pytest.raises((OSError, ValueError), match="changed|Missing restored|interrupted|readback"):
+                reverse.reverse(None, vault, live, out)
+        assert not out.exists() and not list(tmp_path.glob(".domain-restore-*"))
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+        if fault == "removed":
+            (tmp_path / "held").rename(member)
+        reverse.reverse(None, vault, live, out)
+        assert (out / "runs/log").read_bytes() == member.read_bytes() == b"prior"
+        assert not (out / "runs/log").samefile(member)
+
+
 @pytest.mark.parametrize("change", ["missing", "content", "index", "dataset", "deleted", "override", "unpublished"])
 def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_path, monkeypatch, change):
     from local_platform.data_assets.dataset import DATASET_SCHEMA, read_manifest
@@ -381,6 +428,10 @@ def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_pat
         monkeypatch.setattr(files, "stream_digest", measured)
         reverse.reverse(None, vault, live, out)
         assert sum(call.args[0] == live / archive for call in measured.call_args_list) == 1
+        if change == "deleted":
+            assert all(call.args[0] != live / data for call in measured.call_args_list)
+        assert any(call.args[0].name == export_id + ".hdf5" and call.args[0] != live / archive
+                   for call in measured.call_args_list)
     reader = DatasetExportMixin()
     reader.root = out / "generation"
     delivered, report = reader.training_export(export_id)
