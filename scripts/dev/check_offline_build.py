@@ -76,11 +76,40 @@ def docker_image(reference, config):
     return "visible" if fields[1] == config else "wrong-config"
 
 
-def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False):
+def select(root, commit, roles, base, state):
+    """A diff is useful for preview. Only a known site origin can justify an incremental replacement."""
+    plan = updates.plan(root, commit, roles=roles, initial=base is None and state is None, base=base, state=state)
+    if state is None:
+        return plan
+    variants = {key.partition("/")[0] for key in state["current"]["images"] if "/" in key}
+    ancestry = {}
+    for role, row in plan["roles"].items():
+        previous = row["base"]
+        if previous and previous not in ancestry:
+            try:
+                updates.git(root, "merge-base", "--is-ancestor", previous, plan["source_commit"])
+                ancestry[previous] = True
+            except subprocess.CalledProcessError as exc:
+                if exc.returncode != 1:
+                    raise
+                ancestry[previous] = False
+        if row.get("unavailable_base"):
+            row.update(action="hold", blocker="unavailable-build-commit")
+        elif row["reason"] == "unknown-build-commit":
+            row.update(action="hold", blocker=row["reason"])
+        elif previous and not ancestry[previous]:
+            row.update(action="hold", blocker="non-ancestor-build-commit")
+        elif role in variants and row["action"] == "build":
+            row.update(action="hold", blocker="active-variants")
+    return plan
+
+
+def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False,
+          base=None, state=None):
     inputs, store = open_inputs(path, checksum)
-    plan = updates.plan(root, commit, roles=roles, initial=True)
+    plan = select(root, commit, roles, base, state)
     review = updates.material_review(root, plan, store)
-    driver = docker_driver() if check_docker else "not-checked"
+    driver = docker_driver() if check_docker and review["base_inputs"] else "not-checked"
     bases = {}
     output = {}
 
@@ -96,8 +125,12 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
         return {"archive": "verified" if verify_layers else "metadata-only", "docker": docker, **metadata}
 
     for role, selection in plan["roles"].items():
+        status = {k: selection[k] for k in ("action", "reason", "paths", "base", "unavailable_base") if k in selection}
+        output[role] = status
         if selection["action"] != "build":
-            output[role] = {"blockers": [selection["blocker"]]}
+            status["blockers"] = [] if selection["action"] == "unchanged" else [
+                selection.get("blocker", selection["reason"])
+            ]
             continue
         needed = [x for x in review["requirements"] if role in x["roles"]]
         absent = [x["kind"] + "/" + x["name"] for x in needed if not x["indexed"]]
@@ -116,12 +149,13 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
                 blockers.append("archive-" + item["archive"] + ":" + key)
             elif check_docker and item["docker"] != "visible":
                 blockers.append("docker-" + (item["docker"] if driver == "running" else driver) + ":" + key)
-        output[role] = {
-            "requirements": len(needed), "missing": absent, "base_images": arguments, "blockers": blockers,
-        }
+        status.update(requirements=len(needed), missing=absent, base_images=arguments, blockers=blockers)
 
     return {
         "schema": "sim-platform-offline-check.v1", "source_commit": plan["source_commit"],
+        "selection": "accepted" if state else "comparison" if base is not None else "initial",
+        "release_revision": state["current"]["revision"] if state else None,
+        "deployment_paths": plan["deployment_paths"],
         "inputs_sha256": checksum, "inputs_source_commit": inputs.get("source_commit"),
         "catalog_sha256": store.checksum, "requirements": len(review["requirements"]),
         "not_indexed": review["not_indexed"], "package_payloads_checked": False,
@@ -137,16 +171,26 @@ def main():
     parser.add_argument("--inputs-sha256", required=True, help="Independently recorded input digest")
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--role", action="append", default=[])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--base", help="Preview changes from a local Git commit, without inferring deployment")
+    mode.add_argument("--state", type=Path, help="Use per-role source commits in an accepted releases.json")
     for key in DEFAULTS:
         parser.add_argument("--" + key.lower().replace("_", "-"), help="Pinned reference for non-native targets")
     parser.add_argument("--verify-layers", action="store_true", help="Also hash the compressed OCI layers")
     parser.add_argument("--check-docker", action="store_true", help="Probe current buildx driver and image store")
     args = parser.parse_args()
     try:
+        state = None
+        if args.state is not None:
+            if args.state.name == "pending.json" or args.state.absolute() != args.state.resolve() or not args.state.is_file():
+                raise ValueError("Select an ordinary accepted release file, never pending.json")
+            state = json.loads(args.state.read_bytes())
+            if not isinstance(state, dict):
+                raise ValueError("Expected an accepted release object")
         report = check(
             build.ROOT, args.commit, args.role, args.inputs, args.inputs_sha256,
             {key: getattr(args, key.lower()) for key in DEFAULTS},
-            verify_layers=args.verify_layers, check_docker=args.check_docker,
+            verify_layers=args.verify_layers, check_docker=args.check_docker, base=args.base, state=state,
         )
     except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))

@@ -10,6 +10,7 @@ import pytest
 
 from scripts.dev import build_capability_image as build, check_offline_build as check, offline_oci as oci
 from scripts.dev import plan_image_updates as updates
+from scripts.dev import release_inventory as inventory
 
 
 def raw(value):
@@ -157,6 +158,81 @@ def test_cli_separates_recipe_index_and_staging(batch, monkeypatch, capsys):
     batch.image.layer.unlink()
     invalid = cli(batch, monkeypatch, capsys, *args, "--python-image", batch.image.ref, expected=1)
     assert invalid["roles"]["worker-data"]["blockers"] == ["archive-invalid:PYTHON_IMAGE"]
+
+
+def change(repo, path):
+    save(repo / path, b"change")
+    build.git(repo, "add", "--", path)
+    build.git(repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+              "-c", "commit.gpgSign=false", "commit", "-qm", "change")
+    return build.git(repo, "rev-parse", "HEAD")
+
+
+def release(batch, commit, *, variant=None):
+    catalog = inventory.read(batch.repo / updates.CATALOG)
+    row = {"source": "site/data@sha256:" + "1" * 64, "recipe": catalog["worker-data"]["dockerfile"] + "#cpu-data"}
+    if commit:
+        row["source_commit"] = commit
+    images = {"worker-data": row}
+    if variant:
+        images["worker-data/live"] = dict(row, source="site/data@sha256:" + variant * 64)
+    state = inventory.advance(None, {"revision": "r2", "images": images}, "none", catalog)
+    path = batch.repo.parent / "releases.json"
+    save(path, raw(state))
+    return str(path)
+
+
+def test_compare_reports_config_and_unaffected_roles_without_querying_docker(batch, monkeypatch, capsys):
+    monkeypatch.setattr(check, "_docker", lambda *args: pytest.fail("nothing to build"))
+    base = build.git(batch.repo, "rev-parse", "HEAD")
+    change(batch.repo, "docs/usage.md")
+    chart = "config/kubernetes/chart/values.yaml"
+    change(batch.repo, chart)
+    report = cli(batch, monkeypatch, capsys, "--base", base, "--check-docker")
+    assert report["deployment_paths"] == [chart] and report["requirements"] == 0
+    assert report["selection"] == "comparison" and report["docker_driver"] == "not-checked"
+    assert all(r["action"] == "unchanged" and r["base"] == base and not r["blockers"]
+               for r in report["roles"].values())
+    assert not report["bases"] and not report["built"]
+
+
+def test_accepted_baseline_uses_exact_source_and_never_changes_the_ledger(batch, monkeypatch, capsys):
+    base = build.git(batch.repo, "rev-parse", "HEAD")
+    path = release(batch, base)
+    initial = inventory.read(batch.repo.parent / "releases.json")
+    change(batch.repo, "docs/usage.md")
+    before = cli(batch, monkeypatch, capsys, "--state", path)
+    assert before["roles"]["worker-data"]["action"] == "unchanged"
+    assert before["release_revision"] == "r2" and before["selection"] == "accepted"
+    source = "local_platform/data_assets/worker.py"
+    head = change(batch.repo, source)
+    report = cli(batch, monkeypatch, capsys, "--state", path, "--python-image", batch.image.ref)
+    role = report["roles"]["worker-data"]
+    assert report["source_commit"] == head and role["base"] == base
+    assert role["action"] == "build" and role["paths"] == [source] and role["requirements"] == 1
+    assert inventory.read(batch.repo.parent / "releases.json") == initial
+    pending = batch.repo.parent / "pending.json"
+    save(pending, raw(initial))
+    with pytest.raises(SystemExit, match="2"):
+        cli(batch, monkeypatch, capsys, "--state", str(pending))
+
+
+@pytest.mark.parametrize("source,variant,reason", [
+    ("missing", None, "unavailable-build-commit"), ("unknown", None, "unknown-build-commit"),
+    ("newer", None, "non-ancestor-build-commit"), ("known", "1", "active-variants"),
+    ("known", "2", "multiple-active-digests"),
+])
+def test_indeterminate_release_history_holds_the_role(batch, monkeypatch, capsys, source, variant, reason):
+    old = build.git(batch.repo, "rev-parse", "HEAD")
+    head = change(batch.repo, "local_platform/shared.py")
+    base = {"missing": "a" * 40, "unknown": None, "known": old, "newer": head}[source]
+    result = cli(batch, monkeypatch, capsys, "--state", release(batch, base, variant=variant),
+                 "--commit", old if source == "newer" else head, expected=1)
+    held = result["roles"]["worker-data"]
+    assert result["blocked"] == ["worker-data"] and held["action"] == "hold"
+    assert held["blockers"] == [reason] and not result["requirements"] and not result["bases"]
+    if source == "missing":
+        assert held["unavailable_base"] == base
 
 
 def test_batch_inputs_require_a_separate_digest_and_matching_catalog(batch):
