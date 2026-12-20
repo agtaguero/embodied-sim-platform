@@ -220,6 +220,7 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
     manifest = read_manifest(Path(vault).resolve(strict=True))
     with legacy_ownership(source), connect(credential) as db:
         marker = source / MARKER
+        selected = None
         with db.transaction():
             require_schema(db)
             db.execute("SELECT pg_advisory_xact_lock(184923151,3)")
@@ -231,7 +232,8 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
                     raise RuntimeError("An unimported snapshot requires an empty, unbound target")
                 require_legacy_source(source)
                 source_id = manifest["source_id"]
-                if not source_id or "target" in frozen_source(source, source_id, manifest["sha256"], instance):
+                selected = frozen_source(source, source_id, manifest["sha256"], instance)
+                if not source_id or "target" in selected:
                     raise RuntimeError("An unimported snapshot cannot release a selected target")
                 # No import to disable. Even another verified copy needs this exact source
                 # marker and exclusive ownership to activate, including after a retry.
@@ -242,11 +244,18 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
                 ):
                     raise RuntimeError("Target has no matching pre-activation handoff to abort")
                 if os.path.lexists(marker):
-                    frozen_source(source, source_id, digest, instance)
+                    require_legacy_source(source)
+                    selected = frozen_source(source, source_id, digest, instance)
                 elif state != "ABORTED":
                     raise RuntimeError("The matching frozen source marker is missing")
                 if state != "ABORTED":
                     db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
-        marker.unlink(missing_ok=True)
+        # An interrupted abort can finish after the database is already ABORTED.
+        # Never remove a different freeze, or allow SQLite to initialize a new empty store.
+        if selected is not None:
+            require_legacy_source(source)
+            if frozen_source(source, source_id, manifest["sha256"], instance) != selected:
+                raise ValueError("Frozen source selection changed while aborting")
+            marker.unlink()
         sync_directory(source)
     return {"source_id": source_id, "target_state": "EMPTY" if unimported else "ABORTED"}

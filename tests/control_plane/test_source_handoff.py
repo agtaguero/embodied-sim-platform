@@ -225,6 +225,54 @@ def test_uncertain_or_mismatched_selection_cannot_open_either_writer(pair, inval
     assert pair.marker.exists() and pair.a.state == "VERIFIED"
 
 
+@pytest.mark.parametrize("state", ["IMPORTING", "VERIFIED", "ABORTED"])
+@pytest.mark.parametrize("failure", ["missing", "link", "bound", "ticket", "hydrated"])
+def test_abort_rejects_an_invalid_source_even_after_an_interrupted_commit(pair, state, failure):
+    pair.a.state = state
+    original = pair.marker.read_bytes()
+    database = pair.source / "platform.sqlite3"
+    if failure in {"link", "missing"}:
+        saved = database.rename(pair.source / "saved")
+        if failure == "link":
+            database.symlink_to(saved)
+    else:
+        name = {"bound": "database-authority.json", "ticket": "migration-handoff.json",
+                "hydrated": "migration-file-source.json"}[failure]
+        (pair.source / name).write_bytes(b"{}")
+    with pytest.raises(ValueError, match="run database|PostgreSQL"):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.a.state == state and pair.marker.read_bytes() == original
+
+
+@pytest.mark.parametrize("failure", ["source", "freeze", "target"])
+def test_abort_rechecks_the_marker_and_root_after_database_commit(pair, failure):
+    def concurrent_change():
+        if failure == "source":
+            database = pair.source / "platform.sqlite3"
+            database.rename(pair.source / "saved")
+        else:
+            changed = json.loads(pair.marker.read_bytes())
+            if failure == "freeze":
+                changed["source_id"] = str(uuid4())
+            else:
+                changed["target"] = {"snapshot_sha256": pair.a.digest, "instance_id": pair.a.instance,
+                                     "file_id": str(uuid4())}
+            pair.marker.write_text(json.dumps(changed))
+
+    pair.a.before_commit = concurrent_change
+    with pytest.raises(ValueError, match="run database|identities differ|selection changed"):
+        importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.a.state == "ABORTED" and pair.marker.is_file()
+
+
+def test_already_released_abort_does_not_unlink_a_later_marker(pair):
+    importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.a.state == "ABORTED" and not pair.marker.exists()
+    pair.a.before_commit = lambda: pair.marker.write_bytes(b"later")
+    importer.abort_before_activation(pair.a, pair.source, pair.vault)
+    assert pair.marker.read_bytes() == b"later"
+
+
 def test_aborted_database_commit_does_not_unfreeze_before_success(pair):
     pair.a.before_commit = Mock(side_effect=OSError("disconnect"))
     with pytest.raises(OSError, match="disconnect"):
