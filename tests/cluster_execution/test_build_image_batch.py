@@ -225,6 +225,10 @@ def test_failed_command_does_not_retry_or_fall_back_to_a_different_image(pair, m
     with pytest.raises(subprocess.CalledProcessError):
         build(pair)
     assert pair.calls == ["worker-data"] and (pair.args.build_directory / "worker-data.json").is_file()
+    blocked = json.loads((pair.args.build_directory / "control.json").read_bytes())
+    assert blocked["schema"] == single.HELD and blocked["blockers"] == ["missing-build-receipt"]
+    assert blocked["expected_tag"] == pair.receipts["control"]["local_tag"]
+    assert "local_id" not in blocked and "manifest_digest" not in blocked
 
 
 def test_first_result_must_still_exist_during_the_final_readback(pair, monkeypatch):

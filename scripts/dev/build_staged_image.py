@@ -54,19 +54,43 @@ def pinned(path, checksum):
     return json.loads(data, object_pairs_hook=_unique)
 
 
-def _publish(work, target, raw, role, blockers):
-    """Install only verified successes as ordinary receipts. Never overwrite a racing output."""
-    if blockers:
-        evidence = dict(schema=HELD, role=role, blockers=blockers, original_sha256=sha256(raw).hexdigest(),
-                        original_json=raw.decode("utf-8", errors="surrogateescape"))
-        raw = (json.dumps(evidence, sort_keys=True, indent=2) + "\n").encode()
-    ready = work / "checked"
-    with ready.open("xb") as out:
+def _write_new(path, raw):
+    with path.open("xb") as out:
         out.write(raw)
         out.flush()
         os.fsync(out.fileno())
+
+
+def _publish(work, target, raw, request, blockers):
+    """Install only verified successes as ordinary receipts. Never overwrite a racing output."""
+    if blockers:
+        evidence = dict(request, blockers=blockers, original_sha256=sha256(raw).hexdigest(),
+                        original_json=raw.decode("utf-8", errors="surrogateescape"))
+        raw = (json.dumps(evidence, sort_keys=True, indent=2) + "\n").encode()
+    ready = work / "checked"
+    _write_new(ready, raw)
     os.link(ready, target)
     return sha256(raw).hexdigest()
+
+
+def _hold_failed(work, target, pending, request):
+    # Docker can load the tag before the builder writes anything. A matching tag alone
+    # cannot tell whether it was created by this process, or authorize reusing it.
+    if os.path.lexists(target):
+        return
+    try:
+        _publish(work, target, _read(pending), request, ["incomplete-readback"])
+        return
+    except (ValueError, OSError, RuntimeError):
+        # No trustworthy file, or not enough space for another copy. Preserve the
+        # already written intent, even if the child was stopped before --load.
+        pass
+    try:
+        os.link(work / "request.json", target)
+    except FileExistsError:
+        pass
+    except OSError:
+        print("Cannot save build hold. Review the local inventory for", request["expected_tag"], file=sys.stderr)
 
 
 def inspect_stage(root, stage, inputs, extensions):
@@ -230,6 +254,10 @@ def run_locked(root, options, *, snapshot=None, preflight=False, before_build=No
         work = Path(temporary)
         pending = work / "unverified"
         command = build_command(root, stage, recipe, manifest, options, target=pending)
+        request = dict(schema=HELD, blockers=["missing-build-receipt"], role=stage["role"],
+                       source_commit=stage["source_commit"], expected_tag=tag, staged_sha256=options.staged[1],
+                       limits_sha256=options.limits[1])
+        _write_new(work / "request.json", (json.dumps(request, sort_keys=True, indent=2) + "\n").encode())
         if before_build is not None:
             before_build()
         try:
@@ -245,11 +273,10 @@ def run_locked(root, options, *, snapshot=None, preflight=False, before_build=No
                 blocked = finish_batch(result, receipt)
             if blocked:
                 result.update(decision="hold", blockers=blocked)
+            result["receipt_sha256"] = _publish(work, path, raw, request, result["blockers"])
         except BaseException:
-            if pending.is_file() and not pending.is_symlink() and not os.path.lexists(path):
-                _publish(work, path, _read(pending), stage["role"], ["incomplete-readback"])
+            _hold_failed(work, path, pending, request)
             raise
-        result["receipt_sha256"] = _publish(work, path, raw, stage["role"], result["blockers"])
     return result
 
 

@@ -302,6 +302,92 @@ def test_no_ordinary_receipt_visible_before_readback_or_after_an_error(request_c
         assert evidence["original_sha256"] == provisional[0][1]
 
 
+@pytest.mark.parametrize("mode", ["before-load", "after-load", "interrupt", "bad-output", "destination"])
+def test_missing_receipt_keeps_an_intent_but_never_infers_success(request_case, monkeypatch, mode):
+    root, options, receipt, stage = request_case
+    target = options.build = root / "new.json"
+    tag = receipt["local_tag"]
+    calls, tags = [], {}
+    observed = []
+
+    def stop(command, **kwargs):
+        calls.append(command)
+        pending = Path(command[command.index("--receipt") + 1])
+        marker = pending.parent / "request.json"
+        # Even an abrupt stop must leave enough to find the prospective tag.
+        observed.append(marker.read_bytes() if marker.is_file() else None)
+        assert not target.exists()
+        if mode != "before-load":
+            tags[tag] = IDENT
+        if mode == "destination":
+            target.write_bytes(b"concurrent")
+        if mode == "bad-output":
+            pending.symlink_to(options.staged[0])
+        if mode == "interrupt":
+            raise KeyboardInterrupt
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(runner.subprocess, "run", stop)
+    monkeypatch.setattr(inv, "snapshot", lambda: inventory(tags))
+    with pytest.raises(KeyboardInterrupt if mode == "interrupt" else subprocess.CalledProcessError):
+        runner.run(root, options)
+    assert observed[0] is not None
+    if mode == "destination":
+        assert target.read_bytes() == b"concurrent"
+        return
+    assert target.read_bytes() == observed[0]
+    evidence = json.loads(observed[0])
+    assert evidence == dict(schema=runner.HELD, blockers=["missing-build-receipt"], role=stage["role"],
+                            source_commit=COMMIT, expected_tag=tag, staged_sha256=options.staged[1],
+                            limits_sha256=options.limits[1])
+    with pytest.raises(ValueError, match="Only a local build receipt"):
+        store.seal(root, evidence, 1024, 0)
+    options.build = None
+    again = runner.run(root, options)
+    if tags:
+        assert again["blockers"] == ["existing-receipt-required"]
+        options.existing = str(target), sha256(target.read_bytes()).hexdigest()
+        assert runner.run(root, options)["blockers"] == ["held-build-receipt"]
+    else:
+        assert again["decision"] == "build" and not again["built"]
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("failure", ["before", "output", "link"])
+def test_out_of_space_keeps_the_build_error_and_does_not_publish(request_case, monkeypatch, capsys, failure):
+    root, options, receipt, _ = request_case
+    target = options.build = root / "new.json"
+    original, calls = runner._write_new, []
+
+    def limited(path, raw):
+        if path.name == ("request.json" if failure == "before" else "checked"):
+            raise OSError(errno.ENOSPC, "full")
+        original(path, raw)
+
+    def emit(command, **kwargs):
+        calls.append(command)
+        write(Path(command[command.index("--receipt") + 1]), receipt)
+
+    def full(*args):
+        raise OSError(errno.EDQUOT, "cannot link")
+
+    monkeypatch.setattr(runner, "_write_new", limited)
+    if failure == "link":
+        monkeypatch.setattr(os, "link", full)
+    monkeypatch.setattr(runner.subprocess, "run", emit)
+    monkeypatch.setattr(inv, "snapshot", lambda: inventory({receipt["local_tag"]: IDENT} if calls else {}))
+    with pytest.raises(OSError) as err:
+        runner.run(root, options)
+    assert err.value.errno == errno.ENOSPC and len(calls) == int(failure != "before")
+    if failure == "output":
+        held = json.loads(target.read_bytes())
+        assert held["schema"] == runner.HELD and "local_id" not in held
+    else:
+        assert not target.exists()
+    if failure == "link":
+        assert receipt["local_tag"] in capsys.readouterr().err
+
+
 def test_a_private_file_from_an_abruptly_stopped_builder_is_not_reusable(request_case):
     root, options, receipt, _ = request_case
     interrupted = root / (runner.inventory.PENDING + "interrupted")
