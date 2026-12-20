@@ -200,9 +200,13 @@ def compare(root, base, target, catalog, roles):
         for role, candidates in WHEEL_INPUTS.items():
             if path in candidates:
                 return {role} | locks.get(path, set())
-        if path in {LIBERO_INPUTS, "scripts/dev/check_libero_materials.py",
+        if path in {LIBERO_INPUTS, SPECS + "libero/image-inputs/evaluation.json",
+                    "scripts/dev/libero_recipe.py", "scripts/dev/check_libero_materials.py",
                     "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
             return {"bench-libero"}
+        # The evaluator reviews the replay source products, their runtime lock and the shared Debian set.
+        if "replay-libero-cpu" in locks.get(path, ()) or path == SPECS + "maniskill/debian-bookworm-amd64.lock.json":
+            return locks.get(path, set()) | {"bench-libero"}
         if path == "scripts/dev/openpi_sources.py":
             return {"bench-robocasa", "policy-openpi", "policy-openpi-robocasa"}
         if path in {OPENPI_INPUTS, "scripts/dev/check_openpi_materials.py"}:
@@ -221,7 +225,7 @@ def compare(root, base, target, catalog, roles):
         if path == IMAGES + "install_native.py":
             return native | {"worker-resource"}
         if path in {"scripts/dev/prepare_mimicgen_sdists.py", LOCKS + "native-builder.lock.txt"}:
-            return {role for role, _ in SOURCE_BUILDS.values()}
+            return {role for role, _ in SOURCE_BUILDS.values()} | {"bench-libero"}
         if path in {"scripts/dev/prepare_worker_wheels.py", "scripts/dev/wheel_inputs.py"}:
             return native | (python & STANDARD.keys())
         if path.startswith(LOCKS):

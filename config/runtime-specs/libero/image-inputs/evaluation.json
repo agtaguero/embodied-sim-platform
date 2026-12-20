@@ -1,0 +1,23 @@
+{
+  "schema": "sim-platform-libero-image-inputs.v1",
+  "role": "bench-libero",
+  "entrypoint": [
+    "python",
+    "-m",
+    "local_platform.libero_execution.paired"
+  ],
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:13cc673c11ee90d6ba92d95f35f4d8e59148937f1e3b4044788e93268bfe9d2e",
+  "python_version": "3.10.12",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "media_tool": {
+    "filename": "imageio_ffmpeg-0.6.0-py3-none-manylinux2014_x86_64.whl",
+    "sha256": "c7e46fcec401dd990405049d2e2f475e2b397779df2519b544b8aab515195282",
+    "member": "imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2",
+    "executable_sha256": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99",
+    "size": 79826272
+  }
+}

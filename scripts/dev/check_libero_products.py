@@ -12,10 +12,11 @@ from tarfile import TarError
 from zipfile import BadZipFile
 
 if __package__:
-    from . import check_libero_materials as materials, libero_products as products
+    from . import check_libero_materials as materials, libero_products as products, libero_recipe
 else:
     import check_libero_materials as materials
     import libero_products as products
+    import libero_recipe
 
 
 def inspect(store, *, read=Path.read_bytes, verify=False):
@@ -118,8 +119,10 @@ def review(store, commit, *, read, first=None, repeat=None, output=None, min_fre
     inputs, profiles, shared, pins, versions = inspect(store, read=read, verify=compare_mode)
     result = {k: inputs[k] for k in ("role", "lock_sha256", "catalog_sha256", "source_revision", "packages",
                                      "unique_files", "payloads_checked")}
+    image = libero_recipe.inspect(store, read, inputs)
     result.update(
         schema="sim-platform-libero-product-review.v1", source_commit=commit,
+        image_inputs=image,
         python_version=shared["python_version"], source_date_epoch=shared["source_date_epoch"],
         wheel_umask=shared["wheel_umask"], tools={k: {"filename": f, "sha256": h} for k, (f, h) in pins.items()},
         profiles={k: {**{a: b for a, b in p.items() if a != "files"}, "bound_files": len(p["files"])}
@@ -128,7 +131,10 @@ def review(store, commit, *, read, first=None, repeat=None, output=None, min_fre
     )
     if compare_mode:
         proposed, lock, receipts = compare(profiles, versions, shared, inputs, first, repeat, output)
-        result.update(products=receipts, proposed_lock_sha256=sha256(lock).hexdigest())
+        drafts = libero_recipe.proposal(image, lock)
+        proposed.update(drafts)
+        result.update(products=receipts, proposed_lock_sha256=sha256(lock).hexdigest(),
+                      additional_files={k: sha256(v).hexdigest() for k, v in drafts.items()})
         write_proposal(output, proposed, lock, result, min_free)
     return result
 

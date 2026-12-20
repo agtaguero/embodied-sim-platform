@@ -1,0 +1,102 @@
+"""Prepare a non-enrolled LIBERO image proposal. Never import its runtime or fetch tools."""
+
+from hashlib import sha256
+import json
+import stat
+from zipfile import ZipFile
+
+if __package__:
+    from . import check_libero_materials as materials, evaluation_sources
+else:
+    import check_libero_materials as materials
+    import evaluation_sources
+
+
+LOCK = materials.LOCK.parent / "image-inputs/evaluation.json"
+ROLE = "bench-libero"
+PYTHON = "/app/.runtimes/python/worker/bin/python3.10"
+
+
+def media(store, pin):
+    name = pin["filename"]
+    if (set(pin) != {"filename", "sha256", "member", "size", "executable_sha256"}
+            or name != "imageio_ffmpeg-0.6.0-py3-none-manylinux2014_x86_64.whl"
+            or store.wheels.get(name) != pin["sha256"]
+            or pin["member"] != "imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2"
+            or type(pin["size"]) is not int or not 0 < pin["size"] <= 128 * 1024**2):
+        raise ValueError("Missing or incompatible separate FFmpeg distribution")
+    path = store.blob(pin["sha256"])
+    with path.open("rb") as stream:
+        if materials.build.copy_digest(stream) != pin["sha256"]:
+            raise ValueError("Media wheel digest mismatch")
+        stream.seek(0)
+        with ZipFile(stream) as wheel:
+            candidates = [m for m in wheel.infolist() if m.filename.startswith("imageio_ffmpeg/binaries/ffmpeg-")]
+            if len(candidates) != 1:
+                raise ValueError("Expected exactly one FFmpeg executable")
+            member, = candidates
+            mode = member.external_attr >> 16
+            if (member.orig_filename != pin["member"] or member.file_size != pin["size"]
+                    or not stat.S_ISREG(mode) or not mode & stat.S_IXOTH):
+                raise ValueError("Invalid non-root media executable")
+            with wheel.open(member) as content:
+                if materials.build.copy_digest(content) != pin["executable_sha256"]:
+                    raise ValueError("Media executable digest mismatch")
+
+
+def inspect(store, read, inputs):
+    raw = read(LOCK)
+    spec = json.loads(raw)
+    if (set(spec) != {"schema", "role", "entrypoint", "base_image", "runtime_python_image",
+                      "python_version", "system_packages", "media_tool"}
+            or spec["schema"] != "sim-platform-libero-image-inputs.v1" or spec["role"] != ROLE
+            or spec["entrypoint"] != ["python", "-m", "local_platform.libero_execution.paired"]
+            or spec["python_version"] != "3.10.12" or spec["base_image"] == spec["runtime_python_image"]):
+        raise ValueError("Wrong LIBERO image or paired entrypoint")
+    build = materials.build
+    for key in ("base_image", "runtime_python_image"):
+        build.pinned(spec[key])
+    system = spec["system_packages"]
+    replay = json.loads(read(materials.LOCK.with_name("generation-image-build.json")))
+    if spec["base_image"] != replay["base_image"]:
+        raise ValueError("LIBERO interpreter base differs from the locked replay build")
+    if system["lock"] != "../maniskill/debian-bookworm-amd64.lock.json" or system != replay["system_packages"]:
+        raise ValueError("Wrong system lock")
+    debs = read(LOCK.parents[2] / "maniskill/debian-bookworm-amd64.lock.json")
+    rows = list(build.system_requirements(debs))
+    required = {"git", "libegl1", "libegl-mesa0", "libgl1", "libgl1-mesa-dri", "libgomp1"}
+    if (sha256(debs).hexdigest() != system["lock_sha256"] or not required <= {row["name"] for row in rows}
+            or any(row["sha256"] not in store.debs for row in rows)):
+        raise ValueError("Missing or changed system libraries")
+    if "imageio-ffmpeg==0.5.1" not in inputs["wheels"]:
+        raise ValueError("The simulator must retain its own FFmpeg requirement")
+
+    def source_file(key):
+        return read(build.ROOT / key)
+
+    source, = evaluation_sources.selection(source_file, ROLE)
+    record, _ = build.native_source_record(source, source_file)
+    if (source["name"] != source["destination"] or record["commit"] != inputs["source_revision"]
+            or (source["checkout"], record["commit"]) not in store.packs
+            or not {"setup.py", "libero/lifelong", "libero/libero/envs"} <= set(source["paths"])):
+        raise ValueError("Missing LIBERO editable checkout or evaluation files")
+    media(store, spec["media_tool"])
+    return {"spec": spec, "sources": [source], "lock_sha256": sha256(raw).hexdigest(),
+            "indexed_system_packages": len(rows), "media_payload_checked": True,
+            "checkout_payload_checked": False, "system_payloads_checked": False,
+            "base_images_checked": False, "enrolled": False}
+
+
+def proposal(image, lock):
+    spec = image["spec"]
+    media_lock = ("imageio-ffmpeg==0.6.0 --hash=sha256:" + spec["media_tool"]["sha256"] + "\n").encode()
+    # Two environments in the same simulator image. No extra service or GPU allocation.
+    simulator = dict(name="libero", python=PYTHON, version="3.10", pytorch_channel="cpu",
+                     lock="proposed.lock", lock_sha256=sha256(lock).hexdigest(),
+                     imports=["h5py", "numpy", "torch", "torchvision", "mujoco", "grpc", "google.protobuf"],
+                     editable_source=dict(directory="libero-source", distribution="libero", version="0.1.0"))
+    tool = dict(name="libero-media", python=PYTHON, version="3.10", imports=["imageio_ffmpeg"],
+                lock="media.lock", lock_sha256=sha256(media_lock).hexdigest(), install_ffmpeg_tool=True)
+    recipe = {k: spec[k] for k in ("base_image", "runtime_python_image", "system_packages")}
+    recipe.update(schema="sim-platform-runtime-build.v1", runtimes=[simulator, tool], sources=image["sources"])
+    return {"media.lock": media_lock, "candidate-image-build.json": (json.dumps(recipe, indent=2) + "\n").encode()}

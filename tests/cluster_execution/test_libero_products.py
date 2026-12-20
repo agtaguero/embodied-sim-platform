@@ -164,6 +164,9 @@ def pair(tmp_path, monkeypatch):
                   catalog_sha256="c" * 64, source_revision="e" * 40, lock_sha256="b" * 64, unique_files=4, missing=[])
     monkeypatch.setattr(check, "inspect", lambda store, read, verify: (
         dict(inputs, payloads_checked=verify), profiles, SHARED, {}, VERSIONS))
+    monkeypatch.setattr(check.libero_recipe, "inspect", lambda *args: {
+        "spec": json.loads(check.libero_recipe.LOCK.read_bytes()), "sources": [], "enrolled": False,
+    })
     return dict(first=first, repeat=repeat, output=output, min_free=0)
 
 
@@ -185,6 +188,13 @@ def test_proposed_hashes_are_separate_and_not_qualification(pair):
     raw = (output / "proposed.lock").read_bytes()
     assert sha256(raw).hexdigest() == report["proposed_lock_sha256"]
     assert len(raw.splitlines()) == 4
+    draft = json.loads((output / "candidate-image-build.json").read_bytes())
+    runtime, tool = draft["runtimes"]
+    assert runtime["lock_sha256"] == report["proposed_lock_sha256"]
+    assert tool["install_ffmpeg_tool"] and tool["name"] != runtime["name"]
+    assert not report["image_inputs"]["enrolled"]
+    for filename, pin in report["additional_files"].items():
+        assert sha256((output / filename).read_bytes()).hexdigest() == pin
     for item in output.glob("*.whl"):
         assert sha256(item.read_bytes()).hexdigest().encode() in raw
     assert all(path.read_bytes() == before for path, before in original.items())

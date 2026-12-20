@@ -3,9 +3,12 @@
 from hashlib import sha256
 import json
 
-from local_platform.evaluation_protocols import catalog
-from local_platform.libero_execution.reference import REFERENCE_SOURCE_FILES
-from . import build_capability_image as build, openpi_sources, plan_image_updates as updates
+if __package__:
+    from . import build_capability_image as build, openpi_sources, plan_image_updates as updates
+else:
+    import build_capability_image as build
+    import openpi_sources
+    import plan_image_updates as updates
 
 
 # A role cannot redirect its source family or silently use another image's sparse pack.
@@ -67,6 +70,8 @@ def _verify_files(directory, expected):
 
 
 def _protocol(read, role, sources):
+    from local_platform.evaluation_protocols import catalog
+
     protocol = PROTOCOLS[role]
     read("config/evaluation-protocols/index.json")
     raw = read("config/evaluation-protocols/" + protocol + ".json")
@@ -98,6 +103,8 @@ def _protocol(read, role, sources):
 
 def evaluator(root, pin, materials, read):
     """The simulator imports the upstream evaluator and client, even with a separate inference process."""
+    from local_platform.evaluation_protocols import catalog
+
     spec = json.loads(read(updates.SPECS + "policy-pi05-robocasa/source.json"))
     protocol = catalog.get_protocol(PROTOCOLS["bench-robocasa"])
     registered, = [s for s in protocol["sources"] if s["id"] == "robocasa-openpi"]
@@ -122,6 +129,8 @@ def verify(materials, records, read, role, *, evaluator=None):
     main = root / records[0]["destination"]
     sources = {role.removeprefix("bench-"): (records[0], main)}
     if role == "bench-libero":
+        from local_platform.libero_execution.reference import REFERENCE_SOURCE_FILES
+
         _verify_files(main, REFERENCE_SOURCE_FILES)
         # source_identity reports the editable installation's registered origin.
         build.bind_editable(root, records, {"directory": "libero-source"})

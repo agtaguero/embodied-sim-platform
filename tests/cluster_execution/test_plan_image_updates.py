@@ -159,10 +159,14 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
     commit(repo, **{shared: "shared"})
     consumers = {"bench-maniskill", "policy-maniskill-torch", "gen-maniskill",
                  "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot", "bench-simpler"}
-    assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == consumers
+    plan = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(plan) == consumers
+    assert scope(plan, "hold") == {"bench-libero"}
     (repo / shared).unlink()
     commit(repo)
-    assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == consumers
+    plan = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(plan) == consumers
+    assert scope(plan, "hold") == {"bench-libero"}
     descriptor = inventory.read(repo / updates.CAPTURE)
     for key, expected in [
         ("system_packages", {"worker-mujoco", "worker-resource"}),
@@ -207,6 +211,7 @@ def test_wheel_stage_selects_supported_python_roles_only(repo, module):
 
 
 @pytest.mark.parametrize("path", [updates.LIBERO_INPUTS, "scripts/dev/check_libero_materials.py",
+                                  "scripts/dev/libero_recipe.py", updates.SPECS + "libero/image-inputs/evaluation.json",
                                   "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"])
 def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo, path):
     commit(repo, **{path: "new origin hashes"})
@@ -449,6 +454,7 @@ def test_auxiliary_profiles_staging_and_independent_containers_share_the_same_ch
 @pytest.mark.parametrize("path,roles", [
     ("config/runtime-specs/robocasa/mimicgen-build-sdists.json", {"gen-robocasa-mimicgen"}),
     ("config/runtime-specs/libero/generation-build-sdists.json", {"replay-libero-cpu"}),
+    ("config/runtime-specs/libero/generation-linux-amd64-cp310-cpu.lock.txt", {"replay-libero-cpu"}),
     ("config/requirements/native-builder.lock.txt", {"gen-robocasa-mimicgen", "replay-libero-cpu"}),
     ("scripts/dev/prepare_mimicgen_sdists.py", {"gen-robocasa-mimicgen", "replay-libero-cpu"}),
 ])
@@ -456,7 +462,7 @@ def test_source_build_changes_only_select_the_consuming_native_roles(repo, path,
     commit(repo, **{path: "changed"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result) == roles
-    assert not scope(result, "hold")
+    assert scope(result, "hold") == ({"bench-libero"} if "replay-libero-cpu" in roles else set())
 
 
 def test_mimicgen_lock_consumers_follow_real_recipe_reads_but_task_stays_shared(repo):
