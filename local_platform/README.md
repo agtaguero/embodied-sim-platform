@@ -35,8 +35,9 @@
 `model_evaluation/`，`benchmarks/` 适配器依赖 `runners/` 而不反向。
 集群执行分两层：`cluster_execution` 只提供远程执行核心，各领域的集群适配放在自身包内
 （`generation/cluster_capture.py`、`generation_control/cluster_catalog.py`、`runs/cluster.py`、
-`models/cluster_qualification.py`、`model_entry/cluster.py`）；模型资格与外部模型适配由应用工厂
-经 `attach_model_adapters` 注入 `ClusterService`。
+`models/cluster_qualification.py`、`model_entry/cluster.py`、`maniskill_execution/cluster.py`）。
+应用工厂经 `attach_model_adapters` 向 `ClusterService` 注入模型资格、外部模型适配及
+`app/native_routing.py` 绑定的基准准入规则。集群核心不反向导入依赖它的原生执行包。
 生成展示和协调放在 `generation_control`，与 `generation` 的 worker 身份分开。
 展示快照不可用于执行准入；现行严格核验仍由原实现负责。
 模型验证、生成与采集统一要求执行容量租约，测试使用同一合同；普通线程锁不能替代准入。

@@ -107,6 +107,15 @@ def test_download_and_remote_preview_handlers_rebuild_only_control(repo):
     assert set(result["roles"]["control"]["paths"]) == paths
 
 
+def test_cluster_admission_wiring_changes_only_controller(repo):
+    wiring = {"local_platform/app/native_routing.py", "local_platform/cluster_execution/native_adapter.py",
+              "local_platform/maniskill_execution/cluster.py"}
+    commit(repo, **{p: "route" for p in wiring}, **{"local_platform/README.md": "architecture"})
+    change = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(change) == {"control"} and not scope(change, "hold")
+    assert set(change["roles"]["control"]["paths"]) == wiring
+
+
 def test_split_import_and_controller_changes_keep_worker_digests(repo):
     # The API factory assembles these queues and publishers. The worker reads
     # their sealed requests through separate handlers and shared service code.

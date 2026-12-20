@@ -101,9 +101,9 @@ def test_model_adapters_are_attached_once_before_reconciliation():
     service = ClusterService(SimpleNamespace())
     with pytest.raises(RuntimeError, match='attached before'):
         service.start()
-    adapters = dict(model_qualifications=object(), external_models=object())
+    adapters = dict(model_qualifications=object(), external_models=object(), native_routing=object())
     service.attach_model_adapters(**adapters)
-    assert (service.model_qualifications, service.external_models) == tuple(adapters.values())
+    assert (service.model_qualifications, service.external_models, service.native_routing) == tuple(adapters.values())
     with pytest.raises(RuntimeError, match='already attached'):
         service.attach_model_adapters(**adapters)
     assert service.thread is None

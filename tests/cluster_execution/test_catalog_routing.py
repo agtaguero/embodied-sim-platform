@@ -445,6 +445,7 @@ def test_cloud_display_does_not_start_workstation_scan(tmp_path, monkeypatch):
 def native_catalog_rig(tmp_path, monkeypatch, *, source="maniskill_native", package="maniskill_execution",
                        class_name="ManiSkillExecutionService", routes=None, catalog=None):
     from importlib import import_module
+    from local_platform.app import native_routing
     from local_platform.cluster_execution.service import ClusterService
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
     from local_platform.cluster_pod.handlers import run_handler
@@ -455,6 +456,7 @@ def native_catalog_rig(tmp_path, monkeypatch, *, source="maniskill_native", pack
     profile = SimpleNamespace(id="native", image="worker-one", sha256="profile-one")
     configuration = SimpleNamespace(routes=routes or {}, startup_seconds=300)
     cluster = ClusterService(SimpleNamespace(configuration=configuration))
+    cluster.attach_model_adapters(model_qualifications=object(), external_models=object(), native_routing=native_routing)
     monkeypatch.setattr(cluster, "profile_for", lambda handler, *, route: catalog)
     manager = Manager(tmp_path / "data", cluster_execution=cluster)
     service = service_class(manager, ProtocolPlanService(manager.directory), project=tmp_path / "controller")

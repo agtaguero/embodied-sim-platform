@@ -28,7 +28,7 @@ class ClusterService:
         self._native_model_catalogs = ReadCache(max_entries=8)
         self.executor = executor
         # Model families own their cluster adapters; the application attaches them.
-        self.model_qualifications = self.external_models = None
+        self.model_qualifications = self.external_models = self.native_routing = None
         self.interval = interval
         self.stop = threading.Event()
         self.thread = None
@@ -58,15 +58,16 @@ class ClusterService:
         configuration = ClusterConfiguration.load(Path(path))
         return cls(ClusterExecutor.from_configuration(directory, configuration, lookup_recipe=lookup_recipe))
 
-    def attach_model_adapters(self, *, model_qualifications, external_models):
-        if self.model_qualifications is not None or self.external_models is not None:
+    def attach_model_adapters(self, *, model_qualifications, external_models, native_routing):
+        if self.model_qualifications is not None or self.external_models is not None or self.native_routing is not None:
             raise RuntimeError('Cluster model adapters are already attached')
         self.model_qualifications, self.external_models = model_qualifications, external_models
+        self.native_routing = native_routing
         if getattr(getattr(self.executor, "configuration", None), "release_model_qualifications", {}):
             self.executor.release_qualification_binding = model_qualifications.binding
 
     def start(self):
-        if self.model_qualifications is None or self.external_models is None:
+        if self.model_qualifications is None or self.external_models is None or self.native_routing is None:
             raise RuntimeError('Cluster model adapters must be attached before reconciliation starts')
         if self.thread is not None:
             raise RuntimeError('Cluster reconciliation already started')
@@ -285,8 +286,7 @@ class ClusterService:
                     return service.paired_models(self)
             selection = None
             if service.source == "maniskill_native":
-                from . import maniskill_routes
-                profile, selection = maniskill_routes.catalog(self, service)
+                profile, selection = self.native_routing.maniskill.catalog(self, service)
             else:
                 execution = self.native_profile(service, {})
                 topology = (getattr(execution, "policy", None) or {}).get("topology")
@@ -309,7 +309,7 @@ class ClusterService:
             raise HTTPException(503, f"目标镜像的策略目录不可用：{error}")
         if selection is not None:
             try:
-                return maniskill_routes.visible_models(items, selection)
+                return self.native_routing.maniskill.visible_models(items, selection)
             except ValueError as exc:
                 raise HTTPException(503, f"目标镜像的策略目录不可用：{exc}") from exc
         return items

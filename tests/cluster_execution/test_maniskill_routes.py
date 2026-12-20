@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 import pytest
 
+from local_platform.app import native_routing
 from local_platform.cluster_execution import ClusterProfile
 from local_platform.cluster_execution.service import ClusterService
 from local_platform.evaluation_protocols import get_protocol
@@ -43,6 +44,7 @@ def routes(rig, monkeypatch):
     rig.executor.configuration = replace(rig.config, profiles=profiles, volumes=(), routes=mappings,
                                          artifact_backend="s3", callback_url="https://api/internal/v1")
     cluster = ClusterService(rig.executor)
+    cluster.attach_model_adapters(model_qualifications=object(), external_models=object(), native_routing=native_routing)
     ppo_rows = get_protocol("maniskill-ppo-checkpoints.v1")["configurations"]
     lift, = [r for r in ppo_rows if r["checkpoint_id"] == PPO]
     other = next(r for r in ppo_rows if r["checkpoint_id"] != PPO)

@@ -1,7 +1,7 @@
 """Match ManiSkill plans and display rows to administrator-owned checkpoint routes."""
 
-from local_platform.maniskill_execution.contract import PROFILE, PROTOCOL_IDS, VISUAL_PROTOCOL
-from .profile_v2 import MANISKILL_CPU_POLICIES
+from local_platform.cluster_execution.profile_v2 import MANISKILL_CPU_POLICIES
+from .contract import PROFILE, PROTOCOL_IDS, VISUAL_PROTOCOL
 
 
 def _pair(profile):
@@ -54,7 +54,7 @@ def for_plan(cluster, service, request, plan):
 
 def catalog(cluster, service):
     """Resolve the display profile without inventing a default among several execution profiles."""
-    from .native_adapter import catalog_profile
+    from local_platform.cluster_execution.native_adapter import catalog_profile
 
     routes = cluster.executor.configuration.routes
     prefix = service.source + "."

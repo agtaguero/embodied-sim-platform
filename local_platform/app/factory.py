@@ -58,8 +58,10 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     if cluster_execution is not None:
         from local_platform.models.cluster_qualification import ClusterModelQualifications
         from local_platform.model_entry.cluster import ClusterExternalModels
+        from . import native_routing
         cluster_execution.attach_model_adapters(model_qualifications=ClusterModelQualifications(cluster_execution),
-                                                external_models=ClusterExternalModels(cluster_execution))
+                                                external_models=ClusterExternalModels(cluster_execution),
+                                                native_routing=native_routing)
     capacity = None
     if public_app is not None:
         from .public_dispatch import PublicCapacity

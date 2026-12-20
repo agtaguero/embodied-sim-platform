@@ -13,15 +13,9 @@ def execution_profile(cluster, service, request, *, plan=None):
     model_id = request.get("model_id")
     routed = service.source == "simpler_native" or (service.source == "robodojo_native" and model_id in MODEL_IDS.values())
     if service.source == "simpler_native" and plan is not None:
-        from local_platform.simpler_execution.contract import MATCHING, PROTOCOL_ID
-        protocol = plan["protocol"]["id"]
-        if protocol == PROTOCOL_ID and model_id:
-            raise ValueError("Simpler Bridge plans use their frozen checkpoints")
-        if protocol == MATCHING and not model_id:
-            raise ValueError("Select a registered model for Simpler Visual Matching")
+        cluster.native_routing.validate_simpler_plan(plan["protocol"]["id"], model_id)
     if service.source == "maniskill_native" and request.get("plan_id"):
-        from .maniskill_routes import for_plan
-        return for_plan(cluster, service, request, plan)
+        return cluster.native_routing.maniskill.for_plan(cluster, service, request, plan)
     if service.source == "robodojo_native" and model_id and request.get("plan_id"):
         from local_platform.robodojo.contracts import DEFAULT_PROTOCOL
         if service.plans.get(request["plan_id"], full=True)["plan"]["protocol"]["id"] != DEFAULT_PROTOCOL:
@@ -55,12 +49,6 @@ def check_scene_inputs(source, profile, streams, request):
     """Check the selected streams against the image-owned source mount before admission."""
     from .artifact_store import robodojo_inputs, robotwin_inputs
 
-    if source == "libero_native":
-        topology = (getattr(profile, "policy", None) or {}).get("topology")
-        if isinstance(topology, dict):
-            from local_platform.libero_execution.native import validate_checkpoint_tasks
-            # The frozen contract already contains task IDs. No weights, asset scans or GPU needed.
-            validate_checkpoint_tasks(topology["adapter"], (task for row in streams for task in row["task_ids"]))
     binding = profile.source_artifact
     if not binding:
         return  # Image-owned installations are checked by the native preflight.
@@ -114,6 +102,11 @@ def prepare_native(cluster, service, record, contract, request, *, deferred=Fals
     from local_platform.cluster_execution.artifacts import canonical
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
     profile = execution_profile(cluster, service, request, plan=record["plan"])
+    if service.source == "libero_native":
+        topology = (getattr(profile, "policy", None) or {}).get("topology")
+        if isinstance(topology, dict):
+            tasks = (task for row in contract["streams"] for task in row["task_ids"])
+            cluster.native_routing.validate_libero_tasks(topology["adapter"], tasks)
     check_scene_inputs(service.source, profile, contract["streams"], request)
     document = {"schema": "cluster-native-preflight.v1",
         "cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256},

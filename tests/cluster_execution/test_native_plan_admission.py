@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from local_platform.app import native_routing
 from local_platform.cluster_execution.native_adapter import prepare_native
 from local_platform.evaluation_protocols import get_protocol
 from local_platform.libero_execution.contract import PROTOCOL_ID as LIBERO
@@ -23,7 +24,7 @@ def preflight(source, adapter, checkpoint=None):
     qualifications.binding.return_value = {"revision": "registered"}
     cluster = SimpleNamespace(profile_for_model=Mock(return_value=profile), profile_for=Mock(return_value=profile),
                               executor=SimpleNamespace(configuration=configuration), native_checks=checks,
-                              model_qualifications=qualifications)
+                              model_qualifications=qualifications, native_routing=native_routing)
     svc = SimpleNamespace(source=source, manager=SimpleNamespace(models=None))
 
     def admit(protocol, streams, model=None):
