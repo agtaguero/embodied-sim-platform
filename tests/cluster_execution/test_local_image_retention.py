@@ -64,6 +64,21 @@ def test_actual_store_reports_share_one_config_across_two_roles(group):
             assert result["roles"][role]["ordinary"][0]["config"] == key
 
 
+@pytest.mark.parametrize("change", ["legacy", "rebound"])
+def test_docker_coverage_binds_checks_to_config_ids_even_on_the_same_commit(change):
+    state, report = reports()
+    if change == "legacy":
+        report["docker"].pop("objects_sha256", None)
+    else:
+        other = "sha256:" + "7" * 64
+        state, changed = reports({BUILD: NORMAL, COLD: other, WARM: other})
+        assert report["docker"]["checks"] == changed["docker"]["checks"]
+    result = audit.review(state, report)
+    assert not result["simulation"]["check_tags"]
+    assert result["simulation"]["after"] == result["before"]
+    assert "stale-coverage" in result["roles"]["control"]["pairs"][0]["held_by"]
+
+
 def test_another_full_revision_sharing_a_short_tag_prefix_cannot_match():
     state, coverage = reports(docker=False)
     state["objects"][CHECK]["revision"] = COMMIT[:12] + "f" * 28

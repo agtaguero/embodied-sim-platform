@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -95,6 +96,7 @@ def coverage(images, objects):
         groups["checks" if is_check else "unsealed"].append(tag)
     return {
         **{k: sorted(v) for k, v in groups.items()},
+        "objects_sha256": sha256(json.dumps(objects, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
         "local_references": sorted(key for key, row in objects.items() if row["container"] or row["other_aliases"]),
         "external_references_checked": False,
     }

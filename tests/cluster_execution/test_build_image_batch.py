@@ -112,7 +112,7 @@ def test_mixed_reuse_and_build_only_charge_new_role(pair, monkeypatch):
     assert not (pair.args.build_directory / "worker-data.json").exists()
 
 
-@pytest.mark.parametrize("failure", ["post-build-capacity", "concurrent-tag-change"])
+@pytest.mark.parametrize("failure", ["post-build-capacity", "concurrent-tag-change", "concurrent-image-change"])
 @pytest.mark.parametrize("phase", ["last-build", "final-readback"])
 def test_final_held_build_cannot_make_a_failed_batch_reusable(pair, monkeypatch, failure, phase):
     last = []
@@ -125,7 +125,10 @@ def test_final_held_build_cannot_make_a_failed_batch_reusable(pair, monkeypatch,
         if changed and failure == "concurrent-tag-change":
             tags[tools.name(role="web")] = tools.IDENT
         free = 9 if changed and failure == "post-build-capacity" else 30
-        return tools.inventory(tags, free)
+        result = tools.inventory(tags, free)
+        if changed and failure == "concurrent-image-change":
+            result["engine_ids"].append("sha256:" + "f" * 64)
+        return result
 
     monkeypatch.setattr(single.inventory, "snapshot", snapshot)
     result = build(pair)

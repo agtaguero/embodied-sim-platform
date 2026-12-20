@@ -36,16 +36,20 @@ def _chunks(values):
         yield ids[i:i + 64]
 
 
-def _tags():
-    result = {}
+def _references():
+    tags, untagged = {}, set()
     for line in docker("image", "ls", "-a", "--no-trunc", "--format", "{{json .}}"):
         row = json.loads(line)
+        ident = row["ID"]
+        if not ID.fullmatch(ident):
+            raise ValueError("Invalid local image identity")
         if row["Tag"] == "<none>":
+            untagged.add(ident)
             continue
         name = row["Repository"] + ":" + row["Tag"]
-        if not ID.fullmatch(row["ID"]) or result.setdefault(name, row["ID"]) != row["ID"]:
+        if tags.setdefault(name, ident) != ident:
             raise ValueError("Ambiguous local image identity")
-    return result
+    return tags, untagged
 
 
 def _containers():
@@ -77,7 +81,7 @@ def _inspect(ids):
     return result
 
 
-def summarize(tags, images, containers, free):
+def summarize(tags, images, containers, free, *, untagged=()):
     aliases = defaultdict(list)
     for name, ident in tags.items():
         aliases[ident].append(name)
@@ -105,6 +109,8 @@ def summarize(tags, images, containers, free):
     return {
         "schema": "sim-platform-local-build-inventory.v1",
         "tags": sum(len(a["tags"]) for a in objects.values()), "ids": len(objects),
+        # Keep unknown IDs in the engine comparison without billing them to any project role.
+        "engine_ids": sorted(set(tags.values()).union(untagged)),
         "logical_bytes": sum(a["size"] for a in objects.values()), "docker_free_bytes": free,
         "roles": {k: {**v, "ids": len(v["ids"])} for k, v in sorted(roles.items())},
         "objects": objects, "local_references_only": True,
@@ -116,12 +122,12 @@ def snapshot():
     root, = docker("info", "--format", "{{.DockerRootDir}}")
     if not Path(root).is_absolute() or not Path(root).is_dir():
         raise ValueError("Cannot measure the local Docker filesystem")
-    tags = _tags()
+    tags, untagged = _references()
     containers = _containers()
     images = _inspect({ident for name, ident in tags.items() if name.startswith(PREFIX)})
-    if tags != _tags() or containers != _containers():
+    if (tags, untagged) != _references() or containers != _containers():
         raise ValueError("Docker inventory changed during observation")
-    return summarize(tags, images, containers, shutil.disk_usage(root).free)
+    return summarize(tags, images, containers, shutil.disk_usage(root).free, untagged=untagged)
 
 
 def capacity_blockers(state, limits, count, peak):

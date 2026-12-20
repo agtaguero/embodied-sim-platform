@@ -351,9 +351,12 @@ def growth_blockers(state, after, limits, options, outputs, peak):
     blocked = []
     if after_tags != {**before_tags, **outputs}:
         blocked.append("concurrent-tag-change")
+    elif set(after["engine_ids"]) != set(state["engine_ids"]).union(outputs.values()):
+        blocked.append("concurrent-image-change")
     if (after["ids"] > limits["max_ids"] or after["tags"] > limits["max_tags"]
             or after["logical_bytes"] > limits["max_logical_bytes"]
             or after["logical_bytes"] - state["logical_bytes"] > peak
+            or state["docker_free_bytes"] - after["docker_free_bytes"] > peak
             or after["docker_free_bytes"] < limits["reserve_bytes"]
             or shutil.disk_usage(options.scratch_directory).free < options.scratch_free_bytes):
         blocked.append("post-build-capacity")

@@ -57,19 +57,21 @@ def test_unique_ids_are_counted_once_even_with_container_and_external_alias(monk
     monkeypatch.setattr(inv, "docker", fake)
     data = inv.snapshot()
     assert data["tags"] == 2 and data["ids"] == 1 and data["logical_bytes"] == 10
+    assert data["engine_ids"] == sorted([IDENT, OTHER])
     row = data["objects"][IDENT]
     assert row["expected_metadata"] and row["container"] and row["other_aliases"] == 1
     assert row["tags"] == [cold, warm] and "other:stable" not in json.dumps(data)
     assert seen.count(("image", "ls")) == 2
 
 
-@pytest.mark.parametrize("change", ["tags", "containers"])
+@pytest.mark.parametrize("change", ["tags", "containers", "untagged"])
 def test_moving_inventory_does_not_yield_a_plan(monkeypatch, change):
     monkeypatch.setattr(inv.offline_docker, "require_local_engine", lambda: None)
-    monkeypatch.setattr(inv, "docker", lambda *args: ["/"])
-    tags = iter([{}, {name(): IDENT} if change == "tags" else {}])
-    containers = iter([set(), {IDENT}])
-    monkeypatch.setattr(inv, "_tags", lambda: next(tags))
+    value = dict(Repository="other", Tag="stable", ID=IDENT) if change == "tags" else (
+        dict(Repository="<none>", Tag="<none>", ID=OTHER))
+    rows = iter([[], [] if change == "containers" else [json.dumps(value)]])
+    monkeypatch.setattr(inv, "docker", lambda *args: ["/"] if args[0] == "info" else next(rows))
+    containers = iter([set(), {IDENT} if change == "containers" else set()])
     monkeypatch.setattr(inv, "_containers", lambda: next(containers))
     with pytest.raises(ValueError, match="changed"):
         inv.snapshot()
@@ -429,6 +431,29 @@ def test_single_serialized_offline_command_and_capacity_readback(request_case, m
         reused = runner.run(root, options)
         assert reused["decision"] == "reuse" and reused["receipt_sha256"] == output["receipt_sha256"]
         assert Path(options.existing[0]).read_bytes() == prior and len(seen) == 1
+
+
+@pytest.mark.parametrize(("other_before", "other_after", "used", "expected"), [
+    (False, True, 10, ["concurrent-image-change"]),
+    (True, False, 10, ["concurrent-image-change"]),
+    (True, True, 21, ["post-build-capacity"]),
+    (True, True, 20, []),
+])
+def test_engine_counts_include_untagged_and_free_space_delta_even_above_reserve(
+        request_case, monkeypatch, other_before, other_after, used, expected):
+    root, options, receipt, _ = request_case
+    options.build = root / "result"
+    before = dict(inventory({}, free=100), engine_ids=[OTHER] if other_before else [])
+    after = dict(inventory({receipt["local_tag"]: IDENT}, free=100 - used),
+                 engine_ids=[IDENT, OTHER] if other_after else [IDENT])
+    states = iter([before, after])
+    monkeypatch.setattr(inv, "snapshot", lambda: next(states))
+    monkeypatch.setattr(runner.subprocess, "run", lambda cmd, **kw: write(Path(cmd[cmd.index("--receipt") + 1]), receipt))
+    result = runner.run(root, options)
+    assert result["built"] and result["decision"] == ("hold" if expected else "built")
+    assert result["blockers"] == expected
+    saved = runner.pinned(options.build, result["receipt_sha256"])
+    assert saved["schema"] == (runner.HELD if expected else receipt["schema"])
 
 
 def test_concurrent_build_held_even_within_global_limit(request_case, monkeypatch):
