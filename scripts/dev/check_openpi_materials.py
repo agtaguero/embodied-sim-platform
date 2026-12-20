@@ -274,10 +274,10 @@ def build_projects(files, packages, versions, registered, checkout):
         if (data.get("build-system") != {"requires": ["hatchling"], "build-backend": "hatchling.build"}
                 or "hatch" in data.get("tool", {})):
             raise ValueError("Unreviewed OpenPI build backend or build requirements for " + name)
-        # A workspace member is an ordinary nested directory, not a Git submodule.
-        # Ask the recipe validator about its path without claiming a checkout or install.
         editable = {"directory": checkout if not prefix else checkout + "/" + directory,
                     "distribution": name, "version": project["version"]}
+        if prefix:
+            editable["checkout"] = checkout
         try:
             build.editable_packages({"editable_source": editable})
         except ValueError:
@@ -292,6 +292,29 @@ def build_projects(files, packages, versions, registered, checkout):
         "build_tools_in_uv_lock": {name: packages[name]["version"] for name in root["build-system"]["requires"]
                                   if name in packages},
     }
+
+
+def base_projection(store, read, spec, projects, verify):
+    """Validate the actual sparse checkout and both project locations. Never invoke the backend."""
+    name = "openpi-source"
+    paths = sorted(set(spec["files_sha256"]) | BASE_BUILD_FILES.keys())
+    selection = {"family": "policy-pi05", "checkout": name, "name": name, "paths": paths}
+    packages = [{k: projects[key][k] for k in ("directory", "checkout", "distribution", "version")
+                 if k in projects[key]} for key in ("openpi-client", "openpi")]
+    result = dict(source=selection, editable_sources=packages, checked=False)
+    if verify:
+        with tempfile.TemporaryDirectory(dir=store.scratch) as tmp:
+            target = Path(tmp)
+            records = build.stage_registered_sources(
+                [selection], lambda path: read(build.ROOT / path), None, target, store=store)
+            for package in build.editable_packages(result):
+                build.bind_editable(target / "sources", records, package)
+            root = target / "sources" / name
+            for path, expected in {**spec["files_sha256"], **BASE_BUILD_FILES}.items():
+                if sha256((root / path).read_bytes()).hexdigest() != expected:
+                    raise ValueError("Staged OpenPI source differs from the source inventory: " + path)
+            result.update(checked=True, commit=records[0]["commit"], file_count=len(paths))
+    return result
 
 
 def build_toolchain(store, verify):
@@ -343,7 +366,8 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
     report = {
         "schema": "sim-platform-openpi-check.v1", "lock_sha256": sha256(raw).hexdigest(),
         "catalog_sha256": store.checksum, "verified_indexed_payloads": verify,
-        "source": {"revision": spec["revision"], "registered_files": len(spec["files_sha256"]), **layout},
+        "source": {"revision": spec["revision"], "registered_files": len(spec["files_sha256"]), **layout,
+                   "projection": base_projection(store, read, spec, layout["projects"], verify)},
         "build_toolchain": build_toolchain(store, verify),
         "roles": [BASE_ROLE], "base_package_count": len(base), "built": False, "installed": False, "deployed": False,
     }

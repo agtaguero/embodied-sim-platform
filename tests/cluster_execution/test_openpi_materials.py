@@ -322,12 +322,46 @@ def workspace():
     return files, packages, versions, registered
 
 
+def test_assembled_workspace_uses_only_the_selected_commit_and_checks_each_file(tmp_path, workspace, monkeypatch):
+    files, _, _, modules = workspace
+    raw = {**files, **{key: b"pass" for key in modules}}
+    for path, data in raw.items():
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    git = check.build.git
+    git(tmp_path, "init", "-q", "--template=")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+        "-c", "commit.gpgSign=false", "commit", "-qm", "frozen")
+    revision = git(tmp_path, "rev-parse", "HEAD")
+    name = "openpi-source"
+    store = SimpleNamespace(packs={(name, revision)}, scratch=tmp_path, repository=lambda *_: tmp_path)
+    layout = check.build_projects(*workspace, name)
+    spec = dict(repository="https://example.invalid/openpi.git", revision=revision,
+                files_sha256={k: sha256(data).hexdigest() for k, data in raw.items() if k not in check.BASE_BUILD_FILES})
+    monkeypatch.setattr(check, "BASE_BUILD_FILES", layout["packaging_sha256"])
+    (tmp_path / check.CLIENT_PROJECT).write_text("uncommitted")
+
+    def run(verify):
+        return check.base_projection(store, lambda _: json.dumps(spec).encode(), spec, layout["projects"], verify)
+
+    assert not run(False)["checked"]
+    result = run(True)
+    assert result["checked"] and result["file_count"] == len(raw) and result["commit"] == revision
+    assert [p["distribution"] for p in result["editable_sources"]] == ["openpi-client", "openpi"]
+    spec["files_sha256"]["src/openpi/__init__.py"] = "0" * 64
+    with pytest.raises(ValueError, match="Staged OpenPI source"):
+        run(True)
+
+
 def test_nested_editable_is_not_a_gitlink_and_the_two_clients_can_disagree(workspace):
     base = check.build_projects(*workspace, "openpi-source")
     assert base["projects"]["openpi"]["native_path_accepted"] is True
     assert base["build_tools_in_uv_lock"] == {}
     client = base["projects"]["openpi-client"]
-    assert client["native_path_accepted"] is False and client["declaration_conflicts"] == {}
+    assert client["native_path_accepted"] is True and client["declaration_conflicts"] == {}
+    assert client["checkout"] == "openpi-source"
     assert client["directory"] == "openpi-source/packages/openpi-client"
     assert client["build_system"] == {"requires": ["hatchling"], "build-backend": "hatchling.build"}
     files = workspace[0]

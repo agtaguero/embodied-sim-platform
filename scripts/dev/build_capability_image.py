@@ -777,8 +777,23 @@ def stage_registered_sources(sources, read, directory, materials, *, store=None,
     return records
 
 
+def editable_checkout(package):
+    """A checkout identifies a Git tree. A workspace member installs a directory within that tree."""
+    required = {"directory", "distribution", "version"}
+    if (not isinstance(package, dict) or not required <= package.keys() <= required | {"checkout"}
+            or not all(isinstance(value, str) for value in package.values())):
+        raise ValueError("Expected an editable project declaration")
+    checkout = package.get("checkout", package["directory"])
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}(?:/[A-Za-z0-9][A-Za-z0-9_-]*)?", checkout):
+        raise ValueError("Expected a registered editable checkout")
+    if "checkout" in package and not re.fullmatch(re.escape(checkout) + r"(?:/[A-Za-z0-9][A-Za-z0-9_-]*)+",
+                                                  package["directory"]):
+        raise ValueError("Expected an editable member below the registered checkout")
+    return checkout
+
+
 def editable_packages(runtime):
-    """Preserve older single-package receipts and the ordering of nested editable checkouts."""
+    """Preserve ordering across repositories, registered submodules and in-tree projects."""
     if "editable_source" in runtime and "editable_sources" in runtime:
         raise ValueError("Specify one editable source list")
     if "editable_source" in runtime:
@@ -791,10 +806,8 @@ def editable_packages(runtime):
         raise ValueError("Expected registered editable packages outside of compatibility mode")
     seen_paths, seen_names = set(), set()
     for package in sources:
-        if (not isinstance(package, dict) or set(package) != {"directory", "distribution", "version"}
-                or not all(isinstance(value, str) for value in package.values())
-                or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}(?:/[A-Za-z0-9][A-Za-z0-9_-]*)?", package["directory"])
-                or not NAME.fullmatch(package["distribution"])
+        editable_checkout(package)
+        if (not NAME.fullmatch(package["distribution"])
                 or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", package["version"])
                 or package["directory"] in seen_paths or package["distribution"] in seen_names):
             raise ValueError("An editable runtime package needs a unique source and exact distribution version")
@@ -810,16 +823,52 @@ def editable_settings(runtime):
     return {key: runtime[key]}
 
 
-def bind_editable(sources, records, package):
-    directory = package["directory"]
-    record = next((row for row in records if row["destination"] == directory), None)
-    if record is None or not {"setup.py", "pyproject.toml"}.intersection(record["paths"]):
+def editable_owner(records, package):
+    directory = editable_checkout(package)
+    owners = [row for row in records if row["destination"] == directory]
+    if len(owners) != 1:
+        raise ValueError("Editable package needs exactly one registered source checkout")
+    record, = owners
+    if "checkout" in package:
+        member = package["directory"]
+        if any(row["destination"].startswith(directory + "/") and
+               (member == row["destination"] or member.startswith(row["destination"] + "/")) for row in records):
+            raise ValueError("Editable member crosses another checkout")
+        prefix = member[len(directory) + 1:] + "/"
+        module = package["distribution"].replace("-", "_")
+        files = [prefix + "pyproject.toml", prefix + "src/" + module + "/__init__.py"]
+        if not all(any(name == p or name.startswith(p + "/") for p in record["paths"]) for name in files):
+            raise ValueError("Select the workspace member's pyproject.toml and source module")
+        return record, files
+    if not {"setup.py", "pyproject.toml"}.intersection(record["paths"]):
         raise ValueError("Editable package needs a selected installer from the pinned source checkout")
+    return record, []
+
+
+def bind_editable(sources, records, package):
+    record, member_files = editable_owner(records, package)
+    directory = record["destination"]
+    checkout = sources / directory
+    if member_files:
+        project = sources / package["directory"]
+        if (project.absolute() != project.resolve() or not project.is_dir()
+                or Path(git(project, "rev-parse", "--show-toplevel")) != checkout.resolve()
+                or git(checkout, "rev-parse", "HEAD") != record["commit"]):
+            raise ValueError("Workspace member is not inside the registered checkout at the selected commit")
+        for name in member_files:
+            file = checkout / name
+            if file.absolute() != file.resolve() or not file.is_file():
+                raise ValueError("Missing regular editable project file: " + name)
+            obj = git(checkout, "hash-object", "--no-filters", "--", name)
+            expected = git(checkout, "ls-tree", "HEAD", "--", name).split("\t", 1)[0]
+            if expected not in {"100644 blob " + obj, "100755 blob " + obj}:
+                raise ValueError("Workspace member differs from the registered tree: " + name)
     repository = record["repository"]
     if "/" in directory:
         parent, module = directory.split("/")
         root = sources / parent
-        if (not any(row["destination"] == parent and ".gitmodules" in row["paths"] for row in records)
+        parents = [row for row in records if row["destination"] == parent and ".gitmodules" in row["paths"]]
+        if (len(parents) != 1 or member_files and git(root, "rev-parse", "HEAD") != parents[0]["commit"]
                 or git(root, "ls-tree", "HEAD", "--", module).split("\t", 1)[0] != "160000 commit " + record["commit"]):
             raise ValueError("Editable submodule must match its selected parent gitlink")
         options = ("config", "--no-includes", "--file", ".gitmodules", "--get")
@@ -832,7 +881,7 @@ def bind_editable(sources, records, package):
     if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
             or origin.query or origin.fragment):
         raise ValueError("An editable package requires a registered credential-free HTTPS origin")
-    git(sources / directory, "config", "remote.origin.url", repository)
+    git(checkout, "config", "remote.origin.url", repository)
 
 
 def runtime_environment(runtime):

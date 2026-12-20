@@ -636,6 +636,15 @@ Linux 上的基础镜像导入、直接构建和批量构建共用同一网络�
 gitlink 路径。构建使用本地 Git 提交、目录树和选定源码的文件对象，保留完整路径索引。
 未选中的资产只保留索引条目。缺少所选对象时构建失败，禁用 Git 的自动补取和 LFS 下载。
 请将 HDF5 等数据文件单独入库。若源码路径含未解析的 LFS 指针，先核对来源和材料清单。
+
+同一仓库的多个 Python 项目按 `editable_sources` 顺序登记。`directory` 始终是相对
+`/app/.runtimes/sources` 的安装目录。仅在安装同一源码树内的子项目时，另给
+`checkout`，值为已选仓库的 `destination`。例如客户端使用
+`directory=openpi-source/packages/openpi-client` 和 `checkout=openpi-source`。
+成员须来自该提交，选入其 `pyproject.toml` 及 `src/<包名>/__init__.py`。
+所属仓库本身是子模块时仍校验父提交、gitlink 和登记来源，禁止跨越另一个 checkout。
+安装记录须指向成员实际目录。项目选择只影响源码层，已有 wheel 依赖层继续共用。
+
 设置 `catalog_id` 后，worker 的配方查询和冻结会使用该镜像解释器。
 手动 MuJoCo 采集镜像的输入已经固定。可执行以下命令产生本地 OCI 回执。
 
