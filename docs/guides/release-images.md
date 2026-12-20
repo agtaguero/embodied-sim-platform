@@ -244,6 +244,23 @@ python3 -B -m scripts.dev.check_libero_products --commit "$COMMIT" \
 结果分开标记 `payloads_checked` 和 `image_inputs` 下的各项核验，保留材料批次链。
 它不会执行第三方安装脚本、接触 Docker、生成成品锁或授予验收资格。
 
+用于 EGL 编译的 [GCC 11.4 和 Make 4.3 输入锁](../../config/runtime-specs/libero/image-inputs/egl-toolchain.lock.json)
+独立于 Python 依赖。只在具有匹配系统包的构建机上运行一次 `--capture`。它按组核对程序、头文件、编译和链接库，
+在写入前比对完整归档摘要。已有归档时直接从第二条命令开始，无需原主机、原 Python 环境或 dpkg。
+归档和解开目录都使用独立的绝对路径，写入时须为新路径。验证脚本仅依赖 Python 3.10 以上的标准库。
+
+```bash
+python3 -B -m scripts.dev.libero_toolchain --capture "$NEW_KIT" --min-free-bytes "$RESERVE"
+python3 -B -m scripts.dev.libero_toolchain --archive "$NEW_KIT"
+python3 -B -m scripts.dev.libero_toolchain --archive "$NEW_KIT" --stage "$NEW_ROOT" --min-free-bytes "$RESERVE"
+```
+
+归档约 98 MiB，解开另预留 120 MiB。仅在构建时只读挂载解开的目录。以下约定适用于已验证的 amd64
+构建环境。以挂载点为 `SYSROOT`，编译工具取自其 `usr/bin`，编译器运行库取自 `support`，
+对 C、C++ 编译及链接统一传 `--sysroot`。不将这些库加入仿真镜像或宿主全局路径。
+该归档不含 Python、CMake、Python 后端或上游软件包。三份源码仍需单独的离线构建授权。
+成品复核输出的 `compiler_archive` 只给出应使用的摘要和字节数，不能证明某个 wheel 的编译来源。
+
 获得构建许可、使用固定工具链和不同干净目录完成两次离线构建后，可在首条源码成品复核命令中追加
 `--first "$FIRST" --repeat "$REPEAT" --output "$NEW" --min-free-bytes "$RESERVE"`。
 两个绝对路径各只放三个原始 wheel。复核全部原件和既有成品，再比对 RECORD、目标依赖、源码、脚本、许可和两个 EGL 可执行文件。

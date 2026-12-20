@@ -1,0 +1,44 @@
+{
+  "schema": "sim-platform-libero-toolchain.v1",
+  "role": "bench-libero",
+  "compiler": "gcc-11",
+  "version": "11.4.0",
+  "make": "4.3",
+  "target": "x86_64-linux-gnu",
+  "archive": {
+    "sha256": "34f937fa7568917718c25e020d55b3942fdeefb540de72b86c9d6f33063a6a1c",
+    "bytes": 102502400
+  },
+  "groups": {
+    "compiler": {
+      "files": 10,
+      "bytes": 60373874,
+      "sha256": "6dc26f28cc7269fdfc0a3e8e1a64802ad4ff39ccdf7346d1250032630c7a2734"
+    },
+    "headers": {
+      "files": 2343,
+      "bytes": 21827589,
+      "sha256": "3b4f6faa88cbb6bb9dd9f19ab7bf2754bb2d3c70cf566165cbb4b82df1ccb0c4"
+    },
+    "libraries": {
+      "files": 9,
+      "bytes": 9459032,
+      "sha256": "e233f96acec0ccc516c66cfd67e319aa03558424b1c0301a4bfdda2f7a2733fa"
+    },
+    "programs": {
+      "files": 7,
+      "bytes": 4432080,
+      "sha256": "d4520fcb0d7f6ed19982ce549f91b9fc5db022f8e80b12c8349feca8244371bd"
+    },
+    "runtime": {
+      "files": 5,
+      "bytes": 4559104,
+      "sha256": "c8177e51e7e7e102836cfc3acd08580ff60367da3c4edc2651b84b2294970d4b"
+    },
+    "startup": {
+      "files": 8,
+      "bytes": 9641,
+      "sha256": "ae1d7c9c036dd2a9a7c42c9af2951dcaf23e2fc9bf66b0155d93274e290b6fe8"
+    }
+  }
+}

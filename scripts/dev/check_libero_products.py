@@ -13,11 +13,12 @@ import tempfile
 from zipfile import BadZipFile
 
 if __package__:
-    from . import check_libero_materials as materials, libero_products as products, libero_recipe
+    from . import check_libero_materials as materials, libero_products as products, libero_recipe, libero_toolchain
 else:
     import check_libero_materials as materials
     import libero_products as products
     import libero_recipe
+    import libero_toolchain
 
 
 def inspect(store, *, read=Path.read_bytes, verify=False):
@@ -121,8 +122,10 @@ def review(store, commit, *, read, first=None, repeat=None, output=None, min_fre
     result = {k: inputs[k] for k in ("role", "lock_sha256", "catalog_sha256", "source_revision", "packages",
                                      "unique_files", "payloads_checked")}
     image = libero_recipe.inspect(store, read, inputs)
+    compiler = libero_toolchain.locked(read)
     result.update(
         schema="sim-platform-libero-product-review.v1", source_commit=commit,
+        compiler_archive=compiler["archive"], compiler_provenance_checked=False,
         image_inputs=image,
         python_version=shared["python_version"], source_date_epoch=shared["source_date_epoch"],
         wheel_umask=shared["wheel_umask"], tools={k: {"filename": f, "sha256": h} for k, (f, h) in pins.items()},
