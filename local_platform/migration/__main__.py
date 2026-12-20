@@ -14,6 +14,8 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="operation", required=True)
     snapshot = commands.add_parser("snapshot", help="Freeze a drained legacy root and create its verified vault")
     snapshot.add_argument("--source-commit", help="Full source revision when known")
+    snapshot.add_argument("--history-from", nargs=2, metavar=("VAULT", "SNAPSHOT_SHA256"),
+                          help="Original snapshot for a restore-legacy root containing retired history")
     snapshot.add_argument("--source", type=Path, required=True)
     snapshot.add_argument("--vault", type=Path, required=True)
     load = commands.add_parser("import", help="Import and read back an isolated PostgreSQL target")
@@ -65,13 +67,19 @@ def main(argv=None):
     if args.operation == "snapshot":
         from .snapshot import capture
 
-        manifest = capture(args.source, args.vault, source_commit=args.source_commit)
+        manifest = capture(args.source, args.vault, source_commit=args.source_commit, history_from=args.history_from)
         report = {
             "source_id": manifest["source_id"],
             "snapshot_sha256": manifest["sha256"],
             "databases": len(manifest["databases"]),
             "files": len(manifest["files"]),
         }
+        if "retained_history" in manifest:
+            from .history import entries
+
+            report["retained_history_rows"] = sum(
+                row["count"] for source, _, row in entries(manifest) if source != manifest["source_id"]
+            )
     elif args.operation == "hydrate":
         from .materialize import materialize
 

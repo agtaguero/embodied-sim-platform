@@ -132,6 +132,8 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
                 return []
             if "FROM pg_catalog.pg_tables" in query:
                 return Mock(fetchall=lambda: [])
+            if "FROM remote_attempts" in query:
+                return Mock(fetchone=lambda: native_attempt)
             assert "FROM tasks" in query or "FROM artifact_uploads" in query
             return Mock(fetchone=lambda: None)
 
@@ -155,6 +157,12 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
         reverse.reverse(None, vault, live, restored)
     assert not restored.exists()
     authority["snapshot_sha256"] = manifest["sha256"]
+    # Legacy controller calls can create attempts outside the versioned task ledger.
+    native_attempt = (1,)
+    with pytest.raises(ValueError, match="attempt history"):
+        reverse.reverse(None, vault, live, restored)
+    assert not restored.exists()
+    native_attempt = None
     history = vault / manifest["history"]["cluster"]["snapshot"]
     original = history.read_bytes()
     with monkeypatch.context() as patch:
@@ -170,3 +178,16 @@ def test_reverse_requires_the_frozen_instance_and_snapshot(tmp_path, monkeypatch
     assert (restored / "migration-history" / history.name).read_bytes() == original
     assert (restored / new).read_bytes() == b"after cutover"
     assert not (restored / old).exists()
+    # A restore followed by another forward migration must retain the original evidence
+    # without reactivating its SQLite attempt store or old worker credentials.
+    retry = tmp_path / "retry"
+    with pytest.raises(ValueError, match="history-from"):
+        capture(restored, retry)
+    again = capture(restored, retry, history_from=(vault, manifest["sha256"]))
+    assert again["source_id"] != manifest["source_id"] and not again["history"]
+    records = again["retained_history"][manifest["source_id"]]["history"]
+    assert records["cluster"]["count"] == 1
+    assert (retry / records["cluster"]["snapshot"]).read_bytes() == original == history.read_bytes()
+    assert not (restored / "cluster-attempts.sqlite3").exists()
+    assert [item["path"] for item in again["files"]] == [new]
+    verify_snapshot(retry, again)

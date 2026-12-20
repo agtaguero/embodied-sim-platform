@@ -8,7 +8,8 @@ from uuid import UUID
 
 from local_platform.migration.artifacts import snapshot_files
 from local_platform.migration.files import generation_document
-from local_platform.migration.snapshot import HISTORY, read_manifest
+from local_platform.migration.history import entries
+from local_platform.migration.snapshot import read_manifest
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.file_paths import FILE_ROOTS, private_file
 from scripts.dev.plan_workstation_storage import file_sizes
@@ -63,10 +64,12 @@ def _load(directory, expected):
         databases[domain] = _identity(db, "bytes")
         for name, row in db["tables"].items():
             tables[domain + "." + name] = _identity(row, "count")
-    for domain, log in body["history"].items():
-        if domain not in HISTORY or log["source"] != HISTORY[domain] or log["snapshot"] != domain + "-history.jsonl":
-            raise ValueError("Unexpected historical collection")
-        histories[domain] = _identity(log, "bytes", "count")
+    history_rows = retained = 0
+    for origin, domain, log in entries(body):
+        histories.setdefault(domain, []).append((origin if origin != source else None, _identity(log, "bytes", "count")))
+        history_rows += log["count"]
+        if origin != source:
+            retained += log["count"]
 
     objects = {v["sha256"]: v["bytes"] for v in files.values()}
     summary = {
@@ -74,7 +77,7 @@ def _load(directory, expected):
         "tool_version": body["tool_version"], "sqlite_version": body["sqlite_version"],
         "database_bytes": sum(size for _, size in databases.values()),
         "tables": len(tables), "rows": sum(count for _, count in tables.values()),
-        "history_rows": sum(count for _, _, count in histories.values()),
+        "history_rows": history_rows, "retained_history_rows": retained,
         **file_sizes(files),
     }
     return {"source": body["source_id"], "summary": summary, "databases": databases, "tables": tables,

@@ -178,6 +178,22 @@ py=.venv/bin/python
 "$py" -m local_platform.migration restore-legacy --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERED_SQLITE_ROOT"
 ```
 
+旧格式无法保存目标端新增的任务、独立执行尝试或新对象版本。遇到这些记录时保留冻结库，走联合恢复。
+回迁成功且 `historical_evidence_retained` 为真时，退役的执行和容量记录仅存放在
+`migration-history/`，不重建活动租约。保留这个目录、同级来源记录及原快照。
+若以后从这个恢复根重新迁出，先核对原快照回执中独立保存的逻辑摘要 `snapshot_sha256`。
+停写排空后，把原快照与新空目标分开指定。只有实际执行迁移演练时才运行下列命令。
+
+```bash
+"$py" -m local_platform.migration snapshot --source "$RECOVERED_SQLITE_ROOT" \
+  --vault "$NEXT_PRIVATE_VAULT" --history-from "$PRIVATE_VAULT" "$PRIOR_SNAPSHOT_SHA256"
+```
+
+已有旧版归档但缺同级来源记录时，同样需要独立摘要。逐项核对文件名、长度和散列，只读原快照清单。
+第一次迁出仍用 v1，有跨代历史时使用 v2，须由支持 v2 的工具读回。
+对照回执的 `retained_history_rows` 和导入的 `historical_rows`，按原来源和尝试 ID 核对历史详情。
+多次回退始终传入最近一次回迁所用的原快照，历史按原来源各保留一份。
+
 运行联合备份与恢复的维护环境须能调用匹配数据库版本的 `pg_dump` 和 `pg_restore`，可通过
 `PG_BINDIR` 指定客户端目录。请用独立的空目标库，先核对端点和库名，保持原写端冻结。
 `restore-postgres` 核对归档长度和目标库。空目标在新文件根的父目录所在文件系统另需

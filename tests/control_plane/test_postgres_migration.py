@@ -456,8 +456,9 @@ def test_activation_rechecks_hydrated_bytes_under_the_verified_authority(tmp_pat
         assert db.execute("SELECT state FROM domain_authority").fetchone() == ("ACTIVE",)
 
 
+@pytest.mark.parametrize("recovered", [False, True])
 def test_retired_attempt_is_readable_but_cannot_issue_a_new_worker_token(
-    tmp_path, postgres_credentials, base_rig, monkeypatch
+    tmp_path, postgres_credentials, base_rig, monkeypatch, recovered
 ):
     from local_platform.app.factory import create_app
     from local_platform.cluster_execution.store import AttemptStore
@@ -480,9 +481,20 @@ def test_retired_attempt_is_readable_but_cannot_issue_a_new_worker_token(
         assert retired["cleanup_complete"] and retired["objects_cleaned"]
     source = capture(root, vault)
     assert old_token.encode() not in (vault / "cluster-history.jsonl").read_bytes()
+    current = source
+    if recovered:
+        from local_platform.migration.history import preserve
+
+        root = tmp_path / "recovered"
+        Store(root).db.close()
+        assert preserve(vault, root, source)
+        next_vault = tmp_path / "recovered-vault"
+        current = capture(root, next_vault, history_from=(vault, source["sha256"]))
+        assert current["source_id"] != source["source_id"]
+        vault = next_vault
     assert import_snapshot(credential, vault)["historical_rows"] >= 1
     materialize(vault, files)
-    activate(credential, source_id=source["source_id"], source=root, current_files=files)
+    activate(credential, source_id=current["source_id"], source=root, current_files=files)
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
     token = secrets.token_hex(24)
     monkeypatch.setenv("SIM_PLATFORM_AUTH_TOKEN", token)

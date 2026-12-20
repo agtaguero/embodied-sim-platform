@@ -12,6 +12,7 @@ from local_platform.persistence.freeze import ordinary_path, snapshot_connection
 from local_platform.persistence.postgres import connect, require_schema
 from .files import generation_document, object_path, regular_stream
 from .handoff import frozen_source, prepare_activation, sync_directory
+from .history import entries
 from .readback import verify_datasets, verify_documents
 from .snapshot import encoded, read_manifest, verify_snapshot
 from .tables import domain_tables, import_table
@@ -61,7 +62,7 @@ def copy_files(db, vault, manifest):
 
 
 def copy_history(db, vault, manifest):
-    for domain, record in manifest["history"].items():
+    for source_id, domain, record in entries(manifest):
         # Bind the transaction to the raw rows it consumed, including JSONL order and framing.
         checksum, size, count = sha256(), 0, 0
         with regular_stream(vault / record["snapshot"]) as (stream, info):
@@ -74,7 +75,7 @@ def copy_history(db, vault, manifest):
                 item = json.loads(line)
                 raw = encoded(item["document"])
                 document = (raw.decode(), sha256(raw).hexdigest())
-                identity = (manifest["source_id"], domain, item["collection"], encoded(item["key"]).decode())
+                identity = (source_id, domain, item["collection"], encoded(item["key"]).decode())
                 db.execute(
                     """INSERT INTO historical_records(source_id,domain,collection,key,document,digest)
                     VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
@@ -90,7 +91,7 @@ def copy_history(db, vault, manifest):
         if size != record["bytes"] or checksum.hexdigest() != record["sha256"]:
             raise ValueError("Historical snapshot bytes changed")
         n = db.execute(
-            "SELECT count(*) FROM historical_records WHERE source_id=%s AND domain=%s", (manifest["source_id"], domain)
+            "SELECT count(*) FROM historical_records WHERE source_id=%s AND domain=%s", (source_id, domain)
         ).fetchone()[0]
         if n != record["count"] or count != record["count"]:
             raise ValueError("Historical row count differs from source")
@@ -153,7 +154,7 @@ def import_snapshot(credential, vault):
         "retained_empty_tables": sorted(retained),
         "files": len(manifest["files"]),
         "readback": readback,
-        "historical_rows": sum(r["count"] for r in manifest["history"].values()),
+        "historical_rows": sum(row["count"] for _, _, row in entries(manifest)),
     }
 
 

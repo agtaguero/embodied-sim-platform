@@ -16,7 +16,9 @@ import tempfile
 from local_platform.version import VERSION
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import freeze_for_snapshot, ordinary_path, snapshot_connection, sync_directory
+from . import history as archive
 from .files import inventory, object_path, stream_digest
+from .history import HISTORY
 from .tables import SQLITE_TABLES, DomainTable, measure, quote
 
 
@@ -27,7 +29,6 @@ ORDINALS = {
     "assets": {"acquisition_operations"},
     "resources": {"versions", "native_resource_trials"},
 }
-HISTORY = {"cluster": "cluster-attempts.sqlite3", "capacity": "execution-capacity.sqlite3"}
 LOCAL_ONLY = {"worker_token", "pid", "supervisor_pid", "worker_pid", "process_id"}
 
 
@@ -49,9 +50,12 @@ def write_document(path, value):
 
 def read_manifest(vault):
     body = json.loads(ordinary_path(vault / "snapshot.json").read_bytes())
-    expected = body.pop("sha256")
-    if body.get("schema") != "sim-platform-domain-snapshot.v1" or sha256(encoded(body)).hexdigest() != expected:
+    expected = body.pop("sha256", None) if isinstance(body, dict) else None
+    if (not expected or body.get("schema") not in (archive.LEGACY, archive.RETAINED)
+            or sha256(encoded(body)).hexdigest() != expected):
         raise ValueError("Invalid migration manifest digest")
+    if body["schema"] == archive.RETAINED or {"retained_history", "history_parent"}.intersection(body):
+        list(archive.entries(body))
     return {**body, "sha256": expected}
 
 
@@ -154,14 +158,17 @@ def private_vault(root, path):
         os.close(fd)
 
 
-def capture(root, vault, *, source_commit=None):
+def capture(root, vault, *, source_commit=None, history_from=None):
     if source_commit is not None and not re.fullmatch(r"[0-9a-f]{40}", source_commit):
         raise ValueError("Source revision must be a full Git SHA")
     root = ordinary_path(root, strict=True)
     with private_vault(root, vault) as destination, freeze_for_snapshot(root) as frozen:
         source_id = frozen["source_id"]
+        prior = archive.select(root, history_from)
         if (destination / "snapshot.json").is_file():
             manifest = read_manifest(destination)
+            if manifest.get("history_parent") != archive.parent(prior):
+                raise ValueError("The recorded history source differs from the supplied snapshot")
             if manifest["source_id"] != source_id:
                 raise ValueError("The vault belongs to a different frozen source")
             if source_commit is not None and manifest.get("source_commit") != source_commit:
@@ -176,10 +183,10 @@ def capture(root, vault, *, source_commit=None):
             return manifest
         if "target" in frozen:
             raise ValueError("A selected target requires its original snapshot")
-        return _publish_snapshot(root, destination, source_id, source_commit)
+        return _publish_snapshot(root, destination, source_id, source_commit, prior)
 
 
-def _publish_snapshot(root, destination, source_id, source_commit):
+def _publish_snapshot(root, destination, source_id, source_commit, prior):
     with tempfile.TemporaryDirectory(dir=destination, prefix=".capture-") as staging:
         vault = Path(staging)
         domains = {
@@ -191,7 +198,7 @@ def _publish_snapshot(root, destination, source_id, source_commit):
             for d, path in HISTORY.items() if ordinary_path(root / path).exists()
         }
         value = {
-            "schema": "sim-platform-domain-snapshot.v1",
+            "schema": archive.LEGACY,
             "source_id": source_id,
             "source_commit": source_commit,
             "tool_version": VERSION,
@@ -200,6 +207,10 @@ def _publish_snapshot(root, destination, source_id, source_commit):
             "history": history,
             "files": inventory(root, vault),
         }
+        if prior is not None:
+            value.update(schema=archive.RETAINED, history_parent=archive.parent(prior),
+                         retained_history=archive.carry(root, vault, prior))
+            list(archive.entries(value))
         value["sha256"] = sha256(encoded(value)).hexdigest()
         write_document(vault / "snapshot.json", value)
         # File bytes were synced during capture. Persist the directory entries
@@ -234,12 +245,8 @@ def verify_snapshot(vault, manifest, *, stage_artifacts=None):
             raise ValueError("Unrecognized snapshot database")
         if stream_digest(ordinary_path(vault / record["snapshot"])) != (record["sha256"], record["bytes"]):
             raise ValueError("Sealed SQLite snapshot bytes changed: " + domain)
-    for domain, record in manifest["history"].items():
-        if (
-            domain not in HISTORY
-            or record["snapshot"] != domain + "-history.jsonl"
-            or stream_digest(vault / record["snapshot"]) != (record["sha256"], record["bytes"])
-        ):
+    for _, _, record in archive.entries(manifest):
+        if stream_digest(vault / record["snapshot"]) != (record["sha256"], record["bytes"]):
             raise ValueError("Historical snapshot bytes changed")
     sizes, checked, copies = {}, set(), []
     for record in manifest["files"]:

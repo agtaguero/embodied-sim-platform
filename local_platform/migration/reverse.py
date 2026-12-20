@@ -14,7 +14,8 @@ from psycopg import sql
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, ordinary_path, snapshot_connection, unclosed_work
 from local_platform.persistence.postgres import connect, require_schema
-from .files import hydrate, inventory, generation_document, stream_digest
+from .files import hydrate, inventory, generation_document
+from .history import preserve
 from .materialize import check_file_root, require_files, require_instance
 from .object_recovery import require_recoverable_inventory
 from .snapshot import read_manifest, verify_snapshot
@@ -151,16 +152,12 @@ def reverse(credential, vault, current_files, destination):
         require_instance(current_files, instance)
         if db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone():
             raise ValueError("Versioned task history requires PostgreSQL restore; legacy SQLite cannot represent it")
+        if db.execute("SELECT 1 FROM remote_attempts LIMIT 1").fetchone():
+            raise ValueError("New attempt history requires PostgreSQL restore; legacy SQLite cannot represent it")
         if db.execute("""SELECT 1 FROM artifact_uploads u WHERE NOT EXISTS (
             SELECT 1 FROM historical_artifact_refs h WHERE (h.project_id,h.artifact_id,h.revision)=
             (u.project_id,u.artifact_id,u.artifact_revision)) LIMIT 1""").fetchone():
             raise ValueError("New object artifact history requires restoring PostgreSQL and its exact object versions")
-        if manifest["history"] and any(r["count"] for r in manifest["history"].values()):
-            # Keep the real historical evidence and use the current serving protocol after recovery.
-            # A local control process must never acquire the identity of a pre-migration worker.
-            historical = True
-        else:
-            historical = False
         tmp = Path(tempfile.mkdtemp(dir=destination.parent, prefix=".domain-restore-"))
         try:
             count = 0
@@ -208,14 +205,7 @@ def reverse(credential, vault, current_files, destination):
                 path = tmp / key
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
-            if historical:
-                archive = tmp / "migration-history"
-                archive.mkdir()
-                for record in manifest["history"].values():
-                    with (archive / record["snapshot"]).open("xb") as output:
-                        copied = stream_digest(vault / record["snapshot"], output)
-                    if copied != (record["sha256"], record["bytes"]):
-                        raise ValueError("Historical snapshot bytes changed before reverse migration")
+            historical = preserve(vault, tmp, manifest)
             os.rename(tmp, destination)
         except BaseException:
             shutil.rmtree(tmp)
