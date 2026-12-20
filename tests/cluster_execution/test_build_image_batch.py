@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.dev import build_image_batch as runner
-from . import test_image_handoff as events, test_local_build_budget as tools
+from scripts.dev import build_image_batch as runner, site_build_evidence
+from . import test_image_handoff as events, test_local_build_budget as tools, test_site_build_evidence as evidence
 
 
 single = runner.single
@@ -16,6 +16,7 @@ request_case = tools.request_case
 site = events.site
 # The site fixture depends on this temporary Git-and-OCI fixture by name.
 batch = events.batch
+stage, release_case = evidence.stage, evidence.site
 
 
 @pytest.fixture
@@ -277,3 +278,260 @@ def test_cli_reports_aggregate_hold_without_running_docker_build(pair, capsys, m
     assert runner.main(args) == 1 and not pair.calls
     result = json.loads(capsys.readouterr().out)
     assert result["blockers"] == ["max_ids"] and result["additional_tags"] == 2
+
+
+def checkpoint(capsys):
+    messages = capsys.readouterr()
+    pins = [json.loads(line) for line in messages.err.splitlines() if line.startswith("{")]
+    return pins[-1]["batch_progress"], pins[-1]["sha256"]
+
+
+def interrupted(pair, monkeypatch, capsys):
+    pair.args.record_progress = True
+    original = single.subprocess.run
+
+    def fail_second(command, **kwargs):
+        if pair.calls:
+            raise subprocess.CalledProcessError(1, command)
+        original(command, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(single.subprocess, "run", fail_second)
+        with pytest.raises(subprocess.CalledProcessError):
+            build(pair)
+    pair.args.record_progress = False
+    pair.args.resume = checkpoint(capsys)
+    pair.args.build_directory = pair.root / "retry"
+    pair.args.build_directory.mkdir()
+
+
+def test_pinned_progress_recovers_only_verified_prefix_and_preserves_report_contract(pair, monkeypatch, capsys):
+    current = simulate_event(pair, monkeypatch)
+    interrupted(pair, monkeypatch, capsys)
+    original = {path: path.read_bytes() for path in (pair.root / "out").iterdir()}
+    held = json.loads(original[pair.root / "out/control.json"])
+    assert held["schema"] == single.HELD and held["blockers"] == ["missing-build-receipt"]
+    assert [item["role"] for item in single.pinned(*pair.args.resume)["receipts"]] == ["worker-data"]
+    with single.serial(pair.root):
+        with pytest.raises(BlockingIOError):
+            runner.run(pair.root, pair.args)
+    result = runner.run(pair.root, pair.args)
+    assert result["built"] == ["control"] and result["roles"]["worker-data"]["decision"] == "reuse"
+    assert result["reserved_bytes"] == 10 and pair.calls == ["worker-data", "control"]
+    assert all(path.read_bytes() == raw for path, raw in original.items())
+    event = dict(current, source_commit=tools.COMMIT, inputs_sha256=pair.args.inputs[1])
+    site_build_evidence._batch(result, event, tools.LIMITS, pair.args.limits[1])
+
+    pair.args.resume = checkpoint(capsys)
+    pair.args.build_directory = pair.root / "third"
+    pair.args.build_directory.mkdir()
+    replay = runner.run(pair.root, pair.args)
+    assert replay["decision"] == "reuse" and not replay["built"] and not replay["deployed"]
+    assert pair.calls == ["worker-data", "control"] and not list(pair.args.build_directory.iterdir())
+    site_build_evidence._batch(replay, event, tools.LIMITS, pair.args.limits[1])
+
+
+@pytest.mark.parametrize("change", ["limits", "peak", "reserve", "scratch", "order", "stage", "input", "existing",
+                                    "base", "extensions", "mode", "state", "event", "main"])
+def test_progress_is_bound_to_the_original_request_and_current_site(pair, monkeypatch, capsys, change):
+    current = simulate_event(pair, monkeypatch)
+    interrupted(pair, monkeypatch, capsys)
+    options = pair.args
+    if change == "limits":
+        options.limits = tools.write(pair.root / "limits", dict(tools.LIMITS, max_ids=99))
+    elif change == "peak":
+        options.staged[-1] = (*options.staged[-1][:2], "9")
+    elif change == "reserve":
+        options.scratch_free_bytes -= 1
+    elif change == "scratch":
+        options.scratch_directory = pair.root / "other"
+        options.scratch_directory.mkdir()
+    elif change == "order":
+        options.staged.reverse()
+    elif change == "stage":
+        stage = single.pinned(*options.staged[-1][:2])
+        options.staged[-1] = (*tools.write(pair.root / "second", dict(stage, target="different")), "10")
+    elif change == "input":
+        options.inputs = (options.inputs[0], "5" * 64)
+    elif change == "existing":
+        reuse(pair, "worker-data")
+    elif change == "base":
+        options.node_image = tools.BASE["PYTHON_IMAGE"]
+    elif change == "extensions":
+        options.extend_catalog.append((str(pair.root / "more"), "4" * 64))
+    elif change == "mode":
+        options.initial, options.handoff, options.state = True, None, None
+    elif change == "state":
+        options.state = pair.root / "another/releases.json"
+    elif change == "event":
+        current["event_id"] = "1" * 64
+        options.handoff = tools.write(pair.root / "event", current)
+    else:
+        current["event_id"] = "2" * 64
+    with pytest.raises(ValueError, match="Stale|complete request"):
+        runner.run(pair.root, options)
+    assert pair.calls == ["worker-data"] and not list(options.build_directory.iterdir())
+
+
+@pytest.mark.parametrize("change", ["pin", "missing", "new-output", "pending", "incomplete", "receipt", "link", "field",
+                                    "role", "identifier", "held", "old-directory", "tag", "lost"])
+def test_missing_or_divergent_progress_never_recreates_a_receipt(pair, monkeypatch, capsys, change):
+    interrupted(pair, monkeypatch, capsys)
+    options = pair.args
+    path = Path(options.resume[0])
+    receipt = path.parent / "worker-data.json"
+    if change == "pin":
+        options.resume = (str(path), "0" * 64)
+    elif change == "missing":
+        receipt.rename(path.parent / "removed")
+    elif change == "new-output":
+        tools.write(path.parent / "control.json", pair.receipts["control"])
+    elif change == "pending":
+        (path.parent / (single.inventory.PENDING + "unknown")).mkdir()
+    elif change == "incomplete":
+        tools.write(path.parent / "control.json", dict(schema=single.HELD, blockers=["incomplete-readback"]))
+    elif change == "receipt":
+        receipt.write_bytes(receipt.read_bytes() + b" ")
+    elif change == "link":
+        saved = receipt.rename(pair.root / "saved")
+        receipt.symlink_to(saved)
+    elif change == "old-directory":
+        options.build_directory = path.parent
+    elif change == "tag":
+        pair.tags[pair.receipts["worker-data"]["local_tag"]] = tools.OTHER
+    elif change == "lost":
+        pair.tags.clear()
+    else:
+        data = single.pinned(*options.resume)
+        row = data["receipts"][0]
+        if change == "role":
+            row["role"] = "control"
+        elif change == "field":
+            del row["sha256"]
+        elif change == "identifier":
+            row["local_id"] = tools.OTHER
+        else:
+            row["sha256"] = tools.write(receipt, dict(pair.receipts["worker-data"], schema=single.HELD))[1]
+        options.resume = tools.write(path, data)
+    with pytest.raises(ValueError):
+        runner.run(pair.root, options)
+    assert pair.calls == ["worker-data"] and not list((pair.root / "retry").iterdir())
+
+
+def test_no_recovery_from_a_tag_loaded_before_the_failed_command_returned(pair, monkeypatch, capsys):
+    interrupted(pair, monkeypatch, capsys)
+    pair.tags[pair.receipts["control"]["local_tag"]] = tools.OTHER
+    held = runner.run(pair.root, pair.args)
+    assert held["decision"] == "hold" and pair.calls == ["worker-data"]
+    assert held["roles"]["control"]["blockers"] == ["existing-receipt-required"]
+    assert not list(pair.args.build_directory.iterdir())
+
+
+@pytest.mark.parametrize("reason", ["post-build-capacity", "concurrent-tag-change"])
+def test_progress_never_uses_a_held_suffix_even_if_the_tag_disappears(pair, monkeypatch, capsys, reason):
+    def inventory():
+        tags = dict(pair.tags)
+        if len(pair.calls) == 2:
+            if reason == "post-build-capacity":
+                return tools.inventory(tags, free=9)
+            tags[tools.name(role="web")] = tools.IDENT
+        return tools.inventory(tags)
+
+    pair.args.record_progress = True
+    with monkeypatch.context() as patch:
+        patch.setattr(single.inventory, "snapshot", inventory)
+        result = build(pair)
+    assert result["decision"] == "hold" and result["roles"]["control"]["blockers"] == [reason]
+    pair.tags.pop(pair.receipts["control"]["local_tag"])
+    pair.args.record_progress = False
+    pair.args.resume = checkpoint(capsys)
+    pair.args.build_directory = pair.root / "retry"
+    pair.args.build_directory.mkdir()
+    with pytest.raises(ValueError, match="unaccounted"):
+        runner.run(pair.root, pair.args)
+    assert pair.calls == ["worker-data", "control"] and not list(pair.args.build_directory.iterdir())
+
+
+def test_progress_respects_original_explicit_reuse_on_every_attempt(pair, capsys):
+    reuse(pair, "worker-data")
+    pair.args.record_progress = True
+    assert build(pair)["built"] == ["control"]
+    pair.args.record_progress = False
+    pair.args.resume = checkpoint(capsys)
+    pair.args.build_directory = pair.root / "retry"
+    pair.args.build_directory.mkdir()
+    assert runner.run(pair.root, pair.args)["decision"] == "reuse"
+    pair.args.existing.clear()
+    with pytest.raises(ValueError, match="complete request"):
+        runner.run(pair.root, pair.args)
+    assert pair.calls == ["control"]
+
+
+def test_checkpoint_write_cannot_replace_a_racing_file(pair, monkeypatch):
+    pair.args.record_progress = True
+    original = single.subprocess.run
+    occupied = pair.root / "out/.batch-progress-0001"
+
+    def race(*args, **kwargs):
+        original(*args, **kwargs)
+        occupied.write_bytes(b"keep")
+
+    monkeypatch.setattr(single.subprocess, "run", race)
+    with pytest.raises(FileExistsError):
+        build(pair)
+    assert pair.calls == ["worker-data"] and occupied.read_bytes() == b"keep"
+
+
+def test_cli_progress_requires_opt_in_pinned_latest_and_fresh_directory(pair, monkeypatch, capsys):
+    monkeypatch.setattr(single.build, "ROOT", pair.root)
+    args = ["--initial", "--commit", tools.COMMIT, "--inputs", *pair.args.inputs, "--limits", *pair.args.limits,
+            "--scratch-directory", str(pair.root), "--scratch-free-bytes", "10"]
+    for item in pair.args.staged:
+        args.extend(("--staged", *item))
+    with pytest.raises(SystemExit):
+        runner.main([*args, "--record-progress"])
+    assert not pair.calls
+    capsys.readouterr()
+    out, again = pair.root / "one", pair.root / "two"
+    out.mkdir()
+    again.mkdir()
+    assert runner.main([*args, "--build-directory", str(out), "--record-progress"]) == 0
+    first = capsys.readouterr()
+    pins = list(map(json.loads, first.err.splitlines()))
+    assert len(pins) == 2 and json.loads(first.out)["decision"] == "built"
+    retry = [*args, "--build-directory", str(again), "--resume"]
+    with pytest.raises(SystemExit):
+        runner.main([*retry, pins[0]["batch_progress"], pins[0]["sha256"]])
+    assert "Stale checkpoint" in capsys.readouterr().err
+    assert runner.main([*retry, pins[-1]["batch_progress"], pins[-1]["sha256"]]) == 0
+    assert json.loads(capsys.readouterr().out)["decision"] == "reuse" and not list(again.iterdir())
+    assert pair.calls == ["worker-data", "control"]
+
+
+def test_real_offline_receipts_still_match_the_original_sealed_evidence_after_resume(
+        release_case, tmp_path, monkeypatch, capsys):
+    case = release_case
+    case.tags.clear()
+    first, second = tmp_path / "out", tmp_path / "retry"
+    first.mkdir()
+    second.mkdir()
+    original = single.subprocess.run
+
+    def stop_before_load(command, **kwargs):
+        if "--role" in command and evidence.DATA in command:
+            raise subprocess.CalledProcessError(1, command)
+        return original(command, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(single.subprocess, "run", stop_before_load)
+        with pytest.raises(SystemExit) as exc:
+            runner.main([*case.args, "--build-directory", str(first), "--record-progress"])
+        assert exc.value.code == 2
+    resume = checkpoint(capsys)
+    assert runner.main([*case.args, "--build-directory", str(second), "--resume", *resume]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["built"] == [evidence.DATA]
+    receipts = [(role, staged, (second if role == evidence.DATA else first) / local.name, sealed, digest)
+                for role, staged, local, sealed, digest in case.options["receipts"]]
+    _, pins = evidence.verify(case, batch=tools.write(tmp_path / "resumed", report), receipts=receipts)
+    assert pins["receipts"] == evidence.verify(case)[1]["receipts"]

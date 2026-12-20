@@ -7,8 +7,9 @@ import shutil
 import subprocess
 
 if __package__:
-    from . import build_staged_image as single, image_handoff
+    from . import build_batch_progress, build_staged_image as single, image_handoff
 else:
+    import build_batch_progress
     import build_staged_image as single
     import image_handoff
 
@@ -86,6 +87,9 @@ def run(root, options):
             raise ValueError("Use an ordinary, absolute, empty output directory")
         jobs = requests(options)
         identifier = event(root, options, jobs)
+        progress = None
+        if getattr(options, "record_progress", False) or getattr(options, "resume", None):
+            progress = build_batch_progress.Progress(root, options, jobs, identifier)
 
         def check():
             if event(root, options, jobs) != identifier:
@@ -128,6 +132,8 @@ def run(root, options):
             if result["decision"] != "built":
                 report.update(decision="hold", blockers=["role-held"])
                 return report
+            if progress:
+                progress.record(job.build, result)
             job.existing = (str(job.build), result["receipt_sha256"])
             job.build = None
         report.update(decision="built")
@@ -151,6 +157,11 @@ def main(argv=None):
     parser.add_argument("--scratch-free-bytes", type=int, required=True)
     parser.add_argument("--staged", nargs=3, action="append", required=True, metavar=("FILE", "SHA256", "PEAK_BYTES"))
     parser.add_argument("--build-directory", type=Path)
+    progress = parser.add_mutually_exclusive_group()
+    progress.add_argument("--record-progress", action="store_true",
+                          help="Save verified prefixes in the new output directory and print their pins to stderr")
+    progress.add_argument("--resume", nargs=2, metavar=("FILE", "SHA256"),
+                          help="Recheck the last pinned prefix with the same inputs and a new empty --build-directory")
     try:
         result = run(single.build.ROOT, parser.parse_args(argv))
     except (KeyError, ValueError, TypeError, AttributeError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
