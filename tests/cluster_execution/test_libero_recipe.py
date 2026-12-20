@@ -48,6 +48,98 @@ def inputs(tmp_path, *, extra=False, mode=None):
     return docs, store, read, current
 
 
+@pytest.mark.parametrize("fault", [
+    None, "index", "archive", "wrong-stage", "foreign-catalog", "bad-oci", "zero-budget", "mix",
+])
+def test_archive_mode_checks_every_layer_before_reporting_readiness(tmp_path, monkeypatch, capsys, fault):
+    from scripts.dev import check_candidate_sources as sources, check_libero_products as cli, offline_oci
+
+    # Miniature catalog and an ordinary Debian payload. Git staging and OCI verification
+    # have separate format tests. Here they have to receive these exact archive pins.
+    folder = tmp_path / "manifests/example"
+    folder.mkdir(parents=True)
+    payload = b"deb-fixture"
+    digest = sha256(payload).hexdigest()
+    path = "blobs/sha256/" + digest[:2] + "/" + digest
+    (tmp_path / path).parent.mkdir(parents=True)
+    (tmp_path / path).write_bytes(b"bad-fixture" if fault == "archive" else payload)
+    (folder / "catalog.json").write_text(json.dumps({
+        "schema": "sim-local.materials-catalog.v1", "batch": "example",
+        "objects": {digest: {"bytes": len(payload), "path": path}},
+        "items": {"one": {"kind": "deb", "state": "cached", "blob_sha256": digest, "expected_sha256": digest}},
+    }))
+    catalog_pin = sha256((folder / "catalog.json").read_bytes()).hexdigest()
+    system = json.loads(SYSTEM.read_bytes())
+    system["packages"] = [dict(system["packages"][0], size=len(payload), sha256=digest)]
+    content = json.dumps(system).encode()
+    image = json.loads(proposal.LOCK.read_bytes())
+    image["system_packages"]["lock_sha256"] = sha256(content).hexdigest()
+    bases = {image[k]: {"batch": k} for k in ("base_image", "runtime_python_image")}
+    index = folder / "inputs.json"
+    index.write_text(json.dumps({"platform": "linux/amd64", "known_bases": bases,
+                                 "material_catalog": "manifests/example/catalog.json", "catalog_sha256": catalog_pin}))
+    pin = sha256(index.read_bytes()).hexdigest()
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    selected = [{"name": "libero-source"}]
+    seen = []
+
+    def review(store, commit, *, read, verify):
+        assert verify and store.checksum == catalog_pin and store.scratch.parent == scratch
+        return {"image_inputs": {"spec": image, "sources": selected, "indexed_system_packages": 1,
+                                 "media_payload_checked": True, "enrolled": False},
+                "source_revision": "a" * 40, "payloads_checked": True, "built": False, "qualified": False}
+
+    def stage(inputs, role, read, store, scratch_dir, reserve):
+        assert inputs == selected and role == proposal.ROLE and store.scratch == scratch_dir and reserve == 55
+        (scratch_dir / "dummy-source").mkdir()
+        revision = "b" * 40 if fault == "wrong-stage" else "a" * 40
+        return {"revisions": {"libero-source": revision}}, {}
+
+    def inspect(root, ref, record, *, max_tar_bytes):
+        assert root == tmp_path and record == bases[ref] and max_tar_bytes == 4096
+        seen.append(ref)
+        if fault == "bad-oci" and len(seen) == 2:
+            raise ValueError("Second base differs")
+        return {"diff_ids_checked": True, "layer_digests_checked": True, "layers": 1}
+
+    monkeypatch.setattr(cli, "review", review)
+    monkeypatch.setattr(sources, "stage", stage)
+    monkeypatch.setattr(offline_oci, "inspect_base", inspect)
+    monkeypatch.setattr(cli.materials.updates, "revision", lambda *a: "e" * 40)
+    monkeypatch.setattr(cli.materials.updates, "git", lambda *a: content)
+    args = ["--inputs", str(index), "--inputs-sha256", "0" * 64 if fault == "index" else pin,
+            "--verify-diff-ids", "0" if fault == "zero-budget" else "4096",
+            "--scratch-root", str(scratch), "--min-free-bytes", "55"]
+    if fault == "mix":
+        args.extend(["--first", str(tmp_path)])
+    if fault == "foreign-catalog":
+        args.extend(["--extend-catalog", str(tmp_path / "other/catalog.json"), catalog_pin])
+    if fault:
+        with pytest.raises(SystemExit) as exc:
+            cli.main(args)
+        error = {
+            "index": "Wrong material input digest",
+            "archive": "Debian package differs",
+            "wrong-stage": "Expected the registered LIBERO checkout",
+            "foreign-catalog": "extension from the same material store",
+            "bad-oci": "Second base differs",
+            "zero-budget": "positive tar budget",
+            "mix": "Archive mode",
+        }[fault]
+        captured = capsys.readouterr()
+        assert exc.value.code == 2 and captured.out == "" and error in captured.err
+    else:
+        assert cli.main(args) == 0
+        result = json.loads(capsys.readouterr().out)
+        assert result["catalog_chain"] == [catalog_pin] and result["inputs_sha256"] == pin
+        assert seen == list(bases)
+        assert all(result["image_inputs"][k] for k in (
+            "checkout_payload_checked", "system_payloads_checked", "base_images_checked"))
+        assert not result["built"] and not result["qualified"] and not result["image_inputs"]["enrolled"]
+    assert not list(scratch.iterdir()) and index.is_file()
+
+
 def test_draft_reads_both_native_locks_without_overwriting_simulator(tmp_path):
     docs, store, read, current = inputs(tmp_path)
     image = proposal.inspect(store, read, current)

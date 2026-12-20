@@ -13,6 +13,7 @@ else:
 
 
 LOCK = materials.LOCK.parent / "image-inputs/evaluation.json"
+SYSTEM = LOCK.parents[2] / "maniskill/debian-bookworm-amd64.lock.json"
 ROLE = "bench-libero"
 PYTHON = "/app/.runtimes/python/worker/bin/python3.10"
 
@@ -62,7 +63,7 @@ def inspect(store, read, inputs):
         raise ValueError("LIBERO interpreter base differs from the locked replay build")
     if system["lock"] != "../maniskill/debian-bookworm-amd64.lock.json" or system != replay["system_packages"]:
         raise ValueError("Wrong system lock")
-    debs = read(LOCK.parents[2] / "maniskill/debian-bookworm-amd64.lock.json")
+    debs = read(SYSTEM)
     rows = list(build.system_requirements(debs))
     required = {"git", "libegl1", "libegl-mesa0", "libgl1", "libgl1-mesa-dri", "libgomp1"}
     if (sha256(debs).hexdigest() != system["lock_sha256"] or not required <= {row["name"] for row in rows}
@@ -85,6 +86,41 @@ def inspect(store, read, inputs):
             "indexed_system_packages": len(rows), "media_payload_checked": True,
             "checkout_payload_checked": False, "system_payloads_checked": False,
             "base_images_checked": False, "enrolled": False}
+
+
+def verify_archive(store, read, image, revision, bases, limit, reserve):
+    """Recheck the selected sources, system packages and OCI layers without using Docker."""
+    from . import check_candidate_sources as checkout, offline_oci
+
+    build = materials.build
+    raw = read(SYSTEM)
+    if sha256(raw).hexdigest() != image["spec"]["system_packages"]["lock_sha256"]:
+        raise ValueError("System package lock changed during review")
+    packages = build.system_requirements(raw)
+    for row in packages:
+        pin = row["sha256"]
+        if pin not in store.debs:
+            raise ValueError("Missing registered Debian package")
+        path = store.blob(pin)
+        with path.open("rb") as stream:
+            if path.stat().st_size != row["size"] or build.copy_digest(stream) != pin:
+                raise ValueError("Debian package differs from its registered identity")
+    images = {}
+    for field in ("base_image", "runtime_python_image"):
+        reference = image["spec"][field]
+        if reference not in bases:
+            raise ValueError("Missing pinned LIBERO base image")
+        images[field] = offline_oci.inspect_base(store.root, reference, bases[reference], max_tar_bytes=limit)
+
+    def source_file(path):
+        return read(build.ROOT / path)
+
+    proof, pending = checkout.stage(image["sources"], ROLE, source_file, store, store.scratch, reserve)
+    if pending or proof["revisions"] != {"libero-source": revision}:
+        raise ValueError("Expected the registered LIBERO checkout from the pinned catalog")
+    return {**image, "system_payloads_checked": True, "system_bytes": sum(p["size"] for p in packages),
+            "base_images_checked": True, "base_images": images, "checkout_payload_checked": True,
+            "checkout": proof}
 
 
 def proposal(image, lock):

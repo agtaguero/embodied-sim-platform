@@ -222,7 +222,21 @@ python3 -B -m scripts.dev.check_libero_products --commit "$COMMIT" \
   --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256"
 ```
 
-获得构建许可、使用固定工具链和不同干净目录完成两次离线构建后，可追加
+需要核实完整离线材料时，单独运行下列命令。若使用增量构件库，按父子顺序逐次追加
+`--extend-catalog FILE SHA256`。在现有的绝对路径 `$SCRATCH` 下临时还原稀疏 Git 包，
+结束时释放，保留指定的可用空间。`$MAX_TAR_BYTES` 是每个基础镜像所有层展开后的字节上限。
+
+```bash
+python3 -B -m scripts.dev.check_libero_products --commit "$COMMIT" \
+  --inputs "$INPUTS" --inputs-sha256 "$INPUTS_SHA256" \
+  --scratch-root "$SCRATCH" --min-free-bytes "$RESERVE" --verify-diff-ids "$MAX_TAR_BYTES"
+```
+
+该模式逐件核对 Python 输入、Debian 包、协议源码以及两份基础镜像的配置、压缩层和解压摘要。
+结果分开标记 `payloads_checked` 和 `image_inputs` 下的各项核验，保留材料批次链。
+它不会执行第三方安装脚本、接触 Docker、生成成品锁或授予验收资格。
+
+获得构建许可、使用固定工具链和不同干净目录完成两次离线构建后，可在首条源码成品复核命令中追加
 `--first "$FIRST" --repeat "$REPEAT" --output "$NEW" --min-free-bytes "$RESERVE"`。
 两个绝对路径各只放三个原始 wheel。复核全部原件和既有成品，再比对 RECORD、目标依赖、源码、脚本、许可和两个 EGL 可执行文件。
 仅剔除已识别的 CMake 中间文件，使用固定时间、顺序和模式重打包，任何保留内容不一致均拒绝。

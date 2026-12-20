@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 from tarfile import TarError
+import tempfile
 from zipfile import BadZipFile
 
 if __package__:
@@ -112,11 +113,11 @@ def write_proposal(output, proposed, lock, report, min_free):
             raise ValueError("Proposal readback differed")
 
 
-def review(store, commit, *, read, first=None, repeat=None, output=None, min_free=None):
+def review(store, commit, *, read, first=None, repeat=None, output=None, min_free=None, verify=False):
     compare_mode = first is not None
     if any((x is not None) != compare_mode for x in (repeat, output, min_free)):
         raise ValueError("Provide both inputs, a new output and a free space reserve together")
-    inputs, profiles, shared, pins, versions = inspect(store, read=read, verify=compare_mode)
+    inputs, profiles, shared, pins, versions = inspect(store, read=read, verify=verify or compare_mode)
     result = {k: inputs[k] for k in ("role", "lock_sha256", "catalog_sha256", "source_revision", "packages",
                                      "unique_files", "payloads_checked")}
     image = libero_recipe.inspect(store, read, inputs)
@@ -139,11 +140,43 @@ def review(store, commit, *, read, first=None, repeat=None, output=None, min_fre
     return result
 
 
+def archive_review(args, commit, read):
+    """Review one frozen material chain separately from wheel comparison or publication."""
+    if not __package__:
+        raise ValueError("Run the archive review with python -m scripts.dev.check_libero_products")
+    from . import check_offline_build, offline_oci
+
+    if (args.inputs_sha256 is None or args.verify_diff_ids is None or args.verify_diff_ids <= 0
+            or args.scratch_root is None or args.min_free_bytes is None or args.min_free_bytes < 0
+            or any(x is not None for x in (args.first, args.repeat, args.output, args.catalog_sha256))):
+        raise ValueError("Archive mode needs pinned inputs, a positive tar budget, scratch and a free-space reserve")
+    inputs, base = offline_oci.open_inputs(args.inputs, args.inputs_sha256)
+    manifest, catalog, chain = check_offline_build.extended_catalog(
+        base.root / inputs["material_catalog"], base, args.extend_catalog)
+    if (args.scratch_root != args.scratch_root.resolve() or not args.scratch_root.is_dir()
+            or shutil.disk_usage(args.scratch_root).free <= args.min_free_bytes):
+        raise ValueError("Expected an absolute ordinary scratch directory with sufficient free space")
+    with tempfile.TemporaryDirectory(dir=args.scratch_root) as tmp:
+        store = materials.MaterialCatalog(manifest, catalog.checksum, Path(tmp))
+        result = review(store, commit, read=read, verify=True)
+        image = libero_recipe.verify_archive(store, read, result["image_inputs"], result["source_revision"],
+                                             inputs["known_bases"], args.verify_diff_ids, args.min_free_bytes)
+        result.update(image_inputs=image, inputs_sha256=args.inputs_sha256, catalog_chain=chain,
+                      max_tar_bytes=args.verify_diff_ids, materials=store.receipt())
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", default="HEAD")
-    parser.add_argument("--material-catalog", required=True, type=Path)
-    parser.add_argument("--catalog-sha256", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--material-catalog", type=Path)
+    mode.add_argument("--inputs", type=Path, help="Verify the complete archived payloads of a pinned local batch")
+    parser.add_argument("--catalog-sha256")
+    parser.add_argument("--inputs-sha256")
+    parser.add_argument("--extend-catalog", nargs=2, action="append", default=[], metavar=("FILE", "SHA256"))
+    parser.add_argument("--verify-diff-ids", type=int, metavar="MAX_TAR_BYTES", help="Per-base expanded layer limit")
+    parser.add_argument("--scratch-root", type=Path, help="Existing directory for a disposable offline Git checkout")
     parser.add_argument("--first", type=Path)
     parser.add_argument("--repeat", type=Path)
     parser.add_argument("--output", type=Path)
@@ -152,14 +185,20 @@ def main(argv=None):
     try:
         root = materials.build.ROOT
         commit = materials.updates.revision(root, args.commit)
-        store = materials.MaterialCatalog(args.material_catalog, args.catalog_sha256, None)
 
         @lru_cache(maxsize=None)
         def read(path):
             return materials.updates.git(root, "cat-file", "blob", commit + ":" + path.relative_to(root).as_posix())
 
-        result = review(store, commit, read=read, first=args.first, repeat=args.repeat, output=args.output,
-                        min_free=args.min_free_bytes)
+        if args.inputs is not None:
+            result = archive_review(args, commit, read)
+        else:
+            if (not args.catalog_sha256 or args.extend_catalog or args.inputs_sha256 is not None
+                    or args.verify_diff_ids is not None or args.scratch_root is not None):
+                raise ValueError("Catalog mode requires --catalog-sha256 and no archive options")
+            store = materials.MaterialCatalog(args.material_catalog, args.catalog_sha256, None)
+            result = review(store, commit, read=read, first=args.first, repeat=args.repeat, output=args.output,
+                            min_free=args.min_free_bytes)
     except (ValueError, KeyError, TypeError, AttributeError, SyntaxError, OSError, BadZipFile, TarError,
             subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
