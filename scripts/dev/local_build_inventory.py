@@ -1,6 +1,7 @@
 """Count workstation build tags and unique local config IDs. No network, registry, prune or deletion."""
 
 from collections import defaultdict
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -137,12 +138,47 @@ def capacity_blockers(state, limits, count, peak):
     return blocked
 
 
-def decide(state, tag, limits, peak):
-    """Check before a single serialized build. Logical sizes never estimate recoverable bytes."""
+def validate_limits(limits, peak):
     keys = {"max_tags", "max_ids", "max_logical_bytes", "max_role_builds", "max_role_checks", "reserve_bytes"}
-    if (set(limits) != keys or type(peak) is not int or peak <= 0
+    if (not isinstance(limits, dict) or set(limits) != keys or type(peak) is not int or peak <= 0
             or any(type(x) is not int or x < 0 for x in limits.values())):
         raise ValueError("Specify complete nonnegative site limits and a positive build peak")
+
+
+def _cache_bytes(lines):
+    # Buildx renders decimal sizes with variable precision. Round up one
+    # displayed unit; shared or reclaimable bytes are not free disk.
+    total, = (line for line in lines if line.startswith("Total:"))
+    match = re.fullmatch(r"Total:\s+([0-9]{1,9})(?:\.([0-9]{1,9}))?([kKMGTPE]?)B\s*", total)
+    if not match:
+        raise ValueError("Unsupported Buildx disk-usage summary")
+    whole, tail, suffix = match.groups("")
+    scale = 10 ** len(tail)
+    unit = 1000 ** (" KMGTPE".index(suffix.upper()) if suffix else 0)
+    if unit == 1 and tail:
+        raise ValueError("Fractional cache byte count")
+    return ((int(whole + tail) + int(unit > 1)) * unit + scale - 1) // scale
+
+
+def cache_snapshot(scratch):
+    """Measure one Docker builder, including the engine's untagged images."""
+    builder = offline_docker.current_builder()
+    root, = docker("info", "--format", "{{.DockerRootDir}}")
+    if not Path(root).is_absolute() or not Path(root).is_dir():
+        raise ValueError("Cannot measure the Docker cache filesystem")
+    images = sorted(docker("image", "ls", "-a", "--no-trunc", "--format", "{{.ID}}|{{.Repository}}|{{.Tag}}"))
+    if not images or any(not re.fullmatch(r"sha256:[0-9a-f]{64}\|[^|\s]+\|[^|\s]+", row) for row in images):
+        raise ValueError("Expected a local image inventory including the provisioned bases")
+    total = _cache_bytes(docker("buildx", "du", "--builder", builder))
+    return dict(builder=builder, cache_upper_bytes=total, image_rows=len(images),
+                image_rows_sha256=sha256("".join(row + "\n" for row in images).encode()).hexdigest(),
+                engine_free_bytes=shutil.disk_usage(root).free, scratch_free_bytes=shutil.disk_usage(scratch).free,
+                same_filesystem=Path(root).stat().st_dev == scratch.stat().st_dev)
+
+
+def decide(state, tag, limits, peak):
+    """Check before a single serialized build. Logical sizes never estimate recoverable bytes."""
+    validate_limits(limits, peak)
     role, _, label = tag.removeprefix(PREFIX).partition(":")
     match = TAG.fullmatch(label)
     if not tag.startswith(PREFIX) or not ROLE.fullmatch(role) or not match:

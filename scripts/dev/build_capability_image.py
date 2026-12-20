@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from time import monotonic
 from urllib.parse import unquote, urlparse
@@ -1018,7 +1019,22 @@ def offline_builder(images, *, builder=None):
             raise ValueError("Expected a locally provisioned linux/amd64 base: " + image)
 
 
-def main():
+def _cache_build(command, metadata, builder, engine_fd):
+    """Check a solve without publishing an image. Only the budgeted, locked caller uses this mode."""
+    started = monotonic()
+    subprocess.run(command, check=True, stdout=sys.stderr, pass_fds=(engine_fd,))
+    details = json.loads(metadata.read_bytes())
+    ref = details["buildx.build.ref"]
+    parameters = details["buildx.build.provenance"]["invocation"]["parameters"]
+    if (set(details) != {"buildx.build.ref", "buildx.build.provenance"}
+            or not re.fullmatch(re.escape(builder) + r"/[^/\s]+/[^/\s]+", ref)
+            or parameters.get("frontend") != "dockerfile.v0"
+            or parameters["args"].get("force-network-mode") != "none"):
+        raise ValueError("Unexpected cache-only exporter result or build network")
+    return dict(builder=builder, build_ref=ref, seconds=round(monotonic() - started, 3))
+
+
+def main(argv=None, *, cache_stage=None, engine_fd=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capability", choices=[*STANDARD_ROLES, "native"])
     parser.add_argument("--commit", default="HEAD")
@@ -1046,8 +1062,12 @@ def main():
                         help="Stage offline inputs and write an inventory only, without contacting Docker")
     parser.add_argument("--cache-check", metavar="NAME", help="Use a separate local verification tag and BuildKit cache-mount namespace")
     parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
-    parser.add_argument("--receipt", type=Path, required=True)
-    args = parser.parse_args()
+    parser.add_argument("--receipt", type=Path, required=cache_stage is None)
+    args = parser.parse_args(argv)
+    if cache_stage is not None and (
+            not args.offline or not args.local_bases or not args.scratch_directory or engine_fd is None
+            or args.check_materials or args.cold or args.cache_check or args.receipt):
+        parser.error("A cache-only solve requires a locked offline stage without an image receipt")
     if args.check_materials:
         if args.cache_check or args.cold:
             parser.error("--check-materials does not run a build or a cache check")
@@ -1078,9 +1098,10 @@ def main():
     scratch = args.scratch_directory
     if scratch is not None and (not scratch.is_dir() or scratch != scratch.resolve()):
         parser.error("Select an existing absolute scratch directory without symlinks")
-    if args.receipt.exists():
-        parser.error("Choose a new local receipt path")
-    args.receipt.parent.mkdir(parents=True, exist_ok=True)
+    if args.receipt:
+        if args.receipt.exists():
+            parser.error("Choose a new local receipt path")
+        args.receipt.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sim-image-", dir=scratch) as directory:
         tmp = Path(directory)
         store = None
@@ -1181,9 +1202,12 @@ def main():
             inputs["local_releases"] = release_hashes
         inputs.update(role=role, dockerfile=definition.relative_to(context).as_posix(), target=target[-1] if target else None)
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]
-        if args.check_materials:
+        if args.check_materials or cache_stage is not None:
             report = {"schema": "sim-platform-staged-materials.v1", **inputs, "base_images_checked": False,
                       "target_interpreter_checked": False}
+            if cache_stage is not None and json.dumps(cache_stage, sort_keys=True) != json.dumps(report, sort_keys=True):
+                raise ValueError("Reconstructed inputs differ from the approved cache-only stage")
+        if args.check_materials:
             with args.receipt.open("x") as stream:
                 json.dump(report, stream, indent=2, sort_keys=True)
                 stream.write("\n")
@@ -1202,10 +1226,8 @@ def main():
             "docker",
             "buildx",
             "build",
-            "--load",
             "--provenance=false",
-            "--tag",
-            tag,
+            *(["--output=type=cacheonly"] if cache_stage is not None else ["--load", "--tag", tag]),
             "--metadata-file",
             str(metadata),
             "-f",
@@ -1216,7 +1238,7 @@ def main():
         if args.local_bases:
             builder = offline_docker.current_builder()
             offline_builder((), builder=builder)
-            if offline_docker.inspect_local(tag) is not None:
+            if cache_stage is None and offline_docker.inspect_local(tag) is not None:
                 raise ValueError("Local result tag already exists: " + tag)
             options, build_arguments = offline_docker.build_contexts(inputs["local_bases"], arguments)
             for item in inputs["local_bases"]["bindings"].values():
@@ -1236,6 +1258,11 @@ def main():
                 cmd.append("--no-cache")
         for name, value in {**build_arguments, **build_sources, "SOURCE_COMMIT": commit}.items():
             cmd.extend(["--build-arg", name + "=" + value])
+        if cache_stage is not None:
+            result = _cache_build([*cmd, str(context)], metadata, builder, engine_fd)
+            for item in inputs["local_bases"]["bindings"].values():
+                offline_docker.matches(item)
+            return result
         started = monotonic()
         subprocess.run([*cmd, str(context)], check=True)
         elapsed = round(monotonic() - started, 3)

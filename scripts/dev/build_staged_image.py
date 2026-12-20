@@ -1,4 +1,4 @@
-"""Budget and verify one staged offline workstation build. Read-only unless --build is given."""
+"""Budget one staged offline build. Read-only unless --build or --cache-only is given."""
 
 import argparse
 from contextlib import contextmanager
@@ -178,14 +178,12 @@ def serial(directory):
             os.close(fd)
 
 
-def build_command(root, stage, recipe, manifest, options, *, target=None):
-    script = staging.builder(root, stage["source_commit"], local_bases=True)
+def build_arguments(stage, recipe, manifest, options):
     command = [
-        sys.executable, "-E", "-s", "-S", "-B", str(script), stage["capability"],
+        stage["capability"],
         "--commit", stage["source_commit"], "--role", stage["role"], "--offline",
         "--material-catalog", str(manifest), "--catalog-sha256", stage["material_catalog"]["sha256"],
         "--local-bases", *options.inputs, "--scratch-directory", str(options.scratch_directory),
-        "--receipt", str(target or options.build),
     ]
     if stage["capability"] == "native":
         command.extend(["--native-build", recipe["materials"]])
@@ -199,6 +197,67 @@ def build_command(root, stage, recipe, manifest, options, *, target=None):
         if options.cold:
             command.append("--cold")
     return command
+
+def build_command(root, stage, recipe, manifest, options, *, target=None):
+    script = staging.builder(root, stage["source_commit"], local_bases=True)
+    return [sys.executable, "-E", "-s", "-S", "-B", str(script), *build_arguments(stage, recipe, manifest, options),
+            "--receipt", str(target or options.build)]
+
+
+def _cache_limits(sample, options, limits, peak):
+    blockers = []
+    if sample["cache_upper_bytes"] + peak > options.cache_only:
+        blockers.append("cache-limit")
+    # The material checkout and BuildKit can occupy the same filesystem at once.
+    volume_peak = peak * (2 if sample["same_filesystem"] else 1)
+    if sample["engine_free_bytes"] < limits["reserve_bytes"] + volume_peak:
+        blockers.append("engine-reserve")
+    if sample["scratch_free_bytes"] < options.scratch_free_bytes + volume_peak:
+        blockers.append("scratch-reserve")
+    return blockers
+
+
+def _cache_run(root, stage, recipe, manifest, options, limits, state, engine_fd):
+    """Exercise the same target with the cache-only exporter. Never emit a build receipt."""
+    peak = options.peak_bytes
+    inventory.validate_limits(limits, peak)
+    if (options.cache_check or options.cold or options.existing or options.build
+            or type(options.cache_only) is not int or options.cache_only <= 0
+            or type(options.scratch_free_bytes) is not int or options.scratch_free_bytes < 0):
+        raise ValueError("Specify a positive cache ceiling and a separate scratch reserve without image actions")
+    staging.builder(root, stage["source_commit"], local_bases=True)
+    builder = docker.current_builder()
+    build.offline_builder((), builder=builder)
+    before = inventory.cache_snapshot(options.scratch_directory)
+    if before["builder"] != builder:
+        raise ValueError("Local builder changed before the cache check")
+    blockers = _cache_limits(before, options, limits, peak)
+    counts = {k: state[k] for k in ("ids", "tags", "logical_bytes")}
+    blockers.extend("max_" + k for k, v in counts.items() if v > limits["max_" + k])
+    result = dict(schema="sim-platform-cache-only.v1", decision="hold", before=before,
+                  role=stage["role"], source_commit=stage["source_commit"], limits_sha256=options.limits[1],
+                  staged_sha256=options.staged[1], cache_limit_bytes=options.cache_only, peak_bytes=peak,
+                  scratch_reserve_bytes=options.scratch_free_bytes, counters=counts, blockers=blockers,
+                  cache_verified=False, deployed=False)
+    if blockers:
+        return result
+    arguments = build_arguments(stage, recipe, manifest, options)
+    try:
+        result["solve"] = build.main(arguments, cache_stage=stage, engine_fd=engine_fd)
+    except (KeyError, ValueError, TypeError, AttributeError, subprocess.SubprocessError, OSError, RuntimeError) as exc:
+        print("Cache-only build failed:", exc, file=sys.stderr)
+        blockers.append("cache-build-failed")
+    after = result["after"] = inventory.cache_snapshot(options.scratch_directory)
+    if before["builder"] != after["builder"] or result.get("solve", {}).get("builder", builder) != builder:
+        blockers.append("builder-changed")
+    if any(before[k] != after[k] for k in ("image_rows", "image_rows_sha256")):
+        blockers.append("engine-images-changed")
+    if after["cache_upper_bytes"] - before["cache_upper_bytes"] > peak:
+        blockers.append("cache-growth")
+    blockers.extend(_cache_limits(after, options, limits, 0))
+    if not blockers:
+        result.update(decision="cache-only", cache_verified=True)
+    return result
 
 
 def run(root, options):
@@ -218,6 +277,11 @@ def run_locked(root, options, *, snapshot=None, preflight=False, before_build=No
     if pinned(*options.staged) != stage or pinned(*options.limits) != limits:
         raise ValueError("Build request changed during review")
     state = inventory.snapshot() if snapshot is None else snapshot
+    if getattr(options, "cache_only", None) is not None:
+        if (snapshot is not None or preflight or engine_fd is None
+                or before_build is not None or finish_batch is not None):
+            raise ValueError("Cache checks require a single locked request with a fresh inventory")
+        return _cache_run(root, stage, recipe, manifest, options, limits, state, engine_fd)
     result = inventory.decide(state, tag, limits, options.peak_bytes)
     result.update(schema="sim-platform-local-build-decision.v1", source_commit=stage["source_commit"],
                   role=stage["role"], tag=tag, staged_sha256=options.staged[1], limits_sha256=options.limits[1],
@@ -309,6 +373,8 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--existing", nargs=2, metavar=("FILE", "SHA256"))
     action.add_argument("--build", type=Path, metavar="NEW_RECEIPT")
+    action.add_argument("--cache-only", type=int, metavar="MAX_TOTAL_CACHE_BYTES",
+                        help="Verify a BuildKit solve under a total cache ceiling, without loading or tagging images")
     try:
         result = run(build.ROOT, parser.parse_args(argv))
     except (ValueError, KeyError, TypeError, AttributeError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
