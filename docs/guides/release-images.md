@@ -90,6 +90,35 @@ python3 scripts/dev/check_libero_materials.py --commit "$COMMIT" \
 
 检查同时核对回放环境已登记的相同源码包和成品、独立的构建后端锁和 CMake。运行环境使用的 setuptools 单独固定。退出 1 时查看 `missing` 和 `unlocked_products`，分别表示缺少原件或已登记文件、缺少可复现的源码包成品锁。退出 2 表示输入不匹配或检查出错。返回 0 也只证明此处的包清单完整。还需核实工具链、源码、依赖解析、系统层、资产和原生执行，不能据此替换 `bench-libero` 正式镜像。
 
+### 离线还原评测源码
+
+在已核对的工程提交中，用已有平台验证解释器从仓库根运行下面的检查。选择普通私有临时目录，
+按所在磁盘的空余下限传入字节数。检查读取构件目录及其独立摘要，在临时目录还原 Git 提交、
+子模块和所选文件，核对角色实际需要的输入，不启动上游代码。原工作区可不带 `.runtimes`。
+
+```bash
+for role in bench-libero bench-robotwin bench-robodojo policy-octo policy-pi05-robodojo; do
+  "$PYTHON" -B -m scripts.dev.check_candidate_sources --role "$role" \
+    --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256" \
+    --scratch-root "$SCRATCH" --min-free-bytes "$RESERVE" || exit 1
+done
+"$PYTHON" -B -m scripts.dev.check_candidate_sources --role bench-robocasa \
+  --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256" \
+  --robocasa-repack-sha256 "$REPACK_SHA256" --scratch-root "$SCRATCH" --min-free-bytes "$RESERVE"
+```
+
+RoboCasa 仿真端本身会载入评测入口及客户端。另给已留存的本地 OpenPI 分支重打包件摘要，
+按原始内容清单核验全部文件。保留该分支原件引用，不能用重打包摘要签发官方归档收据。
+共享 GPU 的两个容器也要各自核对源码。Octo 只核对策略所用的协议文件，模拟器文件由 `bench-simpler` 核对。
+
+**缺件恢复。** 仅在需补录已登记的源码时，使用容量守卫在构件库盘预留空间，
+将 `--scratch-root` 换成 `--recover-from` 并传入已有本地 Git 检出目录的父目录。
+仅支持 `bench-robodojo`、`bench-robocasa`、`bench-robotwin` 三个角色。
+工具复核原包及固定提交树，从 Git 对象补录独立包，跳过工作区内容，不访问远端。
+成功新增会返回 `extension`。下一角色使用这个新批次的目录和独立摘要，逐级检查父摘要及原有条目不变。
+若遇原包损坏、仓库或子模块不符，先停止这批入库。最后在无本机检出目录的工作区重跑默认检查。
+成功仅说明源码可还原。[本站核验范围](../validation/local-workstation-audit-20261220.md#六个角色的源码还原)另列缺失的运行条件。
+
 ### 核对本地主线事件
 
 首个站点版本验收后，给交接检查传入本地受控事件的完整提交号、站点绝对路径、已核对的材料索引和基础镜像摘要。在工程外选一个全新私有输出路径。两次检查之间不改参数。
