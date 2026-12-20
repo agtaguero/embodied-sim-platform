@@ -1284,7 +1284,7 @@ def main():
         local_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", tag], text=True).strip()
         identity = result_identity(details, local_id)
         if args.local_bases:
-            if details.get("containerimage.config.digest", local_id) != local_id:
+            if details.get("containerimage.config.digest", details["containerimage.digest"]) != local_id:
                 raise ValueError("Local tag differs from build metadata")
             offline_docker.check_build(inputs["local_bases"], arguments, tag, local_id)
         result = {**identity, **inputs, "local_tag": tag}

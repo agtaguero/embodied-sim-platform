@@ -10,9 +10,9 @@ import re
 import tempfile
 
 if __package__:
-    from .release_registry import split_ref
+    from .release_registry import DIGEST, split_ref
 else:
-    from release_registry import split_ref
+    from release_registry import DIGEST, split_ref
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "config/kubernetes/images/catalog.json"
@@ -218,6 +218,16 @@ def retire_versions(registry, state, catalog, holds, apply):
                 registry.retire(repo, digest)
 
 
+def require_manifest(receipt):
+    if (receipt.get("schema") == "sim-platform-local-image.v1"
+            or "local_bases" in receipt and receipt.get("manifest_digest") == receipt.get("local_id")):
+        raise ValueError("A local configuration ID cannot be used as a release manifest")
+    digest = receipt.get("manifest_digest")
+    if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+        raise ValueError("Expected a manifest digest")
+    return digest
+
+
 def retire_candidates(registry, state, receipts, catalog, holds, apply):
     completed = {}
     for repo, versions in desired(state).items():
@@ -276,6 +286,9 @@ def retire_legacy(registry, inventory, state, holds, apply):
 
 
 def sync(registry, state, catalog, holds, apply, *, accepted_path=None, legacy=None, receipts=()):
+    receipts = tuple(receipts)
+    for receipt in receipts:
+        require_manifest(receipt)
     publish_versions(registry, state, apply)
     # Persist the new slots only after the whole release can be read back. A retry resumes expiry.
     if apply and accepted_path is not None:

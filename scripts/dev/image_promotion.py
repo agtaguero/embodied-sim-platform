@@ -119,17 +119,12 @@ def check_native_inputs(receipt, recipe):
 def check_receipt(receipt, catalog):
     role = receipt["role"]
     recipe = catalog[role]
-    if (receipt.get("schema") == "sim-platform-local-image.v1"
-            or "local_bases" in receipt and receipt.get("manifest_digest") == receipt.get("local_id")):
-        raise ValueError("A local configuration ID cannot be used as a release manifest")
+    digest = inventory.require_manifest(receipt)
     if "local_oci" in receipt and (
         receipt["local_oci"] != local_image_store.MARKER or "build_check" in receipt
         or "archive" in recipe or "upstream" in recipe or receipt.get("local_id") == receipt.get("manifest_digest")
     ):
         raise ValueError("Expected a sealed local OCI candidate for a project build")
-    digest = receipt["manifest_digest"]
-    if not DIGEST.fullmatch(digest):
-        raise ValueError("Expected a manifest digest")
     if "archive" in recipe:
         if (set(receipt) != {"role", "archive", "manifest_digest"} or digest != recipe["digest"]
                 or receipt["archive"] != recipe["archive"] + "@" + digest):
@@ -182,8 +177,37 @@ def revision_number(revision):
     return int(revision[1:])
 
 
+def _candidate_path(site, receipt):
+    digest = inventory.require_manifest(receipt)
+    role = receipt["role"]
+    if not inventory.VARIANT.fullmatch(role):
+        raise ValueError("Expected one candidate role")
+    return Path(site["candidateDirectory"]) / role / (digest[7:] + ".json")
+
+
+def _require_same_build(previous, receipt):
+    if ("local_tag" in previous or "local_tag" in receipt) and (
+        plan_image_release.fingerprint(previous) != plan_image_release.fingerprint(receipt)
+    ):
+        raise ValueError("A different project build receipt already owns this candidate digest")
+
+
+def _completed_builds(site, paths, catalog):
+    # Read once under the publisher lock, before deployment, rollback or retirement.
+    selected = {}
+    for supplied in paths:
+        receipt = inventory.read(supplied)
+        check_receipt(receipt, catalog)
+        path = _candidate_path(site, receipt)
+        if path.exists():
+            _require_same_build(inventory.read(path)["receipt"], receipt)
+        _require_same_build(selected.setdefault(path, receipt), receipt)
+    return list(selected.values())
+
+
 def stage_record(site, args, catalog):
     receipt = inventory.read(args.receipt)
+    inventory.require_manifest(receipt)
     planned = None
     plan_path = getattr(args, "for_plan", None)
     if plan_path:
@@ -198,11 +222,10 @@ def stage_record(site, args, catalog):
         if (revision_number(planned) <= current
                 or plan["images"].get(receipt["role"]) != receipt["manifest_digest"]):
             raise ValueError("The future release plan must select this exact role and digest")
-    ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None),
-                oci_archive=getattr(args, "oci_archive", None), oci_store=getattr(args, "oci_store", None))
-    path = Path(site["candidateDirectory"]) / receipt["role"] / (receipt["manifest_digest"][7:] + ".json")
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = _candidate_path(site, receipt)
     existing = inventory.read(path) if path.exists() else None
+    if existing:
+        _require_same_build(existing["receipt"], receipt)
     if existing and existing.get("retireLocal"):
         existing = None  # This verified stage begins a new retention period after discard.
     record = dict(existing) if existing else {"staged": time.time(), "receipt": receipt}
@@ -214,6 +237,9 @@ def stage_record(site, args, catalog):
         record["receipt"] = receipt
     if planned is not None:
         record["plannedRevision"] = planned
+    ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None),
+                oci_archive=getattr(args, "oci_archive", None), oci_store=getattr(args, "oci_store", None))
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if record != existing:
         inventory.write(path, record)
     print(ref)
@@ -524,12 +550,13 @@ def transition(helm, release, previous, requested, deploy_auxiliaries, recover_a
 def run(args, catalog):
     site = inventory.read(args.site)
     with inventory.lock("publisher/" + site["formal"]["url"].rstrip("/")):
+        completed = _completed_builds(site, getattr(args, "completed_build", ()), catalog)
         if args.command == "rollback":
             operate(args, catalog, site)
             args.command = "sweep"
-            return operate(args, catalog, site)
+            return operate(args, catalog, site, completed=completed)
         if args.command != "promote":
-            return operate(args, catalog, site)
+            return operate(args, catalog, site, completed=completed)
         plan = inventory.read(args.plan)
         values = inventory.read(args.values)
         rev = plan["revision"]
@@ -571,7 +598,7 @@ def run(args, catalog):
         args.command, args.revision = "confirm", rev
         operate(args, catalog, site, requested_bindings=bindings_digest(rev, image_overlay(values)))
         args.command = "sweep"
-        operate(args, catalog, site)
+        operate(args, catalog, site, completed=completed)
 
 
 def _observed_bindings(directory, revision):
@@ -608,7 +635,7 @@ def _check_committed_rollback(site, directory, state, formal, legacy, target, ta
         raise ValueError("The deployed rollback differs from its verified bindings")
 
 
-def operate(args, catalog, site, *, requested_bindings=None):
+def operate(args, catalog, site, *, requested_bindings=None, completed=None):
     if (site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
             or site["formal"]["pull"] == site["candidate"]["pull"]):
         raise ValueError("Candidates and formal releases require separate registries")
@@ -922,7 +949,7 @@ def operate(args, catalog, site, *, requested_bindings=None):
             holds = inventory.read_holds(args.in_use) or set()
             ledger = Path(site["candidateDirectory"])
             staged = [inventory.read(f) for f in ledger.glob("*/*.json")]
-            receipts = [inventory.read(p) for p in args.completed_build]
+            receipts = list(completed) if completed is not None else _completed_builds(site, args.completed_build, catalog)
             abandoned = {(r["role"], r["manifest_digest"]) for r in receipts} if args.command == "discard" else set()
             current = revision_number(state["current"]["revision"]) if state else 0
             promotion = directory / "last-promoted.json"

@@ -3,6 +3,11 @@
 import json
 import subprocess
 
+if __package__:
+    from .release_inventory import require_manifest
+else:
+    from release_inventory import require_manifest
+
 
 def docker(*args):
     return subprocess.check_output(["docker", *args], text=True)
@@ -38,6 +43,9 @@ def released_host_alias(receipt, ident, selected, current, local_ids, authority,
 
 def sync_host(state, authority, completed, holds, apply, catalog, release_tag, registry, *,
               candidate_holds=None, candidate_authorities=(), previous_authority=None):
+    completed = tuple(completed)
+    for receipt in completed:
+        require_manifest(receipt)
     images = [json.loads(line) for line in docker("image", "ls", "-a", "--digests", "--no-trunc",
                                                   "--format", "{{json .}}").splitlines()]
     prefix = authority + "/sim-platform/"

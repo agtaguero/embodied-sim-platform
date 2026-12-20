@@ -478,7 +478,7 @@ def test_local_staging_binds_ordered_layers_and_probes_only_the_selected_alias(s
     assert staged["local_bases"] == {"inputs_sha256": stage.pin, "bindings": {stage.image.ref: item["binding"]}}
 
 
-@pytest.mark.parametrize("fault", ["none", "existing", "replaced", "wrong-output", "wrong-parent", "missing", "wrong-pin"])
+@pytest.mark.parametrize("fault", ["none", "existing", "replaced", "wrong-output", "no-config", "wrong-parent", "missing", "wrong-pin"])
 def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monkeypatch, capsys, fault):
     output = stage.repo.parent / "output.json"
     cli(stage, monkeypatch, capsys, *stage.args, "--role", "worker-data", "--local-bases")
@@ -504,10 +504,10 @@ def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monke
         assert cmd[cmd.index("--build-context") + 1] == ref + "=docker-image://" + item["local_tag"]
         assert "PYTHON_IMAGE=" + ref in cmd and stage.image.ref not in " ".join(cmd)
         calls.append(cmd[cmd.index("--tag") + 1])
-        save(Path(cmd[cmd.index("--metadata-file") + 1]), raw({
-            "containerimage.digest": "sha256:" + "c" * 64,
-            "containerimage.config.digest": identity if fault != "wrong-output" else "sha256:" + "b" * 64,
-        }))
+        metadata = {"containerimage.digest": "sha256:" + "c" * 64}
+        if fault != "no-config":
+            metadata["containerimage.config.digest"] = identity if fault != "wrong-output" else "sha256:" + "b" * 64
+        save(Path(cmd[cmd.index("--metadata-file") + 1]), raw(metadata))
         return subprocess.CompletedProcess(cmd, 0)
 
     def inspect(tag):
@@ -530,7 +530,7 @@ def test_local_build_routes_pinned_references_to_verified_tags_only(stage, monke
         with pytest.raises(ValueError):
             build.main()
         assert not output.exists()
-        assert bool(calls) == (fault in {"replaced", "wrong-output", "wrong-parent"})
+        assert bool(calls) == (fault in {"replaced", "wrong-output", "no-config", "wrong-parent"})
         return
     build.main()
     receipt = inventory.read(output)

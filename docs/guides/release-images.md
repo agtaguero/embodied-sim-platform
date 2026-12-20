@@ -93,6 +93,7 @@ MimicGen 的四棵源码树由登记任务确定。构建和发布共用
 
 先核对回执类型。经典 Docker 驱动可能只给出镜像配置 ID。遇到这种情况，
 构建器输出 `sim-platform-local-image.v1`，保留本地标签和 `local_id`，不填写 `manifest_digest`。
+本地配置回执不可传入 `--completed-build`。本机仍保留这些标签和原始证据。有分发清单的普通构建按下方流程封存并登记。同一角色和摘要在保留期间只接受同一份自研构建回执，包含材料、构建标签和配置身份。若追加了无关材料后出现同摘要的新回执，先保留两份记录，按现有登记完成或撤回原计划，核实全部引用与本机清理状态，再重新登记。
 该回执可用于本机核验。生成发布计划前需另取得实际分发清单及完整内容摘要。
 即使已有测试结果，也不能将配置 ID 填入发布计划。使用 containerd 镜像库存储时，
 当元数据另有独立配置摘要，本地 ID 可以与清单摘要相同。
@@ -159,7 +160,7 @@ python3 scripts/dev/release_oci.py --role postgres --platform linux/amd64 \
 
 应用发布层和 Web 发布层将所选 Git 提交写入镜像的 `org.opencontainers.image.revision` 标签。构建器从实际加载的镜像读回标签，再生成构建回执。
 
-1. 使用[项目构建器](kubernetes-execution.md#固定能力镜像与-profile-v2)或[应用发布层](../../config/kubernetes/images/Dockerfile.release)从指定 Git 提交构建，保存 JSON 回执。缓存检查也进入候选流程。上游镜像的回执包含 `role`、目录中的完整 `upstream` 引用（含 `@sha256`）及同一 `manifest_digest`，使用 Skopeo 保留原始多架构索引。
+1. 使用[项目构建器](kubernetes-execution.md#固定能力镜像与-profile-v2)或[应用发布层](../../config/kubernetes/images/Dockerfile.release)从指定 Git 提交构建，保存 JSON 回执。冷、热缓存检查保留专用回执，不进入自动发布计划。上游镜像的回执包含 `role`、目录中的完整 `upstream` 引用（含 `@sha256`）及同一 `manifest_digest`，使用 Skopeo 保留原始多架构索引。
 2. 执行 `stage` 并使用输出的候选拉取地址运行该角色的真实验收。验收 Job 在站点指定的隔离命名空间运行，标签 `sim-platform.io/qualification-role` 指定角色。只有验收者可以在该命名空间创建 Job。GPU 或模型相关路径沿用已有原生前向、输入读回与资格流程。用 `qualify` 关联受控 Job、成功 Pod、容器退出状态和实际 imageID。在 [Job 模板](https://kubernetes.io/docs/concepts/workloads/controllers/job/)中指定候选摘要。多个普通容器使用同一候选时，通过 Job 注解 `sim-platform.io/qualification-container` 指定验收容器。完成后、清理前执行 `qualify`，按 Job UID 核对每个成功 Pod 的归属、验收容器名、镜像、命令、参数、退出码和运行时摘要。带 `rebuild` 的计划要求新回执包含验收容器及逐 Pod 证据。
 3. 准备本次完整的 `plan.json`，字段 `revision` 是下一个 Helm 修订号，`images` 将每个启用角色映射到完整 manifest 摘要。站点 `values.json` 为准备部署的完整 Helm 值。新增或更换的构建使用正式名称，继承的旧路径必须匹配原执行位置和原摘要。发布器会从线上模型登记库检查冻结的 profile 与镜像身份。仍被 READY 或 VALIDATING 模型引用的配置需要保留，替换模型须在新的执行配置下完成原生资格验收。
    分批发布时，将候选登记到首次使用它的已审核计划。例如，下一次发布是 r43，而该构建要在 r44 上线，可执行 `stage --site "$site" --for-plan plan-r44.json "$BUILD_RECEIPT"`。发布器核对目标修订、角色及完整摘要，将目标修订写回原暂存记录。重复暂存保留初始时间和排期。若改期，使用选中同一摘要的新计划重新登记。
