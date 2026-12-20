@@ -16,7 +16,7 @@ if __package__:
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
     from .plan_image_updates import native_lock_path
-    from . import plan_image_release, release_oci, release_inventory as inventory
+    from . import local_image_store, plan_image_release, release_oci, release_inventory as inventory
     from . import release_helm, release_workloads
     from .collect_image_references import collect
     from .release_gc import compact
@@ -31,6 +31,7 @@ else:
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
     from plan_image_updates import native_lock_path
+    import local_image_store
     import plan_image_release
     import release_oci
     import release_inventory as inventory
@@ -121,6 +122,11 @@ def check_receipt(receipt, catalog):
     if (receipt.get("schema") == "sim-platform-local-image.v1"
             or "local_bases" in receipt and receipt.get("manifest_digest") == receipt.get("local_id")):
         raise ValueError("A local configuration ID cannot be used as a release manifest")
+    if "local_oci" in receipt and (
+        receipt["local_oci"] != local_image_store.MARKER or "build_check" in receipt
+        or "archive" in recipe or "upstream" in recipe or receipt.get("local_id") == receipt.get("manifest_digest")
+    ):
+        raise ValueError("Expected a sealed local OCI candidate for a project build")
     digest = receipt["manifest_digest"]
     if not DIGEST.fullmatch(digest):
         raise ValueError("Expected a manifest digest")
@@ -193,7 +199,7 @@ def stage_record(site, args, catalog):
                 or plan["images"].get(receipt["role"]) != receipt["manifest_digest"]):
             raise ValueError("The future release plan must select this exact role and digest")
     ref = stage(site, receipt, catalog, archive_registry=getattr(args, "archive_registry", None),
-                oci_archive=getattr(args, "oci_archive", None))
+                oci_archive=getattr(args, "oci_archive", None), oci_store=getattr(args, "oci_store", None))
     path = Path(site["candidateDirectory"]) / receipt["role"] / (receipt["manifest_digest"][7:] + ".json")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     existing = inventory.read(path) if path.exists() else None
@@ -224,8 +230,11 @@ def verify_archive_revision(registry, repo, digest, recipe):
         raise ValueError("Archived image differs from its recorded build revision")
 
 
-def stage(site, receipt, catalog, *, archive_registry=None, oci_archive=None):
+def stage(site, receipt, catalog, *, archive_registry=None, oci_archive=None, oci_store=None):
     role, digest, recipe = check_receipt(receipt, catalog)
+    if ("local_oci" in receipt) != (oci_store is not None) or (oci_store and (archive_registry or oci_archive)):
+        raise ValueError("Use --oci-store only with its sealed local build receipt")
+    local = local_image_store.StoredImage(oci_store, receipt) if oci_store is not None else None
     if "upstream" in catalog[role]:
         release_oci.check_site(site, receipt)
     if ("upstream_index" in receipt) != (oci_archive is not None) or (oci_archive and archive_registry):
@@ -238,7 +247,9 @@ def stage(site, receipt, catalog, *, archive_registry=None, oci_archive=None):
     old = dest.manifest(repo, tag, missing=True)
     if old and old[0] != digest:
         raise ValueError("This candidate tag already identifies another build")
-    if oci_archive:
+    if local is not None:
+        dest.copy(local.source, digest, repo, tag, origin=local)
+    elif oci_archive:
         with release_oci.open_archive(oci_archive, receipt, catalog[role]) as origin:
             dest.copy(origin.source, digest, repo, tag, origin=origin)
     elif "archive" in receipt:
@@ -1013,6 +1024,7 @@ def configure(commands):
             source = parser.add_mutually_exclusive_group()
             source.add_argument("--archive-registry", help="Loopback Distribution restored from the registered OCI archive")
             source.add_argument("--oci-archive", type=Path, help="Verified upstream OCI tar for one platform")
+            source.add_argument("--oci-store", type=Path, help="Verified local OCI store for a project build")
             parser.add_argument("--for-plan", type=Path, help="Keep this candidate until the revision in this release plan")
         if name in {"stage", "qualify"}:
             parser.add_argument("receipt", type=Path)

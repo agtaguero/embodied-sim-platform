@@ -110,6 +110,22 @@ def initial(repo, *pairs, roles=(DATA,)):
     return release.assemble(repo, None, "HEAD", "r1", roles, pairs, flow.check_receipt)
 
 
+def test_local_manifest_is_an_output_bound_to_the_final_receipt(repo, builder):
+    staged, candidate = builder()
+    local = dict(candidate, schema="sim-platform-local-image.v1")
+    del local["manifest_digest"]
+    with pytest.raises(ValueError, match="complete offline build"):
+        initial(repo, (staged, local))
+    sealed = dict(candidate, local_oci=flow.local_image_store.MARKER)
+    plan = initial(repo, (staged, sealed))
+    changes = release.verify_plan(repo, None, plan)
+    release.verify_receipt(repo, plan, sealed, changes)
+    with pytest.raises(ValueError, match="Candidate receipt"):
+        release.verify_receipt(repo, plan, candidate, changes)
+    with pytest.raises(ValueError, match="sealed local OCI"):
+        initial(repo, (staged, dict(candidate, local_oci="other")))
+
+
 def proof(pair):
     receipt = pair[1]
     role, digest, recipe = flow.check_receipt(receipt, inventory.read(build.ROOT / updates.CATALOG))

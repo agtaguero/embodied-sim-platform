@@ -97,6 +97,29 @@ MimicGen 的四棵源码树由登记任务确定。构建和发布共用
 即使已有测试结果，也不能将配置 ID 填入发布计划。使用 containerd 镜像库存储时，
 当元数据另有独立配置摘要，本地 ID 可以与清单摘要相同。
 
+**本地配置 ID 转为分发清单。** 对普通构建，选择独立的空目录或本工具已有的候选库，预先核对挂载与容量。
+从本地构建记录取得回执的 SHA-256。工具通过本机 Docker 按 ID 读取导出流，要求能按内容摘要读取配置和未压缩层。
+已在 [Moby 27.5.1 的导出格式](https://github.com/moby/moby/blob/v27.5.1/image/tarexport/save.go)上验证。
+仅有旧版路径布局或配置、层顺序、非特权用户、提交不符时停止。不会重新打标签或联网。
+
+```bash
+python3 scripts/dev/local_image_store.py --store "$CANDIDATES" \
+  --receipt "$LOCAL_RECEIPT" --receipt-sha256 "$LOCAL_RECEIPT_SHA256" \
+  --max-tar-bytes "$LIMIT_BYTES" --min-free-bytes "$RESERVE_BYTES" --output "$BUILD_RECEIPT"
+
+python3 scripts/dev/local_image_store.py --store "$CANDIDATES" \
+  --receipt "$BUILD_RECEIPT" --receipt-sha256 "$BUILD_RECEIPT_SHA256" \
+  --max-tar-bytes "$LIMIT_BYTES" --verify
+```
+
+首条命令的上限覆盖单次导出包内成员总大小。候选盘须另留压缩开销、站点余量，Docker 临时盘单算。
+配置保留原始字节。根据有序的[解压层摘要](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md#diffid)
+逐层核对后重新压缩，清单摘要以本次封存的字节为准。每个 `manifests/<角色>/<清单十六进制摘要>` 是独立的
+[OCI 目录](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-layout.md)，通过硬链接共享同盘对象。
+保管新回执及其摘要，复核时按解压层总量限制读取，不需要 Docker。缓存测试不能转为普通构建回执。
+只在获准向站点候选库传输后，为原有的 `stage` 命令显式指定 `--oci-store "$CANDIDATES"`。
+本机封存、仓库读回与集群资格分别记录。
+
 对每个需要重建的角色，用同一提交、基础镜像摘要和本地材料，先执行构建器的 `--check-materials`，再执行 `--offline`。两次使用不同的回执路径。假设本次只有 worker-data 发生变化，可按下面的命令生成待验计划。
 
 ```bash

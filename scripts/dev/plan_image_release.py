@@ -95,7 +95,8 @@ def verify_packages(root, inputs, role, recipe):
 
 def receipt_lock(root, receipt, commit, recipe):
     role = receipt["role"]
-    inputs = {k: v for k, v in receipt.items() if k not in {"schema", "local_tag", "local_id", "manifest_digest"}}
+    outputs = {"schema", "local_tag", "local_id", "manifest_digest", "local_oci"}
+    inputs = {k: v for k, v in receipt.items() if k not in outputs}
     if (receipt.get("schema") != "sim-platform-image-receipt.v1" or receipt["source_commit"] != commit
             or receipt["dockerfile"] != recipe["dockerfile"] or receipt.get("target") != recipe.get("target")
             or inputs.get("offline_materials") != {"platform": "linux/amd64", "run_network": "none"}
