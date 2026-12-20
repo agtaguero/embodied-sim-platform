@@ -304,6 +304,12 @@ RoboCasa 仿真端本身会载入评测入口及客户端。另给已留存的�
 按原始内容清单核验全部文件。保留该分支原件引用，不能用重打包摘要签发官方归档收据。
 共享 GPU 的两个容器也要各自核对源码。Octo 只核对策略所用的协议文件，模拟器文件由 `bench-simpler` 核对。
 
+`bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
+`editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖
+和运行依赖与外部锁的冲突。源码检查成功只说明选定的文件可以还原。核对这两类冲突后，还要在目标解释器
+内验证实际分发版本与安装位置。特别是 `nvidia-curobo` 的版本由 setuptools-scm 计算，
+须保留同样的浅克隆边界和工具版本。RoboTwin 另有一份不同提交的 cuRobo，不可互换。
+
 **缺件恢复。** 仅在需补录已登记的源码时，使用容量守卫在构件库盘预留空间，
 将 `--scratch-root` 换成 `--recover-from` 并传入已有本地 Git 检出目录的父目录。
 仅支持 `bench-robodojo`、`bench-robocasa`、`bench-robotwin` 三个角色。

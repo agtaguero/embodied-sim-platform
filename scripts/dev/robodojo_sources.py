@@ -1,7 +1,15 @@
 """RoboDojo source selections and native closure checks for the two execution roles."""
 
+import ast
 from hashlib import sha256
 import json
+
+from packaging.specifiers import SpecifierSet
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 
 from local_platform.robodojo import sources as native
 from . import build_capability_image as build, check_candidate_wheels as wheels
@@ -69,6 +77,106 @@ def policy_workspace(sources, records, registered, raw_lock):
     }
 
 
+ISAACLAB = ("isaaclab", "isaaclab_assets", "isaaclab_tasks", "isaaclab_mimic", "isaaclab_rl")
+SIM_PACKAGES = updates.SPECS + "robodojo/packages.lock"
+
+
+def lab_requirements(module, setup, extension, version):
+    """Read only the selected setup declaration and extension table. Never run setup.py."""
+    try:
+        tree = ast.parse(setup)
+    except SyntaxError as exc:
+        raise ValueError("Cannot parse IsaacLab editable installer") from exc
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+             and ast.unparse(node.func) in {"setup", "setuptools.setup"}]
+    if len(calls) != 1 or calls[0].args:
+        raise ValueError("Ambiguous IsaacLab editable installer")
+    args = {item.arg: item.value for item in calls[0].keywords}
+    reference = ast.parse('EXTENSION_TOML_DATA["package"]["version"]', mode="eval").body
+    if (None in args or len(args) != len(calls[0].keywords) or not {"name", "packages", "version"} <= args.keys()
+            or ast.literal_eval(args["name"]) != module or ast.literal_eval(args["packages"]) != [module]
+            or ast.dump(args["version"]) != ast.dump(reference)
+            or tomllib.loads(extension.decode())["package"]["version"] != version):
+        raise ValueError("IsaacLab editable metadata differs from its lock")
+    dependencies = []
+    if module != "isaaclab_assets" and "install_requires" not in args:
+        raise ValueError("Missing IsaacLab editable requirements")
+    if "install_requires" in args:
+        assignments = [n.value for n in tree.body if isinstance(n, ast.Assign) and len(n.targets) == 1
+                       and isinstance(n.targets[0], ast.Name) and n.targets[0].id == "INSTALL_REQUIRES"]
+        if ast.unparse(args["install_requires"]) != "INSTALL_REQUIRES" or len(assignments) != 1:
+            raise ValueError("Unrecognized IsaacLab editable requirements")
+        dependencies = ast.literal_eval(assignments[0])
+        if not isinstance(dependencies, list) or not all(isinstance(s, str) for s in dependencies):
+            raise ValueError("Invalid IsaacLab editable requirement list")
+    python = ast.literal_eval(args["python_requires"]) if "python_requires" in args else ""
+    return dependencies, python
+
+
+def simulator_workspace(sources, records, read):
+    """Check the simulator's editable installs in native setup order against its external pins."""
+    lock = json.loads(read(updates.ROBODOJO_SOURCES))
+    packages = build.editable_packages({"editable_sources": lock["editable_sources"]})
+    expected = [item.replace("_", "-") for item in ISAACLAB] + ["nvidia-curobo"]
+    raw = read(SIM_PACKAGES)
+    versions = wheels.versions(BENCH, raw)
+    if [p["distribution"] for p in packages] != expected or versions.keys() & set(expected):
+        raise ValueError("Expected the six RoboDojo editable distributions in order without shadowing")
+    projects, hashes = {}, {}
+    for item in packages:
+        name = item["distribution"]
+        module = name.replace("-", "_")
+        record, files = build.editable_owner(records, item)
+        base = record["destination"]
+        if name == "nvidia-curobo":
+            if (base != ROOT + "/third_party/curobo" or "checkout" in item
+                    or set(files) != {"setup.py", "pyproject.toml"}):
+                raise ValueError("Expected the registered cuRobo editable installer")
+            files.append("curobo/__init__.py")
+        else:
+            if (base != ROOT + "/third_party/IsaacLab" or item.get("layout") != "flat"
+                    or item["directory"] != base + "/source/" + module):
+                raise ValueError("Unexpected IsaacLab editable workspace")
+            files.append("source/" + module + "/config/extension.toml")
+        if not all(any(f == p or f.startswith(p + "/") for p in record["paths"]) for f in files):
+            raise ValueError("Missing editable installer input for " + name)
+        build.bind_editable(sources, records, item)
+        build.verify_editable_files(sources / base, record["commit"], files[-1:])
+        folder = sources / item["directory"]
+        for filename in files:
+            hashes[base + "/" + filename] = sha256((sources / base / filename).read_bytes()).hexdigest()
+        data = tomllib.loads((folder / "pyproject.toml").read_text(encoding="utf-8"))
+        backend = data["build-system"]
+        if backend.keys() != {"requires", "build-backend"} or backend["build-backend"] != "setuptools.build_meta":
+            raise ValueError("Unexpected RoboDojo editable build backend")
+        if name == "nvidia-curobo":
+            project = data["project"]
+            if (project["name"] != name or project["dynamic"] != ["version"] or "version" in project
+                    or data["tool"]["setuptools_scm"] != {"version_scheme": "no-guess-dev",
+                                                          "local_scheme": "dirty-tag"}
+                    or not (folder / ".git/shallow").is_file() or build.git(folder, "tag", "--list")):
+                raise ValueError("Unexpected cuRobo editable version inputs")
+            dependencies, python = project["dependencies"], project["requires-python"]
+            basis = "setuptools-scm"
+        else:
+            if "project" in data:
+                raise ValueError("Unexpected second IsaacLab editable declaration")
+            dependencies, python = lab_requirements(module, (folder / "setup.py").read_bytes(),
+                                                     (folder / "config/extension.toml").read_bytes(), item["version"])
+            basis = "config/extension.toml"
+        if not SpecifierSet(python).contains(workspace.ENV["python_full_version"]):
+            raise ValueError("Incompatible RoboDojo editable Python version")
+        projects[name] = {
+            "version_source": basis, "requires_python": python, "build_system": backend,
+            "build_conflicts": workspace.project_mismatches({"dependencies": backend["requires"]}, versions),
+            "declared_dependencies": len(dependencies),
+            "declaration_conflicts": workspace.project_mismatches({"dependencies": dependencies}, versions),
+        }
+    return {"editable_sources": packages, "projects": projects, "packaging_sha256": hashes,
+            "package_pins": len(versions), "package_lock_sha256": sha256(raw).hexdigest(),
+            "installed": False, "independent_build_ready": False}
+
+
 def verify(materials, records, read, role):
     root = materials / "sources" / ROOT
     revisions = {r["component"] or ".": r["commit"] for r in records}
@@ -87,6 +195,7 @@ def verify(materials, records, read, role):
                                                read(POLICY_PACKAGES))
     if role == BENCH:
         read(updates.SPECS + "robodojo/tasks.json")
+        result["workspace"] = simulator_workspace(materials / "sources", records, read)
         verified = native.verify_sources(root)
         if verified["revisions"] != revisions:
             raise ValueError("Staged revisions differ from the native source contract")

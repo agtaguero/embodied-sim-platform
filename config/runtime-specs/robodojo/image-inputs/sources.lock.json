@@ -1,5 +1,47 @@
 {
   "schema": "sim-platform-robodojo-git.v1",
+  "editable_sources": [
+    {
+      "checkout": "robodojo-source/third_party/IsaacLab",
+      "directory": "robodojo-source/third_party/IsaacLab/source/isaaclab",
+      "distribution": "isaaclab",
+      "layout": "flat",
+      "version": "0.54.3"
+    },
+    {
+      "checkout": "robodojo-source/third_party/IsaacLab",
+      "directory": "robodojo-source/third_party/IsaacLab/source/isaaclab_assets",
+      "distribution": "isaaclab-assets",
+      "layout": "flat",
+      "version": "0.2.4"
+    },
+    {
+      "checkout": "robodojo-source/third_party/IsaacLab",
+      "directory": "robodojo-source/third_party/IsaacLab/source/isaaclab_tasks",
+      "distribution": "isaaclab-tasks",
+      "layout": "flat",
+      "version": "0.11.14"
+    },
+    {
+      "checkout": "robodojo-source/third_party/IsaacLab",
+      "directory": "robodojo-source/third_party/IsaacLab/source/isaaclab_mimic",
+      "distribution": "isaaclab-mimic",
+      "layout": "flat",
+      "version": "1.0.16"
+    },
+    {
+      "checkout": "robodojo-source/third_party/IsaacLab",
+      "directory": "robodojo-source/third_party/IsaacLab/source/isaaclab_rl",
+      "distribution": "isaaclab-rl",
+      "layout": "flat",
+      "version": "0.5.0"
+    },
+    {
+      "directory": "robodojo-source/third_party/curobo",
+      "distribution": "nvidia-curobo",
+      "version": "0.0.post1.dev1"
+    }
+  ],
   "sources": [
     {
       "checkout": "robodojo-source",

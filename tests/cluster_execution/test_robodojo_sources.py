@@ -45,6 +45,37 @@ def put(root, path, data):
     file.write_text(data if isinstance(data, str) else json.dumps(data))
 
 
+def simulator_files(parent, lock):
+    lab, arm = audit.ALIASES
+    for entry in lock["editable_sources"][:-1]:
+        path = parent.parent / entry["directory"]
+        name = path.name
+        put(path, "setup.py", f'''raise AssertionError("do not run")
+INSTALL_REQUIRES = ["numpy<2"]
+setup(name="{name}", version=EXTENSION_TOML_DATA["package"]["version"],
+      install_requires=INSTALL_REQUIRES, packages=["{name}"], python_requires=">=3.10")
+''')
+        put(path, "config/extension.toml", '[package]\nversion="' + entry["version"] + '"\n')
+        put(path, "pyproject.toml", '[build-system]\nrequires=["setuptools<82", "toml"]\n'
+            'build-backend="setuptools.build_meta"\n')
+        put(path, name + "/__init__.py", "")
+    put(parent / arm, "setup.py", "raise AssertionError('do not run')")
+    put(parent / arm, "curobo/__init__.py", "")
+    put(parent / arm, "pyproject.toml", '''[build-system]
+requires = ["setuptools", "setuptools_scm>=6.2", "wheel"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "nvidia-curobo"
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = ["numpy"]
+[tool.setuptools_scm]
+version_scheme = "no-guess-dev"
+local_scheme = "dirty-tag"
+''')
+    return {lab: ["source"], arm: ["setup.py", "pyproject.toml", "curobo/__init__.py"]}
+
+
 @pytest.fixture
 def original(tmp_path, monkeypatch):
     project = tmp_path / "project"
@@ -61,18 +92,24 @@ def original(tmp_path, monkeypatch):
     url = "https://example.invalid/XPolicyLab.git"
     for path, data in workspace.items():
         put(parent / "XPolicyLab", path, data.decode())
+    lock = json.loads((build.ROOT / plan.ROBODOJO_SOURCES).read_bytes())
+    installers = simulator_files(parent, lock)
     components = {}
     for name, path in files.items():
         repo = parent / name
         put(repo, path, path)
         put(repo, "README.md", name)
-        extra = [audit.WORKSPACE] if name == "XPolicyLab" else []
+        extra = [audit.WORKSPACE] if name == "XPolicyLab" else installers[name]
         components[name] = {"revision": commit_source(repo, path, "README.md", *extra)}
     components["XPolicyLab"]["repository"] = url
     shell = "scripts/eval_policy.sh"
     for name in (root, shell, ".gitignore", ".gitmodules", "LICENSE"):
         put(parent, name, "" if name.startswith(".") else name)
-    put(parent, ".gitmodules", '[submodule "XPolicyLab"]\n\tpath = XPolicyLab\n\turl = ' + url + "\n")
+    for name in installers:
+        components[name]["repository"] = "https://example.invalid/" + name + ".git"
+    put(parent, ".gitmodules", "".join(
+        f'[submodule "{name}"]\n\tpath = {name}\n\turl = {spec["repository"]}\n'
+        for name, spec in components.items()))
     revision = commit_source(parent, root, shell, ".gitignore", ".gitmodules", "LICENSE", *files)
     spec = project / plan.SPECS / "robodojo"
     put(spec, "source.json", {"revision": revision, "submodules": components})
@@ -82,10 +119,11 @@ def original(tmp_path, monkeypatch):
     hashes = {"XPolicyLab/" + name: sha256(raw).hexdigest() for name, raw in workspace.items()
               if not name.endswith(("README.md", "LICENSE"))}
     put(project, audit.POLICY_PACKAGES, "numpy==1.26.4\n")
+    put(spec, "packages.lock", "setuptools==80.9.0\nsetuptools-scm==9.2.2\nwheel==0.45.1\n"
+        "toml==0.10.2\nnumpy==1.26.0\n")
     put(project, audit.POLICY_SPEC,
         {"source_revisions": {".": revision, "XPolicyLab": components["XPolicyLab"]["revision"]},
          "files_sha256": {**hashes, "XPolicyLab/" + policy: sha256(policy.encode()).hexdigest()}})
-    lock = json.loads((build.ROOT / plan.ROBODOJO_SOURCES).read_bytes())
     items, objects, staged = {}, {}, {}
     for number, source in enumerate(lock["sources"]):
         name = source["destination"]
@@ -94,6 +132,8 @@ def original(tmp_path, monkeypatch):
         selection = [files[comp], "README.md"] if comp else [".gitignore", ".gitmodules", "LICENSE", "env_cfg", shell]
         if comp == "XPolicyLab":
             selection.append(audit.WORKSPACE)
+        if comp in installers:
+            selection.extend(installers[comp])
         source["paths"] = sorted(selection)
         opened = tmp_path / ("projection" + str(number))
         build.sparse_source(checkouts / name, commit, ["README.md"] if comp in audit.ALIASES else selection, opened)
@@ -128,6 +168,13 @@ def test_additive_recovery_uses_committed_blobs_and_reopens_both_layouts_without
     assert not workspace["installed"] and not workspace["independent_build_ready"]
     (checkouts / audit.ROOT / "XPolicyLab/client_server/client.py").write_text("uncommitted")
     receipt = check_candidate_sources.check(manifest, pin, audit.BENCH, 0, checkouts)
+    bench = receipt["workspace"]
+    assert len(bench["editable_sources"]) == 6 and len(bench["packaging_sha256"]) == 23
+    assert bench["package_pins"] == 5 and not bench["installed"] and not bench["independent_build_ready"]
+    assert [pkg["distribution"] for pkg in bench["editable_sources"]] == [
+        "isaaclab", "isaaclab-assets", "isaaclab-tasks", "isaaclab-mimic", "isaaclab-rl", "nvidia-curobo"]
+    assert all(not p["declaration_conflicts"] and not p["build_conflicts"] for p in bench["projects"].values())
+    assert bench["projects"]["nvidia-curobo"]["version_source"] == "setuptools-scm"
     batch = receipt.pop("extension")
     assert batch["inputs"] == 2 and batch["new_blob_bytes"] > 0 and not receipt["image_built"]
     before = MaterialCatalog(manifest, pin, None)
@@ -141,6 +188,55 @@ def test_additive_recovery_uses_committed_blobs_and_reopens_both_layouts_without
         **receipt, "catalog_sha256": checksum}
     assert check_candidate_sources.check(path, checksum, audit.POLICY, 0, scratch_root=tmp_path) == {
         **policy, "catalog_sha256": checksum}
+
+
+@pytest.mark.parametrize("fault", ["version", "order", "layout", "owner", "shadow", "selection"])
+def test_simulator_members_need_pinned_metadata_and_their_own_checkouts(original, tmp_path, fault):
+    manifest, pin, checkouts = original
+    lock = json.loads((build.ROOT / plan.ROBODOJO_SOURCES).read_bytes())
+    members = lock["editable_sources"]
+    if fault == "version":
+        members[1]["version"] = "0.2.3"
+    elif fault == "order":
+        members.reverse()
+    elif fault == "layout":
+        del members[0]["layout"]
+    elif fault == "owner":
+        members[0]["checkout"] = audit.ROOT
+    elif fault == "shadow":
+        put(build.ROOT, "config/runtime-specs/robodojo/packages.lock", "isaaclab==0.54.3\n")
+    else:
+        lock["sources"][-1]["paths"].remove("setup.py")
+    put(build.ROOT, plan.ROBODOJO_SOURCES, lock)
+    commit_source(build.ROOT, "config")
+    with pytest.raises(ValueError, match="[Ee]ditable|installer|workspace"):
+        check_candidate_sources.check(manifest, pin, audit.BENCH, 0, checkouts)
+    assert list(manifest.parent.parent.iterdir()) == [manifest.parent]
+
+
+def test_static_simulator_report_separates_build_requirements_and_runtime_pins(original):
+    manifest, pin, checkouts = original
+    put(build.ROOT, audit.SIM_PACKAGES, "numpy==2.1.0\nsetuptools==83.0.0\nwheel==0.45.1\ntoml==0.10.2\n")
+    commit_source(build.ROOT, "config")
+    report = check_candidate_sources.check(manifest, pin, audit.BENCH, 0, checkouts)["workspace"]
+    projects = report["projects"]
+    assert projects["isaaclab"]["declaration_conflicts"] == {
+        "numpy": {"installed_reference": "2.1.0", "requested": "<2"}}
+    assert set(projects["isaaclab"]["build_conflicts"]) == {"setuptools"}
+    assert set(projects["nvidia-curobo"]["build_conflicts"]) == {"setuptools-scm"}
+    assert projects["nvidia-curobo"]["declaration_conflicts"] == {}
+    assert not report["independent_build_ready"]
+
+
+@pytest.mark.parametrize("declaration", [
+    "setup(", "setup()", "setup(name='isaaclab', version='0.1.2', packages=['isaaclab'])",
+    "setup(name='isaaclab', version=EXTENSION_TOML_DATA['package']['version'], packages=['isaaclab'])",
+    "setup(name='isaaclab', version=EXTENSION_TOML_DATA['package']['version'], "
+    "packages=['isaaclab'], install_requires=load())",
+])
+def test_simulator_rejects_changed_or_dynamic_setup_metadata(declaration):
+    with pytest.raises(ValueError, match="editable"):
+        audit.lab_requirements("isaaclab", declaration, b'[package]\nversion="0.1.2"\n', "0.1.2")
 
 
 @pytest.mark.parametrize("fault", ["conflict", "shadow", "metadata", "module"])

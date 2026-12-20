@@ -601,6 +601,16 @@ python -B scripts/dev/check_candidate_wheels.py --commit HEAD \
 Octo 的固定脚本仅声明包名和包列表，已有分发元数据版本为 0.0.0。仍绑定提交和文件摘要。
 在同一 710 项构件库上重跑，四个角色分别匹配 3、15、7、703 项协议文件。未执行安装脚本。
 
+`372fb5e5` 在同一批次重验上述六个角色，另从本机包还原 Simpler 的两份固定源码。
+按已提交的 `.gitmodules` 核对多级路径和 gitlink，逐项对照安装入口与 Git 文件。先复现未提交的
+三个空仓库测试样本会被拒绝，补齐真实测试提交后，818 项通过、4 项 Distribution 跳过。
+
+RoboDojo 仿真端还需安装五个 IsaacLab 成员与 cuRobo。已按原安装顺序读回 23 个打包相关文件，
+核对六个分发版本及 295 个外部包锁。静态读取 52 条直接依赖和各项目的构建依赖，现有版本均满足。
+用既有 setuptools-scm 9.2.2 在两个不同的隔离目录复算 cuRobo 版本。均为无标签的单次浅提交，
+提示浅克隆警告，结果均为 `0.0.post1.dev1`，与原 RoboDojo 元数据一致。RoboTwin 所用的 `0.7.8` 属于另一份源码。
+没有运行安装脚本。尚缺成品、实际安装读回及原生验收，不能据此解除 Isaac Sim 等传递依赖的冲突。
+
 ## OpenVLA-OFT 的候选配方
 
 [候选配方](../../config/runtime-specs/policy-oft/candidate-image-build.json)暂不加入可构建角色登记。

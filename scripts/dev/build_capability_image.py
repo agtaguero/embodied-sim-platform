@@ -809,7 +809,7 @@ def editable_packages(runtime):
     for package in sources:
         editable_checkout(package)
         if (not NAME.fullmatch(package["distribution"])
-                or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", package["version"])
+                or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+(?:\.post[0-9]+\.dev[0-9]+)?", package["version"])
                 or package["directory"] in seen_paths or package["distribution"] in seen_names):
             raise ValueError("An editable runtime package needs a unique source and exact distribution version")
         seen_paths.add(package["directory"])
