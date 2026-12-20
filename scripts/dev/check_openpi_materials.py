@@ -13,8 +13,6 @@ from zipfile import BadZipFile
 import zlib
 
 from packaging.markers import Marker
-from packaging.requirements import Requirement
-from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name, parse_sdist_filename, parse_wheel_filename
 
 try:
@@ -24,7 +22,7 @@ except ModuleNotFoundError:
 
 if __package__:
     from . import build_capability_image as build, openpi_sources as sources, plan_image_updates as updates
-    from . import check_candidate_wheels as wheels
+    from . import check_candidate_wheels as wheels, openpi_workspace as workspace
     from .image_materials import MaterialCatalog
     from .ingest_image_materials import available
     from .material_targets import target_environment, target_tags
@@ -32,6 +30,7 @@ else:
     import build_capability_image as build
     import check_candidate_wheels as wheels
     import openpi_sources as sources
+    import openpi_workspace as workspace
     import plan_image_updates as updates
     from image_materials import MaterialCatalog
     from ingest_image_materials import available
@@ -43,8 +42,8 @@ BASE_ROLE = "policy-openpi"
 FORK_ROLE = "policy-openpi-robocasa"
 GIT = "https://github.com/huggingface/lerobot"
 ENV = target_environment("3.11")
-CLIENT_DIR = "packages/openpi-client"
-CLIENT_PROJECT = CLIENT_DIR + "/pyproject.toml"
+CLIENT_DIR = workspace.CLIENT_DIR
+CLIENT_PROJECT = workspace.CLIENT_PROJECT
 # Packaging inputs at the pinned base commit, separate from the runtime identity.
 # The RoboCasa repack has its own hashes for these files in its full source manifest.
 BASE_BUILD_FILES = {
@@ -235,62 +234,17 @@ def candidate(packages, active, files, checked):
     }
 
 
-def project_mismatches(project, versions):
-    conflicts = {}
-    for req in map(Requirement, project["dependencies"]):
-        name = canonicalize_name(req.name)
-        if req.marker and not req.marker.evaluate(ENV):
-            continue
-        if req.url or name not in versions or not req.specifier.contains(versions[name]):
-            conflicts[name] = {"installed_reference": versions.get(name), "requested": str(req.specifier)}
-    return conflicts
-
-
 def build_projects(files, packages, versions, registered, checkout):
-    """Inspect PEP 517 declarations and source layout without importing either project."""
     if files.keys() != sources.PROJECT_FILES.union(BASE_BUILD_FILES):
         raise ValueError("Incomplete OpenPI packaging files")
-    root = tomllib.loads(files["pyproject.toml"].decode())
-    client = tomllib.loads(files[CLIENT_PROJECT].decode())
-    uv = root["tool"]["uv"]
-    member = uv["sources"]["openpi-client"]
-    if (uv["workspace"] != {"members": ["packages/*"]}
-            or member.keys() != {"workspace"} or member["workspace"] is not True
-            or "openpi-client" not in root["project"]["dependencies"]
-            or root["project"].get("readme") != "README.md" or root["project"].get("license") != {"file": "LICENSE"}
-            or any(key in client["project"] for key in ("readme", "license"))):
-        raise ValueError("Unexpected OpenPI workspace or packaging files")
-
-    projects = {}
-    for name, directory, data in (("openpi", ".", root), ("openpi-client", CLIENT_DIR, client)):
-        project = data["project"]
-        prefix = "" if directory == "." else directory + "/"
-        module = prefix + "src/" + name.replace("-", "_") + "/__init__.py"
-        if (project["name"] != name or project["version"] != versions[name] or project.get("dynamic")
-                or not project.get("requires-python")
-                or not SpecifierSet(project["requires-python"]).contains(ENV["python_full_version"])
-                or packages[name]["source"] != {"editable": directory} or module not in registered):
-            raise ValueError("OpenPI editable metadata or source differs for " + name)
-        if (data.get("build-system") != {"requires": ["hatchling"], "build-backend": "hatchling.build"}
-                or "hatch" in data.get("tool", {})):
-            raise ValueError("Unreviewed OpenPI build backend or build requirements for " + name)
-        editable = {"directory": checkout if not prefix else checkout + "/" + directory,
-                    "distribution": name, "version": project["version"]}
-        if prefix:
-            editable["checkout"] = checkout
-        try:
-            build.editable_packages({"editable_source": editable})
-        except ValueError:
-            accepts_path = False
-        else:
-            accepts_path = True
-        projects[name] = dict(editable, source=directory, module=module, native_path_accepted=accepts_path,
-                              build_system=data["build-system"], requires_python=project["requires-python"],
-                              declaration_conflicts=project_mismatches(project, versions))
+    projects = workspace.inspect(files, versions, registered, checkout)
+    for name, project in projects.items():
+        if packages[name]["source"] != {"editable": project["source"]}:
+            raise ValueError("OpenPI source differs for " + name)
+    tools = projects["openpi"]["build_system"]["requires"]
     return {
         "projects": projects, "packaging_sha256": {path: sha256(raw).hexdigest() for path, raw in files.items()},
-        "build_tools_in_uv_lock": {name: packages[name]["version"] for name in root["build-system"]["requires"]
-                                  if name in packages},
+        "build_tools_in_uv_lock": {name: packages[name]["version"] for name in tools if name in packages},
     }
 
 

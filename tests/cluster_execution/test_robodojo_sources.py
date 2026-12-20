@@ -10,6 +10,7 @@ from scripts.dev import build_capability_image as build, check_candidate_sources
 from scripts.dev import ingest_image_materials as ingest, plan_image_updates as plan
 from scripts.dev.check_offline_build import extended_catalog
 from scripts.dev.image_materials import MaterialCatalog
+from .openpi_fixture import openpi_files
 from .test_ingest_image_materials import commit_source
 
 
@@ -55,24 +56,35 @@ def original(tmp_path, monkeypatch):
     lab = "source/isaaclab/isaaclab/assets/object.py"
     urdf = "curobo/content/assets/robot/robot.urdf"
     files = {"XPolicyLab": policy, "third_party/IsaacLab": lab, "third_party/curobo": urdf}
+    inputs, _, _, modules = openpi_files()
+    workspace = {audit.WORKSPACE + "/" + name: data for name, data in (inputs | dict.fromkeys(modules, b"")).items()}
+    url = "https://example.invalid/XPolicyLab.git"
+    for path, data in workspace.items():
+        put(parent / "XPolicyLab", path, data.decode())
     components = {}
     for name, path in files.items():
         repo = parent / name
         put(repo, path, path)
         put(repo, "README.md", name)
-        components[name] = {"revision": commit_source(repo, path, "README.md")}
+        extra = [audit.WORKSPACE] if name == "XPolicyLab" else []
+        components[name] = {"revision": commit_source(repo, path, "README.md", *extra)}
+    components["XPolicyLab"]["repository"] = url
     shell = "scripts/eval_policy.sh"
     for name in (root, shell, ".gitignore", ".gitmodules", "LICENSE"):
         put(parent, name, "" if name.startswith(".") else name)
+    put(parent, ".gitmodules", '[submodule "XPolicyLab"]\n\tpath = XPolicyLab\n\turl = ' + url + "\n")
     revision = commit_source(parent, root, shell, ".gitignore", ".gitmodules", "LICENSE", *files)
     spec = project / plan.SPECS / "robodojo"
     put(spec, "source.json", {"revision": revision, "submodules": components})
     put(spec, "tasks.json", {"tasks": [{"source_path": root, "config_path": root,
                                        "source_sha256": sha256(root.encode()).hexdigest(),
                                        "config_sha256": sha256(root.encode()).hexdigest()}]})
+    hashes = {"XPolicyLab/" + name: sha256(raw).hexdigest() for name, raw in workspace.items()
+              if not name.endswith(("README.md", "LICENSE"))}
+    put(project, audit.POLICY_PACKAGES, "numpy==1.26.4\n")
     put(project, audit.POLICY_SPEC,
         {"source_revisions": {".": revision, "XPolicyLab": components["XPolicyLab"]["revision"]},
-         "files_sha256": {"XPolicyLab/" + policy: sha256(policy.encode()).hexdigest()}})
+         "files_sha256": {**hashes, "XPolicyLab/" + policy: sha256(policy.encode()).hexdigest()}})
     lock = json.loads((build.ROOT / plan.ROBODOJO_SOURCES).read_bytes())
     items, objects, staged = {}, {}, {}
     for number, source in enumerate(lock["sources"]):
@@ -80,6 +92,8 @@ def original(tmp_path, monkeypatch):
         commit = build.git(checkouts / name, "rev-parse", "HEAD")
         comp = source.get("component")
         selection = [files[comp], "README.md"] if comp else [".gitignore", ".gitmodules", "LICENSE", "env_cfg", shell]
+        if comp == "XPolicyLab":
+            selection.append(audit.WORKSPACE)
         source["paths"] = sorted(selection)
         opened = tmp_path / ("projection" + str(number))
         build.sparse_source(checkouts / name, commit, ["README.md"] if comp in audit.ALIASES else selection, opened)
@@ -103,6 +117,15 @@ def test_additive_recovery_uses_committed_blobs_and_reopens_both_layouts_without
         check_candidate_sources.check(manifest, pin, audit.BENCH, 0, scratch_root=tmp_path)
     policy = check_candidate_sources.check(manifest, pin, audit.POLICY, 0, scratch_root=tmp_path)
     assert set(policy["revisions"]) == {".", "XPolicyLab"}
+    workspace = policy["workspace"]
+    client, core = workspace["editable_sources"]
+    checkout = audit.ROOT + "/XPolicyLab"
+    assert client["checkout"] == core["checkout"] == checkout
+    assert core["directory"] == checkout + "/" + audit.WORKSPACE
+    assert client["directory"] == core["directory"] + "/packages/openpi-client"
+    assert workspace["build_tools_outside_inventory"] == ["hatchling"] and workspace["package_pins"] == 1
+    assert all(not item["declaration_conflicts"] for item in workspace["projects"].values())
+    assert not workspace["installed"] and not workspace["independent_build_ready"]
     (checkouts / audit.ROOT / "XPolicyLab/client_server/client.py").write_text("uncommitted")
     receipt = check_candidate_sources.check(manifest, pin, audit.BENCH, 0, checkouts)
     batch = receipt.pop("extension")
@@ -118,6 +141,31 @@ def test_additive_recovery_uses_committed_blobs_and_reopens_both_layouts_without
         **receipt, "catalog_sha256": checksum}
     assert check_candidate_sources.check(path, checksum, audit.POLICY, 0, scratch_root=tmp_path) == {
         **policy, "catalog_sha256": checksum}
+
+
+@pytest.mark.parametrize("fault", ["conflict", "shadow", "metadata", "module"])
+def test_workspace_checks_committed_inventory_and_both_projects(original, tmp_path, fault):
+    manifest, pin, _ = original
+    if fault in {"conflict", "shadow"}:
+        put(build.ROOT, audit.POLICY_PACKAGES, "numpy==2.1.0\n" if fault == "conflict" else "openpi==0.1.0\n")
+    else:
+        source = json.loads((build.ROOT / audit.POLICY_SPEC).read_bytes())
+        suffix = "pyproject.toml" if fault == "metadata" else "src/openpi/__init__.py"
+        del source["files_sha256"]["XPolicyLab/" + audit.WORKSPACE + "/" + suffix]
+        put(build.ROOT, audit.POLICY_SPEC, source)
+    commit_source(build.ROOT, "config")
+
+    def check():
+        return check_candidate_sources.check(manifest, pin, audit.POLICY, 0, scratch_root=tmp_path)
+
+    if fault == "conflict":
+        report = check()["workspace"]
+        conflict = report["projects"]["openpi-client"]["declaration_conflicts"]["numpy"]
+        assert conflict["installed_reference"] == "2.1.0" and not report["independent_build_ready"]
+    else:
+        with pytest.raises(ValueError, match={"shadow": "Conflicting", "metadata": "Unregistered",
+                                              "module": "OpenPI editable"}[fault]):
+            check()
 
 
 @pytest.mark.parametrize(("fault", "error"), [

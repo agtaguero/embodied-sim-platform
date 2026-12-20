@@ -270,6 +270,7 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
 
 @pytest.mark.parametrize("file,roles", [
     ("scripts/dev/openpi_sources.py", {"bench-robocasa", "policy-openpi", "policy-openpi-robocasa"}),
+    ("scripts/dev/openpi_workspace.py", {"policy-pi05-robodojo", "policy-openpi", "policy-openpi-robocasa"}),
     ("scripts/dev/check_candidate_sources.py",
      set(updates.EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}),
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
