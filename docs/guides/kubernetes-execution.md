@@ -548,6 +548,22 @@ python3 scripts/dev/check_offline_build.py --commit HEAD \
 核对逐项 `staging`、`staging_error` 及 `blockers`。`package_payloads_checked` 为真表示至少暂存了一项，
 且所有需处理的角色均已通过包检查。没有变更时不创建目录。重新运行使用新目录，保留先前证据。
 
+**经典 Docker 存储的本地导入。** 当构建驱动无法直接使用 OCI 目录、原始摘要引用在镜像库中也不可见时，
+可逐个导入已封存的基础镜像。先确认本地 Unix 套接字和 Docker 数据盘余量，串行操作，避免其他进程同时改写标签。
+以下命令会新增本地镜像和回执，不启动容器。示例的 1 GiB 是单镜像全部解压层上限，暂存盘须另留两倍上限和封装开销。
+Docker 自身的解包空间与层存储另计。
+
+```bash
+python3 scripts/dev/offline_docker.py --inputs "$SIM_MATERIAL_INPUTS" --inputs-sha256 "$SIM_INPUTS_SHA256" \
+  --image "$SIM_PYTHON_IMAGE" --scratch-directory "$SCRATCH" --min-free-bytes "$RESERVE_BYTES" \
+  --max-tar-bytes 1073741824 --receipt "$NEW_BASE_RECEIPT"
+```
+
+工具从原始摘要核对平台清单、配置及有序层。首次导入时逐层核对压缩和解压内容，不在宿主目录展开镜像内文件。
+标签为 `127.0.0.1:0/sim-platform-base:<平台清单摘要十六进制>`，仅用于本地构建。同名异物阻断。
+复用时核对 Docker 中的架构、配置及完整层序列，`archive_checked=false` 表示此次没有重读归档层。
+按上游原名的可见性、节点拉取和发布资格仍须分别判断。
+
 检查材料时，在构建命令中追加 `--check-materials` 并选择全新的 `--receipt` 路径。该命令仅暂存并核对 linux/amd64 目标需要的本地包和源码，不调用 Docker。不用构件库时，Python 角色需提供 `--wheelhouse`，Web 需提供 `--npm-cache`，有系统包锁时需提供 `--deb-cache`。按解释器和平台标签初筛 wheel，同一个哈希集合中的 CPython 3.10 专用包不能满足 3.11。原生锁的暂存包单列在每个运行时的 `staged_wheels`。检查清单不授予发布资格，不能证明基础镜像已经导入或 wheel 与镜像内的 Python ABI 兼容。
 
 正式离线构建时将该选项换成 `--offline`，另存构建回执。先将按摘要固定的基础镜像导入隔离的 Docker 主机，选用共享本地镜像库的 [Docker 驱动](https://docs.docker.com/build/builders/drivers/docker/)。构建器检查本地基础镜像、禁用 RUN 网络与包管理器的下载回退，并在目标解释器中复查 wheel 兼容性。Web 使用 [npm 离线模式](https://docs.npmjs.com/cli/v11/using-npm/config#offline)。[构建的网络参数](https://docs.docker.com/reference/cli/docker/buildx/build/#network)只限制 RUN 指令。验证完全断网时还需在宿主或网络层隔离构建器，防止解析 FROM 时访问上游。

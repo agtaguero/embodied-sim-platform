@@ -13,32 +13,16 @@ import subprocess
 if __package__:
     from . import build_capability_image as build, offline_staging, plan_image_updates as updates
     from .image_materials import MaterialCatalog
-    from .offline_oci import inspect_base
+    from .offline_oci import inspect_base, open_inputs
 else:
     import build_capability_image as build
     import offline_staging
     import plan_image_updates as updates
     from image_materials import MaterialCatalog
-    from offline_oci import inspect_base
+    from offline_oci import inspect_base, open_inputs
 
 
 DEFAULTS = ("PYTHON_IMAGE", "NODE_IMAGE", "WEB_IMAGE", "EXPORT_PYTHON_IMAGE")
-
-
-def open_inputs(path, checksum):
-    path = path.absolute()
-    if (path != path.resolve() or not path.is_file() or path.parent.parent.name != "manifests"
-            or path.name != "inputs.json"):
-        raise ValueError("Select an ordinary manifests/BATCH/inputs.json")
-    data = path.read_bytes()
-    if sha256(data).hexdigest() != checksum:
-        raise ValueError("Wrong material input digest")
-    inputs = json.loads(data)
-    if (inputs["platform"] != "linux/amd64" or not isinstance(inputs["known_bases"], dict)
-            or not re.fullmatch(r"manifests/[a-zA-Z0-9][a-zA-Z0-9._-]*/catalog\.json", inputs["material_catalog"])):
-        raise ValueError("Expected linux/amd64 inputs and a catalog in this store")
-    store = MaterialCatalog(path.parents[2] / inputs["material_catalog"], inputs["catalog_sha256"], None)
-    return inputs, store
 
 
 def extended_catalog(manifest, store, extensions):

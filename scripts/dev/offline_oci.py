@@ -1,5 +1,6 @@
 """Verify a selected linux/amd64 base in the local materials store without importing it."""
 
+from dataclasses import dataclass
 import gzip
 from hashlib import sha256
 import json
@@ -9,14 +10,32 @@ import re
 import zlib
 
 if __package__:
+    from .image_materials import MaterialCatalog
     from .release_oci import MAX_JSON, descriptor
     from .release_registry import DIGEST, INDEX, MANIFEST
 else:
+    from image_materials import MaterialCatalog
     from release_oci import MAX_JSON, descriptor
     from release_registry import DIGEST, INDEX, MANIFEST
 
 CONFIG = {"application/vnd.oci.image.config.v1+json", "application/vnd.docker.container.image.v1+json"}
 LAYER = {"application/vnd.oci.image.layer.v1.tar+gzip", "application/vnd.docker.image.rootfs.diff.tar.gzip"}
+
+
+def open_inputs(path, checksum):
+    path = path.absolute()
+    if (path != path.resolve() or not path.is_file() or path.parent.parent.name != "manifests"
+            or path.name != "inputs.json"):
+        raise ValueError("Select an ordinary manifests/BATCH/inputs.json")
+    data = path.read_bytes()
+    if sha256(data).hexdigest() != checksum:
+        raise ValueError("Wrong material input digest")
+    inputs = json.loads(data)
+    if (inputs["platform"] != "linux/amd64" or not isinstance(inputs["known_bases"], dict)
+            or not re.fullmatch(r"manifests/[a-zA-Z0-9][a-zA-Z0-9._-]*/catalog\.json", inputs["material_catalog"])):
+        raise ValueError("Expected linux/amd64 inputs and a catalog in this store")
+    store = MaterialCatalog(path.parents[2] / inputs["material_catalog"], inputs["catalog_sha256"], None)
+    return inputs, store
 
 
 def _require(condition, detail):
@@ -41,10 +60,15 @@ def _metadata(path):
     return raw
 
 
-def _read(path, digest=None):
+def _checked_metadata(path, digest=None):
     raw = _metadata(path)
     if digest is not None:
         _require(sha256(raw).hexdigest() == digest, "OCI metadata digest mismatch: " + digest)
+    return raw
+
+
+def _read(path, digest=None):
+    raw = _checked_metadata(path, digest)
     value = json.loads(raw)
     _require(isinstance(value, dict), "Expected an OCI JSON object")
     return value
@@ -76,7 +100,7 @@ class _HashedReader:
         return block
 
 
-def _verify_layer(path, checksum, diff_id, remaining):
+def verify_layer(path, checksum, diff_id, remaining, *, output=None):
     # Equal-size rewrites can leave ctime unchanged within one filesystem tick.
     # Only the caller's per-reference grouping may skip work, never a stat cache.
     def stamp(st):
@@ -97,6 +121,8 @@ def _verify_layer(path, checksum, diff_id, remaining):
                         size += len(block)
                         _require(size <= remaining, "OCI expanded layers exceed per-image tar budget")
                         diff.update(block)
+                        if output is not None:
+                            output.write(block)
             except (gzip.BadGzipFile, EOFError, zlib.error) as exc:
                 raise ValueError("Invalid OCI gzip layer: " + checksum) from exc
             _require(size and "sha256:" + diff.hexdigest() == diff_id, "OCI diff ID mismatch: " + diff_id)
@@ -106,15 +132,18 @@ def _verify_layer(path, checksum, diff_id, remaining):
     return size
 
 
-def inspect_base(root: Path, reference, record, *, verify_layers=False, max_tar_bytes=None):
-    """Follow a pinned raw index (or single manifest) to exactly one local platform image.
+@dataclass(frozen=True)
+class BaseImage:
+    manifest: str
+    config: str
+    config_bytes: bytes
+    diff_ids: tuple[str, ...]
+    layers: tuple[tuple[Path, str], ...]
+    compressed_bytes: int
 
-    Use verify_layers to hash compressed layers or max_tar_bytes to check both layers and diff IDs.
-    Do not use labels, tags or the local index alone to infer the upstream digest.
-    """
-    if max_tar_bytes is not None:
-        _require(type(max_tar_bytes) is int and max_tar_bytes > 0, "Expected a positive tar budget")
-        verify_layers = True
+
+def resolve_base(root: Path, reference, record):
+    """Bind the original upstream reference to one local linux/amd64 manifest and its ordered layers."""
     checksum = _digest(reference.partition("@")[2])
     batch = record["batch"]
     location = record["location"].split("/")
@@ -139,21 +168,34 @@ def inspect_base(root: Path, reference, record, *, verify_layers=False, max_tar_
     manifest = _read(*_descriptor(folder, entry, MANIFEST))
     _require(manifest["schemaVersion"] == 2 and manifest["mediaType"] == entry["mediaType"],
              "Unexpected platform manifest")
-    config = _read(*_descriptor(folder, manifest["config"], CONFIG))
-    _require(_amd64(config), "Wrong configuration platform")
+    config_bytes = _checked_metadata(*_descriptor(folder, manifest["config"], CONFIG))
+    config = json.loads(config_bytes)
+    _require(isinstance(config, dict) and _amd64(config), "Wrong configuration platform")
     layers = manifest["layers"]
     diff_ids = config["rootfs"]["diff_ids"]
-    _require(config["rootfs"]["type"] == "layers" and len(diff_ids) == len(layers) > 0
-             and all(DIGEST.fullmatch(i) for i in diff_ids), "Inconsistent root filesystem descriptors")
+    _require(config["rootfs"]["type"] == "layers" and isinstance(layers, list) and isinstance(diff_ids, list)
+             and len(diff_ids) == len(layers) > 0 and all(DIGEST.fullmatch(i) for i in diff_ids),
+             "Inconsistent root filesystem descriptors")
+    return BaseImage(
+        entry["digest"], manifest["config"]["digest"], config_bytes, tuple(diff_ids),
+        tuple(_descriptor(folder, layer, LAYER) for layer in layers), sum(x["size"] for x in layers),
+    )
+
+
+def inspect_base(root: Path, reference, record, *, verify_layers=False, max_tar_bytes=None):
+    """Read the pinned metadata and optionally hash compressed layers or also their uncompressed diff IDs."""
+    if max_tar_bytes is not None:
+        _require(type(max_tar_bytes) is int and max_tar_bytes > 0, "Expected a positive tar budget")
+        verify_layers = True
+    image = resolve_base(root, reference, record)
     expanded = 0
-    for layer, diff_id in zip(layers, diff_ids, strict=True):
-        path, digest = _descriptor(folder, layer, LAYER)
-        if verify_layers:
+    if verify_layers:
+        for (path, digest), diff_id in zip(image.layers, image.diff_ids, strict=True):
             remaining = None if max_tar_bytes is None else max_tar_bytes - expanded
-            expanded += _verify_layer(path, digest, diff_id, remaining)
+            expanded += verify_layer(path, digest, diff_id, remaining)
     return {
-        "manifest": entry["digest"], "config": manifest["config"]["digest"], "layers": len(layers),
-        "layer_bytes": sum(x["size"] for x in layers), "layer_digests_checked": verify_layers,
+        "manifest": image.manifest, "config": image.config, "layers": len(image.layers),
+        "layer_bytes": image.compressed_bytes, "layer_digests_checked": verify_layers,
         "diff_ids_checked": max_tar_bytes is not None,
         "uncompressed_layer_bytes": expanded if max_tar_bytes is not None else None,
     }
