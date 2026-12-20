@@ -459,6 +459,21 @@ def accepted_builds(state):
     return builds
 
 
+def _existing_release_tags(formal, images):
+    """A withdrawn rollout can leave its immutable tags without a pending journal."""
+    present = set()
+    for key, row in images.items():
+        repo = "sim-platform/" + key.partition("/")[0]
+        tag = row["tag"]
+        found = formal.manifest(repo, tag, missing=True)
+        if found is not None:
+            if found[0] != split_ref(row["source"])[1]:
+                raise ValueError(f"Immutable release tag conflict: {repo}:{tag}. "
+                                 "Reconcile prior releases and retained references before retrying")
+            present.add(key)
+    return present
+
+
 def proposed(state, plan, expected, catalog, evidence):
     changes = plan_image_release.verify_plan(inventory.ROOT, state, plan) if "rebuild" in plan else {}
     existing = records(state) if state else {}
@@ -984,6 +999,9 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("Different image bindings for the same pending release")
             fields = request.fields if request else {}
             journal = dict(proposed_state, **fields, **(pilot.fields if pilot else {}))
+            # Check every destination before reserving a revision or changing prepared
+            # bindings. Registry.copy still checks immutability at the time of writing.
+            present = _existing_release_tags(formal, proposed_state["current"]["images"])
             if args.command == "prepare":
                 verify_models(site, values)
                 check_auxiliary_models(site, auxiliaries)
@@ -1019,7 +1037,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 role = key.partition("/")[0]
                 repo = "sim-platform/" + role
                 source, digest = split_ref(row["source"])
-                if (role, digest) in accepted or formal.manifest(repo, row["tag"], missing=True):
+                if (role, digest) in accepted or key in present:
                     formal.copy(repo, digest, repo, row["tag"])
                 else:
                     if source != "sim-platform-build/" + key:

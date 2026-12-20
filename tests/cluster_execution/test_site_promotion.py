@@ -404,6 +404,46 @@ def test_pending_journal_survives_branch_advance_until_reconciled(trial, before,
         site_delivery.epoch(trial.base)
 
 
+@pytest.mark.parametrize("command", ["reserve", "prepare", "promote"])
+def test_withdrawn_tag_collision_precedes_any_journal_or_copy(trial, command):
+    trial.ready()
+    original = pin(trial.station.path)
+    role = sorted(trial.receipts)[-1]
+    destination = "sim-platform/" + role
+    # A withdrawn upgrade can leave an immutable tag for the next Helm revision.
+    target = (destination, "r3")
+    conflict = ("sha256:" + "f" * 64, "old", b"immutable")
+    assert conflict[0] != trial.plan["images"][role]
+    trial.formal.index[target] = conflict
+    before = trial.formal.index.copy()
+    prepared = trial.base / "prepared-image-values.json"
+    assert not prepared.exists()
+    with pytest.raises(ValueError, match="Immutable release tag.*r3"):
+        trial.call(command)
+    assert not trial.pending.exists() and not prepared.exists() and not trial.actions
+    assert trial.formal.index == before and not trial.formal.copies and pin(trial.station.path) == original
+    # Simulate separate approved reconciliation of the orphan in this in-memory registry.
+    del trial.formal.index[target]
+    trial.call("reserve")
+    assert trial.pending.exists() and trial.formal.index[target][0] == trial.plan["images"][role]
+    trial.call("prepare")
+    assert prepared.is_file() and pin(trial.station.path) == original
+
+
+def test_tag_changed_after_reservation_preserves_original_pending(trial):
+    trial.ready()
+    trial.call("reserve")
+    pending = pin(trial.pending)
+    previous = trial.formal.copies.copy()
+    repo, tag, _ = previous[-1]
+    # The site writer lock cannot prevent an independent registry change.
+    trial.formal.index[repo, tag] = ("sha256:" + "d" * 64, "foreign", b"other")
+    with pytest.raises(ValueError, match="Immutable release tag"):
+        trial.call("prepare")
+    assert pin(trial.pending) == pending and trial.formal.copies == previous
+    assert not (trial.base / "prepared-image-values.json").exists() and not trial.actions
+
+
 def test_failed_atomic_upgrade_preserves_accepted_slots_and_requires_reconciliation(trial):
     trial.ready()
     original = pin(trial.station.path)

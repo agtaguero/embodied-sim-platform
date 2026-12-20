@@ -136,6 +136,7 @@ def test_reserved_formal_pin_can_be_qualified_without_rotating_either_slot(tmp_p
     site = {"stateDirectory": str(tmp_path), "candidate": {"url": "http://localhost:1", "pull": "candidate"},
             "formal": {"url": "http://localhost:2", "pull": "formal"}}
     copies = []
+    monkeypatch.setattr(Registry, "manifest", lambda self, repo, tag, *, missing: None)
     monkeypatch.setattr(Registry, "copy", lambda self, src, digest, dst, tag: copies.append((src, digest, dst, tag)))
     args = SimpleNamespace(command="reserve", plan=plan, values=values, expected="r2", revision="r3")
     flow.operate(args, catalog, site)
@@ -515,6 +516,7 @@ def test_prepare_and_confirm_bind_each_profile_across_retries(tmp_path, monkeypa
         assert flow.check_values(site, current, item) == {}
     copies = []
     monkeypatch.setattr(flow, "verify_models", lambda *args: {})
+    monkeypatch.setattr(Registry, "manifest", lambda self, repo, tag, *, missing: None)
     monkeypatch.setattr(Registry, "copy", lambda self, *args: copies.append(args))
     live = {"readyPods": {}, "legacyBindings": {}, "imageBindingsDigest": new_pin}
     monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: live)
