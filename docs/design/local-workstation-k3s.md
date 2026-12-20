@@ -228,6 +228,28 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 参见 [Kubernetes API 列表分页](https://kubernetes.io/docs/reference/using-api/api-concepts/#retrieving-large-results-sets-in-chunks)
 和 [Pod 状态字段](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/)。
 
+#### 从六份离线证据生成双容器探针
+
+用[探针工具](../../scripts/dev/plan_gpu_probe.py)先核对设备和资源申请。六份原件各用一个绝对路径和一个
+独立保存的文件 SHA-256。追加所有受保护的站点命名空间，试验区必须单独准备。
+
+```bash
+"$SITE_PY" -m scripts.dev.plan_gpu_probe \
+  --node "$NODE_JSON" "$NODE_SHA" --plugin "$PLUGIN_JSON" "$PLUGIN_SHA" \
+  --profile "$PAIR_JSON" "$PAIR_SHA" --pod-inventory "$POD_LIST_JSON" "$POD_LIST_SHA" \
+  --trial-values "$TRIAL_VALUES_JSON" "$TRIAL_VALUES_SHA" --priority-class "$PRIORITY_JSON" "$PRIORITY_SHA" \
+  --reserve-vram-mib "$GPU_RESERVE_MIB" --protect-namespace sim-local-system \
+  --protect-namespace sim-local-data --protect-namespace sim-local-jobs --protect-namespace sim-local-qual
+```
+
+只在静态配额和请求快照同时满足时输出 `job` 草案。没有提交权限或设备预留效果。
+实际运行前复核节点 UID、镜像预载、调度器、`podReplacementPolicy: Failed` 支持、
+试验区网络和跨任务互斥。两侧各请求一个共享设备，禁用服务令牌和镜像拉取。
+在同一 Pod 通过临时卷交换设备 UUID、Pod UID、profile 摘要和阶段。两侧同时持有 CUDA 上下文，
+各读回不同的字节后退出。保存两侧的终止记录、宿主机设备与进程采样、退出和回收时间。
+这里不使用业务请求、模型、回调或终结器，不能用探针证据代替下方完整业务检查。
+已有[本机 Docker 对照](../validation/local-workstation-audit-20261220.md#单卡双容器的本机驱动检查)。
+
 不同任务不在同一张卡上分时。多卡集群先沿用整卡池，把同一双卡 Pod 放在有足够设备的节点。
 保留 [Kubernetes DRA](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/)
 和 [NVIDIA GPU 驱动适配](https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu)的独立试验。
