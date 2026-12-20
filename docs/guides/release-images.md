@@ -251,6 +251,22 @@ python3 scripts/dev/local_image_store.py --store "$CANDIDATES" \
 逐层核对后重新压缩，清单摘要以本次封存的字节为准。每个 `manifests/<角色>/<清单十六进制摘要>` 是独立的
 [OCI 目录](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-layout.md)，通过硬链接共享同盘对象。
 保管新回执及其摘要，复核时按解压层总量限制读取，不需要 Docker。缓存测试不能转为普通构建回执。
+多份候选同时核对时，用[本地封存检查](../../scripts/dev/check_candidate_store.py)对每份回执传入一组
+`--receipt FILE SHA256`。下面仅比对登记、提交、清单、配置、层大小及各目录与共享对象的硬链接。
+
+```bash
+python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
+  --receipt "$CONTROL_RECEIPT" "$CONTROL_RECEIPT_SHA256" --receipt "$WEB_RECEIPT" "$WEB_RECEIPT_SHA256"
+```
+
+首次验库、恢复前或发现异常时，另加 `--verify-diff-ids "$LIMIT_BYTES"`。在本次读取中每个已确认共享的压缩层只验一次，
+每个镜像仍按原层顺序绑定 diff ID，重复层每次都计入该镜像的展开上限。完成后复查回执和链接，后续调用不沿用文件状态缓存。
+不指定该参数时不证明层内容完整。
+
+可另加 `--check-docker` 对照本机。普通标签未与**本次提供**的封存记录匹配或身份冲突时退出 1，检查错误退出 2。
+仅有归档、缓存对照标签、其他标签或容器引用单列。未在本批找到回执的镜像可能还有其他存档。本检查不导入镜像、不清理，
+也不检查其他集群或备份，不能据此认定可删除。
+
 只在获准向站点候选库传输后，为原有的 `stage` 命令显式指定 `--oci-store "$CANDIDATES"`。
 本机封存、仓库读回与集群资格分别记录。
 
