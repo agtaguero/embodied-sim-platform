@@ -262,6 +262,42 @@ export SIM_PLATFORM_TEST_PANDA_ASSETS="$PWD/.runtimes/assets/mujoco-menagerie-b0
 保留 `regression.json`、`pytest.xml` 和 `pytest.log` 在本机，日志可能含本地路径或测试内容。
 从受信任运行器单独取得 `receipt_sha256`。哈希可检查内容是否变化，无法证明回执来源。
 
+### 处理一次已验证的主线变更
+
+首个已验站点版本建立后，受控的本机运行器可将主线完整提交号与[回归回执](#生成本地软件回归回执)的摘要交给
+[单次入口](../../scripts/dev/local_main_event.py)。命令默认只读，始终重新检查主线和本站。
+
+```bash
+event=(--expect-main "$MAIN_COMMIT" --state "$SITE/releases.json"
+       --regression "$CHECK_DIR/regression.json" "$CHECK_SHA256"
+       --inputs "$INPUTS" "$INPUTS_SHA256"
+       --python-image "$PYTHON_IMAGE" --node-image "$NODE_IMAGE" --web-image "$WEB_IMAGE"
+       --export-python-image "$EXPORT_PYTHON_IMAGE")
+python3 -B scripts/dev/local_main_event.py "${event[@]}"
+```
+
+按[交接](#核对本地主线事件)顺序追加 `--extend-catalog FILE SHA256`。新提交到达时，旧事件失效。
+仅对仍是主线且已完成回归的最新提交重新比较当前账本。撤销了中间改动时可直接得到 `noop`。
+站点配置变化或缺少构件时先处理 `deployment-review` 或 `hold`。这些决定均不执行构建。
+
+只有打算在本机实际构建候选镜像时才加 `--build`。采用[本机限额](#限制本机候选镜像)和相同的离线基础镜像。
+`PEAKS` 为角色到峰值字节数的 JSON 对象，覆盖所有命中项，值须为正整数。按需逐项加 `--existing FILE SHA256`
+复核同一输入已保留的普通构建回执。未提供所需回执或容量不足时不会覆盖已有标签。
+
+```bash
+python3 -B scripts/dev/local_main_event.py "${event[@]}" --build \
+  --limits "$LIMITS" "$LIMITS_SHA256" --peaks "$PEAKS" "$PEAKS_SHA256" \
+  --scratch-directory "$SCRATCH" --scratch-free-bytes "$SCRATCH_FREE_BYTES"
+```
+
+- 在站点 `main-events/<event_id>` 下写入独占的请求、交接、暂存索引和最终结果。站点锁只用于认领和收尾。
+  同一事件即使改用另一暂存根也不能再次认领。不同主机或不同文件系统上的副本没有共享此锁。
+- 暂存根 `main-<event_id>` 下有 `materials.json`、`staged/`、`built/` 和 `batch.json`。
+  原件和目标选取、整批预算、现有标签与实际增长都要通过原检查。重复通知核对原回执和实际标签，不能新增镜像。
+  保留原请求与检查点。中断或被暂停的事件停止自动重试，核清占用和失败原因后按[整批构建](#先核对整批构建)规则处理。
+- `built` 或 `reuse` 只表示本地结果。按[站点批次](#从站点批次生成更新计划)补齐封存、资格和发布证据。
+  本入口没有启用监听器、发布镜像或更新运行中的工作负载。站点回退后仍需显式恢复并重算事件。
+
 ### 核对本地主线事件
 
 首个站点版本验收后，给交接检查传入本地受控事件的完整提交号、站点绝对路径、已核对的材料索引和基础镜像摘要。在工程外选一个全新私有输出路径。两次检查之间不改参数。

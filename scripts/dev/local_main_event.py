@@ -1,0 +1,233 @@
+"""Consume one verified workstation main update. No listener, registry writes or deployment."""
+
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+
+if __package__:
+    from . import build_image_batch as batch, local_regression, site_build_evidence as evidence, site_delivery as site
+else:
+    import build_image_batch as batch
+    import local_regression
+    import site_build_evidence as evidence
+    import site_delivery as site
+
+
+single = batch.single
+offline = single.offline
+
+
+def _encode(data):
+    return (json.dumps(data, allow_nan=False, indent=2, sort_keys=True) + "\n").encode()
+
+
+def _write(path, data):
+    raw = _encode(data)
+    single._write_new(path, raw)
+    batch.build_batch_progress._sync(path.parent)
+    return sha256(raw).hexdigest()
+
+
+def _guard(root, state_path, event):
+    site.current_main(root, event["source_commit"])
+    state, pin = site.accepted_ledger(state_path)
+    if pin != event["state_sha256"] or site.epoch(state_path.parent) != event["delivery_epoch"]:
+        raise ValueError("Site changed during main event processing")
+    return state
+
+
+def _review(root, args, bases):
+    return batch.image_handoff.review(root, args.commit, args.state, Path(args.inputs[0]), args.inputs[1], bases,
+                                      extensions=args.extend_catalog)
+
+
+def _request(args, event, bases):
+    scratch = args.scratch_directory
+    if not args.limits or not args.peaks or not scratch or args.scratch_free_bytes is None:
+        raise ValueError("A local build requires pinned limits, peak budgets and a scratch reserve")
+    if (scratch != scratch.resolve() or not scratch.is_dir() or args.scratch_free_bytes < 0
+            or single.inventory.pending_receipt(scratch / "main")):
+        raise ValueError("Use an ordinary absolute scratch directory and nonnegative reserve")
+    store = Path(args.inputs[0]).absolute().parents[2]
+    if any(folder.is_relative_to(store / part) for folder in (scratch, args.state.parent)
+           for part in ("blobs", "manifests")):
+        raise ValueError("Keep event files outside sealed materials")
+    peaks = single.pinned(*args.peaks)
+    if (not isinstance(peaks, dict) or any(type(n) is not int or n <= 0 for n in peaks.values())
+            or not set(event["rebuild"]) <= peaks.keys()):
+        raise ValueError("Expected positive peak bytes for every selected role")
+    evidence._counts(single.pinned(*args.limits), evidence.LIMITS)
+    previous = {}
+    for pair in args.existing:
+        role = single.pinned(*pair)["role"]
+        if role not in event["rebuild"] or role in previous:
+            raise ValueError("Expected at most one ordinary build receipt per selected role")
+        previous[role] = list(pair)
+    return dict(schema="sim-platform-main-request.v1", event_id=event["event_id"], inputs=args.inputs,
+                extend_catalog=args.extend_catalog, bases=bases, limits=args.limits, peaks=args.peaks,
+                existing=previous, scratch_directory=str(scratch), scratch_free_bytes=args.scratch_free_bytes,
+                peak_bytes={role: peaks[role] for role in event["rebuild"]})
+
+
+def _claim(root, args, event, request, directory):
+    # This anchor is per site, not per scratch directory. Do not hold the site
+    # publication lock during staging, engine locking or long-running builds.
+    with site.writer(args.state.parent):
+        _guard(root, args.state, event)
+        if directory.resolve() != directory:
+            raise ValueError("Expected an ordinary local event directory")
+        if os.path.lexists(directory):
+            if not directory.is_dir():
+                raise ValueError("Invalid prior main update")
+            return False
+        directory.mkdir(parents=True, mode=0o700)
+        batch.build_batch_progress._sync(directory.parent)
+        batch.build_batch_progress._sync(args.state.parent)
+        _write(directory / "request.json", dict(request=request, regression_sha256=args.regression[1]))
+        _write(directory / "handoff.json", event)
+        return True
+
+
+def _read(path):
+    return json.loads(single._read(path), object_pairs_hook=site.unique)
+
+
+def _options(args, request, directory, work, staged, existing, target):
+    return argparse.Namespace(
+        commit=args.commit, initial=False, state=args.state, handoff=(str(directory / "handoff.json"),
+                                                                    staged["handoff_sha256"]),
+        inputs=args.inputs, extend_catalog=args.extend_catalog, limits=args.limits,
+        scratch_directory=args.scratch_directory, scratch_free_bytes=args.scratch_free_bytes,
+        staged=[(str(work / "staged" / (role + ".json")), staged["receipts"][role], str(peak))
+                for role, peak in request["peak_bytes"].items()],
+        existing=list(existing.values()), build_directory=target, record_progress=bool(target),
+        **{key.lower(): value for key, value in request["bases"].items()},
+    )
+
+
+def _build(root, args, event, request, directory, work):
+    state = _guard(root, args.state, event)
+    work.mkdir(mode=0o700)
+    report = offline.check(
+        root, args.commit, (), Path(args.inputs[0]), args.inputs[1], request["bases"], state=state,
+        extensions=args.extend_catalog, local_bases=True, verify_layers=True,
+        stage_directory=work / "staged", min_free_bytes=args.scratch_free_bytes,
+    )
+    _write(work / "materials.json", report)
+    if report["blocked"] or report["staged"] != event["rebuild"] or not report["package_payloads_checked"]:
+        return dict(decision="hold", blockers=["material-check"],
+                    blocked={role: report["roles"][role]["blockers"] for role in report["blocked"]})
+    staged = dict(handoff_sha256=sha256(_encode(event)).hexdigest(),
+                  receipts={role: report["roles"][role]["staging"]["sha256"] for role in event["rebuild"]})
+    staged_pin = _write(directory / "staged.json", staged)
+    output = work / "built"
+    output.mkdir(mode=0o700)
+    options = _options(args, request, directory, work, staged, request["existing"], output)
+    result = batch.run(root, options)
+    digest = _write(work / "batch.json", result)
+    if result["decision"] == "hold":
+        return dict(decision="hold", blockers=result["blockers"], batch_sha256=digest)
+    evidence._batch(result, event, single.pinned(*args.limits), args.limits[1])
+    return dict(decision=result["decision"], batch_sha256=digest, staged_sha256=staged_pin,
+                handoff_sha256=staged["handoff_sha256"])
+
+
+def _repeat(root, args, event, request, directory, work):
+    # An interrupted or held attempt is never permission to rebuild. Even a
+    # successful one can be reused only after checking all original local tags.
+    if not os.path.lexists(directory / "result.json"):
+        return dict(decision="hold", blockers=["in-progress-or-interrupted"])
+    claim_path = directory / "request.json"
+    result = _read(directory / "result.json")
+    claim = single.pinned(claim_path, result["claim_sha256"])
+    evidence._same(claim["request"], request, "local build request")
+    if result["decision"] == "hold":
+        detail = "batch_sha256" if "batch_sha256" in result else "blocked"
+        if set(result) != {"decision", "claim_sha256", "blockers", detail}:
+            raise ValueError("Unexpected local hold fields")
+        return result
+    report = single.pinned(work / "batch.json", result["batch_sha256"])
+    evidence._batch(report, event, single.pinned(*args.limits), args.limits[1])
+    staged = single.pinned(directory / "staged.json", result["staged_sha256"])
+    evidence._same(result, dict(decision=report["decision"], claim_sha256=result["claim_sha256"],
+                                 batch_sha256=result["batch_sha256"], staged_sha256=result["staged_sha256"],
+                                 handoff_sha256=staged["handoff_sha256"]), "original build result")
+    existing = dict(request["existing"])
+    for role in report["built"]:
+        existing[role] = (str(work / "built" / (role + ".json")), report["roles"][role]["receipt_sha256"])
+    options = _options(args, request, directory, work, staged, existing, None)
+    replay = batch.run(root, options)
+    if replay["decision"] != "reuse" or replay["built"]:
+        raise ValueError("The original local batch is no longer usable")
+    for role, item in replay["roles"].items():
+        for key in ("tag", "staged_sha256", "receipt_sha256", "peak_bytes"):
+            evidence._same(item[key], report["roles"][role][key], "local batch " + key)
+    return dict(result, decision="reuse")
+
+
+def run(root, args):
+    site.current_main(root, args.commit)
+    regression = local_regression.verify(root, args.commit, *args.regression)
+    bases = {key: getattr(args, key.lower()) for key in offline.DEFAULTS}
+    event = _review(root, args, bases)
+    response = dict(schema="sim-platform-main-event.v1", event_id=event["event_id"], source_commit=args.commit,
+                    regression_sha256=args.regression[1], passed=regression["passed"], skipped=regression["skipped"],
+                    decision=event["decision"], rebuild=event["rebuild"], blocked=event["blocked"],
+                    deployment_paths=event["deployment_paths"], duplicate=False, deployed=False)
+    if not args.build or event["decision"] != "build":
+        return response
+    request = _request(args, event, bases)
+    directory = args.state.parent / "main-events" / event["event_id"]
+    work = args.scratch_directory / ("main-" + event["event_id"])
+    claimed = _claim(root, args, event, request, directory)
+    if claimed:
+        result = _build(root, args, event, request, directory, work)
+        claim = dict(request=request, regression_sha256=args.regression[1])
+        result["claim_sha256"] = sha256(_encode(claim)).hexdigest()
+    else:
+        result = _repeat(root, args, event, request, directory, work)
+    if result["decision"] != "hold":
+        evidence._same(event, _review(root, args, bases), "final site handoff")
+        evidence._same(request, _request(args, event, bases), "final build inputs")
+        evidence._same(event, single.pinned(directory / "handoff.json", result["handoff_sha256"]), "pinned handoff")
+        single.pinned(directory / "staged.json", result["staged_sha256"])
+        single.pinned(work / "batch.json", result["batch_sha256"])
+        local_regression.verify(root, args.commit, *args.regression)
+    with site.writer(args.state.parent):
+        _guard(root, args.state, event)
+        if claimed:
+            single.pinned(directory / "request.json", result["claim_sha256"])
+            _write(directory / "result.json", result)
+    response.update(result, duplicate=not claimed, directory=str(directory), work=str(work))
+    return response
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--expect-main", dest="commit", required=True)
+    parser.add_argument("--state", required=True, type=Path)
+    for key in offline.DEFAULTS:
+        parser.add_argument("--" + key.lower().replace("_", "-"))
+    for key in ("regression", "inputs", "limits", "peaks", "existing", "extend-catalog"):
+        repeated = key in ("existing", "extend-catalog")
+        parser.add_argument("--" + key, nargs=2, metavar=("FILE", "SHA256"),
+                            required=key in ("regression", "inputs"), action="append" if repeated else "store",
+                            default=[] if repeated else None)
+    parser.add_argument("--scratch-directory", type=Path)
+    parser.add_argument("--scratch-free-bytes", type=int)
+    parser.add_argument("--build", action="store_true", help="Claim and build a new local event at most once")
+    args = parser.parse_args(argv)
+    try:
+        result = run(single.build.ROOT, args)
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError, OSError, RuntimeError,
+            subprocess.SubprocessError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
+    return int(result["decision"] in {"hold", "deployment-review"})
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
