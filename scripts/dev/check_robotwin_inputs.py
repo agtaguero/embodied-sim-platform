@@ -42,8 +42,12 @@ def replay_tag(repo, registration, ref, checksum):
     if (not (repo / ".git/shallow").is_file() or build.git(repo, "rev-parse", "HEAD") != commit
             or build.git(repo, "tag", "--list")):
         raise ValueError("Expected the fresh sparse cuRobo checkout")
+    # describe --dirty refreshes the index with host inode and time fields even
+    # with --no-optional-locks. Check tracked changes without rewriting the build input.
+    if build.git(repo, "--no-optional-locks", "status", "--porcelain", "--untracked-files=no"):
+        raise ValueError("Expected a clean sparse cuRobo checkout")
     build.git(repo, "update-ref", "--no-deref", name, commit, "0" * 40)
-    description = build.git(repo, "describe", "--tags", "--long", "--dirty", "--match", "*[0-9]*")
+    description = build.git(repo, "describe", "--tags", "--long", "--match", "*[0-9]*")
     prefix = tag + "-0-g"
     if not description.startswith(prefix) or not description[len(prefix):] or not commit.startswith(description[len(prefix):]):
         raise ValueError("Sparse cuRobo checkout does not describe the clean tagged commit")

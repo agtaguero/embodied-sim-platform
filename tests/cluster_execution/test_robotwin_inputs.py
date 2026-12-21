@@ -32,7 +32,10 @@ def sparse(tmp_path):
 def test_tag_replay_is_private_and_does_not_override_a_ref(sparse):
     repo, record, ref = sparse
     pin = sha256(ref.read_bytes()).hexdigest()
+    index = repo / ".git/index"
+    before = index.read_bytes()
     result = audit.replay_tag(repo, record, ref, pin)
+    assert index.read_bytes() == before
     assert result["git_describe"].startswith("v1.2.3-0-g")
     assert result["expected_version"] == "1.2.3" and not result["setuptools_scm_executed"]
     assert audit.build.git(repo, "status", "--porcelain") == ""
@@ -41,7 +44,7 @@ def test_tag_replay_is_private_and_does_not_override_a_ref(sparse):
         audit.replay_tag(repo, record, ref, pin)
 
 
-@pytest.mark.parametrize("fault", ["tag", "commit", "extra-ref", "pin", "dirty", "symbolic"])
+@pytest.mark.parametrize("fault", ["tag", "commit", "extra-ref", "pin", "dirty", "staged", "symbolic"])
 def test_reject_stale_tag_and_checkouts(sparse, fault):
     repo, record, ref = sparse
     if fault == "tag":
@@ -50,14 +53,17 @@ def test_reject_stale_tag_and_checkouts(sparse, fault):
         record["revision"] = "a" * 40
     if fault == "extra-ref":
         ref.write_bytes(ref.read_bytes() * 2)
-    if fault == "dirty":
+    if fault in ("dirty", "staged"):
         (repo / "setup.py").write_text("updated\n")
+        if fault == "staged":
+            audit.build.git(repo, "add", "setup.py")
     if fault == "symbolic":
         link = ref.with_name("link")
         link.symlink_to(ref)
         ref = link
     with pytest.raises(ValueError):
         audit.replay_tag(repo, record, ref, "0" * 64 if fault == "pin" else sha256(ref.read_bytes()).hexdigest())
+    assert not audit.build.git(repo, "tag", "--list")
 
 
 def test_extension_inputs_include_nested_headers_and_never_execute_setup(tmp_path):
