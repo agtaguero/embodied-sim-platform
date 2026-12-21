@@ -188,3 +188,42 @@ RUN --network=none /app/.runtimes/envs/simpler/bin/python -c 'from local_platfor
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
+# The two held RoboDojo roles share the platform and CPython layers only.
+FROM native-with-python AS robodojo-tools
+COPY --chown=1000:1000 native-materials/backend /opt/dojo-backend
+
+FROM native-with-python AS robodojo-software
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+COPY --chmod=0444 config/kubernetes/images/native_robodojo.py /opt/native-build/native_robodojo.py
+COPY native-materials/locks /opt/native-build/locks
+COPY --chmod=0444 native-materials/dependencies.json /opt/native-build/dependencies.json
+RUN --network=none --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,ro \
+    python -I -B /opt/native-build/native_robodojo.py --wheels
+COPY --chmod=0444 native-materials/inventory.json /opt/native-build/inventory.json
+RUN --network=none --mount=type=bind,source=config/kubernetes/images/native_graphics.py,target=/opt/native-build/native_graphics.py,ro \
+    python -I -B /opt/native-build/native_graphics.py
+COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
+USER 1000:1000
+RUN --network=none --mount=type=bind,from=robodojo-tools,source=/opt/dojo-backend,target=/opt/dojo-backend,ro \
+    python -I -B /opt/native-build/native_robodojo.py --sources
+COPY config /app/config
+COPY scripts /app/scripts
+COPY contracts /app/contracts
+COPY docs/validation /app/docs/validation
+COPY local_platform /app/local_platform
+RUN --network=none python /opt/native-build/install_native.py --verify-sources
+
+FROM robodojo-software AS robodojo-bench
+ENV VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
+RUN --network=none python -B -m local_platform.robodojo.runtime_tools --project-root /app --initialize \
+ && python -B /opt/native-build/native_robodojo.py --verify robodojo
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
+FROM robodojo-software AS robodojo-policy
+RUN --network=none python -B /opt/native-build/native_robodojo.py --verify policy-robodojo-pi05
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+ENTRYPOINT ["python","-m","local_platform.cluster_execution.robodojo_peer"]

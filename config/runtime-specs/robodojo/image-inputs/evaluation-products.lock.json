@@ -1,0 +1,44 @@
+{
+  "products": {
+    "antlr4-python3-runtime": {
+      "bytes": 486979,
+      "filename": "antlr4_python3_runtime-4.9.3-py3-none-any.whl",
+      "sha256": "79e6f1bf07b58ab1eccdd76788f02205bb124fa85d74357e3b5d3a11ce53581e",
+      "source_sha256": "f224469b4168294902bb1efa80a8bf7855f24c99aef99cbefc1bcd3cce77881b"
+    },
+    "ffmpeg": {
+      "bytes": 6127,
+      "filename": "ffmpeg-1.4-py3-none-any.whl",
+      "sha256": "10f3b9eb00df63695844662b3aa6ba721738209720548575a860f5a8f5672cf2",
+      "source_sha256": "6931692c890ff21d39938433c2189747815dca0c60ddc7f9bb97f199dba0b5b9"
+    },
+    "flatdict": {
+      "bytes": 6921,
+      "filename": "flatdict-4.0.0-py3-none-any.whl",
+      "sha256": "339b7b8a9c08f64de84880a6d24ca570de1fa9a6bff45583c2c475eba960a13b",
+      "source_sha256": "214eb3904d932d0b1809223249ee46b74e3b31fd49ee1cbe81987a7b27733d02"
+    },
+    "idna-ssl": {
+      "bytes": 3233,
+      "filename": "idna_ssl-1.1.0-py3-none-any.whl",
+      "sha256": "204beb9df7dca3b45c948f8a1229de5b7642b58c09c48b006e3a00ad34aaaea4",
+      "source_sha256": "a933e3bb13da54383f9e8f35dc4f9cb9eb9b3b78c6b36f311254d6d0d92c6c7c"
+    },
+    "pyliblzfse": {
+      "bytes": 29586,
+      "filename": "pyliblzfse-0.4.1-cp311-cp311-linux_x86_64.whl",
+      "sha256": "4caed35ea07a0c3f518398765d5792a3934ef107d6435367d1044547e4efe708",
+      "source_sha256": "bb0b899b3830c02fdf3dbde48ea59611833f366fef836e5c32cf8145134b7d3d"
+    },
+    "pyperclip": {
+      "bytes": 8723,
+      "filename": "pyperclip-1.8.0-py3-none-any.whl",
+      "sha256": "7756f451c4b59406d13f370e0f0571a72ffcb9c916ab1bd6e2acf227273dcadb",
+      "source_sha256": "b75b975160428d84608c26edba2dec146e7799566aea42c1fe1b32e72b6028f2"
+    }
+  },
+  "role": "bench-robodojo",
+  "schema": "sim-platform-robodojo-products.v1",
+  "sdist_review_sha256": "11ebce62471832fc541b342e826c69b1e2c386138e077650d297247d1155e263",
+  "wheel_lock_sha256": "090b8e92acf5729ccb1b6e8490ec0df039685bc57d14d93044bf0a4a27be136a"
+}

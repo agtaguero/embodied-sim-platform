@@ -1,0 +1,20 @@
+{
+  "products": {
+    "evdev": {
+      "bytes": 58843,
+      "filename": "evdev-1.9.2-cp311-cp311-linux_x86_64.whl",
+      "sha256": "bd798eb062e3e04f10ff60a63fe9b69ebf384dbb5487fc194ba473dc39f99aca",
+      "source_sha256": "5d3278892ce1f92a74d6bf888cc8525d9f68af85dbe336c95d1c87fb8f423069"
+    },
+    "tree": {
+      "bytes": 7904,
+      "filename": "tree-0.2.4-py3-none-any.whl",
+      "sha256": "7be7cc428884aa009a916832759689daf3a53b1ac08987d67c8c1650f4394a47",
+      "source_sha256": "f84d8ec9bf50dd69f551da78925a23d110864e7706551f590cdade27646f7883"
+    }
+  },
+  "role": "policy-pi05-robodojo",
+  "schema": "sim-platform-robodojo-products.v1",
+  "sdist_review_sha256": "11ebce62471832fc541b342e826c69b1e2c386138e077650d297247d1155e263",
+  "wheel_lock_sha256": "fa8ff4f956bd2b034de60d5cfdf9f76c07a1d86f1a6dfa9bbfa09398b48f1f41"
+}
