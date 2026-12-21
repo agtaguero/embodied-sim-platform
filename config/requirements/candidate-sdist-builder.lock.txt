@@ -1,0 +1,2 @@
+# Extra build wheel for toppra. NumPy comes from RoboTwin's cp311 wheel lock.
+cython==0.29.37 --hash=sha256:ea6d208be1906c5df25b674777d5905c6d8e9ef0b201b830849e0729ba08caba
