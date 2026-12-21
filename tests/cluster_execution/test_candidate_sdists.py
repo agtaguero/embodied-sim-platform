@@ -37,6 +37,35 @@ def source(*, name="idna-ssl", paths=()):
                 name=name, version="1.1.0"), raw
 
 
+def test_append_verified_source_and_reuse_receipts(tmp_path):
+    from scripts.dev import fetch_candidate_wheels as transfer, ingest_candidate_wheels as intake
+
+    row, data = source()
+    stage = tmp_path / "stage"
+    stage.mkdir(mode=0o700)
+    material = stage / row["filename"]
+    material.write_bytes(data)
+    proof = intake.verify_source(material, row)
+    assert proof["source_sha256"] == row["sha256"] and proof["name"] == row["name"]
+    store = tmp_path / "library"
+    catalog = store / "manifests/base/catalog.json"
+    catalog.parent.mkdir(parents=True)
+    catalog.write_text(json.dumps(dict(schema="sim-local.materials-catalog.v1", batch="base", items={}, objects={})))
+    base = intake.MaterialCatalog(catalog, sha256(catalog.read_bytes()).hexdigest(), None)
+    review = dict(source_commit="a" * 40, roles=["bench-robodojo"], append_bytes=len(data))
+    addition = intake.append(catalog, base, review, stage, [row], 1)
+    updated = store / "manifests" / addition["batch"] / "catalog.json"
+    current = intake.MaterialCatalog(updated, addition["catalog_sha256"], None)
+    assert current.sdists == {row["filename"]: row["sha256"]} and not current.wheels
+    assert current.blob(row["sha256"]).read_bytes() == material.read_bytes()
+    row = {k: row[k] for k in ("filename", "sha256", "bytes")}
+    receipt = dict(row, source_csv_sha256="b" * 64, http=200, redirects=0)
+    material.with_name(material.name + ".json").write_text(json.dumps(receipt))
+    material.unlink()
+    missing, saved = transfer.pending(stage, [dict(row, roles="bench-robodojo")], "b" * 64, catalog=current)
+    assert not missing and saved == {row["filename"]: current.blob(row["sha256"])}
+
+
 def sample():
     pin, data = source()
     profile = products.source_profile(pin, data)

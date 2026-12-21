@@ -1,4 +1,4 @@
-"""Check downloaded PyPI wheels against their original plan. Append a new local batch only on request."""
+"""Check pinned distribution archives. Append a new local batch only on request."""
 
 import argparse
 import base64
@@ -121,12 +121,24 @@ def reviewed_names(rows, native, hex_record):
     return aliases
 
 
+def verify_source(path, entry):
+    """Check the locked package identity, archive boundaries and build metadata without running setup.py."""
+    from . import sdist_products
+
+    with path.open("rb") as stream:
+        profile = sdist_products.source_profile(entry, stream.read(sdist_products.SOURCE_LIMIT + 1))
+    return {key: profile[key] for key in ("name", "version", "source_sha256", "wheel")}
+
+
 def ingest(args):
     plan = json.loads(fetch.reviewed(Path(args.plan[0]), args.plan[1]))
     approval = args.approval[1]
     kind, sizes = fetch.source_options(args)
     rows = fetch.approved_rows(plan, fetch.reviewed(Path(args.approval[0]), approval), kind, sizes)
+    if kind == "sdist" and (args.native_linux_sha256 or args.hex_record_sha256):
+        raise ValueError("Wheel metadata options do not apply to source archives")
     names = reviewed_names(rows, args.native_linux_sha256, args.hex_record_sha256)
+    entries = {r["sha256"]: r for r in plan["files"]}
     original = args.material_catalog.absolute()
     with fetch.reserve(args.stage), tempfile.TemporaryDirectory() as workspace:
         base = MaterialCatalog(original, plan["catalog_sha256"], workspace)
@@ -151,18 +163,17 @@ def ingest(args):
             original_name, pin = row["filename"], row["sha256"]
             name = names.get(original_name, original_name)
             path = archived.get(original_name, args.stage / original_name)
-            # pending() already checked the complete catalog object when no staged copy exists.
-            if original_name in archived:
-                materials.wheel_tags(name, path)
-                result["reused"] += 1
-            elif materials.available(parent, name, pin, True, row["bytes"]):
+            if original_name in archived or materials.available(parent, name, pin, True, row["bytes"]):
                 result["reused"] += 1
             else:
-                materials.wheel_tags(name, path)
                 result["append_bytes"] += row["bytes"]
                 additions.append({**row, "catalog_filename": name})
-            info = verify_records(path, name, native_linux=name != original_name,
-                                  hex_record=pin in args.hex_record_sha256)
+            if kind == "sdist":
+                info = verify_source(path, entries[pin])
+            else:
+                materials.wheel_tags(name, path)
+                info = verify_records(path, name, native_linux=name != original_name,
+                                      hex_record=pin in args.hex_record_sha256)
             if name != original_name:
                 info.update(original_filename=original_name, catalog_filename=name)
             result["verified"][pin] = info
@@ -178,7 +189,7 @@ def ingest(args):
 def append(manifest, parent, review, directory, additions, reserve):
     """Recheck source bytes during staging and read back the exact additive extension."""
     if shutil.disk_usage(parent.root).free < reserve + review["append_bytes"]:
-        raise ValueError("Insufficient capacity to stage the selected wheels")
+        raise ValueError("Insufficient capacity to stage the selected archives")
     original = json.loads(fetch.reviewed(manifest, parent.checksum))
     items, objects = materials.prior_inputs(parent)
     if any(materials.encode(original[k]) != materials.encode(data)
@@ -195,10 +206,12 @@ def append(manifest, parent, review, directory, additions, reserve):
                 raise ValueError("Changed file or conflicting parent object")
             target = temp / pin
             label = row.get("catalog_filename", name)
-            entry, obj = materials.stage(path, target, {("wheel", pin): ({label}, row["bytes"])}, info,
+            kind = "sdist" if name.endswith(".tar.gz") else "wheel"
+            expected = label if kind == "sdist" else {label}
+            entry, obj = materials.stage(path, target, {(kind, pin): (expected, row["bytes"])}, info,
                                          native_linux=label != name)
             staged[pin] = target
-            items["wheel:sha256:" + pin] = entry
+            items[kind + ":sha256:" + pin] = entry
             objects[pin] = obj
         fetch.reviewed(manifest, parent.checksum)
         result = materials.publish_batch(parent, temp, review["source_commit"], review["roles"], items,
@@ -207,7 +220,7 @@ def append(manifest, parent, review, directory, additions, reserve):
     _, current, _ = extended_catalog(manifest, parent, [(target, result["catalog_sha256"])])
     for row in additions:
         if not materials.available(current, row.get("catalog_filename", row["filename"]), row["sha256"], True, row["bytes"]):
-            raise ValueError("New catalog did not retain a wheel")
+            raise ValueError("New catalog did not retain an archive")
     return result
 
 
@@ -227,8 +240,7 @@ def main(argv=None):
                         help="Catalog this reviewed manylinux1 wheel under its exact embedded CPython Linux tag")
     parser.add_argument("--hex-record-sha256", action="append", default=[],
                         help="Check a reviewed legacy wheel with hexadecimal SHA-256 hashes in every RECORD row")
-    parser.add_argument("--vendor-sizes", nargs=2, metavar=("JSONL", "SHA256"))
-    parser.set_defaults(source_archives=False)
+    fetch.add_source_arguments(parser)
     args = parser.parse_args(argv)
     try:
         result = ingest(args)

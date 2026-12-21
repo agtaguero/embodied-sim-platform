@@ -132,7 +132,10 @@ def pending(root, rows, approval, *, catalog=None, catalog_names=None):
         wheel = root / name
         receipt = root / (name + ".json")
         catalog_name = (catalog_names or {}).get(name, name)
-        stored = catalog.wheels.get(catalog_name) if catalog is not None else None
+        stored = None
+        if catalog is not None:
+            registry = catalog.sdists if name.endswith(".tar.gz") else catalog.wheels
+            stored = registry.get(catalog_name)
         if catalog is not None and name != catalog_name and name in catalog.wheels:
             raise ValueError("Original and local wheel names conflict")
         if stored is not None and stored != row["sha256"]:
@@ -266,8 +269,6 @@ def main(argv=None):
         plan = json.loads(reviewed(Path(args.plan[0]), args.plan[1]))
         approval = args.approval[1]
         kind, sizes = source_options(args)
-        if args.reuse_catalog and kind == "sdist":
-            raise ValueError("Archived wheel receipts cannot be used for source archives")
         rows = approved_rows(plan, reviewed(Path(args.approval[0]), approval), kind, sizes)
         with reserve(args.stage):
             catalog = MaterialCatalog(*args.reuse_catalog, None) if args.reuse_catalog else None

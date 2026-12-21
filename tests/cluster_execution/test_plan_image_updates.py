@@ -359,12 +359,26 @@ def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo
 
 @pytest.mark.parametrize("path", [updates.OPENPI_INPUTS, updates.OPENPI_BUILD_TOOLS, updates.OPENPI_LEROBOT,
                                   "scripts/dev/check_openpi_materials.py", "scripts/dev/openpi_lerobot.py",
-                                  "scripts/dev/ingest_openpi_source.py", "scripts/dev/ingest_openpi_tools.py"])
+                                  "scripts/dev/ingest_openpi_source.py", "scripts/dev/ingest_openpi_tools.py",
+                                  "scripts/dev/build_openpi_lerobot.py", "scripts/dev/openpi_wheel_worker.py",
+                                  "config/runtime-specs/policy-pi05/openpi-native.json"])
 def test_openpi_raw_selection_targets_just_the_two_affected_policy_roles(repo, path):
     commit(repo, **{path: "shared"})
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan, "hold") == {"policy-openpi", "policy-openpi-robocasa"}
     assert len(scope(plan, "unchanged")) == 20 and not scope(plan)
+
+
+@pytest.mark.parametrize("file", ["scripts/dev/build_candidate_sdists.py", "scripts/dev/sdist_products.py",
+                                  "scripts/dev/sdist_worker.py", "config/requirements/candidate-sdist-builder.lock.txt"])
+def test_source_tool_review_only_reaches_consumers(repo, file):
+    commit(repo, **{file: "changed"})
+    plan = updates.plan(repo, "HEAD", base="HEAD^")
+    targets = {"bench-robotwin"}
+    if file.endswith(".py"):
+        targets |= {"policy-octo", "bench-robodojo", "policy-pi05-robodojo", "policy-openpi", "policy-openpi-robocasa"}
+    assert scope(plan, "hold") == targets
+    assert len(scope(plan, "unchanged")) == 22 - len(targets) and not scope(plan)
 
 
 @pytest.mark.parametrize("file", [updates.ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py"])

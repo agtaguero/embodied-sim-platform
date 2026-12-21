@@ -190,6 +190,12 @@ def compare(root, base, target, catalog, roles):
                     locks.setdefault(name, set()).add(role)
 
     def affected(path):
+        if path == "config/requirements/candidate-sdist-builder.lock.txt":
+            return {"bench-robotwin"}
+        if path in {"scripts/dev/build_candidate_sdists.py", "scripts/dev/sdist_products.py",
+                    "scripts/dev/sdist_worker.py"}:
+            return {"bench-robotwin", "policy-octo", "bench-robodojo", "policy-pi05-robodojo",
+                    "policy-openpi", "policy-openpi-robocasa"}
         if path in {ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py"}:
             return {"bench-robodojo", "policy-pi05-robodojo"}
         if path in {build.REPLAY_WHEELS, "scripts/dev/check_robocasa_replay_inputs.py"}:
@@ -238,7 +244,8 @@ def compare(root, base, target, catalog, roles):
             return {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo"}
         if path in {OPENPI_INPUTS, OPENPI_BUILD_TOOLS, OPENPI_LEROBOT, "scripts/dev/check_openpi_materials.py",
                     "scripts/dev/openpi_lerobot.py", "scripts/dev/ingest_openpi_source.py",
-                    "scripts/dev/ingest_openpi_tools.py"}:
+                    "scripts/dev/ingest_openpi_tools.py", "scripts/dev/build_openpi_lerobot.py",
+                    "scripts/dev/openpi_wheel_worker.py", SPECS + "policy-pi05/openpi-native.json"}:
             return {"policy-openpi", "policy-openpi-robocasa"}
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}
