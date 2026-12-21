@@ -62,8 +62,8 @@ LIBERO 已完成 π0.5 完整预算验收，其他基准的实施和实跑范围
 
 当前单卡开发机按[完整交付方案](local-workstation-k3s.md#从当前状态到完整交付)推进。首批三项已完成[本机独立构建](../validation/local-workstation-audit-20261220.md#本地镜像实测)。下一道门槛是节点容量、基础设施授权和空库隔离试点。
 
-- M0–M2 保留同一提交的 13 份离线镜像和读回记录。核实 LeRobot、MimicGen 依赖诊断和历史候选用途。优先解决 [OFT 的剩余原件](../validation/local-workstation-audit-20261220.md#openvla-oft-的候选配方)及 [RoboCasa 仿真候选的声明差异](../validation/local-workstation-audit-20261220.md#robocasa-独立仿真候选)。并行补齐 LIBERO 三份成品锁、[OpenPI 分支依赖与 LeRobot 源码](../validation/local-workstation-audit-20261220.md#两套-openpi-的原件与分支差异)及其余配方。按运行入口分别验收。
-- M1 源码还原可复用[六个角色的实测](../validation/local-workstation-audit-20261220.md#六个角色的源码还原)。后续配方逐个复核源码锁、系统工具、可编辑安装和真实数据挂载。按[当前缺件](../validation/local-workstation-audit-20261220.md#最新构件目录与剩余原件)分批补齐。RoboCasa 推理侧需独立核对 OpenPI 分支，与仿真侧联调。
+- M0–M2 保留同一提交的 13 份离线镜像和读回记录。按[本批输入](../validation/local-workstation-audit-20261220.md#两种独立候选与现有角色回归)补验 12 个受影响的角色，核实 LeRobot、MimicGen 依赖诊断。10 个历史中间镜像先保留，退役前复查引用与恢复材料。优先解决 [OFT 的剩余原件](../validation/local-workstation-audit-20261220.md#openvla-oft-的候选配方)及 [RoboCasa 仿真候选的依赖与重复性差异](../validation/local-workstation-audit-20261220.md#robocasa-仿真覆盖与重复性)。并行补齐 LIBERO 三份成品锁、[OpenPI 分支依赖与 LeRobot 源码](../validation/local-workstation-audit-20261220.md#两套-openpi-的原件与分支差异)及其余配方。按运行入口分别验收。
+- M1 源码还原可复用[六个角色的实测](../validation/local-workstation-audit-20261220.md#六个角色的源码还原)。后续配方逐个复核源码锁、系统工具、可编辑安装和真实数据挂载。按[当前缺件](../validation/local-workstation-audit-20261220.md#最新构件目录与剩余原件)分批补齐。RoboCasa 仿真先在同序同种子下对比 `NavigateKitchen` 的原始物理向量与各项元数据，定位跨进程差异。推理侧需独立核对 OpenPI 分支，与仿真侧联调。
 - M3–M4 核算系统盘余量、控制卷、数据卷和备份。确认节点服务目录、私库、网络、证书、持久卷和权限，获准后再启用空节点与首批五个常驻 Pod。安装包已有回执不代表服务可用。
 - M5–M7 在[离线复核](../validation/local-workstation-audit-20261220.md#12-月-21-日复核)基础上，接入受控触发器，实测[主线事件](../guides/release-images.md#处理一次已验证的主线变更)、整批构建、站点验收和回退。复核[集成后变动的执行身份](../validation/local-workstation-audit-20261220.md#集成后复核)，按新摘要验证 ManiSkill 配对、GR00T、导出等受影响入口，再验双容器实际设备互斥。以独立 PostgreSQL、版本桶和全新控制卷复演历史导出与新增写入后的恢复。
 - M8–M9 完成单写端切换和有新增写入的回退演练，再按[本地使用方清单](../guides/runtime-layout.md#切换前的使用方清单)在独立目标逐项复建。单独核对官方回放、参考脚本、转换和构建工具。不能从试点成功推断可清理本地环境。
