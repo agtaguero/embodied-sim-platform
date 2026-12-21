@@ -339,6 +339,7 @@ def stage(batch):
     """Exercise the real builder entry point, without any image or package installation."""
     root = Path(__file__).resolve().parents[2]
     for name in ("scripts/dev/build_capability_image.py", "scripts/dev/image_materials.py", "scripts/dev/wheel_inputs.py",
+                 "scripts/dev/openpi_recipe.py", "scripts/dev/openpi_sources.py", "scripts/dev/robocasa_image.py",
                  "scripts/dev/offline_oci.py", "scripts/dev/offline_docker.py", "scripts/dev/release_oci.py",
                  "scripts/dev/release_inventory.py", "scripts/dev/release_registry.py",
                  updates.IMAGES + "Dockerfile.platform", updates.IMAGES + "Dockerfile.web"):

@@ -71,8 +71,7 @@ MIMICGEN_LOCKS = {
     for name in ("image-compatibility.json", "packages.lock", "linux-amd64-cp311-cu126.lock.txt")
 }
 STANDARD = {role: name for name, role in build.STANDARD_ROLES.items()}
-# These local proposals consume the native stages and the shared Debian lock.
-# Their registered Dockerfiles still select the preserved implementations.
+# Keep the original input families for provenance. Only the catalog decides what can build.
 OPENPI_ROLES = {"policy-openpi", "policy-openpi-robocasa"}
 ROBODOJO_ROLES = {"bench-robodojo", "policy-pi05-robodojo"}
 SDIST_ROLES = ROBODOJO_ROLES | OPENPI_ROLES | {"bench-robotwin", "policy-octo"}
@@ -154,6 +153,7 @@ def native_inputs(read, recipe, role):
     entries += [runtime["vendor_wheels"] for runtime in entries if "vendor_wheels" in runtime]
     if "system_packages" in spec:
         entries.append(spec["system_packages"])
+    entries.extend(spec[name] for name in ("openpi_fork", "backend_wheels") if name in spec)
     paths = {descriptor, *(native_lock_path(descriptor, entry) for entry in entries)}
     if role != "worker-resource" and any("compatibility" in runtime for runtime in spec["runtimes"]):
         paths.update(MIMICGEN_LOCKS)
@@ -234,7 +234,8 @@ def compare(root, base, target, catalog, roles):
         if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py",
                     "scripts/dev/run_candidate_tool.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
-        if path == "scripts/dev/check_robocasa_inputs.py":
+        if path in {"scripts/dev/check_robocasa_inputs.py", "scripts/dev/robocasa_image.py",
+                    SPECS + "policy-pi05-robocasa/image-fork.lock.json"}:
             return {"bench-robocasa", "policy-openpi-robocasa"}
         if path in {"scripts/dev/robocasa_recipe.py",
                     "scripts/dev/probe_robocasa_candidate.py",
@@ -263,14 +264,17 @@ def compare(root, base, target, catalog, roles):
             return {"bench-robocasa", "policy-openpi", "policy-openpi-robocasa"}
         if path == "scripts/dev/openpi_workspace.py":
             return {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo"}
-        if path in {OPENPI_BUILD_TOOLS, "scripts/dev/check_openpi_materials.py"}:
+        if path == ".sim-platform-root":
+            return OPENPI_ROLES
+        if path in {OPENPI_BUILD_TOOLS, "scripts/dev/check_openpi_materials.py", "scripts/dev/openpi_recipe.py",
+                    SPECS + "policy-pi05/editable-backend.lock.txt"}:
             # Only the RoboDojo policy stages Hatchling. The simulator never reads these tools.
             return OPENPI_ROLES | {"policy-pi05-robodojo"}
         if path in {OPENPI_INPUTS, OPENPI_LEROBOT,
                     "scripts/dev/openpi_lerobot.py", "scripts/dev/ingest_openpi_source.py",
                     "scripts/dev/ingest_openpi_tools.py", "scripts/dev/build_openpi_lerobot.py",
                     "scripts/dev/openpi_wheel_worker.py", SPECS + "policy-pi05/openpi-native.json",
-                    SPECS + "policy-pi05/openpi-products.lock.json", IMAGES + "openpi.dockerfile.inc",
+                    SPECS + "policy-pi05/openpi-products.lock.json",
                     IMAGES + "native_openpi.py", "scripts/dev/openpi_candidate.py", "scripts/dev/openpi_products.py"}:
             return OPENPI_ROLES
         if path == CATALOG:
@@ -601,6 +605,15 @@ def material_review(root, result, store):
                     sha256=pkg["sha256"], version=pkg["version"], bytes=pkg["size"])
         if capability != "native":
             continue
+        if "backend_wheels" in spec:
+            if __package__:
+                from . import openpi_recipe
+            else:
+                import openpi_recipe
+            raw = locked(descriptor, spec["backend_wheels"])
+            expected = openpi_recipe.backend(spec, read, raw)
+            filenames = {f.split("-", 1)[0].replace("_", "-"): {"filename": f} for f in expected["wheels"]}
+            wheels(role, build.locked_wheel_requirements(raw), spec["runtimes"][0]["version"], filenames)
         for row in build.locked_build_inputs(spec):
             add(role, "build-input", row["filename"], store.indexes_build_input(row),
                 sha256=row["sha256"], bytes=row["bytes"])

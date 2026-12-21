@@ -66,7 +66,25 @@ def check_registry(gym, evaluator, protocol):
             raise ValueError("RoboCasa Gym entry or native horizon changed: " + name)
 
 
+def check_solver(suite, solver, version):
+    """pip check ignores extras. The installed controller requires the quadprog backend."""
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+
+    selected, = (r for r in map(Requirement, suite.requires) if canonicalize_name(r.name) == "qpsolvers")
+    active = [r for r in map(Requirement, solver.requires)
+              if r.marker and r.marker.evaluate({"extra": "quadprog"}) and not r.marker.evaluate({"extra": ""})]
+    if (selected.extras != {"quadprog"} or selected.marker or selected.url
+            or not selected.specifier.contains(solver.version, prereleases=True)
+            or "quadprog" not in solver.metadata.get_all("Provides-Extra", [])
+            or len(active) != 1 or canonicalize_name(active[0].name) != "quadprog" or active[0].url or active[0].extras
+            or not active[0].specifier.contains(version, prereleases=True)):
+        raise ValueError("RoboCasa requires the registered qpsolvers quadprog backend")
+
+
 def worker(proof):
+    from importlib.metadata import distribution, version
+
     from config.kubernetes.images.install_native import verify_editables
     from local_platform.evaluation_protocols import get_protocol
     from local_platform.robocasa_execution import native, reference
@@ -77,6 +95,7 @@ def worker(proof):
         raise ValueError("Expected the simulation worker and RPC bindings")
     verify_editables([{"directory": directory, "distribution": name, "version": version}
                       for name, (directory, version) in EDITABLES.items()])
+    check_solver(distribution("robosuite"), distribution("qpsolvers"), version("quadprog"))
     native.NativeRoboCasa._exclusive()
     os.environ.setdefault("MUJOCO_GL", "egl")
     source, _, identity = native.inspect_runtime(SOURCES / "robocasa-source", "OpenFridgeDrawer", "pretrain")

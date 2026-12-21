@@ -7,14 +7,11 @@ import re
 from packaging.utils import canonicalize_name, parse_wheel_filename
 
 from . import check_openpi_materials as check, ingest_candidate_wheels as intake
+from .openpi_recipe import FORK_CONFLICTS
 
 
 LOCK = check.updates.SPECS + "policy-pi05/openpi-products.lock.json"
 NAMES = {"antlr4-python3-runtime", "evdev", "lerobot"}
-FORK_CONFLICTS = {
-    "openpi": {"lerobot": {"installed_reference": "0.1.0", "requested": "==0.3.3"}},
-    "openpi-client": {"tree": {"installed_reference": None, "requested": ">=0.2.4"}},
-}
 
 
 def select(inputs, role):

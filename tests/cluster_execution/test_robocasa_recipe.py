@@ -58,7 +58,9 @@ def test_stage_cannot_use_replay_or_legacy_environment(fault):
         assert locked["sources"] == [] and locked["runtimes"] == [spec["runtime"]]
         assert candidate.build.recipe_lock(candidate.build.ROOT / "config/runtime-specs/robocasa/image.json",
                                           spec["runtime"]["lock"]) == read(candidate.updates.WHEEL_INPUTS[spec["role"]][0])
-        assert json.loads(read(candidate.updates.CATALOG))[spec["role"]]["dockerfile"].endswith("Dockerfile.robocasa")
+        registered = json.loads(read(json.loads(read(candidate.updates.CATALOG))[spec["role"]]["materials"]))
+        assert registered["runtimes"] == locked["runtimes"]
+        assert registered["sources"] == candidate.evaluation_sources.selection(read, spec["role"])
         return
     if fault == "role":
         spec["role"] = "replay-robocasa"

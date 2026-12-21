@@ -1,4 +1,4 @@
-"""The simulation proposal cannot cover policy, replay, changed sources or unreviewed pip errors."""
+"""The simulation image cannot cover policy, replay, changed sources or unreviewed pip errors."""
 
 from hashlib import sha256
 import json
@@ -11,11 +11,16 @@ from config.kubernetes.images import native_robocasa as image
 from scripts.dev import build_capability_image as build
 
 
-def test_simulator_target_is_offline_and_separate_from_the_registered_roles():
+def test_simulator_target_is_offline_and_separate_from_policy_and_replay():
     folder = build.ROOT / "config/kubernetes/images"
     catalog = json.loads((folder / "catalog.json").read_bytes())
-    for role in ["bench-robocasa", "replay-robocasa", "policy-openpi-robocasa"]:
-        assert catalog[role]["dockerfile"].endswith("/Dockerfile.robocasa")
+    assert catalog["bench-robocasa"] == {
+        "dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "robocasa-bench",
+        "materials": "config/runtime-specs/robocasa/evaluation-image-build.json",
+    }
+    for role in ["replay-robocasa", "policy-openpi-robocasa"]:
+        assert catalog[role]["target"] != "robocasa-bench"
+        assert catalog[role].get("materials") != catalog["bench-robocasa"]["materials"]
     native = (folder / "Dockerfile.native").read_text()
     target = native.split("FROM native-runtime AS robocasa-bench\n", 1)[1].split("\nFROM ", 1)[0]
     assert target.count("RUN ") == target.count("RUN --network=none ") == 2
@@ -117,3 +122,24 @@ def test_worker_compares_all_registered_tasks_to_the_frozen_protocol_without_con
             image.check_registry(gym, evaluator, {"configurations": rows})
     else:
         image.check_registry(gym, evaluator, {"configurations": rows})
+
+
+@pytest.mark.parametrize("fault", ["", "no-extra", "wrong-version", "no-provider", "extra-dep", "no-backend"])
+def test_real_controller_extra_must_resolve_in_installed_environment(fault):
+    from email.message import Message
+
+    suite = SimpleNamespace(requires=["qpsolvers>=4" if fault == "no-extra" else "qpsolvers[quadprog]>=4.3.1"])
+    metadata = Message()
+    if fault != "no-provider":
+        metadata["Provides-Extra"] = "quadprog"
+    deps = ["numpy>=1.15", 'quadprog>=0.1.11; extra == "quadprog"']
+    if fault == "extra-dep":
+        deps.append('other; extra == "quadprog"')
+    if fault == "no-backend":
+        deps.pop()
+    solver = SimpleNamespace(version="4.7.1", metadata=metadata, requires=deps)
+    if fault:
+        with pytest.raises(ValueError, match="quadprog"):
+            image.check_solver(suite, solver, "0.1" if fault == "wrong-version" else "0.1.14")
+    else:
+        image.check_solver(suite, solver, "0.1.14")

@@ -103,6 +103,14 @@ def check_native_inputs(receipt, recipe):
             raise ValueError("Build input receipt differs from the build commit")
     if "system_packages" in spec:
         locked(spec["system_packages"])
+    if (role in {"bench-robocasa", "policy-openpi-robocasa"}
+            or {"openpi_fork", "robocasa_simulation"} & (spec.keys() | native.keys())):
+        if __package__:
+            from . import robocasa_image
+        else:
+            import robocasa_image
+        robocasa_image.check_receipt(read, role, spec, native)
+    plan_image_release.verify_backend(spec, native, role, path, read)
     if not any("compatibility" in runtime for runtime in spec["runtimes"]):
         sources = [native_source_record(source, read)[0] for source in spec["sources"]]
         if native.get("sources") != sources:

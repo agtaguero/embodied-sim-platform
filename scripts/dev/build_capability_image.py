@@ -963,6 +963,24 @@ def runtime_environment(runtime):
     return {key: runtime[key] for key in keys if key in runtime}
 
 
+def stage_backend(descriptor, spec, context, wheelhouse, store):
+    """Keep the editable build tools separate from the permanent interpreter wheel inventory."""
+    if __package__:
+        from . import openpi_recipe
+    else:
+        import openpi_recipe
+    raw = recipe_lock(descriptor, spec["backend_wheels"]["lock"])
+    expected = openpi_recipe.backend(spec, lambda path: (context / path).read_bytes(), raw)
+    destination = context / "native-materials/backend"
+    destination.mkdir()
+    staged = stage_wheels(wheelhouse, locked_wheel_requirements(raw), destination,
+                          linux_python=spec["runtimes"][0]["version"], store=store)
+    if staged != expected["wheels"]:
+        raise ValueError("Editable backend wheel filenames or content differ from the tool lock")
+    (destination / "requirements.txt").write_bytes(raw)
+    return expected
+
+
 def locked_build_inputs(spec):
     """Read role-specific auxiliary inputs without inferring anything from a workstation."""
     if "build_inputs" not in spec:
@@ -1003,7 +1021,8 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     if (
         not {"schema", "base_image", "runtimes", "sources"}
         <= set(spec)
-        <= {"schema", "base_image", "runtimes", "sources", "system_packages", "runtime_python_image", "build_inputs"}
+        <= {"schema", "base_image", "runtimes", "sources", "system_packages", "runtime_python_image",
+            "build_inputs", "backend_wheels", "openpi_fork", "robocasa_simulation"}
         or spec["schema"] != "sim-platform-runtime-build.v1"
         or not isinstance(spec["runtimes"], list)
         or not spec["runtimes"]
@@ -1022,6 +1041,8 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         inventory["system_sha256"] = system_lock(descriptor, spec["system_packages"], materials)
     else:
         (materials / "system.json").write_text("{}\n")
+    if "backend_wheels" in spec:
+        inventory["backend_wheels"] = stage_backend(descriptor, spec, context, wheelhouse, store)
     for runtime in spec["runtimes"]:
         required = {"name", "python", "version", "lock", "lock_sha256", "imports"}
         if (
@@ -1102,6 +1123,19 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     for runtime in inventory["runtimes"]:
         for package in editable_packages(runtime):
             bind_editable(materials / "sources", inventory["sources"], package)
+    if "openpi_fork" in spec or "robocasa_simulation" in spec:
+        if __package__:
+            from . import robocasa_image
+        else:
+            import robocasa_image
+        robocasa_image.stage(store, lambda name: (context / name).read_bytes(), materials, spec, inventory)
+    if "backend_wheels" in spec and spec["runtimes"][0]["name"] in {"policy-pi05", "policy-pi05-robocasa"}:
+        if __package__:
+            from . import openpi_recipe
+        else:
+            import openpi_recipe
+        inventory["openpi_declaration_conflicts"] = openpi_recipe.policy_inputs(
+            spec, inventory, lambda path: (context / path).read_bytes(), sources=materials / "sources")
     dependencies = {"runtimes": environments, "catalog_bindings": inventory["catalog_bindings"]}
     (materials / "dependencies.json").write_text(json.dumps(dependencies, sort_keys=True) + "\n")
     (materials / "inventory.json").write_text(json.dumps(inventory, sort_keys=True) + "\n")
@@ -1116,7 +1150,8 @@ def release_role(args, materials):
         return default
     known = {"simpler": "bench-simpler", "policy-groot17": "policy-groot", "generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
              "generation-libero": "replay-libero-cpu", "libero": "bench-libero", "capture-mujoco": "worker-mujoco",
-             "policy-oft": "policy-openvla-oft", "policy-octo": "policy-octo",
+             "policy-oft": "policy-openvla-oft", "robocasa": "bench-robocasa", "policy-octo": "policy-octo",
+             "policy-pi05": "policy-openpi", "policy-pi05-robocasa": "policy-openpi-robocasa",
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])
     if args.role:
@@ -1149,6 +1184,14 @@ def native_recipe(args, context):
     if not isinstance(spec, dict) or spec.get("schema") != "sim-platform-runtime-build.v1" or not spec.get("runtimes"):
         raise ValueError("Unsupported native runtime build")
     role = release_role(args, spec)
+    if role in {"policy-openpi", "policy-openpi-robocasa"} and "backend_wheels" not in spec:
+        raise ValueError("The registered OpenPI policy requires its editable build tools")
+    if role in {"bench-robocasa", "policy-openpi-robocasa"} or {"openpi_fork", "robocasa_simulation"} & spec.keys():
+        if __package__:
+            from . import robocasa_image
+        else:
+            import robocasa_image
+        robocasa_image.check_role(role, spec)
     catalog = json.loads((context / "config/kubernetes/images/catalog.json").read_bytes())
     entry = catalog.get(role)
     if entry is None and not args.role and not any(
@@ -1308,6 +1351,8 @@ def main(argv=None, *, cache_stage=None, engine_fd=None):
             descriptor, role, native_target = native_recipe(args, context)
             base, materials = native_materials(descriptor, context, source_directory=args.source_directory,
                                                wheelhouse=args.wheelhouse, offline=args.offline, store=store)
+            if "openpi_declaration_conflicts" in materials:
+                archive(ROOT, commit, [".sim-platform-root"], context)
             staged_wheels = platform_wheels(context, args.capability, args.wheelhouse, offline=args.offline, store=store)
             build_sources["DEBIAN_MIRROR"] = args.debian_mirror
             release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache, offline=args.offline, store=store)

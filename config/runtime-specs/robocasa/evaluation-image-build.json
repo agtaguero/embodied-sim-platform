@@ -1,0 +1,125 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:4b4c524dc3dce996864e030c7bd9c6b0e517597189fee48f48e05b499442444b",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "runtimes": [
+    {
+      "imports": [
+        "numpy",
+        "scipy",
+        "h5py",
+        "grpc",
+        "pyarrow",
+        "google.protobuf",
+        "qpsolvers",
+        "quadprog",
+        "cv2",
+        "imageio_ffmpeg",
+        "gymnasium",
+        "numba"
+      ],
+      "install_ffmpeg_tool": true,
+      "lock": "image-inputs/evaluation-linux-amd64-cp311.wheels.lock.txt",
+      "lock_sha256": "d59b1a9b80809e04b5dfd379be5db64e6bd2a85393b8e8faf0ec2dd5735783d2",
+      "name": "robocasa",
+      "python": "/app/.runtimes/python/worker/bin/python3.11",
+      "version": "3.11"
+    }
+  ],
+  "sources": [
+    {
+      "checkout": "robocasa-evaluation-source",
+      "destination": "robocasa-source",
+      "family": "robocasa",
+      "name": "robocasa-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "MANIFEST.in",
+        "README.md",
+        "docs/benchmarking/benchmarking_overview.md",
+        "docs/benchmarking/foundation_model_learning.md",
+        "docs/benchmarking/multitask_learning.md",
+        "requirements.txt",
+        "robocasa/__init__.py",
+        "robocasa/demo_style_mapping.json",
+        "robocasa/demos",
+        "robocasa/environments",
+        "robocasa/macros.py",
+        "robocasa/models/__init__.py",
+        "robocasa/models/fixtures",
+        "robocasa/models/objects",
+        "robocasa/models/scenes",
+        "robocasa/scripts",
+        "robocasa/utils",
+        "robocasa/wrappers",
+        "setup.py"
+      ]
+    },
+    {
+      "checkout": "robocasa-robosuite-source",
+      "destination": "robocasa-robosuite-source",
+      "family": "robocasa/image-inputs",
+      "name": "robocasa-robosuite-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "MANIFEST.in",
+        "README.md",
+        "pyproject.toml",
+        "requirements-extra.txt",
+        "requirements.txt",
+        "robosuite/__init__.py",
+        "robosuite/controllers",
+        "robosuite/demos",
+        "robosuite/devices",
+        "robosuite/environments",
+        "robosuite/examples",
+        "robosuite/macros.py",
+        "robosuite/models/__init__.py",
+        "robosuite/models/arenas",
+        "robosuite/models/base.py",
+        "robosuite/models/bases",
+        "robosuite/models/grippers",
+        "robosuite/models/objects",
+        "robosuite/models/robots",
+        "robosuite/models/tasks",
+        "robosuite/models/world.py",
+        "robosuite/renderers",
+        "robosuite/robots",
+        "robosuite/scripts",
+        "robosuite/utils",
+        "robosuite/wrappers",
+        "setup.py"
+      ]
+    }
+  ],
+  "openpi_fork": {
+    "lock": "../policy-pi05-robocasa/image-fork.lock.json",
+    "lock_sha256": "c50c78c6430d7db4f73941cea2e390f086eb97cfc5629a50db23f9809636442c"
+  },
+  "build_inputs": [
+    {
+      "filename": "openpi-robocasa-repack.tar.gz",
+      "sha256": "f199804de3c292c43a47e6ff7d3a918e4d1a48aafab9c99b52196a166cc36368",
+      "bytes": 482241
+    },
+    {
+      "filename": "openpi-robocasa-installation.json",
+      "sha256": "a29431e18aab40f85efe2763e720853f96bfcee41df13617d3c4d0e756faf88f",
+      "bytes": 344
+    }
+  ],
+  "robocasa_simulation": {
+    "profile_sha256": "825cfacbb9540ed237fa5ca190abf4e04127dc36f57dd85387bedefe5108d023",
+    "files_sha256": {
+      "robocasa": "01bdf30d7a44fd357b47e3a93c07aa166af8fbf450b1e410f30434c53e0b6c68",
+      "robosuite": "68688a9359671ee23d00162aecff35327f80bd587e8e89c19cb6588d63047495"
+    },
+    "controller_sha256": "4f91b12b904e8907005393e45dbb5576af470f7f3d16da017de3826fa22e8dcb"
+  }
+}

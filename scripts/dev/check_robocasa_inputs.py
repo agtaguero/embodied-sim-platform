@@ -18,13 +18,14 @@ from packaging.utils import canonicalize_name, parse_wheel_filename
 from . import check_candidate_sources as sources, check_candidate_wheels as wheels, openpi_sources
 from . import evaluation_sources, plan_image_updates as updates
 from .image_materials import MaterialCatalog
+from .openpi_sources import original_receipt
 from .native_candidate_context import committed_reader
 from .material_targets import target_environment, target_tags
 
 
 ROLE = "bench-robocasa"
-LOADER_PROTOCOL = "robocasa-target50-pretrain.v2"
-ENTRY = "examples/robocasa/main.py"
+LOADER_PROTOCOL = openpi_sources.LOADER_PROTOCOL
+ENTRY = openpi_sources.ENTRY
 
 
 def requirements(setup, name, version):
@@ -143,18 +144,6 @@ def dependencies(store, read, casa, suite, *, projects=None):
                 diagnostic_only=reference_conflicts(store, missing, versions, python))
 
 
-def original_receipt(path, checksum, spec):
-    if not path.is_file() or path.absolute() != path.resolve() or path.stat().st_size > 4096:
-        raise ValueError("Expected an ordinary, bounded original source receipt")
-    raw = path.read_bytes()
-    expected = {k: spec[k] for k in ("revision", "content_sha256", "archive_sha256")}
-    expected.update(schema="robocasa-pi05-source-installation.v1", status="source_verified", model_ready=False)
-    receipt = json.loads(raw)
-    if sha256(raw).hexdigest() != checksum or receipt != expected or receipt["model_ready"] is not False:
-        raise ValueError("Wrong original RoboCasa source receipt or digest")
-    return raw
-
-
 def policy_source(store, read, repack, receipt):
     """Restore the separately required policy layout in scratch, including its original receipt."""
     from local_platform.evaluation_protocols import catalog
@@ -175,14 +164,7 @@ def policy_source(store, read, repack, receipt):
               for r in s["files"] if r["path"] == ENTRY]
     if files.keys() != names or sha256(files[ENTRY]).hexdigest() != entry["sha256"]:
         raise ValueError("The simulator loader pins a different evaluator")
-    root = store.scratch / "sources/openpi-robocasa-source"
-    root.mkdir()
-    for name, payload in {**files, "installation.json": original}.items():
-        # This frozen inventory includes dotfiles. Use the fork archive's canonical path rules.
-        dest = root / openpi_sources._path(name)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with dest.open("xb") as stream:
-            stream.write(payload)
+    root = openpi_sources.write_fork(store.scratch, files, original)
     policy._inventory(root, spec["files"], source=True)
     return {"files": len(files), "receipt_sha256": checksum, "repack_sha256": repack,
             "loader_protocol": LOADER_PROTOCOL, "evaluator_sha256": entry["sha256"],

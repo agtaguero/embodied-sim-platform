@@ -1,6 +1,6 @@
 {
-  "policy-openpi": {"dockerfile": "config/kubernetes/images/Dockerfile.libero-pair", "target": "openpi"},
-  "policy-openpi-robocasa": {"dockerfile": "config/kubernetes/images/Dockerfile.robocasa", "target": "policy"},
+  "policy-openpi": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "openpi-candidate", "materials": "config/runtime-specs/policy-pi05/image-build.json"},
+  "policy-openpi-robocasa": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "openpi-robocasa-candidate", "materials": "config/runtime-specs/policy-pi05-robocasa/image-build.json"},
   "policy-pi05-robodojo": {"dockerfile": "config/kubernetes/images/Dockerfile.robodojo", "target": "policy"},
   "policy-groot": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "groot-policy", "materials": "config/runtime-specs/policy-groot17/image-build.json"},
   "policy-openvla-oft": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "oft-candidate", "materials": "config/runtime-specs/policy-oft/candidate-image-build.json"},
@@ -9,7 +9,7 @@
   "policy-external-host": {"dockerfile": "config/kubernetes/Dockerfile.worker"},
   "bench-libero": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "libero-bench", "materials": "config/runtime-specs/libero/evaluation-image-build.json"},
   "bench-robotwin": {"dockerfile": "config/kubernetes/images/Dockerfile.robotwin", "target": "bench"},
-  "bench-robocasa": {"dockerfile": "config/kubernetes/images/Dockerfile.robocasa", "target": "bench"},
+  "bench-robocasa": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "robocasa-bench", "materials": "config/runtime-specs/robocasa/evaluation-image-build.json"},
   "bench-maniskill": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "maniskill-bench", "materials": "config/runtime-specs/maniskill/image-build.json"},
   "bench-simpler": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "simpler-bench", "materials": "config/runtime-specs/simpler/image-build.json"},
   "bench-robodojo": {"dockerfile": "config/kubernetes/images/Dockerfile.robodojo", "target": "bench"},

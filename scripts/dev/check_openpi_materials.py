@@ -25,6 +25,7 @@ if __package__:
     from . import build_capability_image as build, openpi_sources as sources, plan_image_updates as updates
     from . import check_candidate_wheels as wheels, openpi_lerobot as lerobot, openpi_workspace as workspace
     from .image_materials import MaterialCatalog
+    from .openpi_recipe import BASE_BUILD_FILES
     from .material_targets import target_environment, target_tags
 else:
     import build_capability_image as build
@@ -34,6 +35,7 @@ else:
     import openpi_workspace as workspace
     import plan_image_updates as updates
     from image_materials import MaterialCatalog
+    from openpi_recipe import BASE_BUILD_FILES
     from material_targets import target_environment, target_tags
 
 
@@ -45,13 +47,6 @@ GIT = lerobot.GIT
 ENV = target_environment("3.11")
 CLIENT_DIR = workspace.CLIENT_DIR
 CLIENT_PROJECT = workspace.CLIENT_PROJECT
-# Packaging inputs at the pinned base commit, separate from the runtime identity.
-# The RoboCasa repack has its own hashes for these files in its full source manifest.
-BASE_BUILD_FILES = {
-    CLIENT_PROJECT: "cacd55394787338bef9d6e7c2e4ecaefd0bc90b3362ac48fe20d9a7f201147d6",
-    "README.md": "567fc57766bd736664f50126cab8145af4071ca16cc5e238f2b11e369169c3b5",
-    "LICENSE": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
-}
 
 
 def selections(lock, packages, extra, transport):

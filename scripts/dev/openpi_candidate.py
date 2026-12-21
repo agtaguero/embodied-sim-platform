@@ -1,4 +1,4 @@
-"""Reassemble a held OpenPI or RoboCasa inference image offline without executing the runtime."""
+"""Review OpenPI policy inputs against the registered offline inference stages."""
 
 import argparse
 import csv
@@ -20,7 +20,6 @@ build = check.build
 SCHEMA = "sim-platform-openpi-context.v1"
 TARGETS = {check.BASE_ROLE: "openpi-candidate", check.FORK_ROLE: "openpi-robocasa-candidate"}
 DOCKERFILE = updates.IMAGES + "Dockerfile.native"
-FRAGMENT = updates.IMAGES + "openpi.dockerfile.inc"
 PROBE = updates.IMAGES + "native_openpi.py"
 
 
@@ -29,21 +28,15 @@ def recipe(read):
 
 
 def dockerfile(context, read):
-    """Use the common native layers up to the source copy, with the pinned, temporary editable builder next."""
-    native, fragment = read(DOCKERFILE), read(FRAGMENT)
-    marker = b"RUN --network=none python /opt/native-build/install_native.py --install-sources\n"
-    prefix, _, _ = native.partition(marker)
-    if (native.count(marker) != 1 or prefix.count(b" AS native-dependencies\n") != 1
-            or fragment.count(b"FROM native-dependencies AS native-runtime\n") != 1
-            or not prefix.endswith(b"COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources\n")
-            or any((context / name).read_bytes() != read(name) for name in (DOCKERFILE, FRAGMENT, PROBE))
-            or any(fragment.count(("FROM native-runtime AS " + target + "\n").encode()) != 1
+    """Local product checks use the same two targets and marker as the registered builder."""
+    native = read(DOCKERFILE)
+    if (native.count(b"FROM native-wheels AS openpi-runtime\n") != 1
+            or any((context / name).read_bytes() != read(name) for name in (DOCKERFILE, PROBE))
+            or any(native.count(("FROM openpi-runtime AS " + target + "\n").encode()) != 1
                    for target in TARGETS.values())):
-        raise ValueError("Changed native source boundary or OpenPI candidate stages")
-    body = prefix + fragment
-    (context / DOCKERFILE).write_bytes(body)
-    (context / "native-materials/platform-root").write_bytes(read(".sim-platform-root"))
-    return sha256(body).hexdigest()
+        raise ValueError("Changed OpenPI image stages or verification script")
+    (context / ".sim-platform-root").write_bytes(read(".sim-platform-root"))
+    return sha256(native).hexdigest()
 
 
 def assemble(store, context, spec, projection, role, lock, external, reserve):

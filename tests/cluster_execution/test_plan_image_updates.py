@@ -24,7 +24,8 @@ def commit(repo, **files):
 
 SDIST_USERS = {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo",
                "bench-robodojo", "bench-robotwin", "policy-octo"}
-ENROLLED = {"bench-libero", "policy-openvla-oft", "policy-octo"}
+ENROLLED = {"bench-libero", "policy-openvla-oft", "policy-octo", "bench-robocasa",
+            "policy-openpi", "policy-openpi-robocasa"}
 HELD_NATIVE = (SDIST_USERS | {"bench-robocasa"}) - ENROLLED
 
 
@@ -345,7 +346,7 @@ def test_compare_effective_requirement_groups_instead_of_installing_them(repo):
         result = updates.plan(repo, "HEAD", base="HEAD^")
         native = {role for role, row in inventory.read(repo / updates.CATALOG).items() if "materials" in row}
         assert scope(result) == (extra | native if name in {"mujoco", "h5py"} else set())
-        assert "policy-openpi" in scope(result, "hold")
+        assert scope(result, "hold") == HELD_NATIVE
     export = updates.LOCKS + "lerobot-export.lock.txt"
     content = (repo / export).read_text()
     commit(repo, **{export: content.replace("==", "==0.", 1)})
@@ -396,15 +397,16 @@ def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo
                                   "config/runtime-specs/policy-pi05/openpi-native.json",
                                   "config/runtime-specs/policy-pi05/openpi-products.lock.json",
                                   "scripts/dev/openpi_candidate.py", "scripts/dev/openpi_products.py",
-                                  updates.IMAGES + "native_openpi.py", updates.IMAGES + "openpi.dockerfile.inc"])
+                                  updates.IMAGES + "native_openpi.py", "scripts/dev/openpi_recipe.py", ".sim-platform-root",
+                                  updates.SPECS + "policy-pi05/editable-backend.lock.txt"])
 def test_openpi_selection_includes_robodojo_only_for_its_build_tools(repo, path):
     commit(repo, **{path: "shared"})
     plan = updates.plan(repo, "HEAD", base="HEAD^")
-    held = {"policy-openpi", "policy-openpi-robocasa"}
-    if path in {updates.OPENPI_BUILD_TOOLS, "scripts/dev/check_openpi_materials.py"}:
-        held.add("policy-pi05-robodojo")
-    assert scope(plan, "hold") == held
-    assert len(scope(plan, "unchanged")) == 22 - len(held) and not scope(plan)
+    consumers = {"policy-openpi", "policy-openpi-robocasa"}
+    if path in {updates.OPENPI_BUILD_TOOLS, "scripts/dev/check_openpi_materials.py", "scripts/dev/openpi_recipe.py",
+                updates.SPECS + "policy-pi05/editable-backend.lock.txt"}:
+        consumers.add("policy-pi05-robodojo")
+    check_native_selection(plan, consumers)
 
 
 @pytest.mark.parametrize("file", ["scripts/dev/build_candidate_sdists.py", "scripts/dev/sdist_products.py",
@@ -437,6 +439,8 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/native_candidate_context.py", HELD_NATIVE),
     ("scripts/dev/check_oft_inputs.py", {"policy-openvla-oft"}),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa", "policy-openpi-robocasa"}),
+    ("scripts/dev/robocasa_image.py", {"bench-robocasa", "policy-openpi-robocasa"}),
+    (updates.SPECS + "policy-pi05-robocasa/image-fork.lock.json", {"bench-robocasa", "policy-openpi-robocasa"}),
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
     ("scripts/dev/probe_robocasa_candidate.py", {"bench-robocasa"}),
     ("scripts/dev/build_native_candidate.py", HELD_NATIVE),

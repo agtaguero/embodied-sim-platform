@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform.cluster_pod.catalog_worker import image_runtimes
-from scripts.dev import build_capability_image, openpi_candidate
+from scripts.dev import build_capability_image
 
 ROOT = Path(__file__).resolve().parents[2]
 build = vars(build_capability_image)
@@ -22,28 +22,12 @@ build = vars(build_capability_image)
     ("platform", {"control", "cpu-resource", "cpu-data", "cpu-export"}),
     ("native", {"native", "maniskill-bench", "maniskill-policy", "groot-policy", "libero-bench",
                 "robocasa-bench", "oft-candidate", "octo-candidate", "simpler-bench", "robotwin-bench",
-                "robodojo-bench", "robodojo-policy"}),
+                "robodojo-bench", "robodojo-policy", "openpi-candidate", "openpi-robocasa-candidate"}),
     ("web", {"${WEB_IMAGE}"}),
 ])
 def test_image_revision_does_not_change_the_environment_of_shared_build_steps(family, targets):
     path = ROOT / "config/kubernetes/images" / f"Dockerfile.{family}"
     assert_revision_boundary(path, targets, web=family == "web")
-
-
-@pytest.mark.parametrize("candidate, targets", [
-    (openpi_candidate, {"openpi-candidate", "openpi-robocasa-candidate"}),
-])
-def test_generated_targets_keep_revision_out_of_shared_layers(tmp_path, candidate, targets):
-    def read(name):
-        return (ROOT / name).read_bytes()
-
-    for name in (candidate.DOCKERFILE, candidate.FRAGMENT, candidate.PROBE):
-        item = tmp_path / name
-        item.parent.mkdir(parents=True, exist_ok=True)
-        item.write_bytes(read(name))
-    (tmp_path / "native-materials").mkdir()
-    candidate.dockerfile(tmp_path, read)
-    assert_revision_boundary(tmp_path / candidate.DOCKERFILE, targets)
 
 
 def assert_revision_boundary(path, targets, *, web=False):

@@ -34,7 +34,7 @@ FROM native-platform AS native-with-python
 COPY --from=worker-python /usr/local /app/.runtimes/python/worker
 RUN echo /app/.runtimes/python/worker/lib > /etc/ld.so.conf.d/sim-worker-python.conf && ldconfig
 
-FROM ${NATIVE_RUNTIME_STAGE} AS native-dependencies
+FROM ${NATIVE_RUNTIME_STAGE} AS native-wheels
 # Copy public pins as files so a private build directory's mode cannot hide them from the image user.
 COPY --chmod=0444 native-materials/locks/*.txt /opt/native-build/locks/
 COPY --chmod=0444 native-materials/dependencies.json /opt/native-build/dependencies.json
@@ -44,6 +44,8 @@ RUN --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,r
 COPY --chmod=0444 native-materials/inventory.json /opt/native-build/inventory.json
 RUN --network=none --mount=type=bind,source=config/kubernetes/images/native_graphics.py,target=/opt/native-build/native_graphics.py,ro \
     python -I -B /opt/native-build/native_graphics.py
+
+FROM native-wheels AS native-dependencies
 # Keep offline editable installs cached across application edits. The checks
 # below run as the worker after all platform code has been copied.
 COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
@@ -120,7 +122,7 @@ ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.libero_execution.paired"]
 
-# The held simulation proposal is separate from the registered replay and policy recipes.
+# Only the simulator uses this dependency profile. Replay and policy run separately.
 FROM native-runtime AS robocasa-bench
 ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl NUMBA_CACHE_DIR=/tmp/numba
 ENV PATH=/app/.runtimes/tools/bin:$PATH
@@ -269,6 +271,43 @@ COPY --from=robotwin-curobo-build /app/.runtimes/sources/robotwin-site/ /app/.ru
 COPY --from=robotwin-curobo-build /app/.runtimes/sources/robotwin-curobo-source/src/curobo/curobolib/*.so /app/.runtimes/sources/robotwin-curobo-source/src/curobo/curobolib/
 RUN --network=none --mount=type=tmpfs,target=/tmp \
     /app/.runtimes/envs/robotwin/bin/python -I -B config/kubernetes/images/native_robotwin.py --verify
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
+# Keep the editable build tools in a temporary mount, outside both policy interpreters.
+FROM native-wheels AS openpi-runtime
+COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
+# Only the two editable metadata hooks see the builder packages on PYTHONPATH.
+RUN --network=none --mount=type=bind,source=native-materials/backend,target=/opt/openpi-tools,ro \
+    --mount=type=tmpfs,target=/tmp \
+    /app/.runtimes/python/worker/bin/python3.11 -I -B -m pip --disable-pip-version-check install \
+      --no-index --no-cache-dir --no-compile --no-deps --only-binary=:all: --require-hashes \
+      --target=/tmp/backend --find-links=/opt/openpi-tools -r /opt/openpi-tools/requirements.txt \
+ && PYTHONPATH=/tmp/backend PIP_NO_CACHE_DIR=1 python /opt/native-build/install_native.py --install-sources
+
+COPY --chmod=0444 .sim-platform-root /app/.sim-platform-root
+COPY config /app/config
+COPY scripts /app/scripts
+COPY contracts /app/contracts
+COPY docs/validation /app/docs/validation
+COPY local_platform /app/local_platform
+USER 1000:1000
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
+ENV HF_HOME=/tmp/hf HF_HUB_CACHE=/tmp/hub XLA_PYTHON_CLIENT_PREALLOCATE=false NUMBA_CACHE_DIR=/tmp/numba
+RUN --network=none python -c 'import local_platform.cluster_pod.handlers' \
+ && python /opt/native-build/install_native.py --verify-sources
+
+FROM openpi-runtime AS openpi-candidate
+RUN --network=none --mount=type=tmpfs,target=/tmp \
+    /app/.runtimes/envs/policy-pi05/bin/python -I -B config/kubernetes/images/native_openpi.py policy-pi05
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
+FROM openpi-runtime AS openpi-robocasa-candidate
+RUN --network=none --mount=type=tmpfs,target=/tmp \
+    /app/.runtimes/envs/policy-pi05-robocasa/bin/python -I -B config/kubernetes/images/native_openpi.py policy-pi05-robocasa
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

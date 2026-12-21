@@ -1,0 +1,142 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:4b4c524dc3dce996864e030c7bd9c6b0e517597189fee48f48e05b499442444b",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "backend_wheels": {
+    "lock": "../policy-pi05/editable-backend.lock.txt",
+    "lock_sha256": "fa4979d03a77b539da60f7f2fd07f26d4b78a494a64cbb241ecdaee31036e603"
+  },
+  "openpi_fork": {
+    "lock": "../policy-pi05-robocasa/image-fork.lock.json",
+    "lock_sha256": "c50c78c6430d7db4f73941cea2e390f086eb97cfc5629a50db23f9809636442c"
+  },
+  "build_inputs": [
+    {
+      "filename": "openpi-robocasa-repack.tar.gz",
+      "sha256": "f199804de3c292c43a47e6ff7d3a918e4d1a48aafab9c99b52196a166cc36368",
+      "bytes": 482241
+    },
+    {
+      "filename": "openpi-robocasa-installation.json",
+      "sha256": "a29431e18aab40f85efe2763e720853f96bfcee41df13617d3c4d0e756faf88f",
+      "bytes": 344
+    }
+  ],
+  "runtimes": [
+    {
+      "name": "policy-pi05-robocasa",
+      "python": "/app/.runtimes/python/worker/bin/python3.11",
+      "version": "3.11",
+      "lock": "policy-linux-amd64-cp311.lock.txt",
+      "lock_sha256": "5b27e5f111f63121b53410a272d355b95066fc8717013b1a7b35be995972a67a",
+      "imports": [
+        "grpc",
+        "google.protobuf",
+        "numpy",
+        "openpi",
+        "openpi_client"
+      ],
+      "editable_sources": [
+        {
+          "checkout": "openpi-source",
+          "directory": "openpi-source/packages/openpi-client",
+          "distribution": "openpi-client",
+          "version": "0.1.0"
+        },
+        {
+          "directory": "openpi-source",
+          "distribution": "openpi",
+          "version": "0.1.0"
+        }
+      ],
+      "resolve_after_editables": true
+    }
+  ],
+  "sources": [
+    {
+      "checkout": "openpi-source",
+      "family": "policy-pi05",
+      "name": "openpi-source",
+      "paths": [
+        "LICENSE",
+        "README.md",
+        "examples/libero/main.py",
+        "packages/openpi-client/pyproject.toml",
+        "packages/openpi-client/src/openpi_client/__init__.py",
+        "packages/openpi-client/src/openpi_client/action_chunk_broker.py",
+        "packages/openpi-client/src/openpi_client/base_policy.py",
+        "packages/openpi-client/src/openpi_client/image_tools.py",
+        "packages/openpi-client/src/openpi_client/image_tools_test.py",
+        "packages/openpi-client/src/openpi_client/msgpack_numpy.py",
+        "packages/openpi-client/src/openpi_client/msgpack_numpy_test.py",
+        "packages/openpi-client/src/openpi_client/runtime/agent.py",
+        "packages/openpi-client/src/openpi_client/runtime/agents/policy_agent.py",
+        "packages/openpi-client/src/openpi_client/runtime/environment.py",
+        "packages/openpi-client/src/openpi_client/runtime/runtime.py",
+        "packages/openpi-client/src/openpi_client/runtime/subscriber.py",
+        "packages/openpi-client/src/openpi_client/websocket_client_policy.py",
+        "pyproject.toml",
+        "src/openpi/__init__.py",
+        "src/openpi/conftest.py",
+        "src/openpi/models/__init__.py",
+        "src/openpi/models/gemma.py",
+        "src/openpi/models/gemma_fast.py",
+        "src/openpi/models/lora.py",
+        "src/openpi/models/lora_test.py",
+        "src/openpi/models/model.py",
+        "src/openpi/models/model_test.py",
+        "src/openpi/models/pi0.py",
+        "src/openpi/models/pi0_config.py",
+        "src/openpi/models/pi0_fast.py",
+        "src/openpi/models/pi0_test.py",
+        "src/openpi/models/siglip.py",
+        "src/openpi/models/tokenizer.py",
+        "src/openpi/models/tokenizer_test.py",
+        "src/openpi/models/utils/fsq_tokenizer.py",
+        "src/openpi/models/vit.py",
+        "src/openpi/models_pytorch/gemma_pytorch.py",
+        "src/openpi/models_pytorch/pi0_pytorch.py",
+        "src/openpi/models_pytorch/preprocessing_pytorch.py",
+        "src/openpi/models_pytorch/transformers_replace/models/gemma/configuration_gemma.py",
+        "src/openpi/models_pytorch/transformers_replace/models/gemma/modeling_gemma.py",
+        "src/openpi/models_pytorch/transformers_replace/models/paligemma/modeling_paligemma.py",
+        "src/openpi/models_pytorch/transformers_replace/models/siglip/check.py",
+        "src/openpi/models_pytorch/transformers_replace/models/siglip/modeling_siglip.py",
+        "src/openpi/policies/aloha_policy.py",
+        "src/openpi/policies/droid_policy.py",
+        "src/openpi/policies/libero_policy.py",
+        "src/openpi/policies/policy.py",
+        "src/openpi/policies/policy_config.py",
+        "src/openpi/policies/policy_test.py",
+        "src/openpi/serving/websocket_policy_server.py",
+        "src/openpi/shared/__init__.py",
+        "src/openpi/shared/array_typing.py",
+        "src/openpi/shared/download.py",
+        "src/openpi/shared/download_test.py",
+        "src/openpi/shared/image_tools.py",
+        "src/openpi/shared/image_tools_test.py",
+        "src/openpi/shared/nnx_utils.py",
+        "src/openpi/shared/normalize.py",
+        "src/openpi/shared/normalize_test.py",
+        "src/openpi/training/checkpoints.py",
+        "src/openpi/training/config.py",
+        "src/openpi/training/data_loader.py",
+        "src/openpi/training/data_loader_test.py",
+        "src/openpi/training/droid_rlds_dataset.py",
+        "src/openpi/training/misc/polaris_config.py",
+        "src/openpi/training/misc/roboarena_config.py",
+        "src/openpi/training/optimizer.py",
+        "src/openpi/training/sharding.py",
+        "src/openpi/training/utils.py",
+        "src/openpi/training/weight_loaders.py",
+        "src/openpi/transforms.py",
+        "src/openpi/transforms_test.py",
+        "uv.lock"
+      ]
+    }
+  ]
+}

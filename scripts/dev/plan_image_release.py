@@ -34,6 +34,26 @@ def verify_wheels(lines, wheels, version):
     if used != wheels.keys():
         raise ValueError("Unregistered staged wheel")
 
+def verify_backend(spec, native, role, descriptor, read):
+    """Use the same committed backend tool identities for staging and publication."""
+    if "backend_wheels" in spec or role in {"policy-openpi", "policy-openpi-robocasa"}:
+        if __package__:
+            from . import openpi_recipe
+        else:
+            import openpi_recipe
+        entry = spec.get("backend_wheels")
+        if not entry:
+            raise ValueError("Missing editable backend lock")
+        raw = read(updates.native_lock_path(descriptor, entry))
+        if native.get("backend_wheels") != openpi_recipe.backend(spec, read, raw):
+            raise ValueError("Editable backend receipt differs from the committed tools")
+        if role in openpi_recipe.ROLES.values():
+            if (openpi_recipe.ROLES.get(spec["runtimes"][0]["name"]) != role
+                    or native.get("openpi_declaration_conflicts") != openpi_recipe.policy_inputs(spec, native, read)):
+                raise ValueError("OpenPI role or inference declarations differ from the reviewed recipe")
+    elif "backend_wheels" in native or "openpi_declaration_conflicts" in native:
+        raise ValueError("Undeclared editable backend or OpenPI inference records")
+
 
 def verify_packages(root, inputs, role, recipe):
     def read(path):
@@ -76,6 +96,7 @@ def verify_packages(root, inputs, role, recipe):
             descriptor = recipe["materials"] if capability == "native" else updates.CAPTURE
             spec = json.loads(read(descriptor))
             if capability == "native":
+                verify_backend(spec, inputs["native"], role, descriptor, read)
                 for runtime, row in zip(spec["runtimes"], inputs["native"]["runtimes"], strict=True):
                     raw = read(updates.native_lock_path(descriptor, runtime))
                     if sha256(raw).hexdigest() != runtime["lock_sha256"]:

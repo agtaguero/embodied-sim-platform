@@ -1,0 +1,11 @@
+{
+  "schema": "sim-platform-robocasa-fork.v1",
+  "repack": {
+    "sha256": "f199804de3c292c43a47e6ff7d3a918e4d1a48aafab9c99b52196a166cc36368",
+    "bytes": 482241
+  },
+  "receipt": {
+    "sha256": "a29431e18aab40f85efe2763e720853f96bfcee41df13617d3c4d0e756faf88f",
+    "bytes": 344
+  }
+}

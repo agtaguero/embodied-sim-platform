@@ -856,7 +856,7 @@ LIBERO 的 `image` 固定所选策略的推理镜像摘要。`topology` 是包�
 profile 的 `resources` 是两侧之和。仿真容器使用声明的 CPU 预算和 Mesa 软件渲染，推理容器领取其余 CPU、内存、临时盘和一张整卡。初始化容器在两侧启动前使用总 CPU、内存和临时盘预算拉取固定版本，并校验数据。模型包只读挂在推理侧，仿真侧可以读选定的 LIBERO 资产。两侧用本 Pod 的 Unix 套接字交换观测和动作。编排器核对各自的资源证据和两侧退出状态后发布结果。
 
 LIBERO 仿真与 OFT 推理分别使用[原生构建文件](../../config/kubernetes/images/Dockerfile.native)的 `libero-bench` 和 `oft-candidate` 目标。按[角色目录](../../config/kubernetes/images/catalog.json)选择材料锁。
-π0.5 的旧登记路径仍用[分镜像构建文件](../../config/kubernetes/images/Dockerfile.libero-pair)的 `openpi` 目标，固定 `BASE_IMAGE` 和 `LOCKED_NATIVE_IMAGE` 两个摘要。其独立候选另验。
+π0.5 的两个推理角色使用[独立构建文件](../../config/kubernetes/images/Dockerfile.native)。LIBERO 选择 `openpi-candidate`，RoboCasa 选择 `openpi-robocasa-candidate`。两者按各自的锁构建，共用六个离线构建工具。阶段名沿用早期回执，发布资格仍须按新镜像摘要单独验收。
 
 OFT 和 GR00T 各使用自己的推理环境和固定权重。伴随 LIBERO 仿真镜像必须支持所选适配器、对应 RPC 和冻结协议。登记前在该镜像内验证目标适配器；给既有 π0.5 profile 更换伴随摘要后也要重新做资格验证。评测任务限于 LIBERO-10。每个 profile 同时固定 `model_artifact` 和使用 `libero-native/libero-vla-default.v1` 布局的 `source_artifact`，登记 `service.model_qualification`、`service.native_preflight` 和 `service.native`。将 `qualification.vla.algorithms` 限定为当前适配器，并将相应的 `model_validation.<算法>` 指向该 profile。镜像、适配器、对象版本或资源预算变化后，重新运行模型真实前向和原生预检。
 

@@ -122,29 +122,23 @@ def test_scope_binds_receipt_only_for_the_fork(role, tmp_path):
         candidate.validate_scope(options, report)
 
 
-def test_unregistered_fragment_uses_only_locked_common_stages(tmp_path):
-    for path in (candidate.DOCKERFILE, candidate.FRAGMENT, candidate.PROBE):
+def test_product_review_uses_the_registered_dockerfile_without_rewriting_it(tmp_path):
+    for path in (candidate.DOCKERFILE, candidate.PROBE):
         dest = tmp_path / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(read(path))
-    (tmp_path / "native-materials").mkdir()
     digest = candidate.dockerfile(tmp_path, read)
     body = (tmp_path / candidate.DOCKERFILE).read_bytes()
-    assert sha256(body).hexdigest() == digest
-    assert (tmp_path / "native-materials/platform-root").read_bytes() == read(".sim-platform-root")
-    assert b" AS oft-candidate" not in body and b" AS robocasa-bench" not in body
-    deps, runtime = body.split(b"FROM native-dependencies AS native-runtime\n")
-    assert b"install_native.py --install-sources" in deps and b"COPY config /app/config" not in deps
-    assert b"COPY config /app/config" in runtime and b"install_native.py --verify-sources" in runtime
-    assert b"--target=/tmp/backend" in body and b"--require-hashes" in body and b"--no-index" in body
-    assert body.count(b"install_native.py --install-sources") == 1
+    assert body == read(candidate.DOCKERFILE) and sha256(body).hexdigest() == digest
+    assert (tmp_path / ".sim-platform-root").read_bytes() == read(".sim-platform-root")
     public_lock = b"COPY --chmod=0444 native-materials/locks/*.txt /opt/native-build/locks/"
     assert body.count(public_lock) == 1 and body.index(public_lock) < body.index(b"USER 1000:1000")
     assert b'Path("/opt/native-build/locks") / (family + ".txt")' in read(candidate.PROBE)
     for target in candidate.TARGETS.values():
-        stage = body.split(("FROM native-runtime AS " + target + "\n").encode())[1].split(b"\nFROM ")[0]
+        stage = body.split(("FROM openpi-runtime AS " + target + "\n").encode())[1].split(b"\nFROM ")[0]
         assert b"RUN --network=none" in stage and b"native_openpi.py" in stage
-    with pytest.raises(ValueError, match="boundary"):
+    (tmp_path / candidate.PROBE).write_bytes(b"changed")
+    with pytest.raises(ValueError, match="verification script"):
         candidate.dockerfile(tmp_path, read)
 
 
