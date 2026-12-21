@@ -90,8 +90,7 @@ def stage(service, identifier, command, *, mutate_native=None, mutate_forward=No
                                     if item["task_id"] == registry.TASK),
                     "action_dim": 12, "state_dim": 16, "camera_names": list(io.CAMERAS),
                     "native_contract": {"robot": "PandaOmron", "controller": "HybridMobileBase", "action_dim": 12},
-                    "platform_source_sha256": {name: registry._sha(Path(registry.__file__).with_name(name))
-                                               for name in ("native.py", "io.py")},
+                    "platform_source_sha256": registry.platform_source_hashes(),
                     "source": {"path": service.test.config["native_source"]},
                     "python": binding["python"], "python_version": "test-python",
                     "python_executable_sha256": binding["python_executable_sha256"],
@@ -251,6 +250,7 @@ def test_invalid_real_forward_evidence_never_qualifies(service, monkeypatch, mut
     lambda r: r["initial"].update(reset_seed_argument=7), lambda r: r["initial"].update(xml_sha256="0" * 64),
     lambda r: r["initial"].update(sim_state_sha256="0" * 64), lambda r: r["initial"].update(initial_observation={}),
     lambda r: r["initial"].pop("constructor_rng_before"), lambda r: r["identity"].update(horizon=1),
+    lambda r: r["identity"]["platform_source_sha256"].pop("generation/robocasa_shared/object_scratch.py"),
     lambda r: r["identity"].update(renderer_environment={}), lambda r: r["identity"].update(camera_names=[])])
 def test_invalid_native_boundary_stops_before_model_forward(service, monkeypatch, mutate):
     monkeypatch.setattr(service, "_run", lambda identifier, command, *rest:

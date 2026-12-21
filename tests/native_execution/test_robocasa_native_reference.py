@@ -1,4 +1,5 @@
 """Locked evaluator with synthetic boundaries; not native/model acceptance."""
+from contextlib import contextmanager
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
@@ -101,6 +102,16 @@ def locked(monkeypatch):
             return self.observation(), 0., True, True, {'success': self.steps == 6}
         def render(self): return np.zeros((8, 8, 3), np.uint8)
         def close(self): self.closes += 1
+    object_scope = []
+    @contextmanager
+    def private_objects(directory):
+        assert directory == source and not object_scope
+        object_scope.append(directory)
+        try:
+            yield
+        finally:
+            object_scope.pop()
+    monkeypatch.setattr(native, 'private_object_xml', private_objects)
     def make(*args, **kwargs):
         assert kwargs == {'split': 'pretrain', 'seed': 7}
         env = Environment(); environments.append(env)
@@ -109,7 +120,10 @@ def locked(monkeypatch):
     monkeypatch.setattr(robocasa, 'catalog', lambda _: {'tasks': [
         {'id': task, 'protocol_available': True, 'max_episode_steps': 9} for task in ('TaskA', 'TaskB')]})
     monkeypatch.setattr(native, 'inspect_runtime', lambda path, task, split: (Path(path), {}, {'task_id': task}))
-    monkeypatch.setattr(native, '_load', lambda *_: SimpleNamespace(make=make))
+    def make_in_scope(*args, **kwargs):
+        assert object_scope == [source]
+        return make(*args, **kwargs)
+    monkeypatch.setattr(native, '_load', lambda *_: SimpleNamespace(make=make_in_scope))
     calls = []
     def predict(inputs):
         calls.append(native_input.decode(native_input.encode(inputs)))

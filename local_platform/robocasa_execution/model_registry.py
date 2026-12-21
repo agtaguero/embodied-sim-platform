@@ -24,7 +24,7 @@ import uuid
 
 from . import io, policy
 from .artifacts import EpisodeArtifacts, _encode, _object
-from .native import renderer_environment
+from .native import platform_source_hashes, renderer_environment
 from ..evaluation_protocols import get_protocol
 from local_platform.models.native_registry import NativeModelRegistry
 from local_platform.native.qualification_inputs import http_error as _http, snapshot as _snapshot, sha256 as _sha
@@ -253,8 +253,7 @@ def _verify_native(native, observation, config, runtime, observation_path):
             or identity.get("python_executable_sha256") != runtime["executable_sha256"]
             or packages != runtime["versions"]
             or identity.get("renderer_environment") != renderer_environment(_environment())
-            or identity.get("platform_source_sha256") != {name: _sha(Path(__file__).with_name(name))
-                                                           for name in ("native.py", "io.py")}
+            or identity.get("platform_source_sha256") != platform_source_hashes()
             or initial.get("schema") != "robocasa-episode-boundary.v1"
             or initial.get("identity_sha256") != digest(identity)
             or any(type(initial.get(key)) is not int or initial[key] != expected for key, expected in

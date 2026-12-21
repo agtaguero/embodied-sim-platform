@@ -7,6 +7,7 @@ resume. Model ownership and candidate accounting belong to the worker.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from copy import deepcopy
 from functools import wraps
 import hashlib
@@ -18,10 +19,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import threading
 import weakref
 
 from . import io
+from ..generation.robocasa_shared import object_scratch
 from local_platform.native.environment import allowed_environment
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +42,30 @@ def _sha(path):
         for block in iter(lambda: stream.read(8 * 1024**2), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def platform_source_hashes():
+    return {"native.py": _sha(__file__), "io.py": _sha(io.__file__),
+            "generation/robocasa_shared/object_scratch.py": _sha(object_scratch.__file__)}
+
+
+@contextmanager
+def private_object_xml(source):
+    """Scope the upstream MJCF writer to this worker, including implicit constructor resets."""
+    from robocasa.models.objects.objects import MJCFObject
+    from robocasa.utils import env_utils
+
+    objects = Path(source) / "robocasa/models/assets/objects"
+    if not objects.is_dir() or objects.resolve(strict=True) != objects:
+        raise ValueError("Expected the registered RoboCasa object directory")
+    if env_utils.MJCFObject is not MJCFObject:
+        raise ValueError("Unexpected RoboCasa object constructor during evaluation")
+    with TemporaryDirectory(prefix="robocasa-evaluation-") as scratch:
+        env_utils.MJCFObject = object_scratch.object_factory(MJCFObject, objects, scratch)
+        try:
+            yield
+        finally:
+            env_utils.MJCFObject = MJCFObject
 
 
 def safe_json(value):
@@ -152,8 +179,7 @@ def inspect_runtime(source_path, task_id, split):
                 "reference_requirements_sha256": _sha(requirements.with_name("reference-requirements.txt")),
                 "requirements_drift": [f"gymnasium: installed {versions['gymnasium']}, declared 1.1.1"]
                     if versions["gymnasium"] != "1.1.1" else [],
-                "platform_source_sha256": {name: _sha(Path(__file__).with_name(name))
-                                            for name in ("native.py", "io.py")},
+                "platform_source_sha256": platform_source_hashes(),
                 "camera_names": list(io.CAMERAS), "state_order": list(io.STATE_ORDER),
                 "action_order": list(io.ACTION_ORDER), "action_dim": 12, "state_dim": 16,
                 "control_freq": 20, "extra_warmup_steps": 0,
@@ -286,9 +312,11 @@ class NativeRoboCasa:
             if initialize_numpy:
                 np.random.seed(seed)
             self.constructor_rng_after_initialization = self._rng_snapshot(include_env=False)
-            constructing = True
-            self._env = gym.make(f"robocasa/{task_id}", seed=seed, **deepcopy(kwargs))
-            constructing = False
+            self._source = source
+            with private_object_xml(source):
+                constructing = True
+                self._env = gym.make(f"robocasa/{task_id}", seed=seed, **deepcopy(kwargs))
+                constructing = False
             self.reset_count = 1  # Official Gym __init__ calls env.reset exactly once.
             self._identity["native_contract"] = self._qualify()
             if expected_identity is not None and identity_scope == "complete" and self._identity != expected_identity:
@@ -397,7 +425,8 @@ class NativeRoboCasa:
         self.steps, self._last_observation = 0, None
         try:
             before = self._rng_snapshot()
-            raw, info = self._env.reset(seed=seed)
+            with private_object_xml(self._source):
+                raw, info = self._env.reset(seed=seed)
             self.reset_count += 1
             io.observation(raw)
             if self._qualify() != self._identity["native_contract"]:

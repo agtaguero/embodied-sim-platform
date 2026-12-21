@@ -23,7 +23,31 @@ def observed():
 
 @pytest.fixture
 def runtime(monkeypatch, tmp_path):
-    controls = SimpleNamespace(reset_error=None, step_error=None, close_error=None,
+    objects = tmp_path / "robocasa/models/assets/objects"
+    objects.mkdir(parents=True)
+    model = objects / "selected.xml"
+    model.write_bytes(b"<mujoco/>")
+    processed = []
+
+    class Loader:
+        def __init__(self, name, mjcf_path):
+            xml = Path(mjcf_path)
+            assert xml.is_symlink() and xml.resolve() == model
+            assert xml.parent != model.parent
+            (xml.parent / "temporary.xml").write_bytes(xml.read_bytes())
+            processed.append(xml.parent)
+            if controls.object_error:
+                raise controls.object_error
+            self.folder = str(xml.parent)
+            self.resolve_asset_dependency()
+
+        def resolve_asset_dependency(self):
+            assert Path(self.folder) == objects
+
+    utils = SimpleNamespace(MJCFObject=Loader)
+    monkeypatch.setitem(sys.modules, "robocasa.models.objects.objects", SimpleNamespace(MJCFObject=Loader))
+    monkeypatch.setitem(sys.modules, "robocasa.utils", SimpleNamespace(env_utils=utils))
+    controls = SimpleNamespace(object_error=None, reset_error=None, step_error=None, close_error=None,
                                bad_camera=False, increment=1, reward=0., success=False,
                                wrong_split=False, retain_sim=False)
     events, adapters = [], []
@@ -62,6 +86,8 @@ def runtime(monkeypatch, tmp_path):
 
         def reset(self, seed=None):
             events.append(("reset", seed))
+            obj = utils.MJCFObject(name="selected", mjcf_path=str(model))
+            assert obj.mjcf_path == str(model) and not processed[-1].exists()
             if seed is not None:
                 self.rng = np.random.default_rng(seed)
             self.rng.random()
@@ -103,11 +129,60 @@ def runtime(monkeypatch, tmp_path):
         adapters.append(result)
         return result
 
-    yield SimpleNamespace(create=create, events=events, controls=controls, identity=identity)
+    yield SimpleNamespace(create=create, events=events, controls=controls, identity=identity,
+                          utils=utils, original=Loader, processed=processed, model=model)
     controls.close_error = None
     controls.retain_sim = False
     for adapter in adapters:
         adapter.close()
+
+
+def test_constructor_and_hard_reset_release_private_objects(runtime):
+    adapter = runtime.create()
+    assert runtime.utils.MJCFObject is runtime.original
+    adapter.reset()
+    assert len(set(runtime.processed)) == 2
+    assert runtime.utils.MJCFObject is runtime.original
+    runtime.controls.object_error = RuntimeError("upstream XML failure")
+    with pytest.raises(native.NativeBoundaryError, match="upstream XML failure"):
+        adapter.reset()
+    assert len(runtime.processed) == 3
+    assert runtime.utils.MJCFObject is runtime.original
+    assert not any(path.parent.exists() for path in runtime.processed)
+    assert list(runtime.model.parent.iterdir()) == [runtime.model]
+    assert runtime.model.read_bytes() == b"<mujoco/>"
+
+
+def test_constructor_failure_restores_object_loader_and_requires_exit(runtime):
+    runtime.controls.object_error = RuntimeError("object failed during construction")
+    with pytest.raises(RuntimeError, match="object failed during construction"):
+        runtime.create()
+    assert runtime.utils.MJCFObject is runtime.original
+    assert not runtime.processed[0].parent.exists()
+    with pytest.raises(RuntimeError, match="worker exit"):
+        runtime.create()
+
+
+def test_object_boundary_rejects_different_loader_or_linked_assets(runtime, tmp_path):
+    runtime.utils.MJCFObject = object
+    with pytest.raises(ValueError, match="constructor"):
+        runtime.create()
+    assert runtime.utils.MJCFObject is object
+    runtime.utils.MJCFObject = runtime.original
+    directory = runtime.model.parent
+    directory.rename(tmp_path / "other")
+    directory.symlink_to(tmp_path / "other", target_is_directory=True)
+    with pytest.raises(ValueError, match="registered"):
+        runtime.create()
+    assert not runtime.events
+
+
+def test_execution_source_identity_includes_shared_object_loader():
+    import hashlib
+    from local_platform.generation.robocasa_shared import object_scratch
+
+    path = Path(object_scratch.__file__)
+    assert native.platform_source_hashes()["generation/robocasa_shared/object_scratch.py"] == hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def test_constructor_reset_is_discarded_and_episode_has_no_extra_warmup(runtime):

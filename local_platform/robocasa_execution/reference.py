@@ -235,7 +235,7 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
     pass the explicitly frozen task list to its unchanged eval_env entry point.
     A retry must restart this whole sequence in fresh native/policy processes.
     """
-    from .native import _load
+    from .native import _load, private_object_xml
     if split not in {"pretrain", "target"} or type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("An explicit native split and uint32 seed are required")
     if not configurations or len({row["task_id"] for row in configurations}) != len(configurations):
@@ -298,8 +298,9 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
         owned.clear()
         states.clear()
         try:
-            evaluator.eval_env(row["task_id"], split, str(output), row["episodes"], 224, 5,
-                               "owned-stdio-policy", 0, seed)
+            with private_object_xml(source):
+                evaluator.eval_env(row["task_id"], split, str(output), row["episodes"], 224, 5,
+                                   "owned-stdio-policy", 0, seed)
         except BaseException as error:
             for env in owned:
                 try:
