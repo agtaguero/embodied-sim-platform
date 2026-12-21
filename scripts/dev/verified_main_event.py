@@ -16,7 +16,7 @@ def _test_request(root, args, tree):
     if (directory is None or directory.resolve() != directory or not directory.is_dir()
             or directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077):
         raise ValueError("Select an owned, private test directory without symlinks")
-    if not args.test_catalog_chain or not args.panda_repository or not args.maniskill_wheel:
+    if not args.test_catalog_chain or not args.maniskill_wheel or not (args.panda_repository or args.panda_from_catalog):
         raise ValueError("Provide the pinned test catalog chain and both fixture sources")
     if not args.test_peak_bytes or not args.test_cache_limit_bytes or min(
             args.test_peak_bytes, args.test_cache_limit_bytes) < 1:
@@ -27,11 +27,13 @@ def _test_request(root, args, tree):
                               maniskill_wheel=args.maniskill_wheel, reserve_bytes=args.scratch_free_bytes,
                               peak_bytes=args.test_peak_bytes, cache_limit_bytes=args.test_cache_limit_bytes,
                               cpus=8, memory_mib=16384, timeout_seconds=5400, services_only=None,
-                              include_tools=args.include_tools)
+                              include_tools=args.include_tools, panda_from_catalog=args.panda_from_catalog)
     extensions = single.offline.catalog_extensions(test, *args.inputs)
     spec, store = single.offline.open_inputs(Path(args.inputs[0]), args.inputs[1])
-    _, _, chain = single.offline.extended_catalog(store.root / spec["material_catalog"], store, extensions)
+    _, store, chain = single.offline.extended_catalog(store.root / spec["material_catalog"], store, extensions)
     selection = dict(source_commit=args.commit, source_tree=tree, inputs_sha256=args.inputs[1], catalog_chain=chain)
+    if test.panda_from_catalog:
+        selection["panda_materials"] = runner.regression_fixtures.panda_materials(root, test.commit, store)
     if test.include_tools:
         selection["tools"] = runner.regression_tools.identity(root, test.commit)
     test.output = directory / single.release.fingerprint(selection)
@@ -59,6 +61,11 @@ def _verified_gate(root, test, selection, completion):
     for key in ("passed", "skipped", "source_tree", "source_commit"):
         same(result[key], checked[key], "regression " + key)
     inputs = single.pinned(output / "inputs.json", result["inputs_sha256"])
+    if test.panda_from_catalog:
+        same(inputs["fixtures"].get("panda_materials"), selection["panda_materials"], "locked Panda pack")
+        same(inputs["fixtures"].get("panda_revision"), selection["panda_materials"]["revision"], "Panda revision")
+    elif "panda_materials" in inputs["fixtures"]:
+        raise ValueError("Unexpected Panda pack in the original offline test run")
     if test.include_tools:
         same(inputs.get("tools"), selection["tools"], "locked regression tools")
     elif "tools" in inputs:
@@ -127,7 +134,7 @@ def main(argv=None):
     parser.add_argument("--test-root", type=Path)
     parser.add_argument("--include-tools", action="store_true", help="Use the locked Helm, Node and Nginx fixtures")
     parser.add_argument("--test-catalog-chain", nargs=2, metavar=("FILE", "SHA256"))
-    parser.add_argument("--panda-repository", type=Path)
+    runner.regression_fixtures.panda_arguments(parser, required=False)
     parser.add_argument("--maniskill-wheel", type=Path)
     parser.add_argument("--test-peak-bytes", type=int)
     parser.add_argument("--test-cache-limit-bytes", type=int)

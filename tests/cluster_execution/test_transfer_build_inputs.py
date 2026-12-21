@@ -10,7 +10,8 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts.dev import regression_fixtures as fixtures, regression_service_inputs as services
+from scripts.dev import ingest_image_materials as intake, regression_fixtures as fixtures
+from scripts.dev import regression_service_inputs as services
 from scripts.dev import regression_tools as tools, transfer_build_inputs as transfer
 from . import test_check_offline_build as checks, test_regression_materials as regression
 from .test_plan_image_updates import commit
@@ -108,13 +109,18 @@ def portable(materials, tmp_path, monkeypatch):
         checks.save(m.root / path, body)
         if metadata:
             parent["objects"][pin] = dict(path=path, bytes=len(body))
-            parent["items"][pin] = dict(metadata, state="cached", blob_sha256=pin, expected_sha256=pin)
+            if metadata["kind"] != "git-pack":
+                metadata["expected_sha256"] = pin
+            parent["items"][metadata["kind"] + ":sha256:" + pin] = dict(metadata, state="cached", blob_sha256=pin)
         return pin
 
     m.panda = tmp_path / "panda"
     m.panda.mkdir()
     checks.build.git(m.panda, "init", "--quiet", "--template=")
-    monkeypatch.setattr(fixtures, "PANDA_REVISION", commit(m.panda, **{fixtures.PANDA + "/panda.xml": "xml"}))
+    revision = commit(m.panda, **{fixtures.PANDA + "/panda.xml": "xml", "other/model.xml": "omitted",
+                                  "other/ignored.xml": "unrelated"})
+    monkeypatch.setattr(fixtures, "PANDA_REVISION", revision)
+    files["scripts/setup/native_materials.py"] = f"PANDA_REVISION = '{revision}'\n"
     lines = ["foo==1 --hash=sha256:" + m.path.name]
     for name in ("extra", "tests"):
         pin = add(name.encode(), kind="wheel", filename=name + "-1-py3-none-any.whl")
@@ -187,6 +193,100 @@ def portable(materials, tmp_path, monkeypatch):
     return m
 
 
+def panda_input(m):
+    manifest, pin = m.extensions[-1]
+    return ["--commit", m.commit, "--role", "software-regression", "--material-catalog", str(manifest),
+            "--catalog-sha256", pin, "--panda-repository", str(m.panda), "--min-free-bytes", "0"]
+
+
+def remove_blob(m, name):
+    oid = checks.build.git(m.panda, "rev-parse", fixtures.PANDA_REVISION + ":" + name)
+    (m.panda / ".git/objects" / oid[:2] / oid[2:]).unlink()
+
+
+def moved_arguments(m, root, selection):
+    m.order = root / selection["inputs"]
+    return [*arguments(m), "--catalog-chain", str(root / "catalog-chain.json"), selection["chain_file_sha256"],
+            "--include-regression", "--test-catalog-chain", str(root / "test-catalog-chain.json"),
+            selection["regression"]["chain_file_sha256"]]
+
+
+def test_sparse_panda_intake_transfer_and_readback_without_the_source(portable, tmp_path, capsys):
+    m = portable
+    entry = fixtures.PANDA + "/panda.xml"
+    (m.panda / ".git/shallow").write_text(fixtures.PANDA_REVISION + "\n")
+    (m.panda / entry).write_text("uncommitted")
+    remove_blob(m, "other/model.xml")
+    with pytest.raises(SystemExit, match="2"):
+        transfer.main(m.cli + ["--panda-from-catalog"])
+    assert "Panda" in capsys.readouterr().err
+    intake.main(panda_input(m))
+    report = json.loads(capsys.readouterr().out)
+    path = m.root / "manifests" / report["batch"] / "catalog.json"
+    doc = json.loads(path.read_bytes())
+    assert report["inputs"] == 1 and doc["roles"] == ["software-regression"] and not doc["superseded"]
+    pack, = doc["intake"]
+    m.extensions.append((path, report["catalog_sha256"]))
+    chain = tmp_path / "panda-chain.json"
+    args = m.cli[:-2] + [str(chain), checks.save(chain, transfer.catalog_chain.encode(m.pin, m.extensions))]
+    m.panda.rename(tmp_path / "source-offline")
+    plain = run(capsys, args)["selection"]
+    assert pack not in plain["object_bytes"] and plain["regression"]["required_git"]["panda_revision"]
+    args += ["--panda-from-catalog"]
+    preview = run(capsys, args)
+    tests = preview["selection"]["regression"]
+    assert tests["required_git"] == {"source_commit": m.commit} and tests["panda_materials"]["sha256"] == pack
+    assert preview["selection"]["catalog_chain"] == plain["catalog_chain"]
+    dest = tmp_path / "moved"
+    assert run(capsys, args + copy(dest, preview))["copied"]
+    m.root.rename(tmp_path / "original-offline")
+    root = dest / "materials"
+    assert run(capsys, moved_arguments(m, root, preview["selection"]) + ["--panda-from-catalog"]) == preview
+    moved = root / path.relative_to(m.root), report["catalog_sha256"]
+    assets = tmp_path / "assets"
+    wheel = root / tests["maniskill_wheel"]
+    result = fixtures.prepare(None, wheel, assets, catalog=moved, panda_from_catalog=True)
+    assert (assets / "fixtures" / entry).read_text() == "xml"
+    assert result["panda_materials"] == tests["panda_materials"] and len(result["evaluator_materials"]["objects"]) == 3
+    store = intake.MaterialCatalog(*moved, scratch=tmp_path)
+    repo = store.repository(fixtures.PANDA_PACK, fixtures.PANDA_REVISION)
+    with pytest.raises(subprocess.CalledProcessError):
+        fixtures.updates.git(repo, "cat-file", "blob", "HEAD:other/ignored.xml")
+    doc["items"]["git-pack:sha256:" + pack]["root_tree"] = "0" * 40
+    bad = checks.extend(moved[0], "invalid-tree", items=doc["items"])
+    with pytest.raises(ValueError, match="root tree"):
+        fixtures.prepare(None, wheel, tmp_path / "wrong-tree", catalog=bad, panda_from_catalog=True)
+    with pytest.raises(ValueError, match="Select one"):
+        fixtures.prepare(repo, wheel, tmp_path / "ambiguous", catalog=moved, panda_from_catalog=True)
+    blob = root / doc["objects"][pack]["path"]
+    blob.write_bytes(b"x" * blob.stat().st_size)
+    with pytest.raises(ValueError, match="digest"):
+        fixtures.prepare(None, wheel, tmp_path / "bad", catalog=moved, panda_from_catalog=True)
+    assert not (tmp_path / "bad/fixtures").exists()
+
+
+@pytest.mark.parametrize("fault", ["blob", "commit", "pin", "mixed", "replace", "reserve"])
+def test_panda_intake_rejects_unverified_inputs_without_publishing(portable, fault):
+    m = portable
+    args = panda_input(m)
+    if fault == "blob":
+        remove_blob(m, fixtures.PANDA + "/panda.xml")
+    elif fault == "commit":
+        args[args.index("--panda-repository") + 1] = str(m.repo)
+    elif fault == "pin":
+        args[1] = commit(m.repo, **{"scripts/setup/native_materials.py": "PANDA_REVISION = 'changed'\n"})
+    elif fault == "mixed":
+        args += ["--role", "worker-data"]
+    elif fault == "replace":
+        args += ["--supersede-sha256", "a" * 64]
+    elif fault == "reserve":
+        args[-1] = str(2**62)
+    before = sorted(m.root.rglob("*"))
+    with pytest.raises(SystemExit, match="2"):
+        intake.main(args)
+    assert sorted(m.root.rglob("*")) == before
+
+
 def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable, tmp_path, capsys):
     m = portable
     extras = ["--include-tools", "--include-services", "all"]
@@ -202,11 +302,7 @@ def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable
     assert run(capsys, m.cli + extras + copy(dest, preview)) == dict(preview, copied=True)
     m.root.rename(tmp_path / "original-unavailable")
     root = dest / "materials"
-    m.order = root / selection["inputs"]
-    flags = ["--catalog-chain", str(root / "catalog-chain.json"), selection["chain_file_sha256"],
-             "--include-regression", "--test-catalog-chain", str(root / "test-catalog-chain.json"),
-             tests["chain_file_sha256"]]
-    assert run(capsys, arguments(m) + flags + extras) == preview
+    assert run(capsys, moved_arguments(m, root, selection) + extras) == preview
     inputs = str(m.order), m.pin
     moved = [(root / path.relative_to(m.root), pin) for path, pin in m.extensions]
     kit = regression.kit.stage(m.repo, m.commit, tmp_path / "kit", 0, inputs, moved)

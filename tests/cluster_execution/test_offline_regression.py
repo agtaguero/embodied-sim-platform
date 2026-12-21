@@ -28,7 +28,8 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
     monkeypatch.setattr(runner.os, "getuid", lambda: 1234)
     monkeypatch.setattr(runner.os, "getgid", lambda: 321)
 
-    def assets(repo, wheel, output, *, catalog):
+    def assets(repo, wheel, output, *, catalog, panda_from_catalog):
+        assert panda_from_catalog == (repo is None) == ("--panda-from-catalog" in m.args)
         manifest, checksum = catalog
         assert sha256(manifest.read_bytes()).hexdigest() == checksum
         (output / "fixtures").mkdir(parents=True)
@@ -179,8 +180,12 @@ def test_service_kit_and_limits_are_required_before_build(scenario, options):
     assert not m.commands and not (m.output / "service-checks.json").exists()
 
 
-def test_software_gate_binds_outputs_and_retires_the_image(scenario, capsys):
+@pytest.mark.parametrize("from_catalog", [False, True])
+def test_software_gate_binds_outputs_and_retires_the_image(scenario, capsys, from_catalog):
     m = scenario
+    if from_catalog:
+        pos = m.args.index("--panda-repository")
+        m.args[pos:pos + 2] = ["--panda-from-catalog"]
     runner.main(m.args)
     result = json.loads(capsys.readouterr().out)
     path = Path(result.pop("receipt"))

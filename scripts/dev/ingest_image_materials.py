@@ -13,6 +13,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 from zipfile import BadZipFile, ZipFile
 
@@ -92,7 +93,7 @@ def locked_inputs(root, commit, roles, catalog, filenames):
     return revision, pins
 
 
-def prior_inputs(catalog):
+def prior_inputs(catalog, *, test_manifest=None):
     """Copy the build reader's eligible identities, never a stale image inventory or host paths."""
     items, objects = {}, {}
 
@@ -116,6 +117,13 @@ def prior_inputs(catalog):
         add("npm", digest, expected_sha512=checksum)
     for (name, commit), (digest, tree) in catalog.packs.items():
         add("git-pack", digest, name=name, version=commit, format="git-pack-v2-sparse", root_tree=tree)
+    if test_manifest is not None:
+        raw = Path(test_manifest).read_bytes()
+        if sha256(raw).hexdigest() != catalog.checksum:
+            raise ValueError("Test material parent changed during intake")
+        parent = json.loads(raw)
+        if encode(items) != encode(parent["items"]) or encode(objects) != encode(parent["objects"]):
+            raise ValueError("Start test tool intake from an additive build catalog")
     return items, objects
 
 
@@ -266,14 +274,7 @@ def ingest(root, commit, roles, manifest, checksum, incoming, min_free_bytes, *,
     if "software-regression" in roles and (supersede or len(roles) != 1):
         raise ValueError("Test tools require their own additive catalog batch")
     revision, pins = locked_inputs(root, commit, roles, catalog, {f.name for f in files if f.suffix == ".whl"})
-    items, objects = prior_inputs(catalog)
-    if "software-regression" in roles:
-        raw = Path(manifest).read_bytes()
-        if sha256(raw).hexdigest() != catalog.checksum:
-            raise ValueError("Test material parent changed during intake")
-        parent = json.loads(raw)
-        if encode(items) != encode(parent["items"]) or encode(objects) != encode(parent["objects"]):
-            raise ValueError("Start test tool intake from an additive build catalog")
+    items, objects = prior_inputs(catalog, test_manifest=manifest if "software-regression" in roles else None)
     replaced = set()
     with tempfile.TemporaryDirectory(dir=catalog.root, prefix=".incoming-") as scratch:
         temp = Path(scratch)
@@ -338,6 +339,33 @@ def register_source_pack(repo, name, commit, items, objects, staged):
     if objects.setdefault(digest, obj) != obj:
         raise ValueError("Existing Git pack has a different object identity")
     staged[digest] = pack
+
+
+def ingest_panda(root, commit, roles, manifest, checksum, directory, min_free_bytes):
+    """Keep only the committed Panda subtree and sparse Git identity for software tests."""
+    if not __package__:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from scripts.dev import regression_fixtures as fixtures
+
+    directory = Path(directory).absolute()
+    if (roles != ["software-regression"] or directory != directory.resolve()
+            or not directory.is_dir() or min_free_bytes < 0):
+        raise ValueError("Select software-regression, an ordinary Panda checkout and a nonnegative reserve")
+    revision = updates.revision(root, commit)
+    fixtures.check_panda_revision(root, revision)
+    catalog = MaterialCatalog(manifest, checksum, None)
+    items, objects = prior_inputs(catalog, test_manifest=manifest)
+    if (fixtures.PANDA_PACK, fixtures.PANDA_REVISION) in catalog.packs:
+        raise ValueError("Panda pack already registered in this test catalog")
+    with tempfile.TemporaryDirectory(dir=catalog.root, prefix=".incoming-") as scratch:
+        temp = Path(scratch)
+        repo = temp / "panda"
+        build.sparse_source(directory, fixtures.PANDA_REVISION, [fixtures.PANDA], repo, min_free_bytes=min_free_bytes)
+        if not (repo / fixtures.PANDA / "panda.xml").is_file():
+            raise ValueError("Panda XML missing from its pinned Git tree")
+        staged = {}
+        register_source_pack(repo, fixtures.PANDA_PACK, fixtures.PANDA_REVISION, items, objects, staged)
+        return publish_batch(catalog, temp, revision, roles, items, objects, staged, set(), min_free_bytes)
 
 
 def ingest_sources(root, commit, roles, manifest, checksum, directory, min_free_bytes):
@@ -415,7 +443,7 @@ def publish_batch(catalog, temp, revision, roles, items, objects, staged, replac
             "new_blob_bytes": added, "parent_sha256": checksum, "superseded": sorted(replaced)}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--role", action="append", required=True)
@@ -424,15 +452,18 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--incoming", type=Path)
     mode.add_argument("--source-directory", type=Path, help="Parent of registered local Git checkouts")
+    mode.add_argument("--panda-repository", type=Path, help="Local MuJoCo Menagerie Git repository for software-regression")
     parser.add_argument("--min-free-bytes", type=int, required=True)
     parser.add_argument("--supersede-sha256", action="append", default=[],
                         help="Prior digest to replace in this new view for a changed, same-name wheel or sdist")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         selected = build.ROOT, args.commit, args.role, args.material_catalog, args.catalog_sha256
-        if args.source_directory is not None:
-            if args.supersede_sha256:
-                raise ValueError("Git intake cannot supersede release files")
+        if args.incoming is None and args.supersede_sha256:
+            raise ValueError("Git intake cannot supersede release files")
+        if args.panda_repository is not None:
+            receipt = ingest_panda(*selected, args.panda_repository, args.min_free_bytes)
+        elif args.source_directory is not None:
             receipt = ingest_sources(*selected, args.source_directory, args.min_free_bytes)
         else:
             receipt = ingest(*selected, args.incoming, args.min_free_bytes, supersede=args.supersede_sha256)

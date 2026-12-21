@@ -56,6 +56,11 @@ def workstation(update, tmp_path, monkeypatch):
         materials = dict(source_commit=test.commit, catalog_chain=keys, local_bases=dict(inputs_sha256=pin))
         data = dict(materials=materials, source=dict(tree=tree, commit=test.commit),
                     fixtures=dict(source_commit=test.commit))
+        if test.panda_from_catalog and w.fault != "missing":
+            assert test.panda_repository is None
+            data["fixtures"].update(panda_materials=w.panda, panda_revision=w.panda["revision"])
+            if w.fault == "panda":
+                data["fixtures"]["panda_materials"] = dict(w.panda, sha256="f" * 64)
         if test.include_tools and w.fault != "missing":
             data["tools"] = flow.runner.regression_tools.identity(root, test.commit)
         if w.fault in {"wrong", "unexpected"}:
@@ -85,6 +90,29 @@ def workstation(update, tmp_path, monkeypatch):
 def call(w, capsys, *args, expected=0):
     assert flow.main(w.args + list(args)) == expected
     return json.loads(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("fault", [None, "missing", "panda"])
+def test_panda_pack_binds_the_test_selection_and_original_gate(workstation, capsys, monkeypatch, fault):
+    w = workstation
+    w.panda = dict(sha256="a" * 64, revision="b" * 40)
+    monkeypatch.setattr(flow.runner.regression_fixtures, "panda_materials", lambda root, commit, store: w.panda)
+    w.fault = fault
+    original = w.args[:]
+    pos = w.args.index("--panda-repository")
+    w.args[pos:pos + 2] = ["--panda-from-catalog"]
+    if fault:
+        with pytest.raises(SystemExit):
+            call(w, capsys, "--build")
+        assert not (w.results / "completed.json").exists() and not w.calls
+        return
+    assert call(w, capsys, "--build")["regression"] == "passed"
+    assert json.loads((w.results / "completed.json").read_bytes())["selection"]["panda_materials"] == w.panda
+    assert call(w, capsys, "--build")["regression"] == "reused"
+    w.args = original
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    assert len(w.executed) == 1 and len(w.calls) == 4
 
 
 @pytest.mark.parametrize("fault", [None, "missing", "wrong", "unexpected"])

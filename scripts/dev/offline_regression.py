@@ -114,8 +114,11 @@ def _command(work, results, args, image):
 
 def check_location(root, args, store):
     path = args.output
+    if args.panda_from_catalog != (args.panda_repository is None):
+        raise ValueError("Select a Panda repository or the pinned catalog pack")
     common = single.updates.git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
-    if any(path.is_relative_to(p) for p in (root, common, args.panda_repository.resolve(), store.root)):
+    if (any(path.is_relative_to(p) for p in (root, common, store.root))
+            or (args.panda_repository is not None and path.is_relative_to(args.panda_repository.resolve()))):
         raise ValueError("Put private test outputs outside the project, Git directory and input stores")
 
 
@@ -153,7 +156,8 @@ def run(root, args):
             source = regression_source.prepare(root, args.commit, work / "source")
             manifest = Path(args.inputs[0]).absolute().parents[2] / kit["catalog_path"]
             assets = regression_fixtures.prepare(args.panda_repository, args.maniskill_wheel, work / "assets",
-                                                 catalog=(manifest, kit["catalog_chain"][-1]))
+                                                 catalog=(manifest, kit["catalog_chain"][-1]),
+                                                 panda_from_catalog=args.panda_from_catalog)
             if (source["tree"] != tree or source["commit"] != args.commit or kit["source_commit"] != args.commit
                     or assets["source_commit"] != args.commit):
                 raise ValueError("Regression inputs differ from the requested checkout")
@@ -228,7 +232,7 @@ def main(argv=None):
     scope.add_argument("--include-tools", action="store_true",
                        help="Require pinned Helm, Node and Nginx fixtures for the offline software suite.")
     single.offline.catalog_arguments(parser)
-    parser.add_argument("--panda-repository", type=Path, required=True)
+    regression_fixtures.panda_arguments(parser, required=True)
     parser.add_argument("--maniskill-wheel", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--reserve-bytes", type=int, required=True)

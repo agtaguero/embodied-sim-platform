@@ -1,9 +1,11 @@
 """Copy only locked robot, task and evaluator fixtures for software regression."""
 
 import argparse
+import ast
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 from zipfile import ZipFile, BadZipFile
@@ -14,6 +16,7 @@ from scripts.setup.native_materials import PANDA_REVISION
 
 
 PANDA = "franka_emika_panda"
+PANDA_PACK = "mujoco-menagerie-panda"
 PACKAGE = ".runtimes/envs/maniskill/lib/python3.12/site-packages/mani_skill"
 LOCK = "config/runtime-specs/maniskill/generation-linux-amd64-cp312-cu128.lock.txt"
 SOURCES = {
@@ -22,6 +25,35 @@ SOURCES = {
     "two_robot_stack": ("utils/wrappers/flatten.py", "envs/tasks/tabletop/two_robot_stack_cube.py"),
     "two_robot_pick": ("utils/wrappers/flatten.py",),
 }
+
+
+def panda_arguments(parser, *, required):
+    source = parser.add_mutually_exclusive_group(required=required)
+    source.add_argument("--panda-repository", type=Path)
+    source.add_argument("--panda-from-catalog", action="store_true", help="Use the pinned Panda pack in the test catalog")
+
+
+def check_panda_revision(root, commit):
+    """Never apply a working-tree pin to a different committed regression recipe."""
+    raw = updates.git(root, "cat-file", "blob", commit + ":scripts/setup/native_materials.py")
+    try:
+        nodes = ast.parse(raw).body
+    except SyntaxError as exc:
+        raise ValueError("Invalid committed Panda recipe") from exc
+    pins = [ast.literal_eval(node.value) for node in nodes if isinstance(node, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "PANDA_REVISION" for t in node.targets)]
+    if pins != [PANDA_REVISION] or not re.fullmatch("[0-9a-f]{40}", PANDA_REVISION):
+        raise ValueError("Panda revision differs from the selected commit")
+
+
+def panda_materials(root, commit, store):
+    check_panda_revision(root, commit)
+    key = PANDA_PACK, PANDA_REVISION
+    if key not in store.packs:
+        raise ValueError("Missing pinned Panda Git pack in the test catalog")
+    digest, tree = store.packs[key]
+    store.blob(digest)
+    return dict(name=PANDA_PACK, revision=PANDA_REVISION, root_tree=tree, subtree=PANDA, sha256=digest)
 
 
 def panda_files(repo):
@@ -97,9 +129,11 @@ def evaluator_files(read, store):
     return selected
 
 
-def prepare(repo, wheel, output, *, catalog=None):
+def prepare(repo, wheel, output, *, catalog=None, panda_from_catalog=False):
+    if (repo is None) != panda_from_catalog or (panda_from_catalog and catalog is None):
+        raise ValueError("Select one Panda repository or a pinned catalog pack")
     if (output != output.resolve() or not output.parent.is_dir() or output.exists()
-            or output.is_relative_to(build.ROOT) or output.is_relative_to(repo.resolve())):
+            or output.is_relative_to(build.ROOT) or (repo is not None and output.is_relative_to(repo.resolve()))):
         raise ValueError("Select a new absolute output outside the source trees")
     source = updates.revision(build.ROOT, "HEAD")
 
@@ -120,17 +154,20 @@ def prepare(repo, wheel, output, *, catalog=None):
                 stream.write(data)
             files[name] = sha256(data).hexdigest()
 
+        if catalog is not None:
+            store = MaterialCatalog(*catalog, scratch=Path(directory))
+            for path, content in evaluator_files(read, store).items():
+                save("evaluators/" + build.source_path(path), content)
+            evidence["evaluator_materials"] = store.receipt()
+            if panda_from_catalog:
+                evidence["panda_materials"] = panda_materials(build.ROOT, source, store)
+                repo = store.repository(PANDA_PACK, PANDA_REVISION)
         for path, content in panda_files(repo):
             save(path, content)
         if PANDA + "/panda.xml" not in files:
             raise ValueError("Panda XML missing from its pinned Git tree")
         for path, content in selected.items():
             save(PACKAGE + "/" + path, content)
-        if catalog is not None:
-            store = MaterialCatalog(*catalog, scratch=Path(directory))
-            for path, content in evaluator_files(read, store).items():
-                save("evaluators/" + build.source_path(path), content)
-            evidence["evaluator_materials"] = store.receipt()
         dest.rename(output / "fixtures")
     return dict(source_commit=source, panda_revision=PANDA_REVISION, maniskill_wheel=digest, files=files, **evidence)
 

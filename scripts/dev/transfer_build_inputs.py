@@ -19,7 +19,7 @@ else:
     import check_offline_build as offline
 
 
-def _regression(root, commit, inputs, store, include, tools, services):
+def _regression(root, commit, inputs, store, include, tools, services, panda_from_catalog):
     """Select the same test files as offline_regression without invoking Docker or extracting any payload."""
     if not __package__:
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -53,11 +53,16 @@ def _regression(root, commit, inputs, store, include, tools, services):
     wheel, = wheels
     fork, twin, _, _ = fixtures.evaluator_inputs(read, store)
     objects.update((wheel, fork["receipt_sha256"], fork["repack_sha256"], store.packs[twin][0]))
+    git = dict(source_commit=commit)
+    result = dict(base_images=bases, required_git=git, maniskill_wheel=store.blob(wheel).relative_to(store.root).as_posix())
+    if panda_from_catalog:
+        result["panda_materials"] = fixtures.panda_materials(root, commit, store)
+        objects.add(result["panda_materials"]["sha256"])
+    else:
+        git.update(panda_revision=fixtures.PANDA_REVISION, panda_subtree=fixtures.PANDA)
+    result["material_objects"] = len(objects)
     for digest in sorted(objects):
         include(store.blob(digest), digest)
-    git = dict(source_commit=commit, panda_revision=fixtures.PANDA_REVISION, panda_subtree=fixtures.PANDA)
-    result = dict(base_images=bases, material_objects=len(objects), required_git=git,
-                  maniskill_wheel=store.blob(wheel).relative_to(store.root).as_posix())
     if tools:
         lock, identity = regression_tools._lock(root, commit)
         result["tools_lock_sha256"] = identity["lock_sha256"]
@@ -89,7 +94,8 @@ def _regression(root, commit, inputs, store, include, tools, services):
     return result
 
 
-def select(root, commit, roles, path, checksum, extensions, defaults, *, test_extensions=None, tools=False, services=None):
+def select(root, commit, roles, path, checksum, extensions, defaults, *, test_extensions=None, tools=False,
+           services=None, panda_from_catalog=False):
     """Share the staging rules, but never open package payloads or compressed layers here."""
     path = path.absolute()
     inputs, base_store = offline.open_inputs(path, checksum)
@@ -136,7 +142,7 @@ def select(root, commit, roles, path, checksum, extensions, defaults, *, test_ex
             for catalog, pin in test_extensions:
                 include(Path(catalog).absolute(), pin)
             test_bytes = catalog_chain.encode(checksum, test_extensions) if test_extensions else None
-        regression = _regression(root, plan["source_commit"], inputs, tests, include, tools, services)
+        regression = _regression(root, plan["source_commit"], inputs, tests, include, tools, services, panda_from_catalog)
         references.update(regression["base_images"].values())
         regression.update(catalog_chain=test_chain, chain_file_sha256=sha256(test_bytes).hexdigest() if test_bytes else None)
     for reference in sorted(references):
@@ -224,7 +230,9 @@ def main(argv=None):
     parser.add_argument("--inputs", nargs=2, required=True, metavar=("FILE", "SHA256"))
     offline.catalog_arguments(parser)
     parser.add_argument("--include-regression", action="store_true",
-                        help="Add locked test inputs. Keep platform and Panda Git sources separately")
+                        help="Add locked test inputs. Platform Git and, by default, Panda Git are separate")
+    parser.add_argument("--panda-from-catalog", action="store_true",
+                        help="Include the pinned Panda Git pack from the regression catalog")
     parser.add_argument("--test-catalog-chain", action="append", nargs=2, metavar=("FILE", "SHA256"),
                         help="Independent test chain bound to --inputs. Defaults to the build chain")
     parser.add_argument("--include-tools", action="store_true", help="Include Helm and the locked Node and Nginx images")
@@ -241,7 +249,8 @@ def main(argv=None):
     options = (args.destination, args.min_free_bytes, args.selection_sha256)
     if any(x is None for x in options) and not all(x is None for x in options):
         parser.error("Supply destination, min-free-bytes and selection-sha256 together")
-    if not args.include_regression and (args.test_catalog_chain or args.include_tools or args.include_services):
+    if not args.include_regression and (
+            args.test_catalog_chain or args.include_tools or args.include_services or args.panda_from_catalog):
         parser.error("Test options require --include-regression")
     try:
         path, checksum = args.inputs
@@ -253,6 +262,7 @@ def main(argv=None):
             offline.build.ROOT, args.commit, args.role, Path(path), checksum, extensions,
             {key: getattr(args, key.lower()) for key in offline.DEFAULTS},
             test_extensions=tests, tools=args.include_tools, services=args.include_services,
+            panda_from_catalog=args.panda_from_catalog,
         )
         raw = (json.dumps(selection, sort_keys=True, indent=2) + "\n").encode()
         pin = sha256(raw).hexdigest()
