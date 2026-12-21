@@ -90,7 +90,13 @@ def test_service_allowlist_never_extracts_links_paths_or_duplicates(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize("fault", ["missing", "skipped", "counts", "restart", "failure"])
+def _restart():
+    return dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0,
+                previous_start_us=100, postgres_start_us=200, independent_reader=True, probe_sha256="a" * 64)
+
+
+@pytest.mark.parametrize("fault", ["missing", "skipped", "counts", "restart", "failure", "same-process",
+                                   "reader", "pin", "unexpected"])
 def test_partial_supplements_are_rejected(tmp_path, fault):
     _recovery_report(tmp_path)
     for name in services.groups("all"):
@@ -105,7 +111,10 @@ def test_partial_supplements_are_rejected(tmp_path, fault):
         (tmp_path / f"{name}.xml").write_text(xml)
         if name != "s3" or fault != "missing":
             (tmp_path / f"{name}.log").write_text("test")
-    restart = dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=int(fault == "restart"))
+    restart = _restart()
+    restart.update({"restart": dict(remaining_databases=1), "same-process": dict(postgres_start_us=100),
+                    "reader": dict(independent_reader=False), "pin": dict(probe_sha256=""),
+                    "unexpected": dict(other="extra")}.get(fault, {}))
     (tmp_path / "restart.json").write_text(json.dumps(restart))
     with pytest.raises(ValueError):
         services.evidence(tmp_path, "all", "c" * 40, "d" * 40)
@@ -128,7 +137,7 @@ def test_isolated_store_recovery_is_pinned_and_required(tmp_path):
         (tmp_path / f"{name}.xml").write_text(
             '<testsuites><testsuite tests="1" skipped="0" failures="0" errors="0"><testcase/></testsuite></testsuites>')
         (tmp_path / f"{name}.log").write_text("passed")
-    restart = dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0)
+    restart = _restart()
     (tmp_path / "restart.json").write_text(json.dumps(restart))
 
     def collect():

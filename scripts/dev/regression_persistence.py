@@ -7,14 +7,14 @@ from pathlib import Path
 import secrets
 import socket
 import subprocess
+import sys
 import time
 
+from . import regression_restart as restart
 from .regression_service_inputs import PG_BIN, PG_SHARE
 
 
-BUCKET = "sim-test-pilot"
-KEY = "probe/object"
-BODIES = (b"regression probe", b"second object version")
+BUCKET = restart.BUCKET
 
 
 def _private(path, payload):
@@ -90,41 +90,20 @@ def _objects(work, settings, *, replica=False):
                     raise
 
 
-def _readback(client, versions):
-    from botocore.exceptions import ClientError
-
-    rows = client.list_object_versions(Bucket=BUCKET, Prefix=KEY)["Versions"]
-    if (len(versions) != len(BODIES) or len(set(versions)) != len(BODIES)
-            or any(not version or version == "null" for version in versions)
-            or client.get_bucket_versioning(Bucket=BUCKET).get("Status") != "Enabled"
-            or {row["VersionId"] for row in rows} != set(versions)):
-        raise ValueError("Expected two distinct retained object versions")
-    for version, body in zip(versions, BODIES, strict=True):
-        result = client.get_object(Bucket=BUCKET, Key=KEY, VersionId=version)
-        if (result["Body"].read() != body or result["VersionId"] != version
-                or client.head_object(Bucket=BUCKET, Key=KEY, VersionId=version)["ContentLength"] != len(body)):
-            raise ValueError("Stored version differs from the original bytes")
-    if client.get_object(Bucket=BUCKET, Key=KEY)["Body"].read() != BODIES[-1]:
-        raise ValueError("Latest version does not match")
-    try:
-        client.get_object(Bucket=BUCKET, Key=KEY + "-missing")
-    except ClientError as exc:
-        status = exc.response["ResponseMetadata"]["HTTPStatusCode"]
-        if status != 404:
-            raise
-        return dict(versions=len(rows), missing_status=status)
-    else:
-        raise ValueError("Missing object unexpectedly readable")
-
-
 @contextmanager
-def _restarted_objects(work, settings, versions, proof):
-    with _objects(work, settings) as client:
-        after = _readback(client, versions)
-        proof.update(after)
+def _restarted_objects(work, settings, digest, proof):
+    with _objects(work, settings):
+        # A clean reader has only the pinned private probe and the test connection files.
+        result = subprocess.check_output(
+            [sys.executable, "-B", "-m", "scripts.dev.regression_restart", digest],
+            cwd=Path(__file__).resolve().parents[2], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+        after = json.loads(result)
+        if after.get("probe_sha256") != digest:
+            raise ValueError("Restart reader used a different probe")
+        proof.update(after, independent_reader=True)
         yield
-        if _readback(client, versions) != after:
-            raise ValueError("Object markers changed during regression")
+        if restart.readback(work, digest, restarted=True) != after:
+            raise ValueError("Database or object markers changed during regression")
 
 
 @contextmanager
@@ -152,20 +131,16 @@ def persistence(work):
     _private(work / "s3.json", json.dumps(dict(identities=[config])))
     _private(work / "s3-conn", json.dumps(settings))
     with _postgres(work, env) as sql, _objects(work, settings) as client:
-        sql("CREATE TABLE pilot(id int primary key); INSERT INTO pilot VALUES (1729)")
         client.create_bucket(Bucket=BUCKET)
         client.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
-        versions = [client.put_object(Bucket=BUCKET, Key=KEY, Body=body)["VersionId"] for body in BODIES]
-        _readback(client, versions)
+        digest = restart.seed(work, client, sql, secrets.token_hex(16))
+        restart.readback(work, digest, restarted=False)
     with _postgres(work, env) as sql:
-        marker = sql("SELECT id FROM pilot")
-        if marker != "1729":
-            raise ValueError("PostgreSQL marker missing after restart")
-        proof = dict(postgres_marker=int(marker))
+        proof = {}
         extra = dict(pg, SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE=str(work / "db-conn"),
                      SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE=str(work / "s3-conn"))
         # The recovery test owns both object processes after the first process has exited.
-        yield extra, (access, secret), proof, _restarted_objects(work, settings, versions, proof)
+        yield extra, (access, secret), proof, _restarted_objects(work, settings, digest, proof)
         proof["remaining_databases"] = int(sql("SELECT count(*) FROM pg_database WHERE datname LIKE 'sim_test_%'"))
-        if sql("SELECT id FROM pilot") != marker or proof["remaining_databases"]:
+        if sql("SELECT id FROM public.pilot") != "1729" or proof["remaining_databases"]:
             raise ValueError("Temporary databases remain or the database marker changed")

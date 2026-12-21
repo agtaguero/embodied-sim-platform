@@ -66,8 +66,15 @@ def evidence(results, mode, commit, tree):
         path = results / "restart.json"
         digest = suite._digest(path)
         restart = json.loads(path.read_bytes())
-        expected = dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0)
-        if suite.encode(restart) != suite.encode(expected):
+        if not isinstance(restart, dict):
+            raise ValueError("Missing restart evidence")
+        before, after = restart.get("previous_start_us"), restart.get("postgres_start_us")
+        pin = restart.get("probe_sha256")
+        expected = dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0,
+                        previous_start_us=before, postgres_start_us=after, probe_sha256=pin, independent_reader=True)
+        if (type(before) is not int or type(after) is not int or not 0 < before < after
+                or not isinstance(pin, str) or not re.fullmatch("[0-9a-f]{64}", pin)
+                or suite.encode(restart) != suite.encode(expected)):
             raise ValueError("Unexpected persistence check after restart")
         restart["sha256"] = digest
     return dict(schema="sim-platform-service-checks.v1", mode=mode, source_commit=commit, source_tree=tree,
