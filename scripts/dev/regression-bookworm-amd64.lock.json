@@ -1,0 +1,16 @@
+{
+  "schema": "sim-platform-debian-packages.v1",
+  "distribution": "debian",
+  "codename": "bookworm",
+  "architecture": "amd64",
+  "packages": [
+    {
+      "name": "xz-utils",
+      "version": "5.4.1-1+deb12u1",
+      "size": 471212,
+      "sha256": "cc6dc501e0c06be3f89e9a7f8dfd7a97f92aadfd9daa60fad19b90d6a5558b80",
+      "url": "https://deb.debian.org/debian/pool/main/x/xz-utils/xz-utils_5.4.1-1+deb12u1_amd64.deb",
+      "architecture": "amd64"
+    }
+  ]
+}

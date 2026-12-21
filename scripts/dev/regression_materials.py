@@ -19,6 +19,7 @@ DESCRIPTOR = "config/runtime-specs/maniskill/image-build.json"
 TOOLS = ("scripts/dev/Dockerfile.regression", "config/kubernetes/images/install_native.py",
          "config/kubernetes/images/native_worker.sh")
 LOCKS = ("local", "postgres", "artifacts")
+TOOL_LOCK = "scripts/dev/regression-bookworm-amd64.lock.json"
 
 
 def requirements(read, store):
@@ -35,6 +36,18 @@ def requirements(read, store):
             if packages.setdefault(name, line) != line:
                 raise ValueError("Conflicting regression package declarations for " + name)
     return [packages[name] for name in sorted(packages)]
+
+
+def system_lock(locked, tools):
+    """Add software-test utilities without adding them to the runtime images."""
+    base, extra = json.loads(locked), json.loads(tools)
+    target = {"distribution": "debian", "codename": "bookworm", "architecture": "amd64"}
+    if any(doc.get(key) != value for doc in (base, extra) for key, value in target.items()):
+        raise ValueError("Expected matching Bookworm amd64 system locks")
+    packages = [*build.system_requirements(locked), *build.system_requirements(tools)]
+    if len({item["name"] for item in packages}) != len(packages):
+        raise ValueError("Duplicate package in the regression system locks")
+    return dict(base, packages=packages)
 
 
 def stage(root, commit, output, reserve, inputs, extensions):
@@ -61,10 +74,12 @@ def stage(root, commit, output, reserve, inputs, extensions):
     materials = {Path(name).name: read(name) for name in TOOLS}
     materials["Dockerfile"] = materials.pop("Dockerfile.regression")
     lock = recipe["system_packages"]
-    system = materials["system.json"] = read(updates.native_lock_path(DESCRIPTOR, lock))
+    system = read(updates.native_lock_path(DESCRIPTOR, lock))
     if sha256(system).hexdigest() != lock["lock_sha256"]:
         raise ValueError("Debian dependencies differ from the recipe")
-    debs = build.system_requirements(system)
+    combined = system_lock(system, read(TOOL_LOCK))
+    materials["system.json"] = (json.dumps(combined, sort_keys=True) + "\n").encode()
+    debs = combined["packages"]
     lines = requirements(read, store)
     materials["requirements.txt"] = ("\n".join(lines) + "\n").encode()
     size = sum(len(raw) for raw in materials.values()) + sum(item["size"] for item in debs)
