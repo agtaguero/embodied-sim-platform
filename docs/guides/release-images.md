@@ -451,6 +451,22 @@ python -B -m scripts.dev.build_native_candidate --role bench-robocasa \
 构建期间导入官方评测入口，核对 50 项 Gym 注册和步数上限，保留完整依赖冲突。
 挂载只读资产后的实际执行、策略容器联调和集群资格另验。
 
+单独验证 GPU 仿真时，用已经过本地构建回执核对的配置 ID。由调用方独占本次分配的 GPU，设置超时并检查退出后的进程与容器。
+启动断网、只读根、禁拉取的临时容器，用镜像账户 `1000:1000`，工作目录 `/app`，提供独立的可写 `/tmp`。
+按[资产绑定](../../local_platform/robocasa_assets.py)只读挂载 `MANIFEST` 文件和 `TREES` 两棵目录，保持在镜像中相对工程根的位置。
+给定实际分配的 CPU 槽位与同值线程预算，设置 `SIM_PLATFORM_CONTAINER_GPU_COUNT=1`，
+`SIM_PLATFORM_ASSIGNED_GPU` 和 `CUDA_VISIBLE_DEVICES` 都使用分配的完整 GPU UUID。需要 NVIDIA 计算、管理和图形能力。
+不手填物理卡号或 EGL 序号。检查使用执行器相同的 CUDA、EGL 设备核对逻辑。
+
+在工程根将[短场景探针](../../scripts/dev/probe_robocasa_candidate.py)按原始字节经标准输入交给容器内
+`/app/.runtimes/envs/robocasa/bin/python -B -u -`，保留脚本摘要、容器配置摘要、日志和退出码。
+首次核验或资产变化后在末尾追加 `--verify-assets`。日常复测只读固定清单和实际涉及的场景，
+`assets_verified=false` 不证明全部资产字节一致。未将探针装入生产镜像。
+
+仅当进程退出码为 0、三条 `RESULT` 完成记录依次包含 `CloseBlenderLid`、`OpenDrawer`、`ArrangeBreadBasket`，
+且有最后的 `terminal` 记录和清理证据时，认定本次仿真冒烟通过。记录原始基座坐标超出单位区间和逐相机重绘差异，
+不裁剪坐标。重绘改变物理状态或随机数状态、清理出错、提前退出都不能通过。此结果不授予原生评分或发布资格。
+
 **OpenVLA-OFT** 使用[固定配方](../../config/runtime-specs/policy-oft/candidate-image-build.json)和同一构建器。
 先用[离线检查](../../scripts/dev/check_oft_inputs.py)在临时目录内装配上下文。两个源码项目只从同一构件库
 指定的 Git 包还原，检查 103 个 wheel、Transformers 源码版本、工作目录、系统库及两个基础镜像。

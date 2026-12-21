@@ -382,6 +382,7 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/check_oft_inputs.py", {"policy-openvla-oft"}),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa"}),
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
+    ("scripts/dev/probe_robocasa_candidate.py", {"bench-robocasa"}),
     ("scripts/dev/build_native_candidate.py", {"bench-robocasa", "policy-openvla-oft"}),
     (updates.IMAGES + "native_oft.py", {"policy-openvla-oft"}),
     (updates.IMAGES + "native_robocasa.py", {"bench-robocasa"}),
