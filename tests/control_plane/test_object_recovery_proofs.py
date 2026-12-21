@@ -1,6 +1,7 @@
 """A second credential or a list of sealed bytes alone cannot establish recoverability."""
 
 from contextlib import nullcontext
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call
@@ -182,10 +183,21 @@ def test_two_paths_can_retain_one_exact_historical_object():
     assert revision["files"] == [member()]
 
 
-@pytest.mark.parametrize("mode", ["empty", "same", "complete", "partial", "bad-read", "lock", "concurrent-directory"])
+LATE_CHANGES = ("add", "remove", "replace", "rewrite")
+
+
+@pytest.mark.parametrize("mode", [
+    "empty", "same", "complete", "partial", "bad-read", "lock", "concurrent-directory", *LATE_CHANGES,
+])
 def test_backup_receipt_and_publication_require_completed_checks(tmp_path, monkeypatch, mode):
+    from local_platform.migration import files
+
     source, destination = tmp_path / "files", tmp_path / "output"
-    source.mkdir()
+    payload = source / "runs/run/result.bin"
+    payload.parent.mkdir(parents=True)
+    payload.write_bytes(b"first")
+    opened = Mock(wraps=files.regular_stream)
+    monkeypatch.setattr(files, "regular_stream", opened)
     db = MagicMock()
     db.execute.return_value.fetchone.side_effect = [("FROZEN", str(uuid4()), None, None), ("point",)]
     monkeypatch.setattr(backup, "connect", lambda _: nullcontext(db))
@@ -213,6 +225,22 @@ def test_backup_receipt_and_publication_require_completed_checks(tmp_path, monke
         monkeypatch.setattr(backup, "frozen_revisions", lambda _: revisions)
     primary = storage("https://one.invalid")
     replica = storage("https://one.invalid" if mode == "same" else "https://two.invalid")
+
+    def mutate_during_read(*args, **kwargs):
+        if mode == "add":
+            (payload.parent / "extra").write_bytes(b"late")
+        elif mode == "remove":
+            payload.unlink()
+        elif mode == "replace":
+            payload.rename(tmp_path / "previous")
+            payload.write_bytes(b"first")
+        elif mode == "rewrite":
+            before = payload.stat()
+            payload.write_bytes(b"other")
+            os.utime(payload, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
+
+    if mode in LATE_CHANGES:
+        replica.exact.side_effect = mutate_during_read
     if mode == "bad-read":
         replica.exact.side_effect = ValueError("version changed")
     monkeypatch.setattr(recovery, "S3Versions", Mock(side_effect=[primary, replica]))
@@ -221,6 +249,11 @@ def test_backup_receipt_and_publication_require_completed_checks(tmp_path, monke
         with pytest.raises(FileExistsError):
             backup.backup("mock", source, destination, **options)
         assert destination.is_dir() and not list(destination.iterdir())
+    elif mode in LATE_CHANGES:
+        with pytest.raises(ValueError, match="changed"):
+            backup.backup("mock", source, destination, **options)
+        replica.exact.assert_called_once()
+        assert not destination.exists() and not list(tmp_path.glob(".pg-backup-*"))
     elif mode in ("partial", "same", "bad-read", "lock"):
         with pytest.raises(ValueError, match="partial history|same|version changed|ownership lock changed"):
             backup.backup("mock", source, destination, **options)
@@ -229,3 +262,5 @@ def test_backup_receipt_and_publication_require_completed_checks(tmp_path, monke
         receipt = backup.backup("mock", source, destination, **options)
         assert receipt["replica_checked"] is (mode == "complete")
         assert backup.read_recovery(destination)[1] == receipt["sha256"]
+    if mode == "complete" or mode in LATE_CHANGES:
+        assert sum(item.args[0] == payload for item in opened.call_args_list) == 1

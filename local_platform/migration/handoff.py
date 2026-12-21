@@ -6,7 +6,8 @@ from uuid import UUID, uuid4
 
 from local_platform.persistence.freeze import FROZEN_SCHEMA, MARKER, legacy_ownership, ordinary_path
 from local_platform.persistence.freeze import require_legacy_source, sync_directory
-from .materialize import check_hydrated_files, recheck_hydrated_files, require_files, require_instance
+from .files import recheck_inventory
+from .materialize import check_hydrated_files, require_files, require_instance
 from .snapshot import read_manifest, verify_frozen_state, write_document
 
 
@@ -82,7 +83,7 @@ def prepare_activation(stack, source, current_files, source_id, digest, instance
     checked = check_hydrated_files(files, manifest, artifacts)
     require_legacy_source(origin)
     verify_frozen_state(origin, manifest)
-    recheck_hydrated_files(files, checked)
+    recheck_inventory(files, checked)
     verify_source()
     verify_target()
     require_files(files, manifest)

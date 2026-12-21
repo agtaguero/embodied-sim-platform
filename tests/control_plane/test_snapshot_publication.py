@@ -419,3 +419,21 @@ def test_capture_preserves_preexisting_marker_on_read_error(source, tmp_path):
     with pytest.raises(ValueError, match="snapshot bytes changed"):
         snapshot.capture(source, vault)
     assert (source / freeze.MARKER).read_bytes() == marker
+
+
+def test_snapshot_refuses_replaced_artifact_after_slow_database_checks(source, tmp_path, monkeypatch):
+    vault = tmp_path / "vault"
+    original = snapshot.verify_frozen_state
+    payload = source / "runs/old/result"
+
+    def replace_after_verification(root, report):
+        identities = original(root, report)
+        payload.rename(tmp_path / "prior")
+        payload.write_bytes(b"recording")
+        return identities
+
+    monkeypatch.setattr(snapshot, "verify_frozen_state", replace_after_verification)
+    with pytest.raises(ValueError, match="changed"):
+        snapshot.capture(source, vault)
+    assert not (vault / "snapshot.json").exists()
+    writable(source)

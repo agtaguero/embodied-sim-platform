@@ -17,8 +17,8 @@ from psycopg.conninfo import make_conninfo
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import legacy_ownership, ordinary_path
 from local_platform.persistence.postgres import connect, require_schema
-from .files import hydrate, inventory, publish_new, stream_digest
-from .materialize import BINDING, binding, check_file_root, check_hydrated_files, recheck_hydrated_files
+from .files import hydrate, inventory, publish_new, recheck_inventory, stream_digest
+from .materialize import BINDING, binding, check_file_root, check_hydrated_files
 from .object_recovery import frozen_revisions, verify_versions
 from .snapshot import encoded, write_document
 
@@ -184,6 +184,7 @@ def backup(credential, current_files, destination, *, object_credential=None, re
                     env=env,
                 )
             checksum, size = stream_digest(dump_path)
+            records, captured = inventory(files, vault)
             report = {
                 "schema": "sim-platform-pg-backup.v2",
                 "instance_id": instance,
@@ -192,7 +193,7 @@ def backup(credential, current_files, destination, *, object_credential=None, re
                 "database": {"sha256": checksum, "bytes": size},
                 "tables": table_evidence(db),
                 "sequences": sequence_evidence(db),
-                "files": inventory(files, vault),
+                "files": records,
                 "object_revisions": revisions,
             }
         source_credential = object_credential or os.environ.get("SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE")
@@ -201,6 +202,7 @@ def backup(credential, current_files, destination, *, object_credential=None, re
         )
         report["sha256"] = sha256(encoded(report)).hexdigest()
         write_document(vault / "recovery.json", report)
+        recheck_inventory(files, captured)
         verify_ownership()
         check_file_root(files, instance, source, digest)
         publish_new(vault, destination)
@@ -330,7 +332,7 @@ def resume(credential, vault, files, *, clients=(), configurations=(), object_cr
         with db.transaction():
             check_database(db, report, lock=True)
             # Cluster readback can take time. Keep the file and authority locks through commit.
-            recheck_hydrated_files(files, checked)
+            recheck_inventory(files, checked)
             verify_ownership()
             check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
             db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")

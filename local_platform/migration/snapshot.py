@@ -17,7 +17,7 @@ from local_platform.version import VERSION
 from local_platform.persistence.domain import DOMAIN_FILES
 from local_platform.persistence.freeze import freeze_for_snapshot, ordinary_path, snapshot_connection, sync_directory
 from . import history as archive
-from .files import inventory, object_path, publish_new, stream_digest, verify_frozen_records
+from .files import inventory, object_path, publish_new, recheck_inventory, stream_digest, verify_frozen_records
 from .history import HISTORY
 from .tables import SQLITE_TABLES, DomainTable, measure, quote
 
@@ -270,6 +270,7 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
             d: historical_snapshot(root, vault, d, path)
             for d, path in HISTORY.items() if root / path in databases
         }
+        records, captured = inventory(root, vault)
         value = {
             "schema": archive.LEGACY,
             "source_id": source_id,
@@ -278,7 +279,7 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
             "sqlite_version": sqlite3.sqlite_version,
             "databases": domains,
             "history": history,
-            "files": inventory(root, vault),
+            "files": records,
         }
         if prior is not None:
             value.update(schema=archive.RETAINED, history_parent=archive.parent(prior),
@@ -296,6 +297,7 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
             sync_directory(vault / "objects")
         sync_directory(vault / "databases")
         sync_directory(vault)
+        recheck_inventory(root, captured)
         for item in list(vault.iterdir()):
             if item.name != "snapshot.json":
                 publish_new(item, destination / item.name)

@@ -111,10 +111,15 @@ def recheck_files(members, checked):
     count = 0
     for path, key in members:
         if key not in checked or file_stamp(path.lstat()) != checked[key]:
-            raise ValueError("Restored file set changed before publication: " + key)
+            raise ValueError("File set changed before publication: " + key)
         count += 1
     if count != len(checked):
-        raise ValueError("Missing restored file before publication")
+        raise ValueError("File count changed before publication")
+
+
+def recheck_inventory(root, checked):
+    """Revisit the same file population after slow checks, without rereading the payloads."""
+    recheck_files(((path, path.relative_to(root).as_posix()) for path, _ in walk_sources(root)), checked)
 
 
 def copy_stamp(path, digest, info):
@@ -209,14 +214,16 @@ def verify_frozen_records(root, entries):
 
 
 def inventory(root, vault):
-    files = []
+    """Return the portable records and the source identities for this capture only."""
+    files, checked = [], {}
     vault.mkdir(parents=True, exist_ok=True, mode=0o700)
     for source, kind in walk_sources(root):
         key = source.relative_to(root).as_posix()
         with tempfile.NamedTemporaryFile(dir=vault, delete=False) as blob:
             tmp = Path(blob.name)
             try:
-                digest, size = stream_digest(source, blob)
+                with measured_stream(source, blob) as (stream, (digest, size)):
+                    checked[key] = file_stamp(os.fstat(stream.fileno()))
                 blob.flush()
                 os.fsync(blob.fileno())
                 target = object_path(vault, digest)
@@ -229,7 +236,7 @@ def inventory(root, vault):
             finally:
                 tmp.unlink(missing_ok=True)
         files.append({"path": key, "kind": kind, "sha256": digest, "bytes": size})
-    return sorted(files, key=lambda v: v["path"])
+    return sorted(files, key=lambda v: v["path"]), checked
 
 
 def hydrate(vault, root, records, *, stamps=None):
