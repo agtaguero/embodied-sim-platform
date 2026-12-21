@@ -228,10 +228,16 @@ def _repeat(root, args, event, request, directory, work):
     # successful one can be reused only after checking all original local tags.
     if directory != directory.resolve() or not directory.is_dir():
         raise ValueError("Invalid prior main update")
-    if not os.path.lexists(directory / "result.json"):
-        return dict(decision="hold", blockers=["in-progress-or-interrupted"])
+    original = directory / "result.json"
+    completing = not os.path.lexists(original)
+    if completing:
+        original = directory / "verified-batch.json"
+        if not os.path.lexists(original):
+            return dict(decision="hold", blockers=["in-progress-or-interrupted"])
     claim_path = directory / "request.json"
-    result = _read(directory / "result.json")
+    result = _read(original)
+    if completing and result["decision"] not in {"built", "reuse"}:
+        raise ValueError("An incomplete batch cannot authorize event completion")
     claim = single.pinned(claim_path, result["claim_sha256"])
     evidence._same(claim, dict(request=request, regression_sha256=args.regression[1]), "local build request")
     if result["decision"] == "hold":
@@ -304,10 +310,13 @@ def run(root, args, *, expected_event_id=None):
             claimed = _claim(root, args, event, request, directory, prior)
             if claimed:
                 result = _build(root, args, event, request, directory, work, engine_fd)
-    if claimed:
-        claim = dict(request=request, regression_sha256=args.regression[1])
-        result["claim_sha256"] = sha256(_encode(claim)).hexdigest()
-    else:
+                claim = dict(request=request, regression_sha256=args.regression[1])
+                result["claim_sha256"] = sha256(_encode(claim)).hexdigest()
+                if result["decision"] in {"built", "reuse"}:
+                    # The engine lock protects the original work. Only a fully
+                    # checked batch can be revalidated after an interrupted finish.
+                    result_pin = _write(directory / "verified-batch.json", result)
+    if not claimed:
         result = _repeat(root, args, event, request, directory, work)
     if result["decision"] != "hold":
         evidence._same(event, _review(root, args, bases), "final site handoff")
@@ -320,13 +329,22 @@ def run(root, args, *, expected_event_id=None):
         evidence._same(requested_event, _review(root, requested_args, bases), "requested catalog event")
     with site.writer(args.state.parent):
         _guard(root, args.state, event)
-        if claimed:
+        final = directory / "result.json"
+        if claimed and result["decision"] == "hold":
             single.pinned(directory / "request.json", result["claim_sha256"])
-            result_pin = _write(directory / "result.json", result)
+            _write(final, result)
         if result["decision"] in {"built", "reuse"}:
             if not claimed:
                 result_pin = result.pop("result_sha256")
-            single.pinned(directory / "result.json", result_pin)
+            single.pinned(directory / "request.json", result["claim_sha256"])
+            if not os.path.lexists(final):
+                # Publish the original decision atomically. A competing finisher
+                # may already have installed it while we rechecked the images.
+                checked = directory / "verified-batch.json"
+                single.pinned(checked, result_pin)
+                os.link(checked, final, follow_symlinks=False)
+                batch.build_batch_progress._sync(directory)
+            single.pinned(final, result_pin)
             response["main_completion"] = [result_pin, *args.regression]
     response.update(result, duplicate=not claimed, directory=str(directory), work=str(work))
     return response

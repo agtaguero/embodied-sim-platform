@@ -1,6 +1,6 @@
 """One main event through real Git, offline staging and fake Docker, no live site."""
 
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 import json
 from pathlib import Path
 import subprocess
@@ -348,6 +348,82 @@ def test_unchecked_tip_cannot_use_old_success_and_reverted_change_is_a_noop(upda
     assert invoke(update, capsys, expected=1)["decision"] == "deployment-review"
     assert invoke(update, capsys, "--cache-only", "40", preview=True, expected=1)["decision"] == "deployment-review"
     assert not update.calls and not update.anchor.exists()
+
+
+def _finish_with_busy_site(update, capsys, monkeypatch):
+    build = events._build
+    with ExitStack() as locks, monkeypatch.context() as patch:
+        def busy(*args):
+            done = build(*args)
+            assert done["decision"] == "built"
+            locks.enter_context(events.site.writer(update.path.parent))
+            return done
+
+        patch.setattr(events, "_build", busy)
+        with pytest.raises(SystemExit):
+            invoke(update, capsys)
+    capsys.readouterr()
+    directory, = update.anchor.iterdir()
+    assert not (directory / "result.json").exists()
+    work = update.scratch / ("main-" + directory.name)
+    assert (work / "batch.json").is_file()
+    assert update.calls == ["stage", "stage", "build", "build"]
+    return directory, work
+
+
+def test_racing_verified_notification_can_finish_before_original(update, capsys, monkeypatch):
+    review = events._review
+    replies = []
+
+    def check(*args):
+        if not replies and list(update.anchor.glob("*/verified-batch.json")):
+            monkeypatch.setattr(events, "_review", review)
+            # Original builder released the engine lock but has not acquired
+            # the final site lock. Simulate another notification winning it.
+            replies.append(invoke(update, capsys))
+        return review(*args)
+
+    monkeypatch.setattr(events, "_review", check)
+    original = invoke(update, capsys)
+    assert original["decision"] == "built" and not original["duplicate"]
+    assert replies == [dict(original, decision="reuse", duplicate=True)]
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+def test_repeated_notification_finishes_verified_batch_after_busy_site(update, capsys, monkeypatch):
+    directory, work = _finish_with_busy_site(update, capsys, monkeypatch)
+    recovered = invoke(update, capsys)
+    assert recovered["duplicate"] and recovered["decision"] == "reuse"
+    result = directory / "result.json"
+    assert recovered["main_completion"][0] == cases.sha256(result.read_bytes()).hexdigest()
+    assert json.loads(result.read_bytes())["decision"] == "built"
+    rows = [(role, work / "staged" / (role + ".json"), work / "built" / (role + ".json"), sealed, digest)
+            for role, _, _, sealed, digest in update.options["receipts"]]
+    _, proof = cases.verify(update, handoff=(directory / "handoff.json", recovered["handoff_sha256"]),
+                            batch=(work / "batch.json", recovered["batch_sha256"]), receipts=rows,
+                            main_completion=recovered["main_completion"])
+    assert proof["event_id"] == recovered["event_id"]
+    assert invoke(update, capsys) == recovered
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+@pytest.mark.parametrize("fault", ["tag", "batch", "request", "regression", "checkpoint", "main"])
+def test_interrupted_completion_must_recheck_original_authority(update, capsys, monkeypatch, fault):
+    directory, work = _finish_with_busy_site(update, capsys, monkeypatch)
+    if fault == "tag":
+        update.tags.pop(next(iter(update.tags)))
+    elif fault == "main":
+        commit(update.repo, **{"newer": "changed"})
+    else:
+        paths = {"batch": work / "batch.json", "request": directory / "request.json",
+                 "checkpoint": directory / "verified-batch.json",
+                 "regression": update.path.parent / "regression/pytest.log"}
+        assert paths[fault].exists()
+        paths[fault].write_text("{}")
+    with pytest.raises(SystemExit):
+        invoke(update, capsys)
+    assert not (directory / "result.json").exists()
+    assert update.calls == ["stage", "stage", "build", "build"]
 
 
 def test_busy_duplicate_and_interrupted_attempt_never_restart_the_batch(update, capsys, monkeypatch):
