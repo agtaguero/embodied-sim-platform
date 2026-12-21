@@ -37,10 +37,14 @@ def collect(store, read, roles, repack):
     needs, holds = {}, {}
     for role in sorted(set(roles) & wheels.INVENTORIES.keys()):
         report = wheels.check(store, role, read=read)
-        python, _, versions, _, archives, unresolved = wheels.candidates(role, read)
+        python, _, versions, pins, archives, unresolved = wheels.candidates(role, read)
+        _, *source = updates.WHEEL_INPUTS[role]
+        origins = wheels.wheel_origins(role, read(wheels.build.ROOT / source[0]), versions, pins) if source else {}
         holds[role] = list(unresolved.values())
         for name, pin in report["missing_sha256"].items():
             expected = {}
+            if name in origins:
+                expected = {key: origins[name][key] for key in ("filename", "url", "bytes")}
             if name in archives:
                 a = archives[name]
                 expected = {"filename": a["filename"], "url": a["source"], "bytes": a["bytes"]}
@@ -100,6 +104,9 @@ def check_file(item, requirements):
     pypi = r"https://files\.pythonhosted\.org/packages/[a-f0-9]{2}/[a-f0-9]{2}/[a-f0-9]{60}/"
     if re.fullmatch("isaacsim(?:-[a-z0-9-]+)?", name):
         valid = tags and url == f"https://pypi.nvidia.com/{name}/{filename}"
+    elif ((name == "triton" and url == "https://download-r2.pytorch.org/whl/" + filename)
+          or (name == "jaxlib" and url == "https://storage.googleapis.com/jax-releases/cuda12/" + filename)):
+        valid = tags and all(expected.get("url") == url for *_, expected in requirements.values())
     elif name in {"torch", "torchvision", "torchaudio"} and version.local == "cu128":
         valid = tags and url == "https://download-r2.pytorch.org/whl/cu128/" + filename.replace("+", "%2B")
     else:

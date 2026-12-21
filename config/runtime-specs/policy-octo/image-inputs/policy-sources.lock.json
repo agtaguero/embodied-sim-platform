@@ -11,11 +11,19 @@
       "source": "https://files.pythonhosted.org/packages/aa/ea/853aa32dfa1006d3eb43384712f35b8f2d6f0a757b8c779d40c29e3e8515/ml_collections-0.1.1.tar.gz"
     }
   ],
-  "unresolved": [
+  "unresolved": [],
+  "origin_wheels": [
     {
       "name": "jaxlib",
       "version": "0.4.20+cuda12.cudnn89",
-      "reason": "missing-digest"
+      "filename": "jaxlib-0.4.20+cuda12.cudnn89-cp310-cp310-manylinux2014_x86_64.whl",
+      "bytes": 138745059,
+      "sha256": "4cbab7cf74f67e34dc3b71126a16e8286df79ab3a98ed8fd0bdd9fe1de2724aa",
+      "url": "https://storage.googleapis.com/jax-releases/cuda12/jaxlib-0.4.20+cuda12.cudnn89-cp310-cp310-manylinux2014_x86_64.whl",
+      "index": "https://storage.googleapis.com/jax-releases/jax_cuda_releases.html",
+      "sha256_basis": "verified-local-payloads",
+      "object_generation": "1698945080589578",
+      "crc32c": "gj+/IA=="
     }
   ]
 }

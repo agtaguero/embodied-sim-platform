@@ -129,12 +129,44 @@ def wheel_pins(raw):
     return packages, wheels
 
 
+def wheel_origins(role, raw, packages, pins):
+    """Bind exceptional official archives to the ordinary worker pins, including their provenance."""
+    origins = {}
+    for item in json.loads(raw).get("origin_wheels", []):
+        filename = item["filename"]
+        name, version, _, tags = parse_wheel_filename(filename)
+        if (name in origins or item["name"] != name or str(version) != item["version"]
+                or packages.get(name) != item["version"] or not pins.get(name) or pins[name] != item["sha256"]
+                or not tags & target_tags(INVENTORIES[role][0]) or type(item["bytes"]) is not int or item["bytes"] <= 0):
+            raise ValueError("Inconsistent official wheel pin")
+        if role == "policy-octo" and name == "jaxlib":
+            public = "https://storage.googleapis.com/jax-releases/"
+            valid = (item["index"] == public + "jax_cuda_releases.html" and item["url"] == public + "cuda12/" + filename
+                     and item["sha256_basis"] == "verified-local-payloads"
+                     and re.fullmatch("[1-9][0-9]+", item["object_generation"])
+                     and re.fullmatch("[a-zA-Z0-9+/]{6}==", item["crc32c"]))
+        elif role == "bench-robodojo" and name == "triton":
+            valid = (item["index"] == "https://download.pytorch.org/whl/cu128/triton/"
+                     and item["url"] == "https://download-r2.pytorch.org/whl/" + filename
+                     and item["sha256_basis"] == "publisher-index")
+        else:
+            valid = False
+        if not valid:
+            raise ValueError("Unrecognized official wheel origin")
+        origins[name] = item
+    return origins
+
+
 def candidates(role, read):
     python, names = INVENTORIES[role]
     lock, *extra = (build.ROOT / path for path in updates.WHEEL_INPUTS[role])
     raw = read(lock)
     packages, wheels = wheel_pins(raw)
-    archives, unresolved = source_rows(role, read(extra[0])) if extra else ({}, {})
+    archives, unresolved = {}, {}
+    if extra:
+        source = read(extra[0])
+        archives, unresolved = source_rows(role, source)
+        wheel_origins(role, source, packages, wheels)
     for row in [*archives.values(), *unresolved.values()]:
         name = row["name"]
         if name in packages:

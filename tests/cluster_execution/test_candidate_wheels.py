@@ -21,8 +21,8 @@ def test_build_only_inputs_do_not_change_the_robotwin_native_identity():
 @pytest.mark.parametrize("role, packages, wheels, sources, unresolved", [
     ("bench-robocasa", 69, 69, 0, {}),
     ("bench-robotwin", 154, 153, 1, {}),
-    ("bench-robodojo", 295, 288, 6, {"triton": "origin-conflict"}),
-    ("policy-octo", 100, 98, 1, {"jaxlib": "missing-digest"}),
+    ("bench-robodojo", 295, 289, 6, {}),
+    ("policy-octo", 100, 99, 1, {}),
     ("policy-openvla-oft", 103, 103, 0, {}),
     ("policy-pi05-robodojo", 184, 182, 2, {}),
 ])
@@ -257,7 +257,28 @@ def test_octo_explicit_cuda_extra_survives_flattened_lock_and_checks_only_active
     assert not result["base_dependency_conflicts"]
     assert result["extra_dependency_conflicts"] == [
         ["jax", "nvidia-cudnn-cu12", ">=9", versions["nvidia-cudnn-cu12"]]]
-    assert result["unresolved"]["jaxlib"]["reason"] == "missing-digest"
+    assert not result["unresolved"] and result["missing_sha256"]["jaxlib"] == pins["jaxlib"]
+
+
+@pytest.mark.parametrize("role", ["policy-octo", "bench-robodojo"])
+@pytest.mark.parametrize("fault", ["sha256", "url", "index", "bytes", "name", "sha256_basis", "duplicate"])
+def test_special_origins_bind_exact_official_issuer_and_worker_pin(role, fault):
+    _, lock = audit.updates.WHEEL_INPUTS[role]
+    path = audit.build.ROOT / lock
+
+    def change(current):
+        if path != current:
+            return current.read_bytes()
+        data = json.loads(current.read_bytes())
+        item, = data["origin_wheels"]
+        if fault == "duplicate":
+            data["origin_wheels"].append(item)
+        else:
+            item[fault] = "invalid"
+        return json.dumps(data).encode()
+
+    with pytest.raises(ValueError, match="official wheel"):
+        audit.candidates(role, change)
 
 
 @pytest.mark.parametrize("change", [

@@ -228,12 +228,15 @@ def test_http_reader_sees_real_premature_eof_and_requests_only_the_tail():
 
 @pytest.mark.parametrize("kind,name,source", [
     ("sdist", "something-1.tar.gz", ORIGIN),
+    ("vendor", "jaxlib-0.4.20+cuda12.cudnn89-cp310-cp310-manylinux2014_x86_64.whl",
+     "https://storage.googleapis.com/jax-releases/cuda12/"),
+    ("vendor", "triton-3.3.0-cp311-cp311-manylinux_2_27_x86_64.whl", "https://download-r2.pytorch.org/whl/"),
     ("vendor", "isaacsim_rl-5-cp311-none-manylinux_2_35_x86_64.whl", "https://pypi.nvidia.com/isaacsim-rl/"),
     ("vendor", "torch-2.7+cu128-cp311-cp311-manylinux_2_28_x86_64.whl", "https://download-r2.pytorch.org/whl/cu128/"),
 ])
 def test_explicit_source_and_vendor_batches(tmp_path, monkeypatch, kind, name, source):
     item = entry(name)
-    item.update(url=source + name.replace("+", "%2B"), indexed_size=kind == "sdist")
+    item.update(url=source + (name if name.startswith("jaxlib-") else name.replace("+", "%2B")), indexed_size=kind == "sdist")
     plan, stage, csv = tmp_path / "plan", tmp_path / "stage", tmp_path / "csv"
     stage.mkdir(mode=0o700)
     plan.write_text(json.dumps(inputs(item)))

@@ -107,11 +107,18 @@ def test_checked_in_inventory_preserves_unresolved_files_and_shared_pins():
     store = SimpleNamespace(wheels={}, sdists={})
     needs, holds = plan.collect(store, Path.read_bytes, list(plan.wheels.INVENTORIES), None)
     result = plan.summarize(needs, holds)
-    assert result["role_file_count"] == 893 + 10 and result["distinct_files"] < result["role_file_count"]
-    assert {r["name"] for r in holds[A]} == {"jaxlib"}
-    assert {r["name"] for r in holds["bench-robodojo"]} == {"triton"}
-    assert {"jaxlib", "triton"}.isdisjoint(
-        x["name"] for x in result["files"] if {"bench-robodojo", A} & set(x["roles"]))
+    assert result["role_file_count"] == 895 + 10 and result["distinct_files"] < result["role_file_count"]
+    for role, package in ((A, "jaxlib"), ("bench-robodojo", "triton")):
+        assert not holds[role]
+        matches = [p for p in needs.values() if role in p and p[role][0] == package]
+        (pins,) = matches
+        expected = pins[role][3]
+        item = {**expected, "requires_python": None, "yanked": False}
+        plan.check_file(item, pins)
+        with pytest.raises(ValueError):
+            plan.check_file({**item, "bytes": item["bytes"] + 1}, pins)
+        with pytest.raises(ValueError):
+            plan.check_file({**item, "url": "https://example.invalid/" + item["filename"]}, pins)
     with pytest.raises(ValueError, match="repack"):
         plan.collect(store, Path.read_bytes, [plan.openpi.FORK_ROLE], None)
 

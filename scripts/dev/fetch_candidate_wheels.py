@@ -33,6 +33,10 @@ def allowed_source(filename, url, kind):
         return False
     if kind == "vendor" and filename.endswith(".whl"):
         package = filename.split("-", 1)[0].replace("_", "-")
+        if package == "jaxlib" and "+cuda12.cudnn89-" in filename:
+            return url == "https://storage.googleapis.com/jax-releases/cuda12/" + filename
+        if package == "triton":
+            return url == "https://download-r2.pytorch.org/whl/" + filename
         if re.fullmatch(r"isaacsim(?:-[a-z0-9-]+)?", package):
             return url == f"https://pypi.nvidia.com/{package}/{filename}"
         return (package in {"torch", "torchvision", "torchaudio"} and "+cu128-" in filename
@@ -45,7 +49,7 @@ def add_source_arguments(parser):
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--source-archives", action="store_true", help="Only pinned PyPI source tarballs")
     group.add_argument("--vendor-sizes", nargs=2, metavar=("JSONL", "SHA256"),
-                       help="Only NVIDIA Isaac Sim or PyTorch cu128 wheels with reviewed HTTP size receipts")
+                       help="Only official vendor wheels with reviewed HTTP size receipts")
 
 
 def source_options(args):
