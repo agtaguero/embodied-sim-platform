@@ -275,6 +275,26 @@ def test_fresh_site_samples_are_absent_from_the_build_context_and_update_plan(re
     assert updates.plan(repo, changed, base=head)["deployment_paths"] == sorted(active)
 
 
+@pytest.mark.parametrize("name, consumers", [
+    ("octo", {"policy-octo"}), ("openpi", {"policy-openpi", "policy-openpi-robocasa"}),
+])
+def test_retired_dockerfile_fragments_only_select_their_policies_on_deletion(repo, name, consumers):
+    fragment = updates.IMAGES + name + ".dockerfile.inc"
+    other = updates.IMAGES + "other.dockerfile.inc"
+    base = commit(repo, **{fragment: "old build stage", other: "unknown"})
+    (repo / fragment).unlink()
+    removed = commit(repo)
+    restored = commit(repo, **{fragment: "new content"})
+    # Inspect the committed target even when the checkout already contains a newer file.
+    plan = updates.plan(repo, removed, base=base)
+    check_native_selection(plan, consumers)
+    assert not plan["deployment_paths"]
+    for previous in (base, removed):
+        assert updates.plan(repo, restored, base=previous)["deployment_paths"] == [fragment]
+    (repo / other).unlink()
+    assert updates.plan(repo, commit(repo), base=restored)["deployment_paths"] == [other]
+
+
 def test_chart_and_receipts_do_not_trigger_image_loops(repo):
     chart = "config/kubernetes/chart/values.yaml"
     actual = "config/kubernetes/cluster.json"

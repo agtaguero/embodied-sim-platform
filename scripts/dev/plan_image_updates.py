@@ -73,6 +73,10 @@ MIMICGEN_LOCKS = {
 STANDARD = {role: name for name, role in build.STANDARD_ROLES.items()}
 # Keep the original input families for provenance. Only the catalog decides what can build.
 OPENPI_ROLES = {"policy-openpi", "policy-openpi-robocasa"}
+RETIRED_BUILD_FRAGMENTS = {
+    IMAGES + "octo.dockerfile.inc": {"policy-octo"},
+    IMAGES + "openpi.dockerfile.inc": OPENPI_ROLES,
+}
 ROBODOJO_ROLES = {"bench-robodojo", "policy-pi05-robodojo"}
 SDIST_ROLES = ROBODOJO_ROLES | OPENPI_ROLES | {"bench-robotwin", "policy-octo"}
 NATIVE_PROPOSALS = SDIST_ROLES | {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
@@ -338,6 +342,10 @@ def compare(root, base, target, catalog, roles):
             return locks[path]
         if control_only(path):
             return {"control"}
+        # Older build commits include these stages. Only a deletion is a known
+        # recipe change. A new file at either path still requires site review.
+        if path in RETIRED_BUILD_FRAGMENTS and not git(root, "ls-tree", target, "--", path):
+            return RETIRED_BUILD_FRAGMENTS[path]
         if path.startswith("config/kubernetes/") and path.rsplit("/", 1)[-1].startswith("Dockerfile"):
             proposals = NATIVE_PROPOSALS if path == IMAGES + "Dockerfile.native" else set()
             return {r for r in roles if catalog[r].get("dockerfile") == path} | proposals
