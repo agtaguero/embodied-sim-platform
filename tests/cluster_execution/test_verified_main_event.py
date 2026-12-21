@@ -31,6 +31,14 @@ def workstation(update, tmp_path, monkeypatch):
                "--panda-repository", str(tmp_path / "panda"), "--maniskill-wheel", str(tmp_path / "locked.whl")]
 
     def suite(root, test):
+        # Exercise the actual runner boundary before substituting the Docker execution.
+        flow.runner._check_output(root, test)
+        command = flow.runner._command(test.output / "work", test.output / "results", test, "test-image")
+        assert "--network=none" in command
+        assert command[command.index("-m") + 1:] == [
+            "scripts.dev.local_regression", "--commit", test.commit, "--output", "/results/suite", "--reports-only",
+        ]
+        assert all(flow.runner.regression_tools.MOUNT not in arg and "/service-inputs" not in arg for arg in command)
         w.executed.append(test.commit)
         test.output.mkdir(mode=0o700)
         if w.fault == "busy":
