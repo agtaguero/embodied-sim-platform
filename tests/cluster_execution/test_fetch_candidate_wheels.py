@@ -224,3 +224,57 @@ def test_http_reader_sees_real_premature_eof_and_requests_only_the_tail():
     transfer.receive(opener, entry(), stream, 1)
     assert opener.calls == [None, "bytes=5-14"]
     assert stream.getvalue() == PAYLOAD
+
+
+@pytest.mark.parametrize("kind,name,source", [
+    ("sdist", "something-1.tar.gz", ORIGIN),
+    ("vendor", "isaacsim_rl-5-cp311-none-manylinux_2_35_x86_64.whl", "https://pypi.nvidia.com/isaacsim-rl/"),
+    ("vendor", "torch-2.7+cu128-cp311-cp311-manylinux_2_28_x86_64.whl", "https://download-r2.pytorch.org/whl/cu128/"),
+])
+def test_explicit_source_and_vendor_batches(tmp_path, monkeypatch, kind, name, source):
+    item = entry(name)
+    item.update(url=source + name.replace("+", "%2B"), indexed_size=kind == "sdist")
+    plan, stage, csv = tmp_path / "plan", tmp_path / "stage", tmp_path / "csv"
+    stage.mkdir(mode=0o700)
+    plan.write_text(json.dumps(inputs(item)))
+    csv.write_bytes(approved(item))
+
+    def digest(p):
+        return sha256(p.read_bytes()).hexdigest()
+
+    args = ["--plan", str(plan), digest(plan), "--approval", str(csv), digest(csv), "--stage", str(stage)]
+    monkeypatch.setattr(transfer, "build_opener", lambda *_: pytest.fail("Unexpected network request"))
+    with pytest.raises(SystemExit):
+        transfer.main(args)
+    if kind == "vendor":
+        sizes = tmp_path / "sizes"
+        row = dict(pin=item["sha256"], filename=name, size=len(PAYLOAD), estimate=len(PAYLOAD), status=200,
+                   range="bytes", encoding=None, transfer=None)
+        for change in ({"size": len(PAYLOAD) + 1}, {"status": 302}, {"range": None}, {"transfer": "chunked"},
+                       {"encoding": "gzip"}, {"filename": "different.whl"}, {"pin": "0" * 64}):
+            sizes.write_text(json.dumps({**row, **change}))
+            with pytest.raises(SystemExit):
+                transfer.main([*args, "--vendor-sizes", str(sizes), digest(sizes)])
+        sizes.write_text(json.dumps(row))
+        args += ["--vendor-sizes", str(sizes), digest(sizes)]
+    else:
+        args.append("--source-archives")
+    transfer.main(args)
+    response = reply()
+    response.geturl = lambda: item["url"]
+    transport = SimpleNamespace(open=lambda request, timeout: response)
+    monkeypatch.setattr(transfer, "build_opener", lambda *_: transport)
+    transfer.main(args + ["--fetch-bytes", str(len(PAYLOAD))])
+    assert (stage / name).read_bytes() == PAYLOAD
+    assert json.loads((stage / (name + ".json")).read_bytes())["url"] == item["url"]
+    for invalid in (item["url"] + "?download", item["url"].replace("https://", "https://x@"),
+                    item["url"].replace("https://", "http://")):
+        assert not transfer.allowed_source(name, invalid, kind)
+
+
+def test_explicit_source_does_not_allow_other_paths():
+    for name in ("other-2-cp311-none-any.whl", "torch-2+cu121-cp311-none-any.whl", "isaacsim-5.tar.gz"):
+        assert not transfer.allowed_source(name, "https://download-r2.pytorch.org/whl/cu128/" + name, "vendor")
+    assert not transfer.allowed_source("isaacsim-5-py3-none-any.whl",
+                                       "https://pypi.nvidia.com/wrong/isaacsim-5-py3-none-any.whl", "vendor")
+    assert not transfer.allowed_source("../first-1.tar.gz", ORIGIN + "../first-1.tar.gz", "sdist")

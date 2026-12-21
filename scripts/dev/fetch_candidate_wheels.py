@@ -1,4 +1,4 @@
-"""Stage explicitly approved PyPI wheel bytes. Review by default. No resolver, install, or catalog mutation."""
+"""Stage pinned PyPI wheels, or explicitly reviewed source and vendor batches. Review by default. No resolver, install, or catalog mutation."""
 
 import argparse
 from contextlib import contextmanager
@@ -27,10 +27,46 @@ FIELDS = ["filename", "sha256", "bytes", "url", "roles"]
 INTERRUPTED = (ConnectionError, IncompleteRead, SSLEOFError, socket.timeout)
 
 
-def pypi_wheel(filename, url):
+def allowed_source(filename, url, kind):
     directory = r"https://files\.pythonhosted\.org/packages/[a-f0-9]{2}/[a-f0-9]{2}/[a-f0-9]{60}/"
-    return (re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*\.whl", filename)
-            and re.fullmatch(directory + re.escape(filename), url))
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]+", filename):
+        return False
+    if kind == "vendor" and filename.endswith(".whl"):
+        package = filename.split("-", 1)[0].replace("_", "-")
+        if re.fullmatch(r"isaacsim(?:-[a-z0-9-]+)?", package):
+            return url == f"https://pypi.nvidia.com/{package}/{filename}"
+        return (package in {"torch", "torchvision", "torchaudio"} and "+cu128-" in filename
+                and url == "https://download-r2.pytorch.org/whl/cu128/" + filename.replace("+", "%2B"))
+    suffix = {"sdist": ".tar.gz", "wheel": ".whl"}.get(kind)
+    return suffix and filename.endswith(suffix) and re.fullmatch(directory + re.escape(filename), url)
+
+
+def add_source_arguments(parser):
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--source-archives", action="store_true", help="Only pinned PyPI source tarballs")
+    group.add_argument("--vendor-sizes", nargs=2, metavar=("JSONL", "SHA256"),
+                       help="Only NVIDIA Isaac Sim or PyTorch cu128 wheels with reviewed HTTP size receipts")
+
+
+def source_options(args):
+    if args.vendor_sizes:
+        path, pin = args.vendor_sizes
+        rows = [json.loads(line) for line in reviewed(Path(path), pin).splitlines()]
+        by_pin = {row["pin"]: row for row in rows}
+        if not rows or len(by_pin) != len(rows):
+            raise ValueError("Expected unique vendor size receipts")
+        return "vendor", by_pin
+    return ("sdist" if args.source_archives else "wheel"), {}
+
+
+def verified_length(item, kind, sizes):
+    if kind != "vendor":
+        return item["indexed_size"] is True
+    receipt = sizes.get(item["sha256"])
+    return (item["indexed_size"] is False and receipt is not None and receipt["filename"] == item["filename"]
+            and type(receipt["size"]) is int and receipt["size"] == receipt["estimate"] == item["bytes"]
+            and receipt["status"] == 200 and receipt["range"] == "bytes"
+            and receipt["encoding"] in (None, "identity") and receipt["transfer"] is None)
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -45,7 +81,7 @@ def reviewed(path, digest):
     return raw
 
 
-def approved_rows(plan, raw):
+def approved_rows(plan, raw, kind="wheel", sizes=None):
     """Bind every requested file to its reviewed release record before any network call."""
     entries = plan["files"]
     inventory = {r["sha256"]: r for r in entries}
@@ -61,12 +97,12 @@ def approved_rows(plan, raw):
         item = inventory.get(pin)
         if (None in row or None in row.values() or item is None or name in seen or item.get("yanked", False) is not False
                 or not re.fullmatch(r"[0-9a-f]{64}", pin)
-                or not pypi_wheel(name, row["url"])
-                or type(item["bytes"]) is not int or item["bytes"] <= 0 or item["indexed_size"] is not True
+                or not allowed_source(name, row["url"], kind)
+                or type(item["bytes"]) is not int or item["bytes"] <= 0 or not verified_length(item, kind, sizes or {})
                 or str(item["bytes"]) != row["bytes"] or item["filename"] != name or item["url"] != row["url"]
                 or not isinstance(item["roles"], list) or not item["roles"]
                 or not set(item["roles"]).issubset(row["roles"].split())):
-            raise ValueError("Unverified or conflicting PyPI wheel approval")
+            raise ValueError("Unverified or conflicting distribution approval")
         seen.add(name)
         row["bytes"] = item["bytes"]
     return rows
@@ -132,10 +168,10 @@ def validate_response(response, row, start):
         raise ValueError("Unexpected wheel response source, encoding, range or length")
 
 
-def receive(opener, row, stream, continuations):
+def receive(opener, row, stream, continuations, *, kind="wheel"):
     """Append only missing bytes in this call. Never restart a partial reply at zero."""
-    if not pypi_wheel(row["filename"], row["url"]):
-        raise ValueError("Expected the exact PyPI wheel source")
+    if not allowed_source(row["filename"], row["url"], kind):
+        raise ValueError("Expected the exact approved distribution source")
     size, offset, digest, segments = row["bytes"], 0, sha256(), []
     for attempt in range(continuations + 1):
         start = offset
@@ -186,7 +222,7 @@ def write_once(path, data):
         os.fsync(stream.fileno())
 
 
-def fetch(root, rows, approval, *, budget, continuations, opener):
+def fetch(root, rows, approval, *, budget, continuations, opener, kind="wheel"):
     if type(continuations) is not int or not 0 <= continuations <= 5:
         raise ValueError("Choose zero to five explicit continuations per wheel")
     if type(budget) is not int or budget != sum(r["bytes"] for r in rows):
@@ -197,7 +233,7 @@ def fetch(root, rows, approval, *, budget, continuations, opener):
         print("Receiving", filename, flush=True, file=sys.stderr)
         try:
             with NamedTemporaryFile(dir=root) as temporary:
-                segments = receive(opener, row, temporary, continuations)
+                segments = receive(opener, row, temporary, continuations, kind=kind)
                 temporary.flush()
                 os.fsync(temporary.fileno())
                 verify_existing_wheel(Path(temporary.name), row["sha256"])
@@ -221,18 +257,22 @@ def main(argv=None):
                         help="Use pinned catalog bytes with the original transfer receipts in this stage")
     parser.add_argument("--fetch-bytes", type=int, help="Transfer only a separately authorized exact byte count")
     parser.add_argument("--continuations", type=int, default=0, help="Authorized continuations per interrupted stream")
+    add_source_arguments(parser)
     args = parser.parse_args(argv)
     try:
         plan = json.loads(reviewed(Path(args.plan[0]), args.plan[1]))
         approval = args.approval[1]
-        rows = approved_rows(plan, reviewed(Path(args.approval[0]), approval))
+        kind, sizes = source_options(args)
+        if args.reuse_catalog and kind == "sdist":
+            raise ValueError("Archived wheel receipts cannot be used for source archives")
+        rows = approved_rows(plan, reviewed(Path(args.approval[0]), approval), kind, sizes)
         with reserve(args.stage):
             catalog = MaterialCatalog(*args.reuse_catalog, None) if args.reuse_catalog else None
             missing, archived = pending(args.stage, rows, approval, catalog=catalog)
             amount = sum(r["bytes"] for r in missing)
             if args.fetch_bytes is not None:
                 fetch(args.stage, missing, approval, budget=args.fetch_bytes,
-                      continuations=args.continuations, opener=build_opener(NoRedirects()))
+                      continuations=args.continuations, opener=build_opener(NoRedirects()), kind=kind)
             elif args.continuations:
                 raise ValueError("Review does not resume transfers")
         print(json.dumps({"approved_csv_sha256": approval, "files": len(rows), "existing": len(rows) - len(missing),
