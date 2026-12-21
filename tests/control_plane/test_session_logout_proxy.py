@@ -28,7 +28,7 @@ def _nginx_command(config, sockets, fragments):
         raise ValueError("Select a local Nginx executable or a pinned web image ID")
     if os.getuid() == 0:
         raise ValueError("Run the local container test as an unprivileged user")
-    argv = ["docker", "run", "--rm", "--pull=never", "--network=none", "--read-only", "--cap-drop=ALL",
+    argv = ["docker", "create", "--pull=never", "--network=none", "--read-only", "--cap-drop=ALL",
             "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=128m", "--cpus=1",
             "--user", f"{os.getuid()}:{os.getgid()}"]
     for path, mode in ((config, ""), (sockets, ""), (fragments, ",readonly")):
@@ -36,6 +36,44 @@ def _nginx_command(config, sockets, fragments):
             raise ValueError("Expected an ordinary local test mount")
         argv.extend(["--mount", f"type=bind,src={path},dst={path}{mode}"])
     return [*argv, "--entrypoint", "nginx", image]
+
+
+def _start_nginx(stack, argv):
+    if argv[:2] != ["docker", "create"]:
+        process = subprocess.Popen(argv)
+        stack.callback(process.wait, 5)
+        stack.callback(process.terminate)
+        return process
+
+    # A slow Docker create is not a slow Nginx listener. Keep the exact ID even
+    # if starting the container fails before the listener can be observed.
+    container = subprocess.check_output(argv, text=True).strip()
+    if not re.fullmatch(r"[0-9a-f]{64}", container):
+        raise ValueError("Docker did not return a test container ID")
+    options = dict(check=True, stdout=subprocess.DEVNULL, timeout=60)
+    stack.callback(subprocess.run, ["docker", "container", "rm", container], **options)
+    stack.callback(subprocess.run, ["docker", "stop", "-t", "5", container], **options)
+    subprocess.run(["docker", "start", container], **options)
+    return None
+
+
+@pytest.mark.parametrize("stage", ["start", "request"])
+def test_failed_proxy_probe_releases_only_its_own_container(stage, monkeypatch):
+    ident = "a" * 64
+    calls = []
+
+    def run(argv, **kwargs):
+        calls.append(argv)
+        if stage == "start" and argv[1] == "start":
+            raise subprocess.TimeoutExpired(argv, 60)
+
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: ident + "\n")
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(subprocess.TimeoutExpired if stage == "start" else RuntimeError), ExitStack() as stack:
+        _start_nginx(stack, ["docker", "create", "fixture"])
+        raise RuntimeError("request failed")
+    assert calls == [["docker", "start", ident], ["docker", "stop", "-t", "5", ident],
+                     ["docker", "container", "rm", ident]]
 
 
 @pytest.mark.parametrize("image", ["", "nginx:latest", "sha256:abcd", "sha256:" + "0" * 64 + " --extra"])
@@ -89,13 +127,12 @@ def test_browser_can_retry_store_failure_with_same_ticket(tmp_path):
             + f"include {fragments}/retry.server.conf; location = /oauth2/sign_out {{ "
             + f"include {fragments}/sign-out.location.conf; proxy_pass http://identity; }} location / {{ return 404; }} }} }}"
         )
-        process = subprocess.Popen([*nginx, "-e", str(tmp_path / "errors"), "-p", str(tmp_path),
-                                    "-c", str(conf), "-g", "daemon off;"])
-        stack.callback(process.wait, 5)
-        stack.callback(process.terminate)
+        process = _start_nginx(stack, [*nginx, "-e", str(tmp_path / "errors"), "-p", str(tmp_path),
+                                       "-c", str(conf), "-g", "daemon off;"])
         deadline = time.monotonic() + 5
         while not front.exists():
-            assert process.poll() is None and time.monotonic() < deadline
+            assert process is None or process.poll() is None
+            assert time.monotonic() < deadline, "Nginx did not create the test listener"
             time.sleep(.025)
         client = stack.enter_context(httpx.Client(transport=httpx.HTTPTransport(uds=str(front)), base_url="http://fixture.test"))
         client.cookies.set("fixture", "test-ticket", domain="fixture.test", path="/")
