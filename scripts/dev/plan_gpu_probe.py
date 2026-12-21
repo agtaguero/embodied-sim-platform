@@ -160,7 +160,7 @@ def _job(node, profile, report):
     return dict(apiVersion="batch/v1", kind="Job", metadata=metadata, spec=spec)
 
 
-def draft(*, reserve_vram_mib, protect_namespace, **files):
+def _prepare(*, reserve_vram_mib, protect_namespace, **files):
     """Only a complete, uncontested request snapshot can yield a draft. It cannot reserve a device."""
     if files.keys() != set(_INPUTS):
         raise ValueError("Supply all six pinned trial documents")
@@ -181,16 +181,24 @@ def draft(*, reserve_vram_mib, protect_namespace, **files):
         qualified=False, approved=False, submitted=False, deployed=False,
     )
     report["job"] = _job(node, ClusterProfile.from_dict(profile), report) if status == "review-required" else None
-    return report
+    return report, (node, plugin, profile, pods)
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+def draft(**options):
+    return _prepare(**options)[0]
+
+
+def add_inputs(parser):
     for key in _INPUTS:
         parser.add_argument("--" + key.replace("_", "-"), required=True, nargs=2, metavar=("FILE", "SHA256"),
                             help="Absolute JSON file and SHA-256 of the exact file bytes")
     parser.add_argument("--reserve-vram-mib", type=int, required=True)
     parser.add_argument("--protect-namespace", action="append", required=True, help="Repeat for all site namespaces")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    add_inputs(parser)
     try:
         result = draft(**vars(parser.parse_args(argv)))
     except (OSError, KeyError, IndexError, TypeError, AttributeError, ValueError):

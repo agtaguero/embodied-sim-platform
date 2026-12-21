@@ -369,6 +369,14 @@ def inspect_trial_quota(document, values, priority_class, protected_namespaces):
     config = values.get("clusterConfiguration")
     if not isinstance(config, dict) or config.get("namespace") != namespace:
         raise ValueError("The Chart and cluster configuration must name the same explicit namespace")
+    if "profiles" in config:
+        configured = config["profiles"]
+        if not isinstance(configured, list):
+            raise ValueError("Expected a list of trial profiles")
+        profiles = [ClusterProfile.from_dict(row) for row in configured]
+        by_id = {row.id: row.sha256 for row in profiles}
+        if len(profiles) != len(by_id) or by_id.get(profile.id) != profile.sha256:
+            raise ValueError("Trial configuration does not uniquely identify the frozen pair")
     storage = config.get("input_storage_classes", {})
     if not isinstance(storage, dict):
         raise ValueError("Expected a mapping of input storage classes")

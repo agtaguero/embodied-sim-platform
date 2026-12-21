@@ -124,6 +124,13 @@ class AttemptProtocol:
 
     @staticmethod
     def _validate_container(resources, image, evidence):
+        AttemptProtocol._validate_allocation(resources, evidence)
+        if evidence.get("image_digest") != image:
+            raise AttemptFenced("Worker image identity differs from the frozen execution profile")
+
+    @staticmethod
+    def _validate_allocation(resources, evidence):
+        """Check measured resources only. A business attempt also requires the frozen image and topology."""
         if not isinstance(evidence, dict) or evidence.get("schema") != "sim-platform-bootstrap.v1":
             raise AttemptFenced("Worker supplied no current resource bootstrap evidence")
         requirements = Resources.from_dict(resources)
@@ -136,8 +143,6 @@ class AttemptProtocol:
                 or not requirements.cpu_slots <= numeric("cpu_quota_slots") <= requirements.cpu_slots + .001
                 or not requirements.memory_mib <= numeric("memory_limit_mib") <= requirements.memory_mib + 1):
             raise AttemptFenced("Worker cgroup CPU/RAM bounds differ from the reserved profile")
-        if evidence.get("image_digest") != image:
-            raise AttemptFenced("Worker image identity differs from the frozen execution profile")
         devices, visible = evidence.get("gpu_devices"), evidence.get("cuda_visible_uuids")
         if not isinstance(devices, list) or not isinstance(visible, list) or len(devices) != requirements.gpu_count:
             raise AttemptFenced("Worker device count differs from its whole-GPU reservation")

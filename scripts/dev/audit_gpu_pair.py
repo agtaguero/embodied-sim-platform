@@ -21,15 +21,36 @@ from scripts.dev.check_gpu_pair import (
 from scripts.dev.gpu_pair_records import PeerLaunch, Review, inspect_bindings, inspect_jobs
 
 
-def _devices(profile, witness, physical):
-    """Keep the existing per-container bootstrap checks. Do not change exclusive-pair admission."""
-    card = witness["gpu_uuid"]
+def _physical_card(card):
     if not isinstance(card, str) or not re.fullmatch(r"GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", card):
         raise ValueError("Expected a complete physical GPU UUID from the node inventory")
+    return card
+
+
+def _plans(profile):
     topology = profile.policy["topology"]
     role = peer_role(topology)
     primary = container_resources(profile.resources.to_dict(), topology)
-    plans = {"worker": (profile.image, primary), role: (topology[role + "_image"], topology[role + "_resources"])}
+    return {"worker": (profile.image, primary), role: (topology[role + "_image"], topology[role + "_resources"])}
+
+
+def _device_reading(part, resources, card, physical):
+    available = part.get("ephemeral_storage_free_mib")
+    if (part.get("ephemeral_storage_evidence") != "filesystem_free_bytes_not_cgroup_quota"
+            or type(available) is not int or available < resources["ephemeral_storage_mib"]):
+        raise ValueError("Missing filesystem reading or insufficient space at trial startup")
+    device = part["gpu_devices"][0]
+    if (device["uuid"].lower() != card.lower() or device["memory_total_mib"] != physical
+            or device["memory_free_mib"] > physical):
+        raise ValueError("Trial devices or VRAM readings differ from the independent node inventory")
+    return device["memory_free_mib"]
+
+
+def _devices(profile, witness, physical):
+    """Keep the existing per-container bootstrap checks. Do not change exclusive-pair admission."""
+    card = _physical_card(witness["gpu_uuid"])
+    plans = _plans(profile)
+    role = peer_role(profile.policy["topology"])
     data = witness["evidence"]
     if set(data) & {"policy", "simulator"} != {role}:
         raise ValueError("Bootstrap peer differs from the trial")
@@ -37,15 +58,7 @@ def _devices(profile, witness, physical):
     for name, (image, resources) in plans.items():
         part = data if name == "worker" else data[name]
         AttemptProtocol._validate_container(resources, image, part)
-        available = part.get("ephemeral_storage_free_mib")
-        if (part.get("ephemeral_storage_evidence") != "filesystem_free_bytes_not_cgroup_quota"
-                or type(available) is not int or available < resources["ephemeral_storage_mib"]):
-            raise ValueError("Missing filesystem reading or insufficient space at trial startup")
-        device = part["gpu_devices"][0]
-        if (device["uuid"].lower() != card.lower() or device["memory_total_mib"] != physical
-                or device["memory_free_mib"] > physical):
-            raise ValueError("Trial devices or VRAM readings differ from the independent node inventory")
-        free[name] = device["memory_free_mib"]
+        free[name] = _device_reading(part, resources, card, physical)
     return plans, free
 
 
@@ -128,13 +141,15 @@ def _running_window(first, last):
     start, end, complete = _window(last)
     # The CPU initializer ran while the Pod already held both device requests. A
     # changed final record cannot erase an earlier observation of contention.
-    before, after = (pod["status"]["initContainerStatuses"][0] for pod in (first, last))
-    init_start, init_end, intact = _interval(before)
-    if (not intact or (init_start, init_end, intact) != _interval(after)
-            or any(before.get(key) != after.get(key) for key in ("containerID", "imageID"))):
-        complete = False
-    if init_start and (not start or init_start < start):
-        start, end = init_start, end or init_end
+    init_end = None
+    if first["status"].get("initContainerStatuses") or last["status"].get("initContainerStatuses"):
+        before, after = (pod["status"]["initContainerStatuses"][0] for pod in (first, last))
+        init_start, init_end, intact = _interval(before)
+        if (not intact or (init_start, init_end, intact) != _interval(after)
+                or any(before.get(key) != after.get(key) for key in ("containerID", "imageID"))):
+            complete = False
+        if init_start and (not start or init_start < start):
+            start, end = init_start, end or init_end
     final = {row["name"]: row["state"]["terminated"] for row in last["status"]["containerStatuses"]}
     intervals = []
     for record in first["status"]["containerStatuses"]:
@@ -226,6 +241,11 @@ def _containers(pod, plans, *, done):
             or type(init_status[0]["state"]["terminated"].get("exitCode")) is not int
             or init_status[0]["state"]["terminated"]["exitCode"] != 0):
         raise ValueError("Missing successful CPU initialization for this trial")
+    return _paired_containers(pod, plans, done=done)
+
+
+def _paired_containers(pod, plans, *, done):
+    spec, status = pod["spec"], pod["status"]
     actual = status["containerStatuses"]
     records = {c["name"]: c for c in actual}
     if (len(spec["containers"]) != 2 or len(actual) != 2 or set(records) != plans.keys()

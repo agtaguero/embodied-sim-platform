@@ -257,6 +257,22 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 这里不使用业务请求、模型、回调或终结器，不能用探针证据代替下方完整业务检查。
 已有[本机 Docker 对照](../validation/local-workstation-audit-20261220.md#单卡双容器的本机驱动检查)。
 
+用[探针读回工具](../../scripts/dev/audit_gpu_probe.py)复核试验。上面的命令保留全部参数，只把模块名
+换成 `scripts.dev.audit_gpu_probe`，追加 `--records "$PROBE_RECORDS_JSON" "$PROBE_RECORDS_SHA"`。
+记录文件使用绝对路径和独立保存的原件 SHA-256，包含下列字段。
+
+- `schema` 为 `sim-platform-gpu-probe-records.v1`。从独立核验的现场记录填入 `node_uid`、`job_uid`、
+  `pod_uid` 和物理卡完整 `gpu_uuid`。`cancelled` 仅在前台取消试验中为 true。
+- `active` 和 `finished` 各含当时的 `node`、`job`、`pods` 对象。两侧同时运行时采先一组，
+  两侧都退出且对象尚在时采后一组。正常完成要保留两条终止消息，取消要保留前台删除证据。
+- `drained` 含清理后的 `node`、`pods`。四次列表（含试验前）均用不同版本的全命名空间 PodList，
+  不按试验标签过滤。原件留在受限目录，报告仅列摘要和核对结果。
+
+退出码 0 表示所选场景的观察吻合。检查 `cancelled`、`byte_roundtrip_reported`、`exit_codes`、
+`device_windows`、`original_pod_absent`，区分取消、双侧字节读回和对象移除。退出码 1 表示证据缺失
+或相互矛盾，2 表示输入或绑定无法校验。快照不能证明来源、连续互斥、网络隔离、真实显存释放或可再次分配。
+运行时镜像标识只核对两次采集间的一致性。试验值含 `clusterConfiguration.profiles` 时必须唯一匹配原 profile。
+
 不同任务不在同一张卡上分时。多卡集群先沿用整卡池，把同一双卡 Pod 放在有足够设备的节点。
 保留 [Kubernetes DRA](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/)
 和 [NVIDIA GPU 驱动适配](https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu)的独立试验。
