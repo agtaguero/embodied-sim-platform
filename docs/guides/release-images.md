@@ -747,6 +747,31 @@ python3 -B -S -m scripts.dev.verified_main_event "${source_event[@]}" --build \
 换用 `--cache-only "$CACHE_LIMIT"` 可仅验证构建缓存，不能与 `--build` 并用。
 入口不会安装监听器，也不会上传、改站点或部署。调用时不要让外部 PR 代码控制本机运行器。
 
+### 主线构建后自动封存并生成计划
+
+已有正式账本、站点读回和逐角色验收命令时，两个主线入口的 `--build` 都可以追加下列参数。
+先按[本地封存](#从离线构建生成发布计划)准备独立目录与容量预算，核实站点、当前 values 和
+同修订 `observed-rN.json` 的摘要。仅更新镜像的批次适用。首次空站用首批构建流程。
+
+```bash
+prepare=(--prepare-release "$CANDIDATES" --store-limits "$STORE_LIMITS" "$STORE_LIMITS_SHA256"
+         --max-tar-bytes "$LIMIT_BYTES" --store-min-free-bytes "$RESERVE_BYTES"
+         --site "$SITE_FILE" "$SITE_SHA256" --accepted-values "$ACCEPTED_VALUES" "$VALUES_SHA256"
+         --observed-sha256 "$OBSERVED_SHA256")
+```
+
+将 `"${prepare[@]}"` 加到[带离线回归的命令](#从一次主线通知自动完成离线回归和构建)末尾。
+构建成功后先检查整批新增布局的下限，再按角色顺序导出，逐次在锁内核对实际字节。
+所有候选都要通过压缩层、解压后摘要、原标签和原构建回执检查，共享层在本次读回中只解压一次。
+返回成功时，同时核对 `decision`、`main_completion` 和 `prepared_release.plan_sha256`。
+`work/release/<角色>.json` 保存封存回执，`work/release/plan-rN.json` 保存下一版计划，
+其中 `work` 为原事件返回的工作目录，`rN` 是 `prepared_release.revision`。
+
+封存中断后保留已核验的构建。修复故障后原样重发通知，工具复查已留存的镜像和封存回执，
+只导出缺回执的角色。目录损坏、旧输出冲突或现场基线变化时停止，不覆盖原件。
+计划可交给[站点更新](#从站点批次生成更新计划)。仍需逐角色资格、现场读回和确认，
+此处不会启动 Job、写远程仓库、切换应用或清除本地镜像。
+
 ### 处理一次已验证的主线变更
 
 首个已验站点版本建立后，受控的本机运行器可将主线完整提交号与[回归回执](#生成本地软件回归回执)的摘要交给
@@ -828,7 +853,7 @@ python3 -B scripts/dev/local_main_event.py "${event[@]}" --build \
   入口会重新核对原请求、回归、批次、实际标签、主线与站点账本。全部匹配才会在站点锁内补齐原 `result.json`，
   返回 `reuse` 和 `main_completion`。检查点本身不能用于交付。缺少完整批次检查点、构建未完成或已暂停时，
   保留现场并按[整批构建](#先核对整批构建)规则处理，禁止自动重建。
-- `built` 或 `reuse` 只表示本地结果。按[站点批次](#从站点批次生成更新计划)补齐封存、资格和发布证据。
+- `built` 或 `reuse` 只表示本地结果。可[同时生成计划](#主线构建后自动封存并生成计划)，再按[站点批次](#从站点批次生成更新计划)补齐资格和发布证据。
   本入口没有启用监听器、发布镜像或更新运行中的工作负载。站点回退后仍需显式恢复并重算事件。
 
 本地主线入口只有在 `decision` 为 `built` 或 `reuse` 时才给出 `main_completion`。

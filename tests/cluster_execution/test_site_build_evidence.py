@@ -162,7 +162,7 @@ def site(stage, monkeypatch, tmp_path, capsys, request):
     capsys.readouterr()
     options = dict(handoff=handoff, inputs=inputs, limits=limits, bases=bases, extensions=[extension],
                    batch=engine.write(tmp_path / "batch", report), receipts=receipts)
-    return SimpleNamespace(repo=repo, commit=commit, path=state_path, options=options, args=args, tags=tags)
+    return SimpleNamespace(repo=repo, commit=commit, path=state_path, options=options, args=args, tags=tags, contents=objects)
 
 
 def verify(site, **overrides):

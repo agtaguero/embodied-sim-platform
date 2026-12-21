@@ -9,10 +9,11 @@ import subprocess
 import tempfile
 
 if __package__:
-    from . import build_image_batch as batch, local_regression, site_build_evidence as evidence, site_delivery as site
+    from . import build_image_batch as batch, local_regression, main_release, site_build_evidence as evidence, site_delivery as site
 else:
     import build_image_batch as batch
     import local_regression
+    import main_release
     import site_build_evidence as evidence
     import site_delivery as site
 
@@ -347,10 +348,13 @@ def run(root, args, *, expected_event_id=None):
             single.pinned(final, result_pin)
             response["main_completion"] = [result_pin, *args.regression]
     response.update(result, duplicate=not claimed, directory=str(directory), work=str(work))
+    if getattr(args, "prepare_release", None) and result["decision"] in {"built", "reuse"}:
+        response["prepared_release"] = main_release.prepare(root, args, event, request, directory, work, response)
     return response
 
 
 def arguments(parser, *, regression=True):
+    main_release.arguments(parser)
     parser.add_argument("--expect-main", dest="commit", required=True)
     parser.add_argument("--state", required=True, type=Path)
     for key in offline.DEFAULTS:
@@ -377,6 +381,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         args.extend_catalog = offline.catalog_extensions(args, *args.inputs)
+        main_release.validate(args)
         result = run(single.build.ROOT, args)
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, OSError, RuntimeError,
             subprocess.SubprocessError) as exc:

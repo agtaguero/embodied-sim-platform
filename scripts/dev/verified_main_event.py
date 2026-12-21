@@ -125,6 +125,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         args.extend_catalog = single.offline.catalog_extensions(args, *args.inputs)
+        events.main_release.validate(args)
         result = run(single.build.ROOT, args)
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, OSError, RuntimeError,
             subprocess.SubprocessError) as exc:
