@@ -45,7 +45,7 @@ def migrated(tmp_path, monkeypatch):
     lease = Mock(holder="controller", seconds=60, authority_open=True, db=Mock(broken=False))
     lease.campaign.return_value = None
     monkeypatch.setattr(orchestrator, "ControllerLease", lambda *_: lease)
-    worker = Mock()
+    worker = Mock(configuration=SimpleNamespace(routes={}, namespace="tests", artifact_backend="s3"))
     worker.store.directory = files
     worker.store.database.credential = credential
     worker.store.db.broken = False

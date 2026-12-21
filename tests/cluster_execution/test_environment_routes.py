@@ -33,8 +33,10 @@ def service(**targets):
 
 
 def setup_manager(tmp_path):
-    return Manager(tmp_path, cluster_execution=service(maniskill=profile("sapien", "a"),
-                                                       libero=profile("mujoco", "b")))
+    cluster = service(maniskill=profile("sapien", "a"), libero=profile("mujoco", "b"))
+    cluster.executor.configuration.controller_input_root = str(tmp_path / "inputs")
+    cluster.executor.configuration.controller_output_root = str(tmp_path / "outputs")
+    return Manager(tmp_path, cluster_execution=cluster)
 
 
 def result():
@@ -137,13 +139,14 @@ def test_pvc_cold_read_never_launches_a_worker_and_strict_probe_is_per_image(tmp
     manager = setup_manager(tmp_path)
     seen, cleared = [], []
 
-    def run(scope, key, handler, invocation, *, route, cancelled):
+    def run(self, scope, key, handler, invocation, *, route, cancelled):
         seen.append(route)
         assert handler == "runtime.probe" and not cancelled()
         handle = SimpleNamespace(cleanup_inputs=lambda: cleared.append(route))
         return nullcontext(SimpleNamespace(result=result(), handle=handle))
 
-    monkeypatch.setattr(runner, "RemoteWorkerRunner", lambda cluster: SimpleNamespace(run=run))
+    # Keep the real class for modules first imported during this test.
+    monkeypatch.setattr(runner.RemoteWorkerRunner, "run", run)
     assert manager.inspect_display()[1]["runtime_inspection"]["state"] == "unchecked"
     assert not seen
     catalog, system = manager.inspect_display(refresh=True)
@@ -162,7 +165,7 @@ def test_preflight_and_dispatch_bind_the_same_route_image_and_profile(tmp_path, 
     receipt = {"state": "succeeded", "cleanup_complete": True, "result_sha256": "a" * 64}
     cluster.executor.store = SimpleNamespace(get=lambda key: receipt, list=lambda: [])
 
-    def preflight(scope, task, handler, invocation, **kwargs):
+    def preflight(self, scope, task, handler, invocation, **kwargs):
         calls.append((handler, kwargs["route"], kwargs["profile"]))
         verified = runner.VerifiedRemoteResult(directory=None, manifest={}, result={"binding": {}, "cluster": {
             "profile_sha256": target.sha256, "image_digest": target.image}},
@@ -173,11 +176,12 @@ def test_preflight_and_dispatch_bind_the_same_route_image_and_profile(tmp_path, 
     class Submitted(Exception):
         pass
 
-    def begin(scope, task, handler, invocation, **kwargs):
+    def begin(self, scope, task, handler, invocation, **kwargs):
         calls.append((handler, kwargs["route"], kwargs["profile"]))
         raise Submitted
 
-    monkeypatch.setattr(runner, "RemoteWorkerRunner", lambda cluster: SimpleNamespace(run=preflight, begin=begin))
+    monkeypatch.setattr(runner.RemoteWorkerRunner, "run", preflight)
+    monkeypatch.setattr(runner.RemoteWorkerRunner, "begin", begin)
     binding = manager.prepare(spec)
     run = {**spec.model_dump(), "status": "queued", "execution_binding": binding}
     monkeypatch.setattr(manager.store, "get", lambda *args, **kw: run)
