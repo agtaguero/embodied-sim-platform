@@ -69,7 +69,7 @@ def fixture(tmp_path, fault="", command="plan_candidate_materials"):
     return launch, scratch
 
 
-@pytest.mark.parametrize("command", ["plan_candidate_materials", "ingest_openpi_source"])
+@pytest.mark.parametrize("command", ["plan_candidate_materials", "ingest_openpi_source", "ingest_openpi_tools"])
 def test_launcher_uses_only_pinned_dependencies_and_preserves_status(tmp_path, command):
     launch, scratch = fixture(tmp_path, command=command)
     run = launch("-I", "-S", "-B", command=command)

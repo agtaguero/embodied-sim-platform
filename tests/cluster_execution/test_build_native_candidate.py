@@ -43,6 +43,9 @@ def test_build_command_never_routes_to_a_remote_or_creates_unrequested_tags(tmp_
     bindings, refs = inputs()
     cmd = candidate.command(tmp_path, "default", bindings, refs, SHA, tag, role)
     assert cmd[:3] == ["docker", "buildx", "build"]
+    assert [cmd[i + 1] for i, flag in enumerate(cmd) if flag == "--ulimit"] == [
+        "cpu=900:930", "data=34359738368:34359738368",
+    ]
     assert {"--pull=false", "--network=none", "SIM_BUILD_OFFLINE=1", "SOURCE_COMMIT=" + SHA} <= set(cmd)
     assert not {"--pull", "--push", "--ssh", "--secret"} & set(cmd)
     assert cmd[cmd.index("--target") + 1] == target and cmd.count("--build-context") == 2

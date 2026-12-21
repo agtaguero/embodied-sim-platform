@@ -237,7 +237,8 @@ def compare(root, base, target, catalog, roles):
         if path == "scripts/dev/openpi_workspace.py":
             return {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo"}
         if path in {OPENPI_INPUTS, OPENPI_BUILD_TOOLS, OPENPI_LEROBOT, "scripts/dev/check_openpi_materials.py",
-                    "scripts/dev/openpi_lerobot.py", "scripts/dev/ingest_openpi_source.py"}:
+                    "scripts/dev/openpi_lerobot.py", "scripts/dev/ingest_openpi_source.py",
+                    "scripts/dev/ingest_openpi_tools.py"}:
             return {"policy-openpi", "policy-openpi-robocasa"}
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}

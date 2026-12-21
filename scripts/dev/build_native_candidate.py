@@ -73,7 +73,9 @@ def command(scratch, builder, bindings, arguments, commit, tag, role):
     contexts, routed = docker.build_contexts(bindings, arguments)
     context = scratch / "context"
     output = ["--load", "--tag", tag] if tag else ["--output=type=cacheonly"]
+    # These process limits apply to RUN commands. They do not bound the entire builder daemon.
     args = ["docker", "buildx", "build", "--provenance=false", *output,
+            "--ulimit", "cpu=900:930", "--ulimit", "data=34359738368:34359738368",
             "--metadata-file", str(scratch / "metadata.json"), "-f", str(context / "config/kubernetes/images/Dockerfile.native"),
             "--target", TARGETS[role], "--builder", builder, *contexts, "--platform=linux/amd64",
             "--pull=false", "--network=none", "--build-arg", "SIM_BUILD_OFFLINE=1",
