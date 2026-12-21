@@ -25,7 +25,8 @@ BUILD_HASHES = {"event_id", "state_sha256", "site_sha256", "delivery_epoch", "ha
 SITE_HASHES = {"site_file_sha256", "accepted_values_sha256", "accepted_values_fingerprint", "observed_sha256",
                "next_values_fingerprint", "chart_sha256"}
 RECEIPT_HASHES = {"staged_sha256", "local_sha256", "sealed_sha256"}
-BASES = evidence.single.offline.DEFAULTS
+offline = evidence.single.offline
+BASES = offline.DEFAULTS
 
 
 def catalog_at(root, commit):
@@ -139,7 +140,7 @@ def arguments(parser, source):
     for field in ("batch", "inputs", "limits", "site", "accepted-values"):
         group.add_argument("--" + field, nargs=2, metavar=pair)
     group.add_argument("--observed-sha256", help="Digest of observed-rN.json beside the accepted ledger")
-    group.add_argument("--extend-catalog", action="append", nargs=2, metavar=pair, default=[])
+    offline.catalog_arguments(group)
     group.add_argument("--role-receipt", nargs=5, action="append", metavar=("ROLE", "STAGED", "LOCAL", "SEALED", "SHA256"))
     for key in BASES:
         group.add_argument("--" + key.lower().replace("_", "-"))
@@ -150,7 +151,7 @@ def from_cli(args, root, check_receipt):
                 args.role_receipt)
     bases = {key: getattr(args, key.lower()) for key in BASES}
     if not args.handoff:
-        if any(v is not None for v in (*required, *bases.values())) or args.extend_catalog:
+        if any(v is not None for v in (*required, *bases.values())) or args.extend_catalog or args.catalog_chain:
             raise ValueError("Site evidence is only valid with --handoff")
         return None
     if not args.state or args.role or not all(required):
@@ -158,4 +159,4 @@ def from_cli(args, root, check_receipt):
     return assemble(root, args.state, args.commit, args.revision, site=args.site, accepted_values=args.accepted_values,
                     observed_sha256=args.observed_sha256, check_receipt=check_receipt, handoff=args.handoff,
                     batch=args.batch, inputs=args.inputs, limits=args.limits, bases=bases,
-                    receipts=args.role_receipt, extensions=args.extend_catalog)
+                    receipts=args.role_receipt, extensions=offline.catalog_extensions(args, *args.inputs))

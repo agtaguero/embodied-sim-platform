@@ -204,8 +204,8 @@ def main(argv=None):
         parser.add_argument("--" + key.lower().replace("_", "-"))
     for field in ("inputs", "limits"):
         parser.add_argument("--" + field, nargs=2, required=True, metavar=("FILE", "SHA256"))
-    for field in ("extend-catalog", "existing"):
-        parser.add_argument("--" + field, nargs=2, action="append", default=[], metavar=("FILE", "SHA256"))
+    single.offline.catalog_arguments(parser)
+    parser.add_argument("--existing", nargs=2, action="append", default=[], metavar=("FILE", "SHA256"))
     parser.add_argument("--scratch-directory", type=Path, required=True)
     parser.add_argument("--scratch-free-bytes", type=int, required=True)
     parser.add_argument("--staged", nargs=3, action="append", required=True, metavar=("FILE", "SHA256", "PEAK_BYTES"))
@@ -219,7 +219,9 @@ def main(argv=None):
     progress.add_argument("--resume", nargs=2, metavar=("FILE", "SHA256"),
                           help="Recheck the last pinned prefix with the same inputs and a new empty --build-directory")
     try:
-        result = run(single.build.ROOT, parser.parse_args(argv))
+        args = parser.parse_args(argv)
+        args.extend_catalog = single.offline.catalog_extensions(args, *args.inputs)
+        result = run(single.build.ROOT, args)
     except (KeyError, ValueError, TypeError, AttributeError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))

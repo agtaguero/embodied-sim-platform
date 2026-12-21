@@ -114,7 +114,9 @@ MuJoCo 采集使用 EGL，ManiSkill 和 Simpler 所用的 SAPIEN 同时需要 EG
 默认只做判定。单次和批量入口先用同一个 Linux 抽象 Unix 套接字互斥，再对所选暂存根加目录锁。
 同一网络命名空间内即使选择不同暂存根，也只有一个入口可以继续。构建子进程继承本机互斥锁。
 不同网络命名空间、旧工具和其他 Docker 写入者仍须单独协调。站点提供绝对路径和独立摘要。
-原件目录有追加批次时，按预检顺序传入相同的 `--extend-catalog FILE SHA256`。
+原件目录有追加批次时，按预检顺序传入相同的 `--extend-catalog FILE SHA256`，或传入一份
+[目录链清单](kubernetes-execution.md#从已封存的构件离线构建)及其独立摘要 `--catalog-chain FILE SHA256`。
+单个和整批构建、主线交接与事件处理、首批 CPU 评审及站点更新计划都支持这两种互斥写法。
 
 ```bash
 python3 -B scripts/dev/build_staged_image.py \
@@ -616,7 +618,7 @@ event=(--expect-main "$MAIN_COMMIT" --state "$SITE/releases.json"
 python3 -B scripts/dev/local_main_event.py "${event[@]}"
 ```
 
-按[交接](#核对本地主线事件)顺序追加 `--extend-catalog FILE SHA256`。新提交到达时，旧事件失效。
+沿用[交接](#核对本地主线事件)时的目录链参数。新提交到达时，旧事件失效。
 仅对仍是主线且已完成回归的最新提交重新比较当前账本。撤销了中间改动时可直接得到 `noop`。
 站点配置变化或缺少构件时先处理 `deployment-review` 或 `hold`。这些决定均不执行构建。
 
@@ -686,7 +688,7 @@ args=(--expect-main "$MAIN_COMMIT" --state "$SITE/releases.json"
 python3 scripts/dev/image_handoff.py "${args[@]}" --verify "$HANDOFF"
 ```
 
-按角色补充 `--export-python-image`，按顺序追加 `--extend-catalog FILE SHA256`。只检查 `refs/heads/main` 和全部在用自研角色。主线、站点、账本字节、材料索引及选择结果共同决定 `event_id`，供同一站点合并重复事件。已经存在 `pending.json`、主线移动或旧结果不符时，停止并重新对账。每次交接都要在使用前重算。
+按角色补充 `--export-python-image`，沿用[预检的目录链参数](#限制本机候选镜像)。只检查 `refs/heads/main` 和全部在用自研角色。主线、站点、账本字节、材料索引及选择结果共同决定 `event_id`，供同一站点合并重复事件。已经存在 `pending.json`、主线移动或旧结果不符时，停止并重新对账。每次交接都要在使用前重算。
 
 退出 0 时仍须区分 `noop` 和 `build`。退出 1 的 `hold` 需先解决 `blocked`，`deployment-review` 要核对站点配置，即使 `rebuild` 有内容也须先复核。退出 2 表示检查条件无效。这里只查索引和基础镜像元数据，不能替代载荷校验、磁盘守卫、集群现状和发布锁。不写站点，不启动构建、监听器或发布。首次部署和人工回退另走原流程。
 
@@ -861,8 +863,8 @@ python3 -B scripts/dev/review_local_image_retention.py \
 
 用 [review_cpu_pilot.py](../../scripts/dev/review_cpu_pilot.py) 复核同一提交上以 `--initial` 完成的整批结果。
 选定 `control`、`web`、`worker-data` 三个角色。使用构建时独立保存的输入摘要、站点预算和批次摘要。
-每组回执依次为材料暂存、本机普通镜像、封存镜像及封存文件的 SHA-256。清单扩展须按顺序追加
-`--extend-catalog FILE SHA256`。基础镜像参数传入上游固定引用，禁止用本机标签替代。
+每组回执依次为材料暂存、本机普通镜像、封存镜像及封存文件的 SHA-256。沿用[构建时的目录链参数](#限制本机候选镜像)。
+基础镜像参数传入上游固定引用，禁止用本机标签替代。
 
 ```bash
 python3 -B scripts/dev/review_cpu_pilot.py --commit "$COMMIT" --store "$CANDIDATES" \
@@ -954,7 +956,7 @@ python3 -B -m scripts.dev.plan_cpu_checks \
 输入文件取绝对路径，摘要取独立保存的原始文件 SHA-256。站点配置、已确认修订的完整 Helm 生效值
 （`helm get values --all -o json`）和 `observed-rN.json` 保存在私有目录。不要把这些文件、原始站点记录或计划提交到仓库。
 
-以仅一项重建为例。沿用交接时的基础镜像和所有 `--extend-catalog FILE SHA256` 参数。
+以仅一项重建为例。沿用交接时的基础镜像和目录链参数。
 多角色重复 `--role-receipt`，每组最后一个值是封存回执文件的摘要。目标必须是当前修订的下一号。
 
 ```bash

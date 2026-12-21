@@ -400,7 +400,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("staged", "inputs", "limits"):
         parser.add_argument("--" + field, required=True, nargs=2, metavar=("FILE", "SHA256"))
-    parser.add_argument("--extend-catalog", nargs=2, action="append", default=[], metavar=("FILE", "SHA256"))
+    offline.catalog_arguments(parser)
     parser.add_argument("--peak-bytes", type=int, required=True)
     parser.add_argument("--scratch-directory", type=Path, required=True)
     parser.add_argument("--scratch-free-bytes", type=int)
@@ -412,7 +412,9 @@ def main(argv=None):
     action.add_argument("--cache-only", type=int, metavar="MAX_TOTAL_CACHE_BYTES",
                         help="Verify a BuildKit solve under a total cache ceiling, without loading or tagging images")
     try:
-        result = run(build.ROOT, parser.parse_args(argv))
+        args = parser.parse_args(argv)
+        args.extend_catalog = offline.catalog_extensions(args, *args.inputs)
+        result = run(build.ROOT, args)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2))

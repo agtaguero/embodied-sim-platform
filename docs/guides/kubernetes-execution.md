@@ -546,6 +546,19 @@ python3 scripts/dev/check_offline_build.py --commit HEAD \
 未传参数时只用原目录。报告的 `catalog_chain` 按顺序列出原目录至最终目录的摘要，暂存回执只绑定最终目录和实际选中的对象。
 追加候选原件不会改变源码锁，也不会放行尚无独立配方的角色。
 
+多次使用同一批次序列时，可先用[目录链工具](../../scripts/dev/catalog_chain.py)核对并保存。以下示例追加两代，
+输出选在 `manifests/` 和 `blobs/` 之外的新文件，另行保存命令打印的 `sha256`。
+
+```bash
+python3 -B -m scripts.dev.catalog_chain --inputs "$SIM_MATERIAL_INPUTS" "$SIM_INPUTS_SHA256" \
+  --extend-catalog "$FIRST_CATALOG" "$FIRST_SHA256" \
+  --extend-catalog "$SECOND_CATALOG" "$SECOND_SHA256" --output "$CATALOG_CHAIN"
+```
+
+预检时保留原 `--inputs` 和摘要，把全部追加参数换成一次 `--catalog-chain "$CATALOG_CHAIN" "$CHAIN_SHA256"`。
+清单只记录输入摘要和按顺序排列的批次名、目录摘要。迁移构件库后，工具从新 `inputs.json` 所在库查找这些批次，
+按原规则逐代复核，不扫描其他批次。生成清单不读取包和镜像载荷，暂存时仍须核对选中对象。
+
 不指定基线时按首次检查处理。省略角色则取工作站登记的现役自研角色。含导出时另传 `--export-python-image`。
 初次引导本站时显式选择已具备配方的角色。日常检查在上述命令中按需选择一个基线。
 

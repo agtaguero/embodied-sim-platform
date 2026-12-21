@@ -64,7 +64,7 @@ def main(argv=None):
     parser.add_argument("--state", required=True, type=Path, help="Absolute site releases.json")
     parser.add_argument("--inputs", required=True, type=Path)
     parser.add_argument("--inputs-sha256", required=True)
-    parser.add_argument("--extend-catalog", action="append", nargs=2, metavar=("FILE", "SHA256"), default=[])
+    offline.catalog_arguments(parser)
     parser.add_argument("--verify", type=Path, help="Recompute and require this complete handoff")
     for key in offline.DEFAULTS:
         parser.add_argument("--" + key.lower().replace("_", "-"))
@@ -73,7 +73,7 @@ def main(argv=None):
         plan = review(
             offline.build.ROOT, args.expect_main, args.state, args.inputs, args.inputs_sha256,
             {key: getattr(args, key.lower()) for key in offline.DEFAULTS},
-            extensions=args.extend_catalog, verify=args.verify,
+            extensions=offline.catalog_extensions(args, args.inputs, args.inputs_sha256), verify=args.verify,
         )
     except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))

@@ -331,8 +331,9 @@ def main(argv=None):
     parser.add_argument("--state", required=True, type=Path)
     for key in offline.DEFAULTS:
         parser.add_argument("--" + key.lower().replace("_", "-"))
-    for key in ("regression", "inputs", "limits", "peaks", "existing", "extend-catalog"):
-        repeated = key in ("existing", "extend-catalog")
+    offline.catalog_arguments(parser)
+    for key in ("regression", "inputs", "limits", "peaks", "existing"):
+        repeated = key == "existing"
         parser.add_argument("--" + key, nargs=2, metavar=("FILE", "SHA256"),
                             required=key in ("regression", "inputs"), action="append" if repeated else "store",
                             default=[] if repeated else None)
@@ -344,6 +345,7 @@ def main(argv=None):
                         help="Check this update in the build cache without claiming the publication event")
     args = parser.parse_args(argv)
     try:
+        args.extend_catalog = offline.catalog_extensions(args, *args.inputs)
         result = run(single.build.ROOT, args)
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, OSError, RuntimeError,
             subprocess.SubprocessError) as exc:

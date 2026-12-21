@@ -67,7 +67,7 @@ def main(argv=None):
     parser.add_argument("--max-tar-bytes", type=int, required=True, help="Expansion limit in bytes per CPU image")
     for field in ("batch", "inputs", "limits"):
         parser.add_argument("--" + field, nargs=2, metavar=("FILE", "SHA256"), required=True)
-    parser.add_argument("--extend-catalog", action="append", nargs=2, metavar=("FILE", "SHA256"), default=[])
+    offline.catalog_arguments(parser)
     parser.add_argument("--role-receipt", action="append", nargs=5, required=True,
                         metavar=("ROLE", "STAGED", "LOCAL", "SEALED", "SHA256"))
     for key in BASES:
@@ -76,7 +76,8 @@ def main(argv=None):
     try:
         result = review(offline.build.ROOT, args.commit, store=args.store, max_tar_bytes=args.max_tar_bytes,
                         batch=args.batch, inputs=args.inputs, limits=args.limits, receipts=args.role_receipt,
-                        bases={k: getattr(args, k.lower()) for k in BASES}, extensions=args.extend_catalog)
+                        bases={k: getattr(args, k.lower()) for k in BASES},
+                        extensions=offline.catalog_extensions(args, *args.inputs))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))

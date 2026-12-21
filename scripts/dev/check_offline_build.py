@@ -24,6 +24,58 @@ else:
 
 
 DEFAULTS = ("PYTHON_IMAGE", "NODE_IMAGE", "WEB_IMAGE", "EXPORT_PYTHON_IMAGE")
+CHAIN_SCHEMA = "sim-platform-catalog-chain.v1"
+MAX_CHAIN_BYTES = 2**20
+
+
+def catalog_arguments(parser):
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--extend-catalog", action="append", nargs=2, metavar=("FILE", "SHA256"), default=[],
+                       help="Additive catalog and independent pin. Repeat in order from the original batch")
+    group.add_argument("--catalog-chain", action="append", nargs=2, metavar=("FILE", "SHA256"),
+                       help="One pinned catalog_chain.py manifest for these inputs")
+
+
+def catalog_batch(name):
+    if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", name):
+        raise ValueError("Expected an ordinary catalog batch name")
+    return name
+
+
+def catalog_extensions(args, inputs, checksum):
+    """Expand only the pinned list. Every consumer still verifies the inputs and each additive transition."""
+    if not args.catalog_chain:
+        return args.extend_catalog
+    if len(args.catalog_chain) != 1:
+        raise ValueError("Supply a single --catalog-chain")
+    filename, pin = args.catalog_chain[0]
+    path = Path(filename).absolute()
+    if path != path.resolve() or not path.is_file():
+        raise ValueError("Expected an ordinary catalog chain file")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_CHAIN_BYTES + 1)
+    if len(raw) > MAX_CHAIN_BYTES or sha256(raw).hexdigest() != pin:
+        raise ValueError("Oversized catalog chain or digest mismatch")
+
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("Duplicate catalog chain field")
+        return obj
+
+    data = json.loads(raw, object_pairs_hook=unique)
+    if (not isinstance(data, dict) or data.keys() != {"schema", "inputs_sha256", "extensions"}
+            or data["schema"] != CHAIN_SCHEMA or data["inputs_sha256"] != checksum
+            or not isinstance(data["extensions"], list) or not data["extensions"]):
+        raise ValueError("Expected a catalog chain bound to these inputs")
+    manifests = Path(inputs).absolute().parent.parent
+    result = []
+    for entry in data["extensions"]:
+        if (not isinstance(entry, dict) or entry.keys() != {"batch", "sha256"}
+                or not isinstance(entry["sha256"], str) or not re.fullmatch("[0-9a-f]{64}", entry["sha256"])):
+            raise ValueError("Invalid catalog chain entry")
+        result.append([str(manifests / catalog_batch(entry["batch"]) / "catalog.json"), entry["sha256"]])
+    return result
 
 
 def extended_catalog(manifest, store, extensions):
@@ -188,8 +240,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inputs", required=True, type=Path)
     parser.add_argument("--inputs-sha256", required=True, help="Independently recorded input digest")
-    parser.add_argument("--extend-catalog", action="append", nargs=2, metavar=("FILE", "SHA256"), default=[],
-                        help="Additive catalog and independent pin. Repeat in order from the original batch")
+    catalog_arguments(parser)
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--role", action="append", default=[])
     mode = parser.add_mutually_exclusive_group()
@@ -212,7 +263,8 @@ def main():
             {key: getattr(args, key.lower()) for key in DEFAULTS},
             verify_layers=args.verify_layers, check_docker=args.check_docker, base=args.base, state=state,
             stage_directory=args.stage_directory, min_free_bytes=args.min_free_bytes,
-            max_tar_bytes=args.verify_diff_ids, extensions=args.extend_catalog, local_bases=args.local_bases,
+            max_tar_bytes=args.verify_diff_ids, local_bases=args.local_bases,
+            extensions=catalog_extensions(args, args.inputs, args.inputs_sha256),
         )
     except (KeyError, TypeError, AttributeError, ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
