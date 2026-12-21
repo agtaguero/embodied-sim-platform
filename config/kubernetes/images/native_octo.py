@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sys
 import sysconfig
+import tempfile
 
 
 def documentation_owner(path, hashes):
@@ -70,6 +71,13 @@ def main():
             if sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise ValueError("Octo input changed: " + name)
     import tensorflow as tf
+    from etils import epath
+
+    # Match the directory stat Orbax performs on the mounted checkpoint step.
+    with tempfile.TemporaryDirectory() as step:
+        info = epath.Path(step).stat()
+        if not (info.is_directory and info.owner and info.group):
+            raise ValueError("Octo cannot resolve checkpoint ownership as the runtime user")
 
     if tf.config.list_physical_devices("GPU"):
         raise ValueError("Unexpected GPU visible during Octo import verification")
@@ -88,7 +96,7 @@ def main():
         raise ValueError("Octo CPU policy interface or import provenance changed")
     print(json.dumps(dict(source=spec["revision"], bridge=policy["revision"], model_import=True,
                           inference_import=True, docs_conf_provider=owner, docs_conf_matches_reference=owner == "optax",
-                          docs_conf_used=False, weights_loaded=False, inference_verified=False), sort_keys=True))
+                          docs_conf_used=False, checkpoint_stat=True, weights_loaded=False, inference_verified=False), sort_keys=True))
 
 
 if __name__ == "__main__":

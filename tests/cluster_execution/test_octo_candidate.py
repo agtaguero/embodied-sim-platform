@@ -126,7 +126,10 @@ def test_no_other_held_stage_or_simulator_payload_is_used(tmp_path):
     digest = octo.dockerfile(tmp_path, read)
     body = (tmp_path / octo.DOCKERFILE).read_bytes()
     assert sha256(body).hexdigest() == digest
-    assert b"FROM native-runtime AS octo-candidate" in body
+    stage = body.split(b"FROM native-runtime AS octo-candidate\n")[1]
+    probe = stage.index(b"config/kubernetes/images/native_octo.py")
+    assert stage.index(b"getent group 1000") < stage.index(b"getent passwd 1000") < stage.index(b"USER 1000:1000") < probe
+    assert b"USER root" not in stage[probe:]
     assert b" AS oft-candidate" not in body and b" AS simpler-bench" not in body
     assert b"inspect_interpreter" in body and b"/policy-octo/bin/python -I -B" in body
     assert b"install_native.py --install-sources" in body and b"USER 1000:1000" in body
