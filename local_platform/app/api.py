@@ -36,13 +36,17 @@ def mount_platform_api(app, manager, generation):
 
     @app.get("/api/benchmarks")
     def benchmarks(refresh: bool = False):
-        return {"items": manager.inspect_display(refresh)[0]}
+        catalog, info = manager.inspect_display(refresh)
+        if info.get("hardware_scope") == "controller":
+            return {"items": catalog, "runtime_inspection": info["runtime_inspection"]}
+        return {"items": catalog}
 
 
     @app.get("/api/system")
     def system(response: Response, refresh: bool = False):
         info = manager.inspect_display(refresh)[1]
-        if refresh and info["runtime_inspection"].get("task_id") and info["runtime_inspection"]["refreshing"]:
+        if (refresh and info["runtime_inspection"]["refreshing"]
+                and (info["runtime_inspection"].get("task_id") or info.get("hardware_scope") == "controller")):
             response.status_code = 202
         return info
 

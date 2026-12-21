@@ -238,3 +238,38 @@ def test_batch_runs_store_the_same_record_shape_as_single_runs(client):
     assert set(alone) <= set(member)
     assert member["submission_origin"] == "batch" and alone["submission_origin"] == "run"
     assert member["created_at"] == batch["created_at"] and member["status"] == "queued"
+
+
+def test_scoped_batch_uses_static_selection_and_checks_every_member_before_writing(client, monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from local_platform.benchmarks import catalog
+
+    manager = client.app.state.manager
+    monkeypatch.setattr(manager, "cluster_execution", SimpleNamespace(environment_routes={"libero": "generic_run.libero"}))
+    monkeypatch.setattr(manager, "inspect", lambda: pytest.fail("suite selection ran a cross-image probe"))
+    monkeypatch.setattr(catalog, "manifest", lambda key: {"tasks": [
+        {"id": "alpha", "suite": "first", "max_episode_steps": 10},
+        {"id": "beta", "suite": "first", "max_episode_steps": 20},
+        {"id": "gamma", "suite": "second", "max_episode_steps": 30},
+    ]})
+    checked = []
+
+    def preflight(spec):
+        checked.append((spec.task_id, spec.backend_id, spec.max_steps))
+        if spec.task_id == "beta":
+            raise HTTPException(409, "beta asset missing")
+        return {"cluster": {"image_digest": "test"}, "python": "/app/.venv/bin/python", "versions": {}}
+
+    monkeypatch.setattr(manager, "_prepare_cluster", preflight)
+    payload = {"benchmark_id": "libero", "suite": "first"}
+    assert client.post("/api/batches", json={**payload, "task_ids": ["gamma"]}).status_code == 422
+    assert not checked
+    response = client.post("/api/batches", json=payload)
+    assert response.status_code == 409 and "beta" in response.text
+    assert checked == [("alpha", "mujoco", 10), ("beta", "mujoco", 20)]
+    assert client.get("/api/runs").json()["items"] == []
+    assert client.get("/api/batches").json()["items"] == []
+    accepted = client.post("/api/batches", json={**payload, "task_ids": ["alpha"]})
+    assert accepted.status_code == 202, accepted.text
+    assert len(accepted.json()["run_ids"]) == 1

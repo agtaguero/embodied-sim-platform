@@ -76,6 +76,24 @@ profile 的 `routes` 为可信业务
 | `capture.portable`、`capture.maniskill`、`capture.robotwin` | `capture.catalog`、`capture.freeze`、`capture` | 按 recipe 选择 MuJoCo、ManiSkill、RoboTwin profile，整段交互会话保留同一个 Pod |
 | `capture_publication` | `capture.publish` | `cpu-data`，读回完整录制并形成发布产物 |
 
+单独构建的环境镜像可在 `routes` 配置 `generic_run.<benchmark>`，例如将
+`generic_run.maniskill` 指向通过本站验证的 ManiSkill 环境 profile。可选基准为
+`maniskill`、`libero`、`robocasa`、`robotwin` 和 `simpler`。该 profile 必须
+分配 GPU，同时声明 `runtime.probe`、`service.evaluation_preflight` 和
+`service.evaluation`，不能带策略容器或外部模型宿主。使用 CPU 物理仍需满足
+原生执行的设备要求。示例映射不提供可直接发布的镜像或显存验收证明。
+
+一旦配置其中一条，只有明确列出的基准才能发起环境检查和通用运行。未列出的
+基准仍可浏览，不会回退到唯一候选或通用镜像。未启用分基准路由的站点保留
+原有 `runtime_inspection` 和 `generic_run` 行为。模型评测仍使用已登记的
+模型资格和冻结 profile。
+
+工作台主动刷新时，每个已配置基准独立检查。对象存储模式下，重复请求共享
+各自的检查任务。系统页硬件信息属于控制端，基准检查只采纳目标镜像中
+清单一致的同名结果。展示缓存不能放行执行。单项和整套任务均在实际镜像预检，
+整套预检全部通过才一次性创建运行。预检后若路由、profile 或镜像摘要变化，
+需重新冻结。
+
 离线试点从所有 profile 的 `handlers` 和路由表同时移除 `cli.data_acquisition`，也移除 `official_acquisition` 路由。仅删路由仍可能选中唯一声明该处理器的 profile。未配置时，新获取、重新获取和可能触发下载的复核在入队前返回原因，已有操作仍可查询或取消。配合网络策略限制任务出站，启用官方获取前复核来源和传输预算。只有数据处理镜像时也不声明导出处理器，工作台保留已有导出文件的下载入口。
 
 普通数据集 ZIP 下载在对象存储模式下从已登记的文件修订和对象版本读取。控制面只暂存索引，

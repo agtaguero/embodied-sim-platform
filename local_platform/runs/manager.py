@@ -100,7 +100,10 @@ class Manager:
                 if refresh:
                     runtimes.invalidate_probe_cache()
                 cluster = getattr(self, "cluster_execution", None)
-                if cluster is not None:
+                if getattr(cluster, "environment_routes", None):
+                    from .environment_display import inspect_routes
+                    catalog, system = inspect_routes(cluster, self.stop.is_set)
+                elif cluster is not None:
                     import uuid
                     from local_platform.cluster_execution.runner import RemoteWorkerRunner
                     inspected = RemoteWorkerRunner(cluster).run("runtime_inspection", "runtime-" + uuid.uuid4().hex,
@@ -143,7 +146,12 @@ class Manager:
         cluster = getattr(self, "cluster_execution", None)
         probes = getattr(cluster, "display_probes", None)
         status_update, published = {}, None
-        if probes is not None:
+        routes = getattr(cluster, "environment_routes", None)
+        observations = {}
+        if routes and probes is not None:
+            from .environment_display import observe_routes
+            observations = observe_routes(probes, routes, config, refresh)
+        elif probes is not None:
             try:
                 status_update, published = probes.observe(
                     "runtime_inspection", "runtime.probe", {"config": {}}, route="runtime_inspection",
@@ -157,7 +165,8 @@ class Manager:
             self.inspect(refresh=True)
         with self.display_lock:
             with self.cache_lock:
-                needs_cold = not (self.cached is not None and self.cached_config == key)
+                needs_cold = (self.cached is None or self.cached_config != key
+                              or bool(routes and probes is not None))
                 cold = self.display_cached
             if needs_cold and (cold is None or cold[0] != key):
                 # Even package metadata can block on a broken interpreter.
@@ -171,7 +180,7 @@ class Manager:
                 if self.config() != config:
                     raise HTTPException(409, "运行时设置已改变，请重新读取")
                 checked = self.cached is not None and self.cached_config == key
-                snapshot = self.cached if checked else cold
+                snapshot = self.cached if checked and not (routes and probes is not None) else cold
                 assert snapshot is not None
                 catalog, system = deepcopy(snapshot[1:])
                 error = self.inspection_error[1] if self.inspection_error and self.inspection_error[0] == key else None
@@ -179,6 +188,15 @@ class Manager:
                           "checked_at": self.inspection_checked_at if checked else None,
                           "stale": bool(checked and time.monotonic() - self.cached[0] > 30),
                           "refreshing": self.inspection_pending == key, "error": error}
+                if routes:
+                    from .environment_display import merge
+                    if probes is not None or not checked:
+                        return merge(routes, observations, catalog, system)
+                    for item in catalog:
+                        if item["id"] in routes:
+                            item["runtime_inspection"].update(status)
+                    system["runtime_inspection"] = status
+                    return catalog, system
                 if status_update:
                     if published is not None:
                         catalog, system = published["catalog"], published["system"]
@@ -400,13 +418,16 @@ class Manager:
         from local_platform.cluster_execution.runner import RemoteWorkerRunner
         import uuid
         cluster = self.cluster_execution
+        route = "generic_run"
         if spec.purpose == "model_evaluation" and spec.model_id:
             profile = cluster.profile_for_model(spec.model_id, self.models, "service.evaluation", "generic_run")
         else:
             try:
-                profile = cluster.profile_for("service.evaluation", route="generic_run")
+                from local_platform.cluster_execution.environment_routes import environment_profile
+                route, profile = environment_profile(cluster, spec.benchmark_id)
             except ValueError as exc:
-                raise HTTPException(503, "本站尚未配置可用的通用运行镜像（generic_run），运行未创建") from exc
+                target = f"generic_run.{spec.benchmark_id}" if getattr(cluster, "environment_routes", None) else "generic_run"
+                raise HTTPException(503, f"本站尚未配置可用的通用运行镜像（{target}），运行未创建") from exc
         if spec.purpose == "model_evaluation" and spec.model_id and not str(spec.model_id).startswith("mv_"):
             from local_platform.vla.resources import require_model_vram
             require_model_vram(profile, self.models.model(spec.model_id))
@@ -424,12 +445,14 @@ class Manager:
                 inputs["qualification.json"] = canonical(proof)
                 invocation["qualification_file"] = {"$input": "qualification.json"}
         verified = RemoteWorkerRunner(cluster).run("evaluation_preflight", "epreflight-" + uuid.uuid4().hex,
-            "service.evaluation_preflight", invocation, inputs=inputs, route="generic_run", profile=profile, cancelled=self.stop.is_set)
+            "service.evaluation_preflight", invocation, inputs=inputs, route=route, profile=profile, cancelled=self.stop.is_set)
         with verified:
             binding = verified.result["binding"]
             identity = verified.result["cluster"]
             if identity["profile_sha256"] != profile.sha256 or identity["image_digest"] != profile.image:
                 raise ValueError("Generic preflight must use the actual evaluation image/profile")
+            if route != "generic_run":
+                identity = {**identity, "environment_route": route}
             verified.handle.cleanup_inputs()
             return {**binding, "cluster": {**identity, "preflight_attempt_id": verified.attempt["attempt_id"],
                                           "preflight_result_sha256": verified.attempt["result_sha256"]}}
@@ -445,10 +468,14 @@ class Manager:
                 return
         binding = run.get("execution_binding", {})
         identity = binding.get("cluster", {})
-        profile = (cluster.profile_for_model(run["model_id"], self.models, "service.evaluation", "generic_run")
-                   if run.get("purpose") == "model_evaluation" and run.get("model_id")
-                   else cluster.profile_for("service.evaluation", route="generic_run"))
-        if identity.get("image_digest") != profile.image or identity.get("profile_sha256") != profile.sha256:
+        if run.get("purpose") == "model_evaluation" and run.get("model_id"):
+            route = "generic_run"
+            profile = cluster.profile_for_model(run["model_id"], self.models, "service.evaluation", route)
+        else:
+            from local_platform.cluster_execution.environment_routes import environment_profile
+            route, profile = environment_profile(cluster, run.get("benchmark_id"))
+        if (identity.get("image_digest") != profile.image or identity.get("profile_sha256") != profile.sha256
+                or identity.get("environment_route", "generic_run") != route):
             raise RuntimeError("旧本机运行或已变化的云端镜像不能执行；请重新冻结运行")
         receipt = cluster.executor.store.get(identity["preflight_attempt_id"])
         if (receipt["state"] != "succeeded" or not receipt["cleanup_complete"]
@@ -472,7 +499,7 @@ class Manager:
                     proof = cluster.model_qualifications.binding(run["model_id"], profile)
                     inputs["qualification.json"] = canonical(proof)
                     invocation["qualification_file"] = {"$input": "qualification.json"}
-            handle = runner.begin("generic_run", run_id, "service.evaluation", invocation, inputs=inputs, route="generic_run", profile=profile)
+            handle = runner.begin("generic_run", run_id, "service.evaluation", invocation, inputs=inputs, route=route, profile=profile)
         with self.proc_lock:
             cancelled = self.stop.is_set() or self.store.get(run_id)['status'] not in {'queued', 'running'}
             if not cancelled:

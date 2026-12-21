@@ -336,3 +336,58 @@ def test_public_process_restart_keeps_http_receipts_and_resource_bytes(public_en
                 downloaded = replica.get(resource.base(asset) + "/content", params={"path": "scene.xml"})
                 assert downloaded.status_code == 200 and downloaded.content == resource.XML
                 assert replica.get("/api/protocol-plans").json()["total"] == 1
+
+
+def test_per_benchmark_probes_use_distinct_tasks_and_coalesce_across_replicas(public_environment, tmp_path, monkeypatch):
+    from local_platform.cluster_execution.configuration import ClusterProfile, GPUClass
+    from local_platform.execution_capacity.resources import Resources
+
+    path = Path(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
+    config = json.loads(path.read_bytes())
+    for key, pin in (("maniskill", "a"), ("libero", "b")):
+        gpu = GPUClass("test", "test", 8192, {"nvidia.com/gpu.product": "test",
+                       "execution.sim-platform.io/gpu-sharing": "exclusive"})
+        profile = ClusterProfile(key, f"test/{key}@sha256:" + pin * 64,
+                                 ("runtime.probe", "service.evaluation_preflight", "service.evaluation"),
+                                 Resources(2, 4096, 4096, 4096), gpu_class=gpu)
+        config["profiles"].append(asdict(profile))
+        config["routes"]["generic_run." + key] = key
+    path.write_text(json.dumps(config))
+
+    def replica(name):
+        monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / name))
+        return TestClient(create_api(), headers=public_environment)
+
+    def statuses(api):
+        response = api.get("/api/benchmarks")
+        assert response.status_code == 200, response.text
+        return {x["id"]: x["runtime_inspection"] for x in response.json()["items"]}
+
+    with replica("first") as first, replica("second") as second:
+        assert statuses(first)["maniskill"]["state"] == "unchecked"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda api: api.get("/api/system?refresh=true"), (first, second)))
+        assert [r.status_code for r in responses] == [202, 202], [r.text for r in responses]
+        assert all(r.json()["runtime_inspection"]["refreshing"] for r in responses)
+        queued = statuses(first)
+        assert queued == statuses(second)
+        assert queued["maniskill"]["task_id"] != queued["libero"]["task_id"]
+        assert "未配置" in queued["robocasa"]["error"]
+        assert all(queued[k]["phase"] == "QUEUED" for k in ("libero", "maniskill"))
+        store = first.app.state.protocol.store
+        with store.unit_of_work(read_only=True):
+            assert store.db.execute("SELECT count(*) FROM tasks WHERE scope='runtime_inspection'").fetchone()[0] == 2
+
+    with replica("restarted") as restarted:
+        assert statuses(restarted) == queued
+        task = queued["maniskill"]["task_id"]
+        revision = restarted.get(f"/api/v2/tasks/{task}").json()["revision"]
+        response = restarted.post(f"/api/v2/tasks/{task}/cancel", json={"expected_revision": revision},
+                                  headers={"Idempotency-Key": "cancel-maniskill"})
+        assert response.status_code == 202
+        cancelled = statuses(restarted)
+        assert cancelled["maniskill"]["phase"] == "CANCELLED" and cancelled["libero"] == queued["libero"]
+        response = restarted.get("/api/benchmarks?refresh=true").json()
+        assert response["runtime_inspection"]["refreshing"]
+        assert statuses(restarted)["maniskill"]["task_id"] != task
+        assert statuses(restarted)["libero"] == queued["libero"]

@@ -26,7 +26,10 @@ class ClusterService:
 
     def __init__(self, executor, *, interval=1.0):
         self._native_model_catalogs = ReadCache(max_entries=8)
+        from .environment_routes import environment_routes
+
         self.executor = executor
+        self.environment_routes = environment_routes(getattr(executor, "configuration", None))
         # Model families own their cluster adapters; the application attaches them.
         self.model_qualifications = self.external_models = self.native_routing = None
         self.interval = interval

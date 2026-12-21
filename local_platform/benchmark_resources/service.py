@@ -75,7 +75,8 @@ class BenchmarkResources:
         cluster = getattr(self.manager, 'cluster_execution', None)
         if cluster is not None:
             try:
-                cluster.profile_for('service.evaluation', route='generic_run')
+                from local_platform.cluster_execution.environment_routes import environment_profile
+                environment_profile(cluster, benchmark)
             except ValueError:
                 return False
         return True

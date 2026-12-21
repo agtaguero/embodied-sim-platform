@@ -79,10 +79,22 @@ def install_routes(app, manager):
                 if previous["request_sha256"] != request_sha:
                     raise HTTPException(409, "同一幂等键不能提交不同套件")
                 return batch_snapshot(store, previous["id"])
-        catalog = manager.inspect()[0]
-        benchmark = next((item for item in catalog if item["id"] == spec.benchmark_id), None)
-        if benchmark is None:
-            raise HTTPException(422, "未知机器人 benchmark")
+        routes = getattr(getattr(manager, "cluster_execution", None), "environment_routes", None)
+        if routes:
+            # Select from the same static task list as the UI. Each selected task
+            # is admitted separately on its actual image before any run is stored.
+            from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest
+            from local_platform.runtimes import DEFINITIONS
+            if spec.benchmark_id not in ACTIVE_BENCHMARKS:
+                raise HTTPException(422, "未知机器人 benchmark")
+            benchmark = manifest(spec.benchmark_id)
+            backend_id = DEFINITIONS[spec.benchmark_id][2]
+        else:
+            catalog = manager.inspect()[0]
+            benchmark = next((item for item in catalog if item["id"] == spec.benchmark_id), None)
+            if benchmark is None:
+                raise HTTPException(422, "未知机器人 benchmark")
+            backend_id = benchmark["backends"][0]["id"]
         tasks = [task for task in benchmark["tasks"] if spec.suite is None or task.get("suite", "default") == spec.suite]
         if spec.task_ids is not None:
             if len(set(spec.task_ids)) != len(spec.task_ids):
@@ -93,13 +105,13 @@ def install_routes(app, manager):
             tasks = [task for task in tasks if task["id"] in selected]
         if not tasks:
             raise HTTPException(422, "套件不包含任务")
-        blocked = [task for task in tasks if task.get("available") is False]
+        blocked = [task for task in tasks if not routes and task.get("available") is False]
         if blocked:
             raise HTTPException(409, f"选定任务中 {len(blocked)} 项未就绪，整套未提交：" + "；".join(f"{task['id']}: {task.get('reason', '缺少运行条件')}" for task in blocked[:5]))
         base = spec.model_dump(exclude={"suite", "task_ids", "max_steps"})
         prepared = []
         for task in tasks:
-            run_spec = RunCreate(**base, task_id=task["id"], backend_id=benchmark["backends"][0]["id"],
+            run_spec = RunCreate(**base, task_id=task["id"], backend_id=backend_id,
                                  max_steps=spec.max_steps or task.get("max_episode_steps") or 200)
             prepared.append((run_spec.model_dump(), manager.prepare(run_spec)))
         identifier, timestamp = uuid.uuid4().hex[:16], now()
