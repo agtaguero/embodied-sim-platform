@@ -25,8 +25,9 @@ BASE = "registry.invalid/runtime@sha256:" + "b" * 64
 
 def test_native_source_install_survives_application_edits_but_final_checks_see_them():
     body = (build.ROOT / IMAGES / "Dockerfile.native").read_text()
-    stage = body.split(" AS native-runtime\n", 1)[1].split("\nFROM ", 1)[0]
-    setup, application = stage.split("install_native.py --install-sources\n")
+    setup = body.split(" AS native-dependencies\n", 1)[1].split("\nFROM ", 1)[0]
+    assert setup.rstrip().endswith("install_native.py --install-sources")
+    application = body.split("FROM native-dependencies AS native-runtime\n", 1)[1].split("\nFROM ", 1)[0]
     assert "native-materials/sources /app/.runtimes/sources" in setup
     copied, checks = application.split("USER 1000:1000\n")
     for directory in ("config", "scripts", "contracts", "docs/validation", "local_platform"):
@@ -34,6 +35,24 @@ def test_native_source_install_survives_application_edits_but_final_checks_see_t
         assert instruction not in setup and instruction in copied
     assert "import local_platform.cluster_pod.handlers" in checks
     assert "install_native.py --verify-sources" in checks
+
+
+def test_robotwin_compiles_before_app_changes_but_verifies_the_final_image():
+    body = (build.ROOT / IMAGES / "Dockerfile.native").read_text()
+    compiler = body.split("FROM native-dependencies AS robotwin-curobo-build\n", 1)[1].split("\nFROM ", 1)[0]
+    assert "USER 1000:1000" in compiler and "RUN --network=none" in compiler
+    assert "native_robotwin.py --build" in compiler
+    assert "native-materials/robotwin-tools/" in compiler and "native-materials/robotwin-build.json" in compiler
+    spec = "config/runtime-specs/robotwin/"
+    assert set(path for line in compiler.splitlines() if line.startswith("COPY ")
+               for path in line.split()[1:-1] if not path.startswith(("--", "native-materials/"))) == {
+        "config/kubernetes/images/native_robotwin.py", spec + "source.json",
+        spec + "image-inputs/evaluation.json", spec + "image-inputs/source.json",
+    }
+    worker = body.split("FROM native-runtime AS robotwin-bench\n", 1)[1].split("\nFROM ", 1)[0]
+    assert worker.count("--from=robotwin-curobo-build") == 2
+    assert worker.rindex("--from=robotwin-curobo-build") < worker.index("native_robotwin.py --verify")
+    assert "/opt/robotwin-tools" not in worker
 
 
 @pytest.mark.parametrize("dockerfile", ["Dockerfile.native", "Dockerfile.platform"])

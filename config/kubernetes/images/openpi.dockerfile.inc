@@ -1,4 +1,4 @@
-# The verified native-runtime prefix ends after copying the sparse sources.
+# The verified native-dependencies prefix ends after copying the sparse sources.
 # Only the two editable metadata hooks see the builder packages on PYTHONPATH.
 RUN --network=none --mount=type=bind,source=native-materials/backend,target=/opt/openpi-tools,ro \
     --mount=type=tmpfs,target=/tmp \
@@ -6,6 +6,8 @@ RUN --network=none --mount=type=bind,source=native-materials/backend,target=/opt
       --no-index --no-cache-dir --no-compile --no-deps --only-binary=:all: --require-hashes \
       --target=/tmp/backend --find-links=/opt/openpi-tools -r /opt/openpi-tools/requirements.txt \
  && PYTHONPATH=/tmp/backend PIP_NO_CACHE_DIR=1 python /opt/native-build/install_native.py --install-sources
+
+FROM native-dependencies AS native-runtime
 COPY --chmod=0444 native-materials/platform-root /app/.sim-platform-root
 COPY config /app/config
 COPY scripts /app/scripts

@@ -33,7 +33,8 @@ def dockerfile(context, read):
     native, fragment = read(DOCKERFILE), read(FRAGMENT)
     marker = b"RUN --network=none python /opt/native-build/install_native.py --install-sources\n"
     prefix, _, _ = native.partition(marker)
-    if (native.count(marker) != 1 or prefix.count(b" AS native-runtime\n") != 1
+    if (native.count(marker) != 1 or prefix.count(b" AS native-dependencies\n") != 1
+            or fragment.count(b"FROM native-dependencies AS native-runtime\n") != 1
             or not prefix.endswith(b"COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources\n")
             or any((context / name).read_bytes() != read(name) for name in (DOCKERFILE, FRAGMENT, PROBE))
             or any(fragment.count(("FROM native-runtime AS " + target + "\n").encode()) != 1

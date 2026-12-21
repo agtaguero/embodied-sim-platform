@@ -34,7 +34,7 @@ FROM native-platform AS native-with-python
 COPY --from=worker-python /usr/local /app/.runtimes/python/worker
 RUN echo /app/.runtimes/python/worker/lib > /etc/ld.so.conf.d/sim-worker-python.conf && ldconfig
 
-FROM ${NATIVE_RUNTIME_STAGE} AS native-runtime
+FROM ${NATIVE_RUNTIME_STAGE} AS native-dependencies
 # Copy public pins as files so a private build directory's mode cannot hide them from the image user.
 COPY --chmod=0444 native-materials/locks/*.txt /opt/native-build/locks/
 COPY --chmod=0444 native-materials/dependencies.json /opt/native-build/dependencies.json
@@ -48,6 +48,8 @@ RUN --network=none --mount=type=bind,source=config/kubernetes/images/native_grap
 # below run as the worker after all platform code has been copied.
 COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
 RUN --network=none python /opt/native-build/install_native.py --install-sources
+
+FROM native-dependencies AS native-runtime
 COPY config /app/config
 COPY scripts /app/scripts
 COPY contracts /app/contracts
@@ -229,7 +231,12 @@ LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_execution.robodojo_peer"]
 
 # Build the pinned CUDA extensions offline. Keep both compilers in this intermediate stage.
-FROM native-runtime AS robotwin-curobo-build
+# Only the compiler checks and the three runtime specifications are needed from the platform.
+FROM native-dependencies AS robotwin-curobo-build
+USER 1000:1000
+COPY config/kubernetes/images/native_robotwin.py /app/config/kubernetes/images/
+COPY config/runtime-specs/robotwin/source.json /app/config/runtime-specs/robotwin/
+COPY config/runtime-specs/robotwin/image-inputs/evaluation.json config/runtime-specs/robotwin/image-inputs/source.json /app/config/runtime-specs/robotwin/image-inputs/
 ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl NUMBA_CACHE_DIR=/tmp/numba
 COPY --chown=1000:1000 native-materials/robotwin-tools/ /opt/robotwin-tools/
 COPY --chmod=0444 native-materials/robotwin-build.json /opt/native-build/robotwin-build.json

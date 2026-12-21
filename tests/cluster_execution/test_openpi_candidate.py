@@ -133,6 +133,9 @@ def test_unregistered_fragment_uses_only_locked_common_stages(tmp_path):
     assert sha256(body).hexdigest() == digest
     assert (tmp_path / "native-materials/platform-root").read_bytes() == read(".sim-platform-root")
     assert b" AS oft-candidate" not in body and b" AS robocasa-bench" not in body
+    deps, runtime = body.split(b"FROM native-dependencies AS native-runtime\n")
+    assert b"install_native.py --install-sources" in deps and b"COPY config /app/config" not in deps
+    assert b"COPY config /app/config" in runtime and b"install_native.py --verify-sources" in runtime
     assert b"--target=/tmp/backend" in body and b"--require-hashes" in body and b"--no-index" in body
     assert body.count(b"install_native.py --install-sources") == 1
     public_lock = b"COPY --chmod=0444 native-materials/locks/*.txt /opt/native-build/locks/"
