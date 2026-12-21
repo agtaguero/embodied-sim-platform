@@ -225,7 +225,10 @@ export function CreateRunPanel(props: CheckProps) {
         {!batch && !selectedTask && <p role="alert">运行时目录中找不到此任务。</p>}
         {(unchecked || (selectedBackend && !selectedBackend.available)) && (
           <p className="runtime-reason">
-            {unchecked ? '运行时尚未探测。' : '运行时待处理。'}{' '}
+            {unchecked
+              ? benchmark.runtime_inspection?.error ||
+                (benchmark.runtime_inspection?.refreshing ? '运行时检查中。' : '运行时尚未探测。')
+              : '运行时待处理。'}{' '}
             <a
               href={workspaceHref('system', 'capacity', {
                 panel: 'maintenance',

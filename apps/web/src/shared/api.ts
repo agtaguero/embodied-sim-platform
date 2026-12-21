@@ -51,6 +51,7 @@ export interface Benchmark {
   runtime_inspection?: RuntimeInspection
 }
 export interface SystemInfo {
+  hardware_scope?: 'controller'
   cpu_count?: number
   memory_total_gb?: number
   memory_available_gb?: number

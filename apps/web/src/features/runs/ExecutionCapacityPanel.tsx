@@ -509,15 +509,16 @@ export default function ExecutionCapacityPanel({
         <p className="capacity-updated">
           {updatedAt ? '最近读取 ' + updatedAt.toLocaleTimeString('zh-CN', { hour12: false }) : '等待读取容量'}
         </p>
-        {local && (
+        {capacity && (
           <a
             className="button secondary compact"
             href={workspaceHref('system', 'capacity', maintenance ? {} : { panel: 'maintenance' })}
             aria-expanded={maintenance}
-            aria-controls="local-maintenance"
+            aria-controls={local ? 'local-maintenance' : 'cluster-inspection'}
           >
             <Settings2 size={15} />
-            {maintenance ? '收起本机维护' : '本机维护'}
+            {maintenance && '收起'}
+            {local ? '本机维护' : '运行时检查'}
           </a>
         )}
       </div>
@@ -544,7 +545,39 @@ export default function ExecutionCapacityPanel({
         </p>
       )}
       {(cluster || controllerOnly) && maintenance && (
-        <RuntimeInspectionNotice status={inspected} busy={probing} onCheck={() => void onProbe(false, true)} />
+        <section
+          id="cluster-inspection"
+          className="section-panel local-maintenance capacity-details"
+          aria-label="集群运行时检查"
+        >
+          <h2>集群运行时检查</h2>
+          <RuntimeInspectionNotice status={inspected} busy={probing} onCheck={() => void onProbe(false, true)} />
+          {system.hardware_scope === 'controller' && (
+            <dl>
+              {benchmarks.map((item) => {
+                const state = item.runtime_inspection
+                const ready =
+                  item.backends.some((backend) => backend.available) &&
+                  item.tasks.some((task) => task.available !== false)
+                const reason = item.backends[0]?.reason || item.tasks.find((task) => task.reason)?.reason
+                return (
+                  <div className="capacity-device" key={item.id}>
+                    <dt>{item.name}</dt>
+                    <dd>
+                      {state?.refreshing
+                        ? state.phase === 'QUEUED'
+                          ? '排队中'
+                          : '检查中'
+                        : state?.error || (!state?.checked_at ? '尚未检查' : ready ? '就绪' : reason || '未就绪')}
+                      {state?.stale && ' · 保留结果'}
+                      {state?.task_id && <small> · 任务 {state.task_id}</small>}
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+          )}
+        </section>
       )}
       {local && snapshot && (
         <div className="capacity-content">

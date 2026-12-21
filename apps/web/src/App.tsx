@@ -39,7 +39,7 @@ import {
   runHistoryFilters,
 } from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
-import type { LogLine, Overview, Run, SystemInfo } from './shared/api'
+import type { LogLine, Overview, Run, RuntimeInspection } from './shared/api'
 import { formatTime, isActive } from './features/runs/run-presentation'
 import { Empty } from './shared/EmptyState'
 import { RunHistory } from './features/runs/RunHistory'
@@ -264,9 +264,10 @@ export default function App() {
     const prefix = saved ? '配置已保存。' : ''
     setCheckingEnvironment(true)
     try {
-      const check = cluster
-        ? (await api<{ items: Overview['benchmarks'] }>('/benchmarks?refresh=true')).items[0]?.runtime_inspection
-        : (await api<SystemInfo>('/system?refresh=true')).runtime_inspection
+      const response = await api<{ items?: Overview['benchmarks']; runtime_inspection?: RuntimeInspection }>(
+        cluster ? '/benchmarks?refresh=true' : '/system?refresh=true',
+      )
+      const check = response.runtime_inspection ?? response.items?.[0]?.runtime_inspection
       showNotice(
         prefix +
           (check?.refreshing
@@ -303,6 +304,7 @@ export default function App() {
   const completed = overview?.summary?.completed_runs ?? runs.filter((r) => r.status === 'succeeded').length
   const totalRuns = overview?.summary?.total_runs ?? runs.length
   const gpuCount = system.gpus?.length ?? 0
+  const clusterHardware = system.hardware_scope === 'controller'
   const inspectionPending = !system.runtime_inspection?.checked_at
   const blockedCount = inspectionPending ? 0 : benchmarks.length - available
   const deleteRun = async (run: Run) => {
@@ -574,7 +576,7 @@ export default function App() {
                           环境就绪 <ArrowRight size={14} />
                         </span>
                         <strong className="stat-value">
-                          {inspectionPending ? '—' : available}
+                          {inspectionPending && !(clusterHardware && available) ? '—' : available}
                           <small> / {benchmarks.length} 个基准</small>
                         </strong>
                         <span className={'stat-note ' + (blockedCount ? 'warning' : '')}>
@@ -591,17 +593,27 @@ export default function App() {
                             ' · ' + formatTime(system.runtime_inspection.checked_at)}
                         </span>
                       </a>
-                      <div className="stat-tile">
-                        <span className="stat-label">GPU</span>
-                        <strong className="stat-value">{inspectionPending || !system.gpus ? '—' : gpuCount}</strong>
-                        <span className="stat-note">
-                          {inspectionPending || !system.gpus
-                            ? '尚未检查'
-                            : system.gpus.length
-                              ? `${shown(system.gpus[0].name)}${system.gpus.length > 1 ? ` 等 ${system.gpus.length} 张` : ''}`
-                              : '未检测到 GPU'}
-                        </span>
-                      </div>
+                      {clusterHardware ? (
+                        <a className="stat-tile capacity-home-link" href={workspaceHref('system', 'capacity')}>
+                          <span className="stat-label">
+                            GPU <ArrowRight size={14} />
+                          </span>
+                          <strong className="stat-value">集群分配</strong>
+                          <span className="stat-note">查看资源池</span>
+                        </a>
+                      ) : (
+                        <div className="stat-tile">
+                          <span className="stat-label">GPU</span>
+                          <strong className="stat-value">{inspectionPending || !system.gpus ? '—' : gpuCount}</strong>
+                          <span className="stat-note">
+                            {inspectionPending || !system.gpus
+                              ? '尚未检查'
+                              : system.gpus.length
+                                ? `${shown(system.gpus[0].name)}${system.gpus.length > 1 ? ` 等 ${system.gpus.length} 张` : ''}`
+                                : '未检测到 GPU'}
+                          </span>
+                        </div>
+                      )}
                     </section>
                     <section className="module-grid" aria-label="业务入口">
                       {moduleCards.map((item) => {

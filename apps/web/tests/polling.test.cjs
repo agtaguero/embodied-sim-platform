@@ -750,6 +750,56 @@ test('ordinary overview polling stays display-only; explicit environment check r
   h.unmount()
 })
 
+test('cluster checks use aggregate progress even when the first catalog row is unconfigured', async () => {
+  const h = harness('App.tsx', {routeHash: '#/system/capacity?panel=maintenance'})
+  const absent = {state:'error', checked_at:null, error:'本站未配置此基准的运行镜像'}
+  const running = {state:'unchecked', checked_at:null, refreshing:true}
+  const items = [{id:'robocasa',runtime_inspection:absent,tasks:[],backends:[]},
+    {id:'maniskill',runtime_inspection:running,tasks:[],backends:[]}]
+  const overview = {benchmarks:items, runs:[], summary:{}, system:{hardware_scope:'controller',runtime_inspection:running}}
+  h.requests[0].resolve(overview); await h.flush()
+  const capacity = nodes(h.tree).find(node => node?.type?.name === 'ExecutionCapacityPanel')
+  capacity.props.onProbe(false,true); await h.flush()
+  find(h,'/benchmarks?refresh=true')[0].resolve({items, runtime_inspection:running})
+  await h.flush()
+  find(h,'/overview')[1].resolve(overview); await h.flush()
+  assert.match(text(h.tree),/已提交运行时探测/)
+  assert.doesNotMatch(text(h.tree),/本站未配置/)
+  h.unmount()
+})
+
+test('cluster capacity links to separate per-image results without a local settings editor', async () => {
+  const row = (id,state,ready=false) => ({id,name:id,tasks:[{available:ready}],backends:[{available:ready}],runtime_inspection:state})
+  const benchmarks = [row('RoboCasa',{error:'本站未配置此基准的运行镜像'}),
+    row('LIBERO',{refreshing:true,phase:'QUEUED',task_id:'task-libero'}),
+    row('ManiSkill',{checked_at:'2026-12-22T01:00:00Z'},true)]
+  const h = harness('ExecutionCapacityPanel.tsx',{routeHash:'#/system/capacity', benchmarks,
+    system:{hardware_scope:'controller',runtime_inspection:{refreshing:true}},refreshToken:0})
+  const snapshot = {schema_version:'cluster-admission.v1',status:'ready',active:[],waiting:[],waiting_count:0,queue_limits:[],pools:[]}
+  find(h,'/api/execution-capacity')[0].resolve({ok:true,json:async()=>snapshot})
+  await h.flush()
+  const link = nodes(h.tree).find(n=>n?.props?.['aria-controls']==='cluster-inspection')
+  assert.match(link.props.href,/panel=maintenance/)
+  h.route('#/system/capacity?panel=maintenance')
+  assert.match(text(h.tree),/集群运行时检查/)
+  assert.match(text(h.tree),/RoboCasa.*本站未配置/)
+  assert.match(text(h.tree),/LIBERO.*排队中.*task-libero/)
+  assert.match(text(h.tree),/ManiSkill.*就绪/)
+  assert.equal(nodes(h.tree).some(n => n?.type?.name === 'SystemPanel'),false)
+  assert.equal(h.requests.length,1)
+  h.unmount()
+})
+
+test('cluster overview keeps controller GPU inventory separate from cluster allocation', async () => {
+  const h = harness('App.tsx', {routeHash:'#/overview'})
+  h.requests[0].resolve({benchmarks:[],runs:[],summary:{},system:{hardware_scope:'controller',gpus:[],
+    runtime_inspection:{state:'checked',checked_at:'2026-12-22T01:00:00Z'}}})
+  await h.flush()
+  assert.match(text(h.tree),/集群分配/)
+  assert.doesNotMatch(text(h.tree),/未检测到 GPU/)
+  h.unmount()
+})
+
 test('unchecked task and backend choices explain the check requirement without relaxing launch gates', () => {
   const benchmark = {id: 'libero', name: 'LIBERO', tasks: [{id: 'task', name: 'Task', available: false}], backends: [{id: 'mujoco', name: 'MuJoCo', available: false}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
   const h = harness('CreateRunPanel.tsx', {mode:'batch', benchmark, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
@@ -758,7 +808,9 @@ test('unchecked task and backend choices explain the check requirement without r
   assert.ok(launches()[0].props.disabled)
   assert.match(text(h.tree), /运行时尚未探测/)
   assert.match(text(h.tree), /所选范围尚未检查/)
-  h.update({benchmark: {...benchmark, runtime_inspection: {state: 'error', checked_at: null}}})
+  h.update({benchmark: {...benchmark, runtime_inspection: {state: 'error', checked_at: null, error: '本站未配置此基准的运行镜像'}}})
+  assert.match(text(h.tree), /本站未配置此基准的运行镜像/)
+  assert.doesNotMatch(text(h.tree), /运行时尚未探测/)
   assert.ok(launches()[0].props.disabled)
   const runtime_inspection = {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}
   h.update({benchmark: {...benchmark, runtime_inspection}})
