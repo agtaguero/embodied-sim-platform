@@ -80,7 +80,6 @@ class Trial:
         pull, namespace = site["candidate"]["pull"], site["qualificationNamespace"]
         checks._target(pull, namespace)
         checks._dedicated(namespace, site["namespace"])
-        self.jobs = checks._jobs(pull, namespace, self.plan, args.cpu_plan[1], args.cpu_review[1])
         self.files, self.common = {}, {}
         for role in pilot.ROLES:
             digest = self.plan["images"][role]
@@ -97,13 +96,16 @@ class Trial:
             release.verify_receipt(inventory.ROOT, self.plan, receipt, changes)
             _, _, recipe = flow.check_receipt(receipt, catalog)
             self.files[path] = _raw_digest(path, record)
-            job = self.jobs[role]
             self.common[role] = dict(
                 role=role, digest=digest, recipe=recipe, receipt=receipt, container=role, namespace=namespace,
-                job=job["metadata"]["name"], qualificationPlanSha256=args.cpu_plan[1],
-                cpuReviewSha256=args.cpu_review[1], stagedRecordSha256=self.files[path],
-                cpuJobSha256=release.fingerprint(job), cpuReceipts=pins,
+                qualificationPlanSha256=args.cpu_plan[1], cpuReviewSha256=args.cpu_review[1],
+                stagedRecordSha256=self.files[path], cpuReceipts=pins,
             )
+        stages = {role: item["stagedRecordSha256"] for role, item in self.common.items()}
+        self.jobs = checks._jobs(pull, namespace, self.plan, args.cpu_plan[1], args.cpu_review[1], stages=stages)
+        for role, job in self.jobs.items():
+            self.common[role].update(job=job["metadata"]["name"], cpuJobSha256=release.fingerprint(job),
+                                     qualificationStageSha256=stages[role])
 
     def guard(self):
         evidence._same(inventory.read(self.args.site), self.site, "CPU qualification site")
@@ -130,8 +132,12 @@ class Trial:
 
 
 def qualify(site, args, catalog):
-    """Read actual Jobs and Pods only. Never accept saved replay files or a caller-selected command."""
+    """Print the expected Jobs or verify them with live observations. Never submit workloads."""
     trial = Trial(site, args, catalog)
+    if args.print_jobs:
+        trial.guard()
+        print(json.dumps(checks.report(trial.jobs, args.cpu_plan[1], args.cpu_review[1]), sort_keys=True, indent=2))
+        return
     registry = flow.client(site["candidate"])
     proofs = {}
     for role, expected in trial.jobs.items():

@@ -83,9 +83,11 @@ def _verify_review(root, report, plan):
     return configs, changes
 
 
-def _job(role, ref, namespace, plan_hash, review_hash):
+def _job(role, ref, namespace, plan_hash, review_hash, *, stage_hash=None):
     argv = pilot_image_checks.command(role)
     annotations = {image_promotion.QUALIFICATION_PLAN: plan_hash, REVIEW: review_hash}
+    if stage_hash is not None:
+        annotations[image_promotion.QUALIFICATION_STAGE] = stage_hash
     metadata = dict(namespace=namespace, labels={ROLE: role}, annotations={**annotations, CONTAINER: role})
     budget = {"cpu": "1", "memory": "512Mi", "ephemeral-storage": "128Mi"}
     container = dict(
@@ -111,9 +113,13 @@ def _job(role, ref, namespace, plan_hash, review_hash):
     return job
 
 
-def _jobs(authority, namespace, proposal, plan_hash, review_hash):
+def _jobs(authority, namespace, proposal, plan_hash, review_hash, *, stages=None):
+    if stages is not None and (sorted(stages) != list(pilot.ROLES)
+                               or any(not isinstance(pin, str) or not SHA.fullmatch(pin) for pin in stages.values())):
+        raise ValueError("Expected all three CPU staging record digests")
     return {role: _job(role, f"{authority}/sim-platform-build/{role}@{proposal['images'][role]}",
-                       namespace, plan_hash, review_hash) for role in pilot.ROLES}
+                       namespace, plan_hash, review_hash, stage_hash=stages[role] if stages else None)
+            for role in pilot.ROLES}
 
 
 def _check_pod(actual, expected):
@@ -121,7 +127,7 @@ def _check_pod(actual, expected):
     meta = actual["metadata"]
     spec = actual["spec"]
     if (meta["labels"][ROLE] != expected["metadata"]["labels"][ROLE]
-            or any(meta["annotations"][k] != v for k, v in expected["metadata"]["annotations"].items())
+            or any(meta.get("annotations", {}).get(k) != v for k, v in expected["metadata"]["annotations"].items())
             or any(spec.get(k) for k in ("initContainers", "ephemeralContainers", "hostNetwork", "hostPID",
                                          "hostIPC", "shareProcessNamespace", "resourceClaims", "resources"))
             or len(spec["containers"]) != 1):
@@ -144,7 +150,7 @@ def _replay(expected, job, listing, config, token):
             or any(listing.get("metadata", {}).get(k) for k in ("continue", "remainingItemCount"))
             or not isinstance(pods, list) or len(pods) != 1
             or pods[0]["kind"] != "Pod" or pods[0]["apiVersion"] != "v1"
-            or any(job["metadata"]["annotations"][k] != v for k, v in meta["annotations"].items())
+            or any(job["metadata"].get("annotations", {}).get(k) != v for k, v in meta["annotations"].items())
             or job["spec"].get("suspend") or job["status"].get("failed") or job["status"].get("terminating")
             or len(pods[0]["status"]["containerStatuses"]) != 1):
         raise ValueError("Expected one complete CPU Job and its single Pod")
@@ -152,11 +158,14 @@ def _replay(expected, job, listing, config, token):
     for key in spec.keys() - {"template"}:
         evidence._same(job["spec"][key], spec[key], "Job " + key)
     # Two observations that agree with one another could still have skipped the actual checks.
+    stage = meta["annotations"].get(image_promotion.QUALIFICATION_STAGE)
     for observed in (job["spec"]["template"], pods[0]):
+        if stage is None and image_promotion.QUALIFICATION_STAGE in observed["metadata"].get("annotations", {}):
+            raise ValueError("Unexpected staging record on an unbound CPU draft")
         _check_pod(observed, spec["template"])
     ref = spec["template"]["spec"]["containers"][0]["image"]
     result = image_promotion.acceptance_pods(job, pods, meta["namespace"], meta["name"], role, ref,
-                                            {ref.split("@")[1], config}, plan_sha256=token)
+                                            {ref.split("@")[1], config}, plan_sha256=token, stage_sha256=stage)
     _image_id(result["imageID"], ref, config)
     return result
 
@@ -247,6 +256,12 @@ def _workstation(jobs, endpoints, namespace, controller_data_claim):
     return seed
 
 
+def report(jobs, plan_hash, review_hash, replayed=()):
+    return dict(schema="sim-platform-cpu-checks.v1", status="review-required", jobs=jobs,
+                plan_sha256=plan_hash, review_sha256=review_hash, replayed=sorted(replayed),
+                network_isolation_verified=False, qualified=False, approved=False, submitted=False, deployed=False)
+
+
 def draft(root, *, review, plan, candidate_pull, namespace, replay=(), workstation_api=(), controller_data_claim=None):
     """Return plain Job drafts. Saved JSON comparisons can never authorize qualification or submission."""
     _target(candidate_pull, namespace)
@@ -254,17 +269,21 @@ def draft(root, *, review, plan, candidate_pull, namespace, replay=(), workstati
         raise ValueError("A controller volume requires workstation values")
     if replay and sorted(r[0] for r in replay) != sorted(pilot.ROLES):
         raise ValueError("Supply observations for all three roles exactly once or none")
-    report, proposal = evidence._read(*review), evidence._read(*plan)
-    configs, _ = _verify_review(root, report, proposal)
-    jobs = _jobs(candidate_pull, namespace, proposal, plan[1], review[1])
+    reviewed, proposal = evidence._read(*review), evidence._read(*plan)
+    configs, _ = _verify_review(root, reviewed, proposal)
+    # Offline replay can check saved Job annotations for consistency. Only the
+    # publisher derives live expectations from the site's own staging records.
+    observations = {role: (evidence._read(job, job_hash), evidence._read(pods, pods_hash))
+                    for role, job, job_hash, pods, pods_hash in replay}
+    key = image_promotion.QUALIFICATION_STAGE
+    stages = {role: job["metadata"]["annotations"][key] for role, (job, _) in observations.items()
+              if key in job["metadata"]["annotations"]}
+    jobs = _jobs(candidate_pull, namespace, proposal, plan[1], review[1], stages=stages or None)
     seen = set()
-    for role, job, job_hash, pods, pods_hash in replay:
-        result = _replay(jobs[role], evidence._read(job, job_hash), evidence._read(pods, pods_hash),
-                         configs[role], plan[1])
+    for role, (job, pods) in observations.items():
+        result = _replay(jobs[role], job, pods, configs[role], plan[1])
         _distinct(seen, result)
-    result = dict(schema="sim-platform-cpu-checks.v1", status="review-required", jobs=jobs,
-                  plan_sha256=plan[1], review_sha256=review[1], replayed=sorted(row[0] for row in replay),
-                  network_isolation_verified=False, qualified=False, approved=False, submitted=False, deployed=False)
+    result = report(jobs, plan[1], review[1], observations)
     if workstation_api:
         result["workstation"] = _workstation(jobs, workstation_api, namespace, controller_data_claim)
     return result

@@ -703,6 +703,8 @@ def run(args, catalog):
     else:
         site = inventory.read(args.site)
     directory = Path(site["stateDirectory"])
+    if args.command == "qualify-cpu-pilot" and args.print_jobs and not directory.is_dir():
+        raise ValueError("Stage all CPU pilot receipts before printing the Jobs")
     if args.command == "resume-updates" and not directory.is_dir():
         raise ValueError("Select an existing site to resume local updates")
     with inventory.lock("publisher/" + site["formal"]["url"].rstrip("/")), site_delivery.writer(directory):
@@ -1345,6 +1347,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
 def configure(commands):
     pilot = commands.add_parser("qualify-cpu-pilot", help="Check all three live initial CPU Jobs at an empty site")
     pilot.add_argument("--site", type=Path, required=True)
+    pilot.add_argument("--print-jobs", action="store_true",
+                       help="Print the three staged Job templates without contacting the registry or cluster")
     for key in ("review", "plan"):
         pilot.add_argument("--" + key, dest="cpu_" + key, required=True, nargs=2, metavar=("FILE", "SHA256"))
     resume = commands.add_parser("resume-updates", help="Re-enable main events for the reviewed site, without publishing")

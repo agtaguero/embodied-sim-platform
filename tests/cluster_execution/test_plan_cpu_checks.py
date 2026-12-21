@@ -225,6 +225,7 @@ def test_only_three_unsubmitted_nonroot_jobs_from_reviewed_initial_release(revie
         assert spec["backoffLimit"] == 0 and spec["activeDeadlineSeconds"] > 0
         for entry in (job, spec["template"]):
             assert entry["metadata"]["annotations"][TOKEN] == args["plan"][1]
+            assert checks.image_promotion.QUALIFICATION_STAGE not in entry["metadata"]["annotations"]
         pod = spec["template"]["spec"]
         assert pod["restartPolicy"] == "Never" and pod["automountServiceAccountToken"] is False
         assert pod["securityContext"]["runAsNonRoot"] and pod["securityContext"]["runAsUser"] > 0
@@ -301,6 +302,27 @@ def observe(job, config):
     status = dict(name=container["name"], restartCount=0, imageID=observed, state=dict(terminated=dict(exitCode=0)))
     pod.update(apiVersion="v1", kind="Pod", status=dict(phase="Succeeded", containerStatuses=[status]))
     return job, dict(apiVersion="v1", kind="PodList" if config else "List", items=[pod])
+
+
+def test_saved_staged_jobs_can_be_replayed_offline_without_issuing_proofs(reviewed, tmp_path, capsys):
+    review, args = reviewed
+    draft = cli(capsys, **args)
+    stages = {role: str(i) * 64 for i, role in enumerate(ROLES, 1)}
+    jobs = checks._jobs(PULL, NAMESPACE, review["plan"], args["plan"][1], args["review"][1], stages=stages)
+
+    def pin(role, template):
+        job, pods = observe(template, None)
+        return role, *save(tmp_path / (role + "-job"), job), *save(tmp_path / (role + "-pods"), pods)
+
+    rows = [pin(role, jobs[role]) for role in ROLES]
+    replay = cli(capsys, **args, replay=rows)
+    assert replay == dict(draft, jobs=jobs, replayed=list(ROLES))
+    assert not replay["qualified"] and not replay["submitted"]
+    for value in ("not-a-pin", "e" * 64):
+        changed = deepcopy(jobs["control"])
+        changed["metadata"]["annotations"][checks.image_promotion.QUALIFICATION_STAGE] = value
+        cli(capsys, **args, replay=[pin("control", changed), *rows[1:]], reject=True)
+    cli(capsys, **args, replay=[pin("control", draft["jobs"]["control"]), *rows[1:]], reject=True)
 
 
 def test_replay_checks_fixed_commands_even_when_job_and_pod_agree(reviewed, tmp_path, capsys):

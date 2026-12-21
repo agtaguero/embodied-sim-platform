@@ -896,7 +896,7 @@ python3 -B scripts/dev/review_cpu_pilot.py --commit "$COMMIT" --store "$CANDIDAT
 容器退出码须为零，末行应包含对应的角色和检查项。它只检查入口、依赖或临时数据，不能替代业务和站点验收。
 
 用上一节的完整输出和其中的 `plan` 对象分别保存为文件，独立核对两份文件的字节摘要。
-以下命令只生成三份 Job 草案，目标地址和命名空间须取自拟用的候选库及隔离验收区。
+以下命令只生成三份离线 Job 草案，目标地址和命名空间须取自拟用的候选库及隔离验收区。现场执行须用下文暂存后生成的模板。
 
 ```bash
 python3 -B scripts/dev/plan_cpu_checks.py \
@@ -907,7 +907,7 @@ python3 -B scripts/dev/plan_cpu_checks.py \
 每个 Job 固定镜像清单摘要、命令、1 核、512 MiB、128 MiB 临时存储、64 MiB 临时卷和 180 秒上限。
 实际提交前另核实候选镜像可拉取、站点网络隔离及授权。若已有现场记录，按角色各追加一次
 `--replay ROLE JOB_FILE JOB_SHA256 POD_LIST_FILE POD_LIST_SHA256`，提供对应的完整 Job 与该 Job 的全部 Pod 列表。
-检查两侧模板、属主、运行镜像和成功退出，拒绝重启、额外容器及跨角色复用。回放不发放验收资格，也不能证明站点网络隔离。
+检查两侧模板、属主、运行镜像和成功退出，拒绝重启、额外容器及跨角色复用。三组记录须全部带暂存注解，或全部出自未绑定的旧演练。回放仅核对记录之间的一致性，不能核实站点暂存、网络隔离或发放资格。
 
 需同时准备本地空库种子时，在工程根目录使用模块入口。只向工具提供经节点网络核对的 Kubernetes API
 目的地址和端口。此步骤不需要 kubeconfig 或任何密钥。相同端口的多个目标可重复指定，拒绝网段和通配地址。
@@ -938,15 +938,17 @@ python3 -B -m scripts.dev.plan_cpu_checks \
 1. 用同一份 `r1` 草案登记三份封存回执。分别把 `SEALED` 指向 control、web、worker-data 的原回执，执行
    `python3 -B scripts/dev/manage_release_images.py stage --site "$SITE_CONFIG" --for-plan "$PLAN" --oci-store "$CANDIDATES" "$SEALED"`。
    即使原先已单独暂存过，也要核对本站、计划和封存文件的字节摘要。
-2. 在独立验收命名空间执行此次生成的三个 Job，保留完整 Job 和 Pod 观测。Job 名包含模板摘要，
-   更改检查命令、预审、目标或计划会更新名称。旧模板不得充当本次证据。
+2. 运行 `python3 -B scripts/dev/manage_release_images.py qualify-cpu-pilot --site "$SITE_CONFIG" --review "$REVIEW" "$REVIEW_SHA256" --plan "$PLAN" "$PLAN_SHA256" --print-jobs`。
+   命令按三份已暂存的记录生成 `jobs`，不联系私库或集群、不提交或写入资格。每个 Job 和 Pod 模板带本站对应暂存文件的摘要。
+   退役后重新暂存会改变该角色的 Job 名。经授权后在隔离验收命名空间按返回的三个模板执行，保留完整 Job 和 Pod 观测。
+   变更检查命令、预审、目标或计划后重新生成。旧模板和不同批次的证明均无法通过。
 3. 运行 `python3 -B scripts/dev/manage_release_images.py qualify-cpu-pilot --site "$SITE_CONFIG" --review "$REVIEW" "$REVIEW_SHA256" --plan "$PLAN" "$PLAN_SHA256"`。
    [验收入口](../../scripts/dev/cpu_pilot_qualification.py)从候选库和集群重新读取三个角色，核对清单、配置、
    固定命令、资源和不同的 Job 与 Pod UID。缺一项、混入另一次结果或使用通用 `qualify` 证明都不能批准这批发布。
 4. 验收成功后再单独验证种子。首批三角色正式 `reserve`、`prepare` 或 `promote` 除正式计划、
    `--from none` 和正式 `--values` 外，追加
    `--cpu-review "$REVIEW" "$REVIEW_SHA256" --cpu-plan "$PLAN" "$PLAN_SHA256"`。
-   两个附加参数仍指向首装的原始预审和 `r1`。正式计划仅修订号不同。中断时按既有待办恢复，保留原文件和摘要。
+   两个附加参数仍指向首装的原始预审和 `r1`。正式计划仅修订号不同。中断时按既有待办恢复，保留原文件和摘要。旧工具若已准备首装但尚未升级，先按原版本对账。已确认的历史发布和回退流程保持不变。
 
 #### 首次正式修订
 
