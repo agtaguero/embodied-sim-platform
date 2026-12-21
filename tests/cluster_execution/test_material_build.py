@@ -23,6 +23,19 @@ IMAGES = Path("config/kubernetes/images")
 BASE = "registry.invalid/runtime@sha256:" + "b" * 64
 
 
+def test_native_source_install_survives_application_edits_but_final_checks_see_them():
+    body = (build.ROOT / IMAGES / "Dockerfile.native").read_text()
+    stage = body.split(" AS native-runtime\n", 1)[1].split("\nFROM ", 1)[0]
+    setup, application = stage.split("install_native.py --install-sources\n")
+    assert "native-materials/sources /app/.runtimes/sources" in setup
+    copied, checks = application.split("USER 1000:1000\n")
+    for directory in ("config", "scripts", "contracts", "docs/validation", "local_platform"):
+        instruction = f"COPY {directory} /app/{directory}"
+        assert instruction not in setup and instruction in copied
+    assert "import local_platform.cluster_pod.handlers" in checks
+    assert "install_native.py --verify-sources" in checks
+
+
 @pytest.mark.parametrize("dockerfile", ["Dockerfile.native", "Dockerfile.platform"])
 def test_dependency_layer_runs_with_only_wheel_tools_and_ignores_host_builder_code(tmp_path, dockerfile):
     body = (build.ROOT / IMAGES / dockerfile).read_text()

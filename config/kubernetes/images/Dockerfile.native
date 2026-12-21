@@ -43,13 +43,15 @@ RUN --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,r
 COPY --chmod=0444 native-materials/inventory.json /opt/native-build/inventory.json
 RUN --network=none --mount=type=bind,source=config/kubernetes/images/native_graphics.py,target=/opt/native-build/native_graphics.py,ro \
     python -I -B /opt/native-build/native_graphics.py
-COPY local_platform /app/local_platform
+# Keep offline editable installs cached across application edits. The checks
+# below run as the worker after all platform code has been copied.
+COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
+RUN --network=none python /opt/native-build/install_native.py --install-sources
 COPY config /app/config
 COPY scripts /app/scripts
 COPY contracts /app/contracts
 COPY docs/validation /app/docs/validation
-COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
-RUN --network=none python /opt/native-build/install_native.py --install-sources
+COPY local_platform /app/local_platform
 USER 1000:1000
 RUN python -c 'import local_platform.cluster_pod.handlers'
 RUN python /opt/native-build/install_native.py --verify-sources
