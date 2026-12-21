@@ -135,6 +135,9 @@ def test_unregistered_fragment_uses_only_locked_common_stages(tmp_path):
     assert b" AS oft-candidate" not in body and b" AS robocasa-bench" not in body
     assert b"--target=/tmp/backend" in body and b"--require-hashes" in body and b"--no-index" in body
     assert body.count(b"install_native.py --install-sources") == 1
+    public_lock = b"COPY --chmod=0444 native-materials/locks/*.txt /opt/native-build/locks/"
+    assert body.count(public_lock) == 1 and body.index(public_lock) < body.index(b"USER 1000:1000")
+    assert b'Path("/opt/native-build/locks") / (family + ".txt")' in read(candidate.PROBE)
     for target in candidate.TARGETS.values():
         stage = body.split(("FROM native-runtime AS " + target + "\n").encode())[1].split(b"\nFROM ")[0]
         assert b"RUN --network=none" in stage and b"native_openpi.py" in stage

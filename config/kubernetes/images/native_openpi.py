@@ -85,7 +85,7 @@ def main(family):
     runtime, = inventory["runtimes"]
     lock = Path("/opt/native-build/locks") / (family + ".txt")
     pins = json.loads((specs / BASE / "openpi-products.lock.json").read_bytes())
-    if (runtime["name"] != family
+    if (runtime["name"] != family or os.access(lock, os.W_OK)
             or not sha256(lock.read_bytes()).hexdigest() == runtime["lock_sha256"] == pins["runtime_lock_sha256"][family]):
         raise ValueError("OpenPI lock or runtime changed")
     subprocess.run([sys.executable, "-I", "-B", "-m", "pip", "check"], check=True)

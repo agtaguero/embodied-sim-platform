@@ -35,7 +35,8 @@ COPY --from=worker-python /usr/local /app/.runtimes/python/worker
 RUN echo /app/.runtimes/python/worker/lib > /etc/ld.so.conf.d/sim-worker-python.conf && ldconfig
 
 FROM ${NATIVE_RUNTIME_STAGE} AS native-runtime
-COPY native-materials/locks /opt/native-build/locks
+# Copy public pins as files so a private build directory's mode cannot hide them from the image user.
+COPY --chmod=0444 native-materials/locks/*.txt /opt/native-build/locks/
 COPY --chmod=0444 native-materials/dependencies.json /opt/native-build/dependencies.json
 RUN --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,ro \
     --mount=type=cache,id=sim-platform-locked-native-runtimes,target=/var/cache/native-wheels,sharing=locked \
