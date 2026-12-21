@@ -1,4 +1,4 @@
-from local_platform.models.cluster_qualification import serial_model_options
+from local_platform.models.serial_catalog import serial_model_options
 from local_platform.protocol_plans.execution_api import mount_native_execution_api
 from .models import ExecutionCreate, RunBudget
 

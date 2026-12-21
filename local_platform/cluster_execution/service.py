@@ -259,7 +259,7 @@ class ClusterService:
         settings = getattr(self.executor.configuration, "evaluation_warmup_seconds", {})
         if settings and service.source in QUALIFIED_SOURCES:
             options = (service.option_models() if service.source == "libero_native"
-                       else self.model_qualifications.serial_options(service))
+                       else self.native_routing.serial_model_options(service))
             if any(m["id"] == model_id and m["status"] == "READY" for m in options):
                 profile = self.native_profile(service, {"model_id": model_id})
                 if profile.id in settings:

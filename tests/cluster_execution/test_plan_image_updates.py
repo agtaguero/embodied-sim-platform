@@ -183,6 +183,20 @@ def test_cluster_admission_wiring_changes_only_controller(repo):
     assert set(change["roles"]["control"]["paths"]) == wiring
 
 
+def test_serial_catalog_changes_leave_worker_model_validation_bound(repo):
+    catalog = {"local_platform/models/serial_catalog.py", "local_platform/robotwin_serial/api.py",
+               "local_platform/robocasa_serial/api.py"}
+    commit(repo, **{path: "HTTP catalog change" for path in catalog})
+    change = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(change) == {"control"} and not scope(change, "hold")
+    assert set(change["roles"]["control"]["paths"]) == catalog
+    for module in ("models/cluster_qualification", "models/control", "robotwin_execution/model_registry",
+                   "robocasa_execution/model_registry", "robotwin_serial/service", "robocasa_serial/service"):
+        commit(repo, **{"local_platform/" + module + ".py": "runtime validation change"})
+        change = updates.plan(repo, "HEAD", base="HEAD^")
+        assert len(scope(change)) == 21 and scope(change, "unchanged") == {"web"}
+
+
 def test_split_import_and_controller_changes_keep_worker_digests(repo):
     # The API factory assembles these queues and publishers. The worker reads
     # their sealed requests through separate handlers and shared service code.
@@ -602,7 +616,8 @@ def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
         "local_platform/cluster_execution/artifact_store/worker_io.py", "local_platform/cluster_execution/worker.py",
         "local_platform/cluster_execution/paired_peer.py", "local_platform/cluster_execution/robodojo_peer.py",
         "local_platform/cluster_pod/prewarm_policy.py", "local_platform/robocasa_execution/paired.py",
-        "local_platform/maniskill_execution/paired.py",
+        "local_platform/libero_execution/paired.py", "local_platform/maniskill_execution/paired.py",
+        "local_platform/maniskill_execution/paired_policy.py", "local_platform/maniskill_execution/paired_visual_policy.py",
     ]))
     assert not {path for path in worker if updates.control_only(path)}
     files = {"local_platform/cluster_execution/artifact_store/worker_io.py",

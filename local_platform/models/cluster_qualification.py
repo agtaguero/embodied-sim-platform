@@ -409,13 +409,6 @@ def frozen_registry(proof, context):
     return _FrozenRegistry(proof, context)
 
 
-def serial_model_options(service):
-    cluster = getattr(service.manager, "cluster_execution", None)
-    if cluster is None:
-        return service.option_models()
-    return cluster.model_qualifications.serial_options(service)
-
-
 class ClusterModelQualifications:
     def __init__(self, cluster_service):
         self.service, self.executor = cluster_service, cluster_service.executor
@@ -438,56 +431,6 @@ class ClusterModelQualifications:
         if kind not in profile.qualification:
             raise ValueError("Administrator must configure model qualification for this image family")
         return profile
-
-    def serial_options(self, service):
-        """Keep the latest diagnosis plus one verified choice per configured profile."""
-        from importlib import import_module
-        from local_platform.benchmarks.context import training_provenance
-        from local_platform.cluster_execution.model_profile import registered_profile
-
-        kind = {"robotwin_serial_native": "robotwin", "robocasa_serial_native": "robocasa"}[service.source]
-        family = import_module("local_platform." + kind + "_execution.model_registry")
-        registry = service.registry
-        candidates = registry.models.native_registration_options(family.ALGORITHM, family.PROFILE)
-        if not candidates:
-            robot = {"robotwin": "Aloha AgileX", "robocasa": "PandaOmron"}[kind]
-            row = dict(id=None, name=f"Official {registry.qualification_name} Pi0.5 {robot}",
-                       algorithm=family.ALGORITHM, model_kind="vision_language_action",
-                       benchmark_id=kind, execution_profile=family.PROFILE, model_ready=False,
-                       native_control_verified=False, training_provenance=training_provenance(kind),
-                       status="BLOCKED", error="等待在集群目标镜像中执行真实输入和前向验证")
-            try:
-                self._profile(kind)
-            except ValueError:
-                row.update(status="NOT_INSTALLED", error="集群尚未配置可用的模型资格验证路由")
-            return [row]
-
-        config = self.executor.configuration
-        releases = getattr(config, "release_model_qualifications", {})
-        warmups = getattr(config, "evaluation_warmup_seconds", {})
-        seen, options = set(), []
-        for identifier, original in candidates:
-            selected = releases.get(identifier, {}).get("profile_id", original)
-            if options and (selected in seen or selected not in config.profiles):
-                continue
-            try:
-                item = registry.model(identifier)
-            except VersionReadUnavailable:
-                if options:
-                    continue
-                item = dict(registry._owned(identifier), status="BLOCKED", model_ready=False,
-                            qualified_status="READY", error="暂时无法读取已登记的资格证明，请稍后重试")
-            profile = registered_profile(config, item)
-            if profile:
-                if profile.id in seen:
-                    continue
-                seen.add(profile.id)
-                if profile.id in warmups:
-                    item = dict(item, warmup_idle_seconds=warmups[profile.id])
-            elif options:
-                continue
-            options.append(item)
-        return options
 
     def pretrained_inputs(self, algorithm, checkpoint, registered):
         """Project fixed object inputs and prior target evidence without reading worker-local paths."""

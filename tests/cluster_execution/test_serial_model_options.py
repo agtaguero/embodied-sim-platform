@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
+from local_platform.app import native_routing
 from local_platform.cluster_execution.service import ClusterService
 from local_platform.evaluation.lifecycle import ExecutionFacade
 from local_platform.execution_errors import AttemptFenced, VersionReadUnavailable
@@ -36,7 +37,7 @@ def station(request, tmp_path, monkeypatch):
     config = SimpleNamespace(routes={}, profiles={profile.id: profile}, evaluation_warmup_seconds={})
     executor = SimpleNamespace(store=SimpleNamespace(directory=tmp_path), configuration=config,
                                resolve_profile=lambda *_: profile)
-    cluster = SimpleNamespace(executor=executor, native_profile=lambda *_: profile)
+    cluster = SimpleNamespace(executor=executor, native_routing=native_routing, native_profile=lambda *_: profile)
     cluster.native_warmup_capability = lambda *args: ClusterService.native_warmup_capability(cluster, *args)
     cluster.model_qualifications = ClusterModelQualifications(cluster)
     lock = SimpleNamespace(cluster_execution=cluster, snapshot=lambda: {})

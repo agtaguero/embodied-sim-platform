@@ -90,6 +90,10 @@ CONTROL_MODULES = {
                  "native_adapter", "native_checks", "artifact_store/api", "artifact_store/worker_api",
                  "artifact_store/garbage")
 } | {
+    # HTTP catalog queries are separate from the shared model registry and worker proof checks.
+    "local_platform/models/serial_catalog.py", "local_platform/robotwin_serial/api.py",
+    "local_platform/robocasa_serial/api.py",
+} | {
     # Only the split app factory assembles these queues and controllers.
     # GenerationService, records and the worker registry remain shared.
     "local_platform/generation_control/" + name + ".py"

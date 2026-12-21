@@ -92,6 +92,8 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
   这三项和 `docs/validation` 内的 Markdown，保留采集及生成验收所用 JSON、执行脚本和其他未分类的验收程序。
   `scripts/dev` 仅打包 [IMAGE_TOOLS](../../scripts/dev/build_capability_image.py) 中的离线 wheel 工具、
   容器自检与已有脚本调用的辅助程序。新增调用要同步核对清单。构建器和锁仍在宿主机按提交验证，其改动按影响范围重建。
+- RoboTwin 和 RoboCasa 串行评测的两个 HTTP 入口及[模型选项查询](../../local_platform/models/serial_catalog.py)仅由控制面使用。
+  这些文件单独变更只重建 `control`。共享模型登记、资格核验和执行服务仍触发全部 Python 角色，按各角色实际源码基线计算。
 - 旧根冻结与归属检查 `local_platform/persistence/freeze.py` 由 API、编排器和迁移命令使用，单独变更只重建 `control`。
   持久层其余共享模块（如 `domain.py`）继续触发工作镜像。新增工作入口时复核其完整执行依赖和动态登记。
 - 可用 `--values` 检查当前站点的 JSON 镜像绑定。主发布保留原键，附属 Helm 发布使用 `helm/<集群>/<命名空间>/<发布名>/…`，独立容器使用 `workload/<登记键>`。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。
