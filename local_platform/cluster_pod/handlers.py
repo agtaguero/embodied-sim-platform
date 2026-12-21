@@ -193,6 +193,30 @@ def run_cli(handler, invocation, context):
     return result
 
 
+def _native_worker(source, context, directory, qualification_file):
+    """Bind the registered adapter's methods without opening a control-plane queue."""
+    kind = {"libero_native": "vla", "robotwin_serial_native": "robotwin",
+            "robocasa_serial_native": "robocasa"}.get(source)
+    if kind and not qualification_file:
+        raise ValueError("Target-image model qualification is required; historical local READY proofs cannot be reused")
+    module, name = NATIVE_SERVICES[source]
+    service = getattr(importlib.import_module(module), name)
+    # The controller constructor registers tables and locks. The Pod needs only
+    # the execution fields, but freeze() can call other methods on this adapter.
+    instance = object.__new__(service)
+    instance.project = Path(context.runtime_root)
+    instance.manager = SimpleNamespace(directory=directory)
+    instance.simulator = getattr(context, "simulator", None)
+    if kind:
+        from local_platform.models.cluster_qualification import frozen_registry
+        proof = json.loads(Path(qualification_file).read_bytes())
+        if not isinstance(proof, dict) or proof.get("kind") != kind:
+            raise ValueError("Target-image model qualification belongs to a different native service")
+        instance.registry = frozen_registry(proof, context)
+        instance.manager.models = instance.registry
+    return instance
+
+
 def run_native(invocation, context):
     warmup = invocation.get("warmup")
     if warmup is not None:
@@ -223,20 +247,11 @@ def run_native(invocation, context):
     budget = run.get("_" + source.removesuffix("_native") + "_budget", {})
     if budget.get("wall_seconds", context.envelope["deadline_seconds"]) > context.envelope["deadline_seconds"]:
         raise ValueError("Native wall budget exceeds its trusted profile")
-    module, name = NATIVE_SERVICES[source]
-    service = getattr(importlib.import_module(module), name)
-    instance = SimpleNamespace(project=project, manager=SimpleNamespace(directory=data_root),
-                               simulator=getattr(context, "simulator", None))
-    if qualification_file:
-        from local_platform.models.cluster_qualification import frozen_registry
-        proof = json.loads(Path(qualification_file).read_bytes())
-        registry = frozen_registry(proof, context)
-        instance.manager.models = registry
-        instance.registry = registry
     if frozen_cluster is None:
         raise ValueError("Native execution requires a new, authenticated image preflight document")
-    refreshed = service.freeze(instance, invocation["value"]["plan"], invocation["value"]["streams"],
-                               frozen_cluster["preflight_request"])
+    instance = _native_worker(source, context, data_root, qualification_file)
+    refreshed = instance.freeze(invocation["value"]["plan"], invocation["value"]["streams"],
+                                frozen_cluster["preflight_request"])
     if digest(portable_native_preflight(source, refreshed)) != frozen_cluster["portable_preflight_sha256"]:
         raise ValueError("Native input or runtime content differs from its target-image preflight; freeze a new plan")
     _json(context.output / "execution-preflight.json", {"preflight": refreshed,
@@ -248,8 +263,7 @@ def run_native(invocation, context):
     ownership = {key: context.envelope[key] for key in ("run_id", "attempt_id", "fencing_token")}
     ownership["pod_uid"] = context.pod_uid
     context.check()
-    # No constructor: the execution primitive needs no store, SQLite or locks.
-    result = service.execute_native(instance, run, invocation["value"], invocation["stream"], data_root / "native",
+    result = instance.execute_native(run, invocation["value"], invocation["stream"], data_root / "native",
         cancelled=context.cancelled, phase=lambda value: context.report({"phase": value}),
         lease_fds=(), ownership=ownership, runtime_environment=child_environment(context.environment))
     if result.get("cleanup_complete") is not True:
@@ -419,22 +433,9 @@ def native_preflight(invocation, context):
             or not {"source", "plan", "streams", "inputs"}.issubset(invocation)
             or invocation["source"] not in NATIVE_SERVICES):
         raise ValueError("Unknown remote native preflight contract")
-    needs_qualification = invocation["source"] in {"libero_native", "robotwin_serial_native", "robocasa_serial_native"}
-    if needs_qualification and "qualification_file" not in invocation:
-        # A target-image real-forward qualification adapter must supply these
-        # model registries. Historical inode-based READY records cannot do so.
-        raise ValueError("Target-image model qualification is required; historical local READY proofs cannot be reused")
-    module, name = NATIVE_SERVICES[invocation["source"]]
-    service = getattr(importlib.import_module(module), name)
-    instance = SimpleNamespace(project=context.runtime_root, simulator=getattr(context, "simulator", None))
-    if needs_qualification:
-        from local_platform.models.cluster_qualification import frozen_registry
-        proof = json.loads(Path(invocation["qualification_file"]).read_bytes())
-        registry = frozen_registry(proof, context)
-        instance.manager = SimpleNamespace(models=registry, directory=context.output)
-        instance.registry = registry
+    instance = _native_worker(invocation["source"], context, context.output, invocation.get("qualification_file"))
     context.check()
-    preflight = service.freeze(instance, invocation["plan"], invocation["streams"], invocation["inputs"])
+    preflight = instance.freeze(invocation["plan"], invocation["streams"], invocation["inputs"])
     context.check()
     return {"status": "succeeded", "cleanup_complete": True, "preflight": preflight,
             "cluster": {"image_digest": context.envelope["image_digest"], "profile_sha256": context.envelope["profile_sha256"],
