@@ -225,9 +225,14 @@ def main(argv=None):
     parser.add_argument("--catalog-sha256", required=True)
     parser.add_argument("--fork-repack-sha256", required=True)
     parser.add_argument("--source-receipt", required=True, nargs=2, metavar=("FILE", "SHA256"))
+    parser.add_argument("--check-simulation-context", nargs=2, metavar=("BASE_INPUTS", "SHA256"),
+                        help="Check only the recorded simulation scope and assemble a disposable offline context")
+    parser.add_argument("--max-base-tar-bytes", type=int, help="Expanded byte limit per base image")
     parser.add_argument("--scratch-root", type=Path)
     parser.add_argument("--min-free-bytes", type=int, required=True)
     args = parser.parse_args(argv)
+    if (args.check_simulation_context is None) != (args.max_base_tar_bytes is None):
+        parser.error("Supply both base inputs and the per-image limit for the simulation context")
     try:
         root = sources.build.ROOT
         revision = updates.revision(root, "HEAD")
@@ -243,10 +248,17 @@ def main(argv=None):
             store = MaterialCatalog(args.material_catalog, args.catalog_sha256, Path(tmp))
             receipt, checksum = args.source_receipt
             result = review(store, read, args.min_free_bytes, args.fork_repack_sha256, (Path(receipt), checksum))
+            if args.check_simulation_context:
+                from .robocasa_recipe import stage
+
+                result["simulation_context"] = stage(store, read, result, revision, args.min_free_bytes,
+                                                     args.check_simulation_context, args.max_base_tar_bytes)
     except (OSError, ValueError, KeyError, TypeError, SyntaxError, subprocess.CalledProcessError,
             tarfile.TarError, EOFError, BadZipFile, zlib.error) as exc:
         parser.error(str(exc))
     print(json.dumps(dict(result, source_commit=revision), indent=2, sort_keys=True))
+    if "simulation_context" in result:
+        return 0
     return int(bool(result["missing_sha256"] or result["base_dependency_conflicts"]
                     or result["extra_dependency_conflicts"] or result["unverified_extras"]
                     or result["editable_conflicts"] or not result["solver_extra_checked"]))

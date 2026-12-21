@@ -373,11 +373,19 @@ python -B -m scripts.dev.check_robocasa_inputs \
   --scratch-root "$SCRATCH" --min-free-bytes "$RESERVE"
 ```
 
-`editable_conflicts` 保留上游完整要求，未满足时命令仍返回 1。
+默认检查保留上游完整要求，未满足时返回 1，差异见 `editable_conflicts`。
 `simulation_profile` 另用[现有仿真配置](../../config/runtime-specs/dependency-profiles.json)核对五个固定版本、
 两个源码项目和锁内全部发行包的基础声明。只接受 RoboCasa 自身登记的两项精确例外。缺少已核验元数据、
 声明变化或额外冲突都会阻止相应检查通过。可选依赖、求解器、真实安装和原生任务另验。
 此配置不覆盖数据转换、回放、训练和独立策略容器。
+
+要单独检查[仿真镜像材料](../../config/runtime-specs/robocasa/image-inputs/evaluation.json)，
+在上面的命令末尾增加 `--check-simulation-context "$INPUTS" "$INPUTS_SHA256" --max-base-tar-bytes "$LIMIT"`。
+两个基础镜像的索引和包清单可来自同一构件库的不同固定批次。每个基础镜像各自受解压字节上限约束。
+该模式要求完整核验 wheel、求解器扩展、两个源码项目和分支回执，且上游缺项恰为已登记的两项。
+随后复核基础镜像压缩层和解压摘要，按正式分组暂存平台包、仿真包和 Debian 包，
+只放入选定源码，不带场景资产。临时目录随检查结束清理。成功时返回 0，报告保留上游冲突和
+`simulation_context`。此模式未执行安装、镜像构建或仿真，不改变发布目录。
 
 `bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
 `editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖

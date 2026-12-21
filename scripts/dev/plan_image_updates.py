@@ -201,7 +201,8 @@ def compare(root, base, target, catalog, roles):
             return {"policy-openvla-oft"}
         if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
-        if path == "scripts/dev/check_robocasa_inputs.py":
+        if path in {"scripts/dev/check_robocasa_inputs.py", "scripts/dev/robocasa_recipe.py",
+                    SPECS + "robocasa/image-inputs/evaluation.json"}:
             return {"bench-robocasa"}
         if path in {"scripts/dev/check_robotwin_inputs.py", "scripts/setup/cuda_build.py"}:
             return {"bench-robotwin"}
@@ -215,7 +216,9 @@ def compare(root, base, target, catalog, roles):
                     "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
             return {"bench-libero"}
         # The evaluator reviews the replay source products, their runtime lock and the shared Debian set.
-        if "replay-libero-cpu" in locks.get(path, ()) or path == SPECS + "maniskill/debian-bookworm-amd64.lock.json":
+        if path == SPECS + "maniskill/debian-bookworm-amd64.lock.json":
+            return locks.get(path, set()) | {"bench-libero", "bench-robocasa"}
+        if "replay-libero-cpu" in locks.get(path, ()):
             return locks.get(path, set()) | {"bench-libero"}
         if path == "scripts/dev/openpi_sources.py":
             return {"bench-robocasa", "policy-openpi", "policy-openpi-robocasa"}

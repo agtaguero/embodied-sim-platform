@@ -286,12 +286,12 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
                  "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot", "bench-simpler"}
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan) == consumers
-    assert scope(plan, "hold") == {"bench-libero"}
+    assert scope(plan, "hold") == {"bench-libero", "bench-robocasa"}
     (repo / shared).unlink()
     commit(repo)
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan) == consumers
-    assert scope(plan, "hold") == {"bench-libero"}
+    assert scope(plan, "hold") == {"bench-libero", "bench-robocasa"}
     descriptor = inventory.read(repo / updates.CAPTURE)
     for key, expected in [
         ("system_packages", {"worker-mujoco", "worker-resource"}),
@@ -372,6 +372,8 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
      set(updates.EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}),
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa"}),
+    ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
+    (updates.SPECS + "robocasa/image-inputs/evaluation.json", {"bench-robocasa"}),
     ("scripts/dev/check_robotwin_inputs.py", {"bench-robotwin"}),
     ("scripts/setup/cuda_build.py", {"bench-robotwin"}),
     (updates.IMAGES + "Dockerfile.vla", {"policy-openvla-oft"}),
