@@ -169,9 +169,18 @@ class Request:
         return state, observed, changes
 
     def sealed(self, path):
+        return self.sealed_batch([path])[0]
+
+    def sealed_batch(self, paths):
+        """Verify the same ledger, source and chart once for an entire read-only draft."""
         _, _, changes = self._verify(False)
         if release_chart.identity(inventory.ROOT, self.commit, self.site) != self.binding["chart_sha256"]:
             raise ValueError("Wrong committed chart at candidate intake")
+        receipts = [self._sealed_receipt(path, changes) for path in paths]
+        self.guard()
+        return receipts
+
+    def _sealed_receipt(self, path, changes):
         raw = evidence.single._read(path)
         receipt = json.loads(raw, object_pairs_hook=site_delivery.unique)
         role = receipt["role"]
@@ -179,7 +188,6 @@ class Request:
                 or sha256(raw).hexdigest() != self.build["receipts"][role]["sealed_sha256"]):
             raise ValueError("Expected the original sealed receipt from the named build")
         release.verify_receipt(inventory.ROOT, self.plan, receipt, changes)
-        self.guard()
         return receipt
 
     def derived(self):

@@ -1204,7 +1204,28 @@ python3 -B -m scripts.dev.plan_cpu_checks \
 | `qualify` | `--site "$SITE_CONFIG" --for-plan "$PLAN" --plan-sha256 "$PLAN_SHA256" --job "$JOB" "$SEALED"`。须先单独完成绑定本计划的真实资格 Job。逐角色检查容器、Pod UID、运行时镜像和退出码 |
 | `reserve`、`prepare`、`promote` | `--site "$SITE_CONFIG" --plan-sha256 "$PLAN_SHA256" --accepted-values "$ACCEPTED" --from "$ACCEPTED_REVISION" "$PLAN"`。可直接 `promote`。需要预留正式镜像或分步发布时再用前两项。发布前另核对消费者、恢复点及 `--in-use`，成功确认后会进入清理流程 |
 
-创建本站资格 Job 时，按[常规角色与容器标识](#发布一个新构建)选择 `role` 和目标容器，使用本次返回的 `image`，
+暂存整批后，可用[站点验收草稿工具](../../scripts/dev/plan_site_checks.py)一次准备所有 Job。只读本地站点记录、
+原始封存回执与当前主线，校验候选暂存期、验收命令和已验配置。它不访问集群或镜像站，不提交 Job。
+初次安装使用[首批 CPU 检查](#首站三个-cpu-角色的现场验收)，首版确认后才使用下列命令。
+
+为每个重建角色提供审阅过的 `batch/v1` Job JSON。保留本站预先核定的资源、只读输入与运行限制。
+在顶层 `metadata.annotations` 用 `sim-platform.io/qualification-container` 指定验收容器名。
+该容器省略 `image`、`command`、`args`。其他容器与初始化镜像按摘要固定。重启策略为 `Never`。
+名称、命名空间和两项绑定注解由工具生成。不要复用已运行的 Job。模板及参数不得放入明文凭据。
+
+```bash
+python -m scripts.dev.plan_site_checks --site "$SITE_CONFIG" --plan "$PLAN" \
+  --plan-sha256 "$PLAN_SHA256" --accepted-values "$ACCEPTED" --from "$ACCEPTED_REVISION" \
+  --role "$ROLE" "$SEALED" "$TEMPLATE" "$TEMPLATE_SHA256" --output "$PRIVATE_DIR/checks.json"
+```
+
+多角色时重复 `--role`，每项恰好一次。使用站点账本之外、仅自己可读写的绝对路径目录。
+文件按 `jobs.<角色>` 保存完整草稿，仅本地留存。终端返回 Job 名称、摘要和未提交状态。
+原输入重试复用同一文件。重新暂存或调整模板后用新文件，复核前一批和本次的差异。
+草稿不验证辅助镜像本身的业务行为或现场资源。提交前还须核对本站权限、承载资源和验收内容。
+正式验收以发布器读取的实际 Job 和 Pod 为准。
+
+手工创建本站资格 Job 时，按[常规角色与容器标识](#发布一个新构建)选择 `role` 和目标容器，使用本次返回的 `image`，
 把 `annotations` 原样合并到 `spec.template.metadata.annotations`。其中 `sim-platform.io/qualification-plan-sha256`
 绑定同一计划，`sim-platform.io/qualification-stage-sha256` 绑定本次暂存记录。由发布器生成这两个值。
 未传 `--qualification-inputs` 时仍只输出候选引用。对未撤回的同一暂存可再次带上参数读回。
