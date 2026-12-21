@@ -240,6 +240,9 @@ def manual_plan(path):
 
 
 def stage_record(site, args, catalog, *, request=None):
+    qualification_inputs = getattr(args, "qualification_inputs", False)
+    if qualification_inputs and request is None:
+        raise ValueError("--qualification-inputs requires a pinned site plan")
     receipt = request.sealed(args.receipt) if request else inventory.read(args.receipt)
     inventory.require_manifest(receipt)
     planned = None
@@ -291,7 +294,16 @@ def stage_record(site, args, catalog, *, request=None):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if record != existing:
         inventory.write(path, record)
-    print(ref)
+    if qualification_inputs:
+        request.guard()
+        staged = _staging_digest(site, receipt, request)
+        if staged != plan_image_release.fingerprint(record):
+            raise ValueError("The staging record changed before returning the Job inputs")
+        print(json.dumps(dict(role=receipt["role"], image=ref, annotations={
+            QUALIFICATION_PLAN: request.token, QUALIFICATION_STAGE: staged,
+        }), sort_keys=True))
+    else:
+        print(ref)
 
 
 def verify_archive_revision(registry, repo, digest, recipe):
@@ -373,9 +385,10 @@ def stage(site, receipt, catalog, *, archive_registry=None, oci_archive=None, oc
 
 
 QUALIFICATION_PLAN = "sim-platform.io/qualification-plan-sha256"
+QUALIFICATION_STAGE = "sim-platform.io/qualification-stage-sha256"
 
 
-def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha256=None):
+def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha256=None, stage_sha256=None):
     """Match the Job's intended test container against every successful completion."""
     meta = actual["metadata"]
     status = actual.get("status", {})
@@ -395,6 +408,11 @@ def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha25
         if not re.fullmatch("[0-9a-f]{64}", plan_sha256) or observed != plan_sha256:
             raise ValueError("Job template differs from the qualification plan")
         binding["qualificationPlanSha256"] = observed
+    if stage_sha256 is not None:
+        observed = definition.get("metadata", {}).get("annotations", {}).get(QUALIFICATION_STAGE)
+        if not re.fullmatch("[0-9a-f]{64}", stage_sha256) or observed != stage_sha256:
+            raise ValueError("Job template differs from the qualification staging record")
+        binding["qualificationStageSha256"] = observed
     template = definition["spec"]["containers"]
     targets = [c for c in template if c["image"] == ref and (intended is None or c["name"] == intended)]
     if len(targets) != 1:
@@ -414,6 +432,8 @@ def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha25
             raise ValueError("Qualification Pod identity differs from the completed Job")
         if plan_sha256 is not None and info.get("annotations", {}).get(QUALIFICATION_PLAN) != plan_sha256:
             raise ValueError("Successful Pod differs from the qualification plan")
+        if stage_sha256 is not None and info.get("annotations", {}).get(QUALIFICATION_STAGE) != stage_sha256:
+            raise ValueError("Successful Pod differs from the qualification staging record")
         matches = [c for c in pod["spec"]["containers"] if c["name"] == target["name"]]
         statuses = [c for c in state.get("containerStatuses", []) if c["name"] == target["name"]]
         if (len(matches) != 1 or len(statuses) != 1
@@ -438,8 +458,10 @@ def job_observations(site, job):
     return actual, command_json([*kubectl, "get", "pods", "-l", selector, "-o", "json"])
 
 
-def qualify(site, receipt, catalog, job, *, plan_sha256=None):
+def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None):
     """Bind a completed Kubernetes acceptance Job to its actual candidate Pod images."""
+    if (plan_sha256 is None) != (stage_sha256 is None):
+        raise ValueError("Site qualification needs both the plan and staging record")
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", job):
         raise ValueError("Expected a qualification Job name")
     role, digest, recipe = check_receipt(receipt, catalog)
@@ -452,7 +474,8 @@ def qualify(site, receipt, catalog, job, *, plan_sha256=None):
     ids = runtime_ids(registry, repo, registry.closure(repo, digest))
     namespace = site["qualificationNamespace"]
     actual, listing = job_observations(site, job)
-    verified = acceptance_pods(actual, listing["items"], namespace, job, role, ref, ids, plan_sha256=plan_sha256)
+    verified = acceptance_pods(actual, listing["items"], namespace, job, role, ref, ids,
+                               plan_sha256=plan_sha256, stage_sha256=stage_sha256)
     return {"role": role, "digest": digest, "recipe": recipe, "receipt": receipt, **verified}
 
 
@@ -851,7 +874,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             if state is None and cpu.marked(site, receipt):
                 raise ValueError("Use qualify-cpu-pilot for all three staged CPU candidates")
             staged = _staging_digest(site, receipt, request) if request else None
-            result = qualify(site, receipt, catalog, args.job, plan_sha256=request.token if request else None)
+            result = qualify(site, receipt, catalog, args.job, plan_sha256=request.token if request else None,
+                             stage_sha256=staged)
             if request:
                 request.guard()
                 if _staging_digest(site, receipt, request) != staged:
@@ -873,6 +897,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 raise ValueError(f"Qualified receipt does not match the planned image for {role}")
             if request and (result.get("deliveryPlanSha256") != request.token
                             or result.get("qualificationPlanSha256") != request.token
+                            or result.get("qualificationStageSha256") != result.get("stagedRecordSha256")
                             or result.get("stagedRecordSha256") != _staging_digest(site, rec, request)):
                 raise ValueError("The qualification is not bound to this site plan and staging record")
             if "upstream" in catalog[role]:
@@ -1332,6 +1357,8 @@ def configure(commands):
         parser = commands.add_parser(name)
         parser.add_argument("--site", type=Path, required=True)
         if name == "stage":
+            parser.add_argument("--qualification-inputs", action="store_true",
+                                help="Print JSON with the site role, image and Job template annotations")
             source = parser.add_mutually_exclusive_group()
             source.add_argument("--archive-registry", help="Loopback Distribution restored from the registered OCI archive")
             source.add_argument("--oci-archive", type=Path, help="Verified upstream OCI tar for one platform")

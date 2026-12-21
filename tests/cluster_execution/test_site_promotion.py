@@ -1,7 +1,9 @@
 """Offline promotion rehearsal with real Git and OCI bytes, simulated registry, Jobs and Helm."""
 
 import argparse
+from contextlib import redirect_stdout
 from copy import deepcopy
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
@@ -62,8 +64,7 @@ class Trial:
         self.plan = setup.assemble(station)
         self.file = self.base / "site-plan.json"
         _, self.token = write(self.file, self.plan)
-        # A completed Job remains tied to its original template across a new plan for the same image.
-        self.job_plan = self.token
+        self.jobs = {}
         self.pending = self.base / "pending.json"
         self.revision = 2
         self.values = ledger.read(station.values)
@@ -97,23 +98,34 @@ class Trial:
         # An unrelated catalog on the publishing checkout cannot substitute for the one pinned to the event.
         promotion.run(args, {} if token and name not in {"withdraw", "confirm"} else self.station.catalog)
 
+    def stage(self, role):
+        with redirect_stdout(StringIO()) as output:
+            self.call("stage", role, extra=["--qualification-inputs"])
+        inputs = json.loads(output.getvalue())
+        assert inputs["role"] == role
+        # Restaging alone never changes a completed Job's template.
+        self.jobs.setdefault(role, inputs)
+        return inputs
+
     def status(self, cmd):
         if cmd[0] == "helm":
             assert "status" in cmd
             return dict(version=self.revision, info={"status": "deployed"})
         assert cmd[:4] == ["kubectl", "-n", "test-jobs", "get"]
-        role = cmd[5] if cmd[4] == "job" else cmd[6].split("=job-")[1]
+        role = cmd[5] if cmd[4] == "job" else cmd[6].split("=job-")[1].split(".")[0]
         digest = self.plan["images"][role]
-        spec = {"containers": [{"name": "test", "image": "stage.invalid/sim-platform-build/" + role + "@" + digest}]}
-        owner = dict(name=role, uid="job-" + role)
-        annotations = {"sim-platform.io/qualification-plan-sha256": self.job_plan}
+        inputs = self.jobs[role]
+        spec = {"containers": [{"name": "test", "image": inputs["image"]}]}
+        annotations = inputs["annotations"]
+        identity = role + "." + annotations[promotion.QUALIFICATION_STAGE][:12]
+        owner = dict(name=role, uid="job-" + identity)
         if cmd[4] == "job":
             return dict(kind="Job", metadata=dict(**owner, namespace="test-jobs", labels={
                 "sim-platform.io/qualification-role": role}),
                 status=dict(succeeded=1, conditions=[dict(type="Complete", status="True")]),
                 spec={"template": {"spec": spec, "metadata": {"annotations": annotations}}})
         status = dict(name="test", state={"terminated": {"exitCode": self.exit}}, imageID=digest)
-        return {"items": [dict(metadata=dict(namespace="test-jobs", uid="pod-" + role, annotations=annotations,
+        return {"items": [dict(metadata=dict(namespace="test-jobs", uid="pod-" + identity, annotations=annotations,
                                             ownerReferences=[dict(**owner, controller=True, kind="Job")]),
                                status=dict(phase="Succeeded", containerStatuses=[status]), spec=spec)]}
 
@@ -147,7 +159,7 @@ class Trial:
 
     def ready(self):
         for role in self.receipts:
-            self.call("stage", role)
+            self.stage(role)
             self.call("qualify", role)
         assert not self.pending.exists()
         assert not self.formal.copies
@@ -301,22 +313,52 @@ def test_no_candidate_on_mismatched_build_or_site(trial, target):
 
 
 def test_reissued_plan_cannot_relabel_an_old_job_or_overwrite_its_proof(trial):
-    trial.call("stage", DATA)
+    original = trial.stage(DATA)
     trial.call("qualify", DATA)
     key = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
     previous = key.read_bytes()
     trial.file.write_bytes(trial.file.read_bytes() + b"\n")
     trial.token = pin(trial.file)[1]
-    assert trial.token != trial.job_plan
+    assert trial.token != original["annotations"][promotion.QUALIFICATION_PLAN]
     trial.call("stage", DATA)
     with pytest.raises(ValueError, match="qualification plan"):
         trial.call("qualify", DATA)
     assert key.read_bytes() == previous and not trial.formal.copies
 
 
-@pytest.mark.parametrize("fault", ["proof", "retired", "replaced", "during-job"])
-def test_qualification_requires_the_same_staging_record_and_plan(trial, monkeypatch, fault):
+def test_same_plan_restage_requires_a_fresh_job_and_preserves_previous_proof(trial, capsys):
+    with pytest.raises(ValueError, match="qualification-inputs"):
+        trial.call("stage", DATA, token=False, extra=["--qualification-inputs"])
+    assert not trial.candidate.copies
     trial.call("stage", DATA)
+    image = capsys.readouterr().out.strip()
+    first = trial.stage(DATA)
+    candidate = promotion._candidate_path(trial.site, ledger.read(trial.receipts[DATA]))
+    staged = ledger.read(candidate)
+    assert first == dict(role=DATA, image=image, annotations={
+        "sim-platform.io/qualification-plan-sha256": trial.token,
+        "sim-platform.io/qualification-stage-sha256": release.fingerprint(staged),
+    })
+    trial.call("qualify", DATA)
+    key = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
+    previous = key.read_bytes()
+    assert trial.stage(DATA) == first
+    write(candidate, dict(staged, retireLocal=True))
+    second = trial.stage(DATA)
+    assert first["annotations"][promotion.QUALIFICATION_STAGE] != second["annotations"][promotion.QUALIFICATION_STAGE]
+    with pytest.raises(ValueError, match="qualification staging"):
+        trial.call("qualify", DATA)
+    assert key.read_bytes() == previous and not trial.formal.copies
+    trial.jobs[DATA] = second
+    trial.call("qualify", DATA)
+    proof = ledger.read(key)
+    assert proof["qualificationStageSha256"] == proof["stagedRecordSha256"] == release.fingerprint(ledger.read(candidate))
+    assert proof["jobUID"] != json.loads(previous)["jobUID"] and proof["podUID"] != json.loads(previous)["podUID"]
+
+
+@pytest.mark.parametrize("fault", ["proof", "stage-proof", "retired", "replaced", "during-job"])
+def test_qualification_requires_the_same_staging_record_and_plan(trial, monkeypatch, fault):
+    trial.stage(DATA)
     key = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
     candidate = promotion._candidate_path(trial.site, ledger.read(trial.receipts[DATA]))
     stage = ledger.read(candidate)
@@ -333,12 +375,12 @@ def test_qualification_requires_the_same_staging_record_and_plan(trial, monkeypa
         assert not key.exists()
         return
     trial.call("qualify", DATA)
-    trial.call("stage", EXPORT)
+    trial.stage(EXPORT)
     trial.call("qualify", EXPORT)
-    if fault == "proof":
-        # A legacy proof carried only a publisher-supplied plan value.
+    if fault in {"proof", "stage-proof"}:
+        # Legacy proofs lacked one or both Job annotations.
         record = ledger.read(key)
-        record.pop("qualificationPlanSha256", None)
+        record.pop("qualificationPlanSha256" if fault == "proof" else "qualificationStageSha256")
         write(key, record)
     elif fault == "retired":
         write(candidate, dict(stage, retireLocal=True))
@@ -352,7 +394,7 @@ def test_qualification_requires_the_same_staging_record_and_plan(trial, monkeypa
 def test_no_proof_for_an_unstaged_build_or_unsuccessful_qualification(trial):
     with pytest.raises(FileNotFoundError):
         trial.call("qualify", DATA)
-    trial.call("stage", DATA)
+    trial.stage(DATA)
     trial.exit = 1
     with pytest.raises(ValueError, match="successful exit"):
         trial.call("qualify", DATA)
@@ -360,7 +402,7 @@ def test_no_proof_for_an_unstaged_build_or_unsuccessful_qualification(trial):
         trial.call("prepare")
     trial.exit = 0
     trial.call("qualify", DATA)
-    trial.call("stage", EXPORT)
+    trial.stage(EXPORT)
     trial.call("qualify", EXPORT)
     key = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
     write(key, dict(ledger.read(key), deliveryPlanSha256="7" * 64))
