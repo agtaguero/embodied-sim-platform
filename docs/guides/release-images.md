@@ -692,6 +692,17 @@ Helm 使用隔离配置离线渲染，Nginx 仅监听测试套接字，Node 检�
 8 个指定用例须全部出现，跳过、重复、失败或报告不符均停止。结果位于 `native-checks.json` 与
 `results/native/`。不生成通用回归凭据，也不授予 NVIDIA 渲染或站点资格。
 
+核对固定源码、任务清单和参考观测时，仍使用同一断网回归命令及全新输出目录，将 `--include-tools` 换为以下参数。
+
+```bash
+--native-only sources --source-fixtures "$BUILD_CATALOG" "$BUILD_CATALOG_SHA256" "$LIBERO_TASK_ROOT" "$OBSERVATION_NPZ"
+```
+
+`BUILD_CATALOG` 取包含所需六份 Git 包的构建目录清单。单独的软件测试构件库可能缺这些包。
+`LIBERO_TASK_ROOT` 含 `bddl_files` 和 `init_files`，`OBSERVATION_NPZ` 指向 `libero10-task0-init0.npz`。
+[材料准备程序](../../scripts/dev/regression_source_fixtures.py)按提交核对 130 对文件、观测、上游代码和子模块，
+仅将选中的输入放进临时只读检出。七项检查必须全过，结果同样只写为补测回执。此步骤无需运行原生模拟器。
+
 单独补验证数据库、版本桶或镜像仓库时，给上面的命令换一个全新输出目录，再加一个选项。
 
 | 选项 | 临时环境和检查 |

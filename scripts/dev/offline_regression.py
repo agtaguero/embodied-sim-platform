@@ -15,7 +15,7 @@ import tempfile
 from . import build_staged_image as single
 from . import local_regression as suite
 from . import regression_fixtures, regression_materials, regression_native, regression_source
-from . import regression_service_inputs, regression_services, regression_tools
+from . import regression_service_inputs, regression_services, regression_source_fixtures, regression_tools
 
 docker = single.docker
 inventory = single.inventory
@@ -144,6 +144,11 @@ def _check_output(root, args):
 
 def run(root, args):
     _check_output(root, args)
+    if args.native_only == "sources":
+        source_manifest, source_pin, libero, sample = args.source_fixtures
+        roots = (Path(source_manifest).resolve().parent.parent.parent, Path(libero).resolve())
+        if any(args.output.is_relative_to(folder) for folder in roots):
+            raise ValueError("Keep test results outside native fixture inputs")
     tree = suite._tree(root, args.commit, checkout=True)
     chain = single.offline.catalog_extensions(args, *args.inputs)
     output = args.output
@@ -165,6 +170,17 @@ def run(root, args):
                     or assets["source_commit"] != args.commit):
                 raise ValueError("Regression inputs differ from the requested checkout")
             prepared = dict(materials=kit, source=source, fixtures=assets)
+            if args.native_only == "sources":
+                locked = work / "native-fixtures"
+                prepared["native_sources"] = regression_source_fixtures.prepare(
+                    root, args.commit, locked, catalog=(Path(source_manifest), source_pin),
+                    libero=Path(libero), fixture=Path(sample))
+                # Only the disposable checkout receives these ignored directories.
+                for name in (".runtimes", ".local-data"):
+                    destination = work / "source" / name
+                    if os.path.lexists(destination):
+                        raise ValueError("Checkout already contains the native fixture destination")
+                    (locked / name).rename(destination)
             if args.include_tools:
                 prepared["tools"] = regression_tools.stage(
                     root, args.commit, args.inputs, work / "tools", args.reserve_bytes)
@@ -237,8 +253,10 @@ def main(argv=None):
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--services-only", choices=regression_service_inputs.MODES,
                        help="Run only temporary, isolated service tests. Does not issue a software gate.")
-    scope.add_argument("--native-only", choices=["mesa"],
-                       help="Run only native resource tests with software graphics, without issuing a software gate.")
+    scope.add_argument("--native-only", choices=regression_native.SELECTIONS,
+                       help="Run one supplemental test group without issuing a software gate.")
+    parser.add_argument("--source-fixtures", nargs=4, metavar=("CATALOG", "SHA256", "LIBERO", "NPZ"),
+                        help="For sources only. Supply the pinned build catalog, LIBERO task root and observation.")
     scope.add_argument("--include-tools", action="store_true",
                        help="Require pinned Helm, Node and Nginx fixtures for the offline software suite.")
     single.offline.catalog_arguments(parser)
@@ -252,6 +270,8 @@ def main(argv=None):
     parser.add_argument("--memory-mib", type=int, default=16384)
     parser.add_argument("--timeout-seconds", type=int, default=5400)
     args = parser.parse_args(argv)
+    if (args.native_only == "sources") != bool(args.source_fixtures):
+        parser.error("--native-only sources and --source-fixtures must be supplied together")
     try:
         result = run(single.build.ROOT, args)
     except (OSError, KeyError, ValueError, TypeError, subprocess.SubprocessError) as exc:

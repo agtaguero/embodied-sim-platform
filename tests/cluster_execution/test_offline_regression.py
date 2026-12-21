@@ -88,7 +88,8 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
         assert cmd[1] == "run" and "--init" in cmd[:cmd.index(IMAGE)]
         assert cmd[cmd.index("--user") + 1] == "1234:321"
         if "scripts.dev.regression_native" in cmd:
-            assert cmd[-2:] == ["--mode", "mesa"] and "--reports-only" not in cmd
+            mode = cmd[-1]
+            assert cmd[-2] == "--mode" and "--reports-only" not in cmd
             assert "--network=none" in cmd and "--cap-drop=ALL" in cmd and "--read-only" in cmd
             assert not any("/service-inputs" in part or "--gpus" in part for part in cmd)
             assert any(part.startswith("SIM_PLATFORM_TEST_PANDA_ASSETS=/fixtures/") for part in cmd)
@@ -96,19 +97,26 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
             source = Path(volumes[0].split(",")[1][4:])
             out = m.output / "results/native"
             out.mkdir()
-            names = sorted(runner.regression_native.MESA)
-            (out / "mesa.log").write_text("native supplemental run")
+            if mode == "sources":
+                assert volumes[0].endswith(",dst=/project,readonly")
+                assert (source / ".runtimes/sources/test.py").read_bytes() == b"source"
+                assert (source / ".local-data/vla-fixtures/input.npz").read_bytes() == b"fixture"
+                names = sorted(runner.regression_native.SOURCES)
+            else:
+                assert mode == "mesa"
+                names = sorted(runner.regression_native.MESA)
+            (out / f"{mode}.log").write_text("native supplemental run")
             if m.fault == "duplicate":
                 names[-1] = names[0]
             xml = "".join(f'<testcase classname="{c}" name="{n}"/>' for c, n in
                           (item.rsplit(".", 1) for item in names))
-            (out / "mesa.xml").write_text(
+            (out / f"{mode}.xml").write_text(
                 f'<testsuites><testsuite tests="{len(names)}" skipped="0" failures="0" errors="0">'
                 + xml + "</testsuite></testsuites>")
-            result = runner.regression_native.evidence(out, "mesa", m.commit, runner.suite._tree(source, m.commit))
+            result = runner.regression_native.evidence(out, mode, m.commit, runner.suite._tree(source, m.commit))
             m.tested = True
             if m.fault == "tamper":
-                (out / "mesa.log").write_text("different report")
+                (out / f"{mode}.log").write_text("different report")
             return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(result).encode())
         if "scripts.dev.regression_services" in cmd:
             assert cmd[-2:] == ["--mode", "registry"] and "--reports-only" not in cmd
@@ -328,6 +336,46 @@ def test_mesa_rechecks_exact_native_inputs_without_minting_the_software_gate(sce
     assert not (m.output / "service-checks.json").exists()
     with pytest.raises(SystemExit):
         runner.main([*args, "--services-only", "all"])
+
+
+@pytest.mark.parametrize("fault", [None, "tamper", "duplicate"])
+def test_source_group_reads_only_staged_inputs_and_does_not_issue_a_gate(scenario, capsys, tmp_path, monkeypatch, fault):
+    m = scenario
+    m.fault = fault
+    catalog = tmp_path / "inputs/manifests/source/catalog.json"
+    fixture = tmp_path / "observation.npz"
+    tasks = tmp_path / "libero"
+    flags = ["--source-fixtures", str(catalog), "d" * 64, str(tasks), str(fixture)]
+
+    def stage(root, commit, output, *, catalog, libero, fixture):
+        assert root == m.repo and commit == m.commit
+        assert (str(catalog[0]), catalog[1], str(libero), str(fixture)) == tuple(flags[1:])
+        for path, data in ((".runtimes/sources/test.py", b"source"), (".local-data/vla-fixtures/input.npz", b"fixture")):
+            target = output / path
+            target.parent.mkdir(parents=True)
+            target.write_bytes(data)
+        return dict(source_commit=m.commit, files=2)
+
+    monkeypatch.setattr(runner.regression_source_fixtures, "prepare", stage)
+    for incomplete in (flags, ["--native-only", "sources"], ["--native-only", "mesa", *flags]):
+        with pytest.raises(SystemExit):
+            runner.main([*m.args, *incomplete])
+        assert not m.output.exists()
+    args = [*m.args, "--native-only", "sources", *flags]
+    if fault:
+        with pytest.raises(SystemExit):
+            runner.main(args)
+        assert not (m.output / "native-checks.json").exists()
+    else:
+        runner.main(args)
+        result = json.loads(capsys.readouterr().out)
+        inputs = m.output / "inputs.json"
+        assert sha256(inputs.read_bytes()).hexdigest() == result["inputs_sha256"]
+        assert json.loads(inputs.read_bytes())["native_sources"]["files"] == 2
+        assert result["mode"] == "sources" and result["passed"] == 7 and not result["skipped"]
+        assert not result["qualified"] and not result["deployed"] and result["image_retired"]
+    assert m.tag is None and not list(m.output.rglob("regression.json"))
+    assert not (m.repo / ".runtimes").exists() and not (m.repo / ".local-data").exists()
 
 
 def test_mesa_rejects_missing_or_skipped_native_workflows(tmp_path):
