@@ -100,7 +100,9 @@ def _source_identity(source, package, revision):
                                        stderr=subprocess.PIPE, timeout=30, env=allowed_environment()).strip()
     if git("rev-parse", "HEAD") != revision:
         raise ValueError(f"Pinned {package} revision differs")
-    if git("status", "--porcelain", "--untracked-files=no", "--ignore-submodules=untracked"):
+    # Preflight runs on the same sparse checkout later copied into the image.
+    # A stat refresh would encode host-specific inode/timestamp data in its index.
+    if git("--no-optional-locks", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=untracked"):
         raise ValueError(f"Pinned {package} tracked source is dirty")
     files = {}
     for folder, directories, names in os.walk(source / package):

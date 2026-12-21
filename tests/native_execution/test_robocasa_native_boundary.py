@@ -366,6 +366,31 @@ def test_failed_gym_constructor_requires_worker_exit(runtime):
         runtime.create()
 
 
+def test_source_identity_checks_tracked_changes_without_rewriting_index(tmp_path):
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(tmp_path), *args], text=True).strip()
+
+    git("init", "--quiet", "--template=")
+    source = tmp_path / "robocasa"
+    source.mkdir()
+    module = source / "__init__.py"
+    module.write_text("VERSION = 1\n")
+    git("add", "robocasa")
+    git("-c", "user.name=test", "-c", "user.email=test@example.invalid",
+        "-c", "commit.gpgSign=false", "commit", "-qm", "fixture")
+    rev = git("rev-parse", "HEAD")
+    index = tmp_path / ".git/index"
+    before = index.read_bytes()
+    # A fresh checkout has different stat data even with identical file contents.
+    os.utime(module, (1_600_000_000, 1_600_000_000))
+    assert native._source_identity(tmp_path, "robocasa", rev)["tracked_source_clean"]
+    assert index.read_bytes() == before
+    module.write_text("VERSION = 2\n")
+    with pytest.raises(ValueError, match="tracked source is dirty"):
+        native._source_identity(tmp_path, "robocasa", rev)
+    assert index.read_bytes() == before
+
+
 def test_source_digest_rejects_revision_drift_and_tracked_changes(tmp_path, monkeypatch):
     source = tmp_path / "robocasa"
     source.mkdir()
