@@ -198,7 +198,15 @@ def test_offline_plan_lists_every_candidate_once_per_compatible_lock(tmp_path, c
     rows = result["requirements"]
     assert {role for row in rows for role in row["roles"]} == set(result["base_inputs"]) == selected
     assert result["not_indexed"] == len(rows)
-    assert {"wheel", "npm", "deb", "git-pack"} == {row["kind"] for row in rows}
+    assert {"wheel", "npm", "deb", "git-pack", "build-input"} == {row["kind"] for row in rows}
+    auxiliary = [row for row in rows if row["kind"] == "build-input"]
+    assert len({row["name"] for row in auxiliary}) == len(auxiliary) == 6
+    for row in auxiliary:
+        if row["name"].startswith("openpi-robocasa-"):
+            assert row["roles"] == ["bench-robocasa", "policy-openpi-robocasa"]
+        else:
+            assert row["name"].startswith(("cuda_", "gcc-"))
+            assert row["roles"] == ["bench-robotwin"]
     assert set(result["base_inputs"]["web"]) == {"NODE_IMAGE", "WEB_IMAGE"}
     assert result["base_inputs"]["worker-lerobot-export"]["EXPORT_PYTHON_IMAGE"] is None
     assert result["base_inputs"]["policy-groot"]["NATIVE_PYTHON_IMAGE"].startswith("docker.io/library/python@sha256:")
