@@ -192,17 +192,19 @@ class ClusterCatalogReader:
 
     def _with_evidence(self, recipe, identity, *, display):
         from local_platform.generation.native_validation import service_evidence
+        from .service import with_validation_summary
 
         try:
             proof = service_evidence(self.service, recipe['id'], identity)
         except VersionReadUnavailable:
             if not display:
                 raise
-            return {**recipe, 'identity_sha256': identity, 'validation_evidence': None, 'available': False,
-                    'reason': EVIDENCE_UNAVAILABLE, 'validation_status': 'temporarily_unavailable'}
+            return {**with_validation_summary(recipe, None, missing='temporarily_unavailable'),
+                    'identity_sha256': identity, 'validation_evidence': None,
+                    'available': False, 'reason': EVIDENCE_UNAVAILABLE}
         admitted = bool(proof) and recipe.get('dependencies_ready') is True
-        return {**recipe, 'identity_sha256': identity, 'validation_evidence': proof, 'available': admitted,
-                'validation_status': 'validated' if admitted else 'unverified',
+        return {**with_validation_summary(recipe, proof if admitted else None),
+                'identity_sha256': identity, 'validation_evidence': proof, 'available': admitted,
                 'reason': '' if admitted else recipe.get('dependency_reason') or
                           '目标镜像尚无当前原生生成与官方导出验收，请执行实时预检'}
 

@@ -201,7 +201,8 @@ def test_official_and_current_verification_are_separate_recipe_facts(setup, proj
     assert item['official_support'] == 'documented' and item['current_verification'] == 'stale'
 
 
-def test_published_index_uses_current_evidence_instead_of_local_display(setup, monkeypatch):
+@pytest.mark.parametrize("another_preparing", [False, True])
+def test_published_index_uses_current_evidence_instead_of_local_display(setup, monkeypatch, another_preparing):
     from local_platform.generation.acceptance import NATIVE_POLICY
     from local_platform.generation_control import releases, service as control
     from local_platform.generation_control.capabilities import declared_recipes
@@ -219,11 +220,14 @@ def test_published_index_uses_current_evidence_instead_of_local_display(setup, m
         'identity_sha256': 'a' * 64, 'status': 'passed', 'accepted_episodes': 99})]
     obj = object.__new__(releases.GenerationReleases)
     obj.catalog_cache = ReadCache(max_entries=2)
-    obj.config = SimpleNamespace(generation_publication={'recipes': {key: 'v1'}})
+    definitions = [(declared, None)]
+    if another_preparing:
+        definitions.append((dict(declared, id="another", task_id="pending"), None))
+    obj.config = SimpleNamespace(generation_publication={'recipes': {d["id"]: 'v1' for d, _ in definitions}})
     work.generation.releases = obj
     calls, now = [], [1]
     monkeypatch.setattr(releases, 'monotonic', lambda: now[0])
-    monkeypatch.setattr(releases, 'recipe_definitions', lambda: [(declared, None)])
+    monkeypatch.setattr(releases, 'recipe_definitions', lambda: definitions)
 
     def evidence(service, identifier, identity, *, release_target):
         assert identifier == key and release_target == target
@@ -237,6 +241,8 @@ def test_published_index_uses_current_evidence_instead_of_local_display(setup, m
                                                   camera_keys=[], export_code_sha256='1' * 64)))
 
     def resolve(identifier, *, admission):
+        if identifier == 'another':
+            raise releases.PreparingRelease('v1')
         assert identifier == key and not admission
         calls.append(now[0])
         result = dict(recipe=dict(old, dependencies_ready=True),
@@ -256,14 +262,17 @@ def test_published_index_uses_current_evidence_instead_of_local_display(setup, m
         value = response.json()
         state = value['catalog_status']
         assert state.get('verification_scope') == 'PUBLISHED_INPUT_VERSION'
-        assert state['state'] == 'ready' and not state['refreshing']
+        assert state['state'] == 'ready' and state['refreshing'] is another_preparing
         entry = groups(value['items'][0])['expert'][0]
         assert entry['current_verification'] == ('verified' if verified else 'unverified')
         assert entry['validation_status'] == ('validated_partial' if verified else 'unverified')
         assert entry['requires_preflight'] is True
         public = obj.snapshot(None)
         assert public['catalog_status']['checked_at'] == state['checked_at']
-        row, = public['items']
+        row = public['items'][0]
+        if another_preparing:
+            pending = public["items"][1]
+            assert pending["preparation_state"] == "preparing" and not pending["available"]
         assert not {'cluster', 'execution', 'validation_evidence'} & row.keys()
         assert 'private-input' not in response.text and row['available'] is verified
         if verified:

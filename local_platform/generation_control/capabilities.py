@@ -48,7 +48,12 @@ def same_binding(recipe, declared):
 
 
 def current_verification(recipe, status):
-    if status.get("stale") or status.get("cached") or status.get("refreshing") or status.get("error"):
+    # Published recipes advance independently. Polling for another input
+    # version does not invalidate a ready recipe in this same observation.
+    ready = (status.get("verification_scope") == "PUBLISHED_INPUT_VERSION"
+             and recipe.get("preparation_state") == "ready")
+    if (status.get("stale") or status.get("cached") or status.get("error")
+            or (status.get("refreshing") and not ready)):
         return "stale"
     if status.get("state") != "ready" or not status.get("checked_at"):
         return "unknown"

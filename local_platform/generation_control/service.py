@@ -116,6 +116,19 @@ def identifier(prefix):
     return prefix + "-" + uuid.uuid4().hex[:20]
 
 
+def with_validation_summary(recipe, proof, *, missing="unverified"):
+    """Replace frozen display fields with counts for the current admission only."""
+    result = dict(recipe)
+    for name in ("validation_accepted_episodes", "validation_target_episodes", "validation_quantity_shortfall",
+                 "validation_note", "validation_evidence_verified"):
+        result.pop(name, None)
+    result["validation_status"] = missing
+    if proof:
+        result.update(admission_display_fields(proof))
+        result["validation_status"] = "validated_partial" if proof.get("status") == "accepted_partial" else "validated"
+    return result
+
+
 class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecycleMixin):
     def __init__(self, manager, recipe_catalog, *, recipe_resolver=None):
         self.manager, self.recipe_catalog = manager, recipe_catalog
@@ -190,7 +203,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def bind_result(self, recipe_id, route, expected, result, attempt):
         binding = result["cluster"]
-        recipe = dict(result["recipe"])
+        recipe = result["recipe"]
         if (recipe["id"] != recipe_id or binding["image_digest"] != expected.image
                 or binding["profile_sha256"] != expected.sha256):
             raise HTTPException(409, "生成预检必须使用所选配方及实际生成任务的冻结镜像与资源profile")
@@ -200,16 +213,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             identity_fields["release_target"] = result["generation_release"]["target"]
         identity = digest(identity_fields)
         proof = service_evidence(self, recipe_id, identity, release_target=identity_fields.get("release_target"))
-        # The frozen input predates this release's admission. Never copy its
-        # episode counts or status onto a different execution identity.
-        for name in ("validation_accepted_episodes", "validation_target_episodes", "validation_quantity_shortfall",
-                     "validation_note", "validation_evidence_verified"):
-            recipe.pop(name, None)
-        if proof:
-            recipe.update(admission_display_fields(proof))
-        status = "validated_partial" if proof and proof.get("status") == "accepted_partial" else "validated"
+        recipe = with_validation_summary(recipe, proof)
         recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
-            validation_status=status if proof else "unverified",
             reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
             cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
                      "preflight_attempt_id": attempt["attempt_id"],

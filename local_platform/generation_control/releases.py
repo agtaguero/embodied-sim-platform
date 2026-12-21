@@ -106,8 +106,14 @@ class GenerationReleases:
                               else "发布队列未能接收准备任务")
                     self.service.records.write(self.service.root / "release-errors" / (failed["target"] + ".json"),
                                                {"reason": reason, "error_type": error_type})
+                except ControllerTermLost:
+                    return
                 except HTTPException:
                     pass  # A missing route/version is already visible in selected().
+                except Exception as record_error:
+                    # Losing the diagnostic write must not strand later recipes.
+                    logging.getLogger(__name__).error("Could not record publication failure for %s (%s)",
+                                                      recipe_id, type(record_error).__name__)
 
     def start(self):
         self.stop.clear()

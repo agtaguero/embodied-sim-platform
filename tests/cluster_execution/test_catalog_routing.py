@@ -406,6 +406,38 @@ def test_catalog_rejects_changed_image_result(tmp_path, monkeypatch):
     assert len(service.held_pins) == 1 and service.held_pins[0].closed
 
 
+def test_display_uses_only_the_current_proofs_quantity_and_status(tmp_path, monkeypatch):
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.generation.acceptance import admission_evidence_fields
+
+    service, _ = setup_catalog(tmp_path, monkeypatch)
+    reader = catalog.ClusterCatalogReader(service)
+    recipe = dict(id="one", dependencies_ready=True, validation_status="validated",
+                  validation_accepted_episodes=40, validation_target_episodes=40, validation_note="older",
+                  validation_quantity_shortfall=False, validation_evidence_verified=True)
+    partial = dict(identity_sha256="current", accepted_episodes=2,
+                   **admission_evidence_fields(2, shortfall_reason="smaller sample"))
+    outcomes = iter([{}, None, partial])
+
+    def evidence(*_):
+        result = next(outcomes)
+        if result is None:
+            raise VersionReadUnavailable("temporary")
+        return result
+
+    monkeypatch.setattr("local_platform.generation.native_validation.service_evidence", evidence)
+    for status in ("unverified", "temporarily_unavailable"):
+        current = reader._with_evidence(recipe, "current", display=True)
+        assert current["validation_status"] == status and not current["available"]
+        assert not {"validation_note", "validation_quantity_shortfall", "validation_accepted_episodes",
+                    "validation_target_episodes", "validation_evidence_verified"} & current.keys()
+    recovered = reader._with_evidence(current, "current", display=True)
+    assert recovered["validation_status"] == "validated_partial" and recovered["available"]
+    assert (recovered["validation_accepted_episodes"], recovered["validation_target_episodes"]) == (2, 10)
+    assert recovered["validation_quantity_shortfall"] and recovered["validation_note"] != "older"
+    assert recipe["validation_accepted_episodes"] == 40
+
+
 def test_display_catalog_keeps_other_recipes_when_one_evidence_read_is_unavailable(tmp_path, monkeypatch):
     from local_platform.execution_errors import VersionReadUnavailable
     service, _ = setup_catalog(tmp_path, monkeypatch)

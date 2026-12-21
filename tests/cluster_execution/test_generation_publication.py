@@ -20,6 +20,36 @@ from tests.cluster_execution import test_executor as cluster
 rig = cluster.rig
 
 
+@pytest.mark.parametrize("lost", [False, True])
+def test_publish_continues_after_error_record_failure_only_while_owner(tmp_path, caplog, lost):
+    from local_platform.generation_control import releases
+
+    controller = object.__new__(releases.GenerationReleases)
+    controller.stop = Event()
+    controller.config = SimpleNamespace(generation_publication={"recipes": {"first": "1", "second": "2"}})
+    calls = []
+    controller.selected = lambda name: (None, None, {"target": name})
+    controller.task = lambda _: {"status": "SUCCEEDED"}
+
+    def submit(_, selected):
+        calls.append(selected["target"])
+        if len(calls) == 1:
+            raise OSError("private destination")
+
+    def write(*_):
+        if lost:
+            raise releases.ControllerTermLost("term ended")
+        raise OSError("private record path")
+
+    controller.publish = submit
+    controller.service = SimpleNamespace(root=tmp_path, records=SimpleNamespace(write=write))
+    controller._publish_versions()
+    assert calls == (["first"] if lost else ["first", "second"])
+    assert "private" not in caplog.text
+    if not lost:
+        assert "record" in caplog.text
+
+
 def test_concurrent_publication_atomicity_and_reader_lifetime(tmp_path):
     release = {"key": "d" * 64}
     payload = {"model_inputs": {"content_sha256": "e" * 64}}
