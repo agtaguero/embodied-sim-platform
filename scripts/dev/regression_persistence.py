@@ -118,7 +118,7 @@ def persistence(work):
               LD_LIBRARY_PATH=str(work / "deplibs"))
     env = dict(os.environ, **pg, PGHOST=str(socket_dir), PGPORT="5432", PGDATABASE="postgres",
                PATH=pg["PG_BINDIR"] + ":" + os.environ["PATH"])
-    subprocess.run([Path(pg["PG_BINDIR"]) / "initdb", "-D", work / "db", "-L", pg["PG_SHARE"], "--no-locale",
+    subprocess.run([Path(pg["PG_BINDIR"]) / "initdb", "-D", work / "db", "-L", pg["PG_SHAREDIR"], "--no-locale",
                     "-E", "UTF8", "--auth-local=peer", "--auth-host=scram-sha-256"],
                    stdout=subprocess.DEVNULL, env=env, check=True, timeout=60)
     with (work / "db/postgresql.conf").open("a") as f:

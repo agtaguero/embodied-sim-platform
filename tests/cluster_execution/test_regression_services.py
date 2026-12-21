@@ -116,3 +116,23 @@ def test_service_runner_ignores_live_connection_settings(monkeypatch):
                  "SIM_PLATFORM_TEST_EVALUATOR_ROOT", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
         monkeypatch.setenv(name, "test")
     assert "must-not-propagate" not in services._environment().values()
+
+
+def test_initialization_uses_the_staged_database_tools(tmp_path, monkeypatch):
+    from scripts.dev import regression_persistence as db
+
+    class StopBeforeLaunch(Exception):
+        pass
+
+    def intercept(command, *, env, **kwargs):
+        assert command[0] == tmp_path / inputs.PG_BIN / "initdb"
+        assert Path(command[command.index("-L") + 1]) == tmp_path / inputs.PG_SHARE
+        assert command[command.index("-D") + 1] == tmp_path / "db"
+        assert Path(env["PGHOST"]) == tmp_path / "socket"
+        assert env["PG_SHAREDIR"] == command[command.index("-L") + 1]
+        assert "--auth-local=peer" in command
+        raise StopBeforeLaunch
+
+    monkeypatch.setattr(db.subprocess, "run", intercept)
+    with pytest.raises(StopBeforeLaunch), db.persistence(tmp_path):
+        pytest.fail("Unexpected database launch")
