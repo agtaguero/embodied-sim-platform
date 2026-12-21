@@ -251,6 +251,26 @@ CPython 3.11 的 wheel 标签。上游的通用安装要求和本机回放所需
 还须有专用配方、目标系统层和图形库、只读资产与示范来源，并在目标镜像中实跑。
 评测镜像的 `robocasa` 环境和 MimicGen 的验收均不能替代此项。
 
+### 不使用工程虚拟环境的候选检查
+
+在核对过的提交上，使用系统 CPython 3.10 及以上版本、Git 和构件库，可运行以下[候选工具入口](../../scripts/dev/run_candidate_tool.py)。
+先独立核对工具批次目录与摘要。命令中 `--tools` 指向工具依赖批次，后面的材料目录按原命令传递，
+两者可以使用不同的已核对批次。例子用同一批次合并待取件。
+
+```bash
+python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_SHA256" \
+  plan_candidate_materials --commit "$COMMIT" --material-catalog "$CATALOG" \
+  --catalog-sha256 "$CATALOG_SHA256" --fork-repack-sha256 "$REPACK_SHA256"
+```
+
+入口只接受列出的候选工具。用 `--help` 查看名单。把后文的 `"$PYTHON" -B -m scripts.dev.TOOL`
+替换为 `python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_SHA256" TOOL`。
+标准错误第一行记录选中的清单、锁和工具摘要，标准输出和退出状态保留所选工具的语义。
+从[平台锁](../../config/requirements/local.lock.txt)选择 `packaging`，Python 3.10 另取 `tomli`。
+仅接受构件库内版本、文件名、摘要和通用标签对应的 wheel，检查后通过临时 ZIP 直接导入。
+退出时清理临时副本，不安装、不从用户环境或网络补件。子命令的独立校验、构建前置条件和授权边界保持不变。
+此入口不替代测试框架、编译工具链、Docker、原生运行环境或切换与退役验收。
+
 ### LIBERO 评测原件
 
 评测和历史回放使用独立环境。[评测原件锁](../../config/runtime-specs/libero/evaluation-inputs.lock.json)按 Linux amd64、CPython 3.10.12 固定两份需求的并集。核对原件时使用已记下的目录摘要，不执行归档代码。以下命令默认只对索引，首次复核构件或有损坏迹象时追加 `--verify-payloads` 核验内容和 wheel 标签。
@@ -262,7 +282,7 @@ python3 scripts/dev/check_libero_materials.py --commit "$COMMIT" \
 
 检查同时核对回放环境已登记的相同源码包和成品、独立的构建后端锁和 CMake。运行环境使用的 setuptools 单独固定。退出 1 时查看 `missing` 和 `unlocked_products`，分别表示缺少原件或已登记文件、缺少可复现的源码包成品锁。退出 2 表示输入不匹配或检查出错。返回 0 也只证明此处的包清单完整。还需核实工具链、源码、依赖解析、系统层、资产和原生执行，不能据此替换 `bench-libero` 正式镜像。
 
-用包含 packaging 的现有验证解释器运行[源码成品复核](../../scripts/dev/check_libero_products.py)。默认校验三个原始归档的摘要、文件和构建声明，
+用[候选工具入口](#不使用工程虚拟环境的候选检查)或包含 packaging 的现有验证解释器运行[源码成品复核](../../scripts/dev/check_libero_products.py)。默认校验三个原始归档的摘要、文件和构建声明，
 读取 setup.py 的字面量，不执行其中代码。另核对[评测镜像输入](../../config/runtime-specs/libero/image-inputs/evaluation.json)、
 Git 和系统包索引以及独立录像 wheel 和可执行文件摘要。基础镜像、源码还原与系统包内容有各自的检查。
 

@@ -205,7 +205,8 @@ def compare(root, base, target, catalog, roles):
         if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json",
                     "scripts/dev/check_oft_inputs.py", IMAGES + "native_oft.py"}:
             return {"policy-openvla-oft"}
-        if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py"}:
+        if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py",
+                    "scripts/dev/run_candidate_tool.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
         if path in {"scripts/dev/check_robocasa_inputs.py", "scripts/dev/robocasa_recipe.py",
                     "scripts/dev/probe_robocasa_candidate.py",

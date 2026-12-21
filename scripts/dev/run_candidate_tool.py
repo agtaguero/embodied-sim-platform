@@ -1,0 +1,99 @@
+"""Run one candidate tool with isolated Python and locked universal wheels from the catalog."""
+import argparse
+from contextlib import ExitStack
+from hashlib import sha256
+from importlib import import_module
+import json
+from pathlib import Path
+import re
+import runpy
+import sys
+import tempfile
+from zipfile import BadZipFile
+
+
+ROOT = Path(__file__).resolve().parents[2]
+COMMANDS = (
+    "plan_candidate_materials", "ingest_candidate_wheels", "check_candidate_sources", "check_candidate_wheels",
+    "check_libero_materials", "check_libero_products", "check_openpi_materials",
+    "check_oft_inputs", "check_robocasa_inputs", "check_robotwin_inputs", "build_native_candidate",
+)
+PACKAGES = ("packaging", "tomli") if sys.version_info < (3, 11) else ("packaging",)
+
+
+def inputs(lock, packages):
+    from scripts.dev.wheel_inputs import locked_wheel_requirements
+
+    selected = {}
+    for line in locked_wheel_requirements(lock):
+        spec, *hashes = line.split()
+        name, version = spec.split("==")
+        key = name.partition("[")[0].lower()
+        if key in packages:
+            if name != key or key in selected or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+                raise ValueError("Ambiguous tool dependency: " + name)
+            selected[key] = version, {h.removeprefix("--hash=sha256:") for h in hashes}
+    if selected.keys() != set(packages):
+        raise ValueError("Incomplete tool pins in the platform lock")
+    return selected
+
+
+def prepare(store, folder, selected):
+    """Private ZIP copies avoid both installing packages and importing from mutable catalog paths."""
+    from scripts.dev.ingest_image_materials import wheel_tags
+
+    prepared = {}
+    for name, (version, allowed) in selected.items():
+        filename = f"{name}-{version}-py3-none-any.whl"
+        pin = store.wheels.get(filename)
+        if pin not in allowed:
+            raise ValueError("Missing or conflicting tool wheel: " + filename)
+        with store.blob(pin).open("rb") as handle:
+            content = handle.read((2 << 20) + 1)
+        if len(content) > 2 << 20 or sha256(content).hexdigest() != pin:
+            raise ValueError("Invalid or oversized tool wheel: " + filename)
+        path = folder / filename
+        with path.open("xb") as stream:
+            stream.write(content)
+        wheel_tags(filename, path)
+        prepared[name] = path
+    return prepared
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--tools", required=True, nargs=2, metavar=("CATALOG", "SHA256"))
+    parser.add_argument("command", choices=COMMANDS)
+    parser.add_argument("args", nargs=argparse.REMAINDER)
+    options = parser.parse_args()
+    if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
+        parser.error("Run with python3 -I -S -B")
+    if any(k.partition(".")[0] in PACKAGES for k in sys.modules):
+        parser.error("Unexpected preloaded tool dependency")
+    sys.path.append(str(ROOT))
+    from scripts.dev.image_materials import MaterialCatalog
+
+    with ExitStack() as files:
+        try:
+            store = MaterialCatalog(*options.tools, None)
+            lock = (ROOT / "config/requirements/local.lock.txt").read_bytes()
+            selected = inputs(lock, PACKAGES)
+            temp = files.enter_context(tempfile.TemporaryDirectory(prefix="candidate-tools-"))
+            prepared = prepare(store, Path(temp), selected)
+            sys.path[:0] = [str(p) for p in prepared.values()]
+            for name, path in prepared.items():
+                module = import_module(name)
+                if (module.__version__ != selected[name][0]
+                        or module.__file__ != str(path / name / "__init__.py")):
+                    raise ValueError("Unexpected tool origin or version: " + name)
+        except (OSError, ValueError, AttributeError, KeyError, TypeError, ImportError, BadZipFile) as exc:
+            parser.error(str(exc))
+        print(json.dumps({"command": options.command, "tools_catalog": store.checksum,
+                          "lock_sha256": sha256(lock).hexdigest(),
+                          "tools": {p.name: store.wheels[p.name] for p in prepared.values()}}), file=sys.stderr)
+        sys.argv = [options.command, *options.args]
+        runpy.run_module("scripts.dev." + options.command, run_name="__main__", alter_sys=True)
+
+
+if __name__ == "__main__":
+    main()

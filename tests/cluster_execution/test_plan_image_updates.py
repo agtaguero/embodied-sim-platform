@@ -439,7 +439,7 @@ def test_oft_candidate_only_holds_its_legacy_role(repo):
     assert scope(result, "hold") == {"policy-openvla-oft"} and not scope(result)
 
 
-@pytest.mark.parametrize("checker", ["material_targets", "check_candidate_wheels"])
+@pytest.mark.parametrize("checker", ["material_targets", "check_candidate_wheels", "run_candidate_tool"])
 def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(repo, checker):
     commit(repo, **{"scripts/dev/" + checker + ".py": "marker change"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
