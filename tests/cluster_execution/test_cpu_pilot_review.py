@@ -83,13 +83,15 @@ def pilot(stage, monkeypatch, tmp_path, capsys):
     output, archive = tmp_path / "built", tmp_path / "oci"
     output.mkdir()
     archive.mkdir()
-    _, objects = completed.synthetic_engine(monkeypatch, commit, parent, b"shared layer")
-    assert completed.runner.main([*args, "--build-directory", str(output)]) == 0
-    report = json.loads(capsys.readouterr().out)
-    receipts = []
-    for role in reversed(ROLES):
-        local = output / (role + ".json")
-        receipts.append((role, stage.dest / local.name, local, *completed.seal(archive, local, objects)))
+    # Only mock subprocess.run for build and seal. Consumers invoke real offline tools such as Helm.
+    with monkeypatch.context() as engine_patch:
+        _, objects = completed.synthetic_engine(engine_patch, commit, parent, b"shared layer")
+        assert completed.runner.main([*args, "--build-directory", str(output)]) == 0
+        report = json.loads(capsys.readouterr().out)
+        receipts = []
+        for role in reversed(ROLES):
+            local = output / (role + ".json")
+            receipts.append((role, stage.dest / local.name, local, *completed.seal(archive, local, objects)))
     capsys.readouterr()
     return dict(root=repo, commit=commit, store=archive, receipts=receipts, inputs=inputs, limits=limits,
                 batch=engine.write(tmp_path / "batch", report), max_tar_bytes=12,
