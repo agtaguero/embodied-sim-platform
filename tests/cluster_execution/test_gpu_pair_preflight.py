@@ -93,6 +93,13 @@ def test_unrestricted_plugin_rejected(candidate, key):
         check.inspect_pair(*candidate, 512)
 
 
+@pytest.mark.parametrize("uid", [True, 123, " "])
+def test_proposal_requires_an_actual_node_identity(candidate, uid):
+    candidate[0]["metadata"]["uid"] = uid
+    with pytest.raises(ValueError, match="Ready node"):
+        check.inspect_pair(*candidate, 512)
+
+
 def test_single_gpu_consumer_stays_exclusive(candidate):
     profile = candidate[2]
     profile["topology"] = "single-worker"

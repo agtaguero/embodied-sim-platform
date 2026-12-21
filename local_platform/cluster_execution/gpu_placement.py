@@ -17,6 +17,25 @@ def exclusive_gpu_slots(profile):
     return primary.gpu_count + companion.gpu_count
 
 
+def paired_vram(profile, reserve_mib):
+    """Budget a trial from the existing exclusive profile, without changing pool accounting."""
+    topology = (profile.policy or {}).get("topology")
+    if not isinstance(topology, dict):
+        raise ValueError("Expected a paired v2 profile with two GPU consumers")
+    if exclusive_gpu_slots(profile) != 2:
+        raise ValueError("Single GPU consumers must stay on an exclusive pool")
+    if type(reserve_mib) is not int or reserve_mib <= 0:
+        raise ValueError("Provide a positive VRAM reserve in MiB")
+    role = peer_role(topology)
+    other = topology[role + "_resources"]["gpu_memory_mib"]
+    budget = profile.gpu_class.memory_mib
+    total = profile.resources.gpu_memory_mib
+    remainder = budget - total - reserve_mib
+    if remainder < 0:
+        raise ValueError(f"Combined VRAM demand with reserve exceeds the class budget by {-remainder} MiB")
+    return {"budget": budget, "primary": total - other, role: other, "reserve": reserve_mib, "remaining": remainder}
+
+
 def allocatable_gpus(node, gpu_class):
     """A device can remain in capacity after the plugin marks it unhealthy."""
     physical = gpu_class.verified_device_count(node)

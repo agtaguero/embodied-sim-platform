@@ -7,9 +7,9 @@ from math import ceil
 from pathlib import Path
 
 from local_platform.cluster_execution.configuration import ClusterProfile
-from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
+from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots, paired_vram
 from local_platform.cluster_execution.models import dns_label, resource_quantity
-from local_platform.cluster_execution.profile_v2 import container_resources, peer_role
+from local_platform.cluster_execution.profile_v2 import peer_role
 from scripts.dev.cluster_quota import node_pod_capacity, pod_demand, quota_limit
 
 
@@ -39,7 +39,8 @@ def check_plugin(plugin):
 def check_node(node, profile):
     metadata, status, spec = node["metadata"], node["status"], node.get("spec", {})
     labels = metadata["labels"]
-    if (node["kind"] != "Node" or not metadata.get("uid") or metadata.get("deletionTimestamp")
+    uid = metadata.get("uid")
+    if (node["kind"] != "Node" or not isinstance(uid, str) or not uid.strip() or metadata.get("deletionTimestamp")
             or spec.get("unschedulable")
             or [c["status"] for c in status["conditions"] if c["type"] == "Ready"] != ["True"]):
         raise ValueError("Expected one schedulable Ready node snapshot")
@@ -318,22 +319,10 @@ def inspect_pods(node, pods, *, balance=None):
 def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None, trial_quota=None):
     """Project only dual-GPU profiles. A single GPU consumer would leave a replica free."""
     profile = ClusterProfile.from_dict(document)
-    topology = (profile.policy or {}).get("topology")
-    if not isinstance(topology, dict):
-        raise ValueError("Expected a paired v2 profile with two GPU consumers")
-    primary = container_resources(profile.resources.to_dict(), topology)["gpu_memory_mib"]
-    role = peer_role(topology)
-    other = topology[role + "_resources"]["gpu_memory_mib"]
-    if not primary or not other:
-        raise ValueError("Single GPU consumers must stay on an exclusive pool")
-    if type(reserve_vram_mib) is not int or reserve_vram_mib <= 0:
-        raise ValueError("Provide a positive VRAM reserve in MiB")
+    budget = paired_vram(profile, reserve_vram_mib)
+    role = peer_role(profile.policy["topology"])
     check_plugin(plugin)
     memory = check_node(node, profile)
-    budget = min(memory, profile.gpu_class.memory_mib)
-    remainder = budget - primary - other - reserve_vram_mib
-    if remainder < 0:
-        raise ValueError(f"Combined VRAM demand with reserve exceeds the class budget by {-remainder} MiB")
     if trial_quota is not None and trial_quota["exclusive_profile_sha256"] != profile.sha256:
         raise ValueError("Trial quota projection belongs to a different profile")
     balance = _RequestBalance(trial_quota)
@@ -348,8 +337,7 @@ def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None
         "exclusive_profile_sha256": profile.sha256,
         "shared_resource": SHARED,
         "replicas_per_container": {"primary": 1, role: 1},
-        "vram_mib": {"physical": memory, "budget": budget, "primary": primary, role: other,
-                     "reserve": reserve_vram_mib, "remaining": remainder},
+        "vram_mib": {"physical": memory, **budget},
     }
 
 

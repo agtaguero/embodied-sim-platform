@@ -100,6 +100,11 @@ def test_saved_probe_round_trip_is_never_business_clearance(tmp_path, evidence, 
     assert result["exit_codes"] == {"simulator": 0, "worker": 0}
     assert result["byte_roundtrip_reported"] and result["original_pod_absent"]
     assert result["observed_free_mib"] == {"worker": 22528, "simulator": 12288}
+    assert result["business_projection"] == dict(
+        production_exclusive_slots=2, physical_cards_per_trial=1, trial_shared_units={"worker": 1, "simulator": 1},
+        init_gpu_units=0, required_free_mib=20480, minimum_observed_mib=12288,
+        margin_after_reserve_mib=-8192, observed_state="insufficient", admission=False,
+    )
     assert result["input_sha256"]["records"] == opts["records"][1]
     assert result["device_windows"]["state"] == "no-overlap-in-snapshots"
     assert not any(tag in raw for tag in (data["gpu_uuid"], data["job_uid"], data["pod_uid"], "containerd://"))
@@ -121,6 +126,49 @@ def test_draft_checks_registered_profile_when_supplied(tmp_path, inputs, failure
         profile["budgets"]["wall_seconds"] += 1
     with pytest.raises(ValueError):
         probe.draft(**samples.pinned(tmp_path, inputs))
+
+
+@pytest.mark.parametrize("free,margin,state", [
+    (20479, -1, "insufficient"), (20480, 0, "fits-at-sampling"), (23000, 0, "fits-at-sampling"),
+])
+def test_combined_headroom_uses_one_card_and_keeps_the_class_cap(tmp_path, evidence, free, margin, state):
+    _, data = evidence
+    for row in data["finished"]["pods"]["items"][0]["status"]["containerStatuses"]:
+        message = row["state"]["terminated"]
+        doc = json.loads(message["message"])
+        doc["bootstrap"]["gpu_devices"][0]["memory_free_mib"] = free
+        message["message"] = json.dumps(doc)
+    result = audit.audit(**options(tmp_path, evidence))
+    measured = result["business_projection"]
+    assert measured["observed_state"] == state
+    assert measured["minimum_observed_mib"] == free
+    assert measured["margin_after_reserve_mib"] == margin
+    assert result["admission"] is measured["admission"] is False
+
+
+@pytest.mark.parametrize("fault", ["init", "claim", "units", "selector", "image"])
+def test_actual_renderer_must_match_the_original_exclusive_reservations(tmp_path, evidence, monkeypatch, fault):
+    from scripts.dev import gpu_pair_records
+
+    original = gpu_pair_records._pod_specification
+
+    def changed(profile):
+        pod = original(profile)
+        if fault == "init":
+            pod["initContainers"][0]["resources"]["requests"]["nvidia.com/gpu"] = "1"
+        elif fault == "claim":
+            pod["resourceClaims"] = [{"name": "another"}]
+        elif fault == "units":
+            pod["containers"][0]["resources"]["limits"]["nvidia.com/gpu"] = "2"
+        elif fault == "selector":
+            pod["nodeSelector"][audit.check.MODE] = "paired-time-slicing"
+        else:
+            pod["containers"][1]["image"] = pod["containers"][0]["image"]
+        return pod
+
+    monkeypatch.setattr(gpu_pair_records, "_pod_specification", changed)
+    with pytest.raises(ValueError, match="reservation|budgeted|exclusive|images"):
+        audit.audit(**options(tmp_path, evidence))
 
 
 def ending(data):
@@ -164,6 +212,8 @@ def test_receipts_are_separate_from_exit_codes(tmp_path, evidence, fault):
     assert not report["byte_roundtrip_reported"] and report["original_pod_absent"]
     assert report["state"] == ("insufficient-evidence" if fault == "missing" else "blocked")
     assert not any(report["exit_codes"].values())
+    assert report["business_projection"]["observed_state"] == "unknown"
+    assert report["business_projection"]["margin_after_reserve_mib"] is None
 
 
 @pytest.mark.parametrize("fault", ["unsafe", "incomplete", "cancelled", "not-deleting", "failed", "nonzero"])
@@ -195,6 +245,7 @@ def test_cancelled_and_failed_are_never_completed_reads(tmp_path, evidence, faul
         return
     report = audit.audit(**options(tmp_path, evidence))
     assert report["cancelled"] is data["cancelled"]
+    assert report["business_projection"]["observed_state"] == "unknown"
     assert not report["byte_roundtrip_reported"] and report["original_pod_absent"]
     assert report["exit_codes"]["simulator"] == 137
     assert (report["state"] == "matches-observations") is (fault == "cancelled")

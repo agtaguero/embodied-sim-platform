@@ -5,13 +5,14 @@ from types import SimpleNamespace
 
 from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
 from local_platform.cluster_execution.configuration import ClusterConfiguration
-from local_platform.cluster_execution.executor import ClusterExecutor
+from local_platform.cluster_execution.executor import ClusterExecutor, _resources
+from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
 from local_platform.cluster_execution.models import AttemptFenced, resource_quantity
 from local_platform.cluster_execution.profile_v2 import peer_role
 from local_platform.native.evaluation_warmup import ADAPTERS
 
 
-def _peer_vector(profile, role, *, warmup=None):
+def _pod_specification(profile, *, warmup=None):
     """Render from a frozen profile only. No client, stored manifest or observed container is consulted."""
     config = ClusterConfiguration("offline", "https://controller.invalid/internal/v1", {profile.id: profile}, (),
                                   artifact_backend="s3", token_path=None, ca_path=None,
@@ -33,7 +34,44 @@ def _peer_vector(profile, role, *, warmup=None):
                 "image_digest": profile.image, "payload": {"schema": OBJECT_SCHEMA, "invocation": invocation}}
     job = Renderer()._manifest({"attempt_id": "offline", "job_name": "offline", "request_sha256": "0" * 64,
                                 "envelope": envelope})
-    peer, = [row for row in job["spec"]["template"]["spec"]["containers"] if row["name"] == role]
+    return job["spec"]["template"]["spec"]
+
+
+def projected_devices(profile, probe, plans):
+    """Compare the actual exclusive S3 Pod renderer to a two-unit probe. Return counts only."""
+    business = _pod_specification(profile)
+    mode = "execution.sim-platform.io/gpu-sharing"
+    if (business["nodeSelector"].get(mode) != "exclusive"
+            or probe["nodeSelector"].get(mode) != "paired-time-slicing" or probe.get("initContainers")):
+        raise ValueError("Expected separate exclusive business and shared probe pools")
+    init, = business["initContainers"]
+    expected = _resources(profile.resources.to_dict())
+    for amounts in expected.values():
+        amounts.pop("nvidia.com/gpu", None)
+    try:
+        ClusterExecutor._validate_resources(init["resources"], expected)
+        for spec, shared in ((business, False), (probe, True)):
+            containers = {c["name"]: c for c in spec["containers"]}
+            if (len(spec["containers"]) != 2 or set(containers) != plans.keys()
+                    or spec.get("resourceClaims") or spec.get("resources")):
+                raise ValueError("Require two budgeted consumers without additional device claims")
+            for name, (image, demand) in plans.items():
+                resources = _resources(demand)
+                if resources["requests"].get("nvidia.com/gpu") != "1" or containers[name]["image"] != image:
+                    raise ValueError("Expected the frozen worker and peer images with one GPU each")
+                if shared:
+                    for amounts in resources.values():
+                        amounts["nvidia.com/gpu.shared"] = amounts.pop("nvidia.com/gpu")
+                ClusterExecutor._validate_resources(containers[name]["resources"], resources)
+    except AttemptFenced as exc:
+        raise ValueError("Pod requests differ from the frozen pair reservation") from exc
+    return dict(production_exclusive_slots=exclusive_gpu_slots(profile), physical_cards_per_trial=1,
+                trial_shared_units={name: 1 for name in plans}, init_gpu_units=0)
+
+
+def _peer_vector(profile, role, *, warmup=None):
+    spec = _pod_specification(profile, warmup=warmup)
+    peer, = [row for row in spec["containers"] if row["name"] == role]
     return peer["command"], peer.get("args", [])
 
 

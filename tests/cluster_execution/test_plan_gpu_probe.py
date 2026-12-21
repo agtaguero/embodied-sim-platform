@@ -16,7 +16,7 @@ from local_platform.cluster_execution.models import AttemptFenced
 from local_platform.cluster_execution.profile_v2 import container_resources
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from local_platform.native import allocated_resources
-from scripts.dev import check_gpu_pair as check, plan_gpu_probe as probe
+from scripts.dev import audit_gpu_pair, check_gpu_pair as check, gpu_pair_records, plan_gpu_probe as probe
 from tests.cluster_execution import test_gpu_pair_observations as records, test_gpu_pair_preflight as samples
 
 candidate = samples.candidate
@@ -77,6 +77,10 @@ def test_one_draft_one_node_both_shares_but_no_admission(tmp_path, pair_run, inp
     with pytest.raises(ValueError):
         profile.gpu_class.verified_device_count(inputs["node"])
     peer = "simulator" if adapter == "octo-simpler" else "policy"
+    projection = gpu_pair_records.projected_devices(profile, pod, audit_gpu_pair._plans(profile))
+    assert projection == dict(production_exclusive_slots=2, physical_cards_per_trial=1,
+                              trial_shared_units={"worker": 1, peer: 1}, init_gpu_units=0)
+    assert profile.sha256 == plan["preflight"]["exclusive_profile_sha256"]
     topology = profile.policy["topology"]
     first = container_resources(profile.resources.to_dict(), topology)
     assert [c["name"] for c in pod["containers"]] == ["worker", peer]

@@ -10,7 +10,7 @@ from local_platform.cluster_execution.models import AttemptFenced, resource_quan
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev import audit_gpu_pair as pair, check_gpu_pair as check, plan_gpu_probe as probe
 from scripts.dev.build_staged_image import _unique, pinned
-from scripts.dev.gpu_pair_records import Review, _owner, _status
+from scripts.dev.gpu_pair_records import Review, _owner, _status, projected_devices
 
 
 def _spec(actual, expected, *, template):
@@ -100,6 +100,20 @@ def _readings(review, pod, witness, plans, before):
     return free
 
 
+def _business_projection(profile, probe_spec, plans, budget, readings, review):
+    """A probe only holds test bytes. Use its smaller reading once for the entire card."""
+    devices = projected_devices(profile, probe_spec, plans)
+    required = profile.resources.gpu_memory_mib + budget["reserve"]
+    observed = margin = None
+    state = "unknown"
+    if not review.missing and not review.blocked and readings.keys() == plans.keys():
+        observed = min(readings.values())
+        margin = min(observed, budget["budget"]) - required
+        state = "insufficient" if margin < 0 else "fits-at-sampling"
+    return dict(**devices, required_free_mib=required, minimum_observed_mib=observed,
+                margin_after_reserve_mib=margin, observed_state=state, admission=False)
+
+
 def audit(*, records, **options):
     """Snapshots describe observations only. Their hashes cannot authenticate their origin or ordering."""
     draft, (node, plugin, document, initial) = probe._prepare(**options)
@@ -114,7 +128,8 @@ def audit(*, records, **options):
         raise ValueError("Invalid independent bindings")
     witness = dict(namespace=quota["namespace"], pod_uid=data["pod_uid"], job_uid=data["job_uid"],
                    gpu_uuid=pair._physical_card(data["gpu_uuid"]))
-    plans = pair._plans(ClusterProfile.from_dict(document))
+    profile = ClusterProfile.from_dict(document)
+    plans = pair._plans(profile)
     review = Review(None)
     active, finished, drained = (data[k]["pods"] for k in ("active", "finished", "drained"))
     if len({p["metadata"]["resourceVersion"] for p in (initial, active, finished, drained)}) != 4:
@@ -180,6 +195,8 @@ def audit(*, records, **options):
         profile_sha256=before["exclusive_profile_sha256"], cancelled=cancelled, exit_codes=exits,
         terminal_phase=last["status"]["phase"], device_windows=windows, original_pod_absent=absent,
         byte_roundtrip_reported=len(readings) == 2, observed_free_mib=readings,
+        business_projection=_business_projection(profile, expected["spec"]["template"]["spec"], plans,
+                                                 before["vram_mib"], readings, review),
         admission=False, approved=False, qualified=False, reuse_authorized=False, submitted=False,
         deployed=False, physical_release_verified=False, network_isolation_verified=False,
     )

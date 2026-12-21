@@ -273,6 +273,14 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 或相互矛盾，2 表示输入或绑定无法校验。快照不能证明来源、连续互斥、网络隔离、真实显存释放或可再次分配。
 运行时镜像标识只核对两次采集间的一致性。试验值含 `clusterConfiguration.profiles` 时必须唯一匹配原 profile。
 
+单独读 `business_projection`。工具在内存里用冻结的业务 profile 生成普通 S3 Pod 模板，
+核对初始化零 GPU、业务双侧各一整卡和探针双侧各一个共享单元，检查镜像及 CPU、内存、临时盘申请。
+探针只做小额分配，按两侧启动时较小的可用显存与型号预算取低值，扣除一次两侧总需求和预留量，
+得到 `margin_after_reserve_mib`。负数记为 `insufficient`。取消、失败或证据不全记为
+`unknown`。即使 `observed_state` 为 `fits-at-sampling`，仍须验证实际模型加载和仿真峰值。
+同一张卡的两份读数不能相加。业务运行时同伴可能已经分配显存，不套用小额探针的计算规则。
+已有 profile 的整卡调度、回调校验与摘要保持原样。
+
 不同任务不在同一张卡上分时。多卡集群先沿用整卡池，把同一双卡 Pod 放在有足够设备的节点。
 保留 [Kubernetes DRA](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/)
 和 [NVIDIA GPU 驱动适配](https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu)的独立试验。
