@@ -20,7 +20,8 @@ EXAMPLE = "private-test-value"
 def station(site):
     base = site.path.parent
     settings = dict(stateDirectory=str(base), candidateDirectory=str(base / "candidates"),
-                    namespace="workspace", release="single", helm=["helm"], kubectl=["kubectl"], timeout="8m",
+                    namespace="workspace", release="single", qualificationNamespace="test-jobs",
+                    helm=["helm"], kubectl=["kubectl"], timeout="8m",
                     qualificationCommands={role: {"command": ["/app/check"], "args": [role]}
                                            for role in (flow.DATA, flow.EXPORT)},
                     formal=dict(url="https://images.invalid", pull="images.invalid"),

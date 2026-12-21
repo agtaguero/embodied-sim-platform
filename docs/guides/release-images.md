@@ -761,7 +761,10 @@ prepare=(--prepare-release "$CANDIDATES" --store-limits "$STORE_LIMITS" "$STORE_
 ```
 
 将 `"${prepare[@]}"` 加到[带离线回归的命令](#从一次主线通知自动完成离线回归和构建)末尾。
-构建成功后先检查整批新增布局的下限，再按角色顺序导出，逐次在锁内核对实际字节。
+构建成功后、封存前会核对候选库的明确拉取地址、`qualificationNamespace` 和各角色的验收命令。
+验收使用独立命名空间，避开控制面、`workloadNamespace`、集群任务命名空间及系统保留空间。
+这些检查通过后再核对整批新增布局的下限，按角色顺序导出，逐次在锁内核对实际字节。
+如目标配置不完整，修正并重算文件摘要，可重用已验证的同一批构建。
 所有候选都要通过压缩层、解压后摘要、原标签和原构建回执检查，共享层在本次读回中只解压一次。
 返回成功时，同时核对 `decision`、`main_completion` 和 `prepared_release.plan_sha256`。
 `work/release/<角色>.json` 保存封存回执，`work/release/plan-rN.json` 保存下一版计划，

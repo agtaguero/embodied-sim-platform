@@ -6,13 +6,14 @@ from pathlib import Path
 
 if __package__:
     from . import image_promotion as flow, plan_cpu_checks as checks, review_cpu_pilot as pilot
-    from . import plan_image_release as release, release_inventory as inventory, site_build_evidence as evidence
+    from . import plan_image_release as release, release_inventory as inventory, release_site, site_build_evidence as evidence
 else:
     import image_promotion as flow
     import plan_cpu_checks as checks
     import review_cpu_pilot as pilot
     import plan_image_release as release
     import release_inventory as inventory
+    import release_site
     import site_build_evidence as evidence
 
 
@@ -78,8 +79,7 @@ class Trial:
         self.plan = evidence._read(*args.cpu_plan)
         self.configs, changes = checks._verify_review(inventory.ROOT, self.review, self.plan)
         pull, namespace = site["candidate"]["pull"], site["qualificationNamespace"]
-        checks._target(pull, namespace)
-        checks._dedicated(namespace, site["namespace"])
+        release_site.qualification_target(pull, namespace, pilot.ROLES, occupied=(site["namespace"],))
         self.files, self.common = {}, {}
         for role in pilot.ROLES:
             digest = self.plan["images"][role]

@@ -59,8 +59,7 @@ class Trial:
     def __init__(self, station):
         self.station = station
         self.base = station.path.parent
-        self.site = dict(ledger.read(station.settings), qualificationNamespace="test-jobs")
-        write(station.settings, self.site)
+        self.site = ledger.read(station.settings)
         self.plan = setup.assemble(station)
         self.file = self.base / "site-plan.json"
         _, self.token = write(self.file, self.plan)

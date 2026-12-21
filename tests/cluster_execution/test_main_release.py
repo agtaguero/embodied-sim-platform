@@ -145,6 +145,36 @@ def test_missing_authority_rejected_before_export(delivery, capsys, resource):
     assert not w.saved and not list(w.store.iterdir())
 
 
+@pytest.mark.parametrize("fault", ["missing", "control", "worker", "cluster", "reserved", "invalid", "pull"])
+def test_qualification_target_checked_before_export_and_reusable_after_correction(delivery, capsys, fault):
+    w = delivery
+    settings, values = flow.ledger.read(w.settings), flow.ledger.read(w.values)
+    changed = dict(settings)
+    if fault == "missing":
+        del changed["qualificationNamespace"]
+    elif fault == "worker":
+        write(w.values, dict(values, workloadNamespace=changed["qualificationNamespace"]))
+    elif fault == "cluster":
+        cluster = dict(values["clusterConfiguration"], namespace=changed["qualificationNamespace"])
+        write(w.values, dict(values, clusterConfiguration=cluster))
+    elif fault == "pull":
+        changed["candidate"] = dict(settings["candidate"], pull="unqualified")
+    else:
+        changed["qualificationNamespace"] = {"control": settings["namespace"], "reserved": "kube-system",
+                                             "invalid": "bad.name"}[fault]
+    write(w.settings, changed)
+    with pytest.raises(SystemExit):
+        verified.call(w, capsys, "--build", *flags(w))
+    error = capsys.readouterr().err
+    assert plans.EXAMPLE not in error and ("qualification" in error or "registry" in error)
+    assert not w.saved and not list(w.store.iterdir()) and not list(w.scratch.glob("main-*/release/*.json"))
+    write(w.settings, settings)
+    write(w.values, values)
+    resumed = verified.call(w, capsys, "--build", *flags(w))
+    assert resumed["decision"] == "reuse" and len(w.saved) == 2
+    assert w.calls.count("build") == 2 and len(w.executed) == 1
+
+
 @pytest.mark.parametrize("resource", ["plan", "receipt", "blob"])
 def test_replay_rechecks_the_complete_archive_without_repairing_changes(delivery, capsys, resource):
     w = delivery

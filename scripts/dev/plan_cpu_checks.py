@@ -10,11 +10,12 @@ import subprocess
 
 if __package__:
     from . import image_promotion, pilot_image_checks, plan_image_release as release
-    from . import review_cpu_pilot as pilot, site_build_evidence as evidence
+    from . import release_site, review_cpu_pilot as pilot, site_build_evidence as evidence
 else:
     import image_promotion
     import pilot_image_checks
     import plan_image_release as release
+    import release_site
     import review_cpu_pilot as pilot
     import site_build_evidence as evidence
 
@@ -22,25 +23,7 @@ else:
 ROLE = "sim-platform.io/qualification-role"
 CONTAINER = "sim-platform.io/qualification-container"
 REVIEW = "sim-platform.io/cpu-review-sha256"
-LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 SHA = re.compile("[a-f0-9]{64}")
-
-
-def _target(authority, namespace):
-    # An unqualified first path component could select the default public registry instead.
-    match = re.fullmatch(r"([a-z0-9.-]+|\[[0-9a-f:]+\])(?::([1-9][0-9]{0,4}))?", authority)
-    if not match or not LABEL.fullmatch(namespace):
-        raise ValueError("Use a candidate registry host[:port] and a namespace label")
-    host, port = match.groups()
-    if (port and int(port) > 65535 or any(len(f"{authority}/sim-platform-build/{r}") > 255 for r in pilot.ROLES)):
-        raise ValueError("Invalid candidate registry authority")
-    if host.startswith("["):
-        IPv6Address(host[1:-1])
-    elif re.fullmatch("[0-9.]+", host):
-        IPv4Address(host)
-    elif (not all(LABEL.fullmatch(part) for part in host.split("."))
-          or not port and "." not in host and host != "localhost"):
-        raise ValueError("Expected an explicit registry authority")
 
 
 def _verify_review(root, report, plan):
@@ -203,17 +186,11 @@ def _api_targets(endpoints):
     return [{"ipBlock": {"cidr": peer}} for peer in sorted(peers)], ports.pop()
 
 
-def _dedicated(namespace, system):
-    if namespace in {system, "sim-local-jobs", "sim-local-data", "default"} or namespace.startswith("kube-"):
-        raise ValueError("Use a dedicated qualification namespace")
-
-
 def _workstation(jobs, endpoints, namespace, controller_data_claim):
     """Bind the local seed example to these exact checks, without using live or private settings."""
     from local_platform.cluster_execution.configuration import ClusterConfiguration
     from local_platform.cluster_execution.protocol import AttemptProtocol
 
-    _dedicated(namespace, "sim-local-system")
     path = Path(__file__).resolve().parents[2] / "config/kubernetes/workstation-cpu.example.json"
     if not path.is_file() or path.resolve() != path:
         raise ValueError("Expected the local workstation example")
@@ -264,7 +241,7 @@ def report(jobs, plan_hash, review_hash, replayed=()):
 
 def draft(root, *, review, plan, candidate_pull, namespace, replay=(), workstation_api=(), controller_data_claim=None):
     """Return plain Job drafts. Saved JSON comparisons can never authorize qualification or submission."""
-    _target(candidate_pull, namespace)
+    release_site.qualification_target(candidate_pull, namespace, pilot.ROLES)
     if controller_data_claim is not None and not workstation_api:
         raise ValueError("A controller volume requires workstation values")
     if replay and sorted(r[0] for r in replay) != sorted(pilot.ROLES):

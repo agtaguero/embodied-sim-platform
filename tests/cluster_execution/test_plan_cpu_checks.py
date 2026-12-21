@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import pytest
 import yaml
 
-from scripts.dev import pilot_image_checks, plan_cpu_checks as checks, review_cpu_pilot
+from scripts.dev import pilot_image_checks, plan_cpu_checks as checks, release_site, review_cpu_pilot
 from . import test_cpu_pilot_review as initial
 
 
@@ -84,7 +84,7 @@ def test_job_name_changes_with_immutable_template_and_review(monkeypatch):
         return checks._job(*args)["metadata"]["name"]
 
     baseline = name()
-    assert name() == baseline and checks.LABEL.fullmatch(baseline)
+    assert name() == baseline and release_site.LABEL.fullmatch(baseline)
     with monkeypatch.context() as patch:
         previous = pilot_image_checks.command(args[0])
         patch.setattr(pilot_image_checks, "command", lambda role: [*previous, "changed"])
@@ -249,7 +249,7 @@ def test_only_three_unsubmitted_nonroot_jobs_from_reviewed_initial_release(revie
 ])
 def test_ambiguous_registry_is_not_a_candidate_authority(target):
     with pytest.raises(ValueError):
-        checks._target(target, NAMESPACE)
+        release_site.qualification_target(target, NAMESPACE, review_cpu_pilot.ROLES)
 
 
 def test_distinct_file_hashes_complete_oci_and_verified_r1_are_required(reviewed, tmp_path, capsys):

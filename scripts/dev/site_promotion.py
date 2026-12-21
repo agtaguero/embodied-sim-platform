@@ -120,7 +120,7 @@ class Request:
         self.site_file = args.site
         self.site = evidence._read(self.site_file, self.binding["site_file_sha256"])
         self.ledger = Path(self.site["stateDirectory"]) / "releases.json"
-        plans.check_site(self.site, self.ledger)
+        self.commands = plans.check_site(self.site, self.ledger, self.build["receipts"])
         if (self.ledger != self.ledger.resolve() or not self.ledger.is_file()
                 or site_delivery.site_key(self.ledger.parent) != self.build["site_sha256"]):
             raise ValueError("Expected an existing pinned site")
@@ -128,7 +128,6 @@ class Request:
         self.fields = dict(deliveryPlanSha256=self.token, deliverySiteSha256=self.binding["site_file_sha256"],
                            deliveryValuesSha256=self.binding["next_values_fingerprint"])
         self.catalog = plans.catalog_at(inventory.ROOT, self.commit)
-        self.commands = {role: plans.qualification_command(self.site, role) for role in self.build["receipts"]}
         self.journal_hash = None
 
     def check_journal(self):

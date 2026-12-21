@@ -82,7 +82,7 @@ def qualification_command(site, role):
     return release.fingerprint({"command": command, "args": args})
 
 
-def check_site(site, path):
+def check_site(site, path, roles, *, values=None):
     def command(key):
         cmd = site[key]
         return isinstance(cmd, list) and cmd and all(isinstance(arg, str) and arg for arg in cmd)
@@ -93,6 +93,15 @@ def check_site(site, path):
             or site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
             or site["formal"]["pull"] == site["candidate"]["pull"]):
         raise ValueError("The selected release ledger and site settings must agree")
+    # Stage and qualify have only the pinned site. Preparation and deployment also
+    # check the actual worker namespaces in the accepted Helm values.
+    occupied = [site["namespace"]]
+    if values is not None:
+        occupied.extend([values.get("workloadNamespace"), values["clusterConfiguration"].get("namespace")])
+    release_site.qualification_target(
+        site["candidate"]["pull"], site.get("qualificationNamespace"), roles, occupied=occupied,
+    )
+    return {role: qualification_command(site, role) for role in roles}
 
 
 def observation(state, directory, expected):
@@ -106,9 +115,7 @@ def observation(state, directory, expected):
 
 
 def derive(root, path, state, site, values, observed, plan):
-    check_site(site, path)
-    for role in plan["rebuild"]["builds"]:
-        qualification_command(site, role)
+    check_site(site, path, plan["rebuild"]["builds"], values=values)
     if not isinstance(values["clusterConfigMap"], str) or not values["clusterConfigMap"]:
         raise ValueError("Missing registered cluster ConfigMap")
     updated = site_image_values.derive(site, state, values, observed, plan["images"])

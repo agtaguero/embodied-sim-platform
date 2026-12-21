@@ -98,10 +98,7 @@ def prepare(root, args, event, request, directory, work, result):
     archive = args.prepare_release
     limits = store.budget.read_limits(args.store_limits)
     settings = evidence._read(*args.site)
-    plans.check_site(settings, args.state)
-    for role in event["rebuild"]:
-        plans.qualification_command(settings, role)
-    evidence._read(*args.accepted_values)
+    plans.check_site(settings, args.state, event["rebuild"], values=evidence._read(*args.accepted_values))
     batch_pair = (work / "batch.json", result["batch_sha256"])
     batch = evidence._read(*batch_pair)
     evidence._batch(batch, event, evidence._read(*args.limits), args.limits[1])

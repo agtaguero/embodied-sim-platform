@@ -1,6 +1,7 @@
 """Compare release pins with Helm values, running workloads and registered model identities."""
 
 import hashlib
+from ipaddress import IPv4Address, IPv6Address
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,32 @@ else:
     import release_compose
     import release_workloads
     import release_helm
+
+
+LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def qualification_target(authority, namespace, roles, *, occupied=()):
+    """Require an unambiguous pull target and an isolated namespace before saving any output."""
+    if not isinstance(authority, str) or not isinstance(namespace, str):
+        raise ValueError("Supply a candidate pull address and qualificationNamespace")
+    # An unqualified first path component could select the default public registry instead.
+    match = re.fullmatch(r"([a-z0-9.-]+|\[[0-9a-f:]+\])(?::([1-9][0-9]{0,4}))?", authority)
+    if not match or not LABEL.fullmatch(namespace):
+        raise ValueError("Use a candidate registry host[:port] and a namespace label")
+    host, port = match.groups()
+    if (port and int(port) > 65535 or any(len(f"{authority}/sim-platform-build/{r}") > 255 for r in roles)):
+        raise ValueError("Invalid candidate registry authority")
+    if host.startswith("["):
+        IPv6Address(host[1:-1])
+    elif re.fullmatch("[0-9.]+", host):
+        IPv4Address(host)
+    elif (not all(LABEL.fullmatch(part) for part in host.split("."))
+          or not port and "." not in host and host != "localhost"):
+        raise ValueError("Expected an explicit registry authority")
+    if (namespace in {"sim-local-system", "sim-local-jobs", "sim-local-data", "default"}
+            or namespace in occupied or namespace.startswith("kube-")):
+        raise ValueError("Use a dedicated qualification namespace")
 
 
 def command_json(args):
