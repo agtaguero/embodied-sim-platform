@@ -363,6 +363,29 @@ CSV 表头为 `filename,sha256,bytes,url,roles`，每行一个文件，角色用
 复用原来已核对的完整文件和配套收据。遇到不完整文件对、陌生文件或中止记录均拒绝联网。
 这一步不执行 wheel、不写正式索引。归档结构、RECORD、平台标签、入库和构建资格分别检查。
 
+### 校验候选 wheel 并追加构件
+
+[入库工具](../../scripts/dev/ingest_candidate_wheels.py)默认只读，不联网。用原取件计划、发行清单、计划生成时的构件目录
+和批准的 CSV 重算对应提交的锁、目标平台及来源。已有后续批次时，按顺序追加
+`--extension "$NEXT_CATALOG" "$NEXT_SHA256"`，每次只接受同一构件库内的直接增量，不接受替换。
+
+```bash
+"$PYTHON" -B -m scripts.dev.ingest_candidate_wheels \
+  --plan "$PLAN" "$PLAN_SHA256" --approval "$CSV" "$CSV_SHA256" \
+  --material-catalog "$ORIGINAL_CATALOG" --release-inventory "$RELEASE_INVENTORY" \
+  --stage "$ABSOLUTE_STAGE"
+```
+
+每份原件须有相符的传输回执。逐份核对整包摘要、分发名、版本、标签和路径，流式验证
+`RECORD` 中每个普通文件的长度和摘要。对元数据和展开量设上限，不执行包内容。
+缺文件返回 1，保留缺件字节数和已核文件结果。来源、锁、包内记录、父批次或空间有误时返回 2。
+通过时返回 0。只读结果中的 `append_bytes` 是当前批次链尚未收录的输入字节数。
+
+获准入库且所有原件齐备后，同一命令追加 `--append-bytes "$APPEND_BYTES" --min-free-bytes "$RESERVE_BYTES"`。
+暂存时复核字节，再写入独立批次，读回新增对象并对照父目录。全部命中时不再写新批次。
+保留原计划、批准摘要、传输回执和本次输出，新批次不会切换活动索引、安装依赖或赋予构建及发布资格。
+若写入期间中断，原目录仍可用。恢复前核对已写入的对象和回执，重跑时只复用内容一致的对象。
+
 ### 离线还原评测源码
 
 在已核对的工程提交中，用已有平台验证解释器从仓库根运行下面的检查。选择普通私有临时目录，

@@ -1,0 +1,262 @@
+"""Prove offline candidate intake, including reuse after a real catalog append, with inert test wheels."""
+
+import base64
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+import stat
+from types import SimpleNamespace
+from zipfile import ZipFile, ZipInfo
+
+import pytest
+
+from scripts.dev import ingest_candidate_wheels as intake
+
+
+ROLE = "bench-robocasa"
+SOURCE = "https://files.pythonhosted.org/packages/aa/bb/" + "c" * 60 + "/"
+
+
+def make_wheel(package, fault=None):
+    folder = package + "-1.dist-info/"
+    record = folder + "RECORD"
+    label = "wrong" if fault == "name" else package
+    tag = "py2-none-any" if fault == "target" else "py3-none-any"
+    body = {
+        package + "/__init__.py": b"raise AssertionError('never import')",
+        folder + "METADATA": f"Metadata-Version: 2.1\nName: {label}\nVersion: 1\n".encode(),
+        folder + "WHEEL": f"Wheel-Version: 1.0\nTag: {tag}\n".encode(),
+    }
+    if fault in {"../escape", "/absolute", "dir//file", "one\\two", "x/./f", "other.dist-info/extra"}:
+        body[fault] = b"file"
+    if fault == "parent-file":
+        body[package] = b"file"
+    rows = []
+    output = BytesIO()
+    with ZipFile(output, "w") as wheel:
+        for name, data in body.items():
+            entry = ZipInfo(name)
+            if fault == "link" and not rows:
+                entry.external_attr = (stat.S_IFLNK | 0o777) << 16
+            hashed = base64.urlsafe_b64encode(sha256(data).digest()).decode().rstrip("=")
+            rows.append(f"{name},sha256={hashed},{len(data)}")
+            wheel.writestr(entry, data)
+        if fault == "gap":
+            rows.pop(0)
+        if fault == "duplicate":
+            rows.append(rows[0])
+        if fault == "digest":
+            rows[0] = rows[0].replace("sha256=", "sha256=x")
+        if fault == "length":
+            rows[0] = rows[0].rsplit(",", 1)[0] + ",0"
+        if fault != "missing-self":
+            rows.append(record + (",sha256=x,1" if fault == "self" else ",,"))
+        wheel.writestr(record, "\n".join(rows))
+    return output.getvalue()
+
+
+def save(path, obj):
+    path.write_text(json.dumps(obj))
+    return sha256(path.read_bytes()).hexdigest()
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    stage = tmp_path / "incoming"
+    stage.mkdir(mode=0o700)
+    library = tmp_path / "library"
+    base = library / "manifests/base/catalog.json"
+    base.parent.mkdir(parents=True)
+    parent = {"schema": "sim-local.materials-catalog.v1", "batch": "base", "items": {}, "objects": {}}
+    base_sha = save(base, parent)
+    inventory = tmp_path / "release.json"
+    plan = tmp_path / "plan.json"
+    csv = tmp_path / "pinned.csv"
+    commit = "1" * 40
+    monkeypatch.setattr(intake.plans.updates, "revision", lambda root, revision: commit)
+
+    def prepare(fault=None):
+        listings, needs, rows = [], {}, []
+        for package in ("first", "second"):
+            file = stage / (package + "-1-py3-none-any.whl")
+            data = make_wheel(package, fault if package == "second" else None)
+            file.write_bytes(data)
+            pin = sha256(data).hexdigest()
+            row = dict(filename=file.name, sha256=pin, url=SOURCE + file.name, bytes=len(data))
+            listings.append(dict(row, indexed_size=True, index_sha256="2" * 64, yanked=False, requires_python=None))
+            needs[pin] = {ROLE: (package, "1", "3.10", {})}
+            rows.append(row)
+        digest = save(inventory, {"schema": "sim-platform-release-inventory.v1", "files": listings})
+        csv.write_text("filename,sha256,bytes,url,roles\n" + "".join(
+            f"{r['filename']},{r['sha256']},{r['bytes']},{r['url']},{ROLE}\n" for r in rows))
+        approval = sha256(csv.read_bytes()).hexdigest()
+        for row in rows:
+            save(stage / (row["filename"] + ".json"), dict(row, source_csv_sha256=approval, http=200, redirects=0))
+        monkeypatch.setattr(intake.plans, "collect", lambda *args: (needs, {ROLE: []}))
+        resolved = intake.plans.resolve(intake.MaterialCatalog(base, base_sha, None),
+                                        commit, [ROLE], inventory, digest, None)
+        cli = ["--plan", str(plan), save(plan, resolved), "--approval", str(csv), approval,
+               "--material-catalog", str(base), "--release-inventory", str(inventory), "--stage", str(stage)]
+        return SimpleNamespace(rows=rows, cli=cli, library=library, plan=plan, stage=stage, base=base,
+                               append=["--append-bytes", str(sum(row["bytes"] for row in rows)),
+                                       "--min-free-bytes", "1"])
+
+    return prepare
+
+
+def extension(args, result):
+    path = args.library / "manifests" / result["batch"] / "catalog.json"
+    assert sha256(path.read_bytes()).hexdigest() == result["catalog_sha256"]
+    return ["--extension", str(path), result["catalog_sha256"]]
+
+
+def test_read_only_by_default_then_append_and_reuse_without_rewriting(setup, capsys):
+    args = setup()
+    original = args.base.read_bytes()
+    assert intake.main(args.cli) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["extension"] is None and preview["reused"] == 0 and not (args.library / "blobs").exists()
+    assert [v["payloads"] for v in preview["verified"].values()] == [3, 3]
+    assert intake.main(args.cli + args.append) == 0
+    report = json.loads(capsys.readouterr().out)
+    batch = report["extension"]
+    assert batch["inputs"] == 2 and batch["new_blob_bytes"] == preview["append_bytes"]
+    assert report["roles"] == [ROLE] and not report["installed"] and not report["built"]
+    assert args.base.read_bytes() == original
+    path = Path(extension(args, batch)[1])
+    before = path.stat()
+    assert intake.main(args.cli + args.append) == 0
+    repeated = json.loads(capsys.readouterr().out)["extension"]
+    assert repeated["catalog_sha256"] == batch["catalog_sha256"] and not repeated["new_blob_bytes"]
+    assert (path.stat().st_ino, path.stat().st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    assert intake.main(args.cli + extension(args, batch) + ["--append-bytes", "0", "--min-free-bytes", "1"]) == 0
+    reused = json.loads(capsys.readouterr().out)
+    assert reused["reused"] == 2 and reused["extension"] is None and reused["append_bytes"] == 0
+    assert len(list((args.library / "manifests").iterdir())) == 2
+
+
+def test_incomplete_transfer_has_an_explicit_read_only_result(setup, capsys):
+    args = setup()
+    name = args.rows[-1]["filename"]
+    for suffix in ("", ".json"):
+        (args.stage / (name + suffix)).unlink()
+    assert intake.main(args.cli) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert len(report["verified"]) == 1 and report["missing"] == 1
+    assert report["pending_bytes"] == args.rows[-1]["bytes"]
+    with pytest.raises(SystemExit):
+        intake.main(args.cli + args.append)
+    assert not (args.library / "blobs").exists()
+
+
+@pytest.mark.parametrize("fault", ["../escape", "/absolute", "dir//file", "one\\two", "x/./f", "link",
+                                   "other.dist-info/extra", "digest", "length", "gap", "duplicate",
+                                   "name", "target", "self", "missing-self", "parent-file"])
+def test_invalid_second_archive_keeps_the_first_private_even_if_pinned(setup, fault):
+    args = setup(fault)
+    with pytest.raises(SystemExit) as caught:
+        intake.main(args.cli + args.append)
+    assert caught.value.code == 2
+    assert not (args.library / "blobs").exists()
+    assert list((args.library / "manifests").iterdir()) == [args.base.parent]
+
+
+@pytest.mark.parametrize("fault", ["byte-count", "no-reserve", "capacity", "plan", "inventory", "parent",
+                                   "receipt", "stopped", "outer-hash", "role", "directory"])
+def test_invalid_inputs_are_rejected_before_publishing(setup, fault):
+    args = setup()
+    target = args.stage / args.rows[-1]["filename"]
+    if fault == "byte-count":
+        args.append[1] = "1"
+    elif fault == "no-reserve":
+        args.append = args.append[:2]
+    elif fault == "capacity":
+        args.append[-1] = str(2**70)
+    elif fault in {"role", "plan"}:
+        plan = json.loads(args.plan.read_bytes())
+        if fault == "role":
+            plan["roles"] = {"other": {}}
+        else:
+            plan["source_commit"] = "2" * 40
+        args.cli[2] = save(args.plan, plan)
+    elif fault == "inventory":
+        Path(args.cli[args.cli.index("--release-inventory") + 1]).write_bytes(b"{}")
+    elif fault == "parent":
+        args.base.write_bytes(b"{}")
+    elif fault == "receipt":
+        Path(str(target) + ".json").write_bytes(b"{}")
+    elif fault == "stopped":
+        (args.stage / "stopped.json").touch()
+    elif fault == "outer-hash":
+        target.write_bytes(b"x" * target.stat().st_size)
+    elif fault == "directory":
+        source = args.stage.with_name("reference")
+        source.symlink_to(args.stage)
+        args.cli[-1] = str(source)
+    with pytest.raises(SystemExit) as caught:
+        intake.main(args.cli + args.append)
+    assert caught.value.code == 2
+    assert not (args.library / "blobs").exists()
+
+
+def test_stale_extension_cannot_hide_missing_or_corrupt_blobs(setup, capsys):
+    args = setup()
+    assert intake.main(args.cli + args.append) == 0
+    batch = json.loads(capsys.readouterr().out)["extension"]
+    extra = extension(args, batch)
+    digest = args.rows[0]["sha256"]
+    blob = args.library / "blobs/sha256" / digest[:2] / digest
+    blob.unlink()
+    blob.write_bytes(b"x" * args.rows[0]["bytes"])
+    with pytest.raises(SystemExit):
+        intake.main(args.cli + extra)
+    assert blob.read_bytes() == b"x" * args.rows[0]["bytes"]
+
+
+def test_appending_only_the_outstanding_file_to_a_pinned_partial_batch(setup, capsys, tmp_path):
+    args = setup()
+    first, second = args.rows
+    stage = tmp_path / "earlier"
+    stage.mkdir(mode=0o700)
+    csv = tmp_path / "subset.csv"
+    csv.write_text("".join(Path(args.cli[4]).read_text().splitlines(keepends=True)[:2]))
+    approval = sha256(csv.read_bytes()).hexdigest()
+    name = first["filename"]
+    (stage / name).write_bytes((args.stage / name).read_bytes())
+    save(stage / (name + ".json"), dict(first, source_csv_sha256=approval, http=200, redirects=0))
+    subset = [*args.cli[:4], str(csv), approval, *args.cli[6:-1], str(stage)]
+    assert intake.main(subset + ["--append-bytes", str(first["bytes"]), "--min-free-bytes", "1"]) == 0
+    partial = json.loads(capsys.readouterr().out)["extension"]
+    extra = extension(args, partial)
+    path = Path(extra[1])
+    previous = json.loads(path.read_bytes())
+    with pytest.raises(SystemExit):
+        intake.main(args.cli + extra + args.append)
+    assert intake.main(args.cli + extra + ["--append-bytes", str(second["bytes"]), "--min-free-bytes", "1"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    final = report["extension"]
+    assert final["inputs"] == report["reused"] == 1 and final["new_blob_bytes"] == second["bytes"]
+    assert final["parent_sha256"] == partial["catalog_sha256"]
+    catalog = json.loads(Path(extension(args, final)[1]).read_bytes())
+    assert catalog["intake"] == [second["sha256"]] and len(catalog["objects"]) == 2
+    for key, original in previous["items"].items():
+        assert catalog["items"][key] == original
+    assert path.read_bytes() == intake.materials.encode(previous)
+
+
+def test_changed_second_input_during_append_leaves_no_partial_catalog(setup, monkeypatch):
+    args = setup()
+    original = intake.materials.stage
+
+    def mutate(path, *rest):
+        if path.name == args.rows[1]["filename"]:
+            path.write_bytes(b"x" * path.stat().st_size)
+        return original(path, *rest)
+
+    monkeypatch.setattr(intake.materials, "stage", mutate)
+    with pytest.raises(SystemExit):
+        intake.main(args.cli + args.append)
+    assert not (args.library / "blobs").exists()
+    assert list((args.library / "manifests").iterdir()) == [args.base.parent]
+    assert not list(args.library.glob(".incoming-*"))

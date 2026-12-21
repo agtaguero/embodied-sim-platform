@@ -154,6 +154,25 @@ def summarize(needs, holds, inventory=None):
     }
 
 
+def resolve(store, revision, roles, inventory_path, inventory_sha256, repack):
+    """Bind a candidate plan to the selected commit, immutable listings and catalog."""
+    root = wheels.build.ROOT
+    commit = updates.revision(root, revision)
+    if not roles or not set(roles) <= set(ROLES):
+        raise ValueError("Select known candidate roles")
+
+    @lru_cache(maxsize=None)
+    def read(path):
+        return updates.git(root, "cat-file", "blob", commit + ":" + path.relative_to(root).as_posix())
+
+    inventory = index_files(inventory_path.read_bytes(), inventory_sha256) if inventory_path else None
+    needs, holds = collect(store, read, roles, repack)
+    result = summarize(needs, holds, inventory)
+    result.update(source_commit=commit, catalog_sha256=store.checksum, inventory_sha256=inventory_sha256,
+                  fork_repack_sha256=repack if openpi.FORK_ROLE in holds else None)
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", default="HEAD")
@@ -167,23 +186,10 @@ def main(argv=None):
     if (args.release_inventory is None) != (args.inventory_sha256 is None):
         parser.error("--release-inventory and --inventory-sha256 must be supplied together")
     try:
-        root = wheels.build.ROOT
-        commit = updates.revision(root, args.commit)
-
-        @lru_cache(maxsize=None)
-        def read(path):
-            return updates.git(root, "cat-file", "blob", commit + ":" + path.relative_to(root).as_posix())
-
-        inventory = None
-        if args.release_inventory:
-            inventory = index_files(args.release_inventory.read_bytes(), args.inventory_sha256)
         with tempfile.TemporaryDirectory() as scratch:
             store = MaterialCatalog(args.material_catalog, args.catalog_sha256, scratch)
-            needs, holds = collect(store, read, args.role or ROLES, args.fork_repack_sha256)
-            result = summarize(needs, holds, inventory)
-            result.update(source_commit=commit, catalog_sha256=store.checksum,
-                          inventory_sha256=args.inventory_sha256,
-                          fork_repack_sha256=args.fork_repack_sha256 if openpi.FORK_ROLE in holds else None)
+            result = resolve(store, args.commit, args.role or ROLES, args.release_inventory,
+                             args.inventory_sha256, args.fork_repack_sha256)
     except (ValueError, KeyError, TypeError, AttributeError, OSError, EOFError, BadZipFile,
             subprocess.CalledProcessError, tarfile.TarError, zlib.error) as exc:
         parser.error(str(exc))

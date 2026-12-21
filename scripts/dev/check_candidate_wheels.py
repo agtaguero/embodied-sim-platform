@@ -191,7 +191,12 @@ def inspect(store, filename, pin, verify, size=None):
         return False
     if not verify or not filename.endswith(".whl"):
         return True
-    with ZipFile(store.blob(pin)) as archive:
+    return wheel_metadata(filename, store.blob(pin))
+
+
+def wheel_metadata(filename, path):
+    """Check the distribution identity without requiring a published catalog entry."""
+    with ZipFile(path) as archive:
         entries = [r for r in archive.infolist()
                    if r.filename.count("/") == 1 and r.filename.endswith(".dist-info/METADATA")]
         if len(entries) != 1 or not 0 < entries[0].file_size <= 4 * 1024**2:
