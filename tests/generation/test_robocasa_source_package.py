@@ -96,6 +96,53 @@ def test_frozen_generation_guards_object_writes_before_starting_candidates(
         provider.generate(spec, tmp_path, None, **options)
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_official_replay_scratch_without_mimicgen_layout(tmp_path, monkeypatch, fail):
+    from pathlib import Path
+    import sys
+    from types import SimpleNamespace
+
+    from local_platform.generation.robocasa_shared.replay import replay_object_scratch
+
+    monkeypatch.delenv("SIM_PLATFORM_FROZEN_SOURCE_LAYOUT", raising=False)
+    model = tmp_path / robocasa_assets.TREES["robocasa"] / "objects/bowl/model.xml"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"<mujoco/>")
+    temporary = []
+
+    class Loader:
+        def __init__(self, *, name, mjcf_path):
+            link = Path(mjcf_path)
+            assert link.samefile(model) and link.parent != model.parent
+            scratch = link.with_name("transformed.xml")
+            scratch.write_bytes(b"transformed")
+            temporary.append(scratch)
+            if fail:
+                raise RuntimeError("failed to load XML")
+
+    utils = SimpleNamespace(MJCFObject=Loader)
+    monkeypatch.setitem(sys.modules, "robocasa.utils", SimpleNamespace(env_utils=utils))
+    monkeypatch.setitem(sys.modules, "robocasa.models.objects.objects", SimpleNamespace(MJCFObject=Loader))
+
+    def run():
+        with replay_object_scratch(tmp_path):
+            return utils.MJCFObject(name="bowl", mjcf_path=str(model))
+
+    if fail:
+        with pytest.raises(RuntimeError, match="failed to load XML"):
+            run()
+    else:
+        assert run().mjcf_path == str(model)
+    assert utils.MJCFObject is Loader
+    assert temporary and not temporary[0].parent.exists()
+    assert list(model.parent.iterdir()) == [model] and model.read_bytes() == b"<mujoco/>"
+    utils.MJCFObject = object
+    with pytest.raises(ValueError, match="constructor"):
+        run()
+    assert utils.MJCFObject is object
+
+
+
 def test_upstream_object_sibling_uses_scratch_and_keeps_registered_relative_meshes(tmp_path):
     from pathlib import Path
     from local_platform.generation.robocasa_shared.object_scratch import object_factory

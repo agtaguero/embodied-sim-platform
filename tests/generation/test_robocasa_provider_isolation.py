@@ -38,7 +38,7 @@ def identity_checkout(tmp_path):
     (PREFIX + 'robocasa_shared/mimicgen.py', MIMICGEN),
     (PREFIX + 'robocasa_shared/source_conversion.py', MIMICGEN),
     (PREFIX + 'robocasa_shared/source_repositories.py', MIMICGEN),
-    (PREFIX + 'robocasa_shared/object_scratch.py', MIMICGEN),
+    (PREFIX + 'robocasa_shared/object_scratch.py', PROVIDERS),
     (PREFIX + 'robocasa_shared/mimicgen_recording.py', {CLOSE, OPEN, DOORS, OPEN_DOORS}),
     (PREFIX + 'robocasa_shared/replay.py', {REPLAY, REGISTRY_REPLAY}),
     (PREFIX + 'source_replay_robocasa.py', {REPLAY}),

@@ -804,7 +804,11 @@ python3 -m local_platform.generation.robocasa_source_package \
 `cpu_shared` 模式申请 8 核 CPU、32 GiB 内存和 32 GiB 临时空间，不预留 GPU。
 ManiSkill、RoboTwin 的 GPU 生成和采集配置保持独立。评测与模型推理按各自的设备要求调度。
 站点启用前须在目标镜像中验证无 GPU 的离屏渲染和轨迹读回。本机发布清单仍未启用
-`replay-robocasa`，不能用 MimicGen 的验证替代原始示范回放。
+`replay-robocasa`，不能用 MimicGen 的验证替代原始示范回放。两条原始示范回放入口
+通过[回放上下文](../../local_platform/generation/robocasa_shared/replay.py)将上游生成的临时 XML
+写进各自任务的可写临时目录。原始对象目录继续只读，网格与纹理解析仍以原始 XML 为基准。
+复验时分别用 `validate_robocasa_source_replay.py` 和 `validate_robocasa_registry_replay.py`
+核对输出与原始命令、初始状态和本次运行的原生判定。
 
 60 个固定示范扩增配方共用[对象临时目录](../../local_platform/generation/robocasa_shared/object_scratch.py)。
 工作进程核对五个来源目录与运行路径指向相同的只读挂载后，才把任务布局传给原生子进程。

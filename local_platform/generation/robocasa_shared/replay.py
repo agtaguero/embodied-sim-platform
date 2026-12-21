@@ -1,8 +1,10 @@
 """Exact native RoboCasa replay and observation shared by registered source families."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -12,6 +14,30 @@ from local_platform.native.environment import allowed_environment
 PERMUTATION = (5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4)
 CAMERAS = ('robot0_agentview_left', 'robot0_eye_in_hand')
 SUITE_REVISION = '5ce6643f3092639d08f7b0f90ed1c6a84f50552c'
+
+
+@contextmanager
+def replay_object_scratch(runtime_root):
+    """Official replay uses a verified source tree, without a MimicGen mount descriptor."""
+    from robocasa.models.objects.objects import MJCFObject
+    from robocasa.utils import env_utils
+
+    from local_platform.robocasa_assets import TREES
+    from .object_scratch import object_factory
+
+    if env_utils.MJCFObject is not MJCFObject:
+        raise ValueError("Unexpected RoboCasa object constructor during official replay")
+    objects = Path(runtime_root) / TREES["robocasa"] / "objects"
+    if not objects.is_dir() or objects.resolve(strict=True) != objects:
+        raise ValueError("Expected the registered RoboCasa object directory")
+    # Only this isolated worker imports the upstream loader. Restore it even
+    # when reset_to fails after creating the postprocessed sibling XML.
+    with TemporaryDirectory(prefix="robocasa-replay-") as scratch:
+        env_utils.MJCFObject = object_factory(MJCFObject, objects, scratch)
+        try:
+            yield
+        finally:
+            env_utils.MJCFObject = MJCFObject
 
 
 def runtime_identity(runtime_root):

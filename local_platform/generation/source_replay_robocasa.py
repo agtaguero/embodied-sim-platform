@@ -10,6 +10,7 @@ import sys
 import numpy as np
 
 from .native import CandidateStop, EpisodeBuffer, generation_loop
+from .robocasa_shared.replay import replay_object_scratch
 from .robocasa_sources import read_model, verify_source
 from .source_replay import selected_episode
 
@@ -129,4 +130,5 @@ def generate(spec, output_dir, emit):
         finally:
             if env is not None:
                 env.close()
-    return generation_loop(spec,output_dir,emit,candidate)
+    with replay_object_scratch(execution["runtime_root"]):
+        return generation_loop(spec, output_dir, emit, candidate)

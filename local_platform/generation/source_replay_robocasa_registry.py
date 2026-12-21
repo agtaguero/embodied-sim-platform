@@ -10,6 +10,7 @@ import sys
 import numpy as np
 
 from .native import CandidateStop, EpisodeBuffer, generation_loop
+from .robocasa_shared.replay import replay_object_scratch
 from .robocasa_sources import read_model
 from .robocasa_registry_sources import verify_source
 from .robocasa_shared.replay import (CAMERAS, PERMUTATION, runtime_identity, native_actions,
@@ -133,4 +134,5 @@ def generate(spec, output_dir, emit):
         finally:
             if env is not None:
                 env.close()
-    return generation_loop(spec,output_dir,emit,candidate)
+    with replay_object_scratch(execution["runtime_root"]):
+        return generation_loop(spec, output_dir, emit, candidate)
