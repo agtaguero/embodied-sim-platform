@@ -107,3 +107,71 @@ def test_foreign_or_changed_media_is_never_selected(media, case):
     with pytest.raises((ValueError, FileExistsError)):
         target.media(project, pin, link=True)
     assert out.read_bytes() == b"keep" if case == "destination" else not out.exists()
+
+
+@pytest.mark.parametrize("case", ["ok", "runtime", "pin", "payload", "record", "extra", "executable", "library"])
+def test_installed_products_bind_egl_files_and_resolve_dependencies(tmp_path, monkeypatch, case):
+    from base64 import urlsafe_b64encode
+
+    family = tmp_path / "config/runtime-specs/libero/image-inputs"
+    family.mkdir(parents=True)
+    site = tmp_path / ".runtimes/envs/libero/lib/python3.10/site-packages"
+    folder = site / "egl_probe/build"
+    folder.mkdir(parents=True)
+    info = site / "egl_probe-1.0.2.dist-info"
+    info.mkdir()
+    metadata = []
+    for name in ("query_devices", "test_device"):
+        path = folder / name
+        data = name.encode()
+        path.write_bytes(data)
+        path.chmod(0o700)
+        pin = urlsafe_b64encode(sha256(data).digest()).rstrip(b"=").decode()
+        metadata.append(f"egl_probe/build/{name},sha256={pin},{len(data)}\n")
+    if case == "record":
+        metadata.pop()
+    if case == "payload":
+        path.write_bytes(b"x" * len(data))
+    if case == "extra":
+        (folder / "Makefile").touch()
+    if case == "executable":
+        path.chmod(0o600)
+    (info / "RECORD").write_text("".join(metadata))
+    packages = {"antlr4-python3-runtime", "egl-probe", "robomimic"}
+    tools = {name: {"wheel": name + ".whl"} for name in packages}
+    pins = {name: {"sha256": sha256(name.encode()).hexdigest()} for name in packages}
+    lock = dict(schema="sim-platform-libero-products.v1", role="bench-libero", wheel_lock_sha256="0" * 64,
+                wheels=pins, plan={"config": {"sources": tools}})
+    (family / "evaluation-products.lock.json").write_text(json.dumps(lock))
+    staged = {tools[name]["wheel"]: row["sha256"] for name, row in pins.items()}
+    if case == "pin":
+        staged["egl-probe.whl"] = "c" * 64
+    record = dict(name="other" if case == "runtime" else "libero", staged_wheels=staged, lock_sha256="0" * 64)
+    (tmp_path / "inventory.json").write_text(json.dumps({"runtimes": [record]}))
+    seen = []
+
+    def load(command, timeout):
+        assert command[:2] == ["/lib64/ld-linux-x86-64.so.2", "--list"] and timeout <= 15
+        seen.append(command[2].name)
+        return b"libc.so.6 => not found" if case == "library" else b"libc.so.6 => /lib/libc.so.6"
+
+    monkeypatch.setattr(target.subprocess, "check_output", load)
+    if case == "ok":
+        target.check_products(tmp_path, tmp_path)
+        assert seen == ["query_devices", "test_device"]
+    else:
+        with pytest.raises(ValueError):
+            target.check_products(tmp_path, tmp_path)
+
+
+def test_portable_product_lock_matches_current_source_and_tool_inputs():
+    from scripts.dev import build_libero_products as driver
+
+    lock = json.loads(proposal.LOCK.with_name("evaluation-products.lock.json").read_bytes())
+    plan = lock["plan"]
+    assert lock["input_lock_sha256"] == sha256(proposal.materials.LOCK.read_bytes()).hexdigest()
+    assert plan["compiler_archive"] == driver.libero_toolchain.locked()["archive"]
+    assert plan["scripts"] == {name: sha256((build.ROOT / name).read_bytes()).hexdigest()
+                               for name in (driver.DRIVER, driver.WORKER)}
+    assert set(lock["wheels"]) == set(plan["config"]["sources"]) == set(driver.check.products.TAGS)
+    assert plan["image"]["manifest"] == json.loads(proposal.LOCK.read_bytes())["runtime_python_image"].split("@")[1]

@@ -1,0 +1,101 @@
+{
+  "input_lock_sha256": "c10aae575850c1a0c718a4e9ca515db9473256287a22cd0f6db6170213c2e3a3",
+  "plan": {
+    "compiler_archive": {
+      "bytes": 102502400,
+      "sha256": "34f937fa7568917718c25e020d55b3942fdeefb540de72b86c9d6f33063a6a1c"
+    },
+    "config": {
+      "backend": {
+        "packaging": "26.3",
+        "setuptools": "80.9.0",
+        "wheel": "0.45.1"
+      },
+      "source_date_epoch": 1700000000,
+      "sources": {
+        "antlr4-python3-runtime": {
+          "filename": "antlr4-python3-runtime-4.9.3.tar.gz",
+          "sha256": "f224469b4168294902bb1efa80a8bf7855f24c99aef99cbefc1bcd3cce77881b",
+          "wheel": "antlr4_python3_runtime-4.9.3-py3-none-any.whl"
+        },
+        "egl-probe": {
+          "filename": "egl_probe-1.0.2.tar.gz",
+          "sha256": "29bdca7b08da1e060cfb42cd46af8300a7ac4f3b1b2eeb16e545ea16d9a5ac93",
+          "wheel": "egl_probe-1.0.2-cp310-cp310-linux_x86_64.whl"
+        },
+        "robomimic": {
+          "filename": "robomimic-0.2.0.tar.gz",
+          "sha256": "ee3bb5cf9c3e1feead6b57b43c5db738fd0a8e0c015fdf6419808af8fffdc463",
+          "wheel": "robomimic-0.2.0-py3-none-any.whl"
+        }
+      },
+      "wheel_limit": 16777216,
+      "wheel_umask": "022"
+    },
+    "image": {
+      "config": "sha256:f31204aad67273a64cc5b0e64e2a613ded5d817d9094b02d37db6fd522933b16",
+      "diff_ids_checked": true,
+      "layer_bytes": 53419821,
+      "layer_digests_checked": true,
+      "layers": 5,
+      "manifest": "sha256:13cc673c11ee90d6ba92d95f35f4d8e59148937f1e3b4044788e93268bfe9d2e",
+      "uncompressed_layer_bytes": 153452032
+    },
+    "isolation": [
+      "--pull=never",
+      "--network=none",
+      "--read-only",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges",
+      "--user=1000:1000",
+      "--pids-limit=128",
+      "--cpus=2",
+      "--memory=3g",
+      "--memory-swap=3g",
+      "--log-driver=none",
+      "--tmpfs=/tmp:rw,nosuid,noexec,nodev,size=512m,mode=1777",
+      "--env=NVIDIA_VISIBLE_DEVICES=void",
+      "--env=CUDA_VISIBLE_DEVICES="
+    ],
+    "scripts": {
+      "scripts/dev/build_libero_products.py": "947671ce80442ea8583b140507833b406d41bdcb71883d65c5e09ad3cf12559e",
+      "scripts/dev/libero_wheel_worker.py": "b83c2c8fc71ea96f2d3252050fedd5326d18354d39a20a4d7df3067425f1d279"
+    },
+    "timeout": 180,
+    "tools": {
+      "cmake": {
+        "filename": "cmake-4.0.2-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+        "sha256": "9d123ea46c0dffe057fcfeaf448f623d6f79211cdd2b32fe779a86833fd3f4d9"
+      },
+      "packaging": {
+        "filename": "packaging-26.3-py3-none-any.whl",
+        "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+      },
+      "setuptools": {
+        "filename": "setuptools-80.9.0-py3-none-any.whl",
+        "sha256": "062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922"
+      },
+      "wheel": {
+        "filename": "wheel-0.45.1-py3-none-any.whl",
+        "sha256": "708e7481cc80179af0e556bbf0cc00b8444c7321e2700b8d8580231d13017248"
+      }
+    }
+  },
+  "role": "bench-libero",
+  "schema": "sim-platform-libero-products.v1",
+  "wheel_lock_sha256": "603641a61e9362b6972ba59609297732463ff540d2e7b9ed446e9e7db5ba40c0",
+  "wheels": {
+    "antlr4-python3-runtime": {
+      "bytes": 486979,
+      "sha256": "79e6f1bf07b58ab1eccdd76788f02205bb124fa85d74357e3b5d3a11ce53581e"
+    },
+    "egl-probe": {
+      "bytes": 1452419,
+      "sha256": "47fd114fd638bb9c2ae699110f25bc461a026b1773102ffd08a79d5a3a1cd111"
+    },
+    "robomimic": {
+      "bytes": 956762,
+      "sha256": "4a61a92cc3b5649fb07d3d14ca23fc8efba078c9d30b5ffcec88ad4e7c31d827"
+    }
+  }
+}

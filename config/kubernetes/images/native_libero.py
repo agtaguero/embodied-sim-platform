@@ -1,8 +1,9 @@
 """Build-time checks for the CPU simulator side of a paired LIBERO evaluation."""
 
 import argparse
+from base64 import urlsafe_b64encode
 from hashlib import sha256
-from importlib.metadata import distribution
+from importlib.metadata import Distribution, distribution
 import json
 import os
 from pathlib import Path
@@ -37,6 +38,40 @@ def media(project, pin, *, link):
     return output
 
 
+def check_products(project, materials):
+    """Verify the installer selected the reviewed set and the installed probes can resolve their libraries."""
+    lock = json.loads((project / "config/runtime-specs/libero/image-inputs/evaluation-products.lock.json").read_bytes())
+    runtime, = json.loads((materials / "inventory.json").read_bytes())["runtimes"]
+    if (lock["schema"] != "sim-platform-libero-products.v1" or lock["role"] != "bench-libero"
+            or runtime["name"] != "libero" or runtime["lock_sha256"] != lock["wheel_lock_sha256"]
+            or set(lock["wheels"]) != {"antlr4-python3-runtime", "egl-probe", "robomimic"}):
+        raise ValueError("Wrong LIBERO wheel set")
+    for name, record in lock["wheels"].items():
+        filename = lock["plan"]["config"]["sources"][name]["wheel"]
+        if runtime["staged_wheels"].get(filename) != record["sha256"]:
+            raise ValueError("Wrong staged LIBERO product: " + name)
+
+    site = project / ".runtimes/envs/libero/lib/python3.10/site-packages"
+    dist, = Distribution.discover(name="egl-probe", path=[str(site)])
+    folder = site / "egl_probe/build"
+    programs = {"query_devices", "test_device"}
+    if folder.resolve() != folder or {p.name for p in folder.iterdir()} != programs:
+        raise ValueError("Unexpected installed EGL build files")
+    files = dist.files or ()
+    for name in sorted(programs):
+        path = folder / name
+        member, = [f for f in files if str(f) == str(path.relative_to(site))]
+        if (not path.is_file() or path.is_symlink() or not os.access(path, os.X_OK)
+                or path.stat().st_size != member.size or not 0 < member.size <= 16 * 1024**2
+                or not member.hash or member.hash.mode != "sha256"
+                or urlsafe_b64encode(sha256(path.read_bytes()).digest()).rstrip(b"=").decode() != member.hash.value):
+            raise ValueError("Changed installed EGL executable: " + name)
+        # Ask the same Debian loader inspected by libero_abi. Do not enumerate devices during the image build.
+        dependencies = subprocess.check_output(["/lib64/ld-linux-x86-64.so.2", "--list", path], timeout=15)
+        if b"not found" in dependencies or b"libc.so.6" not in dependencies:
+            raise ValueError("Unresolved EGL executable dependency: " + name)
+
+
 def verify(project, binary):
     from local_platform.libero_execution import paired
     from local_platform.libero_execution.reference import REFERENCE_SOURCE_FILES
@@ -55,9 +90,10 @@ def verify(project, binary):
     locks = [family / name for name in ("requirements.txt", "reference-requirements.txt")]
     inspect_environment(project, "libero", allowed_sources=(source,), pins=pinned_packages(locks),
                         python_version="3.10.12")
+    check_products(project, Path("/opt/native-build"))
     subprocess.run([binary, "-nostdin", "-version"], check=True, stdout=subprocess.DEVNULL, timeout=15)
     subprocess.run([runtime_python(project, "libero"), "-B", "-c",
-                    "from local_platform.libero_execution import probe, worker; "
+                    "import antlr4, egl_probe, robomimic; from local_platform.libero_execution import probe, worker; "
                     "from local_platform.rpc import policy_pb2_grpc"], check=True, timeout=60)
 
 
