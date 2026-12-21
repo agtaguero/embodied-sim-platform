@@ -270,8 +270,8 @@ def _verify_native(native, observation, config, runtime, observation_path):
             or initial.get("ep_meta_sha256") != digest(initial.get("ep_meta"))
             or initial.get("rng_sha256") != digest(initial.get("rng"))):
         raise ValueError("Native boundary XML/metadata/RNG digest mismatch")
-    state = policy.np.asarray(initial.get("sim_state"), dtype="<f8")
-    if (state.ndim != 1 or not state.size or not policy.np.isfinite(state).all()
+    state = np.asarray(initial.get("sim_state"), dtype="<f8")
+    if (state.ndim != 1 or not state.size or not np.isfinite(state).all()
             or initial.get("sim_state_dtype") != "float64_le"
             or initial.get("sim_state_sha256") != policy._digest(state.tobytes())):
         raise ValueError("Native boundary physical state digest mismatch")

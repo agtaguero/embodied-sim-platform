@@ -10,6 +10,26 @@ import pytest
 from scripts.dev import check_robocasa_inputs as audit
 
 
+def test_frozen_input_checks_run_without_host_numeric_or_simulation_packages():
+    import subprocess
+    import sys
+
+    code = """
+import sys
+sys.path.append(sys.argv[1])
+from local_platform.robocasa_execution import native, policy
+
+source, checkpoint = policy._specifications()
+assert source['files'] and checkpoint['files']
+assert native.safe_json({'shapes': [1, 2, 3.0], 'enabled': False})['shapes'] == [1, 2, 3.0]
+assert not set(sys.modules).intersection({'numpy', 'mujoco', 'robocasa', 'robosuite', 'jax', 'torch'})
+print(native._digest({'manifest': 'text', 'pin': 'candidate'}))
+"""
+    result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", code, str(audit.sources.build.ROOT)],
+                            capture_output=True, text=True, timeout=20, check=True)
+    assert result.stdout.strip() == sha256(b'{"manifest":"text","pin":"candidate"}').hexdigest()
+
+
 @pytest.mark.parametrize("fault", [None, "unseen", "changed", "added", "incomplete", "metadata",
                                    "target", "extra", "different-issuer", "wrong-version", "pin", "disabled"])
 def test_simulator_profile_requires_exact_declarations_and_all_pins(fault):

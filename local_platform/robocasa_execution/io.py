@@ -6,7 +6,6 @@ Its declared [-1, 1] state Box is not a normalization or clipping instruction.
 from __future__ import annotations
 
 import hashlib
-import numpy as np
 
 PROFILE = "robocasa-pandaomron-pi05.v1"
 CAMERAS = ("video.robot0_agentview_left", "video.robot0_agentview_right",
@@ -22,6 +21,7 @@ INSTRUCTION = "annotation.human.task_description"
 
 
 def vector(value, size, label):
+    import numpy as np
     raw = np.asarray(value)
     if raw.dtype.kind not in "fiu" or raw.shape != (size,):
         raise ValueError(f"{label} requires exactly {size} real numeric values")
@@ -32,6 +32,7 @@ def vector(value, size, label):
 
 def action(value):
     """Preserve native float64 commands; controllers own saturation/thresholds."""
+    import numpy as np
     raw = np.asarray(value)
     if raw.dtype.kind not in "fiu" or raw.shape != (12,):
         raise ValueError("PandaOmron action requires exactly 12 real numeric values")
@@ -42,6 +43,7 @@ def action(value):
 
 
 def action_chunk(value, *, max_actions=50):
+    import numpy as np
     if type(max_actions) is not int or not 1 <= max_actions <= 1000:
         raise ValueError("Invalid frozen prediction horizon")
     raw = np.asarray(value)
@@ -65,6 +67,7 @@ def gym_action(value):
 
 
 def _images(values):
+    import numpy as np
     if not isinstance(values, dict) or set(values) != set(CAMERAS):
         raise ValueError("All three actual PandaOmron cameras are required")
     result = {}
@@ -83,6 +86,7 @@ def _instruction(value):
 
 
 def observation(native):
+    import numpy as np
     if not isinstance(native, dict):
         raise ValueError("Official RoboCasa Gym observation must be a dictionary")
     required = set(CAMERAS) | set(STATE_ORDER) | {INSTRUCTION}

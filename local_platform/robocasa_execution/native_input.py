@@ -7,8 +7,6 @@ import base64
 import hashlib
 import json
 
-import numpy as np
-
 SCHEMA = "robocasa-official-model-input.v1"
 CAMERAS = ("observation/image", "observation/right_image", "observation/wrist_image")
 FIELDS = {*CAMERAS, "observation/state", "prompt"}
@@ -20,6 +18,7 @@ def _digest(value):
 
 
 def encode(value):
+    import numpy as np
     if not isinstance(value, dict) or set(value) != FIELDS:
         raise ValueError("Expected exactly the official RoboCasa model input fields")
     state = value["observation/state"]
@@ -39,6 +38,7 @@ def encode(value):
 
 
 def decode(packet):
+    import numpy as np
     if (not isinstance(packet, dict) or set(packet) != {"schema", "state", "prompt", "images", "observation_sha256"}
             or packet["schema"] != SCHEMA):
         raise ValueError("Unknown official model input packet")

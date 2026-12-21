@@ -17,8 +17,6 @@ from pathlib import Path
 from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields, installation_path
 import sys
 
-import numpy as np
-
 from . import io, native_input
 from local_platform.native import policy_protocol as _transport
 
@@ -193,6 +191,7 @@ def validate_pi05_binding(binding):
 
 
 def validate_norm_stats(value):
+    import numpy as np
     stats = value.get("norm_stats", {})
     if set(stats) != {"state", "actions"}:
         raise ValueError("Both state and action normalization are required")
@@ -212,6 +211,7 @@ def _observation(value):
 
 
 def encode_observation(value):
+    import numpy as np
     value = _observation(value)
     result = {"profile": io.PROFILE, "state": value["state"].tolist(), "instruction": value["instruction"],
               "images": {k: base64.b64encode(np.ascontiguousarray(v).tobytes()).decode("ascii")
@@ -221,6 +221,7 @@ def encode_observation(value):
 
 
 def decode_observation(value):
+    import numpy as np
     if not isinstance(value, dict) or set(value) != {"profile", "state", "images", "instruction", "observation_sha256"}:
         raise ValueError("Invalid native observation packet")
     unsigned = {k: v for k, v in value.items() if k != "observation_sha256"}
@@ -240,6 +241,7 @@ def decode_observation(value):
 
 
 def model_input(value, image_tools):
+    import numpy as np
     value = _observation(value)
     result = {"observation/state": value["state"].copy(), "prompt": value["instruction"]}
     for native, model_key in ((CAMERAS[0], "observation/image"), (CAMERAS[1], "observation/right_image"),
@@ -251,6 +253,7 @@ def model_input(value, image_tools):
 
 
 def _chunk(value):
+    import numpy as np
     if isinstance(value, dict):
         size = HORIZON * 12 * 8
         if (set(value) != {"encoding", "shape", "data"}
@@ -349,6 +352,7 @@ class Pi05Backend:
             raise ValueError("Official policy must start with key(0)")
 
     def rng(self):
+        import numpy as np
         result = {"implementation": str(self.jax.random.key_impl(self.policy._rng)),
                   "key_data": np.asarray(self.jax.random.key_data(self.policy._rng)).tolist()}
         _transport.validate_rng(result)
@@ -383,6 +387,7 @@ class Pi05Backend:
                 "policy_sha256": POLICY_SHA256, "forward_count": self.forward_count, "rng": self.rng()}
 
     def restore_state(self, state):
+        import numpy as np
         _validate_state(state, self.identity_sha256)
         if self.forward_count:
             raise ValueError("RNG restore requires a fresh policy process")
@@ -468,6 +473,7 @@ def parent_pid_argument(value):
 
 
 def main():
+    import numpy as np
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("freeze-binding", "validate-binding", "forward", "worker"))
     for name in ("binding", "model-root", "source-root", "tokenizer", "observation", "report"):

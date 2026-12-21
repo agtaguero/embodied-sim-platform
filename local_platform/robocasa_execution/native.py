@@ -70,11 +70,6 @@ def private_object_xml(source):
 
 def safe_json(value):
     """Strict JSON conversion, never pickle, repr, or an executable payload."""
-    import numpy as np
-    if isinstance(value, np.ndarray):
-        return safe_json(value.tolist())
-    if isinstance(value, np.generic):
-        return safe_json(value.item())
     if value is None or type(value) in (str, bool, int):
         return value
     if type(value) is float:
@@ -85,6 +80,11 @@ def safe_json(value):
         return [safe_json(item) for item in value]
     if isinstance(value, dict) and all(isinstance(key, str) for key in value):
         return {key: safe_json(item) for key, item in value.items()}
+    import numpy as np
+    if isinstance(value, np.ndarray):
+        return safe_json(value.tolist())
+    if isinstance(value, np.generic):
+        return safe_json(value.item())
     raise ValueError(f"Unsupported snapshot value: {type(value).__name__}")
 
 
