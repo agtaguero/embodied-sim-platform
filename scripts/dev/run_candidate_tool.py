@@ -20,7 +20,7 @@ COMMANDS = (
     "build_libero_products", "libero_candidate", "ingest_openpi_tools",
     "build_candidate_sdists", "build_openpi_lerobot", "openpi_candidate",
     "octo_candidate", "robodojo_candidate", "robotwin_candidate",
-    "store_candidate_products", "review_native_candidates",
+    "store_candidate_products", "review_native_candidates", "build_native_batch",
 )
 PACKAGES = ("packaging", "tomli") if sys.version_info < (3, 11) else ("packaging",)
 

@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from scripts.dev import build_capability_image as build, plan_image_updates as updates
-from scripts.dev import release_inventory as inventory
+from scripts.dev import build_native_batch, release_inventory as inventory
 
 
 def commit(repo, **files):
@@ -25,6 +25,19 @@ def commit(repo, **files):
 SDIST_USERS = {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo",
                "bench-robodojo", "bench-robotwin", "policy-octo"}
 HELD_NATIVE = SDIST_USERS | {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
+
+
+def test_native_batch_uses_actual_held_roles_and_only_rechecks_changed_inputs(repo, monkeypatch):
+    monkeypatch.setattr(build, "ROOT", repo)
+    initial = updates.revision(repo, "HEAD")
+    roles = sorted(build_native_batch.ROLES)
+    assert set(build_native_batch.selection(initial, roles, None).values()) == {"review"}
+    assert set(build_native_batch.selection(initial, roles, initial).values()) == {"reuse"}
+    revision = commit(repo, **{updates.IMAGES + "octo.dockerfile.inc": "new image stage"})
+    selection = build_native_batch.selection(revision, roles, initial)
+    assert {k for k, action in selection.items() if action == "review"} == {"policy-octo"}
+    with pytest.raises(subprocess.CalledProcessError):
+        build_native_batch.selection(initial, roles, revision)
 
 
 @pytest.fixture
@@ -420,6 +433,8 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
     ("scripts/dev/probe_robocasa_candidate.py", {"bench-robocasa"}),
     ("scripts/dev/build_native_candidate.py", HELD_NATIVE),
+    ("scripts/dev/build_native_batch.py", HELD_NATIVE),
+    ("scripts/dev/store_candidate_products.py", HELD_NATIVE),
     (updates.IMAGES + "native_oft.py", {"policy-openvla-oft"}),
     (updates.IMAGES + "native_robocasa.py", {"bench-robocasa"}),
     (updates.SPECS + "robocasa/image-inputs/evaluation.json", {"bench-robocasa"}),
