@@ -570,6 +570,9 @@ python -B -m scripts.dev.check_oft_inputs \
 [`review_lock`](../../scripts/dev/robodojo_recipe.py) 提取对应的 `image-inputs/*-review.lock.json`。
 镜像内仍核对实际安装版本及 `pip check` 的唯一冲突。仿真侧 IsaacSim kernel 要求 FastAPI 0.115.7，
 实际固定 0.121.3。策略侧 LeRobot 要求 rerun-sdk 0.24 至 0.27（不含），实际固定 0.22.1。
+仿真镜像在 `.runtimes/sources/robodojo-source/Assets` 建立到固定版本资产目录的相对链接。
+构建只写链接，拒绝覆盖已有同名路径。执行时将对应版本只读挂入 `.runtimes/assets/robodojo/<revision>`，
+预检仍须确认链接目标、安装清单、机器人配置和布局。策略镜像不创建这个链接。
 [Kit 两个扩展的六份原件](../../config/runtime-specs/robodojo/image-inputs/kit-extensions.lock.json)由站点在镜像外管理。
 软件构建不启动 Kit，不接受许可，也不证明资产加载、策略前向或集群评测已通过。
 

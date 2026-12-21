@@ -108,6 +108,20 @@ def check_worker(name):
         raise ValueError("Unexpected simulator or CUDA initialization")
 
 
+def bind_assets(root):
+    """Reserve the native source's relative link. The assets arrive on a separate read-only mount."""
+    from local_platform.robodojo.contracts import ASSET_REVISION
+
+    spec = json.loads((root / "config/runtime-specs/robodojo/asset-source.json").read_bytes())
+    if spec["revision"] != ASSET_REVISION:
+        raise ValueError("RoboDojo asset revision differs from the native contract")
+    source = root / ".runtimes/sources/robodojo-source"
+    if source.resolve(strict=True) != source:
+        raise ValueError("Expected the staged RoboDojo source directory")
+    assets = root / ".runtimes/assets/robodojo" / ASSET_REVISION / "Assets"
+    (source / "Assets").symlink_to(os.path.relpath(assets, source), target_is_directory=True)
+
+
 def verify(python, runtime, proof):
     from packaging.utils import canonicalize_name
     from local_platform.robodojo.preflight import inspect_runtimes
@@ -134,6 +148,7 @@ def verify(python, runtime, proof):
             or sha256((source / path).read_bytes()).hexdigest() != digest for path, digest in files.items()):
         raise ValueError("Changed RoboDojo policy sources")
     if name == BENCH:
+        bind_assets(ROOT)
         verify_sources(source)
         subprocess.run([python.parent / "ffmpeg", "-nostdin", "-version"], stdout=subprocess.DEVNULL,
                        check=True, timeout=15)

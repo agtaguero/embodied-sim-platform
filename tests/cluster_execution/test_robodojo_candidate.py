@@ -19,6 +19,49 @@ def read(path):
     return (candidate.build.ROOT / path).read_bytes()
 
 
+def test_bench_binds_the_external_revision_before_the_read_only_mount(tmp_path):
+    from local_platform.robodojo.contracts import ASSET_REVISION
+    from local_platform.robodojo.native import invocation
+
+    root = tmp_path / "image"
+    source = root / ".runtimes/sources/robodojo-source"
+    source.mkdir(parents=True)
+    spec = root / "config/runtime-specs/robodojo/asset-source.json"
+    spec.parent.mkdir(parents=True)
+    spec.write_bytes(read("config/runtime-specs/robodojo/asset-source.json"))
+    image.bind_assets(root)
+    link = source / "Assets"
+    assert link.is_symlink() and not link.readlink().is_absolute() and not link.exists()
+    assert not (root / ".runtimes/assets").exists()
+    project = root.rename(tmp_path / "mounted")
+    output = project / ".local-data/run"
+    args = dict(task="stack_bowls", seed=0, run_id="one", policy_port=6010)
+    with pytest.raises(FileNotFoundError):
+        invocation(project, output, **args)
+    assets = project / ".runtimes/assets/robodojo" / ASSET_REVISION / "Assets"
+    assets.mkdir(parents=True)
+    result = invocation(project, output, **args)
+    assert (Path(result["source"]) / "Assets").resolve(strict=True) == assets
+    assert not output.exists() and not list(assets.iterdir())
+
+
+def test_bench_cannot_replace_assets_or_accept_a_different_pin(tmp_path):
+    source = tmp_path / ".runtimes/sources/robodojo-source"
+    source.mkdir(parents=True)
+    spec = tmp_path / "config/runtime-specs/robodojo/asset-source.json"
+    spec.parent.mkdir(parents=True)
+    spec.write_text(json.dumps({"revision": "0" * 40}))
+    link = source / "Assets"
+    with pytest.raises(ValueError, match="revision"):
+        image.bind_assets(tmp_path)
+    assert not link.is_symlink()
+    spec.write_bytes(read("config/runtime-specs/robodojo/asset-source.json"))
+    link.symlink_to("../unregistered")
+    with pytest.raises(FileExistsError):
+        image.bind_assets(tmp_path)
+    assert str(link.readlink()) == "../unregistered"
+
+
 @pytest.mark.parametrize("role,count", [(BENCH, 295), (POLICY, 184)])
 def test_registered_products_fill_exactly_the_remaining_slots(role, count):
     python, _, versions, pins, sources, missing = candidate.wheels.candidates(role, read)
