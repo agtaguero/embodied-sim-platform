@@ -1,10 +1,9 @@
 """Qualify the unchanged OpenPI adapter on an observation from its allocated RoboTwin companion."""
-import json
 import time
 from pathlib import Path
 
 from local_platform.benchmarks.context import training_provenance
-from local_platform.cluster_execution.qualification_capture import capture
+from local_platform.cluster_execution.qualification_capture import capture, paired_binding
 from . import model_registry as registry
 from . import policy
 
@@ -16,7 +15,11 @@ def qualify(invocation, context, settings):
     folder.mkdir(parents=True)
     paths = {k: folder / ("robotwin-" + k + ".json") for k in ("observation", "native", "forward", "request")}
     binding_path = Path(settings["binding_path"])
-    binding = registry.bounded_json(binding_path, maximum=4 * 1024**2)
+    raw = registry.bounded_json(binding_path, maximum=4 * 1024**2)
+    binding = paired_binding(context, settings, raw)
+    model_root = Path(binding["model_root"])
+    if binding.get("checkpoint_root") != str(model_root / policy.CHECKPOINT_PREFIX):
+        raise ValueError("RoboTwin requires the bound official checkpoint directory")
     identity = policy.binding_identity(binding)
     args = [settings["native_python"], "-m", "local_platform.robotwin_execution.model_registry", "capture",
             "--source", settings["native_source"], "--output", str(paths["observation"]), "--report", str(paths["native"]),
@@ -46,8 +49,7 @@ def qualify(invocation, context, settings):
              "manifest_sha256": registry.digest(proof), "weights_sha256": binding["checkpoint_manifest_sha256"]}
     binding_record = {**{k: settings[k] for k in registry.PATH_FIELDS}, "model_id": model_id,
                       "model_name": name, "binding": binding, "identity_sha256": identity}
-    model_root = Path(context.model_mount["mount_root"])
-    inventory = json.loads((model_root / "installation.json").read_bytes())
+    inventory = registry.bounded_json(model_root / "installation.json", maximum=4 * 1024**2)
     inputs = [binding_path, model_root / "installation.json", binding["tokenizer_path"], settings["native_python"]]
-    inputs += [model_root / row["path"] for row in inventory["files"]]
+    inputs += [policy._safe_file(model_root, row["path"]) for row in inventory["files"]]
     return model, binding_record, inputs

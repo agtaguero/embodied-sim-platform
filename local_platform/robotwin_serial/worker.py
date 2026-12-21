@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 
+from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields
 from local_platform.native.live_progress import EpisodeProgress
 from local_platform.native.processes import OwnedProcesses
 from local_platform.native.evaluation_warmup import NativeActionGate
@@ -19,7 +20,7 @@ def run(request, output, lease_fds):
     configure_worker('sapien')
     output = Path(output).resolve(strict=True)
     binding_path = Path(request["model_binding_path"])
-    binding = json.loads(binding_path.read_text())
+    binding = installation_fields(json.loads(binding_path.read_text()), NATIVE_BINDING_PATHS)
     if binding_identity(binding) != request["model_identity"]:
         raise ValueError("Frozen RoboTwin model binding changed")
     ffmpeg = Path(request["ffmpeg"]["path"])

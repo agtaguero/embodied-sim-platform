@@ -7,6 +7,7 @@ import os
 import sys
 from pathlib import Path
 
+from local_platform.installation_paths import NATIVE_BINDING_PATHS, installation_fields
 from local_platform.native.processes import OwnedProcesses
 from local_platform.native.evaluation_warmup import NativeActionGate
 from local_platform.native.serde import atomic_json
@@ -21,7 +22,7 @@ def run(request, output, lease_fds):
     configure_worker('egl')
     output = Path(output).resolve(strict=True)
     binding_path = Path(request["model_binding_path"])
-    binding = json.loads(binding_path.read_text())
+    binding = installation_fields(json.loads(binding_path.read_text()), NATIVE_BINDING_PATHS)
     if binding_identity(binding) != request["model_identity"]:
         raise ValueError("Frozen RoboCasa model binding changed")
     ffmpeg = Path(request["ffmpeg"]["path"])

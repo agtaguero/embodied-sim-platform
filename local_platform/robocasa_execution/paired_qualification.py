@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from local_platform.benchmarks.context import training_provenance
-from local_platform.cluster_execution.qualification_capture import capture
+from local_platform.cluster_execution.qualification_capture import capture, paired_binding
 from local_platform.native.runtime_identity import runtime_identity
 from . import model_registry as registry
 from . import policy
@@ -16,15 +16,11 @@ def qualify(invocation, context, settings):
     folder = context.output / "qualification" / "models" / model_id
     folder.mkdir(parents=True)
     binding_path = Path(settings["binding_path"])
-    binding = registry.bounded_json(binding_path)
+    binding = paired_binding(context, settings, registry.bounded_json(binding_path))
     registry.verify_binding_identity(binding, settings, context.simulator.rpc.call("interpreter_sha256"))
     identity = policy.binding_identity(binding)
-    model_root = Path(context.model_mount["mount_root"])
     checkpoint = Path(binding["model_root"])
     tokenizer = Path(binding["tokenizer_path"])
-    if (not checkpoint.is_relative_to(model_root) or not tokenizer.is_relative_to(model_root)
-            or binding["python"] != settings["model_python"]):
-        raise ValueError("RoboCasa qualification requires the registered model mount and interpreter")
 
     observation_path = folder / "robocasa-observation.json"
     native_path = folder / "robocasa-native.json"
