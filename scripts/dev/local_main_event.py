@@ -215,13 +215,136 @@ def _build(root, args, event, request, directory, work, engine_fd):
     output = work / "built"
     output.mkdir(mode=0o700)
     options = _options(args, request, directory, work, staged, request["existing"], output)
+    return _batch(root, args, event, work, engine_fd, options, staged_pin)
+
+
+def _collect(work, prefix, output, report):
+    # Keep even the failed intents in their original directories. A second
+    # interruption can leave some links, never replace those or trust a copy.
+    completed = work / "resumed"
+    paths = {row["role"]: Path(row["path"]) for row in prefix}
+    paths.update({role: output / (role + ".json") for role in report["built"]})
+    if completed.resolve() != completed:
+        raise ValueError("Expected an ordinary main receipt directory")
+    completed.mkdir(mode=0o700, exist_ok=True)
+    for existing in completed.iterdir():
+        if (existing.stem not in paths or existing.name != existing.stem + ".json"
+                or existing.is_symlink() or not existing.samefile(paths[existing.stem])):
+            raise ValueError("Unexpected prior main receipt")
+    for role, path in paths.items():
+        target = completed / (role + ".json")
+        if not os.path.lexists(target):
+            os.link(path, target, follow_symlinks=False)
+        single.pinned(target, report["roles"][role]["receipt_sha256"])
+    batch.build_batch_progress._sync(completed)
+
+
+def _batch(root, args, event, work, engine_fd, options, staged_pin, prefix=None):
     result = batch.run_locked(root, options, engine_fd)
-    digest = _write(work / "batch.json", result)
     if result["decision"] == "hold":
+        if prefix and not result["built"]:
+            # A preflight hold (e.g. a newer continuation already loaded a tag)
+            # must not consume the original event or strand its latest checkpoint.
+            return dict(decision="hold", blockers=result["blockers"],
+                        blocked={role: row["blockers"] for role, row in result["roles"].items() if row["blockers"]})
+        digest = _write(work / "batch.json", result)
         return dict(decision="hold", blockers=result["blockers"], batch_sha256=digest)
     evidence._batch(result, event, single.pinned(*args.limits), args.limits[1])
+    if prefix:
+        _collect(work, prefix, options.build_directory, result)
+    digest = _write(work / "batch.json", result)
     return dict(decision=result["decision"], batch_sha256=digest, staged_sha256=staged_pin,
+                handoff_sha256=options.handoff[1])
+
+
+def _prefix(work, resume):
+    # Progress validates the entire request, order, receipts and freshness.
+    # It also supports arbitrary batch directories. Here the first attempt
+    # must belong to this event and every change of directory to its prefix.
+    checkpoint = single.pinned(*resume)
+    rows = checkpoint["receipts"]
+    parent = work / "built"
+    for index, row in enumerate(rows):
+        folder = Path(row["path"]).parent
+        if folder != parent:
+            if not index or folder.parent != work or not folder.name.startswith("resume-"):
+                raise ValueError("Batch progress belongs to a different main event")
+            previous = dict(checkpoint, receipts=rows[:index])
+            prior = parent / batch.build_batch_progress._name(index)
+            evidence._same(_read(prior), previous, "previous main checkpoint")
+            registry = work.parent / (".batch-resume-" + single.release.fingerprint(previous))
+            raw = os.fsencode(folder)
+            if single._read(registry / sha256(raw).hexdigest()) != raw:
+                raise ValueError("Unregistered main batch continuation")
+            parent = folder
+    if Path(resume[0]).parent != parent:
+        raise ValueError("Main checkpoint must stay in its original directory")
+    return rows
+
+
+def _recheck(root, args, request, directory, work, staged, report, *, engine_fd=None):
+    existing = main_release.local_receipts(request, work, report)
+    options = _options(args, request, directory, work, staged, existing, None)
+    replay = batch.run(root, options) if engine_fd is None else batch.run_locked(root, options, engine_fd)
+    if replay["decision"] != "reuse" or replay["built"]:
+        raise ValueError("The original local batch is no longer usable")
+    for role, item in replay["roles"].items():
+        for key in ("tag", "local_id", "staged_sha256", "receipt_sha256", "peak_bytes"):
+            evidence._same(item[key], report["roles"][role][key], "local batch " + key)
+    return existing
+
+
+def _recover_report(root, args, event, request, directory, work, engine_fd, options, staged, staged_pin):
+    # The runner stopped after writing the batch but before acknowledging it.
+    # Verify its final checkpoint as a complete prefix, then pass only a
+    # read-only request (no build directory) to the actual batch runner.
+    progress = batch.build_batch_progress.Progress(root, options, batch.requests(options), event["event_id"])
+    if len(progress.receipts) != len(progress.order):
+        raise ValueError("A saved batch requires its final checkpoint")
+    report = _read(work / "batch.json")
+    digest = sha256(_encode(report)).hexdigest()
+    single.pinned(work / "batch.json", digest)
+    evidence._batch(report, event, single.pinned(*args.limits), args.limits[1])
+    latest = [row["role"] for row in progress.receipts if Path(row["path"]).parent == Path(args.resume[0]).parent]
+    if report["built"] and report["built"] != latest:
+        raise ValueError("Saved batch differs from the last completed attempt")
+    existing = _recheck(root, args, request, directory, work, staged, report, engine_fd=engine_fd)
+    for row in progress.receipts:
+        path, pin = existing[row["role"]]
+        if (row["sha256"] != pin or row["local_id"] != report["roles"][row["role"]]["local_id"]
+                or not Path(path).samefile(row["path"])):
+            raise ValueError("Final checkpoint and saved batch receipts differ")
+    return dict(decision=report["decision"], batch_sha256=digest, staged_sha256=staged_pin,
                 handoff_sha256=staged["handoff_sha256"])
+
+
+def _resume(root, args, event, request, directory, work, engine_fd):
+    _guard(root, args.state, event)
+    if any(os.path.lexists(directory / name) for name in ("result.json", "verified-batch.json")):
+        raise ValueError("Cannot resume a held or completed main batch")
+    claim = dict(request=request, regression_sha256=args.regression[1])
+    single.pinned(directory / "request.json", sha256(_encode(claim)).hexdigest())
+    handoff_pin = sha256(_encode(event)).hexdigest()
+    single.pinned(directory / "handoff.json", handoff_pin)
+    staged = dict(handoff_sha256=handoff_pin, receipts={
+        role: sha256(single._read(work / "staged" / (role + ".json"))).hexdigest() for role in event["rebuild"]
+    })
+    staged_pin = sha256(_encode(staged)).hexdigest()
+    single.pinned(directory / "staged.json", staged_pin)
+    prefix = _prefix(work, args.resume)
+    if os.path.lexists(work / "resumed") and len(prefix) != len(event["rebuild"]) - len(request["existing"]):
+        raise ValueError("Receipt collection requires the final main checkpoint")
+    output = Path(tempfile.mkdtemp(dir=work, prefix="resume-"))
+    options = _options(args, request, directory, work, staged, request["existing"], output)
+    options.resume = args.resume
+    try:
+        if os.path.lexists(work / "batch.json"):
+            result = _recover_report(root, args, event, request, directory, work, engine_fd, options, staged, staged_pin)
+            return result, True
+        return _batch(root, args, event, work, engine_fd, options, staged_pin, prefix), False
+    finally:
+        if not any(output.iterdir()):
+            output.rmdir()
 
 
 def _repeat(root, args, event, request, directory, work):
@@ -252,17 +375,14 @@ def _repeat(root, args, event, request, directory, work):
     evidence._same(result, dict(decision=report["decision"], claim_sha256=result["claim_sha256"],
                                  batch_sha256=result["batch_sha256"], staged_sha256=result["staged_sha256"],
                                  handoff_sha256=staged["handoff_sha256"]), "original build result")
-    existing = dict(request["existing"])
-    for role in report["built"]:
-        existing[role] = (str(work / "built" / (role + ".json")), report["roles"][role]["receipt_sha256"])
-    options = _options(args, request, directory, work, staged, existing, None)
-    replay = batch.run(root, options)
-    if replay["decision"] != "reuse" or replay["built"]:
-        raise ValueError("The original local batch is no longer usable")
-    for role, item in replay["roles"].items():
-        for key in ("tag", "staged_sha256", "receipt_sha256", "peak_bytes"):
-            evidence._same(item[key], report["roles"][role][key], "local batch " + key)
+    _recheck(root, args, request, directory, work, staged, report)
     return dict(result, decision="reuse", result_sha256=sha256(_encode(result)).hexdigest())
+
+
+def check_resume(args, event):
+    if getattr(args, "resume", None) and (not args.build or event["decision"] != "build"
+                                         or not os.path.lexists(args.state.parent / "main-events" / event["event_id"])):
+        raise ValueError("Resume requires --build and the exact original claimed main event")
 
 
 def run(root, args, *, expected_event_id=None):
@@ -273,6 +393,7 @@ def run(root, args, *, expected_event_id=None):
     regression = local_regression.verify(root, args.commit, *args.regression)
     bases = {key: getattr(args, key.lower()) for key in offline.DEFAULTS}
     event = _review(root, args, bases)
+    check_resume(args, event)
     if expected_event_id is not None:
         evidence._same(event["event_id"], expected_event_id, "handoff after regression")
     response = dict(schema="sim-platform-main-event.v1", event_id=event["event_id"], source_commit=args.commit,
@@ -289,7 +410,8 @@ def run(root, args, *, expected_event_id=None):
     anchor = args.state.parent / "main-events"
     requested_args, requested_event = args, event
     prior = None
-    if not os.path.lexists(anchor / event["event_id"]):
+    resume = getattr(args, "resume", None)
+    if not resume and not os.path.lexists(anchor / event["event_id"]):
         prior = _prior_catalog(anchor, event)
     replay_prior = prior is not None and _same_materials(root, args, event, prior[0])
     if replay_prior:
@@ -306,17 +428,22 @@ def run(root, args, *, expected_event_id=None):
     # Leave no sticky event when another task owns the engine. A duplicate can
     # still observe a claim while its original build holds the workspace lock.
     claimed = False
-    if not replay_prior and not os.path.lexists(directory):
+    if resume or not replay_prior and not os.path.lexists(directory):
         with single.serial(args.scratch_directory) as engine_fd:
-            claimed = _claim(root, args, event, request, directory, prior)
+            claimed = bool(resume) or _claim(root, args, event, request, directory, prior)
             if claimed:
-                result = _build(root, args, event, request, directory, work, engine_fd)
+                if resume:
+                    result, recovered = _resume(root, args, event, request, directory, work, engine_fd)
+                else:
+                    result, recovered = _build(root, args, event, request, directory, work, engine_fd), False
                 claim = dict(request=request, regression_sha256=args.regression[1])
                 result["claim_sha256"] = sha256(_encode(claim)).hexdigest()
                 if result["decision"] in {"built", "reuse"}:
                     # The engine lock protects the original work. Only a fully
                     # checked batch can be revalidated after an interrupted finish.
                     result_pin = _write(directory / "verified-batch.json", result)
+                    if recovered:
+                        result = dict(result, decision="reuse")
     if not claimed:
         result = _repeat(root, args, event, request, directory, work)
     if result["decision"] != "hold":
@@ -331,7 +458,7 @@ def run(root, args, *, expected_event_id=None):
     with site.writer(args.state.parent):
         _guard(root, args.state, event)
         final = directory / "result.json"
-        if claimed and result["decision"] == "hold":
+        if claimed and result["decision"] == "hold" and (not resume or "batch_sha256" in result):
             single.pinned(directory / "request.json", result["claim_sha256"])
             _write(final, result)
         if result["decision"] in {"built", "reuse"}:
@@ -348,6 +475,8 @@ def run(root, args, *, expected_event_id=None):
             single.pinned(final, result_pin)
             response["main_completion"] = [result_pin, *args.regression]
     response.update(result, duplicate=not claimed, directory=str(directory), work=str(work))
+    if resume:
+        response["resumed"] = True
     if getattr(args, "prepare_release", None) and result["decision"] in {"built", "reuse"}:
         response["prepared_release"] = main_release.prepare(root, args, event, request, directory, work, response)
     return response
@@ -373,6 +502,8 @@ def arguments(parser, *, regression=True):
     action.add_argument("--build", action="store_true", help="Claim and build a new local event at most once")
     action.add_argument("--cache-only", type=int, metavar="TOTAL_CACHE_BYTES",
                         help="Check this update in the build cache without claiming the publication event")
+    parser.add_argument("--resume", nargs=2, metavar=("FILE", "SHA256"),
+                        help="With --build, finish the original interrupted event from its latest checkpoint")
 
 
 def main(argv=None):

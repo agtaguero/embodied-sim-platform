@@ -112,6 +112,14 @@ def test_tool_selection_binds_the_actual_test_inventory_and_cannot_replace_a_cla
     assert len(w.executed) == 1 and len(w.calls) == 4
 
 
+def test_resume_does_not_run_a_fresh_regression_or_claim_an_event(workstation, capsys):
+    w = workstation
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build", "--resume", "unrelated", "0" * 64)
+    assert "original claimed main event" in capsys.readouterr().err
+    assert not w.executed and not w.calls and not list(w.tests.iterdir()) and not w.anchor.exists()
+
+
 def test_preview_is_read_only_and_duplicate_checks_reuse_both_results(workstation, capsys):
     w = workstation
     initial = call(w, capsys)

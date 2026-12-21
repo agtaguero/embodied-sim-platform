@@ -350,6 +350,226 @@ def test_unchecked_tip_cannot_use_old_success_and_reverted_change_is_a_noop(upda
     assert not update.calls and not update.anchor.exists()
 
 
+def last_progress(errors):
+    last = [json.loads(line) for line in errors.splitlines() if line.startswith('{"batch_progress"')][-1]
+    return last["batch_progress"], last["sha256"]
+
+
+def interrupt_after_checkpoint(monkeypatch, capsys, command, count=1):
+    progress = events.batch.build_batch_progress.Progress
+    record = progress.record
+
+    def interrupt(self, path, result):
+        record(self, path, result)
+        if len(self.receipts) == count:
+            raise OSError("lost build host after checkpoint")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(progress, "record", interrupt)
+        with pytest.raises(SystemExit):
+            command()
+    errors = capsys.readouterr().err
+    assert "lost build host after checkpoint" in errors
+    return last_progress(errors)
+
+
+def test_explicit_resume_finishes_the_claim_without_rebuilding_the_prefix(update, capsys, monkeypatch):
+    checkpoint = interrupt_after_checkpoint(monkeypatch, capsys, lambda: invoke(update, capsys))
+    waiting = invoke(update, capsys, expected=1)
+    assert waiting["blockers"] == ["in-progress-or-interrupted"]
+    assert update.calls == ["stage", "stage", "build"]
+    directory = Path(waiting["directory"])
+    original = {path: cases.pin(path) for path in directory.iterdir()}
+    resumed = invoke(update, capsys, "--resume", *checkpoint)
+    assert resumed["decision"] == "built" and resumed["event_id"] == waiting["event_id"]
+    assert resumed["main_completion"][0] == cases.pin(directory / "result.json")[1]
+    assert {path: cases.pin(path) for path in original} == original
+    report = json.loads((Path(resumed["work"]) / "batch.json").read_bytes())
+    assert report["built"] == [cases.EXPORT] and report["roles"][cases.DATA]["decision"] == "reuse"
+    repeated = invoke(update, capsys)
+    assert repeated["decision"] == "reuse" and repeated["main_completion"] == resumed["main_completion"]
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, "--resume", *checkpoint)
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+def test_resume_after_a_second_interruption_requires_the_latest_progress(update, capsys, monkeypatch):
+    first = interrupt_after_checkpoint(monkeypatch, capsys, lambda: invoke(update, capsys))
+    second = interrupt_after_checkpoint(monkeypatch, capsys, lambda: invoke(update, capsys, "--resume", *first), 2)
+    assert Path(second[0]).parent != Path(first[0]).parent
+    # A copied suffix has valid bytes and the right request, but its directory
+    # was never registered as a continuation of the first checkpoint.
+    forged = copy_progress(Path(second[0]))
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, "--resume", *forged)
+    capsys.readouterr()
+    tags = dict(update.tags)
+    # A stale notification must not consume the event or rebuild the second
+    # role even if its tag disappeared while the runner was down.
+    update.tags.pop(next(tag for tag in tags if cases.EXPORT in tag))
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, "--resume", *first)
+    assert "unaccounted continuation" in capsys.readouterr().err
+    update.tags.update(tags)
+    stale = invoke(update, capsys, "--resume", *first, expected=1)
+    assert stale["decision"] == "hold" and "main_completion" not in stale
+    last = invoke(update, capsys, "--resume", *second)
+    assert last["decision"] == "reuse" and last["main_completion"]
+    assert invoke(update, capsys)["main_completion"] == last["main_completion"]
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+def test_interrupted_receipt_collection_can_finish_without_replacing_any_output(update, capsys, monkeypatch):
+    first = interrupt_after_checkpoint(monkeypatch, capsys, lambda: invoke(update, capsys))
+    link = events.os.link
+
+    def interrupt(source, target, **kwargs):
+        if Path(target).parent.name == "resumed" and Path(target).stem == cases.EXPORT:
+            raise OSError("lost host while collecting receipts")
+        return link(source, target, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(events.os, "link", interrupt)
+        with pytest.raises(SystemExit):
+            invoke(update, capsys, "--resume", *first)
+    assert "lost host while collecting receipts" in capsys.readouterr().err
+    work = Path(first[0]).parents[1]
+    latest, = work.glob("resume-*/.batch-progress-0002")
+    saved, = (work / "resumed").iterdir()
+    assert saved.samefile(work / "built" / (cases.DATA + ".json"))
+    conflict = saved.with_name(cases.EXPORT + ".json")
+    conflict.write_bytes((latest.parent / conflict.name).read_bytes())
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, "--resume", *cases.pin(latest))
+    assert "Unexpected prior main receipt" in capsys.readouterr().err
+    assert not conflict.samefile(latest.parent / conflict.name)
+    conflict.unlink()
+    resumed = invoke(update, capsys, "--resume", *cases.pin(latest))
+    assert resumed["decision"] == "reuse" and resumed["main_completion"]
+    assert saved.samefile(work / "built" / saved.name) and update.calls == ["stage", "stage", "build", "build"]
+
+
+def copy_progress(previous):
+    clone = previous.parent.parent / "resume-copy"
+    clone.mkdir()
+    data = json.loads(previous.read_bytes())
+    receipt = Path(data["receipts"][-1]["path"])
+    (clone / receipt.name).write_bytes(receipt.read_bytes())
+    data["receipts"][-1]["path"] = str(clone / receipt.name)
+    return cases.engine.write(clone / previous.name, data)
+
+
+@pytest.mark.parametrize("fault", ["commit", "catalog", "policy", "regression", "other-directory",
+                                   "pin", "stage", "claim", "tag", "cache", "preview"])
+def test_resume_cannot_replace_the_original_selection_or_evidence(update, capsys, monkeypatch, tmp_path, fault):
+    progress, pin = interrupt_after_checkpoint(monkeypatch, capsys, lambda: invoke(update, capsys))
+    directory, = update.anchor.iterdir()
+    extra = []
+    if fault == "commit":
+        changed(update, commit(update.repo, **{"docs/new.md": "next"}), tmp_path)
+    elif fault == "catalog":
+        extra = extend_unrelated(update)
+    elif fault == "policy":
+        extra = ["--scratch-free-bytes", "1"]
+    elif fault == "regression":
+        (tmp_path / "regression/pytest.log").write_text("new run")
+        extra = ["--regression", *cases.engine.write(tmp_path / "regression" / gate.RECEIPT,
+                 gate._evidence(tmp_path / "regression", update.commit, gate._tree(update.repo, update.commit)))]
+    elif fault == "other-directory":
+        progress, pin = copy_progress(Path(progress))
+    elif fault == "pin":
+        pin = "0" * 64
+    elif fault == "stage":
+        (directory / "staged.json").write_text("{}")
+    elif fault == "claim":
+        (directory / "request.json").write_text("{}")
+    elif fault == "tag":
+        update.tags.clear()
+    elif fault == "cache":
+        extra = ["--cache-only", "40"]
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, "--resume", progress, pin, *extra, preview=fault in {"cache", "preview"})
+    assert list(update.anchor.iterdir()) == [directory]
+    assert not (directory / "result.json").exists() and not (directory / "verified-batch.json").exists()
+    assert update.calls == ["stage", "stage", "build"]
+
+
+def interrupt_before_verification(update, capsys, monkeypatch, *, continuation=False):
+    extra = []
+    if continuation:
+        first = interrupt_after_checkpoint(monkeypatch, capsys, lambda: invoke(update, capsys))
+        extra = ["--resume", *first]
+    write = events._write
+
+    def interrupt(path, value):
+        if path.name == "verified-batch.json":
+            raise OSError("lost host before recording verified batch")
+        return write(path, value)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(events, "_write", interrupt)
+        with pytest.raises(SystemExit):
+            invoke(update, capsys, *extra)
+    errors = capsys.readouterr().err
+    assert "lost host before recording verified batch" in errors
+    waiting = invoke(update, capsys, expected=1)
+    assert waiting["blockers"] == ["in-progress-or-interrupted"]
+    return Path(waiting["directory"]), Path(waiting["work"]), last_progress(errors)
+
+
+@pytest.mark.parametrize("continuation", [False, True])
+def test_resume_unacknowledged_batch_preserves_the_original_report(update, capsys, monkeypatch, continuation):
+    directory, work, progress = interrupt_before_verification(update, capsys, monkeypatch, continuation=continuation)
+    original = {p: (p.stat().st_ino, cases.pin(p)[1]) for p in work.rglob("*") if p.is_file()}
+    run = events.batch.run_locked
+
+    def readonly(root, options, engine_fd):
+        assert options.build_directory is None
+        return run(root, options, engine_fd)
+
+    monkeypatch.setattr(events.batch, "run_locked", readonly)
+    result = invoke(update, capsys, "--resume", *progress)
+    assert result["decision"] == "reuse"
+    assert result["batch_sha256"] == original[work / "batch.json"][1]
+    assert result["main_completion"][0] == cases.pin(directory / "result.json")[1]
+    assert json.loads((directory / "result.json").read_bytes())["decision"] == "built"
+    assert invoke(update, capsys)["main_completion"] == result["main_completion"]
+    assert original == {p: (p.stat().st_ino, cases.pin(p)[1]) for p in work.rglob("*") if p.is_file()}
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+@pytest.mark.parametrize("fault", ["tag", "prefix", "report-id", "claim", "held", "missing", "copy", "commit"])
+def test_unacknowledged_report_alone_never_allows_completion_or_rebuild(
+        update, capsys, monkeypatch, fault):
+    directory, work, progress = interrupt_before_verification(update, capsys, monkeypatch, continuation=True)
+    saved = work / "batch.json"
+    local = work / "resumed" / (cases.DATA + ".json")
+    if fault == "tag":
+        update.tags.pop(next(iter(update.tags)))
+    elif fault == "prefix":
+        progress = cases.pin(work / "built/.batch-progress-0001")
+    elif fault == "report-id":
+        report = json.loads(saved.read_bytes())
+        report["roles"][cases.DATA]["local_id"] = "sha256:" + "a" * 64
+        saved.write_bytes(events._encode(report))
+    elif fault == "claim":
+        (directory / "request.json").write_text("{}")
+    elif fault == "held":
+        saved.write_bytes(events._encode(dict(decision="hold", blockers=["role-held"])))
+    elif fault == "missing":
+        (work / "built" / local.name).unlink()
+    elif fault == "copy":
+        local.unlink()
+        local.write_bytes((work / "built" / local.name).read_bytes())
+    elif fault == "commit":
+        commit(update.repo, **{"docs/change.md": "next"})
+    before = cases.pin(saved)
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, "--resume", *progress)
+    assert not (directory / "result.json").exists() and not (directory / "verified-batch.json").exists()
+    assert cases.pin(saved) == before and update.calls == ["stage", "stage", "build", "build"]
+
+
 def _finish_with_busy_site(update, capsys, monkeypatch):
     build = events._build
     with ExitStack() as locks, monkeypatch.context() as patch:

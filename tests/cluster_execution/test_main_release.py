@@ -82,6 +82,37 @@ def test_one_notification_builds_seals_and_prepares_a_pinned_plan(delivery, caps
     assert not w.path.with_name("pending.json").exists()
 
 
+def test_main_resume_preserves_failed_intent_and_seals_the_verified_receipts(delivery, capsys, monkeypatch):
+    w = delivery
+    original = subprocess.run
+
+    def interrupt(cmd, **kwargs):
+        if "--expected-stage-sha256" in cmd and flow.EXPORT in cmd:
+            raise subprocess.CalledProcessError(1, cmd)
+        return original(cmd, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess, "run", interrupt)
+        with pytest.raises(SystemExit):
+            verified.call(w, capsys, "--build", *flags(w))
+    capsys.readouterr()
+    checkpoint, = w.scratch.glob("main-*/built/.batch-progress-0001")
+    intent = checkpoint.parent / (flow.EXPORT + ".json")
+    assert json.loads(intent.read_bytes())["blockers"] == ["missing-build-receipt"]
+    originals = {path: pin(path) for path in checkpoint.parent.iterdir()}
+    assert not w.saved and w.calls == ["stage", "stage", "build"]
+    finished = verified.call(w, capsys, "--build", "--resume", *pin(checkpoint), *flags(w))
+    assert finished["regression"] == "reused" and finished["decision"] == "built"
+    assert finished["prepared_release"]["sealed"] == [flow.DATA, flow.EXPORT]
+    plan = json.loads((Path(finished["work"]) / "release/plan-r3.json").read_bytes())
+    site_release_plan.verify_binding(w.repo, w.state, plan)
+    assert plan["rebuild"]["delivery"]["evidence"]["main_result_sha256"] == finished["main_completion"][0]
+    again = verified.call(w, capsys, "--build", *flags(w))
+    assert again["prepared_release"]["plan_sha256"] == finished["prepared_release"]["plan_sha256"]
+    assert {path: pin(path) for path in checkpoint.parent.iterdir()} == originals
+    assert len(w.saved) == 2 and len(w.executed) == 1 and w.calls == ["stage", "stage", "build", "build"]
+
+
 def test_partial_request_and_cache_only_never_begin_a_release(delivery, capsys):
     for args in (["--build", "--prepare-release", str(delivery.store)],
                  ["--cache-only", "1", *flags(delivery)], flags(delivery),

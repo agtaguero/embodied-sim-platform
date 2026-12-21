@@ -61,16 +61,27 @@ def _install(path, value):
     return sha256(raw).hexdigest()
 
 
+def local_receipts(request, work, batch):
+    # A successful continuation has at least one verified prefix role which
+    # was neither a caller-supplied receipt nor built in the final attempt.
+    existing = dict(request["existing"])
+    pending = batch["roles"].keys() - existing.keys()
+    directory = work / ("resumed" if pending - set(batch["built"]) else "built")
+    for role in sorted(pending):
+        existing[role] = (str(directory / (role + ".json")), batch["roles"][role]["receipt_sha256"])
+    return existing
+
+
 def _receipts(args, request, work, batch, targets, limits):
     directory = work / "release"
     directory.mkdir(mode=0o700, exist_ok=True)
     store.directory(directory)
     rows, sealed, reused = [], [], []
+    local_receipts_by_role = local_receipts(request, work, batch)
     for role in sorted(targets):
         name = role + ".json"
         row = batch["roles"][role]
-        local_path = (Path(request["existing"][role][0]) if role in request["existing"]
-                      else work / "built" / name)
+        local_path = Path(local_receipts_by_role[role][0])
         local = evidence._read(local_path, row["receipt_sha256"])
         if (local["role"] != role or local["local_id"] != targets[role] or local["local_tag"] != row["tag"]
                 or local["source_commit"] != args.commit):

@@ -96,6 +96,7 @@ def _obtain_gate(root, test, selection, *, claimed):
 def run(root, args):
     bases = {key: getattr(args, key.lower()) for key in single.offline.DEFAULTS}
     event = events._review(root, args, bases)
+    events.check_resume(args, event)
     if event["decision"] != "build" or not (args.build or args.cache_only is not None):
         return dict(event, regression="not-run")
     if args.cache_only is not None and (args.cache_only <= 0 or args.existing):
@@ -107,7 +108,8 @@ def run(root, args):
     claimed = False
     if args.build:
         anchor = args.state.parent / "main-events"
-        claimed = os.path.lexists(anchor / event["event_id"])
+        # Never start a new suite if the original claim disappears during review.
+        claimed = bool(getattr(args, "resume", None)) or os.path.lexists(anchor / event["event_id"])
         if not claimed:
             prior = events._prior_catalog(anchor, event)
             claimed = prior is not None and events._same_materials(root, args, event, prior[0])
