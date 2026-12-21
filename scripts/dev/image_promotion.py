@@ -24,7 +24,7 @@ if __package__:
     from .release_gc import compact
     from .release_host import sync_host
     from .release_registry import DIGEST, Registry, split_ref
-    from .release_site import bindings_digest, image_overlay, observed_settings, settings_digest
+    from .release_site import bindings_digest, chart_reader, image_overlay, observed_settings, settings_digest
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
@@ -49,7 +49,7 @@ else:
     from release_gc import compact
     from release_host import sync_host
     from release_registry import DIGEST, Registry, split_ref
-    from release_site import bindings_digest, image_overlay, observed_settings, settings_digest
+    from release_site import bindings_digest, chart_reader, image_overlay, observed_settings, settings_digest
     from release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 
@@ -712,6 +712,8 @@ def _cleanup_after_commit(args, catalog, site, completed, operation, revision):
 
 
 def run(args, catalog):
+    if args.command in {"enroll", "prepare", "promote", "confirm", "withdraw", "rollback", "sweep"}:
+        chart_reader()
     reviewed = getattr(args, "reviewed_chart", None)
     if reviewed and (args.command != "promote" or getattr(args, "plan_sha256", None)
                      or getattr(args, "cpu_plan", None) or getattr(args, "accepted_values", None)):

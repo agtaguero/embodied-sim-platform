@@ -132,8 +132,95 @@ def verify_models(site, values, before=None):
                                      input=json.dumps({"after": values["clusterConfiguration"], "before": before}).encode())
     return json.loads(result)
 
+def _verify_configuration(template, component, configuration):
+    """A controller can keep the same image across a worker-only rollout."""
+    checksum, config_map = configuration
+    web = component == "web"
+    annotation = "checksum/web-config" if web else "checksum/cluster-config"
+    spec = template["spec"]
+    volume, directory = ("proxy", "/etc/sim-platform/web") if web else ("config", "/etc/sim-platform")
+    containers = [c for c in spec["containers"] if c["name"] == component]
+    sources = [v.get("configMap", {}) for v in spec.get("volumes", []) if v["name"] == volume]
+    if (template["metadata"].get("annotations", {}).get(annotation) != checksum
+            or len(containers) != 1 or len(sources) != 1 or sources[0].get("name") != config_map
+            or sources[0].get("items") or sources[0].get("optional")):
+        raise ValueError(f"Unexpected release configuration for {component}")
+    container = containers[0]
+    mounts = [m for m in container.get("volumeMounts", []) if m["mountPath"] == directory
+              or m["mountPath"].startswith(directory + "/")]
+    if (len(mounts) != 1 or mounts[0]["name"] != volume or mounts[0]["mountPath"] != directory
+            or mounts[0].get("readOnly") is not True or mounts[0].get("subPath") or mounts[0].get("subPathExpr")):
+        raise ValueError(f"Incorrect configuration mount for {component}")
+    if not web:
+        paths = [e.get("value") for e in container.get("env", []) if e["name"] == "SIM_PLATFORM_CLUSTER_CONFIG"]
+        if paths != [directory + "/cluster.json"]:
+            raise ValueError(f"Unexpected configuration path for {component}")
+
+
+def chart_reader():
+    # Planning and offline receipt verification also import this module with -S.
+    # Load the site-only reader before any Helm or journal mutation.
+    try:
+        import yaml
+    except ImportError:
+        raise ValueError("Release readback requires PyYAML from config/requirements/local.lock.txt") from None
+    if not callable(getattr(yaml, "safe_load_all", None)):
+        raise ValueError("Release readback requires the PyYAML safe loader")
+    return yaml
+
+
+def _chart_workloads(target, version, values, kubectl, registry, digests):
+    """Pin each template and live Pod to the Helm revision, even when both have drifted."""
+    yaml = chart_reader()
+
+    recovery = release_helm.recovery_inputs(target, version, values)
+    release = target["release"]
+    components = {"api": "control", "orchestrator": "control", "web": "web"}
+    proxy = release + "-web-proxy"
+    expected = {("Deployment", release + "-" + name) for name in components} | {("ConfigMap", proxy)}
+    resources = {}
+    try:
+        for doc in yaml.safe_load_all(recovery["manifest"]):
+            if not doc:
+                continue
+            meta = doc["metadata"]
+            key = (doc["kind"], meta["name"])
+            if key in expected and meta.get("namespace", target["namespace"]) == target["namespace"]:
+                if key in resources:
+                    raise ValueError("Ambiguous release configuration in Helm manifest")
+                resources[key] = doc
+    except (yaml.YAMLError, KeyError, TypeError, AttributeError):
+        # Never include raw YAML or credential-bearing values in a failure message.
+        raise ValueError("Unreadable release configuration in Helm manifest") from None
+    if resources.keys() != expected:
+        raise ValueError("Missing release configuration in Helm manifest")
+    web_config = command_json([*kubectl, "get", "configmap", proxy, "-o", "json"])
+    if not web_config.get("data") or web_config["data"] != resources["ConfigMap", proxy].get("data"):
+        raise ValueError("Web configuration differs from the deployed Helm release")
+    observed = {}
+    for component, role in components.items():
+        name = release + "-" + component
+        spec = resources["Deployment", name]["spec"]
+        template = spec["template"]
+        annotation = "checksum/web-config" if component == "web" else "checksum/cluster-config"
+        checksum = template["metadata"].get("annotations", {}).get(annotation)
+        count = values["replicas"][component]
+        if (type(count) is not int or count < 0 or spec.get("replicas") != count
+                or not isinstance(checksum, str) or not re.fullmatch("[a-f0-9]{64}", checksum)):
+            raise ValueError(f"Invalid Helm configuration for {name}")
+        configuration = (checksum, proxy if component == "web" else values["clusterConfigMap"])
+        _verify_configuration(template, component, configuration)
+        repo = "sim-platform/" + role
+        ids = runtime_ids(registry, repo, registry.closure(repo, digests[role]))
+        observed[component] = deployed_workload(
+            kubectl, "deployment", name, values["images"][role], ids, container=component,
+            suspended=bool(target.get("suspended") and component != "web"), expected_replicas=count,
+            configuration=configuration)
+    return observed, recovery
+
+
 def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="containers", suspended=False,
-                      expected_replicas=None, allow_preloaded=False):
+                      expected_replicas=None, allow_preloaded=False, configuration=None):
     obj = command_json([*kubectl, "get", kind, name, "-o", "json"])
     spec, status = obj["spec"], obj["status"]
     if kind.lower() == "pod":
@@ -155,6 +242,8 @@ def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="c
     if container is not None and not allow_preloaded and any(c["name"] in containers and c.get("imagePullPolicy") == "Never"
                                                              for c in spec["template"]["spec"].get(group, [])):
         raise ValueError(f"Registered container cannot pull its released image: {name}/{container}")
+    if configuration:
+        _verify_configuration(spec["template"], container, configuration)
     labels = ",".join(k + "=" + v for k, v in spec["selector"]["matchLabels"].items())
     pods = command_json([*kubectl, "get", "pods", "-l", labels, "-o", "json"])["items"]
     allowed_owners = {obj["metadata"]["uid"]}
@@ -172,6 +261,8 @@ def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="c
             raise ValueError(f"Suspended auxiliary workload has a live Pod: {name}")
         if suspended:
             continue
+        if configuration:
+            _verify_configuration(pod, container, configuration)
         selected = {c["name"]: c for c in pod["spec"].get(group, [])}
         field = "containerStatuses" if group == "containers" else "initContainerStatuses"
         actual = {c["name"]: c for c in pod["status"].get(field, [])}
@@ -227,15 +318,9 @@ def auxiliary_readback(site, registry, selections):
                 or live.get("releaseImageBindings") != image_bindings(selection)):
             raise ValueError(f"Auxiliary Helm release differs from the proposed worker configuration: {key}")
         models, uid = auxiliary_models(site, target, selection, live)
-        pods = {}
         kubectl = [*site["consumers"][target["cluster"]], "-n", target["namespace"]]
-        for component, role in (("api", "control"), ("orchestrator", "control"), ("web", "web")):
-            ref = selection["images"][role]
-            repo = "sim-platform/" + role
-            ids = runtime_ids(registry, repo, registry.closure(repo, split_ref(ref.split("/", 1)[1])[1]))
-            suspended = bool(target.get("suspended") and component in {"api", "orchestrator"})
-            pods[component] = deployed_workload(kubectl, "deployment", target["release"] + "-" + component,
-                                                ref, ids, suspended=suspended, expected_replicas=live["replicas"][component])
+        digests = {role: split_ref(ref.split("/", 1)[1])[1] for role, ref in selection["images"].items()}
+        pods, _ = _chart_workloads(target, version, live, kubectl, registry, digests)
         if release_helm.read(target)[0] != version:
             raise ValueError(f"Auxiliary Helm release changed during readback: {key}")
         result[key] = {"revision": version, "settings": release_helm.settings(live),
@@ -289,12 +374,8 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
         repo = "sim-platform/" + key.partition("/")[0]
         if registry.manifest(repo, row["tag"])[0] != roles[key]:
             raise ValueError(f"Formal image is unavailable: {key}")
-    observed = {}
-    for name, role in [("api", "control"), ("orchestrator", "control"), ("web", "web")]:
-        repo = "sim-platform/" + role
-        ref = values["images"][role]
-        ids = runtime_ids(registry, repo, registry.closure(repo, roles[role]))
-        observed[name] = deployed_workload(kubectl, "deployment", release + "-" + name, ref, ids)
+    version = int(state["current"]["revision"][1:])
+    observed, recovery = _chart_workloads(site, version, values, kubectl, registry, roles)
     for role, target in site.get("externalWorkloads", {}).items():
         if role in roles:
             repo = "sim-platform/" + role
@@ -332,8 +413,7 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
               "readyPods": observed, "configMapUID": cm["metadata"]["uid"],
               "legacyBindings": remaining, "auxiliaryHelm": auxiliary_observed}
     if site.get("bootstrapPrimary") is True:
-        version = int(revision[1:])
         result["primaryHelm"] = release_helm.describe(version, values)
-        result["primaryHelm"]["recovery"] = release_helm.recovery_inputs(site, version, values)
+        result["primaryHelm"]["recovery"] = recovery
     status()
     return result

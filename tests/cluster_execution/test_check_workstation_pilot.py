@@ -36,6 +36,59 @@ def sample(tmp_path_factory):
     return values, rendered, data
 
 
+@pytest.mark.parametrize("suspended, revision", [(False, 4), (True, 9)])
+def test_release_readback_uses_the_rendered_revision_and_its_controller_count(sample, tmp_path, monkeypatch,
+                                                                            suspended, revision):
+    from types import SimpleNamespace
+    from scripts.dev import release_site
+
+    values, rendered, _ = deepcopy(sample)
+    release, namespace = "sim-local", "sim-local-system"
+    if suspended:
+        values["replicas"].update(api=0, orchestrator=0)
+        path = tmp_path / "paused.json"
+        path.write_text(json.dumps(values))
+        rendered = subprocess.check_output(["helm", "template", release, str(pilot.KUBE / "chart"),
+                                            "-n", namespace, "-f", path])
+    values = {**yaml.safe_load((pilot.KUBE / "chart/values.yaml").read_bytes()), **values}
+    deployments, sets, pods, configs = {}, {}, {}, {}
+    for doc in yaml.safe_load_all(rendered):
+        name = doc["metadata"]["name"]
+        if doc["kind"] == "ConfigMap":
+            configs[name] = doc
+        if doc["kind"] != "Deployment":
+            continue
+        spec = doc["spec"]
+        count = spec["replicas"]
+        doc["metadata"].update(uid=name, generation=2)
+        doc["status"] = dict(observedGeneration=2, readyReplicas=count, updatedReplicas=count)
+        deployments[name] = doc
+        labels = ",".join(k + "=" + v for k, v in spec["selector"]["matchLabels"].items())
+        owner = dict(uid="rs-" + name, ownerReferences=[dict(uid=name, controller=True)])
+        sets[labels] = dict(items=[dict(metadata=owner)])
+        pod = deepcopy(spec["template"])
+        pod["metadata"].update(uid=name + "-pod", ownerReferences=[dict(uid=owner["uid"], controller=True)])
+        statuses = [dict(name=c["name"], ready=True, imageID=c["image"]) for c in pod["spec"]["containers"]]
+        pod["status"] = dict(phase="Running", containerStatuses=statuses)
+        pods[labels] = dict(items=[pod] if count else [])
+
+    def read(command):
+        if command[0] == "fixture-helm":
+            assert command[1:] == ["-n", namespace, "get", "manifest", release, "--revision", str(revision)]
+            return rendered
+        assert command[:2] == ["fixture-kube", "get"] and command[-2:] == ["-o", "json"]
+        objects = {"deployment": deployments, "replicasets": sets, "pods": pods, "configmap": configs}
+        return json.dumps(objects[command[2]][command[-3]]).encode()
+
+    monkeypatch.setattr(subprocess, "check_output", read)
+    registry = SimpleNamespace(closure=lambda _, d: [d], manifest=lambda *_: (None, None, b"{}"))
+    target = dict(namespace=namespace, release=release, helm=["fixture-helm"], suspended=suspended)
+    digests = {k: v.split("@")[1] for k, v in values["images"].items()}
+    observed, recovery = release_site._chart_workloads(target, revision, values, ["fixture-kube"], registry, digests)
+    assert recovery["manifestSha256"] == sha256(rendered).hexdigest()
+    assert {name: len(ids) for name, ids in observed.items()} == values["replicas"]
+
+
 def _args(tmp_path, phase, values, rendered, data):
     return ["--phase", phase, "--values", *_pin(tmp_path / "values", json.dumps(values).encode()),
             "--rendered", *_pin(tmp_path / "rendered", rendered), "--data", *_pin(tmp_path / "data", data)]

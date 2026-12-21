@@ -79,7 +79,8 @@ def rollback(tmp_path, monkeypatch):
     for module in (flow, release_site):
         monkeypatch.setattr(module, "command_json", read)
         monkeypatch.setattr(module, "verify_models", lambda *_: {"protectedModels": []})
-    monkeypatch.setattr(release_site, "deployed_workload", lambda *_: ["ready"])
+    ready = {name: [name + "-ready"] for name in ("api", "orchestrator", "web")}
+    monkeypatch.setattr(release_site, "_chart_workloads", lambda *_: (ready, {}))
     monkeypatch.setattr(flow.release_workloads, "restore", auxiliary)
     monkeypatch.setattr(subprocess, "run", primary)
     case.site = site
@@ -302,7 +303,7 @@ def test_committed_rollback_stays_protected_on_conflict(rollback, monkeypatch, f
     elif fault == "readback":
         def unavailable(*args):
             raise ValueError("not ready")
-        monkeypatch.setattr(release_site, "deployed_workload", unavailable)
+        monkeypatch.setattr(release_site, "_chart_workloads", unavailable)
     elif fault == "profile":
         pair = case.history[3]["clusterConfiguration"]["profiles"][0]
         pair["image"], pair["topology"]["policy_image"] = pair["topology"]["policy_image"], pair["image"]

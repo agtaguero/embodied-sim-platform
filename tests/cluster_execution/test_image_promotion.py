@@ -579,6 +579,52 @@ def test_binding_fingerprint_includes_managed_consumers_but_not_primary_secrets(
     assert expected != flow.bindings_digest("r3", flow.image_overlay(values))
 
 
+@pytest.mark.parametrize("command", ["enroll", "prepare", "promote", "confirm", "withdraw", "rollback", "sweep"])
+def test_release_requires_manifest_reader_before_site_changes(command, monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "yaml", None)
+    monkeypatch.setattr(flow.site_promotion, "select", lambda *_: pytest.fail("site was consulted"))
+    with pytest.raises(ValueError, match="PyYAML"):
+        flow.run(Namespace(command=command), {})
+
+
+def _rollout_fixture(values, digests):
+    """Mimic the chart controllers, including a second non-controller sidecar."""
+    from copy import deepcopy
+
+    deployments, pods, owners = {}, {}, {}
+    for component, count in values["replicas"].items():
+        web = component == "web"
+        role = "web" if web else "control"
+        key = "checksum/web-config" if web else "checksum/cluster-config"
+        annotation = {key: ("a" if web else "b") * 64}
+        volume, config_map, path = (("proxy", "pilot-web-proxy", "/etc/sim-platform/web") if web
+                                    else ("config", values["clusterConfigMap"], "/etc/sim-platform"))
+        container = {"name": component, "image": values["images"][role],
+                     "volumeMounts": [{"name": volume, "mountPath": path, "readOnly": True}]}
+        if not web:
+            container["env"] = [{"name": "SIM_PLATFORM_CLUSTER_CONFIG", "value": path + "/cluster.json"}]
+        spec = {"containers": [container, {"name": "sidecar", "image": values["images"][role]}],
+                "volumes": [{"name": volume, "configMap": {"name": config_map}}]}
+        template = {"metadata": {"annotations": annotation}, "spec": spec}
+        deployments[component] = {
+            "apiVersion": "apps/v1", "kind": "Deployment",
+            "metadata": {"name": "pilot-" + component, "uid": component, "generation": 3},
+            "spec": {"replicas": count, "selector": {"matchLabels": {"role": component}}, "template": template},
+            "status": {"observedGeneration": 3, "readyReplicas": count, "updatedReplicas": count}}
+        owner = component + "-rs"
+        owners[component] = {"metadata": {"uid": owner, "ownerReferences": [{"uid": component, "controller": True}]}}
+        pods[component] = [{
+            "metadata": {"uid": component + "-" + str(i), "ownerReferences": [{"uid": owner, "controller": True}],
+                         "annotations": dict(annotation)},
+            "spec": deepcopy(spec),
+            "status": {"phase": "Running", "containerStatuses": [
+                {"name": name, "ready": True, "imageID": "docker-pullable://formal@" + digests[role]}
+                for name in (component, "sidecar")]}} for i in range(count)]
+    return deployments, owners, pods
+
+
 def test_confirm_checks_real_readback_even_if_helm_and_configmap_agree(tmp_path, monkeypatch):
     from copy import deepcopy
     from scripts.dev import release_site
@@ -596,6 +642,11 @@ def test_confirm_checks_real_readback_even_if_helm_and_configmap_agree(tmp_path,
     profile = {"id": "pair", "image": pins["sim"], "topology": {"policy_image": pins["policy"]}}
     values = {"images": {k: pins[k] for k in ("control", "web")}, "clusterConfigMap": "cluster",
               "clusterConfiguration": {"profiles": [profile]}}
+    values["replicas"] = {"api": 1, "web": 1, "orchestrator": 2}
+    deployments, owners, pods = _rollout_fixture(values, expected)
+    proxy_data = {"api.location": "proxy_pass http://pilot-api"}
+    rendered = "\n---\n".join(json.dumps(doc) for doc in [
+        *deployments.values(), {"kind": "ConfigMap", "metadata": {"name": "pilot-web-proxy"}, "data": proxy_data}])
     inv.write(tmp_path / "releases.json", current)
     journal = prepared_journal(tmp_path, target, values)
     live = deepcopy(values)
@@ -605,14 +656,25 @@ def test_confirm_checks_real_readback_even_if_helm_and_configmap_agree(tmp_path,
     def response(command):
         if "status" in command:
             return {"version": 2, "info": {"status": "deployed"}}
+        if "deployment" in command:
+            return deployments[command[command.index("deployment") + 1].removeprefix("pilot-")]
+        if "-l" in command:
+            component = command[command.index("-l") + 1].removeprefix("role=")
+            return {"items": pods[component] if "pods" in command else [owners[component]]}
         if "configmap" in command:
+            if "pilot-web-proxy" in command:
+                return {"data": proxy_data}
             return {"metadata": {"uid": "uid"}, "data": {"cluster.json": json.dumps(live["clusterConfiguration"])}}
         assert "values" in command
         return {**live, **flow.image_overlay(live)}
 
     monkeypatch.setattr(release_site, "command_json", response)
     monkeypatch.setattr(release_site, "verify_models", lambda *_: {"protectedModels": []})
-    monkeypatch.setattr(release_site, "deployed_workload", lambda *args: ["pod"])
+    def recovery(target, version, observed):
+        assert target["release"] == "pilot" and version == 2
+        return {"manifest": rendered}
+
+    monkeypatch.setattr(release_site.release_helm, "recovery_inputs", recovery)
     monkeypatch.setattr(Registry, "manifest", lambda _, repo, tag: (expected[repo.split("/")[1]], None, b"{}"))
     monkeypatch.setattr(Registry, "closure", lambda _, repo, sha: [sha])
     args = Namespace(command="confirm", revision="r2")
@@ -621,6 +683,43 @@ def test_confirm_checks_real_readback_even_if_helm_and_configmap_agree(tmp_path,
     assert inv.read(tmp_path / "pending.json") == journal
     assert inv.read(tmp_path / "releases.json") == current
     live = values
+    # A worker-only release preserves the controller image. An old, otherwise
+    # ready controller would continue to assign the previous worker digest.
+    for fault in ("old-pod", "stale-template", "wrong-mount", "masked-config", "wrong-variable",
+                  "wrong-container", "short-rollout", "old-web", "old-api"):
+        deployments, owners, pods = _rollout_fixture(values, expected)
+        template = deployments["orchestrator"]["spec"]["template"]
+        pod = pods["orchestrator"][0]
+        container = pod["spec"]["containers"][0]
+        if fault == "old-pod":
+            pod["metadata"]["annotations"]["checksum/cluster-config"] = "c" * 64
+        elif fault == "stale-template":
+            template["metadata"]["annotations"]["checksum/cluster-config"] = "d" * 64
+            for item in pods["orchestrator"]:
+                item["metadata"]["annotations"] = template["metadata"]["annotations"]
+        elif fault == "wrong-mount":
+            pod["spec"]["volumes"][0]["configMap"]["name"] = "old-config"
+        elif fault == "masked-config":
+            container["volumeMounts"][0]["subPath"] = "wrong"
+        elif fault == "wrong-variable":
+            container["env"][0]["value"] = "/tmp/old.json"
+        elif fault == "wrong-container":
+            template["spec"]["containers"][0]["image"] = pins["web"]
+            container["image"] = pins["web"]
+        elif fault == "short-rollout":
+            deployments["orchestrator"]["spec"]["replicas"] = 1
+            deployments["orchestrator"]["status"].update(readyReplicas=1, updatedReplicas=1)
+            pods["orchestrator"].pop()
+        elif fault == "old-web":
+            pods["web"][0]["metadata"]["annotations"] = {}
+        else:
+            pods["api"][0]["metadata"]["annotations"] = {}
+        with pytest.raises(ValueError, match="configuration|Rollout incomplete|intended digest|Ready Pods"):
+            flow.operate(args, catalog, site)
+        assert inv.read(tmp_path / "pending.json") == journal
+        assert inv.read(tmp_path / "releases.json") == current
+
+    deployments, owners, pods = _rollout_fixture(values, expected)
     flow.operate(args, catalog, site)
     assert inv.read(tmp_path / "releases.json") == target
 
