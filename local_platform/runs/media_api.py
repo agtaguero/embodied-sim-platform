@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .models import MAX_RUN_STEPS
+
 
 VIDEO_NAME = re.compile(r"episode-[0-9]{4}\.mp4\Z")
 MAX_MANIFEST_BYTES = 1024 * 1024
@@ -18,7 +20,7 @@ class Frame(BaseModel):
     model_config = ConfigDict(strict=True, extra="allow")
     file: Literal["preview.jpg"]
     episode: int = Field(ge=1, le=50)
-    step: int = Field(ge=0, le=2000)
+    step: int = Field(ge=0, le=MAX_RUN_STEPS)
     sequence: int = Field(ge=1)
 
 

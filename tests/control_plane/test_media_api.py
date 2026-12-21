@@ -92,6 +92,22 @@ def test_success_requires_all_requested_media_and_coherent_timing(media_run):
         read_manifest(directory, run, require_complete=True)
 
 
+def test_long_recording_respects_the_frozen_episode_step_limit(media_run):
+    _, run, directory, manifest = media_run
+    spec = RunCreate(benchmark_id="maniskill", backend_id="sapien", task_id="PickCube-v1",
+                     max_steps=20_000, capture_mode="video")
+    manifest["latest_frame"]["step"] = spec.max_steps
+    (directory / "media.json").write_text(json.dumps(manifest))
+    long_run = {**run, "max_steps": spec.max_steps}
+    assert read_manifest(directory, long_run, require_complete=True)["latest_frame"]["step"] == 20_000
+    with pytest.raises(ValueError, match="冻结配置"):
+        read_manifest(directory, run, require_complete=True)
+    manifest["latest_frame"]["step"] += 1
+    (directory / "media.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError):
+        read_manifest(directory, long_run, require_complete=True)
+
+
 def test_legacy_run_has_disabled_media_and_capture_mode_is_allowlisted(tmp_path):
     assert read_manifest(tmp_path, {"status": "succeeded"})["status"] == "disabled"
     with pytest.raises(ValueError):

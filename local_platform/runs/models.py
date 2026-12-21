@@ -5,6 +5,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+MAX_RUN_STEPS = 20_000
+
+
 class SimulationDefaults(BaseModel):
     @model_validator(mode="before")
     @classmethod
@@ -22,7 +25,7 @@ class RunCreate(SimulationDefaults):
     backend_id: str = Field(min_length=1, max_length=100)
     policy_id: str = "random"
     episodes: int = Field(default=3, ge=1, le=50)
-    max_steps: int = Field(default=200, ge=1, le=20000)
+    max_steps: int = Field(default=200, ge=1, le=MAX_RUN_STEPS)
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
     max_wall_seconds: int = Field(default=600, ge=10, le=7200)
     capture_mode: Literal["none", "preview", "video"] = "none"
@@ -44,7 +47,7 @@ class BatchCreate(SimulationDefaults):
     suite: str | None = Field(default=None, max_length=100)
     task_ids: list[str] | None = Field(default=None, min_length=1, max_length=1000)
     episodes: int = Field(default=1, ge=1, le=50)
-    max_steps: int | None = Field(default=None, ge=1, le=20000)
+    max_steps: int | None = Field(default=None, ge=1, le=MAX_RUN_STEPS)
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
     policy_id: Literal["random", "zero"] = "random"
     capture_mode: Literal["none", "preview", "video"] = "none"
