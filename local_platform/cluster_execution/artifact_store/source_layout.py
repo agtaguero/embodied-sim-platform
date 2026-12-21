@@ -5,7 +5,7 @@ import re
 
 from local_platform.robocasa_assets import MANIFEST, TREES
 from ..artifacts import ordinary
-from . import libero_inputs, robocasa_inputs, robodojo_inputs, robotwin_inputs, simpler_inputs
+from . import libero_inputs, maniskill_inputs, robocasa_inputs, robodojo_inputs, robotwin_inputs, simpler_inputs
 
 ARCHIVE = "runtime-data.zip"
 ROBOCASA_EVALUATION = "robocasa-native/pretrain-v4"
@@ -31,6 +31,8 @@ def mount_paths(definition, task):
         return dict(robotwin_inputs.INVENTORIES[task["layout"]][0])
     if definition.get("benchmark_id") == "libero":
         return libero_inputs.mounts(definition)
+    if definition.get("benchmark_id") == "maniskill":
+        return maniskill_inputs.mounts(definition)
     if definition.get("id") == "robocasa-pretrain-default.v4" and definition.get("benchmark_id") == "robocasa":
         return {"inventory": str(PurePosixPath(MANIFEST).parent), **TREES}
     return robocasa_inputs.mount_paths(definition, task)
@@ -55,6 +57,8 @@ def registration(name):
         return robotwin_inputs.registration(ROOT, name)
     if isinstance(name, str) and (name == libero_inputs.EVALUATION_LAYOUT or name.startswith(libero_inputs.PREFIX)):
         return libero_inputs.registration(ROOT, name)
+    if isinstance(name, str) and name.startswith(maniskill_inputs.PREFIX):
+        return maniskill_inputs.registration(ROOT, name)
     return robocasa_inputs.registration(ROOT, task_id(name))
 
 

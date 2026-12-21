@@ -792,6 +792,23 @@ LIBERO 官方示范回放镜像使用 `config/runtime-specs/libero/generation-im
 文件数和展开大小配置 profile 的 `source_artifact`，布局选 `libero-suite/<登记来源 ID>`。
 Worker 读回固定版本并在私有输入卷校验各树摘要。原生回放使用来源动作及复位条件，软件渲染器须通过 llvmpipe 身份核验。
 
+ManiSkill 公开回放的 `gen-maniskill` 镜像固定了 [PhysX 库](release-images.md#maniskill-生成镜像的-physx-库)。
+从 `config/generation/maniskill-public-replays.json` 选择来源 ID，在安装根外的空目录打包。
+
+```bash
+python -m local_platform.generation.maniskill_source_package \
+  --runtime-root "$SIM_RUNTIME_ROOT" --source-id "$SIM_MANISKILL_SOURCE_ID" \
+  --output "$SIM_PACKAGE_DIR/runtime-data.zip"
+```
+
+包内仅有 `demonstrations/trajectory.h5` 和 `demonstrations/trajectory.json`。
+按命令返回的 `maniskill-public/<登记来源 ID>`、文件数和展开字节数，以及已入库对象的版本引用
+和清单摘要配置 `source_artifact`。对象清单摘要与 ZIP 文件摘要用途不同。
+同源的原始回放与模仿学习转换可共用同一个包和准备缓存，分别发布预设。
+通过 `generation_publication.routes` 指定每个配方的执行路由，同一任务不同来源不能互换。
+即使物理后端用 CPU，也需申请 GPU。按实测设置显存和临时存储，冻结时由提供方复核
+控制器与回合。打包或准备成功不授予原生验收资格。
+
 LIBERO 策略评测用 `python -m local_platform.libero_execution.source_package --runtime-root <已登记安装根> --output <新文件>`
 生成 `libero-native/libero-vla-default.v1` 的数据包。它核对上游提交、协议源文件及任务定义，归档
 模拟器资产、BDDL 和初态三棵树。将该包的固定版本、清单 SHA-256、成员数和展开字节数写入能力

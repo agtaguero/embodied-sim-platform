@@ -46,12 +46,17 @@ def binding(config, profile, recipe):
         raise ValueError("配方发布的固定镜像、执行配置或路由不匹配")
     # Several recipes can share a provider. The source archive belongs to
     # exactly one task even when the publication route and image are identical.
-    from .artifact_store import libero_inputs, source_layout
+    from .artifact_store import libero_inputs, maniskill_inputs, source_layout
     layout = (profile.source_artifact or {}).get("layout", "")
     suite = recipe["provider"] == "libero_suite_source_replay"
     if layout.startswith(libero_inputs.PREFIX) != suite:
         raise ValueError("LIBERO 套件回放需要专用的示范来源")
-    if suite:
+    public = recipe["provider"] == maniskill_inputs.PROVIDER
+    if layout.startswith(maniskill_inputs.PREFIX) != public:
+        raise ValueError("ManiSkill 公开回放需要专用的轨迹来源")
+    if public:
+        maniskill_inputs.check_recipe(*source_layout.registration(layout), recipe, profile)
+    elif suite:
         source, _ = source_layout.registration(layout)
         if (recipe.get("benchmark_id") != source["benchmark_id"] or recipe.get("task_id") != source["task_id"]
                 or recipe.get("official_source_id") != source["id"]):

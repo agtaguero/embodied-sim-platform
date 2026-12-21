@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from local_platform.cluster_execution.artifacts import file_identity, relative
 from .source_layout import ROOT, mount_paths
-from . import libero_inputs, robocasa_inputs, robodojo_inputs, robotwin_inputs, simpler_inputs
+from . import libero_inputs, maniskill_inputs, robocasa_inputs, robodojo_inputs, robotwin_inputs, simpler_inputs
 from local_platform.native.content import digest
 from local_platform.robocasa_assets import MAX_MANIFEST_BYTES, TREES
 
@@ -24,6 +24,8 @@ def _records(definition, task, read):
         return robotwin_inputs.records(read, task["layout"])
     if definition.get("benchmark_id") == "libero":
         return libero_inputs.records(definition, task, read)
+    if definition.get("benchmark_id") == "maniskill":
+        return maniskill_inputs.records(definition)
     files = {}
 
     def add(name, size, checksum):
