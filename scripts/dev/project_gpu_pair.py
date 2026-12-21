@@ -111,9 +111,15 @@ def _compare(job, pod, trial, renderer, attempt):
 
 
 def check(*, envelope, revision, projection_sha256=None, records=None, **options):
-    report, trial, attempt, context = _project(envelope, revision, options)
     if records is None and projection_sha256 is None:
-        return report
+        return _project(envelope, revision, options)[0]
+    return _verified_trial(envelope=envelope, revision=revision, projection_sha256=projection_sha256,
+                           records=records, **options)[0]
+
+
+def _verified_trial(*, envelope, revision, projection_sha256, records, **options):
+    """Keep the checked originals available for offline comparison. Only the report is public."""
+    report, trial, attempt, context = _project(envelope, revision, options)
     if report["projection_sha256"] != projection_sha256 or not records:
         raise ValueError("Require the pre-trial projection pin and complete records")
     initial, plugin, document, values, config = context
@@ -147,8 +153,9 @@ def check(*, envelope, revision, projection_sha256=None, records=None, **options
     for phase in (active, done):
         pod, = (v for v in phase["pods"]["items"] if v["metadata"]["uid"] == witness["pod_uid"])
         _compare(phase["job"], pod, trial, renderer, attempt)
-    return dict(report, observations="matches-frozen-request", records_sha256=records[1], cancelled=obs["cancelled"],
-                original_pod_absent=True, terminal_phase=result["terminal_phase"], exit_codes=result["exit_codes"])
+    report.update(observations="matches-frozen-request", records_sha256=records[1], cancelled=obs["cancelled"],
+                  original_pod_absent=True, terminal_phase=result["terminal_phase"], exit_codes=result["exit_codes"])
+    return report, attempt["envelope"], {"node": initial, "pods": inventories[0]}, obs
 
 
 def main(argv=None):

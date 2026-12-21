@@ -166,14 +166,14 @@ def _running_window(first, last):
     return start, end, complete
 
 
-def _device_windows(first, trial, active, finished, *, drained=None):
+def _device_windows(first, trial, active, finished, *additional, drained=None):
     # A competing Pod can start and finish between the two samples. Count it once
     # by UID. Its terminal status establishes exit, not the absence of contention.
     uid, node = trial["metadata"]["uid"], trial["spec"]["nodeName"]
     start, end, complete = _running_window(first, trial)
     others = defaultdict(set)
     initial = {}
-    for snapshot in (active, finished, drained):
+    for snapshot in (active, finished, *additional, drained):
         if snapshot is None:
             continue
         for item in snapshot["items"]:
