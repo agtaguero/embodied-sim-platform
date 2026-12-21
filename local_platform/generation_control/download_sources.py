@@ -1,4 +1,4 @@
-"""Select exact retained versions for the ordinary dataset download worker."""
+"""Select exact retained versions for remote downloads and training exports."""
 
 from contextlib import closing, contextmanager
 import errno
@@ -21,7 +21,7 @@ from local_platform.native.content import digest
 
 def _running(stop):
     if stop.is_set():
-        raise HTTPException(503, "下载准备已取消")
+        raise HTTPException(503, "数据集准备已取消")
 
 
 class _VersionReader(io.RawIOBase):
@@ -41,14 +41,14 @@ class _VersionReader(io.RawIOBase):
             try:
                 self.block = memoryview(next(self.chunks, b""))
             except (KeyError, TypeError, ValueError) as exc:
-                raise HTTPException(409, "数据集文件与发布版本不一致，无法下载") from exc
+                raise HTTPException(409, "数据集文件与发布版本不一致") from exc
         count = min(len(target), len(self.block))
         target[:count] = self.block[:count]
         self.block = self.block[count:]
         return count
 
 
-def _prepare(files, directory, root, stop, storage_mib):
+def _prepare(files, directory, root, stop, storage_mib, *, download):
     prefix = files.name(directory)
     if not prefix:
         raise HTTPException(404, "数据集不存在")
@@ -77,7 +77,8 @@ def _prepare(files, directory, root, stop, storage_mib):
         _running(stop)
         current = bindings()
         if any(current.get(key) != rows[key] for key in selected):
-            raise HTTPException(409, "下载准备期间数据集发布记录发生变化")
+            raise HTTPException(409, "数据集发布记录已改变")
+        return manifest["sha256"]
 
     @contextmanager
     def read(entry):
@@ -138,28 +139,32 @@ def _prepare(files, directory, root, stop, storage_mib):
     # array GETs; normal admission still accounts for actual worker outputs.
     _, descriptor, size = input_manifest(inputs)
     frozen = size + len(descriptor)
-    archive = size + 22 + sum(76 + 2 * len(name.removeprefix("dataset/").encode()) for name in inputs)
+    archive = 0
+    if download:
+        archive = size + 22 + sum(76 + 2 * len(name.removeprefix("dataset/").encode()) for name in inputs)
     if (len(descriptor) > MAX_MANIFEST_BYTES or max(frozen, archive) > files.store.max_bytes
             or frozen + archive > storage_mib * MIB):
-        raise HTTPException(413, "数据集输入及 ZIP 超过工作节点或对象存储预算")
+        raise HTTPException(413, "数据集输入及 ZIP 超过工作节点或对象存储预算" if download else "导出输入超过工作节点或对象存储预算")
     _running(stop)
-    return inputs
+    return inputs, check_bindings
 
 
 @contextmanager
-def download_source(service, dataset_id):
+def worker_source(service, dataset_id, *, download):
     """Hold the dataset lease through freezing and dispatch, never hydrate the API root."""
     directory = service._dataset_path(dataset_id)
-    profile = service.manager.cluster_execution.profile_for("cli.dataset_transfer", route="dataset_download")
+    handler, route = (("cli.dataset_transfer", "dataset_download") if download else
+                      ("cli.dataset_export", "dataset_export"))
+    profile = service.manager.cluster_execution.profile_for(handler, route=route)
     with service.records.database.dataset_access(dataset_id, exclusive=False):
         try:
             with TemporaryDirectory(prefix="dataset-download-") as root:
-                inputs = _prepare(service.domain_files, directory, Path(root), service.stop,
-                                  profile.resources.ephemeral_storage_mib)
+                source = _prepare(service.domain_files, directory, Path(root), service.stop,
+                                  profile.resources.ephemeral_storage_mib, download=download)
         except (KeyError, TypeError, ValueError) as exc:
-            raise HTTPException(409, "数据集与发布记录不一致，无法下载") from exc
+            raise HTTPException(409, "数据集与发布记录不一致") from exc
         except OSError as exc:
             if exc.errno in (errno.ENOSPC, errno.EDQUOT):
-                raise HTTPException(507, "下载暂存空间不足，请稍后重试") from exc
+                raise HTTPException(507, "数据集暂存空间不足，请稍后重试") from exc
             raise
-        yield inputs
+        yield source

@@ -32,7 +32,7 @@ api_db = domains.api_db
 base_rig = domains.base_rig
 
 
-def configure_import():
+def configure_import(*, exporter=False):
     path = Path(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
     config = json.loads(path.read_bytes())
     profile, = config["profiles"]
@@ -40,6 +40,10 @@ def configure_import():
     profile["handlers"] = sorted(handlers.union(profile["handlers"]))
     config["routes"].update(dataset_import=profile["id"], dataset_inspection=profile["id"],
                             dataset_preview=profile["id"], dataset_download=profile["id"])
+    if exporter:
+        config["profiles"].append(dict(profile, id="cpu-export", handlers=["cli.dataset_export"],
+                                       image="test/worker-lerobot-export@sha256:" + "c" * 64))
+        config["routes"]["dataset_export"] = "cpu-export"
     path.write_text(json.dumps(config))
 
 
@@ -81,6 +85,9 @@ def finish_worker(api, owner, kube, task_id, root, handler, *, archive_sha256=No
     attempt = owner.executor.store.get(aid)
     envelope = attempt["envelope"]
     assert envelope["handler"] == handler
+    if handler == "cli.dataset_export":
+        assert envelope["profile_id"] == "cpu-export"
+        assert envelope["image_digest"] == "test/worker-lerobot-export@sha256:" + "c" * 64
     pod = kube.pod(kube.objects["jobs"][attempt["job_name"]], phase="Pending")
     owner.reconcile_once()
     uid = pod["metadata"]["uid"]
@@ -174,15 +181,16 @@ def read_cold(api, receipt, checksum):
 
 
 def serve_reader(owner, api, kube, db, root, fetch):
-    """Drive worker callbacks while a loopback replica waits on a synchronous preview or ZIP."""
-    handlers = {"dataset_preview": "dataset.preview", "dataset_download": "cli.dataset_transfer"}
+    """Drive worker callbacks while a loopback replica waits for synchronous data processing."""
+    handlers = {"dataset_preview": "dataset.preview", "dataset_download": "cli.dataset_transfer",
+                "dataset_export": "cli.dataset_export"}
     with ThreadPoolExecutor(max_workers=1) as pool:
         reply = pool.submit(fetch)
         deadline = time.monotonic() + 25
         dispatched = []
         while not reply.done() and time.monotonic() < deadline:
             tasks = db.execute("SELECT id::text,scope FROM tasks WHERE status='QUEUED' "
-                               "AND scope IN ('dataset_preview','dataset_download')").fetchall()
+                               "AND scope IN ('dataset_preview','dataset_download','dataset_export')").fetchall()
             if not tasks:
                 time.sleep(.05)
                 continue
@@ -217,11 +225,33 @@ def check_remote_reads(api, ticket, credentials, kube, tmp_path, monkeypatch):
         destination = tmp_path / "download.zip"
         destination.write_bytes(response.content)
         cpu.check_download(destination, tmp_path / "reopened", manifest)
+        exported, attempts = serve_reader(owner, api, kube, db, tmp_path, lambda: api.post(
+            item + "/exports", json={"format": "native_hdf5"}, timeout=30))
+        assert exported.status_code == 201 and len(attempts) == 1
+        assert exported.json()["dataset_sha256"] == manifest["sha256"]
+        assert not list((tmp_path / "reader/datasets").rglob("*.npz"))
+        return exported.json()
+
+
+def check_training_export(api, receipt, manifest):
+    """Read the bound HDF5 from another replica without the exporting process's cache."""
+    import io
+    import h5py
+
+    response = api.get(receipt["download_url"])
+    assert response.status_code == 200 and len(response.content) == receipt["size_bytes"]
+    assert response.headers["etag"] == '"' + sha256(response.content).hexdigest() + '"'
+    with h5py.File(io.BytesIO(response.content)) as archive:
+        assert json.loads(archive.attrs["manifest_json"]) == manifest
+        assert manifest["native_success_verified"] is False
+        assert archive["data"].attrs["total"] == 4
+        for n, green in enumerate((120, 210)):
+            assert archive[f"data/demo_{n}/obs__rgb"][1, 0, 0, 1] == green
 
 
 def test_one_upload_reaches_cold_preview_after_cancel_and_retry(
         public_environment, base_rig, postgres_credentials, tmp_path, monkeypatch):
-    configure_import()
+    configure_import(exporter=True)
     content, checksum = submission(tmp_path)
     monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "uploader"))
     monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(tmp_path / "initial-cache"))
@@ -233,7 +263,11 @@ def test_one_upload_reaches_cold_preview_after_cancel_and_retry(
     monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(tmp_path / "cold-cache"))
     with domains.live_replica(tmp_path / "reader", public_environment) as cold:
         read_cold(cold, receipt, checksum)
-        check_remote_reads(cold, receipt, postgres_credentials, base_rig.kube, tmp_path, monkeypatch)
+        exported = check_remote_reads(cold, receipt, postgres_credentials, base_rig.kube, tmp_path, monkeypatch)
+    monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(tmp_path / "export-cache"))
+    with domains.live_replica(tmp_path / "export-reader", public_environment) as other:
+        manifest_path = tmp_path / "worker/output/data/datasets" / receipt["dataset_id"] / "manifest.json"
+        check_training_export(other, exported, json.loads(manifest_path.read_bytes()))
     with connect(postgres_credentials[0]) as db:
         assert db.execute("SELECT count(*) FROM tasks WHERE scope='dataset_import'").fetchone() == (1,)
         assert db.execute("SELECT task_id::text,archive_sha256,dataset_id FROM dataset_import_requests").fetchall() == [

@@ -235,7 +235,9 @@ class NativeValidationMixin:
             job, plan = self.validation_job(job_id)
             if job_id in self.executing or job_id in self.processes:
                 raise HTTPException(409, '原生作业仍在收尾，请稍后登记验收')
-            lease = self._export_lease(job['dataset_id'])
+            # The remote inspector verifies the payload outside the supervisor lock.
+            remote = getattr(self.manager, "cluster_execution", None) is not None
+            lease = self._export_lease(job['dataset_id'], manifest_only=remote)
             directory = lease.__enter__()
             self._validation_jobs.add(job_id)
         try:
@@ -270,7 +272,7 @@ class NativeValidationMixin:
                     or completion.get('counts') != self._counts(self._candidates(job_id))):
                 raise HTTPException(409, '原生验收缺少一致的执行完成记录')
             inspection_receipt = None
-            if getattr(self.manager, 'cluster_execution', None) is not None:
+            if remote:
                 if self.dataset_assets is None:
                     raise HTTPException(409, '云端原生验收需要已连接的托管数据检查服务')
                 inspection, inspection_receipt = self.dataset_assets.validation_inspection(

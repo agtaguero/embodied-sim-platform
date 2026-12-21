@@ -202,7 +202,7 @@ def mount_generation_api(app, service):
 
     @app.post("/api/datasets/{dataset_id}/exports", status_code=201)
     def training_export(dataset_id: str, spec: ExportRequest):
-        # Resolve the route again before acquiring a dataset lease and hydrating the entire tree.
+        # Resolve the route again before locking a dataset and freezing its exact input versions.
         # The display probe can be stale or busy, and only describes the LeRobot reader.
         if reason := export_unavailable():
             raise HTTPException(409, reason)

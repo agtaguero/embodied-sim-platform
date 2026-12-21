@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from local_platform.persistence.business_queue import notify_submission
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import partial
 import hashlib
@@ -293,7 +294,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                                  error="控制服务重启，候选边界已保留；请显式重试。")
                 elif job.get("dataset_id") and (job.get("data_asset_registration_error") or not job.get("data_asset_binding")):
                     try:
-                        manifest = read_manifest(self.dataset_directory(job["dataset_id"]))
+                        manifest = self.dataset(job["dataset_id"])
                         self._link_dataset(manifest)
                     except (HTTPException, OSError, ValueError):
                         # Deleted or corrupt bytes remain unavailable; startup
@@ -1409,22 +1410,32 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         return {'items': rows[start:start + page_size], 'pages': (len(rows) + page_size - 1) // page_size,
                 'invalid_dataset_ids': sorted(invalid_ids)}
 
-    def download(self, dataset_id, *, streaming=False):
+    @contextmanager
+    def _dataset_source(self, dataset_id, *, download):
+        """Hold the read lease until the caller finishes validating its result."""
         cluster = getattr(self.manager, "cluster_execution", None)
         if cluster is not None and self.domain_files is not None:
-            from .download_sources import download_source
-            lease = download_source(self, dataset_id)
-        else:
-            lease = self._export_lease(dataset_id)
-        with lease as source:
+            from .download_sources import worker_source
+            with worker_source(self, dataset_id, download=download) as source:
+                yield source
+            return
+        with self._export_lease(dataset_id) as directory:
+            source = directory
             if cluster is not None:
-                from local_platform.cluster_execution.runner import RemoteWorkerRunner, stage_tree
+                from local_platform.cluster_execution.runner import stage_tree
+                source = stage_tree(directory, "dataset")
+            yield source, lambda: self.dataset(dataset_id)["sha256"]
+
+    def download(self, dataset_id, *, streaming=False):
+        cluster = getattr(self.manager, "cluster_execution", None)
+        with self._dataset_source(dataset_id, download=True) as (source, _):
+            if cluster is not None:
+                from local_platform.cluster_execution.runner import RemoteWorkerRunner
                 exports = self.root / "exports"
-                inputs = source if self.domain_files is not None else stage_tree(source, "dataset")
                 result = RemoteWorkerRunner(cluster).run("dataset_download", identifier("download"),
                     "cli.dataset_transfer", {"request": {"operation": "download", "directory": {"$input": "dataset"},
                         "output": {"$output": "dataset.zip"}}, "result_path": {"$output": "result.json"}},
-                    inputs=inputs, route="dataset_download", cancelled=self.stop.is_set)
+                    inputs=source, route="dataset_download", cancelled=self.stop.is_set)
                 if self.domain_files is not None and streaming:
                     try:
                         result.assert_current()

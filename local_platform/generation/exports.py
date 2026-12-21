@@ -419,7 +419,7 @@ class DatasetExportMixin:
 
     def export_training_dataset(self, dataset_id, request, *, export_id=None):
         request = ExportRequest.model_validate(request).model_dump()
-        with self._export_lease(dataset_id) as directory:
+        with self._dataset_source(dataset_id, download=False) as (source, current_digest):
             exports = self.root / "exports"
             exports.mkdir(exist_ok=True)
             export_id = export_id or "export-" + uuid.uuid4().hex
@@ -428,31 +428,32 @@ class DatasetExportMixin:
             path = exports / (export_id + extension)
             with cpu_lease(self.manager.compute_lock, 'dataset_export', export_id, cancel=self.stop) as lease:
                 try:
+                    if bool(getattr(lease, 'remote', False)) != isinstance(source, dict):
+                        raise ValueError("数据集输入位置与导出执行环境不一致")
                     if getattr(lease, 'remote', False):
-                        from local_platform.cluster_execution.runner import stage_tree
                         from .export_worker import code_identity
                         remote = lease.run('cli.dataset_export', {'request': {
                             'directory': {'$input': 'dataset'}, 'destination': {'$output': 'dataset' + extension},
                             'request': request, 'implementation_sha256': code_identity(),
                             'lerobot_code_sha256': export_code_identity() if lerobot else None},
-                            'result_path': {'$output': 'response.json'}}, inputs=stage_tree(directory, 'dataset'),
+                            'result_path': {'$output': 'response.json'}}, inputs=source,
                             timeout=request['max_wall_seconds'])
                         with remote:
                             response = remote.json('response.json', 32 * 1024**2)
-                            if not response.get('ok') or response['result']['dataset_sha256'] != self.dataset(dataset_id)['sha256']:
+                            if not response.get('ok') or response['result']['dataset_sha256'] != current_digest():
                                 raise ValueError('远程导出与冻结数据集身份不一致')
                             remote.copy_file('dataset' + extension, path)
                             report = response['result']['report']
                     elif lerobot:
                         if any(request[key] is not None for key in ("action_key", "action_low", "action_high", "observation_keys")):
                             raise ValueError("LeRobot v3 不接受隐式字段筛选或动作变换")
-                        report = write_lerobot(directory, path, lease=lease, cancelled=self.stop.is_set,
+                        report = write_lerobot(source, path, lease=lease, cancelled=self.stop.is_set,
                                               max_wall_seconds=request["max_wall_seconds"])
                     else:
-                        write_hdf5(directory, path, request)
+                        write_hdf5(source, path, request)
                 except (ValueError, OSError, KeyError) as exc:
                     raise HTTPException(422, str(exc)) from exc
-                result = {"id": export_id, "dataset_id": dataset_id, "dataset_sha256": self.dataset(dataset_id)["sha256"],
+                result = {"id": export_id, "dataset_id": dataset_id, "dataset_sha256": current_digest(),
                           "format": request["format"], "extension": extension, "size_bytes": path.stat().st_size,
                           "download_url": "/api/dataset-exports/" + export_id}
                 if lerobot:

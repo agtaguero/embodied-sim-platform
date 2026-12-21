@@ -20,6 +20,14 @@ def test_cloud_native_validation_uses_sealed_metadata_and_fences_publication(val
     inspection[2][0]['quality']['native_success'] = accepted
     events = []
     receipt = {'attempt_id': 'verified-inspection'}
+    read_lease = service._export_lease
+
+    def validation_lease(dataset_id, *, manifest_only):
+        assert dataset_id == manifest["id"] and manifest_only
+        return read_lease(dataset_id, manifest_only=manifest_only)
+
+    monkeypatch.setattr(service, "_export_lease", validation_lease)
+
     def inspect(dataset_id, sha, registration_id):
         assert registration_id is None
         assert (dataset_id, sha) == (manifest['id'], manifest['sha256'])

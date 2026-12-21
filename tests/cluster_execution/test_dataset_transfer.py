@@ -232,7 +232,7 @@ def cold_api(tmp_path, published, monkeypatch):
             assert set(inputs) == {"dataset/manifest.json", "dataset/episodes/candidate-000001.json",
                                    "dataset/episodes/candidate-000001.npz"}
         else:
-            assert scope == "dataset_download" and handler == "cli.dataset_transfer"
+            assert handler == {"dataset_download": "cli.dataset_transfer", "dataset_export": "cli.dataset_export"}[scope]
             staged.append(dict(inputs))
             if service.domain_files is not None:
                 storage = cpu_profile().resources.ephemeral_storage_mib
@@ -251,7 +251,104 @@ def cold_api(tmp_path, published, monkeypatch):
     monkeypatch.setattr(runner, "RemoteWorkerRunner", lambda _: SimpleNamespace(run=run))
     with TestClient(app) as client:
         yield SimpleNamespace(client=client, service=service, objects=objects, calls=calls, staged=staged, frozen=frozen,
-                              base="/api/datasets/" + published.manifest["id"])
+                              base="/api/datasets/" + published.manifest["id"], run=run)
+
+
+@pytest.fixture
+def export_api(cold_api, monkeypatch):
+    """Retain the CPU export handler, separate its real route from the data worker."""
+    api = cold_api
+    profile = SimpleNamespace(resources=SimpleNamespace(ephemeral_storage_mib=32))
+    selected = Mock(return_value=profile)
+    api.service.manager.cluster_execution = SimpleNamespace(profile_for=selected)
+    api.service.manager.compute_lock = object()
+    api.service.records.write = Mock()
+    api.service.domain_files.store.resolve = Mock(wraps=api.service.domain_files.store.resolve)
+    api.selected = selected
+    api.active = []
+
+    @contextmanager
+    def access(name, *, exclusive):
+        assert not exclusive
+        api.active.append(name)
+        try:
+            yield
+        finally:
+            assert api.active.pop() == name
+
+    def lease(_, scope, export_id, *, cancel):
+        def run(handler, invocation, **kwargs):
+            assert api.active and scope == "dataset_export" and cancel is api.service.stop
+            return api.run(scope, export_id, handler, invocation, route=scope, **kwargs)
+        return nullcontext(SimpleNamespace(remote=True, run=run, assert_current=Mock()))
+
+    monkeypatch.setattr(api.service.records.database, "dataset_access", access)
+    monkeypatch.setattr("local_platform.generation.exports.cpu_lease", lease)
+    return api
+
+
+def test_training_export_uses_one_read_per_retained_input_without_localizing_arrays(export_api, published):
+    import h5py
+
+    api = export_api
+    dataset = published.manifest["id"]
+    result = api.service.export_training_dataset(dataset, {"format": "native_hdf5"})
+    assert result["dataset_sha256"] == published.manifest["sha256"]
+    archive = api.service.root / "exports" / (result["id"] + ".hdf5")
+    with h5py.File(archive) as f:
+        assert json.loads(f.attrs["manifest_json"]) == published.manifest
+        assert f["data"].attrs["total"] == 4
+        for n, green in enumerate((120, 210)):
+            assert f[f"data/demo_{n}/obs__rgb"][1, 0, 0, 1] == green
+    assert api.service.records.write.call_args.args[1] == result
+    api.selected.assert_called_once_with("cli.dataset_export", route="dataset_export")
+    inputs, = api.staged
+    assert len(inputs) == 5 and all(isinstance(source, StreamInput) for source in inputs.values())
+    assert api.service.domain_files.store.resolve.call_count == 1
+    assert sorted(api.objects.reads) == sorted((name, "published") for name in (
+        *(f"data/datasets/{dataset}/{p.removeprefix('dataset/')}" for p in inputs),
+        "response.json", "dataset.hdf5"))
+    assert not api.active and not list(api.service.datasets.iterdir())
+
+
+@pytest.mark.parametrize("fault", ["missing", "changed", "cancelled", "rebound"])
+def test_training_export_fences_lost_inputs_and_late_changes(export_api, published, fault, monkeypatch):
+    api = export_api
+    dataset = published.manifest["id"]
+    key = f"data/datasets/{dataset}/episodes/candidate-000001.npz"
+    if fault in {"missing", "changed"}:
+        stale = api.service.datasets / dataset / "episodes" / "candidate-000001.npz"
+        stale.parent.mkdir(parents=True)
+        stale.write_bytes(api.objects.bodies[key, "published"])
+        if fault == "missing":
+            del api.objects.bodies[key, "published"]
+        else:
+            api.objects.bodies[key, "published"] = api.objects.bodies[key, "latest"]
+    elif fault == "cancelled":
+        api.service.stop.set()
+    else:
+        def rebound(name, tree=False):
+            original = published.lookup(name, tree)
+            return [dict(r, revision=2) for r in original] if api.calls else original
+        monkeypatch.setattr(api.service.domain_files, "lookup", rebound)
+    with pytest.raises((HTTPException, ObjectVersionMissing)) as error:
+        api.service.export_training_dataset(dataset, {"format": "native_hdf5"})
+    if isinstance(error.value, HTTPException):
+        assert error.value.status_code == (503 if fault == "cancelled" else 409)
+    assert api.calls == (["dataset_export"] if fault == "rebound" else [])
+    assert not api.active and not list((api.service.root / "exports").glob("*.hdf5"))
+    api.service.records.write.assert_not_called()
+
+
+def test_training_export_checks_its_own_input_budget_before_array_reads(export_api, published):
+    api = export_api
+    api.selected.return_value.resources.ephemeral_storage_mib = 0
+    with pytest.raises(HTTPException) as error:
+        api.service.export_training_dataset(published.manifest["id"], {"format": "lerobot_v3"})
+    assert error.value.status_code == 413 and not api.active
+    assert not any(key.endswith(".npz") for key, _ in api.objects.reads)
+    assert not api.calls
+    api.service.records.write.assert_not_called()
 
 
 def test_cpu_transfer_after_api_restart(cold_api, published, tmp_path):
