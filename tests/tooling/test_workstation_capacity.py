@@ -45,6 +45,24 @@ def mounted_volume(tmp_path, monkeypatch):
     return entry
 
 
+def test_low_space_can_be_measured_but_cannot_pass_admission(tmp_path, mounted_volume, monkeypatch):
+    usage = SimpleNamespace(f_bavail=4, f_frsize=1024, f_blocks=20)
+    monkeypatch.setattr(disk.os, "fstatvfs", lambda fd: usage)
+    uuid = mounted_volume["uuid"]
+    measurement = disk.inspect_mount(tmp_path, uuid, 4097, 8192)
+    assert measurement["available_bytes"] == 4096 and measurement["below_warning"]
+    with pytest.raises(ValueError, match="below its stop watermark"):
+        disk.check_mount(tmp_path, uuid, 4097, 8192)
+    assert disk.check_mount(tmp_path, uuid, 4096, 8192) == measurement
+    with pytest.raises(ValueError, match="watermarks"):
+        disk.inspect_mount(tmp_path, uuid, 8192, 4097)
+    with pytest.raises(ValueError, match="identity"):
+        disk.inspect_mount(tmp_path, uuid4(), 4097, 8192)
+    mounted_volume["options"] = "ro,nodev"
+    with pytest.raises(ValueError, match="write mode"):
+        disk.inspect_mount(tmp_path, uuid, 4097, 8192)
+
+
 def test_mount_checks_real_open_directory_identity_watermark_and_symlinks(tmp_path, mounted_volume):
     entry = mounted_volume
     uuid = entry["uuid"]

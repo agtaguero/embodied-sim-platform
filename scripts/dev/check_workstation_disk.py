@@ -31,6 +31,14 @@ def _writable_on_mount(directory, device, mount_id):
 
 
 def check_mount(path, expected_uuid, stop_bytes, warn_bytes, directories=()):
+    current = inspect_mount(path, expected_uuid, stop_bytes, warn_bytes, directories)
+    if current["available_bytes"] < stop_bytes:
+        raise ValueError(f"Volume has {current['available_bytes']} available bytes, below its stop watermark {stop_bytes}")
+    return current
+
+
+def inspect_mount(path, expected_uuid, stop_bytes, warn_bytes, directories=()):
+    """Measure a verified mount even at low space. Use check_mount for admission."""
     path = Path(path)
     if not path.is_absolute() or path.resolve(strict=True) != path:
         raise ValueError("Mount path must be absolute and must not contain a symbolic link")
@@ -75,8 +83,6 @@ def check_mount(path, expected_uuid, stop_bytes, warn_bytes, directories=()):
                 raise ValueError(f"Storage directory must be writable on the enrolled volume's exact mount: {directory}")
         usage = os.fstatvfs(fd)
         available = usage.f_bavail * usage.f_frsize
-        if available < stop_bytes:
-            raise ValueError(f"Volume has {available} available bytes, below its stop watermark {stop_bytes}")
         return {
             "mount": str(path),
             "source": entry["source"],

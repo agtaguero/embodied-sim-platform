@@ -10,7 +10,7 @@ from local_platform.cluster_execution.models import resource_quantity
 from local_platform.execution_capacity.resources import Resources
 from local_platform.migration.artifacts import snapshot_files
 from local_platform.migration.snapshot import read_manifest
-from scripts.dev.check_workstation_disk import check_mount, physical_disks
+from scripts.dev.check_workstation_disk import inspect_mount, physical_disks
 from scripts.dev.cluster_quota import quota_limit
 
 
@@ -101,7 +101,7 @@ def observe(volumes):
     observed = {}
     for name, spec in volumes.items():
         stop, warning = quantity(spec["stop"]), quantity(spec["warning"])
-        current = check_mount(Path(spec["mount"]), spec["uuid"], stop, warning)
+        current = inspect_mount(Path(spec["mount"]), spec["uuid"], stop, warning)
         disks = physical_disks(current["source"])
         if current["device"] in devices or current["uuid"] in uuids or not disks:
             raise ValueError("Record each filesystem once and verify its underlying disks")

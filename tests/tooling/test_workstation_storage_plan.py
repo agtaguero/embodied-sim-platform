@@ -45,7 +45,7 @@ def inputs(monkeypatch):
         assert uuid == layout["volumes"][role]["uuid"] and stop < warn
         return {"uuid": uuid, "device": role, "source": "block-" + role, "available_bytes": stats[role]}
 
-    monkeypatch.setattr(plan, "check_mount", observation)
+    monkeypatch.setattr(plan, "inspect_mount", observation)
     monkeypatch.setattr(plan, "physical_disks", lambda device: {device})
     return manifest, values, layout, stats
 
@@ -135,6 +135,14 @@ def test_empty_trial_requires_no_vault_and_keeps_the_overlap_gate(inputs, tmp_pa
     assert result["volumes"]["fast"]["shortfall_to_stop_bytes"] == {
         "idle": 0, "jobs": GIB, "drained_rollout": 0, "overlap": 5 * GIB,
     }
+    stats["fast"] = 300 * GIB
+    assert plan.main() == 1
+    result = json.loads(capsys.readouterr().out)
+    assert not (result["admission"] or result["within_budget"] or result["within_budget_if_drained"])
+    disk = result["volumes"]["fast"]
+    assert disk["shortfall_to_stop_bytes"]["jobs"] == 116 * GIB
+    assert disk["shortfall_to_warning_bytes"]["overlap"] == 170 * GIB
+    assert result["volumes"]["cold"]["needed_to_warning_bytes"] == 0
     stats["fast"] = 480 * GIB
     stats["cold"] = 1024 * GIB
     result = plan.project(None, values, layout)
