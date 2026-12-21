@@ -163,7 +163,7 @@ def _current_artifacts(root, withdrawn):
 
 def _stage_artifacts(current, scratch, retained, withdrawn):
     """Write one independent copy directly into the unpublished recovery tree."""
-    originals, copies = {}, {}
+    originals, copies, expected = {}, {}, {}
     for source, key in _current_artifacts(current, withdrawn):
         target = ordinary_path(scratch / key)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -176,12 +176,11 @@ def _stage_artifacts(current, scratch, retained, withdrawn):
             output.flush()
             os.fsync(fd)
             written = file_stamp(os.fstat(fd))
-        if transfer.stream_digest(target) != identity or file_stamp(target.lstat()) != written:
-            raise ValueError("Reverse migration copy failed readback: " + key)
         copies[key] = written
+        expected[key] = identity
     if retained:
         raise ValueError("Missing retained dataset or training export: " + min(retained))
-    return originals, copies
+    return originals, copies, expected
 
 
 def reverse(credential, vault, current_files, destination):
@@ -271,8 +270,13 @@ def reverse(credential, vault, current_files, destination):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             retained_paths, withdrawn = _retained_paths(db, source, deletions)
-            originals, copies = _stage_artifacts(current_files, tmp, retained_paths, withdrawn)
+            originals, copies, expected = _stage_artifacts(current_files, tmp, retained_paths, withdrawn)
             historical = preserve(vault, tmp, manifest)
+            # Read each copy once, after the last writer. A same-tick rewrite may leave
+            # both its length and timestamps unchanged even if its contents differ.
+            for key, identity in expected.items():
+                if transfer.stream_digest(ordinary_path(tmp / key, strict=True)) != identity:
+                    raise ValueError("Reverse migration copy failed readback: " + key)
             transfer.recheck_files(_current_artifacts(current_files, withdrawn), originals)
             transfer.recheck_files(_current_artifacts(tmp, set()), copies)
             verify_ownership()

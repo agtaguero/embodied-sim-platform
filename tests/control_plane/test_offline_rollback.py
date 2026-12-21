@@ -3,6 +3,7 @@
 from contextlib import closing, contextmanager, nullcontext
 from hashlib import sha256
 import json
+from pathlib import Path
 from shutil import copytree
 import sqlite3
 from unittest.mock import Mock
@@ -378,7 +379,11 @@ def test_reverse_failure_never_publishes_incomplete_files(tmp_path, monkeypatch,
                 member.rename(tmp_path / "held")
                 member.write_bytes(b"prior")
             elif fault == "late-copy":
-                (root / "runs/log").write_bytes(b"other")
+                # Same-length writes on the same filesystem clock tick need a byte check.
+                target = root / "runs/log"
+                stamp, lstat = target.lstat(), Path.lstat
+                target.write_bytes(b"other")
+                patch.setattr(Path, "lstat", lambda p: stamp if p == target else lstat(p))
             return result
 
         with monkeypatch.context() as patch:
@@ -441,8 +446,8 @@ def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_pat
         assert sum(call.args[0] == live / archive for call in measured.call_args_list) == 1
         if change == "deleted":
             assert all(call.args[0] != live / data for call in measured.call_args_list)
-        assert any(call.args[0].name == export_id + ".hdf5" and call.args[0] != live / archive
-                   for call in measured.call_args_list)
+        assert sum(call.args[0].name == export_id + ".hdf5" and call.args[0] != live / archive
+                   for call in measured.call_args_list) == 1
     reader = DatasetExportMixin()
     reader.root = out / "generation"
     delivered, report = reader.training_export(export_id)
