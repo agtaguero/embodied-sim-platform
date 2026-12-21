@@ -36,10 +36,21 @@ def configure_import():
     path = Path(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
     config = json.loads(path.read_bytes())
     profile, = config["profiles"]
-    profile["handlers"] = ["cli.dataset_transfer", "dataset.preview", "dataset.inspect", "dataset.import_inspected"]
+    handlers = {"cli.dataset_transfer", "dataset.preview", "dataset.inspect", "dataset.import_inspected"}
+    profile["handlers"] = sorted(handlers.union(profile["handlers"]))
     config["routes"].update(dataset_import=profile["id"], dataset_inspection=profile["id"],
                             dataset_preview=profile["id"], dataset_download=profile["id"])
     path.write_text(json.dumps(config))
+
+
+def submission(tmp_path):
+    folder = tmp_path / "client"
+    folder.mkdir()
+    archive = folder / "input.zip"
+    export_dataset(cpu.sample_dataset(folder), archive)
+    content = archive.read_bytes()
+    checksum = sha256(content).hexdigest()
+    return content, checksum
 
 
 def retry_upload(client, archive):
@@ -49,12 +60,12 @@ def retry_upload(client, archive):
     first = response.json()
     assert first["status"] == "QUEUED" and first["task_action"] == "cancel"
     task = "/api/v2/tasks/" + first["task_id"]
-    cancelled = client.post(task + "/cancel", headers={"Idempotency-Key": "cancel"},
+    cancelled = client.post(task + "/cancel", headers={"Idempotency-Key": "cancel-upload"},
                             json={"expected_revision": first["task_revision"]})
     assert cancelled.status_code == 202 and cancelled.json()["status"] == "CANCELLED"
     stopped = client.get(first["status_url"]).json()
     assert stopped["task_action"] == "retry" and stopped["task_revision"] > first["task_revision"]
-    retry = client.post(task + "/retry", headers={"Idempotency-Key": "retry"},
+    retry = client.post(task + "/retry", headers={"Idempotency-Key": "retry-upload"},
                         json={"expected_revision": stopped["task_revision"]})
     assert retry.status_code == 202 and retry.json()["status"] == "QUEUED"
     resumed = client.get(first["status_url"]).json()
@@ -117,9 +128,9 @@ def finish_worker(api, owner, kube, task_id, root, handler, *, archive_sha256=No
 
 
 @contextmanager
-def controller_for(postgres_credentials, kube, tmp_path, monkeypatch):
+def controller_for(postgres_credentials, kube, tmp_path, monkeypatch, *, controller_root=None):
     credential, signing = postgres_credentials
-    root = tmp_path / "controller"
+    root = controller_root or tmp_path / "controller"
     with monkeypatch.context() as controller:
         controller.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(credential))
         controller.setenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE", str(signing))
@@ -131,8 +142,8 @@ def controller_for(postgres_credentials, kube, tmp_path, monkeypatch):
             yield owner
 
 
-def publish(api, ticket, postgres_credentials, kube, tmp_path, monkeypatch, checksum):
-    with controller_for(postgres_credentials, kube, tmp_path, monkeypatch) as owner:
+def publish(api, ticket, postgres_credentials, kube, tmp_path, monkeypatch, checksum, *, controller_root=None):
+    with controller_for(postgres_credentials, kube, tmp_path, monkeypatch, controller_root=controller_root) as owner:
         root = owner.executor.store.directory
         aid = finish_worker(api, owner, kube, ticket["task_id"], tmp_path,
                             "dataset.import_inspected", archive_sha256=checksum)
@@ -211,12 +222,7 @@ def check_remote_reads(api, ticket, credentials, kube, tmp_path, monkeypatch):
 def test_one_upload_reaches_cold_preview_after_cancel_and_retry(
         public_environment, base_rig, postgres_credentials, tmp_path, monkeypatch):
     configure_import()
-    folder = tmp_path / "client"
-    folder.mkdir()
-    archive = folder / "input.zip"
-    export_dataset(cpu.sample_dataset(folder), archive)
-    content = archive.read_bytes()
-    checksum = sha256(content).hexdigest()
+    content, checksum = submission(tmp_path)
     monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "uploader"))
     monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(tmp_path / "initial-cache"))
     with TestClient(create_api(), headers=public_environment) as client:

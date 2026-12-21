@@ -127,6 +127,52 @@ def test_cold_read_after_cutover_write_and_joint_restore(
     _joint_restore(postgres_credentials, empty_postgres_target, controllers, objects, tmp_path, monkeypatch)
 
 
+def restore_after_interrupt(credential, vault, files, options, monkeypatch):
+    """Lose the controller volume publication after the real database commit."""
+    from local_platform.migration import postgres_backup as recovery
+    from local_platform.persistence.postgres import connect
+
+    def interrupt(staging, target):
+        assert (staging / "database-authority.json").is_file() and target == files
+        raise OSError("interrupted before volume publication")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(recovery, "publish_new", interrupt)
+        with pytest.raises(OSError, match="before volume publication"):
+            recovery.restore(credential, vault, files, **options)
+    assert not files.exists()
+    report, _ = recovery.read_recovery(vault, recovery_sha256=options["recovery_sha256"])
+    with connect(credential) as db, db.transaction():
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        recovery.check_database(db, report)
+        assert recovery.check_catalogue(db, report) == report["object_revisions"]
+
+    with monkeypatch.context() as retry:
+        retry.setattr(recovery, "pg_tool", lambda _: pytest.fail("database restored twice"))
+        return recovery.restore(credential, vault, files, **options)
+
+
+def read_write_on_replica(credential, signing, ctl, root, tmp_path, monkeypatch, headers, original):
+    from tests.control_plane import test_postgres_dataset_roundtrip as cpu
+    from tests.control_plane import test_postgres_public_domains as public
+
+    work = tmp_path / "after-recovery"
+    work.mkdir()
+    cpu.configure_import()
+    content, checksum = cpu.submission(work)
+    with public.live_replica(work / "uploader", headers) as api:
+        ticket = cpu.retry_upload(api, content)
+        receipt = cpu.publish(api, ticket, (credential, signing), ctl.kube, work, monkeypatch,
+                              checksum, controller_root=root)
+    fresh = work / "empty-cache"
+    monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(fresh))
+    assert not fresh.exists()
+    with public.live_replica(work / "reader", headers) as api:
+        cpu.read_cold(api, receipt, checksum)
+        _cold_read(api, *original)
+    return receipt
+
+
 def _joint_restore(postgres_credentials, empty_postgres_target, controllers, objects, tmp_path, monkeypatch,
                    *, snapshot_store=None):
     from local_platform.cluster_execution.artifact_store.bundles import freeze_inputs
@@ -184,7 +230,10 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
     for directory in (source, offline, files):
         directory.rename(directory.with_suffix(".disconnected"))
     options = dict(object_credential=secret, recovery_sha256=saved["sha256"])
-    restored = restore(empty_postgres_target, vault, recovered, **options)
+    if snapshot_store:
+        restored = restore_after_interrupt(empty_postgres_target, vault, recovered, options, monkeypatch)
+    else:
+        restored = restore(empty_postgres_target, vault, recovered, **options)
     assert restored["state"] == "FROZEN" and restored["sha256"] == saved["sha256"]
     active = resume(empty_postgres_target, vault, recovered, clients=[ctl.executor.client], **options)
     assert active["state"] == "ACTIVE" and active["recovery_sha256"] == saved["sha256"]
@@ -199,10 +248,16 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
             assert replay.status_code == 202 and replay.json() == accepted
             current = api.get(status).json()
             assert current["status"] == "CANCELLED" and current["revision"] == cancelled.json()["revision"]
+            if snapshot_store:
+                result = read_write_on_replica(empty_postgres_target, postgres_credentials[1], ctl, recovered,
+                                               tmp_path, monkeypatch, headers, original)
             another = api.post("/api/v2/tasks", headers={"Idempotency-Key": "after-restore"},
                                json=dict(task, run_id="after-restore"))
             assert another.status_code == 202 and another.json()["id"] != accepted["id"]
     with connect(empty_postgres_target) as db_after:
-        assert db_after.execute("SELECT count(*) FROM tasks").fetchone() == (2,)
+        if snapshot_store:
+            assert db_after.execute("SELECT status FROM tasks WHERE id=%s AND scope='dataset_import'",
+                                    (result["task_id"],)).fetchone() == ("SUCCEEDED",)
+        assert db_after.execute("SELECT count(*) FROM tasks").fetchone() == (3 if snapshot_store else 2,)
     assert artifacts.tasks.create(ctl, "still-fenced").status_code == 503
     return saved["object_revisions"]
