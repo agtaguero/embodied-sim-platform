@@ -559,6 +559,28 @@ python3 -B -m scripts.dev.catalog_chain --inputs "$SIM_MATERIAL_INPUTS" "$SIM_IN
 清单只记录输入摘要和按顺序排列的批次名、目录摘要。迁移构件库后，工具从新 `inputs.json` 所在库查找这些批次，
 按原规则逐代复核，不扫描其他批次。生成清单不读取包和镜像载荷，暂存时仍须核对选中对象。
 
+**在空盘复原所选角色的构建材料。** [构件转存工具](../../scripts/dev/transfer_build_inputs.py)按指定提交的锁选择构件和基础镜像。
+首次只读索引、OCI 元数据和文件大小。以下 Bash 示例只选数据角色。没有追加批次时去掉 `--catalog-chain`。
+全量转存省略 `--role`，补上 `--node-image`、`--web-image` 和 `--export-python-image` 的固定引用。
+
+```bash
+transfer=(python3 -B -m scripts.dev.transfer_build_inputs --commit "$COMMIT"
+  --inputs "$SIM_MATERIAL_INPUTS" "$SIM_INPUTS_SHA256" --role worker-data
+  --catalog-chain "$CATALOG_CHAIN" "$CHAIN_SHA256" --python-image "$SIM_PYTHON_IMAGE")
+"${transfer[@]}"
+# 核对范围和空间，把预览的 selection_sha256 单独记作 SELECTION_SHA256。
+"${transfer[@]}" --selection-sha256 "$SELECTION_SHA256" --destination "$NEW_DIR" --min-free-bytes "$RESERVED_BYTES"
+```
+
+- 使用仓库和原库外的新绝对目录，文件系统须支持硬链接。`unique_bytes` 为去重后的文件字节数，
+  另留清单、目录、文件系统和后续暂存余量。逐文件核对长度和摘要，重复内容仅在新库内硬链接。
+  全部通过才生成 `$NEW_DIR/materials/`。失败时保留原库，另选新目录重试。
+- 核对新库 `transfer.json` 的 SHA-256 和单独保存的选取摘要。按其中的 `inputs` 相对路径、原输入摘要、
+  原提交和基础镜像重新运行 `check_offline_build.py`。有追加批次时使用新库的 `catalog-chain.json` 和
+  `chain_file_sha256`。加入下文的逐层验证和暂存选项，比较每个角色的回执。
+- 新库保留选定索引的原字节。索引里的其他对象可能未复制，不能用来做全库恢复或删除依据。
+  Git 仓库、构建器、模型、资产、运行结果及站点凭据须另行准备。清单和索引留在私有存储。
+
 不指定基线时按首次检查处理。省略角色则取工作站登记的现役自研角色。含导出时另传 `--export-python-image`。
 初次引导本站时显式选择已具备配方的角色。日常检查在上述命令中按需选择一个基线。
 

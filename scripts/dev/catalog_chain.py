@@ -11,6 +11,16 @@ else:
     import check_offline_build as offline
 
 
+def encode(checksum, extensions):
+    entries = [dict(batch=offline.catalog_batch(Path(path).absolute().parent.name), sha256=pin)
+               for path, pin in extensions]
+    document = dict(schema=offline.CHAIN_SCHEMA, inputs_sha256=checksum, extensions=entries)
+    raw = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode()
+    if len(raw) > offline.MAX_CHAIN_BYTES:
+        raise ValueError("Catalog chain exceeds 1 MiB")
+    return raw
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--inputs", nargs=2, required=True, metavar=("FILE", "SHA256"))
@@ -24,12 +34,7 @@ def main(argv=None):
         if output != output.resolve() or any(output.is_relative_to(store.root / d) for d in ("manifests", "blobs")):
             raise ValueError("Keep the chain file outside sealed material directories")
         _, _, chain = offline.extended_catalog(store.root / inputs["material_catalog"], store, args.extend_catalog)
-        entries = [dict(batch=offline.catalog_batch(Path(path).absolute().parent.name), sha256=pin)
-                   for path, pin in args.extend_catalog]
-        document = dict(schema=offline.CHAIN_SCHEMA, inputs_sha256=checksum, extensions=entries)
-        raw = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode()
-        if len(raw) > offline.MAX_CHAIN_BYTES:
-            raise ValueError("Catalog chain exceeds 1 MiB")
+        raw = encode(checksum, args.extend_catalog)
         with output.open("xb") as stream:
             stream.write(raw)
     except (OSError, ValueError, TypeError, KeyError, RuntimeError, AttributeError) as exc:
