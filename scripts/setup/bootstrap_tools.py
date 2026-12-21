@@ -162,7 +162,7 @@ def checkout(repository, revision, target, *, submodules=False, sparse=None):
             raise ValueError(f'Incomplete or changed submodules: {target}')
 
 
-def install(root):
+def install(root, *, offline=False):
     if platform.system() != 'Linux' or platform.machine() not in {'x86_64', 'amd64'}:
         raise ValueError('The pinned native toolchain requires Linux x86-64')
     tools, cache = root / '.runtimes/tools', root / '.cache/downloads/toolchain'
@@ -174,7 +174,7 @@ def install(root):
         if not uv.is_file():
             if 'UV_BIN' in os.environ:
                 raise ValueError(f'Explicit UV_BIN does not exist: {uv}')
-            archive = download(UV_URL, cache / Path(urlsplit(UV_URL).path).name, UV_SHA)
+            archive = download(UV_URL, cache / Path(urlsplit(UV_URL).path).name, UV_SHA, offline=offline)
             uv.parent.mkdir(exist_ok=True)
             with tempfile.TemporaryDirectory(dir=uv.parent) as stage, zipfile.ZipFile(archive) as packed:
                 binary = Path(stage) / 'uv'
@@ -186,7 +186,7 @@ def install(root):
         if not (node / 'node').is_file() or not (node / 'npm').is_file():
             if 'SIM_PLATFORM_NODE_BIN_DIR' in os.environ or (tools / 'node').exists():
                 raise ValueError(f'Incomplete Node.js installation: {node}')
-            archive = download(NODE_URL, cache / Path(urlsplit(NODE_URL).path).name, NODE_SHA)
+            archive = download(NODE_URL, cache / Path(urlsplit(NODE_URL).path).name, NODE_SHA, offline=offline)
             with tempfile.TemporaryDirectory(dir=tools) as stage:
                 subprocess.run(['tar', '-xJf', archive, '-C', stage], check=True)
                 (Path(stage) / 'node-v24.13.0-linux-x64').rename(tools / 'node')
@@ -198,9 +198,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--wheel', nargs=3, metavar=('PACKAGE', 'VERSION', 'SHA256'))
-    parser.add_argument('--offline', action='store_true')
+    parser.add_argument('--offline', action='store_true', help='Use cached downloads only for tools and wheels')
     args = parser.parse_args()
     if args.wheel:
         print(wheel(*args.wheel, args.root / '.cache/wheels/bootstrap', offline=args.offline))
     else:
-        install(args.root)
+        install(args.root, offline=args.offline)

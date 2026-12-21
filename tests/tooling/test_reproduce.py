@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,26 @@ from urllib.error import HTTPError
 import pytest
 
 from scripts.setup import bootstrap_tools, native_materials, reproduce
+
+
+@pytest.mark.parametrize('missing', ['uv', 'node'])
+def test_offline_bootstrap_never_fetches_a_missing_tool(tmp_path, monkeypatch, missing):
+    # Exercise the CLI, including the branch that bootstraps the tools without --wheel.
+    monkeypatch.delenv('UV_BIN', raising=False)
+    monkeypatch.delenv('SIM_PLATFORM_NODE_BIN_DIR', raising=False)
+    if missing == 'node':
+        existing = tmp_path / '.runtimes/tools/bin/uv'
+        existing.parent.mkdir(parents=True)
+        existing.write_bytes(b'existing uv')
+    monkeypatch.setattr('urllib.request.urlopen', lambda *a, **kw: pytest.fail('Unexpected network transfer'))
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: pytest.fail('Unexpected tool execution'))
+    script = bootstrap_tools.__file__
+    monkeypatch.setattr(sys, 'argv', [script, '--root', str(tmp_path), '--offline'])
+    with pytest.raises(ValueError, match=f'Missing verified download in offline mode: .*{missing}-'):
+        runpy.run_path(script, run_name='__main__')
+    assert not list(tmp_path.rglob('*.partial'))
+    if missing == 'node':
+        assert existing.read_bytes() == b'existing uv'
 
 
 @pytest.mark.parametrize('diagnostic,retry', [('RPC failed\nfatal: early EOF', True), ('Authentication failed', False)])
