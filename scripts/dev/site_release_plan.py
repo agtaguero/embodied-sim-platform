@@ -65,6 +65,20 @@ def verify_binding(root, state, plan):
         raise ValueError("Invalid site release binding") from exc
 
 
+def qualification_command(site, role):
+    """Pin the explicit program and arguments independently of the later Job."""
+    checks = site.get("qualificationCommands")
+    item = checks.get(role) if isinstance(checks, dict) else None
+    if not isinstance(item, dict) or item.keys() - {"command", "args"}:
+        raise ValueError(f"Missing or invalid qualification command for {role}")
+    command, args = item.get("command"), item.get("args", [])
+    if (not isinstance(command, list) or not command or not isinstance(args, list)
+            or any(not isinstance(arg, str) or "\0" in arg for arg in command + args)
+            or not command[0].strip()):
+        raise ValueError(f"Invalid qualification command for {role}")
+    return release.fingerprint({"command": command, "args": args})
+
+
 def check_site(site, path):
     def command(key):
         cmd = site[key]
@@ -90,6 +104,8 @@ def observation(state, directory, expected):
 
 def derive(root, path, state, site, values, observed, plan):
     check_site(site, path)
+    for role in plan["rebuild"]["builds"]:
+        qualification_command(site, role)
     if not isinstance(values["clusterConfigMap"], str) or not values["clusterConfigMap"]:
         raise ValueError("Missing registered cluster ConfigMap")
     updated = site_image_values.derive(site, state, values, observed, plan["images"])

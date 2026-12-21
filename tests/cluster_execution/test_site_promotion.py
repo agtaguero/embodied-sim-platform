@@ -115,7 +115,7 @@ class Trial:
         role = cmd[5] if cmd[4] == "job" else cmd[6].split("=job-")[1].split(".")[0]
         digest = self.plan["images"][role]
         inputs = self.jobs[role]
-        spec = {"containers": [{"name": "test", "image": inputs["image"]}]}
+        spec = {"containers": [{"name": "test", "image": inputs["image"], **deepcopy(self.site["qualificationCommands"][role])}]}
         annotations = inputs["annotations"]
         identity = role + "." + annotations[promotion.QUALIFICATION_STAGE][:12]
         owner = dict(name=role, uid="job-" + identity)
@@ -549,6 +549,104 @@ def test_failed_atomic_upgrade_preserves_accepted_slots_and_requires_reconciliat
     assert original == pin(trial.station.path) and not trial.pending.exists() and trial.revision == 2
     with pytest.raises(ValueError, match="paused"):
         trial.call("promote")
+
+
+@pytest.mark.parametrize("fault", ["both", "missing", "arguments", "proof"])
+def test_site_qualification_checks_the_planned_program_not_just_matching_pods(trial, monkeypatch, fault):
+    trial.stage(DATA)
+    path = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
+    if fault == "proof":
+        trial.ready()
+        proof = ledger.read(path)
+        proof["qualificationCommandSha256"] = "0" * 64
+        write(path, proof)
+        with pytest.raises(ValueError, match="qualification"):
+            trial.call("prepare")
+        assert not trial.pending.exists() and not trial.formal.copies
+        return
+    original = promotion.command_json
+
+    def change_both(argv):
+        result = original(argv)
+        spec = result["spec"]["template"] if "spec" in result else result["items"][0]
+        check = spec["spec"]["containers"][0]
+        if fault == "both":
+            check.update(command=["/bin/true"], args=[])
+        elif fault == "missing":
+            check.pop("command", None)
+            check.pop("args", None)
+        else:
+            check["args"] = ["--help"]
+        return result
+
+    monkeypatch.setattr(promotion, "command_json", change_both)
+    with pytest.raises(ValueError, match="qualification command"):
+        trial.call("qualify", DATA)
+    assert not path.exists() and not trial.formal.copies
+
+
+@pytest.mark.parametrize("fault", ["commit", "rollback", "during-readback", "removed-binding", "lost-receipt"])
+def test_standalone_confirm_rechecks_the_original_prepared_delivery(trial, monkeypatch, fault):
+    trial.ready()
+    before = pin(trial.station.path)
+    trial.fail_readback = True
+    with pytest.raises(ValueError, match="Interrupted"):
+        trial.call("promote")
+    trial.fail_readback = False
+    assert trial.revision == 3 and trial.pending.is_file()
+    observed = trial.base / "observed-r3.json"
+
+    def change():
+        if fault == "lost-receipt":
+            (trial.base / "prepared-site-journal.json").unlink()
+            return
+        pending = ledger.read(trial.pending)
+        if fault == "rollback":
+            pending["rollback"] = None
+        elif fault == "removed-binding":
+            for key in ("deliveryPlanSha256", "deliverySiteSha256", "deliveryValuesSha256"):
+                pending.pop(key)
+        else:
+            pending["current"]["images"][DATA]["source_commit"] = "a" * 40
+        write(trial.pending, pending)
+
+    if fault == "during-readback":
+        readback = promotion.live_readback
+
+        def edit_after_readback(*args, **kwargs):
+            result = readback(*args, **kwargs)
+            change()
+            return result
+
+        monkeypatch.setattr(promotion, "live_readback", edit_after_readback)
+    else:
+        change()
+    with pytest.raises(ValueError, match="journal|prepared|changed"):
+        trial.call("confirm")
+    assert trial.pending.is_file() and pin(trial.station.path) == before
+    assert not observed.exists() and trial.actions.count("upgrade") == 1
+
+
+def test_confirm_resumes_after_ledger_write_without_a_second_rollout(trial, monkeypatch):
+    trial.ready()
+    write_record = ledger.write
+    seal = trial.base / "prepared-site-journal.json"
+
+    def lost(path, value):
+        write_record(path, value)
+        if path == trial.station.path:
+            raise OSError("lost response after commit")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ledger, "write", lost)
+        with pytest.raises(OSError, match="after commit"):
+            trial.call("promote")
+    committed = pin(trial.station.path)
+    assert ledger.read(trial.station.path)["current"]["revision"] == "r3"
+    assert trial.pending.is_file() and seal.is_file()
+    trial.call("confirm")
+    assert pin(trial.station.path) == committed and trial.actions.count("upgrade") == 1
+    assert not trial.pending.exists() and not seal.exists()
 
 
 def test_reconcile_after_live_success_and_lost_response_does_not_roll_the_same_images_twice(trial):

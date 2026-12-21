@@ -21,6 +21,8 @@ def station(site):
     base = site.path.parent
     settings = dict(stateDirectory=str(base), candidateDirectory=str(base / "candidates"),
                     namespace="workspace", release="single", helm=["helm"], kubectl=["kubectl"], timeout="8m",
+                    qualificationCommands={role: {"command": ["/app/check"], "args": [role]}
+                                           for role in (flow.DATA, flow.EXPORT)},
                     formal=dict(url="https://images.invalid", pull="images.invalid"),
                     candidate=dict(url="https://stage.invalid", pull="stage.invalid"))
     site.settings = base / "site.json"
@@ -62,6 +64,16 @@ def cli(station):
     for extension in opts["extensions"]:
         args.extend(["--extend-catalog", *extension])
     return args
+
+
+@pytest.mark.parametrize("check", [None, {}, {"command": []}, {"command": "/bin/true"},
+                                   {"command": ["/app/check"], "args": [None]}])
+def test_delivery_requires_a_declared_program_for_each_rebuilt_role(station, check):
+    settings = flow.ledger.read(station.settings)
+    settings["qualificationCommands"][flow.DATA] = check
+    write(station.settings, settings)
+    with pytest.raises(ValueError, match="qualification command"):
+        assemble(station)
 
 
 def test_pinned_event_roundtrip_during_uncommitted_workspace_changes(station, capsys):

@@ -23,6 +23,45 @@ else:
 JOURNAL = ("deliveryPlanSha256", "deliveryValuesSha256", "deliverySiteSha256")
 
 
+PREPARED = "prepared-site-journal.json"
+
+
+def confirmation_guard(directory, pending, state):
+    """Reopen a prepared delivery without relying on the promoting process or today's main."""
+    seal = directory / PREPARED
+    if not pending or pending.get("qualificationOnly") or pending.get("rollbackTarget"):
+        return None
+    if not set(JOURNAL).intersection(pending) and not os.path.lexists(seal):
+        return None  # Manual and initial CPU releases use their own checks.
+    if not set(JOURNAL) <= pending.keys() or not seal.is_file():
+        raise ValueError("Missing prepared site journal receipt")
+    raw = evidence.single._read(seal)
+    receipt = json.loads(raw, object_pairs_hook=site_delivery.unique)
+    if (not isinstance(receipt, dict) or receipt.keys() != {"pending", "before"}
+            or not all(isinstance(h, str) and re.fullmatch("[0-9a-f]{64}", h) for h in receipt.values())):
+        raise ValueError("Invalid prepared site journal receipt")
+    selected = {key: pending[key] for key in ("current", "rollback")}
+    # Confirmation can have committed the new ledger and then lost its response.
+    if state != selected and (not state or state["current"] != selected["rollback"]):
+        raise ValueError("The prepared rollback is not the accepted release")
+
+    original = release.fingerprint(pending)
+
+    def recheck():
+        checked = evidence._read(directory / "pending.json", receipt["pending"])
+        if evidence.single._read(seal) != raw or release.fingerprint(checked) != original:
+            raise ValueError("The prepared site journal changed before confirmation")
+        ledger = directory / "releases.json"
+        if state == selected:
+            if inventory.read(ledger) != selected:
+                raise ValueError("The committed site release changed during confirmation")
+        elif evidence._read(ledger, receipt["before"]) != state:
+            raise ValueError("The accepted site release changed before confirmation")
+
+    recheck()
+    return recheck
+
+
 def journal(pending, site_file):
     """Pop only our journal keys. The public current/rollback ledger retains its original format."""
     if not pending or not set(JOURNAL).intersection(pending):
@@ -74,6 +113,7 @@ class Request:
         self.fields = dict(deliveryPlanSha256=self.token, deliverySiteSha256=self.binding["site_file_sha256"],
                            deliveryValuesSha256=self.binding["next_values_fingerprint"])
         self.catalog = plans.catalog_at(inventory.ROOT, self.commit)
+        self.commands = {role: plans.qualification_command(self.site, role) for role in self.build["receipts"]}
         self.journal_hash = None
 
     def check_journal(self):
@@ -81,11 +121,14 @@ class Request:
             evidence._read(self.ledger.with_name("pending.json"), self.journal_hash)
 
     def remember(self, record):
-        """After writing the journal, keep it immutable until the same command finishes."""
+        """Pin the current command and retain a separate receipt for standalone confirmation."""
         raw = evidence.single._read(self.ledger.with_name("pending.json"))
         if release.fingerprint(json.loads(raw, object_pairs_hook=site_delivery.unique)) != release.fingerprint(record):
             raise ValueError("Site journal changed before publication")
         self.journal_hash = sha256(raw).hexdigest()
+        if "preparedBindingsDigest" in record:
+            inventory.write(self.ledger.with_name(PREPARED),
+                            {"pending": self.journal_hash, "before": self.build["state_sha256"]})
 
     def _observed(self, state):
         observed = plans.observation(state, self.ledger.parent, self.binding["observed_sha256"])

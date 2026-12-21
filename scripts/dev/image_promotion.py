@@ -388,7 +388,8 @@ QUALIFICATION_PLAN = "sim-platform.io/qualification-plan-sha256"
 QUALIFICATION_STAGE = "sim-platform.io/qualification-stage-sha256"
 
 
-def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha256=None, stage_sha256=None):
+def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha256=None, stage_sha256=None,
+                    command_sha256=None):
     """Match the Job's intended test container against every successful completion."""
     meta = actual["metadata"]
     status = actual.get("status", {})
@@ -418,6 +419,11 @@ def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha25
     if len(targets) != 1:
         raise ValueError("Identify a unique candidate container in the qualification Job template")
     target = targets[0]
+    if command_sha256 is not None:
+        observed = {"command": target.get("command"), "args": target.get("args", [])}
+        if plan_image_release.fingerprint(observed) != command_sha256:
+            raise ValueError("Job does not run the planned qualification command")
+        binding["qualificationCommandSha256"] = command_sha256
     verified = {}
     for pod in pods:
         info = pod["metadata"]
@@ -458,7 +464,7 @@ def job_observations(site, job):
     return actual, command_json([*kubectl, "get", "pods", "-l", selector, "-o", "json"])
 
 
-def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None):
+def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None, command_sha256=None):
     """Bind a completed Kubernetes acceptance Job to its actual candidate Pod images."""
     if (plan_sha256 is None) != (stage_sha256 is None):
         raise ValueError("Site qualification needs both the plan and staging record")
@@ -475,7 +481,7 @@ def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None)
     namespace = site["qualificationNamespace"]
     actual, listing = job_observations(site, job)
     verified = acceptance_pods(actual, listing["items"], namespace, job, role, ref, ids,
-                               plan_sha256=plan_sha256, stage_sha256=stage_sha256)
+                               plan_sha256=plan_sha256, stage_sha256=stage_sha256, command_sha256=command_sha256)
     return {"role": role, "digest": digest, "recipe": recipe, "receipt": receipt, **verified}
 
 
@@ -852,6 +858,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         if request:
             request.check_journal()
         pending = inventory.read(pending_file) if pending_file.exists() else None
+        if args.command == "confirm":
+            recheck = site_promotion.confirmation_guard(directory, pending, state)
         pilot_fields = cpu.journal(site, pending)
         delivery_fields = site_promotion.journal(pending, getattr(args, "site", None))
         if pending and (args.command in {"reserve", "prepare"} or request) and (
@@ -877,7 +885,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 raise ValueError("Use qualify-cpu-pilot for all three staged CPU candidates")
             staged = _staging_digest(site, receipt, request) if request else None
             result = qualify(site, receipt, catalog, args.job, plan_sha256=request.token if request else None,
-                             stage_sha256=staged)
+                             stage_sha256=staged, command_sha256=request.commands[receipt["role"]] if request else None)
             if request:
                 request.guard()
                 if _staging_digest(site, receipt, request) != staged:
@@ -899,6 +907,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 raise ValueError(f"Qualified receipt does not match the planned image for {role}")
             if request and (result.get("deliveryPlanSha256") != request.token
                             or result.get("qualificationPlanSha256") != request.token
+                            or result.get("qualificationCommandSha256") != request.commands[role]
                             or result.get("qualificationStageSha256") != result.get("stagedRecordSha256")
                             or result.get("stagedRecordSha256") != _staging_digest(site, rec, request)):
                 raise ValueError("The qualification is not bound to this site plan and staging record")
@@ -1130,6 +1139,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 overlay = _prepared_overlay(prepared_path, args.revision, prepared_digest)
                 match = {"values_fingerprint": delivery_fields["deliveryValuesSha256"]} if delivery_fields else {}
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True, **match)
+                if recheck:
+                    recheck()
                 observed.update(delivery_fields)
                 observed.update(pilot_fields)
                 if request:
@@ -1151,6 +1162,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     # this process's successful upgrade identifies its chart.
                     observed["appliedChart"] = site_chart.receipt(
                         inventory.ROOT, directory, pending["current"], observed, *applied_chart)
+                if recheck:
+                    recheck()
                 inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
                 # Only a confirmed release plan can supersede scheduled builds.
                 inventory.write(directory / "last-promoted.json", args.revision)
@@ -1223,6 +1236,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 site_delivery.pause(directory, "withdraw", args.revision)
             pending_file.unlink()
             (directory / "prepared-image-values.json").unlink(missing_ok=True)
+            if delivery_fields:
+                (directory / site_promotion.PREPARED).unlink(missing_ok=True)
             return
         if args.command in {"sweep", "discard"}:
             if args.command == "sweep" and pending:
