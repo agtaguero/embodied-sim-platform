@@ -41,6 +41,17 @@ HOST_VALIDATORS = (
 )
 # Candidate inventories are read by the host before selecting a recipe.
 REPLAY_WHEELS = "config/runtime-specs/robocasa/image-inputs/replay-linux-amd64-cp311.wheels.lock.txt"
+# Only the compiled locks are used in these images. The Octo source also selects a host review.
+# Keep policy-groot17/requirements.in, which setup_groot17.sh can install directly.
+OCTO_REQUIREMENTS = "config/runtime-specs/policy-octo/requirements.in"
+HOST_LOCK_SOURCES = (
+    "config/requirements/artifacts.in",
+    "config/requirements/local.in",
+    "config/requirements/postgres.in",
+    "config/runtime-specs/libero/requirements.in",
+    "config/runtime-specs/simpler/evaluation-requirements.in",
+    OCTO_REQUIREMENTS,
+)
 # Inputs to manual setup or draft generation only. Keep the list exact.
 SITE_TEMPLATES = (
     "config/kubernetes/cluster.example.json",
@@ -72,7 +83,7 @@ def git(root, *args):
 
 def archive(root, commit, paths, target):
     target.mkdir(parents=True, exist_ok=True)
-    omitted = [*SITE_TEMPLATES, REPLAY_WHEELS] if "config" in paths else []
+    omitted = [*SITE_TEMPLATES, *HOST_LOCK_SOURCES, REPLAY_WHEELS] if "config" in paths else []
     if "scripts" in paths:
         # Use the requested tree, including paths no longer in the checkout.
         tools = git(root, "ls-tree", "-rz", "--name-only", commit, "--", "scripts/dev")

@@ -69,7 +69,7 @@ def versions(role, raw, *, expect_editable=False):
 
 def octo_extras(read, versions):
     """The compiled lock flattens extras, including the CUDA variant requested by Octo."""
-    raw = read(build.ROOT / updates.SPECS / "policy-octo/requirements.in")
+    raw = read(build.ROOT / build.OCTO_REQUIREMENTS)
     roots, requested = set(), {}
     for line in raw.decode().splitlines():
         line = line.strip()

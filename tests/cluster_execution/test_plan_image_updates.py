@@ -393,6 +393,30 @@ def test_new_wheel_and_archive_locks_select_review_only_for_their_owner(repo, ro
     assert len(scope(result, "unchanged")) == 21
 
 
+def test_lock_sources_are_excluded_by_exact_path_and_octo_still_requires_review(repo, tmp_path_factory):
+    direct = "config/runtime-specs/policy-groot17/requirements.in"
+    neighbor = "config/requirements/future.in"
+    shared = "config/runtime-specs/policy-octo/requirements.lock"
+    site = "config/kubernetes/k3d/host-storage.mount.in"
+    kept = {path: "runtime" for path in (direct, neighbor, shared, site)}
+    host = {path: "draft" for path in build.HOST_LOCK_SOURCES if path != build.OCTO_REQUIREMENTS}
+    first = commit(repo, **kept)
+    second = commit(repo, **host)
+    assert len(scope(updates.plan(repo, second, base=first), "unchanged")) == 22
+    octo = commit(repo, **{build.OCTO_REQUIREMENTS: "jax[cuda12_pip]==0.4.20"})
+    job = updates.plan(repo, octo, base=second)
+    assert scope(job, "hold") == {"policy-octo"} and not scope(job)
+    assert len(scope(job, "unchanged")) == 21 and not job["deployment_paths"]
+    for revision in (first, second, octo):
+        context = tmp_path_factory.mktemp("lock-inputs")
+        build.archive(repo, revision, ["config"], context)
+        assert all(not (context / name).exists() for name in build.HOST_LOCK_SOURCES)
+        assert all((context / name).read_text() == data for name, data in kept.items())
+    for path in (direct, neighbor, shared):
+        changed = commit(repo, **{path: "changed"})
+        assert scope(updates.plan(repo, changed, base="HEAD^"), "unchanged") == {"web"}
+
+
 def test_oft_candidate_only_holds_its_legacy_role(repo):
     commit(repo, **{updates.SPECS + "policy-oft/" + path: "candidate"
                     for path in ("candidate-image-build.json", "image-inputs/source.json")})

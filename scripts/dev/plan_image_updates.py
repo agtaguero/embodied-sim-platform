@@ -248,9 +248,9 @@ def compare(root, base, target, catalog, roles):
             return {role for role, _ in SOURCE_BUILDS.values()} | {"bench-libero"}
         if path in {"scripts/dev/prepare_worker_wheels.py", "scripts/dev/wheel_inputs.py"}:
             return native | (python & STANDARD.keys())
+        if path in build.HOST_LOCK_SOURCES:
+            return locks.get(path, set()) | ({"policy-octo"} if path == build.OCTO_REQUIREMENTS else set())
         if path.startswith(LOCKS):
-            if path.endswith(".in"):
-                return set()
             if path == LOCKS + "local.lock.txt":
                 # Unconverted roles still rely on the complete legacy environment.
                 affected_roles = python - STANDARD.keys() - native
