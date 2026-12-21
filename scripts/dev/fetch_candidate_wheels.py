@@ -1,0 +1,235 @@
+"""Stage explicitly approved PyPI wheel bytes. Review by default. No resolver, install, or catalog mutation."""
+
+import argparse
+from contextlib import contextmanager
+import csv
+import fcntl
+from datetime import datetime, timezone
+from hashlib import sha256
+from http.client import IncompleteRead
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import sys
+from ssl import SSLEOFError
+from tempfile import NamedTemporaryFile
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from .wheel_inputs import verify_existing_wheel
+
+
+FIELDS = ["filename", "sha256", "bytes", "url", "roles"]
+INTERRUPTED = (ConnectionError, IncompleteRead, SSLEOFError, socket.timeout)
+
+
+def pypi_wheel(filename, url):
+    directory = r"https://files\.pythonhosted\.org/packages/[a-f0-9]{2}/[a-f0-9]{2}/[a-f0-9]{60}/"
+    return (re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*\.whl", filename)
+            and re.fullmatch(directory + re.escape(filename), url))
+
+
+class NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        raise ValueError("Wheel source redirected")
+
+
+def reviewed(path, digest):
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != digest:
+        raise ValueError("Input digest mismatch")
+    return raw
+
+
+def approved_rows(plan, raw):
+    """Bind every requested file to its reviewed release record before any network call."""
+    entries = plan["files"]
+    inventory = {r["sha256"]: r for r in entries}
+    if plan["scope"] != "missing-pinned-python-files" or len(inventory) != len(entries):
+        raise ValueError("Invalid candidate plan")
+    table = csv.DictReader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+    rows = list(table)
+    if not rows or table.fieldnames != FIELDS:
+        raise ValueError("Expected a nonempty wheel approval CSV")
+    seen = set()
+    for row in rows:
+        name, pin = row["filename"], row["sha256"]
+        item = inventory.get(pin)
+        if (None in row or None in row.values() or item is None or name in seen or item.get("yanked", False) is not False
+                or not re.fullmatch(r"[0-9a-f]{64}", pin)
+                or not pypi_wheel(name, row["url"])
+                or type(item["bytes"]) is not int or item["bytes"] <= 0 or item["indexed_size"] is not True
+                or str(item["bytes"]) != row["bytes"] or item["filename"] != name or item["url"] != row["url"]
+                or not isinstance(item["roles"], list) or not item["roles"]
+                or not set(item["roles"]).issubset(row["roles"].split())):
+            raise ValueError("Unverified or conflicting PyPI wheel approval")
+        seen.add(name)
+        row["bytes"] = item["bytes"]
+    return rows
+
+
+@contextmanager
+def reserve(root):
+    """Do not race another reader or pay twice for the same batch."""
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if not os.path.samestat(os.fstat(fd), root.stat()):
+            raise ValueError("Staging directory changed")
+        yield
+    finally:
+        os.close(fd)
+
+
+def pending(root, rows, approval):
+    """A mismatched receipt, unknown file or interrupted pair holds the whole batch."""
+    if root != root.resolve() or not root.is_dir() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
+        raise ValueError("Use a private, ordinary staging directory")
+    unknown = {p.name for p in root.iterdir()}
+    missing = []
+    for row in rows:
+        wheel = root / row["filename"]
+        receipt = root / (wheel.name + ".json")
+        if wheel.name not in unknown and receipt.name not in unknown:
+            missing.append(row)
+            continue
+        if (not receipt.is_file() or receipt.is_symlink() or receipt.stat().st_size > 65536
+                or wheel.is_symlink() or not wheel.is_file() or wheel.stat().st_size != row["bytes"]):
+            raise ValueError("Missing or invalid wheel/receipt pair")
+        record = json.loads(receipt.read_bytes())
+        expected = {**row, "source_csv_sha256": approval, "http": 200, "redirects": 0}
+        del expected["roles"]
+        if not isinstance(record, dict) or not all(record.get(k) == v for k, v in expected.items()):
+            raise ValueError("Receipt differs from approval")
+        verify_existing_wheel(wheel, row["sha256"])
+        unknown.difference_update([wheel.name, receipt.name])
+    if unknown:
+        raise ValueError("Unexpected files or an earlier stop in staging")
+    return missing
+
+
+def validate_response(response, row, start):
+    size = row["bytes"]
+    checks = {
+        "Content-Length": [str(size - start)],
+        "Content-Range": [f"bytes {start}-{size - 1}/{size}"] if start else [],
+        "Transfer-Encoding": [],
+    }
+    if (response.status != (206 if start else 200) or response.geturl() != row["url"]
+            or response.headers.get_all("Content-Encoding", []) not in ([], ["identity"])
+            or any(response.headers.get_all(k, []) != v for k, v in checks.items())):
+        raise ValueError("Unexpected wheel response source, encoding, range or length")
+
+
+def receive(opener, row, stream, continuations):
+    """Append only missing bytes in this call. Never restart a partial reply at zero."""
+    if not pypi_wheel(row["filename"], row["url"]):
+        raise ValueError("Expected the exact PyPI wheel source")
+    size, offset, digest, segments = row["bytes"], 0, sha256(), []
+    for attempt in range(continuations + 1):
+        start = offset
+        headers = {"Accept-Encoding": "identity"}
+        if start:
+            headers["Range"] = f"bytes={start}-{size - 1}"
+        request = Request(row["url"], headers=headers)
+        status = None
+        try:
+            with opener.open(request, timeout=100) as response:
+                validate_response(response, row, start)
+                status = response.status
+                while offset < size:
+                    chunk = response.read1(min(1 << 20, size - offset))
+                    if not chunk:
+                        break
+                    if len(chunk) > size - offset:
+                        raise ValueError("Wheel exceeds the approved size")
+                    stream.write(chunk)
+                    digest.update(chunk)
+                    offset += len(chunk)
+        except HTTPError:
+            raise
+        except URLError as exc:
+            if not isinstance(exc.reason, INTERRUPTED):
+                raise
+        except INTERRUPTED:
+            pass
+        segments.append({"start": start, "end_exclusive": offset, "http": status})
+        if offset == size:
+            if digest.hexdigest() != row["sha256"]:
+                raise ValueError("Wheel SHA-256 mismatch")
+            return segments
+        if attempt == continuations:
+            raise ValueError(f"Wheel transfer stopped after {offset} of {size} bytes")
+    raise ValueError("Invalid continuation count")
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def write_once(path, data):
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(data, stream, sort_keys=True)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def fetch(root, rows, approval, *, budget, continuations, opener):
+    if type(continuations) is not int or not 0 <= continuations <= 5:
+        raise ValueError("Choose zero to five explicit continuations per wheel")
+    if type(budget) is not int or budget != sum(r["bytes"] for r in rows):
+        raise ValueError("Budget must equal the reviewed missing byte count")
+    for row in rows:
+        filename = row["filename"]
+        started = timestamp()
+        print("Receiving", filename, flush=True, file=sys.stderr)
+        try:
+            with NamedTemporaryFile(dir=root) as temporary:
+                segments = receive(opener, row, temporary, continuations)
+                temporary.flush()
+                os.fsync(temporary.fileno())
+                verify_existing_wheel(Path(temporary.name), row["sha256"])
+                os.link(temporary.name, root / filename)
+            receipt = {k: row[k] for k in FIELDS if k != "roles"}
+            receipt.update(source_csv_sha256=approval, http=200, redirects=0, started=started,
+                           ended=timestamp(), responses=segments)
+            write_once(root / (filename + ".json"), receipt)
+        except (OSError, ValueError) as exc:
+            write_once(root / "stopped.json", {"filename": filename, "source_csv_sha256": approval,
+                                               "error": type(exc).__name__, "time": timestamp()})
+            raise
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", nargs=2, required=True, metavar=("FILE", "SHA256"))
+    parser.add_argument("--approval", nargs=2, required=True, metavar=("CSV", "SHA256"))
+    parser.add_argument("--stage", required=True, type=Path)
+    parser.add_argument("--fetch-bytes", type=int, help="Transfer only a separately authorized exact byte count")
+    parser.add_argument("--continuations", type=int, default=0, help="Authorized continuations per interrupted stream")
+    args = parser.parse_args(argv)
+    try:
+        plan = json.loads(reviewed(Path(args.plan[0]), args.plan[1]))
+        approval = args.approval[1]
+        rows = approved_rows(plan, reviewed(Path(args.approval[0]), approval))
+        with reserve(args.stage):
+            missing = pending(args.stage, rows, approval)
+            amount = sum(r["bytes"] for r in missing)
+            if args.fetch_bytes is not None:
+                fetch(args.stage, missing, approval, budget=args.fetch_bytes,
+                      continuations=args.continuations, opener=build_opener(NoRedirects()))
+            elif args.continuations:
+                raise ValueError("Review does not resume transfers")
+        print(json.dumps({"approved_csv_sha256": approval, "files": len(rows), "existing": len(rows) - len(missing),
+                          "pending_before_bytes": amount, "fetched": len(missing) if args.fetch_bytes is not None else 0,
+                          "catalog_updated": False, "installed": False}))
+    except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()
