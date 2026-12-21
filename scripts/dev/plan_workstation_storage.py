@@ -6,23 +6,15 @@ import json
 from pathlib import Path
 import subprocess
 
-from local_platform.cluster_execution.models import resource_quantity
 from local_platform.execution_capacity.resources import Resources
 from local_platform.migration.artifacts import snapshot_files
 from local_platform.migration.snapshot import read_manifest
+from local_platform.migration.workstation_guard import ACTIVE, quantity
 from scripts.dev.check_workstation_disk import inspect_mount, physical_disks
 from scripts.dev.cluster_quota import quota_limit
 
 
 ROLES = ("api", "orchestrator", "web")
-ACTIVE = ("node", "postgres", "objects", "controller")
-
-
-def quantity(value):
-    amount = resource_quantity(value)
-    if amount < 1 or int(amount) != amount:
-        raise ValueError("Expected a positive whole count or storage quantity")
-    return int(amount)
 
 
 def file_sizes(by_path):

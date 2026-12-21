@@ -384,6 +384,29 @@ python -m scripts.dev.plan_workstation_storage --vault "$MIGRATION_VAULT" \
 
 NVMe 初始水位建议告警 400 GiB、停止 350 GiB，机械盘分别 1 TiB 和 512 GiB。停止线须高于实际 kubelet 驱逐线加在途任务剩余写入峰值。部署后用 [check_workstation_disk](../../scripts/dev/check_workstation_disk.py) 检查目录权限和实际水位。通过专用监测角色定期写入已登记的 `workstation_storage_guard`，验证心跳过期、挂错盘或低于停止线时停止新派发。控制副本默认 4 GiB 临时盘中仅 40% 给对象缓存，须测最大实际物化对象和并发读者。[存储守卫和缓存水位](../guides/kubernetes-execution.md#工作站持久盘和接单水位)
 
+### 空库磁盘登记与读回
+
+双盘试点将节点临时盘、业务库、对象和控制卷放在同一文件系统，另设备份盘。
+先用 [挂载检查](../guides/kubernetes-execution.md#工作站持久盘和接单水位) 核实目录、
+两盘 UUID、独立物理盘和各自的水位。只在新试点完成业务建表、尚未激活时，
+由维护者核对建库回执中的实例 UUID（`SELECT instance_id FROM sim_platform.domain_authority WHERE singleton`）
+和评审过的布局文件 SHA-256。在控制镜像的维护进程里执行以下登记，凭据参数均为文件路径。
+
+```bash
+python -m local_platform.migration.workstation_guard --enroll-empty \
+  --credential-file "$MIGRATION_DSN" --instance "$PILOT_INSTANCE" \
+  --layout "$EMPTY_STORAGE_JSON" "$LAYOUT_SHA256" --heartbeat-seconds 60
+```
+
+[登记工具](../../local_platform/migration/workstation_guard.py) 要求无历史业务的 `EMPTY` 库，
+只允许首次登记或完全相同的重复检查。回执应为关闭且无观测值。工具不变更授权、不激活库。
+执行空库激活后，专用监测角色按短于超时的间隔（例如每 15 秒）用
+`check_workstation_disk --report-to` 上报主盘实测结果。保持业务入口关闭，
+去掉上述命令的 `--enroll-empty` 再运行一次，只读确认实例、登记参数、心跳与
+`storage_admission_open=true`，单独记录 `below_warning`。缺少登记行时普通站点允许接单，
+此项核查仍须失败。备份盘联合检查独立进行。正式数据导入、已有站点或多主盘布局另行规划，
+不得用空库登记覆盖原有保护。
+
 ## 网络、身份和访问入口
 
 1. 核对宿主所有路由表、VPN、Docker bridge、DNS 和端口。盘点时可见局域网 `192.168.0.0/24`、Docker `172.17.0.0/16` 及 `198.18.0.0/30` 路由。拟用 K3s 默认 Pod `10.42.0.0/16`、Service `10.43.0.0/16`，确认无重叠后随站点固定。首期关闭 Traefik 和 ServiceLB，业务 Service 均为 ClusterIP。6443 只向管理与集群所需来源放行。[K3s 网络要求](https://docs.k3s.io/installation/requirements) · [K3s 网络组件](https://docs.k3s.io/networking/networking-services)
@@ -429,7 +452,7 @@ kubelet-arg:
 
 ### 3. 带起控制面，建立本机第一版
 
-1. 为隔离试点创建空业务数据库和版本桶。离线迁移角色按本次 `control` 提交运行 `python -m local_platform.persistence.postgres --scope business --credential-file "$MIGRATION_DSN"`，授予 API、controller 分立的最小数据库角色。在确认为空的试点库用 `local_platform.migration activate --empty`（需同时指定 `--credential-file`）。正式迁移的目标库走下一节的导入，保留独立身份。[数据库初始化与迁移](../guides/local-development.md#在隔离实例演练领域数据切换)
+1. 为隔离试点创建空业务数据库和版本桶。离线迁移角色按本次 `control` 提交运行 `python -m local_platform.persistence.postgres --scope business --credential-file "$MIGRATION_DSN"`，授予 API、controller 分立的最小数据库角色。双盘试点先按[空库磁盘登记与读回](#空库磁盘登记与读回)登记，再用 `python -m local_platform.migration activate --empty --credential-file "$MIGRATION_DSN"` 激活并核验心跳。正式迁移的目标库走下一节的导入，保留独立身份。[数据库初始化与迁移](../guides/local-development.md#在隔离实例演练领域数据切换)
 2. 编写本站私有 `values.json`，其中 `images.control/web` 填确切摘要，`workloadNamespace` 与 `clusterConfiguration.namespace` 同为 `sim-local-jobs`。`clusterConfiguration` 用 `schema: sim-platform-cluster.v1`、`artifact_backend: s3`，显式填路由、profile、资源、回调、CA 和工作账号。worker 标签 `app.kubernetes.io/instance` 与 release 名相同。开启有完整 peers 的 NetworkPolicy，关闭公共 Ingress。仓库 `cluster.example.json` 是 PVC 示范，含占位值。以 Chart 对象模式及已核对的 profile 填写本站值。[Chart 配置约束](../../config/kubernetes/chart/templates/config.yaml) · [对象模式与 profile v2](../guides/kubernetes-execution.md#固定能力镜像与-profile-v2)
 3. 空集群需要一个种子 release。先按[首站三个 CPU 角色的现场验收](../guides/release-images.md#首站三个-cpu-角色的现场验收)逐项执行 `stage`，用 `qualify-cpu-pilot --print-jobs` 根据暂存记录生成模板，在隔离命名空间运行对应 Job，再用 `qualify-cpu-pilot` 复核整组。用这些不可变摘要和完整站点配置 `helm install` 一份仅回环可达、空项目的控制面。检查 Web、API、编排器 ready、编排器 epoch、CPU 试单及候选模型登记状态。当前发布器在 `promote` 中读取已有的 `helm status`、执行 `helm upgrade`，还会在当前 API 容器内检查模型绑定，空命名空间须先满足这三个条件。[发布器实现](../../scripts/dev/image_promotion.py) · [模型绑定检查入口](../../scripts/dev/release_site.py)
 4. 以实际 Helm 修订规划首个正式版本。主应用首次可从只含 Chart 消费者的计划开始，独立基础服务先按固定摘要启动并保存回执，后续按已部署的辅助服务流程登记。举例，种子修订为 1、本站尚无已接受清单时，首个主应用正式计划为 `r2`，发布账本前态为 `none`。用已验的 digest、本站正式库引用和完整 values 调用 `promote`。涉及新模型时先用 `reserve` 取得正式引用，在该引用上取得新资格。发布器回读 Helm 修订、实际 Pod、配置及绑定后才接入日常流量。首版没有已验证的 K3s 回退槽，保有原 8080 恢复点。第二个正式版本通过后演练槽间回退。[发布及辅助服务登记](../guides/release-images.md#发布一个新构建)

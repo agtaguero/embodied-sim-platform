@@ -1,9 +1,12 @@
 from uuid import uuid4
 
 import pytest
+from tests.cluster_execution import test_postgres_tasks as remote_tasks
 from tests.control_plane import test_postgres_split as split
 
 api_db = split.api_db
+controllers = remote_tasks.controllers
+base_rig = remote_tasks.base_rig
 
 
 def test_monitor_only_attests_its_mount_and_freeze_stops_heartbeats(postgres_credentials, api_db):
@@ -52,3 +55,129 @@ def test_monitor_only_attests_its_mount_and_freeze_stops_heartbeats(postgres_cre
         finally:
             owner.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
             owner.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+
+@pytest.fixture
+def pilot_layout():
+    from pathlib import Path
+    import json
+
+    layout = json.loads((Path(__file__).resolve().parents[2] / "config/kubernetes/workstation-storage.example.json")
+                        .read_bytes())
+    for volume in layout["volumes"].values():
+        volume["uuid"] = str(uuid4())
+    return layout
+
+
+@pytest.mark.parametrize("fault", ["same", "split", "zero", "reversed", "oversize", "heartbeat"])
+def test_pilot_refuses_ambiguous_storage_before_opening_postgres(pilot_layout, fault):
+    from local_platform.migration.workstation_guard import Guard
+
+    fast, cold = (pilot_layout["volumes"][key] for key in ("fast", "cold"))
+    if fault == "same":
+        cold["uuid"] = fast["uuid"]
+    elif fault == "split":
+        pilot_layout["growth"]["postgres"]["volume"] = "cold"
+    elif fault == "zero":
+        fast["stop"] = 0
+    elif fault == "reversed":
+        cold["warning"] = "128Gi"
+    elif fault == "oversize":
+        fast["warning"] = 2**63
+    with pytest.raises(ValueError):
+        Guard.from_layout(pilot_layout, 3601 if fault == "heartbeat" else 30)
+
+
+def test_enroll_unused_pilot_then_check_fresh_observation(postgres_credentials, pilot_layout, tmp_path, capsys):
+    from hashlib import sha256
+    import json
+    from local_platform.migration.importer import activate
+    from local_platform.persistence.postgres import connect
+    from local_platform.migration import workstation_guard as pilot
+    from scripts.dev.check_workstation_disk import report_observation
+
+    credential = postgres_credentials[0]
+    config = tmp_path / "volumes.json"
+    config.write_bytes(json.dumps(pilot_layout).encode())
+    with connect(credential) as db:
+        instance, = db.execute("SELECT instance_id FROM domain_authority WHERE singleton").fetchone()
+        guard = pilot.Guard.from_layout(pilot_layout, 30)
+        args = ["--credential-file", str(credential), "--instance", str(instance), "--heartbeat-seconds", "30",
+                "--layout", str(config), sha256(config.read_bytes()).hexdigest()]
+        with pytest.raises(ValueError, match="instance"):
+            pilot.review(credential, uuid4(), guard, enroll_empty=True)
+        assert db.execute("SELECT count(*) FROM workstation_storage_guard").fetchone() == (0,)
+        assert pilot.main([*args, "--enroll-empty"]) == 0
+        initial = json.loads(capsys.readouterr().out)
+        assert initial["inserted"] and not initial["storage_admission_open"] and initial["available_bytes"] is None
+        assert not pilot.review(credential, instance, guard, enroll_empty=True)["inserted"]
+        with pytest.raises(ValueError, match="different"):
+            pilot.review(credential, instance, pilot.Guard.from_layout(pilot_layout, 31), enroll_empty=True)
+        sample = {"uuid": str(guard.volume), "available_bytes": guard.stop}
+        report_observation(credential, sample)
+        with pytest.raises(ValueError, match="active"):
+            pilot.review(credential, instance, guard)
+        activate(credential, empty=True)
+        with pytest.raises(ValueError, match="empty"):
+            pilot.review(credential, instance, guard, enroll_empty=True)
+        for invalid in [None, {**sample, "uuid": str(uuid4())}, {**sample, "available_bytes": guard.stop - 1}]:
+            if invalid is not None:
+                report_observation(credential, invalid)
+            with pytest.raises(ValueError, match="fresh"):
+                pilot.review(credential, instance, guard)
+        report_observation(credential, sample)
+        assert pilot.main(args) == 0
+        opened = json.loads(capsys.readouterr().out)
+        assert opened["storage_admission_open"] and opened["below_warning"] and not opened["inserted"]
+        assert opened["available_bytes"] == 350 * 2**30
+        pilot_layout["volumes"]["fast"]["warning"] = "401Gi"
+        with pytest.raises(ValueError, match="different"):
+            pilot.review(credential, instance, pilot.Guard.from_layout(pilot_layout, 30))
+        db.execute("UPDATE workstation_storage_guard SET observed_at=clock_timestamp()-interval '31 seconds'")
+        with pytest.raises(ValueError, match="fresh"):
+            pilot.review(credential, instance, guard)
+        report_observation(credential, {**sample, "available_bytes": guard.warning})
+        assert not pilot.review(credential, instance, guard)["below_warning"]
+        db.execute("UPDATE domain_authority SET state='FROZEN' WHERE singleton")
+        with pytest.raises(ValueError, match="active"):
+            pilot.review(credential, instance, guard)
+
+
+def test_optional_guard_is_not_enrollment_evidence(postgres_credentials, pilot_layout):
+    from local_platform.migration.importer import activate
+    from local_platform.persistence.postgres import connect
+    from local_platform.migration.workstation_guard import Guard, review
+
+    credential = postgres_credentials[0]
+    activate(credential, empty=True)
+    with connect(credential) as db:
+        instance, enabled = db.execute("SELECT instance_id, storage_admission_open() FROM domain_authority").fetchone()
+        assert enabled
+    with pytest.raises(ValueError, match="Missing"):
+        review(credential, instance, Guard.from_layout(pilot_layout, 30))
+
+
+def test_empty_authority_with_prior_task_is_not_an_unused_pilot(postgres_credentials, controllers, pilot_layout):
+    from local_platform.persistence.postgres import connect
+    from local_platform.migration.workstation_guard import Guard, review
+
+    assert remote_tasks.create(controllers[0], "prior-task").status_code == 202
+    credential = postgres_credentials[0]
+    with connect(credential) as db:
+        instance, = db.execute("SELECT instance_id FROM domain_authority WHERE singleton").fetchone()
+        with pytest.raises(RuntimeError, match="unbound business database"):
+            review(credential, instance, Guard.from_layout(pilot_layout, 30), enroll_empty=True)
+        assert db.execute("SELECT count(*) FROM workstation_storage_guard").fetchone() == (0,)
+
+
+def test_changed_layout_never_opens_an_enrollment_connection(pilot_layout, tmp_path, monkeypatch):
+    import json
+    from local_platform.migration import workstation_guard as pilot
+
+    monkeypatch.setattr(pilot, "connect", lambda *_: pytest.fail("opened a database"))
+    config = tmp_path / "volumes.json"
+    config.write_text(json.dumps(pilot_layout))
+    with pytest.raises(SystemExit) as exc:
+        pilot.main(["--instance", str(uuid4()), "--layout", str(config), "0" * 64,
+                    "--credential-file", str(tmp_path / "unused"), "--heartbeat-seconds", "60", "--enroll-empty"])
+    assert exc.value.code == 2

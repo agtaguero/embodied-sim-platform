@@ -1053,7 +1053,9 @@ API 与主备编排器分别在集群内的 `/metrics` 提供 Prometheus 文本�
 
 ### 工作站持久盘和接单水位
 
-工作站的 K3s 状态目录、业务 PostgreSQL、身份 PostgreSQL 和对象持久卷在 data2。etcd 的活动成员位于 `/mnt/data1/sim-platform-etcd-workstation`，宿主将该目录绑定到 K3s 状态目录下的 `control-plane-ssd`。内层 `agent/containerd` 和隔离输入分别绑定到第三块数据盘的专用目录，镜像下载、解包及容器可写层使用该盘。[原节点挂载和启动回执](../validation/single-node-k3s-etcd-20261129.md#12-月-5-日工作站启动设置)
+新建双盘试点按[空库磁盘登记与读回](../design/local-workstation-k3s.md#空库磁盘登记与读回)准备。下述三盘绑定和启动脚本仅适用于已迁移的原工作站。
+
+原工作站的 K3s 状态目录、业务 PostgreSQL、身份 PostgreSQL 和对象持久卷在 data2。etcd 的活动成员位于 `/mnt/data1/sim-platform-etcd-workstation`，宿主将该目录绑定到 K3s 状态目录下的 `control-plane-ssd`。内层 `agent/containerd` 和隔离输入分别绑定到第三块数据盘的专用目录，镜像下载、解包及容器可写层使用该盘。[原节点挂载和启动回执](../validation/single-node-k3s-etcd-20261129.md#12-月-5-日工作站启动设置)
 
 重建这个已迁移的成员时，在首次启动前将下列两个可执行脚本按原名放入节点的 `/usr/local/libexec/sim-k3d/`，再将 `/bin/k3d-entrypoint-etcd-disk.sh` 链接到其中的同名脚本。使用单文件只读绑定安装入口时，将 etcd 检查挂载到 `/bin/k3d-entrypoint-etcd-disk.sh`，将运行时盘检查按原名挂载到 `/usr/local/libexec/sim-k3d/`。入口先读取同目录的磁盘检查。如果同目录没有安装件，入口从这个 libexec 目录加载。只为 etcd 分盘的节点只启用一个启动钩子。恢复 data2 的 `server/db/.sim-etcd-disk`、`server/db/etcd` 相对链接，以及 `/mnt/data1/sim-platform-etcd-workstation/.sim-workstation-etcd-disk` 标记。配置中的三个字段依次为 etcd 盘 UUID、绑定目录在该文件系统内的路径、K3s 状态盘 UUID。本机为 `1928cad7-e993-4487-b912-8b32d57d9c2e /sim-platform-etcd-workstation 42b5bfdf-5926-4d84-a7a8-6472fa713df9`。[etcd 启动检查](../../config/kubernetes/k3d/k3d-entrypoint-etcd-disk.sh) · [磁盘检查](../../config/kubernetes/k3d/k3d-entrypoint-runtime-disk.sh)
 
