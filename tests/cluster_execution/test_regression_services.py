@@ -28,10 +28,25 @@ def test_select_pinned_service_blobs_only(tmp_path):
     with pytest.raises(ValueError, match="Digest mismatch"):
         inputs.stage(root, tmp_path, tmp_path / "changed", "registry")
     path.write_bytes(data)
+    from scripts.dev.build_capability_image import git
+    from .test_plan_image_updates import commit
+
+    git(root, "init", "--quiet", "--template=")
+    path = "config/kubernetes/images/Dockerfile.platform"
+    historical = "FROM scratch AS control\n"
+    revision = commit(root, **{path: historical, "excluded": "not in the service kit"})
+    catalog = "config/kubernetes/images/catalog.json"
+    recipe = dict(recipeRevision=revision, dockerfile=path,
+                  dockerfileSha256=sha256(historical.encode()).hexdigest())
+    commit(root, **{path: "FROM scratch AS other\n", catalog: json.dumps({"oidc-recovery": recipe})})
     stage = tmp_path / "staged"
     record = inputs.stage(root, tmp_path, stage, "registry")
     assert record["files"] == {"distribution.archive": digest}
-    assert [p.read_bytes() for p in stage.iterdir()] == [data]
+    assert {p.read_bytes() for p in stage.iterdir()} == {data, historical.encode()}
+    assert record["archive_recipe"]["commit"] == revision
+    (root / catalog).write_text(json.dumps({"oidc-recovery": dict(recipe, dockerfileSha256="0" * 64)}))
+    with pytest.raises(ValueError, match="registered Dockerfile"):
+        inputs.stage(root, tmp_path, tmp_path / "bad-recipe", "registry")
     link = tmp_path / "link"
     link.symlink_to(tmp_path)
     with pytest.raises(ValueError, match="Missing or invalid"):

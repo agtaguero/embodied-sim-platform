@@ -124,7 +124,9 @@ def run(mode, commit):
     inputs.unpack(PROJECT, INPUTS, WORK, mode)
     commands = groups(mode)
     if "registry" in commands:
-        _group("registry", commands.pop("registry"), dict(DISTRIBUTION_BIN=str(WORK / "registry")))
+        _group("registry", commands.pop("registry"), dict(
+            DISTRIBUTION_BIN=str(WORK / "registry"),
+            SIM_PLATFORM_TEST_ARCHIVE_RECIPE=str(INPUTS / "oidc-recovery.Dockerfile")))
     if commands:
         pwd.getpwuid(os.getuid())  # Peer authentication must resolve the current UID in this image.
         with persistence(WORK) as (extra, redact, proof):

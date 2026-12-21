@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import tarfile
 
-from . import release_oci
+from . import regression_source, release_oci
 from .wheel_inputs import copy_digest
 
 
@@ -28,6 +28,25 @@ def _pins(root, mode):
     return sha256(data).hexdigest(), roles
 
 
+def _archived_recipe(root, directory):
+    # The registry suite uses one real archived recipe. Its commit and the surrounding Git
+    # history must not enter the single-commit test checkout.
+    catalog = json.loads((root / "config/kubernetes/images/catalog.json").read_bytes())
+    recipe = catalog["oidc-recovery"]
+    revision, path = recipe["recipeRevision"], recipe["dockerfile"]
+    if (not re.fullmatch("[a-f0-9]{40}", revision)
+            or not re.fullmatch(r"config/kubernetes/images/Dockerfile[.][a-zA-Z0-9_-]+", path)
+            or regression_source._git(root, "cat-file", "-t", revision) != b"commit\n"):
+        raise ValueError("Invalid archive recipe revision or path")
+    data = regression_source._git(root, "cat-file", "blob", revision + ":" + path)
+    if sha256(data).hexdigest() != recipe["dockerfileSha256"]:
+        raise ValueError("Archived receiver does not match its registered Dockerfile")
+    name = "oidc-recovery.Dockerfile"
+    with (directory / name).open("xb") as dst:
+        dst.write(data)
+    return dict(path=path, commit=revision, file=name, sha256=recipe["dockerfileSha256"])
+
+
 def stage(root, store, directory, mode):
     """Copy only the named blobs, never mount a workstation registry, socket or full artifact store."""
     lock, roles = _pins(root, mode)
@@ -46,7 +65,10 @@ def stage(root, store, directory, mode):
                 if copy_digest(src, dst) != digest or dst.tell() != size:
                     raise ValueError(f"Digest mismatch in {role} {field}")
             files[name] = digest
-    return dict(lock_sha256=lock, mode=mode, files=files)
+    record = dict(lock_sha256=lock, mode=mode, files=files)
+    if "distribution" in roles:
+        record["archive_recipe"] = _archived_recipe(root, directory)
+    return record
 
 
 def _target(role, name, aliases):

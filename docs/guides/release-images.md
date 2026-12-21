@@ -642,6 +642,8 @@ python3 -B -S -m scripts.dev.offline_regression \
 
 [独立服务锁](../../scripts/dev/regression-services-amd64.lock.json)固定两个上游 OCI 索引、对应 linux/amd64 单平台归档和 Distribution 发行归档。按锁将所需原件放入同一构件库的
 `blobs/sha256/<摘要前两位>/<完整摘要>`。构建机只复制和核对选中的归档与索引。
+仓库补测还要从本机 Git 按 `oidc-recovery.recipeRevision` 读取登记的历史 Dockerfile 并核对摘要。
+容器只接收该文件和单提交检出，历史文件仅供比对。浅克隆缺少该对象时提前报错。
 容器在临时内存盘中提取指定文件，复核内容后再执行。数据库需要容器内有与调用者 UID 对应的用户记录。
 单次最多 8 核、16 GiB 内存，默认其中 10 GiB 分配给临时文件系统上限。连接文件和服务数据随容器退出销毁。
 保留私有目录中的 `inputs.json`、`results/services/`、`service-checks.json` 与标准输出的 `service_checks_sha256`。

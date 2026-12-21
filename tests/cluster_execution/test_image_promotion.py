@@ -8,6 +8,7 @@ import socket
 import subprocess
 import time
 from argparse import Namespace
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
@@ -717,9 +718,17 @@ def test_two_store_copy_and_restore_after_source_removal(tmp_path, server):
     assert not (tmp_path / "broken").exists()
 
 
-def test_stage_archived_receiver_preserves_its_manifest_and_source(tmp_path, server):
+def test_stage_archived_receiver_preserves_its_manifest_and_source(tmp_path, server, monkeypatch):
     original, candidate = server(tmp_path / "historical"), server(tmp_path / "candidate")
     recipe = inv.read(inv.CATALOG)["oidc-recovery"].copy()
+    if fixture := os.environ.get("SIM_PLATFORM_TEST_ARCHIVE_RECIPE"):
+        # The isolated checkout has no parent commits. The outer runner reads just this
+        # blob at the original revision. Production receipt checks still hash its bytes.
+        def archived(commit, path):
+            assert (commit, path) == (recipe["recipeRevision"], recipe["dockerfile"])
+            return Path(fixture).read_bytes()
+
+        monkeypatch.setattr(flow, "committed_file", archived)
     repo = recipe["archive"]
     config = json.dumps({"config": {"Labels": {"org.opencontainers.image.revision": recipe["sourceRevision"]}}}).encode()
     _, headers, _ = original.request("POST", f"/v2/{repo}/blobs/uploads/", b"")
@@ -733,6 +742,8 @@ def test_stage_archived_receiver_preserves_its_manifest_and_source(tmp_path, ser
     catalog = {"oidc-recovery": recipe}
     site = {"candidate": {"url": candidate.url, "pull": "candidate"}}
     receipt = {"role": "oidc-recovery", "archive": repo + "@" + digest(manifest), "manifest_digest": digest(manifest)}
+    with pytest.raises(ValueError, match="registered Dockerfile"):
+        flow.check_receipt(receipt, {"oidc-recovery": {**recipe, "dockerfileSha256": "0" * 64}})
     with pytest.raises(ValueError, match="restored loopback"):
         flow.stage(site, receipt, catalog)
     with pytest.raises(ValueError, match="recorded build revision"):
