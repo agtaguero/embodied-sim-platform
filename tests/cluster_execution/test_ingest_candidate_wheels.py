@@ -23,10 +23,25 @@ def make_wheel(package, fault=None):
     record = folder + "RECORD"
     label = "wrong" if fault == "name" else package
     tag = "py2-none-any" if fault == "target" else "py3-none-any"
+    label_bytes = f"Wheel-Version: 1.0\nTag: {tag}\n".encode()
+    if fault in {"native", "pure", "abi", "ambiguous"}:
+        label_bytes = b"Wheel-Version: 1.0\nRoot-Is-Purelib: false\nTag: cp310-cp310-linux_x86_64\n"
+        if fault == "pure":
+            label_bytes = label_bytes.replace(b"false", b"true")
+        if fault == "abi":
+            label_bytes = label_bytes.replace(b"cp310-cp310", b"cp310-cp311")
+        if fault == "ambiguous":
+            label_bytes += b"Tag: cp310-cp311-linux_x86_64\n"
+    if fault in {"skbuild", "invalid-skbuild", "extra-prose"}:
+        label_bytes = b"Wheel-Version: 1.0\r\nGenerator: skbuild 0.17.6\r\n\r\nTag: py3-none-any\r\n"
+        if fault == "invalid-skbuild":
+            label_bytes = label_bytes.replace(b"py3", b"py2")
+        if fault == "extra-prose":
+            label_bytes += b"more tags\n"
     body = {
         package + "/__init__.py": b"raise AssertionError('never import')",
         folder + "METADATA": f"Metadata-Version: 2.1\nName: {label}\nVersion: 1\n".encode(),
-        folder + "WHEEL": f"Wheel-Version: 1.0\nTag: {tag}\n".encode(),
+        folder + "WHEEL": label_bytes,
     }
     if fault in {"../escape", "/absolute", "dir//file", "one\\two", "x/./f", "other.dist-info/extra"}:
         body[fault] = b"file"
@@ -40,6 +55,8 @@ def make_wheel(package, fault=None):
             if fault == "link" and not rows:
                 entry.external_attr = (stat.S_IFLNK | 0o777) << 16
             hashed = base64.urlsafe_b64encode(sha256(data).digest()).decode().rstrip("=")
+            if fault in {"hex", "hex-invalid", "mixed"} and not (fault == "mixed" and rows):
+                hashed = "a" * 64 if fault == "hex-invalid" else sha256(data).hexdigest()
             rows.append(f"{name},sha256={hashed},{len(data)}")
             wheel.writestr(entry, data)
         if fault == "gap":
@@ -79,7 +96,9 @@ def setup(tmp_path, monkeypatch):
     def prepare(fault=None):
         listings, needs, rows = [], {}, []
         for package in ("first", "second"):
-            file = stage / (package + "-1-py3-none-any.whl")
+            native = package == "second" and fault in {"native", "pure", "abi", "ambiguous"}
+            tags = "cp310-cp310-manylinux1_x86_64" if native else "py3-none-any"
+            file = stage / (package + "-1-" + tags + ".whl")
             data = make_wheel(package, fault if package == "second" else None)
             file.write_bytes(data)
             pin = sha256(data).hexdigest()
@@ -372,3 +391,51 @@ def test_changed_second_input_during_append_leaves_no_partial_catalog(setup, mon
     assert not (args.library / "blobs").exists()
     assert list((args.library / "manifests").iterdir()) == [args.base.parent]
     assert not list(args.library.glob(".incoming-*"))
+
+
+@pytest.mark.parametrize("fault,option", [("native", "--native-linux-sha256"), ("hex", "--hex-record-sha256")])
+def test_reviewed_legacy_wheel_preserves_bytes_and_reuse(setup, capsys, fault, option):
+    args = setup(fault)
+    row = args.rows[-1]
+    file = args.stage / row["filename"]
+    original = file.read_bytes()
+    pin = row["sha256"]
+    for flags in ([], [option, "0" * 64], [option, pin, option, pin]):
+        with pytest.raises(SystemExit):
+            intake.main(args.cli + flags + args.append)
+        assert not (args.library / "blobs").exists()
+    flags = [option, pin]
+    assert intake.main(args.cli + flags + args.append) == 0
+    report = json.loads(capsys.readouterr().out)
+    receipt = report["verified"][pin]
+    if fault == "native":
+        assert receipt["original_filename"] == file.name
+        assert receipt["catalog_filename"] == "second-1-cp310-cp310-linux_x86_64.whl"
+    else:
+        assert receipt["record_encoding"] == "hex-sha256"
+    assert file.read_bytes() == (args.library / "blobs" / "sha256" / pin[:2] / pin).read_bytes() == original
+    file.unlink()
+    chain = extension(args, report["extension"])
+    assert intake.main(args.cli + flags + chain + ["--reuse-archived"]) == 0
+    replay = json.loads(capsys.readouterr().out)
+    assert replay["verified"] == report["verified"]
+    assert replay["from_catalog"] == 1 and replay["reused"] == 2
+
+
+@pytest.mark.parametrize("fault", ["pure", "abi", "ambiguous", "hex-invalid", "mixed"])
+def test_review_cannot_override_identity_or_digest(setup, fault):
+    args = setup(fault)
+    option = "--hex-record-sha256" if fault in {"hex-invalid", "mixed"} else "--native-linux-sha256"
+    with pytest.raises(SystemExit):
+        intake.main(args.cli + [option, args.rows[-1]["sha256"]] + args.append)
+    assert not (args.library / "blobs").exists()
+
+
+@pytest.mark.parametrize("fault", ["skbuild", "invalid-skbuild", "extra-prose"])
+def test_skbuild_tag_trailer_only_accepts_complete_tags(setup, fault):
+    args = setup(fault)
+    if fault == "skbuild":
+        assert intake.main(args.cli) == 0
+    else:
+        with pytest.raises(SystemExit):
+            intake.main(args.cli)

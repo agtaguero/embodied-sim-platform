@@ -123,7 +123,14 @@ def wheel_tags(filename, path):
     except BadZipFile as exc:
         raise ValueError("Invalid wheel: " + filename) from exc
     expected = set(expand("-".join(fields[-3:])))
-    for tag in metadata.get_all("Tag", []):
+    tags = metadata.get_all("Tag", [])
+    # Older scikit-build emitted a blank separator immediately before the Tag lines.
+    # Only accept the exact all-Tag trailer. Do not infer tags from prose or merge two sources.
+    if not tags and metadata.get_all("Generator") == ["skbuild 0.17.6"]:
+        trailer = metadata.get_payload()
+        if isinstance(trailer, str) and re.fullmatch(r"(?:Tag: [a-zA-Z0-9._-]+\r?\n)+", trailer):
+            tags = [line.removeprefix("Tag: ") for line in trailer.splitlines()]
+    for tag in tags:
         expected.difference_update(expand(tag))
     if expected:
         raise ValueError("Wheel tags disagree with the filename: " + filename)
@@ -148,8 +155,16 @@ def available(store, filename, digest, verify, size=None):
     return True
 
 
-def stage(path, temp, pins, planned):
-    name = path.name
+def native_linux_name(filename):
+    """Narrow a reviewed manylinux1 label to the embedded CPython Linux ABI without repacking."""
+    pattern = r"[a-zA-Z0-9_.+]+-[a-zA-Z0-9_.+]+-(cp3(?:10|11))-\1-manylinux1_x86_64\.whl"
+    if not re.fullmatch(pattern, filename):
+        raise ValueError("Expected a single CPython manylinux1 x86_64 wheel")
+    return filename.removesuffix("manylinux1_x86_64.whl") + "linux_x86_64.whl"
+
+
+def stage(path, temp, pins, planned, *, native_linux=False):
+    name = native_linux_name(path.name) if native_linux else path.name
     kind = next((kind for suffix, kind in ((".whl", "wheel"), (".deb", "deb"), (".tgz", "npm"), (".tar.gz", "sdist"))
                  if name.endswith(suffix)), None)
     if not kind:

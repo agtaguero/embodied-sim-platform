@@ -3,6 +3,7 @@
 import argparse
 import base64
 import csv
+from email.parser import BytesParser
 import hashlib
 from io import TextIOWrapper
 import json
@@ -53,7 +54,7 @@ def contents(archive, size):
     return files, expanded
 
 
-def verify_records(path, filename):
+def verify_records(path, filename, *, hex_record=False, native_linux=False):
     """Stream each listed member once. Never extract or execute an archive."""
     wheel_metadata(filename, path)
     distribution, version, _, _ = parse_wheel_filename(filename)
@@ -69,6 +70,14 @@ def verify_records(path, filename):
                 or not {record, folder + "/METADATA", folder + "/WHEEL"} <= files.keys()
                 or files[record].file_size > 64 * 2**20):
             raise ValueError("Invalid wheel metadata directory or RECORD")
+        if native_linux:
+            info = files[folder + "/WHEEL"]
+            if info.file_size > 128 * 1024:
+                raise ValueError("Oversized WHEEL metadata")
+            meta = BytesParser().parsebytes(archive.read(info), headersonly=True)
+            tag = filename.removesuffix(".whl").split("-", 2)[2]
+            if meta.get_all("Tag") != [tag] or meta.get_all("Root-Is-Purelib") != ["false"]:
+                raise ValueError("Expected one matching native Linux WHEEL tag")
         remaining = set(files)
         with archive.open(record) as raw, TextIOWrapper(raw, encoding="utf-8", newline="") as table:
             for member, checksum, length in csv.reader(table, strict=True):
@@ -87,17 +96,37 @@ def verify_records(path, filename):
                     for block in iter(lambda: source.read(2**20), b""):
                         digest.update(block)
                 actual = base64.urlsafe_b64encode(digest.digest()).decode().rstrip("=")
+                if hex_record:
+                    if algo != "sha256":
+                        raise ValueError("Expected a SHA-256 hex RECORD")
+                    actual = digest.hexdigest()
                 if actual != expected:
                     raise ValueError("Wheel RECORD digest mismatch")
         if remaining:
             raise ValueError("Incomplete wheel RECORD")
-    return {"payloads": len(files) - 1, "expanded_bytes": expanded}
+    result = {"payloads": len(files) - 1, "expanded_bytes": expanded}
+    if hex_record:
+        result["record_encoding"] = "hex-sha256"
+    return result
+
+
+def reviewed_names(rows, native, hex_record):
+    by_pin = {r["sha256"]: r["filename"] for r in rows}
+    if (len(set(native)) != len(native) or len(set(hex_record)) != len(hex_record)
+            or (set(native) | set(hex_record)) - by_pin.keys()):
+        raise ValueError("Review overrides must identify unique approved digests")
+    aliases = {by_pin[pin]: materials.native_linux_name(by_pin[pin]) for pin in native}
+    if len({aliases.get(name, name) for name in by_pin.values()}) != len(rows):
+        raise ValueError("Conflicting original and local wheel names")
+    return aliases
 
 
 def ingest(args):
     plan = json.loads(fetch.reviewed(Path(args.plan[0]), args.plan[1]))
     approval = args.approval[1]
-    rows = fetch.approved_rows(plan, fetch.reviewed(Path(args.approval[0]), approval))
+    kind, sizes = fetch.source_options(args)
+    rows = fetch.approved_rows(plan, fetch.reviewed(Path(args.approval[0]), approval), kind, sizes)
+    names = reviewed_names(rows, args.native_linux_sha256, args.hex_record_sha256)
     original = args.material_catalog.absolute()
     with fetch.reserve(args.stage), tempfile.TemporaryDirectory() as workspace:
         base = MaterialCatalog(original, plan["catalog_sha256"], workspace)
@@ -106,7 +135,8 @@ def ingest(args):
         if materials.encode(expected) != materials.encode(plan):
             raise ValueError("Original plan differs from committed inputs or the pinned listing")
         manifest, parent, chain = extended_catalog(original, base, args.extension)
-        pending, archived = fetch.pending(args.stage, rows, approval, catalog=parent if args.reuse_archived else None)
+        pending, archived = fetch.pending(args.stage, rows, approval, catalog=parent if args.reuse_archived else None,
+                                          catalog_names=names)
         missing = {r["sha256"]: r["bytes"] for r in pending}
         selected = {row["sha256"] for row in rows}
         result = {"plan_sha256": args.plan[1], "approved_sha256": approval, "catalog_chain": chain,
@@ -118,10 +148,11 @@ def ingest(args):
         for row in rows:
             if row["sha256"] in missing:
                 continue
-            name, pin = row["filename"], row["sha256"]
-            path = archived.get(name, args.stage / name)
+            original_name, pin = row["filename"], row["sha256"]
+            name = names.get(original_name, original_name)
+            path = archived.get(original_name, args.stage / original_name)
             # pending() already checked the complete catalog object when no staged copy exists.
-            if name in archived:
+            if original_name in archived:
                 materials.wheel_tags(name, path)
                 result["reused"] += 1
             elif materials.available(parent, name, pin, True, row["bytes"]):
@@ -129,8 +160,12 @@ def ingest(args):
             else:
                 materials.wheel_tags(name, path)
                 result["append_bytes"] += row["bytes"]
-                additions.append(row)
-            result["verified"][pin] = verify_records(path, name)
+                additions.append({**row, "catalog_filename": name})
+            info = verify_records(path, name, native_linux=name != original_name,
+                                  hex_record=pin in args.hex_record_sha256)
+            if name != original_name:
+                info.update(original_filename=original_name, catalog_filename=name)
+            result["verified"][pin] = info
         if args.append_bytes is not None:
             if (missing or args.append_bytes != result["append_bytes"] or args.min_free_bytes is None
                     or args.min_free_bytes < 0):
@@ -159,7 +194,9 @@ def append(manifest, parent, review, directory, additions, reserve):
             if not stat.S_ISREG(info.st_mode) or info.st_size != row["bytes"] or pin in objects:
                 raise ValueError("Changed file or conflicting parent object")
             target = temp / pin
-            entry, obj = materials.stage(path, target, {("wheel", pin): ({name}, row["bytes"])}, info)
+            label = row.get("catalog_filename", name)
+            entry, obj = materials.stage(path, target, {("wheel", pin): ({label}, row["bytes"])}, info,
+                                         native_linux=label != name)
             staged[pin] = target
             items["wheel:sha256:" + pin] = entry
             objects[pin] = obj
@@ -169,7 +206,7 @@ def append(manifest, parent, review, directory, additions, reserve):
     target = parent.root / "manifests" / result["batch"] / "catalog.json"
     _, current, _ = extended_catalog(manifest, parent, [(target, result["catalog_sha256"])])
     for row in additions:
-        if not materials.available(current, row["filename"], row["sha256"], True, row["bytes"]):
+        if not materials.available(current, row.get("catalog_filename", row["filename"]), row["sha256"], True, row["bytes"]):
             raise ValueError("New catalog did not retain a wheel")
     return result
 
@@ -186,6 +223,12 @@ def main(argv=None):
                         help="Read archived wheels from the last verified catalog using original stage receipts")
     parser.add_argument("--append-bytes", type=int, help="Write only this exact amount of new catalog input")
     parser.add_argument("--min-free-bytes", type=int)
+    parser.add_argument("--native-linux-sha256", action="append", default=[],
+                        help="Catalog this reviewed manylinux1 wheel under its exact embedded CPython Linux tag")
+    parser.add_argument("--hex-record-sha256", action="append", default=[],
+                        help="Check a reviewed legacy wheel with hexadecimal SHA-256 hashes in every RECORD row")
+    parser.add_argument("--vendor-sizes", nargs=2, metavar=("JSONL", "SHA256"))
+    parser.set_defaults(source_archives=False)
     args = parser.parse_args(argv)
     try:
         result = ingest(args)

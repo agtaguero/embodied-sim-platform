@@ -121,7 +121,7 @@ def reserve(root):
         os.close(fd)
 
 
-def pending(root, rows, approval, *, catalog=None):
+def pending(root, rows, approval, *, catalog=None, catalog_names=None):
     """Match receipts to staged bytes or an explicitly pinned catalog. Never repair a broken pair."""
     if root != root.resolve() or not root.is_dir() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise ValueError("Use a private, ordinary staging directory")
@@ -131,7 +131,10 @@ def pending(root, rows, approval, *, catalog=None):
         name = row["filename"]
         wheel = root / name
         receipt = root / (name + ".json")
-        stored = catalog.wheels.get(name) if catalog is not None else None
+        catalog_name = (catalog_names or {}).get(name, name)
+        stored = catalog.wheels.get(catalog_name) if catalog is not None else None
+        if catalog is not None and name != catalog_name and name in catalog.wheels:
+            raise ValueError("Original and local wheel names conflict")
         if stored is not None and stored != row["sha256"]:
             raise ValueError("Reuse catalog disagrees with approval")
         if name not in unknown:
