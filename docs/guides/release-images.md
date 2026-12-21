@@ -271,6 +271,42 @@ python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_
 退出时清理临时副本，不安装、不从用户环境或网络补件。子命令的独立校验、构建前置条件和授权边界保持不变。
 此入口不替代测试框架、编译工具链、Docker、原生运行环境或切换与退役验收。
 
+### 从构件库批量复建原生候选
+
+[批次入口](../../scripts/dev/build_native_batch.py)处理尚未取得独立发布资格的原生候选。
+它按提交变化选择角色，先核对全部选中角色的原件和构建输入，再串行使用本机 BuildKit。
+只需要核对材料时用 `--review-only`。以下首轮示例还执行有总量上限的缓存构建。
+
+先在站点私有位置准备 `sim-platform-native-inputs.v1` JSON。所有摘要均为已独立核对的小写 SHA-256。
+
+| 字段 | 来源 |
+| --- | --- |
+| `schema` | `sim-platform-native-inputs.v1` |
+| `catalog`、`libero_catalog`、`base_inputs` | 各含 `batch` 和 `sha256`。前两份指向构件库 `manifests/<批次>/catalog.json`，LIBERO 使用双次构建时的原始批次。第三份指向 `manifests/<批次>/inputs.json` |
+| `products_sha256` | [构建成品归档](../../scripts/dev/store_candidate_products.py)的 `manifests/products-<摘要>/index.json` 摘要。按角色还原源码包构建产物、工具链输入和原始回执 |
+| `fork_repack_sha256` | 已存档的 RoboCasa 专用 OpenPI 源码重打包件摘要 |
+| `torch_cuda_arch_list` | 与目标 GPU 兼容的 cuRobo 编译架构字符串，按站点配置 |
+| `peak_bytes` | 按工具支持的全部角色提供每次构建峰值字节预算，各为正整数。选择子集时仍保留完整预算 |
+
+在干净工作树中指定当前完整提交。构件库、暂存和证据使用绝对路径，暂存目录与输出父目录已存在且位于工作树和构件库外，输出目录必须全新。
+`LIMITS` 采用[本机候选限额](#限制本机候选镜像)。`RESERVE`、`TAR_LIMIT`、`CACHE_LIMIT` 分别是暂存保留量、单个基础镜像归档上限和构建缓存总上限，单位均为字节。
+
+```bash
+python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_SHA256" \
+  build_native_batch --commit "$COMMIT" --profile "$PROFILE" "$PROFILE_SHA256" \
+  --limits "$LIMITS" "$LIMITS_SHA256" --library "$LIBRARY" --scratch-directory "$SCRATCH" \
+  --scratch-free-bytes "$RESERVE" --max-base-tar-bytes "$TAR_LIMIT" \
+  --output "$NEW_RECEIPTS" --initial --cache-only "$CACHE_LIMIT"
+```
+
+- 省略 `--role` 核对全部候选，或重复指定不同角色。批次执行期间保持提交和镜像库存不变。
+- 下一轮换新输出目录，将 `--initial` 换为 `--since "$PREVIOUS/summary.json" "$SUMMARY_SHA256"`。
+  仅复用同一输入配置与角色集合、可追溯到祖先提交的完整缓存批次。保留相邻的每个角色的 `<角色>.review.json` 和 `<角色>.cache.json` 回执及原提交。
+  `reuse` 表示沿用已核过的构建记录，不能保证缓存层仍驻留。检验冷恢复时另做实际构建。
+- 失败或中断保留现场。只有 `request.json`、部分回执或仅材料预检的批次不能用作增量基线。修复后从最近完整缓存批次重试。
+  输入配置、角色集改变或没有可信基线时使用 `--initial`。
+- 缓存批次不加载标签、发布或部署。需要运行容器时单独校验加载回执和本机引用。候选的 `release_eligible` 保持为假。
+
 ### LIBERO 评测原件
 
 评测和历史回放使用独立环境。[评测原件锁](../../config/runtime-specs/libero/evaluation-inputs.lock.json)按 Linux amd64、CPython 3.10.12 固定两份需求的并集。核对原件时使用已记下的目录摘要，不执行归档代码。以下命令默认只对索引，首次复核构件或有损坏迹象时追加 `--verify-payloads` 核验内容和 wheel 标签。

@@ -618,6 +618,8 @@ Linux 上的基础镜像导入、直接构建和批量构建共用同一网络�
 
 ### 原生镜像构建
 
+工作站上尚未登记发布的角色可先[从构件库批量复建原生候选](release-images.md#从构件库批量复建原生候选)。缓存复建与以下发布用构建分开记录。
+
 原生镜像使用 `native --native-build <材料清单> --receipt <新文件>`。从仓库根目录给出
 `config/runtime-specs/<系列>/<文件>.json`。构建器从 `--commit` 提取角色目录、Dockerfile、
 材料清单和平台锁，系统包及运行时锁也须在该提交的 `config/runtime-specs/` 内。
