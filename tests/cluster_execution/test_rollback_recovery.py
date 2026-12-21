@@ -154,6 +154,8 @@ def test_legacy_rollback_with_explicit_target_and_equal_values_can_finish(applie
     case.resume()
     assert case.actions == [("auxiliary", "r1")] and case.readbacks == [3]
     assert inventory.read(case.state)["current"]["revision"] == "r3" and not case.pending.exists()
+    saved = inventory.read(case.state.with_name("observed-r3.json"))
+    assert not {"appliedChart", "rollbackChartReview", "deliveryQualifications"}.intersection(saved)
 
 
 def test_retry_readback_after_helm_already_applied(interrupted_retry):
@@ -199,7 +201,7 @@ def test_retry_only_from_the_exact_failed_revision(interrupted_retry, monkeypatc
     assert not case.actions and inventory.read(case.state) == state and inventory.read(case.pending) == journal
 
 
-def interrupt_commit(case, monkeypatch):
+def interrupt_commit(case, monkeypatch, operation=None):
     write = inventory.write
 
     def interrupt(path, data):
@@ -210,7 +212,7 @@ def interrupt_commit(case, monkeypatch):
     with monkeypatch.context() as fault:
         fault.setattr(inventory, "write", interrupt)
         with pytest.raises(KeyboardInterrupt):
-            case.resume()
+            (operation or case.resume)()
     assert inventory.read(case.state)["current"]["revision"] == f"r{case.version}" and case.pending.is_file()
     case.actions.clear()
     case.readbacks.clear()
@@ -455,6 +457,101 @@ def chart_rollback(rollback, monkeypatch, tmp_path):
     return case
 
 
+def standalone_confirmation(path, release):
+    record = inventory.read(path)
+    record.pop("appliedChart")
+    digest = flow.records({"current": release})["web"]
+    job = dict(manifest=digest, jobUID="original-job", pods={"original-pod": digest},
+               commandSha256="1" * 64, stageSha256="2" * 64, proofSha256="3" * 64, sealedSha256="4" * 64)
+    summary = dict(revision=release["revision"], planSha256="5" * 64, roles={"web": job})
+    inventory.write(path, dict(record, deliveryPlanSha256=summary["planSha256"], deliveryQualifications=summary))
+    return summary
+
+
+@pytest.mark.parametrize("failure", [None, "lost-reply", "ledger"])
+def test_rollback_keeps_standalone_qualification_without_certifying_a_chart(chart_rollback, monkeypatch, failure):
+    case = chart_rollback
+    job = standalone_confirmation(case.origin, inventory.read(case.state)["rollback"])
+    original = case.origin.read_bytes()
+    if failure == "lost-reply":
+        case.interrupt_primary = True
+        with pytest.raises(KeyboardInterrupt):
+            case.resume()
+    elif failure == "ledger":
+        interrupt_commit(case, monkeypatch)
+    if failure:
+        assert inventory.read(case.pending)["rollbackChartReadbackSha256"] == sha256(original).hexdigest()
+    case.resume()
+    assert case.origin.read_bytes() == original and not case.pending.exists()
+    saved = inventory.read(case.state.with_name("observed-r3.json"))
+    assert saved["deliveryQualifications"] == job and saved["rollbackChartReview"] == "r1"
+    assert "appliedChart" not in saved and "deliveryPlanSha256" not in saved
+    event = case.review()
+    assert "applied_chart" not in event and event["decision"] == "deployment-review"
+
+
+@pytest.mark.parametrize("fault", ["target", "journal", "missing", "replaced", "review"])
+def test_rollback_journal_retained_for_changed_standalone_qualification(chart_rollback, monkeypatch, fault):
+    case = chart_rollback
+    standalone_confirmation(case.origin, inventory.read(case.state)["rollback"])
+    if fault == "target":
+        case.interrupt_primary = True
+        with pytest.raises(KeyboardInterrupt):
+            case.resume()
+        case.actions.clear()
+        path = case.origin
+    else:
+        interrupt_commit(case, monkeypatch)
+        path = case.state.with_name("observed-r3.json")
+    record = inventory.read(path)
+    if fault == "journal":
+        path = case.pending
+        record = inventory.read(path)
+        record.pop("rollbackChartReadbackSha256")
+    elif fault == "missing":
+        record.pop("deliveryQualifications")
+    elif fault == "review":
+        record.pop("rollbackChartReview")
+    else:
+        record["deliveryQualifications"]["roles"]["web"]["jobUID"] = "another-valid-job"
+    inventory.write(path, record)
+    previous = case.pending.read_bytes(), case.state.read_bytes()
+    with pytest.raises(ValueError, match="chart|qualification"):
+        case.resume()
+    assert not case.actions and (case.pending.read_bytes(), case.state.read_bytes()) == previous
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_withdrawing_a_failed_rollback_keeps_its_target_pinned(chart_rollback, monkeypatch, when):
+    case = chart_rollback
+    standalone_confirmation(case.origin, inventory.read(case.state)["rollback"])
+    case.fail_aux = True
+    with pytest.raises(RuntimeError, match="auxiliary interrupted"):
+        case.resume()
+    case.actions.clear()
+    prior = inventory.read(case.origin)
+    changed = deepcopy(prior)
+    changed["deliveryQualifications"]["roles"]["web"]["proofSha256"] = "0" * 64
+    original = flow.live_readback
+
+    def change_target(*args, **kwargs):
+        result = original(*args, **kwargs)
+        inventory.write(case.origin, changed)
+        return result
+
+    with monkeypatch.context() as patch:
+        if when == "during":
+            patch.setattr(flow, "live_readback", change_target)
+        else:
+            inventory.write(case.origin, changed)
+        with pytest.raises(ValueError, match="chart|qualification"):
+            case.withdraw()
+    assert case.pending.exists() and (when == "during" or not case.actions)
+    inventory.write(case.origin, prior)
+    case.withdraw()
+    assert not case.pending.exists() and inventory.read(case.state)["current"]["revision"] == "r2"
+
+
 @pytest.fixture
 def chart_withdrawal(chart_rollback):
     """A separate upgrade failed. Helm restored the accepted values, possibly as r4."""
@@ -472,6 +569,54 @@ def chart_withdrawal(chart_rollback):
     case.version = 4
     case.history[4] = deepcopy(case.history[2])
     return case
+
+
+def test_withdrawal_preserves_standalone_qualification_on_the_new_revision(chart_withdrawal):
+    case = chart_withdrawal
+    job = standalone_confirmation(case.accepted, inventory.read(case.state)["current"])
+    previous = case.accepted.read_bytes()
+    case.withdraw()
+    saved = inventory.read(case.state.with_name("observed-r4.json"))
+    assert case.accepted.read_bytes() == previous and not case.pending.exists()
+    assert saved["deliveryQualifications"] == job and saved["rollbackChartReview"] == "r2"
+    assert "appliedChart" not in saved and "deliveryPlanSha256" not in saved
+
+
+@pytest.mark.parametrize("fault", ["missing", "replaced", "invented", "chart", "predecessor"])
+def test_committed_withdrawal_rechecks_the_original_evidence_before_cleanup(chart_withdrawal, monkeypatch, fault):
+    case = chart_withdrawal
+    original = inventory.read(case.accepted)
+    job = standalone_confirmation(case.accepted, inventory.read(case.state)["current"])
+    if fault in {"invented", "chart"}:
+        inventory.write(case.accepted, original)
+    interrupt_commit(case, monkeypatch, case.withdraw)
+    path = case.state.with_name("observed-r4.json")
+    saved = inventory.read(path)
+    changed = deepcopy(saved)
+    journal = inventory.read(case.pending)
+    if fault == "predecessor":
+        inventory.write(case.pending, dict(journal, rollback=None))
+        del changed["deliveryQualifications"]
+    elif fault == "missing":
+        del changed["deliveryQualifications"]
+    elif fault == "replaced":
+        changed["deliveryQualifications"]["roles"]["web"]["jobUID"] = "unrelated-job"
+    elif fault == "invented":
+        changed["deliveryQualifications"] = job
+    else:
+        del changed["rollbackChartReview"]
+        changed["appliedChart"] = flow.site_chart.receipt(
+            inventory.ROOT, case.state.parent, inventory.read(case.state)["current"], changed,
+            case.source, original["appliedChart"]["chart_sha256"])
+    inventory.write(path, changed)
+    before = case.state.read_bytes(), case.pending.read_bytes()
+    with pytest.raises(ValueError, match="qualification|chart|original accepted"):
+        case.withdraw()
+    assert (case.state.read_bytes(), case.pending.read_bytes()) == before
+    inventory.write(case.pending, journal)
+    inventory.write(path, saved)
+    case.withdraw()
+    assert not case.pending.exists() and inventory.read(path) == saved and not case.actions
 
 
 @pytest.mark.parametrize("proven", [True, False])

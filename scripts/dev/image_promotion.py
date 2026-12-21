@@ -979,13 +979,13 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             return result
         legacy_path = directory / "legacy-bindings.json"
         legacy = inventory.read(legacy_path) if legacy_path.exists() else {}
+        chart_pin = None
+        if pending and "rollbackChartReadbackSha256" in pending:
+            chart_pin = pending.pop("rollbackChartReadbackSha256")
+            if (not rollback_target or not isinstance(chart_pin, str)
+                    or not re.fullmatch("[a-f0-9]{64}", chart_pin)):
+                raise ValueError("Invalid rollback chart readback fingerprint")
         if args.command == "rollback":
-            chart_pin = None
-            if pending and "rollbackChartReadbackSha256" in pending:
-                chart_pin = pending.pop("rollbackChartReadbackSha256")
-                if (not rollback_target or not isinstance(chart_pin, str)
-                        or not re.fullmatch("[a-f0-9]{64}", chart_pin)):
-                    raise ValueError("Invalid rollback chart readback fingerprint")
             retry_from = None
             if pending and "rollbackRetryFrom" in pending:
                 retry_from = pending.pop("rollbackRetryFrom")
@@ -1024,7 +1024,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             check_values(site_for_revision(site, target_values), restored, target_values, allowed)
             target_overlay = image_overlay(target_values)
             expected_digest = bindings_digest(target["revision"], target_overlay)
-            target_chart = site_chart.rollback_target(inventory.ROOT, directory, target, chart_pin)
+            target_chart = site_chart.rollback_target(inventory.ROOT, directory, target, chart_pin,
+                                                      resuming=rollback_target is not None)
             origin = _observation(directory, target["revision"])
             previous_digest = origin.get("imageBindingsDigest")
             if any(d and d != expected_digest for d in (previous_digest, rollback_digest)):
@@ -1282,8 +1283,19 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("The primary Helm release must finish recovery before withdrawal")
                 rev = "r" + str(actual["version"])
                 accepted = state["current"]["revision"]
+                # A withdrawal can advance the ledger before retiring the pending release.
+                # Its rollback slot still names the original accepted revision.
+                source = pending.get("rollback")
+                committed = state != pending and (
+                    revision_number(accepted) >= revision_number(args.revision)
+                    or source is not None and source["revision"] != accepted)
+                if committed:
+                    if (not source or revision_number(source["revision"]) >= revision_number(accepted)
+                            or dict(source, revision=accepted) != state["current"]):
+                        raise ValueError("Withdrawal recovery differs from the original accepted images")
+                    source_pin = site_chart.rollback_target(inventory.ROOT, directory, source, None)
                 if rev != accepted:
-                    accepted_chart = site_chart.baseline(inventory.ROOT, directory, state["current"])
+                    accepted_chart = site_chart.rollback_target(inventory.ROOT, directory, state["current"], None)
                 origin = _observation(directory, accepted)
                 expected_settings = observed_settings(origin)
                 values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
@@ -1298,6 +1310,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     if rollback_target:
                         if not state["rollback"] or rollback_target != state["rollback"]["revision"]:
                             raise ValueError("Rollback recovery target differs from the accepted ledger")
+                        site_chart.rollback_target(inventory.ROOT, directory, state["rollback"], chart_pin, resuming=True)
                         slots = [accepted_values, command_json([*values, rollback_target[1:]])]
                         settings_digest(slots[1], observed_settings(_observation(directory, rollback_target)), rollback_settings)
                         workload_keys = slots[0].get("releaseWorkloadImages", {}) | slots[1].get("releaseWorkloadImages", {})
@@ -1329,6 +1342,12 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                         inventory.write(following, inventory.read(saved))
                 previous["current"]["revision"] = rev
                 observed = live_readback(site, previous, formal, legacy, values_fingerprint=expected_settings)
+                if rollback_target:
+                    # Preserve the journal if the attempted target changed during live recovery.
+                    site_chart.rollback_target(inventory.ROOT, directory, state["rollback"], chart_pin, resuming=True)
+                if committed:
+                    site_chart.verify_restored(inventory.ROOT, directory, state["current"], source["revision"],
+                                               source_pin and source_pin["observed_sha256"], withdrawal=True)
                 expected_digest = origin.get("imageBindingsDigest")
                 if expected_digest and rev == accepted and observed.get("imageBindingsDigest") != expected_digest:
                     raise ValueError("Withdrawal did not restore the last confirmed image bindings")

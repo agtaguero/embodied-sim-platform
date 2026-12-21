@@ -828,5 +828,14 @@ def test_standalone_confirmation_retains_the_prepared_job_after_interruption(tri
     snapshot = ledger.read(trial.pending)["deliveryQualifications"]
     trial.fail_readback = False
     trial.call("confirm")
-    assert ledger.read(trial.base / "observed-r3.json")["deliveryQualifications"] == snapshot
+    saved = trial.base / "observed-r3.json"
+    assert ledger.read(saved)["deliveryQualifications"] == snapshot
     assert trial.actions.count("upgrade") == 1
+    current = ledger.read(trial.station.path)["current"]
+    assert site_chart.baseline(trial.station.repo, trial.base, current) is None
+    prior = site_chart.rollback_target(trial.station.repo, trial.base, current, None)
+    assert prior["observed_sha256"] == pin(saved)[1]
+    observed = {"revision": "r5"}
+    site_chart.restored(trial.station.repo, trial.base, dict(current, revision="r5"), observed, current, prior,
+                        executed=True)
+    assert observed == {"revision": "r5", "deliveryQualifications": snapshot, "rollbackChartReview": "r3"}
