@@ -585,6 +585,14 @@ python3 -B scripts/dev/review_local_image_retention.py \
 未提供回执时保留原来的清单试算，`check_receipts_verified` 为假。
 所有方式均不查外部集群、恢复点或其他消费者。处理前须核对这些引用，单独确认清理范围。
 
+要核算下一轮普通构建，传入 `--limits` 后每个角色追加一次 `--reserve-build ROLE PEAK_BYTES`。
+例如 `--reserve-build web "$WEB_PEAK" --reserve-build worker-data "$DATA_PEAK"`。每个角色按新增一个标签、
+一个配置和完整峰值计算，保留原有普通镜像。只接受正整数峰值，不能重复指定同一角色。
+`new_builds.before` 对应当前库存，`after` 只模拟去掉上文候选测试标签的结果。
+`individual` 为单独构建的限制，`blockers` 为整批限制，`shortfall` 按各自单位列出缺口数或字节数。
+两次都用实测磁盘余量，不从逻辑减量推算空闲字节。当前整批容量不足也会退出 1。
+试算不验证真实构建输入、复用、并发、暂存盘或缓存余量。实际构建仍执行[整批检查](#先核对整批构建)。
+
 ### 评审空站的首批三个镜像
 
 用 [review_cpu_pilot.py](../../scripts/dev/review_cpu_pilot.py) 复核同一提交上以 `--initial` 完成的整批结果。

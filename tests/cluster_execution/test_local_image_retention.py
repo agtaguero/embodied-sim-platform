@@ -183,6 +183,56 @@ def write(path, data):
     return [str(path), sha256(raw).hexdigest()]
 
 
+def test_next_build_projection_separates_role_counts_and_batch_bytes():
+    state, coverage = reports()
+    limits = dict(LIMITS, max_tags=3, max_ids=3, max_logical_bytes=28, reserve_bytes=5)
+    result = audit.review(state, coverage, limits=limits, reserve=[("control", "9"), ("web", "10")])
+    current = result["new_builds"]["before"]
+    after = result["new_builds"]["after"]
+    assert current["reserved_bytes"] == after["reserved_bytes"] == 19
+    assert current["blockers"] == ["control:max_role_builds", "max_ids", "max_logical_bytes", "max_tags"]
+    assert after["blockers"] == ["control:max_role_builds", "max_logical_bytes"]
+    assert after["individual"]["web"] == [] and after["individual"]["control"] == ["max_role_builds"]
+    assert after["projected"] == {"tags": 3, "ids": 3, "logical_bytes": 29}
+    assert after["shortfall"] == {"control:max_role_builds": 1, "max_logical_bytes": 1}
+    assert after["projected"]["logical_bytes"] - current["projected"]["logical_bytes"] == -10
+    assert not result["deletion_authorized"]
+
+
+def test_no_credit_for_disk_space_and_no_use_of_protected_tags():
+    state, coverage = reports()
+    limits = dict(LIMITS, max_tags=2, max_ids=2, max_logical_bytes=99, reserve_bytes=17)
+    projected = audit.review(state, coverage, limits=limits, reserve=[("web", "9")])["new_builds"]
+    assert projected["after"]["blockers"] == ["reserve_bytes"]
+    assert projected["after"]["shortfall"] == {"reserve_bytes": 1}
+    assert projected["after"]["individual"]["web"] == ["reserve_bytes"]
+    held = audit.review(state, coverage, limits=limits, reserve=[("web", "9")], keep=[WARM])["new_builds"]
+    assert held["after"] == projected["before"] == held["before"]
+
+
+def test_reserve_cli_keeps_current_limits_and_flags_an_impossible_batch(tmp_path, capsys):
+    state, coverage = reports()
+    limits = dict(LIMITS, max_tags=5, max_ids=5, max_role_checks=2, max_logical_bytes=29, reserve_bytes=4)
+    args = ["--inventory", *write(tmp_path / "inventory", state), "--coverage", *write(tmp_path / "coverage", coverage),
+            "--limits", *write(tmp_path / "limits", limits), "--reserve-build", "web", "8"]
+    assert audit.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["new_builds"]["before"]["blockers"] == []
+    assert audit.main([*args, "--reserve-build", "worker-data", "8"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["new_builds"]["before"]["shortfall"] == {"max_logical_bytes": 7}
+    assert not report["new_builds"]["after"]["blockers"]
+
+
+@pytest.mark.parametrize("requests", [[("control", "1"), ("control", "2")], [("../tmp", "1")],
+                                       [("web", "0")], [("web", "3.5")], [("web", "-2")], [("web", True)]])
+def test_invalid_reservations_are_not_estimates(requests):
+    state, coverage = reports()
+    with pytest.raises(ValueError):
+        audit.review(state, coverage, limits=LIMITS, reserve=requests)
+    with pytest.raises(ValueError):
+        audit.review(state, coverage, reserve=[("web", "10")])
+
+
 def test_cli_reads_only_the_pinned_files(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(inv, "snapshot", lambda: pytest.fail("Docker must not be contacted"))
     state, coverage = reports()

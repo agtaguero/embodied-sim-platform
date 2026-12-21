@@ -199,7 +199,39 @@ def _check_pairs(receipts, checks, matched, images, objects, index):
                 legacy_config_only=len(legacy), input_sha256=fingerprints), legacy
 
 
-def review(state, report, *, limits=None, keep=(), inspect_layers=False, receipts=()):
+def _project_builds(state, before, after, limits, reserve):
+    if limits is None:
+        raise ValueError("Specify all six site limits to reserve new builds")
+    peaks = {}
+    for role, peak in reserve:
+        if (not inventory.ROLE.fullmatch(role) or role in peaks or not isinstance(peak, str)
+                or not re.fullmatch(r"[1-9][0-9]*", peak)):
+            raise ValueError("Provide one positive peak in bytes per distinct role")
+        peaks[role] = int(peak)
+
+    def project(totals):
+        # Held configurations, including any with unexpected metadata, remain in both cases.
+        view = dict(state, **totals)
+        count, size = len(peaks), sum(peaks.values())
+        gaps = inventory.capacity_shortfall(view, limits, count, size)
+        blocked = list(gaps)
+        individual = {}
+        for role, peak in peaks.items():
+            reasons = inventory.role_blockers(view, role, "build", limits)
+            individual[role] = sorted(reasons + inventory.capacity_blockers(view, limits, 1, peak))
+            blocked.extend(f"{role}:{key}" for key in reasons)
+            if "max_role_builds" in reasons:
+                builds = totals["roles"].get(role, {}).get("build", 0)
+                gaps[role + ":max_role_builds"] = builds + 1 - limits["max_role_builds"]
+        projected = dict(tags=totals["tags"] + count, ids=totals["ids"] + count,
+                         logical_bytes=totals["logical_bytes"] + size)
+        return dict(reserved_bytes=size, projected=projected, shortfall=gaps, individual=individual,
+                    blockers=sorted(blocked))
+
+    return dict(peaks=peaks, before=project(before), after=project(after))
+
+
+def review(state, report, *, limits=None, keep=(), inspect_layers=False, receipts=(), reserve=()):
     """Retain every ordinary tag. Source dates do not establish build or publication order."""
     if limits is not None and (not isinstance(limits, dict) or limits.keys() != LIMITS
                                or any(type(n) is not int or n < 0 for n in limits.values())):
@@ -281,6 +313,7 @@ def review(state, report, *, limits=None, keep=(), inspect_layers=False, receipt
         all_ordinary_tags_retained=True, minimum_ordinary_configs=2, unresolved_keep=unresolved,
         check_receipts_verified=evidence is not None, pair_receipts=evidence,
         docker_snapshot_compared=report["docker"] is not None,
+        new_builds=_project_builds(state, before, after, limits, reserve) if reserve else None,
         coverage=joined, verification="layers-and-diff-ids" if verified else "metadata-only",
         holds={k: sorted(v) for k, v in holds.items() if v}, blockers=blockers, roles=roles, before=before, limits=limits,
         docker_free_bytes=state["docker_free_bytes"],
@@ -293,6 +326,8 @@ def main(argv=None):
     for option in ("inventory", "coverage", "limits"):
         parser.add_argument("--" + option, metavar=("FILE", "SHA256"), nargs=2, required=option != "limits")
     parser.add_argument("--keep", action="append", default=[], help="Protect a full local tag, configuration or manifest digest")
+    parser.add_argument("--reserve-build", action="append", nargs=2, metavar=("ROLE", "PEAK_BYTES"),
+                        help="Model a new ordinary configuration per role, individually and together")
     parser.add_argument("--pair-receipt", action="append", nargs=2, metavar=("FILE", "SHA256"),
                         help="Verify all cold/warm checks and their matching sealed builds, one pin per file")
     parser.add_argument("--inspect-layers", action="store_true", help="Read local layer chains and numeric history sizes")
@@ -300,13 +335,15 @@ def main(argv=None):
     try:
         read = candidates.staged.pinned
         result = review(read(*args.inventory), read(*args.coverage), keep=args.keep, inspect_layers=args.inspect_layers,
-                        limits=read(*args.limits) if args.limits else None, receipts=args.pair_receipt)
+                        limits=read(*args.limits) if args.limits else None,
+                        receipts=args.pair_receipt, reserve=args.reserve_build)
         result.update(inventory_sha256=args.inventory[1], coverage_sha256=args.coverage[1],
                       limits_sha256=args.limits[1] if args.limits else None)
     except (KeyError, TypeError, AttributeError, ValueError, OSError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
-    return int(bool(result["blockers"] or result["before"]["over_limits"]
+    pending = result["new_builds"]
+    return int(bool(result["blockers"] or result["before"]["over_limits"] or (pending and pending["before"]["blockers"])
                     or result["coverage"]["unsealed"] or result["coverage"]["conflict"]))
 
 

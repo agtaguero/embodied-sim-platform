@@ -132,18 +132,23 @@ def snapshot():
                      untagged=untagged, docker_device=Path(root).stat().st_dev)
 
 
-def capacity_blockers(state, limits, count, peak):
-    """Reserve a separate tag and config for each new result, without estimating layer sharing."""
+def capacity_shortfall(state, limits, count, peak):
+    """Reserve one tag and config per new result. Do not give credit for expected layer sharing."""
     if not count:
-        return []
-    blocked = [k for k, requested in (
+        return {}
+    gaps = {k: requested - limits[k] for k, requested in (
         ("max_ids", state["ids"] + count),
         ("max_tags", state["tags"] + count),
         ("max_logical_bytes", state["logical_bytes"] + peak),
-    ) if requested > limits[k]]
-    if state["docker_free_bytes"] < limits["reserve_bytes"] + peak:
-        blocked.append("reserve_bytes")
-    return blocked
+    ) if requested > limits[k]}
+    deficit = limits["reserve_bytes"] + peak - state["docker_free_bytes"]
+    if deficit > 0:
+        gaps["reserve_bytes"] = deficit
+    return gaps
+
+
+def capacity_blockers(state, limits, count, peak):
+    return list(capacity_shortfall(state, limits, count, peak))
 
 
 def workspace_blockers(state, limits, options, peaks, *, staging=0):
@@ -228,6 +233,18 @@ def cache_snapshot(scratch):
                 same_filesystem=Path(root).stat().st_dev == scratch.stat().st_dev)
 
 
+def role_blockers(state, role, kind, limits):
+    """Check one new tag, separately from batch-wide counts and disk capacity."""
+    blocked = []
+    if any(not item["expected_metadata"] and any(name.startswith(PREFIX + role + ":") for name in item["tags"])
+           for item in state["objects"].values()):
+        blocked.append("unexpected-image-metadata")
+    key = "max_role_" + kind + "s"
+    if state["roles"].get(role, {}).get(kind, 0) + 1 > limits[key]:
+        blocked.append(key)
+    return blocked
+
+
 def decide(state, tag, limits, peak):
     """Check before a single serialized build. Logical sizes never estimate recoverable bytes."""
     validate_limits(limits, peak)
@@ -235,19 +252,13 @@ def decide(state, tag, limits, peak):
     match = TAG.fullmatch(label)
     if not tag.startswith(PREFIX) or not ROLE.fullmatch(role) or not match:
         raise ValueError("Expected a single project build tag")
-    blocked = []
     for ident, item in state["objects"].items():
         if tag in item["tags"]:
             if not item["expected_metadata"]:
                 return {"decision": "hold", "blockers": ["unexpected-image-metadata"]}
             return {"decision": "existing", "local_id": ident, "blockers": []}
-        if not item["expected_metadata"] and any(name.startswith(PREFIX + role + ":") for name in item["tags"]):
-            blocked.append("unexpected-image-metadata")
-    row = state["roles"].get(role, {})
     kind = "build" if match[1] == "build" else "check"
-    key = "max_role_" + kind + "s"
-    if row.get(kind, 0) + 1 > limits[key]:
-        blocked.append(key)
+    blocked = role_blockers(state, role, kind, limits)
     blocked.extend(capacity_blockers(state, limits, 1, peak))
     return {"decision": "hold" if blocked else "build", "blockers": sorted(set(blocked))}
 
