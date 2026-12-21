@@ -716,8 +716,9 @@ transfer+=(--include-regression --test-catalog-chain "$TEST_CHAIN" "$TEST_CHAIN_
   `regression.maniskill_wheel` 相对路径拼为绝对路径。业务构建仍用原业务链。
 - 已[归档 Panda 测试子树](release-images.md#生成本地软件回归回执)时，给转存和回归命令都加 `--panda-from-catalog`。
   以 `regression.panda_materials` 的提交、根树及包摘要核对副本。此时不需要独立的 Menagerie Git 库。
-- 另按 `regression.required_git` 核对平台提交、未封入测试链的 Panda 固定子树和镜像仓库测试使用的历史 Dockerfile。
-  稀疏源码库需含测试所访问的所有对象，离线时不能依赖缺件自动抓取。用新路径重新执行构件检查和回归。
+- 按 `regression.required_git` 核对平台提交和未封入测试链的 Panda 固定子树。
+  镜像仓库补测还要核对 `regression.archive_recipe` 的提交、路径、摘要和随包文件。
+  不带该文件的旧批次仍需提供对应 Git 对象。离线时不能依赖缺件自动抓取。用新路径重新执行构件检查和回归。
 
 不指定基线时按首次检查处理。省略角色则取工作站登记的现役自研角色。含导出时另传 `--export-python-image`。
 初次引导本站时显式选择已具备配方的角色。日常检查在上述命令中按需选择一个基线。

@@ -3,6 +3,7 @@
 import argparse
 from contextlib import nullcontext
 from hashlib import sha256
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -86,11 +87,9 @@ def _regression(root, commit, inputs, store, include, tools, services, panda_fro
                 archive(item["index_sha256"], item["index_bytes"])
             else:
                 recipe = json.loads(read(offline.updates.CATALOG))["oidc-recovery"]
-                if (not re.fullmatch("[0-9a-f]{40}", recipe["recipeRevision"])
-                        or not re.fullmatch(r"config/kubernetes/images/Dockerfile[.][a-zA-Z0-9_-]+", recipe["dockerfile"])
-                        or not re.fullmatch("[0-9a-f]{64}", recipe["dockerfileSha256"])):
-                    raise ValueError("Invalid historical registry test recipe")
-                git["archive_recipe"] = {key: recipe[key] for key in ("recipeRevision", "dockerfile", "dockerfileSha256")}
+                entry, data = service.archived_recipe(root, store.root, recipe)
+                include(store.root / entry["file"], entry["sha256"], data)
+                result["archive_recipe"] = entry
     return result
 
 
@@ -110,12 +109,18 @@ def select(root, commit, roles, path, checksum, extensions, defaults, *, test_ex
     locks = offline.offline_staging.expected_materials(store, review["requirements"])
     files = {}
     sizes = {}
+    generated = {}
 
-    def include(source, digest):
+    def include(source, digest, data=None):
         name = source.relative_to(store.root).as_posix()
-        size = source.stat().st_size
-        if (source != source.resolve() or not source.is_file() or size <= 0
-                or sizes.setdefault(digest, size) != size or files.setdefault(name, digest) != digest):
+        if data is None:
+            if source != source.resolve() or not source.is_file():
+                raise ValueError("Invalid input: " + name)
+            size = source.stat().st_size
+        else:
+            generated[name] = data
+            size = len(data)
+        if size <= 0 or sizes.setdefault(digest, size) != size or files.setdefault(name, digest) != digest:
             raise ValueError("Invalid or conflicting input: " + name)
 
     include(path, checksum)
@@ -168,15 +173,16 @@ def select(root, commit, roles, path, checksum, extensions, defaults, *, test_ex
     }
     if regression is not None:
         document["regression"] = regression
-    return store.root, document, chain_bytes
+    return store.root, document, chain_bytes, generated
 
 
 def _checked_copy(source, target, digest, size, existing):
-    if source != source.resolve() or not source.is_file() or source.stat().st_size != size:
+    if not isinstance(source, bytes) and (
+            source != source.resolve() or not source.is_file() or source.stat().st_size != size):
         raise ValueError("Input changed before copy: " + digest)
     target.parent.mkdir(parents=True, exist_ok=True)
     actual = sha256()
-    with source.open("rb") as stream:
+    with (BytesIO(source) if isinstance(source, bytes) else source.open("rb")) as stream:
         # Verify even distinct source files sharing a digest. Link only inside the new destination.
         with (target.open("xb") if existing is None else nullcontext()) as out:
             remaining = size
@@ -194,7 +200,7 @@ def _checked_copy(source, target, digest, size, existing):
         os.link(existing, target)
 
 
-def _transfer(root, source, selection, chain, raw, destination, reserve, *, test_chain=None):
+def _transfer(root, source, selection, chain, raw, destination, reserve, *, generated, test_chain=None):
     if (not destination.is_absolute() or destination != destination.resolve() or not destination.parent.is_dir()
             or destination.exists() or destination.is_symlink() or destination.is_relative_to(source)
             or destination.is_relative_to(root) or reserve < 0):
@@ -211,7 +217,7 @@ def _transfer(root, source, selection, chain, raw, destination, reserve, *, test
                 raise ValueError("Insufficient space during transfer")
             target = folder / name
             size = selection["object_bytes"][digest]
-            _checked_copy(source / name, target, digest, size, saved.get(digest))
+            _checked_copy(generated.get(name, source / name), target, digest, size, saved.get(digest))
             if digest not in saved:
                 saved[digest] = target
                 remaining -= size
@@ -237,7 +243,7 @@ def main(argv=None):
                         help="Independent test chain bound to --inputs. Defaults to the build chain")
     parser.add_argument("--include-tools", action="store_true", help="Include Helm and the locked Node and Nginx images")
     parser.add_argument("--include-services", choices=("persistence", "registry", "all"),
-                        help="Include service archives. Registry tests also require the historical Dockerfile in Git")
+                        help="Include service archives and the pinned historical Dockerfile for registry tests")
     parser.add_argument("--commit", required=True)
     parser.add_argument("--role", action="append", default=[])
     for key in offline.DEFAULTS:
@@ -258,7 +264,7 @@ def main(argv=None):
         tests = extensions if args.include_regression else None
         if args.test_catalog_chain:
             tests = offline.catalog_extensions(argparse.Namespace(catalog_chain=args.test_catalog_chain), path, checksum)
-        source, selection, chain = select(
+        source, selection, chain, generated = select(
             offline.build.ROOT, args.commit, args.role, Path(path), checksum, extensions,
             {key: getattr(args, key.lower()) for key in offline.DEFAULTS},
             test_extensions=tests, tools=args.include_tools, services=args.include_services,
@@ -271,7 +277,7 @@ def main(argv=None):
                 raise ValueError("Selection changed since preview")
             test_chain = catalog_chain.encode(checksum, tests) if tests else None
             _transfer(offline.build.ROOT, source, selection, chain, raw, args.destination, args.min_free_bytes,
-                      test_chain=test_chain)
+                      generated=generated, test_chain=test_chain)
     except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
     print(json.dumps(dict(selection=selection, selection_sha256=pin, copied=args.destination is not None), sort_keys=True))

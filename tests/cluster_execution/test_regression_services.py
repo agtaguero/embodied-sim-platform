@@ -53,6 +53,45 @@ def test_select_pinned_service_blobs_only(tmp_path):
         inputs.stage(root, link, tmp_path / "linked", "registry")
 
 
+def test_registry_fixture_only_replaces_missing_git_objects(tmp_path):
+    from scripts.dev.build_capability_image import git
+    from .test_plan_image_updates import commit
+
+    root = tmp_path / "project"
+    root.mkdir()
+    git(root, "init", "--quiet", "--template=")
+    path = "config/kubernetes/images/Dockerfile.platform"
+    revision = commit(root, **{path: "original"})
+    recipe = dict(recipeRevision=revision, dockerfile=path, dockerfileSha256=sha256(b"original").hexdigest())
+    store = tmp_path / "store"
+    fixture = store / "regression/recipes" / revision / path
+    fixture.parent.mkdir(parents=True)
+    fixture.write_bytes(b"other")
+    # The local file would match this substituted pin. The Git blob must win.
+    with pytest.raises(ValueError, match="registered Dockerfile"):
+        inputs.archived_recipe(root, store, dict(recipe, dockerfileSha256=sha256(b"other").hexdigest()))
+    fixture.with_suffix(".absent").write_bytes(b"original")
+    with pytest.raises(ValueError, match="path in Git"):
+        inputs.archived_recipe(root, store, dict(recipe, dockerfile=path.replace(".platform", ".absent")))
+
+    # A partial clone may have the commit and tree but lack this specific blob.
+    oid = git(root, "rev-parse", revision + ":" + path)
+    (root / ".git/objects" / oid[:2] / oid[2:]).unlink()
+    fixture.write_bytes(b"original")
+    assert inputs.archived_recipe(root, store, recipe)[1] == b"original"
+    for change in (dict(recipeRevision="1" * 40), dict(dockerfile=path + "/../other")):
+        with pytest.raises(ValueError, match="invalid archived Dockerfile|Invalid archive recipe"):
+            inputs.archived_recipe(root, store, dict(recipe, **change))
+    with fixture.open("wb") as dst:
+        dst.truncate(inputs.RECIPE_LIMIT + 1)
+    with pytest.raises(ValueError, match="invalid archived Dockerfile"):
+        inputs.archived_recipe(root, store, recipe)
+    fixture.write_bytes(b"original")
+    fixture.symlink_to(fixture.rename(tmp_path / "outside"))
+    with pytest.raises(ValueError, match="invalid archived Dockerfile"):
+        inputs.archived_recipe(root, store, recipe)
+
+
 def test_selected_assets_follow_image_catalog():
     root = Path(__file__).resolve().parents[2]
     _, roles = inputs._pins(root, "all")

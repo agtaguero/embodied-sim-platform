@@ -646,7 +646,7 @@ python3 -B -S -m scripts.dev.ingest_image_materials --commit "$MAIN_COMMIT" \
 在 `--include-regression` 后加 `--panda-from-catalog`。在本节和下文主线回归命令中，
 用 `--panda-from-catalog` 替换 `--panda-repository "$MENAGERIE_GIT"`。
 两种来源互斥。选用构件模式后，回执绑定包摘要、提交、根树和子树，缺件或读回不一致就停止。
-平台源码及仓库测试需要的历史 Dockerfile 仍由平台 Git 库提供。
+平台源码由选定的 Git 提交提供。镜像仓库补测另用一份历史 Dockerfile，可在转存时随测试构件携带。
 断网全量回归还需要同一构件目录里的 RoboCasa 分支重包、原始来源回执和 RoboTwin 评测源码包。
 构建前分别核对协议与源码摘要，将两个参考程序和必需的 OpenPI 客户端文件只读挂给测试容器。
 缺件或协议冲突会中止回归。用例以模拟环境检查参考程序的控制流程，原生仿真和模型前向仍需另验。
@@ -702,9 +702,12 @@ Helm 使用隔离配置离线渲染，Nginx 仅监听测试套接字，Node 检�
 
 [独立服务锁](../../scripts/dev/regression-services-amd64.lock.json)固定两个上游 OCI 索引、对应 linux/amd64 单平台归档和 Distribution 发行归档。按锁将所需原件放入同一构件库的
 `blobs/sha256/<摘要前两位>/<完整摘要>`。构建机只复制和核对选中的归档与索引。
-仓库补测还要从本机 Git 按 `oidc-recovery.recipeRevision` 读取登记的历史 Dockerfile 并核对摘要。
-容器只接收该文件和单提交检出，历史文件仅供比对。浅克隆缺少该对象时提前报错。
-容器在临时内存盘中提取指定文件，复核内容后再执行。数据库需要容器内有与调用者 UID 对应的用户记录。
+仓库补测先从平台 Git 库读取 `oidc-recovery.recipeRevision` 对应的 Dockerfile。
+转存时加 `--include-regression --include-services registry` 或选择 `all`，单文件随包进入
+`regression/recipes/<recipeRevision>/<dockerfile>`。仅在缺少历史提交或文件对象时使用这份副本。
+两个来源都要核对目录登记的路径和 SHA-256，文件上限 1 MiB。已知提交内路径不符、内容不符或两处均缺件时停止。
+容器只接收文件和单提交检出。该文件仅用于测试，不能补足正式发布对 Git 历史的要求。
+容器在临时内存盘中提取指定文件，复核内容后再执行。临时回归镜像按调用者非零 UID/GID 复用或补齐镜像内账户，数据库沿用本地 peer 认证。宿主账户不变。
 单次最多 8 核、16 GiB 内存，默认其中 10 GiB 分配给临时文件系统上限。连接文件和服务数据随容器退出销毁。
 保留私有目录中的 `inputs.json`、`results/services/`、`service-checks.json` 与标准输出的 `service_checks_sha256`。
 持久化补测还会停掉临时对象进程，复制已静止的临时目录，在独立端口启动原件与副本。

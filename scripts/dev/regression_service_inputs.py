@@ -17,6 +17,7 @@ MODES = {"persistence": ("postgres", "seaweedfs"), "registry": ("distribution",)
 PG_BIN = "usr/lib/postgresql/16/bin/"
 PG_SHARE = "usr/share/postgresql/16/"
 PG_COMMANDS = {"postgres", "pg_ctl", "psql", "initdb", "createdb", "dropdb", "pg_dump", "pg_restore"}
+RECIPE_LIMIT = 2**20
 
 
 def _pins(root, mode):
@@ -28,23 +29,52 @@ def _pins(root, mode):
     return sha256(data).hexdigest(), roles
 
 
-def _archived_recipe(root, directory):
-    # The registry suite uses one real archived recipe. Its commit and the surrounding Git
-    # history must not enter the single-commit test checkout.
-    catalog = json.loads((root / "config/kubernetes/images/catalog.json").read_bytes())
-    recipe = catalog["oidc-recovery"]
-    revision, path = recipe["recipeRevision"], recipe["dockerfile"]
+def _historical_blob(root, revision, path):
+    """Only a missing Git object permits using the transferred registry fixture."""
+    def info(oid):
+        row = regression_source._git(root, "cat-file", "--batch-check=%(objecttype) %(objectsize)",
+                                     input=(oid + "\n").encode()).decode().strip()
+        if row == oid + " missing":
+            return None
+        kind, size = row.split()
+        return kind, int(size)
+
+    commit = info(revision)
+    if commit is None:
+        return None
+    if commit[0] != "commit":
+        raise ValueError("Invalid archive recipe revision")
+    entry = regression_source._git(root, "ls-tree", "-z", revision, "--", path)
+    header, _, name = entry.partition(b"\t")
+    if name != path.encode() + b"\0" or not re.fullmatch(rb"100(?:644|755) blob [a-f0-9]{40}", header):
+        raise ValueError("Missing or invalid archive recipe path in Git")
+    oid = header.decode().split()[-1]
+    blob = info(oid)
+    if blob is None:
+        return None
+    if blob[0] != "blob" or not 0 < blob[1] <= RECIPE_LIMIT:
+        raise ValueError("Invalid archive recipe blob")
+    return regression_source._git(root, "cat-file", "blob", oid)
+
+
+def archived_recipe(root, store, recipe):
+    """Keep the pinned test file separate from the single-commit checkout and release inputs."""
+    revision, path, pin = recipe["recipeRevision"], recipe["dockerfile"], recipe["dockerfileSha256"]
     if (not re.fullmatch("[a-f0-9]{40}", revision)
             or not re.fullmatch(r"config/kubernetes/images/Dockerfile[.][a-zA-Z0-9_-]+", path)
-            or regression_source._git(root, "cat-file", "-t", revision) != b"commit\n"):
-        raise ValueError("Invalid archive recipe revision or path")
-    data = regression_source._git(root, "cat-file", "blob", revision + ":" + path)
-    if sha256(data).hexdigest() != recipe["dockerfileSha256"]:
+            or not re.fullmatch("[0-9a-f]{64}", pin)):
+        raise ValueError("Invalid archive recipe revision, path or digest")
+    name = f"regression/recipes/{revision}/{path}"
+    data = _historical_blob(root, revision, path)
+    if data is None:
+        source = store / name
+        if source != source.resolve() or not source.is_file() or not 0 < source.stat().st_size <= RECIPE_LIMIT:
+            raise ValueError("Missing or invalid archived Dockerfile in Git and the regression store")
+        with source.open("rb") as stream:
+            data = stream.read(RECIPE_LIMIT + 1)
+    if not 0 < len(data) <= RECIPE_LIMIT or sha256(data).hexdigest() != pin:
         raise ValueError("Archived receiver does not match its registered Dockerfile")
-    name = "oidc-recovery.Dockerfile"
-    with (directory / name).open("xb") as dst:
-        dst.write(data)
-    return dict(path=path, commit=revision, file=name, sha256=recipe["dockerfileSha256"])
+    return dict(path=path, commit=revision, file=name, sha256=pin), data
 
 
 def stage(root, store, directory, mode):
@@ -67,7 +97,11 @@ def stage(root, store, directory, mode):
             files[name] = digest
     record = dict(lock_sha256=lock, mode=mode, files=files)
     if "distribution" in roles:
-        record["archive_recipe"] = _archived_recipe(root, directory)
+        catalog = json.loads((root / "config/kubernetes/images/catalog.json").read_bytes())
+        recipe, data = archived_recipe(root, store, catalog["oidc-recovery"])
+        record["archive_recipe"] = dict(recipe, file="oidc-recovery.Dockerfile")
+        with (directory / record["archive_recipe"]["file"]).open("xb") as dst:
+            dst.write(data)
     return record
 
 

@@ -11,7 +11,7 @@ from zipfile import ZipFile
 import pytest
 
 from scripts.dev import ingest_image_materials as intake, regression_fixtures as fixtures
-from scripts.dev import regression_service_inputs as services
+from scripts.dev import regression_service_inputs as services, regression_source
 from scripts.dev import regression_tools as tools, transfer_build_inputs as transfer
 from . import test_check_offline_build as checks, test_regression_materials as regression
 from .test_plan_image_updates import commit
@@ -161,6 +161,7 @@ def portable(materials, tmp_path, monkeypatch):
                                            services=service_files))
     dockerfile = "config/kubernetes/images/Dockerfile.archived"
     history = commit(m.repo, **{dockerfile: "historical"})
+    files[dockerfile] = "current"
     catalog = json.loads((m.repo / checks.updates.CATALOG).read_bytes())
     catalog["oidc-recovery"] = dict(dockerfile=dockerfile, archive=True, recipeRevision=history,
                                      dockerfileSha256=sha256(b"historical").hexdigest())
@@ -287,7 +288,7 @@ def test_panda_intake_rejects_unverified_inputs_without_publishing(portable, fau
     assert sorted(m.root.rglob("*")) == before
 
 
-def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable, tmp_path, capsys):
+def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable, tmp_path, monkeypatch, capsys):
     m = portable
     extras = ["--include-tools", "--include-services", "all"]
     preview = run(capsys, m.cli + extras)
@@ -298,11 +299,22 @@ def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable
     assert selection["base_count"] == 3 and str(tmp_path) not in json.dumps(preview)
     assert tests["required_git"]["panda_revision"] == fixtures.PANDA_REVISION
     assert tests["required_git"]["panda_subtree"] == fixtures.PANDA
+    recipe = tests["archive_recipe"]
+    assert recipe["file"] == f"regression/recipes/{recipe['commit']}/{recipe['path']}"
+    assert selection["files"][recipe["file"]] == recipe["sha256"] == sha256(b"historical").hexdigest()
+    assert selection["object_bytes"][recipe["sha256"]] == len(b"historical")
+    assert not (m.root / recipe["file"]).exists()
     dest = tmp_path / "offline"
     assert run(capsys, m.cli + extras + copy(dest, preview)) == dict(preview, copied=True)
     m.root.rename(tmp_path / "original-unavailable")
+    checkout = tmp_path / "single-commit"
+    regression_source.prepare(m.repo, m.commit, checkout)
+    m.repo.rename(tmp_path / "history-unavailable")
+    m.repo = checkout
+    monkeypatch.setattr(checks.build, "ROOT", checkout)
     root = dest / "materials"
-    assert run(capsys, moved_arguments(m, root, selection) + extras) == preview
+    moved_args = moved_arguments(m, root, selection) + extras
+    assert run(capsys, moved_args) == preview
     inputs = str(m.order), m.pin
     moved = [(root / path.relative_to(m.root), pin) for path, pin in m.extensions]
     kit = regression.kit.stage(m.repo, m.commit, tmp_path / "kit", 0, inputs, moved)
@@ -313,7 +325,19 @@ def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable
     assert commands["lock_sha256"] == tests["tools_lock_sha256"]
     staged = services.stage(m.repo, root, tmp_path / "services", "all")
     assert staged["lock_sha256"] == tests["services_lock_sha256"] and len(staged["files"]) == 5
-    assert staged["archive_recipe"]["commit"] == tests["required_git"]["archive_recipe"]["recipeRevision"]
+    assert (tmp_path / "services" / staged["archive_recipe"]["file"]).read_bytes() == b"historical"
+    assert staged["archive_recipe"] == dict(recipe, file="oidc-recovery.Dockerfile")
+    assert checks.build.git(checkout, "rev-list", "--all", "HEAD") == m.commit
+    with pytest.raises(subprocess.CalledProcessError):
+        checks.build.git(checkout, "cat-file", "-e", recipe["commit"])
+    assert (checkout / recipe["path"]).read_bytes() == b"current"
+    (root / recipe["file"]).write_bytes(b"corruption")
+    with pytest.raises(ValueError, match="registered Dockerfile"):
+        services.stage(checkout, root, tmp_path / "damaged", "registry")
+    dest = tmp_path / "unpublished"
+    with pytest.raises(SystemExit, match="2"):
+        transfer.main(moved_args + copy(dest, preview))
+    assert "registered Dockerfile" in capsys.readouterr().err and not dest.exists()
 
 
 @pytest.mark.parametrize("mode", [None, "persistence", "registry"])
@@ -327,7 +351,9 @@ def test_regression_uses_the_build_chain_by_default_and_limits_optional_files(po
     assert test["catalog_chain"] == selection["catalog_chain"]
     assert test["chain_file_sha256"] == selection["chain_file_sha256"] == m.chain[1]
     assert selection["base_count"] == 1 and m.helm not in selection["object_bytes"]
-    assert ("archive_recipe" in test["required_git"]) == (mode == "registry")
+    assert "archive_recipe" not in test["required_git"]
+    assert ("archive_recipe" in test) == (mode == "registry")
+    assert (sha256(b"historical").hexdigest() in selection["object_bytes"]) == (mode == "registry")
     assert (m.service in selection["object_bytes"]) == (mode == "registry")
     pg = json.loads((m.repo / services.LOCK).read_bytes())["services"]["postgres"]
     assert (pg["archive_sha256"] in selection["object_bytes"]) == (mode == "persistence")
