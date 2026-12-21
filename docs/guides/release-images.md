@@ -802,6 +802,12 @@ python3 -B scripts/dev/local_main_event.py "${event[@]}" --build \
 - `built` 或 `reuse` 只表示本地结果。按[站点批次](#从站点批次生成更新计划)补齐封存、资格和发布证据。
   本入口没有启用监听器、发布镜像或更新运行中的工作负载。站点回退后仍需显式恢复并重算事件。
 
+本地主线入口只有在 `decision` 为 `built` 或 `reuse` 时才给出 `main_completion`。
+自动流程须同时检查退出码、决定以及该数组的三项。第一项为原 `result.json` 的 SHA-256，后两项为
+私有回归回执的绝对路径和 SHA-256。仅在本地传递，避免把路径写入公开日志。
+预览和缓存检查也可能退出 0，不能用来生成站点更新计划。
+重复通知复用的是原事件和原回归。若更长的目录链只新增无关材料，传入实际复用的前缀和原交接。
+
 ### 核对本地主线事件
 
 首个站点版本验收后，给交接检查传入本地受控事件的完整提交号、站点绝对路径、已核对的材料索引和基础镜像摘要。在工程外选一个全新私有输出路径。两次检查之间不改参数。
@@ -1112,11 +1118,16 @@ python3 -B -m scripts.dev.plan_cpu_checks \
 
 以仅一项重建为例。沿用交接时的基础镜像和目录链参数。
 多角色重复 `--role-receipt`，每组最后一个值是封存回执文件的摘要。目标必须是当前修订的下一号。
+由本地主线入口认领的事件必须追加 `--main-completion`，三个参数按返回数组的原顺序传入。
+下例使用该入口。独立准备、从未被主线入口认领的手工批次省略这一行。
+生成计划时，核对原站点下的请求、暂存清单、交接和完成记录，按提交与源码树重新核对回归日志和 JUnit。
+计划只带摘要。进入发布步骤前还会复查事件记录。保留原目录，复制交接文件无法补齐中断或缺失的记录。
 
 ```bash
 (set -C && python3 -B scripts/dev/plan_image_release.py --state "$SITE/releases.json" \
   --commit "$MAIN_COMMIT" --revision "$NEXT_REVISION" \
   --handoff "$HANDOFF" "$HANDOFF_SHA256" --batch "$BATCH" "$BATCH_SHA256" \
+  --main-completion "$RESULT_SHA256" "$REGRESSION" "$REGRESSION_SHA256" \
   --inputs "$INPUTS" "$INPUTS_SHA256" --limits "$LIMITS" "$LIMITS_SHA256" \
   --site "$SITE_CONFIG" "$SITE_SHA256" --accepted-values "$ACCEPTED" "$ACCEPTED_SHA256" \
   --observed-sha256 "$OBSERVED_SHA256" --python-image "$PYTHON_IMAGE" \

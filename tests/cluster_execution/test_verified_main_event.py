@@ -92,6 +92,9 @@ def test_preview_is_read_only_and_duplicate_checks_reuse_both_results(workstatio
     again = call(w, capsys, "--build")
     assert again["decision"] == "reuse" and again["regression"] == "reused"
     assert again["regression_sha256"] == built["regression_sha256"]
+    assert "main_completion" not in initial
+    assert again["main_completion"] == built["main_completion"]
+    assert built["main_completion"][1:] == [str(w.results / "results/suite/regression.json"), built["regression_sha256"]]
     extended = call(w, capsys, "--build", *base.extend_unrelated(w))
     assert extended["duplicate"] and extended["event_id"] == built["event_id"]
     assert w.executed == [w.commit] and w.calls == ["stage", "stage", "build", "build"]

@@ -8,10 +8,10 @@ import pytest
 
 from scripts.dev import plan_image_release as release, release_chart, release_site
 from scripts.dev import site_delivery as delivery, site_release_plan as plans
-from . import test_site_build_evidence as flow
+from . import test_local_main_event as events, test_site_build_evidence as flow
 
 
-batch, stage, site = flow.batch, flow.stage, flow.site
+batch, stage, site, update = flow.batch, flow.stage, flow.site, events.update
 pin, write = flow.pin, flow.engine.write
 EXAMPLE = "private-test-value"
 
@@ -74,6 +74,63 @@ def test_delivery_requires_a_declared_program_for_each_rebuilt_role(station, che
     write(station.settings, settings)
     with pytest.raises(ValueError, match="qualification command"):
         assemble(station)
+
+
+def test_claimed_main_requires_the_original_completion_and_suite(station, update, capsys):
+    assert station is update
+    built = events.invoke(update, capsys)
+    event = events.invoke(update, capsys, *events.extend_unrelated(update))
+    assert event["decision"] == "reuse" and event["main_completion"] == built["main_completion"]
+    folder = Path(event["directory"])
+    work = Path(event["work"])
+    rows = [(role, work / "staged" / (role + ".json"), work / "built" / (role + ".json"), sealed, digest)
+            for role, _, _, sealed, digest in station.options["receipts"]]
+    station.options.update(handoff=pin(folder / "handoff.json"), batch=pin(work / "batch.json"), receipts=rows)
+    arguments = cli(station)
+    completion = event["main_completion"]
+    release.main([*arguments, "--main-completion", *completion])
+    raw = capsys.readouterr().out
+    plan = json.loads(raw)
+    proof = plan["rebuild"]["delivery"]["evidence"]
+    assert proof["main_result_sha256"] == pin(folder / "result.json")[1] == completion[0]
+    assert proof["regression_sha256"] == event["regression_sha256"] == completion[2]
+    assert str(folder) not in raw and completion[1] not in raw
+    assert assemble(station, main_completion=completion) == plan
+    for field in ("main_result_sha256", "regression_sha256"):
+        changed = deepcopy(plan)
+        del changed["rebuild"]["delivery"]["evidence"][field]
+        with pytest.raises(ValueError):
+            plans.verify_binding(station.repo, station.state, changed)
+    with pytest.raises(ValueError, match="main-completion"):
+        assemble(station)
+    with pytest.raises(ValueError):
+        assemble(station, main_completion=["9" * 64, *completion[1:]])
+    with pytest.raises(ValueError, match="regression"):
+        assemble(station, main_completion=[*completion[:2], "a" * 64])
+    manual = deepcopy(plan)
+    for name in ("main_result_sha256", "regression_sha256"):
+        del manual["rebuild"]["delivery"]["evidence"][name]
+    with pytest.raises(ValueError, match="main-completion"):
+        plans.check_source(station.repo, station.path, manual)
+    suite = Path(completion[1]).with_name("pytest.xml")
+    raw = suite.read_bytes()
+    suite.write_bytes(raw + b" ")
+    with pytest.raises(ValueError, match="Regression"):
+        assemble(station, main_completion=completion)
+    suite.write_bytes(raw)
+    # Even a newly pinned output must have actually completed this batch.
+    finished = flow.ledger.read(folder / "result.json")
+    for field in ("batch_sha256", "staged_sha256", "handoff_sha256", "claim_sha256", "decision"):
+        changed = dict(finished)
+        changed[field] = "hold" if field == "decision" else "1" * 64
+        _, different = write(folder / "result.json", changed)
+        with pytest.raises(ValueError):
+            assemble(station, main_completion=[different, *completion[1:]])
+    (folder / "result.json").rename(folder / "interrupted")
+    with pytest.raises(ValueError):
+        plans.check_source(station.repo, station.path, plan)
+    with pytest.raises(ValueError):
+        assemble(station, main_completion=completion)
 
 
 def test_pinned_event_roundtrip_during_uncommitted_workspace_changes(station, capsys):

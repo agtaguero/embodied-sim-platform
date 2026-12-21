@@ -4,12 +4,13 @@ from pathlib import Path
 import re
 
 if __package__:
-    from . import build_staged_image as single, image_handoff, local_image_store as store
+    from . import build_staged_image as single, image_handoff, local_image_store as store, local_regression
     from .plan_image_release import fingerprint
 else:
     import build_staged_image as single
     import image_handoff
     import local_image_store as store
+    import local_regression
     from plan_image_release import fingerprint
 
 
@@ -148,8 +149,42 @@ def verify_batch(root, selection, *, batch, inputs, limits, receipts, extensions
     return pairs, pins
 
 
+def main_claim(state_path, evidence):
+    """Recheck the small main-event records before accepting an automatic site update."""
+    event_id = evidence["event_id"]
+    if not re.fullmatch("[0-9a-f]{64}", event_id):
+        raise ValueError("Invalid site event identity")
+    directory = Path(state_path).parent / "main-events" / event_id
+    if not {"main_result_sha256", "regression_sha256"}.intersection(evidence):
+        try:
+            directory.lstat()
+        except FileNotFoundError:
+            # A manually prepared batch has no event runner. A copied handoff still belongs to its claim.
+            return None
+        raise ValueError("A claimed local event requires --main-completion from a successful build or replay")
+    result = _read(directory / "result.json", evidence["main_result_sha256"])
+    if result.get("decision") not in {"built", "reuse"}:
+        raise ValueError("The local main event has no completed build")
+    claim = _read(directory / "request.json", result["claim_sha256"])
+    request = claim["request"]
+    event = _read(directory / "handoff.json", evidence["handoff_sha256"])
+    if (event["event_id"] != event_id or event["source_commit"] != evidence["source_commit"]
+            or claim.keys() != {"request", "regression_sha256"} or claim["regression_sha256"] != evidence["regression_sha256"]
+            or request["schema"] != "sim-platform-main-request.v1" or request["event_id"] != event_id
+            or request["inputs"][1] != evidence["inputs_sha256"] or request["limits"][1] != evidence["limits_sha256"]):
+        raise ValueError("Main build request differs from the site event or regression")
+    _same(result, dict(decision=result["decision"], claim_sha256=result["claim_sha256"],
+                       batch_sha256=evidence["batch_sha256"], staged_sha256=result["staged_sha256"],
+                       handoff_sha256=evidence["handoff_sha256"]), "main event completion")
+    _same(_read(directory / "staged.json", result["staged_sha256"]),
+          dict(handoff_sha256=evidence["handoff_sha256"],
+               receipts={role: row["staged_sha256"] for role, row in evidence["receipts"].items()}),
+          "staged main event")
+    return result["decision"], request["peak_bytes"]
+
+
 def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, receipts, extensions=(),
-           observed_sha256=None):
+           observed_sha256=None, main_completion=None):
     """Return sorted (stage, sealed) pairs for assemble() and a path-free record of the pinned files.
 
     Receipts are (role, staged, local, sealed, sealed_sha256). Stage and local byte hashes come from
@@ -177,6 +212,15 @@ def verify(root, commit, state_path, *, handoff, batch, inputs, limits, bases, r
                                           "inputs_sha256", "catalog_sha256")}
         evidence.update(delivery_epoch=epoch, batch_sha256=batch[1], limits_sha256=limits[1],
                         handoff_sha256=handoff[1], receipts=pins)
+        if main_completion is not None:
+            result_pin, receipt, regression_pin = main_completion
+            evidence.update(main_result_sha256=result_pin, regression_sha256=regression_pin)
+        claim = main_claim(state_path, evidence)
+        if claim is not None:
+            report = _read(*batch)
+            _same(claim, (report["decision"], {role: r["peak_bytes"] for role, r in report["roles"].items()}),
+                  "main event decision and peaks")
+            local_regression.verify(root, commit, receipt, regression_pin)
         return pairs, evidence
     except (KeyError, TypeError, AttributeError, IndexError) as exc:
         raise ValueError("Missing or malformed site build evidence") from exc

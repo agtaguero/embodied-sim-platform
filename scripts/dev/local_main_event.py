@@ -255,7 +255,7 @@ def _repeat(root, args, event, request, directory, work):
     for role, item in replay["roles"].items():
         for key in ("tag", "staged_sha256", "receipt_sha256", "peak_bytes"):
             evidence._same(item[key], report["roles"][role][key], "local batch " + key)
-    return dict(result, decision="reuse")
+    return dict(result, decision="reuse", result_sha256=sha256(_encode(result)).hexdigest())
 
 
 def run(root, args, *, expected_event_id=None):
@@ -322,7 +322,12 @@ def run(root, args, *, expected_event_id=None):
         _guard(root, args.state, event)
         if claimed:
             single.pinned(directory / "request.json", result["claim_sha256"])
-            _write(directory / "result.json", result)
+            result_pin = _write(directory / "result.json", result)
+        if result["decision"] in {"built", "reuse"}:
+            if not claimed:
+                result_pin = result.pop("result_sha256")
+            single.pinned(directory / "result.json", result_pin)
+            response["main_completion"] = [result_pin, *args.regression]
     response.update(result, duplicate=not claimed, directory=str(directory), work=str(work))
     return response
 

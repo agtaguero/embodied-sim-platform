@@ -85,6 +85,7 @@ def test_full_image_budget_still_allows_an_isolated_main_cache_check(update, mai
     ledger = update.path.read_bytes()
     for count in (1, 2):
         result = invoke(update, capsys, "--cache-only", "40", preview=True)
+        assert "main_completion" not in result
         assert result["schema"] == "sim-platform-main-cache-check.v1"
         assert result["decision"] == "cache-only" and not result["deployed"]
         assert not result["claimed"] and "batch_sha256" not in result
@@ -187,6 +188,7 @@ def test_verified_update_runs_real_staging_then_rechecks_all_tags_without_rebuil
     before = update.path.read_bytes()
     preview = invoke(update, capsys, preview=True)
     assert preview["decision"] == "build" and not update.anchor.exists()
+    assert "main_completion" not in preview
     assert not update.calls and not update.tags
     built = invoke(update, capsys)
     assert built["decision"] == "built" and not built["duplicate"] and not built["deployed"]
@@ -201,7 +203,8 @@ def test_verified_update_runs_real_staging_then_rechecks_all_tags_without_rebuil
     rows = [(role, work / "staged" / (role + ".json"), work / "built" / (role + ".json"), sealed, digest)
             for role, _, _, sealed, digest in original]
     pairs, proof = cases.verify(update, handoff=(Path(built["directory"]) / "handoff.json", built["handoff_sha256"]),
-                                batch=(work / "batch.json", built["batch_sha256"]), receipts=rows)
+                                batch=(work / "batch.json", built["batch_sha256"]), receipts=rows,
+                                main_completion=built["main_completion"])
     assert proof["event_id"] == built["event_id"]
     plan = cases.release.assemble(update.repo, cases.ledger.read(update.path), update.commit, "r3", (), pairs,
                                   cases.image_promotion.check_receipt)

@@ -45,14 +45,17 @@ def verify_binding(root, state, plan):
         binding = lock["delivery"]
         build = binding["evidence"]
         receipts = build["receipts"]
+        hashes = BUILD_HASHES
+        if "main_result_sha256" in build:
+            hashes = hashes | {"main_result_sha256", "regression_sha256"}
         revision = state["current"]["revision"]
         if (set(plan) != {"images", "revision", "rebuild"}
                 or set(lock) != {"builds", "delivery", "source_commit", "state_sha256"}
                 or binding.keys() != SITE_HASHES | {"schema", "evidence", "bindings_digest"}
                 or binding["schema"] != SCHEMA or not _hashes(binding, SITE_HASHES)
                 or not inventory.DIGEST.fullmatch(binding["bindings_digest"])
-                or build.keys() != BUILD_HASHES | {"source_commit", "receipts", "release_revision"}
-                or not _hashes(build, BUILD_HASHES) or build["source_commit"] != lock["source_commit"]
+                or build.keys() != hashes | {"source_commit", "receipts", "release_revision"}
+                or not _hashes(build, hashes) or build["source_commit"] != lock["source_commit"]
                 or revision != build["release_revision"] or plan["revision"] != "r" + str(int(revision[1:]) + 1)
                 or receipts.keys() != lock["builds"].keys()
                 or any(r.keys() != RECEIPT_HASHES or not _hashes(r, RECEIPT_HASHES) for r in receipts.values())
@@ -127,6 +130,7 @@ def check_source(root, path, plan, *, pending=None):
             or delivery.epoch(path.parent) != build["delivery_epoch"]
             or release.fingerprint(state) != plan["rebuild"]["state_sha256"]):
         raise ValueError("The accepted site or delivery epoch changed")
+    evidence.main_claim(path, build)
     delivery.current_main(root, build["source_commit"])
     return state
 
@@ -156,6 +160,8 @@ def arguments(parser, source):
     for field in ("batch", "inputs", "limits", "site", "accepted-values"):
         group.add_argument("--" + field, nargs=2, metavar=pair)
     group.add_argument("--observed-sha256", help="Digest of observed-rN.json beside the accepted ledger")
+    group.add_argument("--main-completion", nargs=3, metavar=("RESULT_SHA256", "REGRESSION", "REGRESSION_SHA256"),
+                       help="Required for a claimed main event. Use the original build or replay output")
     offline.catalog_arguments(group)
     group.add_argument("--role-receipt", nargs=5, action="append", metavar=("ROLE", "STAGED", "LOCAL", "SEALED", "SHA256"))
     for key in BASES:
@@ -167,12 +173,12 @@ def from_cli(args, root, check_receipt):
                 args.role_receipt)
     bases = {key: getattr(args, key.lower()) for key in BASES}
     if not args.handoff:
-        if any(v is not None for v in (*required, *bases.values())) or args.extend_catalog or args.catalog_chain:
+        if any(v is not None for v in (*required, args.main_completion, *bases.values())) or args.extend_catalog or args.catalog_chain:
             raise ValueError("Site evidence is only valid with --handoff")
         return None
     if not args.state or args.role or not all(required):
         raise ValueError("Supply --state and all pinned site event inputs, without --role or --initial")
     return assemble(root, args.state, args.commit, args.revision, site=args.site, accepted_values=args.accepted_values,
                     observed_sha256=args.observed_sha256, check_receipt=check_receipt, handoff=args.handoff,
-                    batch=args.batch, inputs=args.inputs, limits=args.limits, bases=bases,
+                    batch=args.batch, inputs=args.inputs, limits=args.limits, bases=bases, main_completion=args.main_completion,
                     receipts=args.role_receipt, extensions=offline.catalog_extensions(args, *args.inputs))
