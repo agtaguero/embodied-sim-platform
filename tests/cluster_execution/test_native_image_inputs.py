@@ -219,6 +219,7 @@ def test_native_role_cannot_be_substituted_by_an_external_or_unrelated_recipe(tm
 @pytest.mark.parametrize("name, expected", [
     ("capture-mujoco", {"egl"}),
     ("robocasa", {"egl"}),
+    ("libero", {"egl"}),
     ("maniskill", {"egl", "vulkan"}),
     ("generation-maniskill", {"egl", "vulkan"}),
     ("simpler", {"egl", "vulkan"}),

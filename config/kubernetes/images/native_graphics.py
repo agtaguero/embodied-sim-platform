@@ -8,7 +8,7 @@ def manifests(inventory):
     names = {runtime["name"] for runtime in inventory["runtimes"]}
     vulkan = names & {"simpler", "maniskill", "generation-maniskill", "robotwin", "robodojo"}
     result = {}
-    if vulkan or names & {"capture-mujoco", "robocasa"}:
+    if vulkan or names & {"capture-mujoco", "libero", "robocasa"}:
         # On headless nodes libGLX_nvidia may also need the EGL vendor mapping
         # to enumerate Vulkan devices. Preserve Mesa and runtime CDI overrides.
         result["glvnd/egl_vendor.d/10_nvidia.json"] = {"library_path": "libEGL_nvidia.so.0"}
