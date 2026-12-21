@@ -24,7 +24,7 @@ if __package__:
     from .release_gc import compact
     from .release_host import sync_host
     from .release_registry import DIGEST, Registry, split_ref
-    from .release_site import bindings_digest, image_overlay
+    from .release_site import bindings_digest, image_overlay, observed_settings, settings_digest
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
@@ -49,7 +49,7 @@ else:
     from release_gc import compact
     from release_host import sync_host
     from release_registry import DIGEST, Registry, split_ref
-    from release_site import bindings_digest, image_overlay
+    from release_site import bindings_digest, image_overlay, observed_settings, settings_digest
     from release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 
@@ -810,9 +810,9 @@ def run(args, catalog):
         operate(args, catalog, site, completed=completed)
 
 
-def _observed_bindings(directory, revision):
+def _observation(directory, revision):
     saved = directory / ("observed-" + revision + ".json")
-    return inventory.read(saved).get("imageBindingsDigest") if saved.is_file() else None
+    return inventory.read(saved) if saved.is_file() else {}
 
 
 def _prepared_overlay(path, revision, expected):
@@ -824,12 +824,13 @@ def _prepared_overlay(path, revision, expected):
     return overlay
 
 
-def _check_committed_rollback(site, directory, state, formal, legacy, target, target_digest):
+def _check_committed_rollback(site, directory, state, formal, legacy, target, target_digest, target_settings):
     """Check both revision-bound fingerprints before retiring an already committed journal."""
     revision = state["current"]["revision"]
     saved = inventory.read(directory / ("observed-" + revision + ".json"))
     bindings = inventory.read(directory / ("bindings-" + revision + ".json"))
-    previous = _observed_bindings(directory, target)
+    origin = _observation(directory, target)
+    previous = origin.get("imageBindingsDigest")
     if (saved.get("revision") != revision or saved.get("legacyBindings") != legacy or bindings != legacy
             or (previous is not None and previous != target_digest)):
         raise ValueError("Rollback snapshots differ from the committed release")
@@ -839,7 +840,13 @@ def _check_committed_rollback(site, directory, state, formal, legacy, target, ta
     digest = bindings_digest(revision, overlay)
     if target_digest != bindings_digest(target, overlay) or saved.get("imageBindingsDigest") != digest:
         raise ValueError("Recorded rollback bindings differ from the journal or verified observation")
-    observed = live_readback(site, state, formal, legacy)
+    prior = observed_settings(origin)
+    if prior is None and target_settings is None:
+        # A pre-fingerprint journal still has a specific historical Helm target.
+        old = command_json([*helm, "get", "values", site["release"], "--revision", target[1:], "--all", "-o", "json"])
+        prior = settings_digest(old)
+    expected = settings_digest(values, target_settings, prior, observed_settings(saved))
+    observed = live_readback(site, state, formal, legacy, values_fingerprint=expected)
     if observed["imageBindingsDigest"] != digest or observed["legacyBindings"] != legacy:
         raise ValueError("The deployed rollback differs from its verified bindings")
 
@@ -869,6 +876,12 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         rollback_target = pending.pop("rollbackTarget", None) if pending else None
         prepared_digest = pending.pop("preparedBindingsDigest", None) if pending else None
         rollback_digest = pending.pop("rollbackBindingsDigest", None) if pending else None
+        rollback_settings = None
+        if pending and "rollbackValuesSha256" in pending:
+            rollback_settings = pending.pop("rollbackValuesSha256")
+            if (not rollback_target or not isinstance(rollback_settings, str)
+                    or not re.fullmatch("[a-f0-9]{64}", rollback_settings)):
+                raise ValueError("Invalid rollback settings fingerprint")
         prepared_path = directory / "prepared-image-values.json"
         if args.command == "enroll":
             if state or pending:
@@ -935,7 +948,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                         or not state["rollback"] or args.expected != state["rollback"]["revision"]
                         or revision_number(rollback_target) >= revision_number(args.expected)):
                     raise ValueError("The recorded rollback does not match this request")
-                _check_committed_rollback(site, directory, state, formal, legacy, rollback_target, rollback_digest)
+                _check_committed_rollback(site, directory, state, formal, legacy, rollback_target, rollback_digest,
+                                          rollback_settings)
                 site_delivery.pause(directory, "rollback", args.expected)
                 pending_file.unlink()
                 return
@@ -957,9 +971,11 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             check_values(site_for_revision(site, target_values), restored, target_values, allowed)
             target_overlay = image_overlay(target_values)
             expected_digest = bindings_digest(target["revision"], target_overlay)
-            previous_digest = _observed_bindings(directory, target["revision"])
+            origin = _observation(directory, target["revision"])
+            previous_digest = origin.get("imageBindingsDigest")
             if any(d and d != expected_digest for d in (previous_digest, rollback_digest)):
                 raise ValueError("Rollback image bindings differ from the verified target")
+            target_settings = settings_digest(target_values, observed_settings(origin), rollback_settings)
             verify_models(site, target_values)
             for repo, tags in inventory.desired(restored).items():
                 for tag, (_, digest) in tags.items():
@@ -979,7 +995,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             failed_retry = actual in {rev, retry_from} and phase == "failed"
             if failed_retry or (actual == rev and phase == "deployed"):
                 applied = command_json([*helm, "get", "values", site["release"], "--revision", actual[1:], "--all", "-o", "json"])
-                if applied != target_values:
+                if plan_image_release.fingerprint(applied) != target_settings:
                     raise ValueError("Rollback values differ from the journaled target")
             if failed_retry:
                 retry_from = actual
@@ -999,7 +1015,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             desired_helm = {key: row["values"] for key, row in previous_helm.items()}
             if desired_helm:
                 check_auxiliary_models(site, desired_helm)
-            journal = dict(restored, rollbackTarget=target["revision"], rollbackBindingsDigest=expected_digest)
+            journal = dict(restored, rollbackTarget=target["revision"], rollbackBindingsDigest=expected_digest,
+                           rollbackValuesSha256=target_settings)
             if retry_from or actual == rev:
                 # Registry and model checks can outlast a Helm transition. Recheck before advancing the journal.
                 latest = command_json([*helm, "status", site["release"], "-o", "json"])
@@ -1021,7 +1038,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             else:
                 release_workloads.restore(site, directory, target["revision"], external, desired_external)
                 release_helm.apply(site, current_helm, desired_helm, image_bindings, restore=previous_helm)
-            observed = live_readback(site, restored, formal, allowed)
+            observed = live_readback(site, restored, formal, allowed, values_fingerprint=target_settings)
             if observed.get("imageBindingsDigest") != bindings_digest(rev, target_overlay):
                 raise ValueError("Rollback did not restore the selected image bindings")
             inventory.write(directory / ("observed-" + rev + ".json"), observed)
@@ -1124,9 +1141,15 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         if args.command in {"confirm", "withdraw"}:
             if not pending or pending["current"]["revision"] != args.revision:
                 if args.command == "confirm" and state and state["current"]["revision"] == args.revision:
-                    match = {"values_fingerprint": request.binding["next_values_fingerprint"]} if request else {}
-                    live = live_readback(site, state, formal, legacy, **match)
-                    prior = _observed_bindings(directory, args.revision)
+                    accepted = _observation(directory, args.revision)
+                    settings = observed_settings(accepted)
+                    if request:
+                        desired = request.binding["next_values_fingerprint"]
+                        if settings and settings != desired:
+                            raise ValueError("Confirmed Helm settings differ from the requested site plan")
+                        settings = desired
+                    live = live_readback(site, state, formal, legacy, values_fingerprint=settings)
+                    prior = accepted.get("imageBindingsDigest")
                     if any(d and d != live.get("imageBindingsDigest") for d in (requested_bindings, prior)):
                         raise ValueError("Confirmed release differs from the requested or previously observed bindings")
                     return
@@ -1184,17 +1207,22 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("The primary Helm release must finish recovery before withdrawal")
                 rev = "r" + str(actual["version"])
                 accepted = state["current"]["revision"]
-                if rev != accepted:
-                    values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
-                    if actual["version"] <= int(accepted[1:]) or command_json([*values, rev[1:]]) != command_json([*values, accepted[1:]]):
+                origin = _observation(directory, accepted)
+                expected_settings = observed_settings(origin)
+                values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
+                if rev != accepted or rollback_target or expected_settings:
+                    accepted_values = command_json([*values, accepted[1:]])
+                    expected_settings = settings_digest(accepted_values, expected_settings)
+                    if rev != accepted and (actual["version"] <= int(accepted[1:]) or
+                                            plan_image_release.fingerprint(command_json([*values, rev[1:]])) != expected_settings):
                         raise ValueError("The live release does not match the last accepted Helm values")
                 if rollback_target or not qualification_only and (prepared_path.exists() or prepared_digest):
                     attempted_helm = None
                     if rollback_target:
                         if not state["rollback"] or rollback_target != state["rollback"]["revision"]:
                             raise ValueError("Rollback recovery target differs from the accepted ledger")
-                        get_values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
-                        slots = [command_json([*get_values, number[1:]]) for number in (accepted, rollback_target)]
+                        slots = [accepted_values, command_json([*values, rollback_target[1:]])]
+                        settings_digest(slots[1], observed_settings(_observation(directory, rollback_target)), rollback_settings)
                         workload_keys = slots[0].get("releaseWorkloadImages", {}) | slots[1].get("releaseWorkloadImages", {})
                         helm_keys = slots[0].get("releaseHelmValues", {}) | slots[1].get("releaseHelmValues", {})
                         external = release_workloads.previous(directory, rollback_target, workload_keys)
@@ -1223,8 +1251,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     if saved.is_file() and not following.exists():
                         inventory.write(following, inventory.read(saved))
                 previous["current"]["revision"] = rev
-                observed = live_readback(site, previous, formal, legacy)
-                expected_digest = _observed_bindings(directory, accepted)
+                observed = live_readback(site, previous, formal, legacy, values_fingerprint=expected_settings)
+                expected_digest = origin.get("imageBindingsDigest")
                 if expected_digest and rev == accepted and observed.get("imageBindingsDigest") != expected_digest:
                     raise ValueError("Withdrawal did not restore the last confirmed image bindings")
                 if rev != accepted:

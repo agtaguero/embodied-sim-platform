@@ -79,6 +79,8 @@ def rollback(tmp_path, monkeypatch):
     monkeypatch.setattr(flow.release_workloads, "restore", auxiliary)
     monkeypatch.setattr(subprocess, "run", primary)
     case.resume = resume
+    case.withdraw = lambda: flow.operate(SimpleNamespace(command="withdraw", revision="r3"), catalog, site)
+    case.confirm = lambda: flow.operate(SimpleNamespace(command="confirm", revision="r2"), catalog, site)
     return case
 
 
@@ -224,7 +226,7 @@ def test_committed_rollback_retry_only_finishes_the_journal(rollback, monkeypatc
 
 
 @pytest.mark.parametrize("fault", ["caller", "target", "journal", "observation", "profile", "pending-rollback", "later",
-                                   "readback", "bindings"])
+                                   "readback", "bindings", "replicas", "settings-journal", "settings-readback"])
 def test_committed_rollback_stays_protected_on_conflict(rollback, monkeypatch, fault):
     case = rollback
     interrupt_commit(case, monkeypatch)
@@ -233,6 +235,13 @@ def test_committed_rollback_stays_protected_on_conflict(rollback, monkeypatch, f
         journal["rollbackTarget"] = "r2"
     elif fault == "journal":
         journal["rollbackBindingsDigest"] = "wrong"
+    elif fault == "replicas":
+        case.history[3]["replicas"] = {"web": 5}
+    elif fault == "settings-journal":
+        journal["rollbackValuesSha256"] = "0" * 64
+    elif fault == "settings-readback":
+        path = case.state.parent / "observed-r3.json"
+        inventory.write(path, dict(inventory.read(path), helmValuesSha256="0" * 64))
     elif fault == "observation":
         inventory.write(case.state.parent / "observed-r3.json", inventory.read(case.state.parent / "observed-r1.json"))
     elif fault == "bindings":
@@ -254,3 +263,87 @@ def test_committed_rollback_stays_protected_on_conflict(rollback, monkeypatch, f
     with pytest.raises(ValueError):
         case.resume("r3" if fault == "caller" else "r2")
     assert not case.actions and inventory.read(case.state) == before and inventory.read(case.pending) == journal
+
+
+@pytest.mark.parametrize("key", ["deliveryValuesSha256", "helmValuesSha256"])
+def test_confirm_and_withdraw_check_accepted_settings_before_recovery(rollback, key):
+    case = rollback
+    path = case.state.parent / "observed-r2.json"
+    digest = flow.plan_image_release.fingerprint(case.history[2])
+    inventory.write(path, {**inventory.read(path), key: digest})
+    case.history[2]["replicas"] = {"web": 5}
+    with pytest.raises(ValueError, match="settings"):
+        case.confirm()
+    del case.history[2]["replicas"]
+    case.confirm()
+    case.fail_aux = True
+    with pytest.raises(RuntimeError, match="auxiliary interrupted"):
+        case.resume()
+    case.fail_aux = False
+    case.actions.clear()
+    case.history[2]["replicas"] = {"web": 5}
+    with pytest.raises(ValueError, match="settings"):
+        case.withdraw()
+    assert not case.actions and case.pending.is_file()
+    del case.history[2]["replicas"]
+    case.withdraw()
+    assert not case.pending.is_file() and inventory.read(case.state)["current"]["revision"] == "r2"
+
+
+@pytest.mark.parametrize("key", ["deliveryValuesSha256", "helmValuesSha256"])
+def test_before_rollback_compare_complete_accepted_target(rollback, key):
+    case = rollback
+    path = case.state.parent / "observed-r1.json"
+    digest = flow.plan_image_release.fingerprint(case.history[1])
+    inventory.write(path, {**inventory.read(path), key: digest})
+    case.history[1]["replicas"] = {"web": 5}
+    with pytest.raises(ValueError, match="settings"):
+        case.resume()
+    assert not case.actions and not case.pending.exists()
+    assert inventory.read(case.state)["current"]["revision"] == "r2"
+
+
+def test_first_readback_rejects_drift_and_preserves_the_exact_goal(rollback, monkeypatch):
+    case = rollback
+    primary = subprocess.run
+
+    def drift(*args, **kwargs):
+        primary(*args, **kwargs)
+        case.history[3]["replicas"] = {"web": 5}
+
+    monkeypatch.setattr(subprocess, "run", drift)
+    with pytest.raises(ValueError, match="settings"):
+        case.resume()
+    assert inventory.read(case.state)["current"]["revision"] == "r2"
+    pending = inventory.read(case.pending)
+    digest = flow.plan_image_release.fingerprint(case.history[1])
+    assert pending["rollbackValuesSha256"] == digest
+    assert not (case.state.parent / "observed-r3.json").exists()
+    case.actions.clear()
+    # Legacy observation with no complete fingerprint. Both copies now drift together.
+    case.history[1] = deepcopy(case.history[3])
+    with pytest.raises(ValueError, match="settings"):
+        case.resume()
+    assert not case.actions and inventory.read(case.pending) == pending
+    for revision in (1, 3):
+        del case.history[revision]["replicas"]
+    case.resume()
+    assert inventory.read(case.state.parent / "observed-r3.json")["helmValuesSha256"] == digest
+    assert not case.pending.exists() and case.actions == [("auxiliary", "r1")]
+
+
+def test_previously_committed_legacy_journal_checks_target_when_completing(rollback, monkeypatch):
+    case = rollback
+    interrupt_commit(case, monkeypatch)
+    for path, key in [(case.pending, "rollbackValuesSha256"),
+                      (case.state.parent / "observed-r3.json", "helmValuesSha256")]:
+        data = inventory.read(path)
+        data.pop(key, None)
+        inventory.write(path, data)
+    case.history[3]["replicas"] = {"web": 5}
+    with pytest.raises(ValueError, match="settings"):
+        case.resume()
+    assert not case.actions and case.pending.exists()
+    del case.history[3]["replicas"]
+    case.resume()
+    assert not case.pending.exists() and not case.actions

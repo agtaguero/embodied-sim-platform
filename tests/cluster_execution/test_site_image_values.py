@@ -229,3 +229,15 @@ def test_keep_all_variants_until_a_separate_manual_consolidation(installed):
     values["releaseImageBindings"] = release_site.image_bindings(values)
     with pytest.raises(ValueError, match="Ambiguous"):
         derive(site, state, values, observation(values), {**images, key: OLD})
+
+
+@pytest.mark.parametrize("key", ["helmValuesSha256", "deliveryValuesSha256"])
+def test_derivation_rejects_drift_outside_the_image_overlay(installed, key):
+    site, state, values, images = installed
+    observed = observation(values)
+    observed[key] = image_promotion.plan_image_release.fingerprint(values)
+    images["web"] = NEW
+    assert derive(site, state, values, observed, images)["images"]["web"] == pin("web", NEW)
+    values["replicas"] = {"web": 5}
+    with pytest.raises(ValueError, match="settings"):
+        derive(site, state, values, observed, images)

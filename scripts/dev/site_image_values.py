@@ -62,6 +62,7 @@ def _derive(site, state, values, observed, images):
     if (state.keys() != {"current", "rollback"} or not inventory.REVISION.fullmatch(current["revision"])
             or not isinstance(observed, dict) or not isinstance(values.get("releaseImageBindings", {}), dict)):
         raise ValueError("Expected an accepted site revision, its observation and Helm values")
+    release_site.settings_digest(values, release_site.observed_settings(observed))
     previous = release_site.records(state)
     if (not previous or images.keys() != previous.keys()
             or any(not isinstance(d, str) or not inventory.DIGEST.fullmatch(d) for d in images.values())):

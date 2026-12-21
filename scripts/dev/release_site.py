@@ -242,6 +242,26 @@ def auxiliary_readback(site, registry, selections):
                        "configMapUID": uid, "models": models, "readyPods": pods}
     return result
 
+def observed_settings(observed):
+    """Old manual observations may cover just the image bindings."""
+    keys = ("helmValuesSha256", "deliveryValuesSha256")
+    pins = [observed[k] for k in keys if k in observed]
+    if any(not isinstance(p, str) or not re.fullmatch("[a-f0-9]{64}", p) or p != pins[0] for p in pins):
+        raise ValueError("Invalid or conflicting Helm settings fingerprints")
+    return pins[0] if pins else None
+
+
+def settings_digest(values, *expected):
+    if __package__:
+        from .plan_image_release import fingerprint
+    else:
+        from plan_image_release import fingerprint
+    digest = fingerprint(values)
+    if any(pin is not None and pin != digest for pin in expected):
+        raise ValueError("Helm settings differ from the recorded site values")
+    return digest
+
+
 def live_readback(site, state, registry, legacy=None, *, require_bindings=False, values_fingerprint=None):
     release = site["release"]
     helm = [*site["helm"], "-n", site["namespace"]]
@@ -252,13 +272,7 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
             raise ValueError("The deployed Helm revision differs from the proposed release")
     status()
     values = command_json([*helm, "get", "values", release, "--all", "-o", "json"])
-    if values_fingerprint is not None:
-        if __package__:
-            from .plan_image_release import fingerprint
-        else:
-            from plan_image_release import fingerprint
-        if fingerprint(values) != values_fingerprint:
-            raise ValueError("Live Helm settings differ from the prepared site plan")
+    settings = settings_digest(values, values_fingerprint)
     if not require_bindings:
         site = site_for_revision(site, values)
     remaining = check_values(site, state, values, legacy)
@@ -314,7 +328,7 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
     auxiliary_observed = auxiliary_readback(site, registry, auxiliary)
     revision = state["current"]["revision"]
     result = {"protectedModels": models["protectedModels"], "revision": revision,
-              "imageBindingsDigest": bindings_digest(revision, image_overlay(values)),
+              "imageBindingsDigest": bindings_digest(revision, image_overlay(values)), "helmValuesSha256": settings,
               "readyPods": observed, "configMapUID": cm["metadata"]["uid"],
               "legacyBindings": remaining, "auxiliaryHelm": auxiliary_observed}
     if site.get("bootstrapPrimary") is True:
