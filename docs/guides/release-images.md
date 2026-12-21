@@ -1379,6 +1379,18 @@ python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 
 对象存储站点给已登记模型更换执行镜像时，使用[发布资格程序](../../scripts/dev/qualify_release_model.py)。向编排器内的程序传入目标 `clusterConfiguration`、已登记的 `model`、目标 `profile`、本轮 `trial` 和 `action`。先用 `submit` 提交，再用同一组参数和 `finish` 收取结果。中途断线复用同一轮任务。程序使用原登记的固定检查点，通过真实前向后封存产物。运行程序需要站点操作授权。
 
+固定站点计划在预留后可用[请求生成器](../../scripts/dev/plan_site_model.py)从原计划派生目标配置。将 `$private` 指向当前用户专用、位于站点状态目录之外的已有目录，先保存预留文件的摘要。以下命令只生成请求文件，不访问集群。
+
+```bash
+python3 -B -m scripts.dev.plan_site_model \
+  --site "$site" --plan "$plan" --plan-sha256 "$plan_sha256" \
+  --accepted-values "$accepted" --from "$CURRENT_REVISION" \
+  --reservation-sha256 "$reservation_sha256" --model "$model_id" \
+  --profile "$profile" --trial "$trial" --action submit --output "$private/submit.json"
+```
+
+收取时保持其余输入相同，将动作换成 `finish` 并写到另一个新文件。请求内容包含站点私有配置。输出摘要只证明请求内容固定。是否已登记、模型权重是否一致以及前向是否成功，仍须由编排器和封存产物证明。
+
 - 手工计划把成功回执按模型 ID 写入本次 Helm 值中的 `clusterConfiguration.release_model_qualifications`。
 - 固定站点计划只支持主发布使用 S3 且无附属 Helm 发布的情形。保留原计划和已接受的 Helm 值。在私有目录创建 JSON，字段为 `schema`（固定为 `sim-platform-site-model-receipts.v1`）、`plan_sha256`、`reservation_sha256` 和 `models`。两个摘要分别覆盖原计划和预留完成后、首次准备前的 `pending.json` 文件原始字节。`models` 以 16 位小写十六进制模型 ID 为键，值为成功回执的 `profile_id`、`attempt_id`、`qualification_sha256`。仅允许同一固定模型对象所在的执行镜像或配对镜像改变。已选中且受影响的模型全部换用新的封存尝试。
 - 对同一固定计划执行 `promote` 时追加 `--model-receipts FILE SHA256`，摘要覆盖回执文件原始字节。可先用相同参数执行 `prepare`。重试复用原文件，不能用准备后的记录重新计算预留摘要。发布器先复算原计划，再叠加资格选择。准备记录只保存回执和完整配置的摘要。镜像绑定文件仅包含镜像信息，无法单独部署模型资格变更。

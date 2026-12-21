@@ -122,16 +122,24 @@ def derive(site, state, values, observed, images):
         raise ValueError("Incomplete site, release or Helm binding data") from exc
 
 
-def renew_models(previous, updated, replacements):
-    """Amend only the selected attempts for changed model workers on the primary release."""
+def model_targets(previous, updated):
+    """Return changed object-backed workers eligible for release qualification."""
     before, after = previous["clusterConfiguration"], updated["clusterConfiguration"]
+    if after.get("artifact_backend") != "s3":
+        return set()
     old = {p["id"]: p for p in before["profiles"]}
     # derive() has already restricted every profile change to its own image or a topology peer.
-    changed = {
+    return {
         p["id"] for p in after["profiles"]
         if p != old[p["id"]] and p.get("model_artifact") and p["model_artifact"] == old[p["id"]].get("model_artifact")
         and "service.model_qualification" in p.get("handlers", [])
     }
+
+
+def renew_models(previous, updated, replacements):
+    """Amend only the selected attempts for changed model workers on the primary release."""
+    changed = model_targets(previous, updated)
+    after = updated["clusterConfiguration"]
     selected = after.setdefault("release_model_qualifications", {})
     if (after.get("artifact_backend") != "s3" or not isinstance(selected, dict)
             or not isinstance(replacements, dict) or not replacements):

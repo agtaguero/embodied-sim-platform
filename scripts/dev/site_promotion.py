@@ -244,6 +244,28 @@ class Request:
         release.verify_receipt(inventory.ROOT, self.plan, receipt, changes)
         return receipt
 
+    def _check_roles(self, summary):
+        if summary["roles"].keys() != self.commands.keys() or any(
+                row["sealedSha256"] != self.build["receipts"][role]["sealed_sha256"]
+                or row["commandSha256"] != self.commands[role] for role, row in summary["roles"].items()):
+            raise ValueError("Confirmed site qualification differs from the selected plan")
+
+    def reservation(self, digest):
+        """Recover the unchanged proposed settings while the reserved images await qualification."""
+        self.journal_hash = digest
+        pending = evidence._read(self.ledger.with_name("pending.json"), digest)
+        state, _ = self.guard(pending=True)
+        current = pending["current"]
+        summary = site_qualifications.check(pending, current)
+        if (not summary or summary["revision"] != current["revision"] or current["revision"] != self.plan["revision"]
+                or pending.pop("qualificationOnly", None) is not True or journal(pending, self.site_file) != self.fields
+                or pending["rollback"] != state["current"] or release_site.records(pending) != self.plan["images"]):
+            raise ValueError("Expected the original fully qualified image reservation for this plan")
+        self._check_roles(summary)
+        pending.pop(site_qualifications.KEY)
+        inventory.validate(pending, self.catalog)
+        return self.derived()
+
     def derived(self):
         pending = os.path.lexists(self.ledger.with_name("pending.json"))
         if self.model_pin and not pending:
@@ -291,10 +313,8 @@ class Request:
                 or any(observed.get(k) != v for k, v in self.fields.items())):
             raise ValueError("A different site plan owns this confirmed revision")
         summary = site_qualifications.check(observed, state["current"])
-        if summary and (summary["roles"].keys() != self.commands.keys() or any(
-                row["sealedSha256"] != self.build["receipts"][role]["sealed_sha256"]
-                or row["commandSha256"] != self.commands[role] for role, row in summary["roles"].items())):
-            raise ValueError("Confirmed site qualification differs from the selected plan")
+        if summary:
+            self._check_roles(summary)
         if os.path.lexists(self.ledger.with_name("pending.json")):
             raise ValueError("Complete the interrupted site confirmation before retrying")
         return self.binding["bindings_digest"]
