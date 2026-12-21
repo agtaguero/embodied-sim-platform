@@ -1,0 +1,21 @@
+# Disposable software-test environment. Only the selected local BuildKit context supplies this base.
+ARG PYTHON_IMAGE
+FROM ${PYTHON_IMAGE}
+ENV PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+COPY system.json install_native.py /opt/native-build/
+RUN --network=none --mount=type=bind,source=debs,target=/opt/locked-debs,ro \
+    SIM_BUILD_OFFLINE=1 python -I -B /opt/native-build/install_native.py --system
+COPY requirements.txt native_worker.sh /opt/test-tools/
+RUN --network=none --mount=type=bind,source=wheels,target=/opt/wheels,ro \
+    python -I -c 'import sys; assert sys.version_info[:2] == (3, 10)' \
+ && python -m venv /opt/test-tools/venv \
+ && /opt/test-tools/venv/bin/python -m pip install --no-cache-dir --no-compile --no-index \
+      --find-links=/opt/wheels --require-hashes --only-binary=:all: -r /opt/test-tools/requirements.txt \
+ && /opt/test-tools/venv/bin/python -m pip check \
+ && sh /opt/test-tools/native_worker.sh \
+ && ln -s /usr/local/bin/python3 /usr/bin/python3
+ENV PATH=/opt/test-tools/venv/bin:$PATH HOME=/tmp
+USER 1000:1000
+RUN --network=none python -I -B -c 'import boto3, grpc_tools, psycopg, pytest' && git --version
+WORKDIR /project
+CMD ["python", "-B", "-m", "scripts.dev.local_regression", "--help"]

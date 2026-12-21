@@ -1,0 +1,94 @@
+"""Exercise a real tiny OCI layout and independent Debian and wheel inputs without Docker."""
+
+import gzip
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import pytest
+
+from scripts.dev import regression_materials as kit
+from . import test_check_offline_build as checks
+from .test_plan_image_updates import commit
+
+
+batch = checks.batch
+
+
+@pytest.fixture
+def materials(batch):
+    data = b"layer"
+    image = checks.layout(batch.root, streams=[(gzip.compress(data, mtime=0), sha256(data).hexdigest())])
+    digest = sha256(b"deb").hexdigest()
+    path = "blobs/sha256/" + digest[:2] + "/" + digest
+    checks.save(batch.root / path, b"deb")
+    catalog = json.loads(batch.catalog.read_bytes())
+    catalog["objects"][digest] = {"path": path, "bytes": 3}
+    catalog["items"]["lib"] = dict(state="cached", kind="deb", blob_sha256=digest, expected_sha256=digest)
+    index = json.loads(batch.order.read_bytes())
+    index["catalog_sha256"] = checks.save(batch.catalog, checks.raw(catalog))
+    index["known_bases"] = {image.ref: image.record}
+    batch.pin = checks.save(batch.order, checks.raw(index))
+    package = dict(sha256=digest, size=3, name="lib", url="https://deb.debian.org/test.deb")
+    contents = json.dumps(dict(schema="sim-platform-debian-packages.v1", packages=[package]))
+    lock = dict(lock="system.json", lock_sha256=sha256(contents.encode()).hexdigest())
+    recipe = json.dumps(dict(base_image=image.ref, system_packages=lock))
+    line = "foo==1 --hash=sha256:" + batch.path.name
+    files = {name: name for name in kit.TOOLS}
+    files.update({"config/requirements/" + key + ".lock.txt": line for key in kit.LOCKS})
+    files.update({kit.DESCRIPTOR: recipe, kit.updates.native_lock_path(kit.DESCRIPTOR, lock): contents})
+    batch.commit = commit(batch.repo, **files)
+    batch.image = image
+    batch.deb = batch.root / path
+    return batch
+
+
+def args(m, target, reserve=0):
+    return ["--inputs", str(m.order), m.pin, "--commit", m.commit, "--output", str(target),
+            "--min-free-bytes", str(reserve)]
+
+
+def test_stage_exact_locked_context_without_host_checkout(materials, tmp_path, capsys):
+    m = materials
+    (m.repo / kit.TOOLS[0]).write_text("not committed")
+    (m.repo / ".env").write_text("not a build input")
+    output = tmp_path / "out"
+    assert kit.main(args(m, output)) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["source_commit"] == m.commit and not receipt["built"] and not receipt["tested"]
+    assert receipt["local_bases"]["bindings"][m.image.ref]["config"] == m.image.config
+    assert "127.0.0.1:0/" in receipt["build_options"][1]
+    assert receipt["wheels"] == {"foo-1-py3-none-any.whl": m.path.name}
+    assert receipt["debs"] == [m.deb.name]
+    context = output / "context"
+    assert (context / "Dockerfile").read_text() == kit.TOOLS[0]
+    assert len((context / "requirements.txt").read_text().splitlines()) == 1
+    expected = {**receipt["files"], "debs/" + m.deb.name + ".deb": m.deb.name,
+                "wheels/foo-1-py3-none-any.whl": m.path.name}
+    files = [f for f in context.rglob("*") if f.is_file()]
+    assert {str(f.relative_to(context)): sha256(f.read_bytes()).hexdigest() for f in files} == expected
+    assert sum(f.stat().st_size for f in files) == receipt["inputs_bytes"]
+    with pytest.raises(SystemExit, match="2"):
+        kit.main(args(m, output))
+    assert (context / "Dockerfile").read_text() == kit.TOOLS[0]
+
+
+@pytest.mark.parametrize("fault", ["wheel", "deb", "layer", "system", "reserve", "checkout", "catalog", "commit"])
+def test_incomplete_inputs_cannot_leave_a_build_context(materials, tmp_path, fault):
+    m = materials
+    target = tmp_path / "out"
+    if fault in ("wheel", "deb", "layer"):
+        path = {"wheel": m.path, "deb": m.deb, "layer": m.image.layer}[fault]
+        path.write_bytes(b"x" * path.stat().st_size)
+    if fault == "system":
+        m.commit = commit(m.repo, **{str(Path(kit.DESCRIPTOR).parent / "system.json"): "{}"})
+    if fault == "catalog":
+        target = m.root / "out"
+    if fault == "checkout":
+        target = m.repo / "out"
+    if fault == "commit":
+        m.commit = "HEAD"
+    with pytest.raises(SystemExit, match="2"):
+        kit.main(args(m, target, 2**62 if fault == "reserve" else 0))
+    assert not (target / "context").exists()
+    assert not target.exists() or not list(target.iterdir())
