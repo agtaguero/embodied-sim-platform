@@ -92,6 +92,7 @@ def _command(work, results, args, image):
            "--workdir=/project", "--log-driver=none", "--env", "OPENBLAS_NUM_THREADS=1",
            "--env", "OMP_NUM_THREADS=1", "--env", "TZ=UTC", "--env", "LANG=C.UTF-8",
            "--env", "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT=/fixtures",
+           "--env", "SIM_PLATFORM_TEST_EVALUATOR_ROOT=/fixtures/evaluators",
            "--env", "SIM_PLATFORM_TEST_PANDA_ASSETS=/fixtures/" + regression_fixtures.PANDA]
     for path, target, mode in ((work / "source", "/project", ",readonly"),
                                (work / "assets/fixtures", "/fixtures", ",readonly"), (results, "/results", "")):
@@ -138,7 +139,9 @@ def run(root, args):
             print("Preparing the offline software environment and fixtures", file=sys.stderr, flush=True)
             kit = regression_materials.stage(root, args.commit, work / "kit", args.reserve_bytes, args.inputs, chain)
             source = regression_source.prepare(root, args.commit, work / "source")
-            assets = regression_fixtures.prepare(args.panda_repository, args.maniskill_wheel, work / "assets")
+            manifest = Path(args.inputs[0]).absolute().parents[2] / kit["catalog_path"]
+            assets = regression_fixtures.prepare(args.panda_repository, args.maniskill_wheel, work / "assets",
+                                                 catalog=(manifest, kit["catalog_chain"][-1]))
             if (source["tree"] != tree or source["commit"] != args.commit or kit["source_commit"] != args.commit
                     or assets["source_commit"] != args.commit):
                 raise ValueError("Regression inputs differ from the requested checkout")

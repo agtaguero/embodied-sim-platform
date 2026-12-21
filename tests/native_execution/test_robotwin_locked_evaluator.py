@@ -22,9 +22,12 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture
 def evaluator(monkeypatch):
     configured = os.environ.get("SIM_PLATFORM_ROBOTWIN_SOURCE")
+    fixtures = os.environ.get("SIM_PLATFORM_TEST_EVALUATOR_ROOT")
     source = Path(configured) if configured else ROOT / ".runtimes/sources/robotwin-source"
+    if fixtures:
+        source = Path(fixtures) / "robotwin-source"
     path = source / "scripts/eval_policy_xpolicylab.py"
-    if configured:
+    if configured or fixtures:
         assert path.is_file(), "Explicit locked RoboTwin source is missing"
     if not path.is_file():
         pytest.skip("Locked upstream RoboTwin checkout is not installed")

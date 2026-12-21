@@ -80,7 +80,7 @@ def stage(root, commit, output, reserve, inputs, extensions):
 
     path, checksum = inputs
     spec, store = offline.open_inputs(Path(path), checksum)
-    _, store, chain = offline.extended_catalog(store.root / spec["material_catalog"], store, extensions)
+    manifest, store, chain = offline.extended_catalog(store.root / spec["material_catalog"], store, extensions)
     if output.is_relative_to(store.root):
         raise ValueError("Do not write the test environment into the artifact store")
     recipe = json.loads(read(DESCRIPTOR))
@@ -112,6 +112,7 @@ def stage(root, commit, output, reserve, inputs, extensions):
             raise ValueError("Insufficient free space after staging regression inputs")
         context.rename(output / "context")
     return dict(schema="sim-platform-regression-materials.v1", source_commit=commit, catalog_chain=chain,
+                catalog_path=str(manifest.relative_to(store.root)),
                 local_bases=bindings, build_options=[*contexts, "--build-arg", "PYTHON_IMAGE=" + routed["PYTHON_IMAGE"]],
                 inputs_bytes=size, wheels=wheels, debs=packages,
                 files={k: sha256(v).hexdigest() for k, v in materials.items()}, built=False, tested=False)

@@ -594,7 +594,10 @@ python -B -m scripts.dev.check_oft_inputs \
 
 没有工程虚拟环境时，优先在准备好本地 Docker 基础镜像的 Linux 构建机运行[断网回归](../../scripts/dev/offline_regression.py)。
 用系统 Python 3.10+ 从干净的目标提交启动。构件目录链需覆盖本地、PostgreSQL 和对象存储三份开发锁及测试系统包。
-Panda 取本地 Menagerie Git 库的固定提交，ManiSkill 只从锁定 wheel 提取任务校验所需的源码。两者均无需安装原生环境。
+Panda 取本地 Menagerie Git 库的固定提交，ManiSkill 只从锁定 wheel 提取任务校验所需的源码。
+断网全量回归还需要同一构件目录里的 RoboCasa 分支重包、原始来源回执和 RoboTwin 评测源码包。
+构建前分别核对协议与源码摘要，将两个参考程序和必需的 OpenPI 客户端文件只读挂给测试容器。
+缺件或协议冲突会中止回归。用例以模拟环境检查参考程序的控制流程，原生仿真和模型前向仍需另验。
 测试工具缺包时，在已核对的构建目录链末端单独追加一批。输入目录只放官方发行文件。
 `software-regression` 是测试工具材料的选择器，不增加业务镜像或常驻服务。命令只接受该提交的 CPython 3.10
 锁及 Bookworm 锁中的文件。多个锁涉及同一包时取共同允许的摘要。禁止和业务角色混用或替换旧包。

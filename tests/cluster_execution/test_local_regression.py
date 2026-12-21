@@ -103,6 +103,7 @@ def test_explicit_software_fixtures_reach_an_isolated_checkout(project, monkeypa
     monkeypatch.setenv("DOCKER_CONTEXT", "unrelated")
     monkeypatch.setenv("DOCKER_HOST", "unix:///tmp/fixture.sock")
     monkeypatch.setenv("SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT", str(tmp_path))
+    monkeypatch.setenv("SIM_PLATFORM_TEST_EVALUATOR_ROOT", str(tmp_path / "evaluators"))
     monkeypatch.setenv("SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE", "not-for-tests")
     monkeypatch.setenv("SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE", "not-for-tests")
     (tmp_path / "fixture").write_text(value)
@@ -111,6 +112,7 @@ def test_inputs():
     assert 'SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE' not in os.environ
     assert 'SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE' not in os.environ
     external = pathlib.Path(os.environ['SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT'])
+    assert external / 'evaluators' == pathlib.Path(os.environ['SIM_PLATFORM_TEST_EVALUATOR_ROOT'])
     assert (external / 'fixture').read_text() == os.environ[{name!r}]
     assert 'DOCKER_CONTEXT' not in os.environ
     if {name!r} == 'SIM_PLATFORM_TEST_NGINX_IMAGE':

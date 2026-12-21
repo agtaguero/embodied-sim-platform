@@ -28,7 +28,9 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
     monkeypatch.setattr(runner.os, "getuid", lambda: 1234)
     monkeypatch.setattr(runner.os, "getgid", lambda: 321)
 
-    def assets(repo, wheel, output):
+    def assets(repo, wheel, output, *, catalog):
+        manifest, checksum = catalog
+        assert sha256(manifest.read_bytes()).hexdigest() == checksum
         (output / "fixtures").mkdir(parents=True)
         return dict(source_commit=m.commit if m.fault != "fixture" else "f" * 40)
 
@@ -82,6 +84,7 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
             return subprocess.CompletedProcess(cmd, 0)
         assert cmd[1] == "run" and "--init" in cmd[:cmd.index(IMAGE)]
         assert "--reports-only" in cmd[cmd.index(IMAGE):]
+        assert "SIM_PLATFORM_TEST_EVALUATOR_ROOT=/fixtures/evaluators" in cmd
         assert {"--network=none", "--pull=never", "--read-only", "--cap-drop=ALL", "--rm",
                 "--security-opt=no-new-privileges", "1234:321", "--entrypoint=/usr/bin/timeout"} <= set(cmd)
         assert cmd[cmd.index(IMAGE) + 1:cmd.index(IMAGE) + 3] == ["--kill-after=30s", "5400"]

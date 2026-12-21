@@ -1,5 +1,6 @@
 """Locked evaluator with synthetic boundaries; not native/model acceptance."""
 from contextlib import contextmanager
+import os
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
@@ -48,8 +49,13 @@ def test_native_input_cannot_fall_back_or_change(fault):
 @pytest.fixture
 def locked(monkeypatch):
     monkeypatch.setattr(reference, 'asset_identity', lambda _, *, verify_assets: {'content_digest': 'a' * 64, 'assets_verified': verify_assets})
-    source = Path(__file__).resolve().parents[2] / '.runtimes/sources/openpi-robocasa-source'
-    if not (source / 'examples/robocasa/main.py').is_file():
+    fixtures = os.environ.get("SIM_PLATFORM_TEST_EVALUATOR_ROOT")
+    root = Path(fixtures) if fixtures else Path(__file__).resolve().parents[2] / ".runtimes/sources"
+    source = root / "openpi-robocasa-source"
+    entry = source / "examples/robocasa/main.py"
+    if fixtures:
+        assert entry.is_file(), "Explicit locked RoboCasa source is missing"
+    elif not entry.is_file():
         pytest.skip('Locked native evaluator is not installed')
     modules = ('openpi_client', 'openpi_client.image_tools', 'openpi_client.websocket_client_policy',
                'robocasa', 'robocasa.utils', 'robocasa.utils.dataset_registry_utils',

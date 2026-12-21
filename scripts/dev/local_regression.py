@@ -88,7 +88,7 @@ def run(root, commit, directory, *, reports_only=False):
         # Only forward explicit software fixtures. Other SIM_PLATFORM_TEST_* settings can open live stores.
         keep = ("HOME", "PATH", "LANG", "LC_ALL", "TZ", "TMPDIR", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS",
                 "SIM_PLATFORM_TEST_PANDA_ASSETS", "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT",
-                "SIM_PLATFORM_TEST_NGINX", "SIM_PLATFORM_TEST_NGINX_IMAGE")
+                "SIM_PLATFORM_TEST_EVALUATOR_ROOT", "SIM_PLATFORM_TEST_NGINX", "SIM_PLATFORM_TEST_NGINX_IMAGE")
         env = {k: os.environ[k] for k in keep if k in os.environ}
         # Chart tests render locally, even when the developer has a real kubeconfig and plugins.
         helm = work / "helm"

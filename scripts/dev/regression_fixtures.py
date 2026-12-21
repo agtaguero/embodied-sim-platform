@@ -1,4 +1,4 @@
-"""Copy just the software regression fixtures from a pinned Panda Git tree and a locked ManiSkill wheel."""
+"""Copy only locked robot, task and evaluator fixtures for software regression."""
 
 import argparse
 from hashlib import sha256
@@ -8,7 +8,8 @@ import subprocess
 import tempfile
 from zipfile import ZipFile, BadZipFile
 
-from . import build_capability_image as build, plan_image_updates as updates
+from . import build_capability_image as build, openpi_sources, plan_image_updates as updates
+from .image_materials import MaterialCatalog
 from scripts.setup.native_materials import PANDA_REVISION
 
 
@@ -55,12 +56,48 @@ def sources(wheel, read):
     return digest, result
 
 
-def prepare(repo, wheel, output):
+def evaluator_files(read, store):
+    """Read the unchanged reference programs without installing an evaluator checkout."""
+    recipe = json.loads(read("config/runtime-specs/robocasa/evaluation-image-build.json"))
+    fork = openpi_sources.robocasa_fork_inputs(read, recipe)
+    spec = json.loads(read("config/runtime-specs/policy-pi05-robocasa/source.json"))
+    if not all(store.indexes_build_input(row) for row in recipe["build_inputs"]):
+        raise ValueError("Unindexed RoboCasa regression input")
+    store.blob(fork["repack_sha256"])
+    openpi_sources.original_receipt(store.blob(fork["receipt_sha256"]), fork["receipt_sha256"], spec)
+    names = {row["path"] for row in spec["files"] if row["path"].startswith("packages/openpi-client/src/")}
+    names.add(openpi_sources.ENTRY)
+    files = openpi_sources.fork_files(store.root, fork["repack_sha256"], spec, include=names)
+    selected = {"openpi-robocasa-source/" + path: files[path] for path in sorted(names)}
+
+    path = "scripts/eval_policy_xpolicylab.py"
+    pins = set()
+    for protocol in ("robotwin-easy-hard.v2", "robotwin-serial-native.v4"):
+        source = openpi_sources.protocol_source(read, protocol, "robotwin")
+        entry, = (item for item in source["files"] if item["path"] == path)
+        pins.add((source["revision"], entry["sha256"]))
+    if len(pins) != 1:
+        raise ValueError("RoboTwin evaluator protocols disagree")
+    (revision, digest), = pins
+    repo = store.repository("robotwin-evaluation-source", revision)
+    payload = updates.git(repo, "cat-file", "blob", revision + ":" + path)
+    if sha256(payload).hexdigest() != digest:
+        raise ValueError("RoboTwin regression evaluator differs from the protocol lock")
+    selected["robotwin-source/" + path] = payload
+    return selected
+
+
+def prepare(repo, wheel, output, *, catalog=None):
     if (output != output.resolve() or not output.parent.is_dir() or output.exists()
             or output.is_relative_to(build.ROOT) or output.is_relative_to(repo.resolve())):
         raise ValueError("Select a new absolute output outside the source trees")
     source = updates.revision(build.ROOT, "HEAD")
-    digest, selected = sources(wheel, lambda name: updates.git(build.ROOT, "cat-file", "blob", source + ":" + name))
+
+    def read(name):
+        return updates.git(build.ROOT, "cat-file", "blob", source + ":" + name)
+
+    digest, selected = sources(wheel, read)
+    evidence = {}
     files = {}
     output.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory(dir=output) as directory:
@@ -79,8 +116,13 @@ def prepare(repo, wheel, output):
             raise ValueError("Panda XML missing from its pinned Git tree")
         for path, content in selected.items():
             save(PACKAGE + "/" + path, content)
+        if catalog is not None:
+            store = MaterialCatalog(*catalog, scratch=Path(directory))
+            for path, content in evaluator_files(read, store).items():
+                save("evaluators/" + build.source_path(path), content)
+            evidence["evaluator_materials"] = store.receipt()
         dest.rename(output / "fixtures")
-    return dict(source_commit=source, panda_revision=PANDA_REVISION, maniskill_wheel=digest, files=files)
+    return dict(source_commit=source, panda_revision=PANDA_REVISION, maniskill_wheel=digest, files=files, **evidence)
 
 
 def main(argv=None):
