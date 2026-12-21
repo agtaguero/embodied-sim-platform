@@ -684,6 +684,23 @@ python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
 只在获准向站点候选库传输后，为原有的 `stage` 命令显式指定 `--oci-store "$CANDIDATES"`。
 本机封存、仓库读回与集群资格分别记录。
 
+### 从封存回执复验本机恢复包
+
+针对一个普通候选，使用[恢复包检查](../../scripts/dev/prepare_candidate_recovery.py)把已封存的压缩层
+转换到临时文件，再按原始配置 ID、有序 diff ID 和本机标签逐项读回。限定单个镜像所有层的展开字节总和，
+临时目录应在候选库外，预留展开上限的两倍、tar 开销和文件系统保底空间。
+
+```bash
+"$PYTHON" -B -m scripts.dev.prepare_candidate_recovery \
+  --store "$CANDIDATES" --receipt "$SEALED_RECEIPT" "$SEALED_SHA256" \
+  --scratch-directory "$ABSOLUTE_SCRATCH" --max-tar-bytes "$LIMIT_BYTES" --min-free-bytes "$RESERVE_BYTES"
+```
+
+默认不保留 tar。需要实际保留时，可加 `--output "$ABSOLUTE_SCRATCH/recovery.tar"`，拒绝覆盖已有文件。
+将结果中的 `archive_sha256` 与封存回执一起保存。日常仅保留共享层和回执即可重做同样的转换。
+工具不访问 Docker，不修改原索引。恢复至引擎前仍须核对目标、磁盘、标签冲突及使用授权，
+实际载入后另验配置、层、容器运行和回退。文件级复验不能单独作为原镜像退役依据。
+
 ### 试算本机镜像保留范围
 
 用同一时点的 `local_build_inventory.py` 和带 `--check-docker` 的 `check_candidate_store.py` 输出，

@@ -204,6 +204,11 @@ def _member(archive, name, stream, size):
 
 def write_archive(stream, image, scratch, limit):
     """Convert the verified platform image to Docker's load format, preserving the original config bytes."""
+    return write_tagged_archive(stream, image, scratch, limit, local_tag(image.manifest))
+
+
+def write_tagged_archive(stream, image, scratch, limit, tag):
+    """Write one bound image. Only the base loader or a checked build receipt selects the tag."""
     if type(limit) is not int or limit <= 0:
         raise ValueError("Expected a positive tar budget")
     config_name = image.config[7:] + ".json"
@@ -223,7 +228,7 @@ def write_archive(stream, image, scratch, limit):
                 _member(archive, name, expanded, size)
                 entries.append(name)
         raw = json.dumps([{"Config": config_name, "Layers": entries,
-                           "RepoTags": [local_tag(image.manifest)]}], sort_keys=True).encode()
+                           "RepoTags": [tag]}], sort_keys=True).encode()
         _member(archive, "manifest.json", io.BytesIO(raw), len(raw))
     return total
 
