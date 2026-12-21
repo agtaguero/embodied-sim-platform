@@ -2,6 +2,7 @@
 
 from collections import Counter
 import json
+import re
 
 if __package__:
     from . import plan_image_updates as updates, release_helm, release_inventory as inventory
@@ -119,3 +120,34 @@ def derive(site, state, values, observed, images):
         return _derive(site, state, values, observed, images)
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError("Incomplete site, release or Helm binding data") from exc
+
+
+def renew_models(previous, updated, replacements):
+    """Amend only the selected attempts for changed model workers on the primary release."""
+    before, after = previous["clusterConfiguration"], updated["clusterConfiguration"]
+    old = {p["id"]: p for p in before["profiles"]}
+    # derive() has already restricted every profile change to its own image or a topology peer.
+    changed = {
+        p["id"] for p in after["profiles"]
+        if p != old[p["id"]] and p.get("model_artifact") and p["model_artifact"] == old[p["id"]].get("model_artifact")
+        and "service.model_qualification" in p.get("handlers", [])
+    }
+    selected = after.setdefault("release_model_qualifications", {})
+    if (after.get("artifact_backend") != "s3" or not isinstance(selected, dict)
+            or not isinstance(replacements, dict) or not replacements):
+        raise ValueError("Provide sealed model receipts for the changed object-backed profiles")
+    attempts = {item["attempt_id"] for item in selected.values()}
+    for model, row in replacements.items():
+        if (not re.fullmatch("[0-9a-f]{16}", model) or not isinstance(row, dict)
+                or set(row) != {"profile_id", "attempt_id", "qualification_sha256"}
+                or not isinstance(row["profile_id"], str) or row["profile_id"] not in changed
+                or not isinstance(row["attempt_id"], str)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", row["attempt_id"])
+                or row["attempt_id"] in attempts or not isinstance(row["qualification_sha256"], str)
+                or not re.fullmatch("[0-9a-f]{64}", row["qualification_sha256"])
+                or model in selected and selected[model]["profile_id"] != row["profile_id"]):
+            raise ValueError("Expected a fresh sealed attempt for the same changed model profile")
+        attempts.add(row["attempt_id"])
+    if any(item["profile_id"] in changed and model not in replacements for model, item in selected.items()):
+        raise ValueError("Missing receipt for a previously selected model on a changed profile")
+    selected.update(replacements)

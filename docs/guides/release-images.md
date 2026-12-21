@@ -1375,11 +1375,15 @@ python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 一个候选摘要还有其他库内标签，或仍有已知消费者时保留。回执、标签或引用在操作中改变时，先核对剩余状态再续做。
 清理期间须保持单一写端，其他集群、离线构建和恢复点的引用仍须登记。只有配置 ID 的测试镜像不能走这条路径。
 
-模型资格绑定最终正式地址。新镜像在候选验收后，可执行 `reserve --site "$site" plan.json --from "$CURRENT_REVISION" --values values.json`，使验收任务能够用正式地址拉取已验摘要。待发布记录保护候选和正式内容，两个已接受版本继续服务。模型取得目标配置下的资格后对同一份计划执行 `promote`。取消资格迁移可执行 `withdraw`。同一角色选用两个已接受版本中已有的摘要时，发布器复用正式库内的确切内容和构建来源。
+模型资格绑定最终正式地址。候选镜像通过 Job 验收后，手工计划可执行 `reserve --site "$site" plan.json --from "$CURRENT_REVISION" --values values.json`。固定站点计划沿用原 `--plan-sha256`、`--from` 和 `--accepted-values`，先执行 `reserve`。预留保护候选和正式内容，保留两版已接受镜像。验收任务可以按正式地址读取预留摘要。取消时执行 `withdraw`。
 
-对象存储站点迁移已登记的模型时，使用[发布资格程序](../../scripts/dev/qualify_release_model.py)。向编排器内的程序传入包含完整 `clusterConfiguration`、已登记的 `model`、目标 `profile`、本轮 `trial` 和 `action` 的 JSON。先用 `submit` 提交，再用同一组参数和 `finish` 收取结果。中途断线可续查同一任务。任务以正式摘要启动原生工作负载，读取原登记的固定检查点，用真实前向验证后封存产物。
+对象存储站点给已登记模型更换执行镜像时，使用[发布资格程序](../../scripts/dev/qualify_release_model.py)。向编排器内的程序传入目标 `clusterConfiguration`、已登记的 `model`、目标 `profile`、本轮 `trial` 和 `action`。先用 `submit` 提交，再用同一组参数和 `finish` 收取结果。中途断线复用同一轮任务。程序使用原登记的固定检查点，通过真实前向后封存产物。运行程序需要站点操作授权。
 
-每份成功回执包含 `profile_id`、`attempt_id` 和 `qualification_sha256`。用稳定的模型 ID 作键，将回执写入本次 Helm 值中的 `clusterConfiguration.release_model_qualifications`。模型列表、业务路由、工作负载回调和产物读取会核对该尝试及其对象版本。模型首次登记及原资格保留在数据库。回退时上一套 Helm 值同时选回其镜像、执行配置和已封存的模型资格。
+- 手工计划把成功回执按模型 ID 写入本次 Helm 值中的 `clusterConfiguration.release_model_qualifications`。
+- 固定站点计划只支持主发布使用 S3 且无附属 Helm 发布的情形。保留原计划和已接受的 Helm 值。在私有目录创建 JSON，字段为 `schema`（固定为 `sim-platform-site-model-receipts.v1`）、`plan_sha256`、`reservation_sha256` 和 `models`。两个摘要分别覆盖原计划和预留完成后、首次准备前的 `pending.json` 文件原始字节。`models` 以 16 位小写十六进制模型 ID 为键，值为成功回执的 `profile_id`、`attempt_id`、`qualification_sha256`。仅允许同一固定模型对象所在的执行镜像或配对镜像改变。已选中且受影响的模型全部换用新的封存尝试。
+- 对同一固定计划执行 `promote` 时追加 `--model-receipts FILE SHA256`，摘要覆盖回执文件原始字节。可先用相同参数执行 `prepare`。重试复用原文件，不能用准备后的记录重新计算预留摘要。发布器先复算原计划，再叠加资格选择。准备记录只保存回执和完整配置的摘要。镜像绑定文件仅包含镜像信息，无法单独部署模型资格变更。
+
+确认时重新读回前一 Helm 修订的配置，再检查准备之后新增的 READY 和 VALIDATING 模型。前一配置与预留的基线不符、模型仍依赖旧镜像或回执不匹配都会阻止确认。首次登记及原资格保留在数据库。回退时上一套 Helm 值同时选回其镜像、执行配置和已封存的模型资格。
 
 执行 `prepare` 时，发布器将修订号、主发布的逐项镜像绑定、独立容器镜像和附属 Helm 配置的摘要写入待发布记录。重复准备与线上读回都必须匹配。即使摘要集合相同，两个执行配置对调镜像也会阻止确认。检查失败时保留待发布记录、现役和回退版本。修复部署或按原输入再次准备后重试。旧待发布记录如仍有完整的准备文件，可按原输入重新执行 `prepare` 补录摘要。缺少原件时，先恢复至已验收版本再执行 `withdraw`。
 

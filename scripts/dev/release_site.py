@@ -374,7 +374,8 @@ def settings_digest(values, *expected):
     return digest
 
 
-def live_readback(site, state, registry, legacy=None, *, require_bindings=False, values_fingerprint=None):
+def live_readback(site, state, registry, legacy=None, *, require_bindings=False, values_fingerprint=None,
+                  baseline_fingerprint=None):
     release = site["release"]
     helm = [*site["helm"], "-n", site["namespace"]]
     kubectl = [*site["kubectl"], "-n", site["namespace"]]
@@ -432,7 +433,19 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
         observed[key] = deployed_workload(client, target["kind"], target["name"], ref, ids,
                                           container=target["container"], group=target["group"], suspended=target.get("suspended", False),
                                           allow_preloaded=preloaded)
-    models = verify_models(site, values)
+    before = None
+    if require_bindings and state.get("rollback"):
+        # After Helm upgrades the API, its mounted config is already the target. A
+        # registration made since prepare can still depend on the previous profile.
+        revision = state["rollback"]["revision"]
+        previous = command_json([*helm, "get", "values", release, "--revision", revision[1:], "--all", "-o", "json"])
+        settings_digest(previous, baseline_fingerprint)
+        before = previous["clusterConfiguration"]
+        if not isinstance(before, dict) or not before:
+            raise ValueError("Missing worker configuration in the previous Helm revision")
+    elif baseline_fingerprint:
+        raise ValueError("Missing previous Helm revision for this site delivery")
+    models = verify_models(site, values, before)
     auxiliary_observed = auxiliary_readback(site, registry, auxiliary)
     revision = state["current"]["revision"]
     result = {"protectedModels": models["protectedModels"], "revision": revision,

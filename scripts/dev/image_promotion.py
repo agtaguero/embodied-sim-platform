@@ -907,6 +907,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         pending = inventory.read(pending_file) if pending_file.exists() else None
         if args.command == "confirm":
             recheck = site_promotion.confirmation_guard(directory, pending, state)
+        expected_delivery = request.expected_fields(state, pending) if request else {}
         qualifications = None
         if pending and site_qualifications.KEY in pending:
             qualifications = site_qualifications.check(pending, pending["current"])
@@ -916,7 +917,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         pilot_fields = cpu.journal(site, pending)
         delivery_fields = site_promotion.journal(pending, getattr(args, "site", None))
         if pending and (args.command in {"reserve", "prepare"} or request) and (
-                delivery_fields != (request.fields if request else {})):
+                delivery_fields != expected_delivery):
             raise ValueError("Finish the original site plan before using a different plan")
         qualification_only = pending is not None and pending.pop("qualificationOnly", False)
         rollback_target = pending.pop("rollbackTarget", None) if pending else None
@@ -1209,7 +1210,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     accepted = _observation(directory, args.revision)
                     settings = observed_settings(accepted)
                     if request:
-                        desired = request.binding["next_values_fingerprint"]
+                        desired = request.fields["deliveryValuesSha256"]
                         if settings and settings != desired:
                             raise ValueError("Confirmed Helm settings differ from the requested site plan")
                         settings = desired
@@ -1226,6 +1227,14 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("Resume the pending rollback to confirm its original enrollment")
                 overlay = _prepared_overlay(prepared_path, args.revision, prepared_digest)
                 match = {"values_fingerprint": delivery_fields["deliveryValuesSha256"]} if delivery_fields else {}
+                if pending["rollback"]:
+                    revision = pending["rollback"]["revision"]
+                    accepted = observed_settings(_observation(directory, revision))
+                    baseline = delivery_fields.get(site_promotion.BASELINE)
+                    if baseline and accepted and baseline != accepted:
+                        raise ValueError("Prepared site baseline differs from the accepted release")
+                    if baseline or accepted:
+                        match["baseline_fingerprint"] = baseline or accepted
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True, **match)
                 if recheck:
                     recheck()
@@ -1533,6 +1542,9 @@ def configure(commands):
             values = parser.add_mutually_exclusive_group(required=True)
             values.add_argument("--values", type=Path, help="Next values for a manual plan")
             values.add_argument("--accepted-values", type=Path, help="Full previous values for a pinned local main event")
+        if name in {"prepare", "promote"}:
+            parser.add_argument("--model-receipts", nargs=2, metavar=("FILE", "SHA256"),
+                                help="Pinned model qualification receipts after reserving the same site plan")
         if name in {"confirm", "withdraw"}:
             parser.add_argument("revision")
         if name in {"promote", "sweep", "discard", "rollback"}:

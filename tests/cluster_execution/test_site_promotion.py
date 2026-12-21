@@ -76,6 +76,7 @@ class Trial:
         promotion.configure(self.commands.add_subparsers(dest="command", required=True))
         self.exit = 0
         self.actions = []
+        self.expected_upgrade = None
         self.fail_upgrade = self.fail_readback = False
 
     def call(self, name, role=None, *, token=True, extra=(), source=None):
@@ -128,7 +129,10 @@ class Trial:
                                             ownerReferences=[dict(**owner, controller=True, kind="Job")]),
                                status=dict(phase="Succeeded", containerStatuses=[status]), spec=spec)]}
 
-    def readback(self, site, state, formal, legacy, *, require_bindings=False, values_fingerprint=None):
+    def readback(self, site, state, formal, legacy, *, require_bindings=False, values_fingerprint=None,
+                 baseline_fingerprint=None):
+        if baseline_fingerprint:
+            assert baseline_fingerprint == self.plan["rebuild"]["delivery"]["accepted_values_fingerprint"]
         self.actions.append("readback")
         if self.fail_readback:
             raise ValueError("Interrupted readback")
@@ -150,7 +154,10 @@ class Trial:
         assert chart != self.station.repo / release_chart.CHART and (chart / "values.yaml").read_bytes() == b"{}\n"
         values = ledger.read(Path(cmd[cmd.index("--values") + 1]))
         assert values["notes"] == setup.EXAMPLE and setup.EXAMPLE not in " ".join(cmd)
-        assert release.fingerprint(values) == self.plan["rebuild"]["delivery"]["next_values_fingerprint"]
+        if self.expected_upgrade is None:
+            assert release.fingerprint(values) == self.plan["rebuild"]["delivery"]["next_values_fingerprint"]
+        else:
+            assert values == self.expected_upgrade
         if self.fail_upgrade:
             raise subprocess.CalledProcessError(1, cmd)
         self.values = values

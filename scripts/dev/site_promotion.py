@@ -25,6 +25,9 @@ JOURNAL = ("deliveryPlanSha256", "deliveryValuesSha256", "deliverySiteSha256")
 
 
 PREPARED = "prepared-site-journal.json"
+MODEL_RECEIPTS = "deliveryModelReceiptsSha256"
+BASELINE = "deliveryBaselineValuesSha256"
+DELIVERY_FIELDS = {*JOURNAL, MODEL_RECEIPTS, BASELINE}
 
 
 def confirmation_guard(directory, pending, state):
@@ -32,7 +35,7 @@ def confirmation_guard(directory, pending, state):
     seal = directory / PREPARED
     if not pending or pending.get("qualificationOnly") or pending.get("rollbackTarget"):
         return None
-    if not set(JOURNAL).intersection(pending) and not os.path.lexists(seal):
+    if not DELIVERY_FIELDS.intersection(pending) and not os.path.lexists(seal):
         return None  # Manual and initial CPU releases use their own checks.
     if not set(JOURNAL) <= pending.keys() or not seal.is_file():
         raise ValueError("Missing prepared site journal receipt")
@@ -79,9 +82,12 @@ def confirmation_guard(directory, pending, state):
 
 def journal(pending, site_file):
     """Pop only our journal keys. The public current/rollback ledger retains its original format."""
-    if not pending or not set(JOURNAL).intersection(pending):
+    if not pending or not DELIVERY_FIELDS.intersection(pending):
         return {}
     fields = {k: pending.pop(k, None) for k in JOURNAL}
+    for key in (MODEL_RECEIPTS, BASELINE):
+        if key in pending:
+            fields[key] = pending.pop(key)
     if any(not isinstance(v, str) or not re.fullmatch(r"[0-9a-f]{64}", v) for v in fields.values()):
         raise ValueError("Incomplete pending site delivery")
     evidence._read(site_file, fields["deliverySiteSha256"])
@@ -90,7 +96,8 @@ def journal(pending, site_file):
 
 def select(args):
     if not getattr(args, "plan_sha256", None):
-        if getattr(args, "accepted_values", None) or args.command == "qualify" and getattr(args, "for_plan", None):
+        if (getattr(args, "accepted_values", None) or getattr(args, "model_receipts", None)
+                or args.command == "qualify" and getattr(args, "for_plan", None)):
             raise ValueError("Pin the site plan before deriving accepted values")
         return None
     return Request(args)
@@ -126,20 +133,67 @@ class Request:
             raise ValueError("Expected an existing pinned site")
         self.values_file = None if intake else args.accepted_values
         self.fields = dict(deliveryPlanSha256=self.token, deliverySiteSha256=self.binding["site_file_sha256"],
-                           deliveryValuesSha256=self.binding["next_values_fingerprint"])
+                           deliveryValuesSha256=self.binding["next_values_fingerprint"],
+                           deliveryBaselineValuesSha256=self.binding["accepted_values_fingerprint"])
         self.catalog = plans.catalog_at(inventory.ROOT, self.commit)
         self.journal_hash = None
+        self.model_pin = None
+        if getattr(args, "model_receipts", None):
+            if args.command not in {"prepare", "promote"} or self.site.get("releaseHelm"):
+                raise ValueError("Model receipts require a single primary release after reservation")
+            path, digest = args.model_receipts
+            self.model_pin = (Path(path), digest)
+            self.renewal = evidence._read(*self.model_pin)
+            if (set(self.renewal) != {"schema", "plan_sha256", "reservation_sha256", "models"}
+                    or self.renewal["schema"] != "sim-platform-site-model-receipts.v1"
+                    or self.renewal["plan_sha256"] != self.token
+                    or not isinstance(self.renewal["reservation_sha256"], str)
+                    or not re.fullmatch("[0-9a-f]{64}", self.renewal["reservation_sha256"])):
+                raise ValueError("Model receipts must name the pinned plan and its original reservation")
+            self.reserved = self.fields.copy()
+            source = inventory.read(self.ledger)
+            if source["current"]["revision"] == self.plan["revision"]:
+                # A post-commit retry must reproduce the exact same settings from the earlier revision.
+                source = dict(current=source["rollback"], rollback=None)
+            if not source["current"] or source["current"]["revision"] != self.revision:
+                raise ValueError("The model receipts have a different release baseline")
+            observed = plans.observation(source, self.ledger.parent, self.binding["observed_sha256"])
+            self.fields[MODEL_RECEIPTS] = digest
+            self.fields["deliveryValuesSha256"] = release.fingerprint(self._render(source, observed))
+
+    def expected_fields(self, state, pending):
+        """Only the first prepare can replace the reserved model selections."""
+        if not pending:
+            return self.fields
+        self._pin_journal(pending)
+        if not self.model_pin:
+            return self.fields
+        if site_qualifications.KEY not in pending:
+            raise ValueError("Model receipts require the original site qualification")
+        if pending.get("qualificationOnly") is True:
+            if self.journal_hash != self.renewal["reservation_sha256"]:
+                raise ValueError("The model reservation changed")
+            return self.reserved
+        if "preparedBindingsDigest" not in pending or not confirmation_guard(self.ledger.parent, pending, state):
+            raise ValueError("Expected the prepared release for these model receipts")
+        return self.fields
 
     def check_journal(self):
+        if self.model_pin:
+            evidence._read(*self.model_pin)
         if self.journal_hash:
             evidence._read(self.ledger.with_name("pending.json"), self.journal_hash)
 
-    def remember(self, record):
-        """Pin the current command and retain a separate receipt for standalone confirmation."""
+    def _pin_journal(self, record):
+        """Do not replace a concurrent edit after a slow registration check or image copy."""
         raw = evidence.single._read(self.ledger.with_name("pending.json"))
         if release.fingerprint(json.loads(raw, object_pairs_hook=site_delivery.unique)) != release.fingerprint(record):
             raise ValueError("Site journal changed before publication")
         self.journal_hash = sha256(raw).hexdigest()
+
+    def remember(self, record):
+        """Pin the current command and retain a separate receipt for standalone confirmation."""
+        self._pin_journal(record)
         if "preparedBindingsDigest" in record:
             inventory.write(self.ledger.with_name(PREPARED),
                             {"pending": self.journal_hash, "before": self.build["state_sha256"]})
@@ -191,11 +245,22 @@ class Request:
         return receipt
 
     def derived(self):
-        state, observed, _ = self._verify(os.path.lexists(self.ledger.with_name("pending.json")))
+        pending = os.path.lexists(self.ledger.with_name("pending.json"))
+        if self.model_pin and not pending:
+            raise ValueError("Reserve this site update before supplying model receipts")
+        state, observed, _ = self._verify(pending)
+        updated = self._render(state, observed)
+        if self.model_pin and release.fingerprint(updated) != self.fields["deliveryValuesSha256"]:
+            raise ValueError("Renewed model settings changed")
+        return updated
+
+    def _render(self, state, observed):
         values = evidence._read(self.values_file, self.binding["accepted_values_sha256"])
         updated, match = plans.derive(inventory.ROOT, self.ledger, state, self.site, values, observed, self.plan)
         if any(self.binding[k] != v for k, v in match.items()):
             raise ValueError("The site update no longer matches the original plan")
+        if self.model_pin:
+            plans.site_image_values.renew_models(values, updated, self.renewal["models"])
         return updated
 
     def live(self, *, pending):
@@ -222,6 +287,7 @@ class Request:
         inventory.validate(state, self.catalog)
         if (self.plan["revision"] != observed["revision"] or release_site.records(state) != self.plan["images"]
                 or observed.get("imageBindingsDigest") != self.binding["bindings_digest"]
+                or observed.get(MODEL_RECEIPTS) != self.fields.get(MODEL_RECEIPTS)
                 or any(observed.get(k) != v for k, v in self.fields.items())):
             raise ValueError("A different site plan owns this confirmed revision")
         summary = site_qualifications.check(observed, state["current"])
