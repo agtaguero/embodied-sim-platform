@@ -50,7 +50,10 @@ def batch(tmp_path):
     write("config/runtime-specs/capture-mujoco/system.json", packages)
     write(plan.CAPTURE, {"system_packages": {"lock": "system.json",
                                               "lock_sha256": sha256(json.dumps(packages).encode()).hexdigest()}})
-    write(plan.CATALOG, json.loads((build.ROOT / plan.CATALOG).read_bytes()))
+    catalog = json.loads((build.ROOT / plan.CATALOG).read_bytes())
+    # Keep a genuinely unregistered build recipe in this fixture as production roles graduate.
+    catalog["bench-pending"] = {"dockerfile": plan.IMAGES + "Dockerfile.native", "target": "pending"}
+    write(plan.CATALOG, catalog)
     data = wheel_bytes()
     other = wheel_bytes("cp310-cp310-win_amd64")
     line = "demo==1.0 --hash=sha256:" + sha256(data).hexdigest() + " --hash=sha256:" + sha256(other).hexdigest()
@@ -151,7 +154,7 @@ def test_batch_failure_does_not_publish_partial_catalog(batch, fault):
     elif fault == "nested":
         (incoming / "z").mkdir()
     elif fault == "held":
-        args["roles"] = ["bench-libero"]
+        args["roles"] = ["bench-pending"]
     elif fault == "reserve":
         args["reserve"] = 1 << 90
     elif fault == "checksum":
@@ -351,6 +354,81 @@ def commit_source(repo, *names):
     git("add", "--", *names)
     git("-c", "user.name=fixture", "-c", "user.email=test@example.invalid", "commit", "-qm", "source identity")
     return git("rev-parse", "HEAD")
+
+
+def auxiliary_inputs(repo, entries):
+    descriptor = repo / json.loads((repo / plan.CATALOG).read_bytes())["bench-maniskill"]["materials"]
+    descriptor.parent.mkdir(parents=True, exist_ok=True)
+    descriptor.write_text(json.dumps({"sources": [], "runtimes": [], "base_image": "image@sha256:" + "1" * 64,
+                                      "build_inputs": entries}))
+    return commit_source(repo, "config")
+
+
+def test_locked_build_inputs_survive_other_roles_and_deduplicate_reimport(batch, tmp_path):
+    from scripts.dev import offline_staging
+
+    _, repo, incoming, base, checksum, wheel, _ = batch
+    data = {"repack.tar.gz": b"source", "original.json": b"{}", "gcc.tar": b"compiler", "cuda.tar.xz": b"tool"}
+    rows = [{"filename": name, "sha256": sha256(raw).hexdigest(), "bytes": len(raw)} for name, raw in data.items()]
+    rev = auxiliary_inputs(repo, rows)
+    roles = ["bench-maniskill"]
+    for name, raw in data.items():
+        (incoming / name).write_bytes(raw)
+    with pytest.raises(ValueError, match="does not match|Unsupported archive"):
+        intake.ingest(repo, rev, ["web"], base, checksum, incoming, 0)
+    first = intake.ingest(repo, rev, roles, base, checksum, incoming, 0)
+    path = base.parent.parent / first["batch"] / "catalog.json"
+    store = MaterialCatalog(path, first["catalog_sha256"], None)
+    assert not store.sdists and not store.wheels
+    assert first["inputs"] == 4 and first["new_blob_bytes"] == sum(map(len, data.values()))
+    selection = plan.plan(repo, rev, initial=True, roles=roles)
+    preview = plan.material_review(repo, selection, store)["requirements"]
+    extra = [row for row in preview if row["kind"] == "build-input"]
+    assert {row["name"] for row in extra if row["indexed"]} == set(data)
+    assert not store.receipt()["objects"]
+    assert build.verify_build_inputs({"build_inputs": rows}, store) == rows
+    assert store.receipt() == offline_staging.expected_materials(store, extra)
+    more = tmp_path / "web"
+    more.mkdir()
+    (more / WHEEL).write_bytes(wheel)
+    second = intake.ingest(repo, rev, ["worker-resource"], path, first["catalog_sha256"], more, 0)
+    after = base.parent.parent / second["batch"] / "catalog.json"
+    extended = MaterialCatalog(after, second["catalog_sha256"], None)
+    assert extended.build_inputs == store.build_inputs and second["new_blob_bytes"] == len(wheel)
+    assert intake.ingest(repo, rev, roles, after, second["catalog_sha256"], incoming, 0)["new_blob_bytes"] == 0
+    for mistake in ({"bytes": 99}, {"filename": "different.tar.gz"}, {"sha256": "a" * 64}):
+        with pytest.raises(ValueError, match="Missing registered"):
+            build.verify_build_inputs({"build_inputs": [dict(rows[0], **mistake)]}, store)
+    # Size and pathname alone are insufficient even after another verified read.
+    corrupted = tmp_path / "matching-size"
+    corrupted.write_bytes(b"x" * rows[0]["bytes"])
+    corrupted.replace(store.blob(rows[0]["sha256"]))
+    with pytest.raises(ValueError, match="digest mismatch"):
+        build.verify_build_inputs({"build_inputs": rows}, store)
+
+
+@pytest.mark.parametrize("fault", ["duplicate", "digest", "path", "bool", "field", "wheel", "empty"])
+def test_build_inputs_reject_ambiguous_or_invalid_entries(fault):
+    row = {"filename": "sample.tar", "sha256": "0" * 64, "bytes": 1}
+    variants = {
+        "duplicate": [row, dict(row, sha256="1" * 64)], "digest": [row, dict(row, filename="copy.tar")],
+        "path": [dict(row, filename="../input.json")], "bool": [dict(row, bytes=True)],
+        "field": [dict(row, other="extra")], "wheel": [dict(row, filename=WHEEL)], "empty": [],
+    }
+    with pytest.raises(ValueError, match="build input"):
+        build.locked_build_inputs({"build_inputs": variants[fault]})
+
+
+@pytest.mark.parametrize("fault", ["payload", "name", "size"])
+def test_only_the_committed_build_bundle_can_be_ingested(batch, fault):
+    _, repo, incoming, base, checksum, *_ = batch
+    pin = {"filename": "repack.tar.gz", "sha256": sha256(b"data").hexdigest(), "bytes": 5 if fault == "size" else 4}
+    rev = auxiliary_inputs(repo, [pin])
+    name = "unrelated.tar.gz" if fault == "name" else pin["filename"]
+    (incoming / name).write_bytes(b"fake" if fault == "payload" else b"data")
+    with pytest.raises(ValueError, match="does not match"):
+        intake.ingest(repo, rev, ["bench-maniskill"], base, checksum, incoming, 0)
+    assert {p.name for p in base.parent.parent.iterdir()} == {"before"}
 
 
 def native_inputs(repo, upstream, revision, *, paths=None, digest=None, nested=None):

@@ -9,6 +9,11 @@ import subprocess
 import tempfile
 
 
+def build_input_name(name):
+    """Only separately locked build archives and their JSON provenance are eligible."""
+    return isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*\.(?:json|tar(?:\.gz|\.xz)?)", name)
+
+
 class MaterialCatalog:
     """The manifest identifies candidates. Committed locks still decide what can be staged."""
 
@@ -31,6 +36,7 @@ class MaterialCatalog:
         self._objects = doc["objects"]
         self.wheels = {}
         self.sdists = {}
+        self.build_inputs = {}
         self.debs = {}
         self.npm = {}
         self.packs = {}
@@ -41,12 +47,12 @@ class MaterialCatalog:
             if row["state"] != "cached":
                 continue
             kind = row["kind"]
-            if kind not in {"wheel", "sdist", "deb", "npm", "git-pack"}:
+            if kind not in {"wheel", "sdist", "deb", "npm", "git-pack", "build-input"}:
                 continue
             digest = row["blob_sha256"]
             if not re.fullmatch("[0-9a-f]{64}", digest) or digest not in self._objects:
                 raise ValueError("Unknown material object")
-            if kind in {"wheel", "sdist", "deb"} and row.get("expected_sha256") != digest:
+            if kind in {"wheel", "sdist", "deb", "build-input"} and row.get("expected_sha256") != digest:
                 raise ValueError("Cached release does not match its catalog pin")
             if kind == "wheel":
                 key, targets = row["filename"], self.wheels
@@ -56,6 +62,10 @@ class MaterialCatalog:
                 key, targets = row["filename"], self.sdists
                 if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*\.tar\.gz", key):
                     raise ValueError("Invalid catalog sdist filename")
+            elif kind == "build-input":
+                if not build_input_name(row["filename"]):
+                    raise ValueError("Invalid catalog build input filename")
+                key, targets, digest = digest, self.build_inputs, row["filename"]
             elif kind == "deb":
                 key, targets = digest, self.debs
             elif kind == "npm":
@@ -71,6 +81,12 @@ class MaterialCatalog:
                 digest = (digest, row["root_tree"])
             if targets.setdefault(key, digest) != digest:
                 raise ValueError("Conflicting entries for the same material")
+
+    def indexes_build_input(self, row):
+        """Preview only the identity and size. Read and hash the bytes at staging time."""
+        digest = row["sha256"]
+        return (self.build_inputs.get(digest) == row["filename"]
+                and self._objects[digest]["bytes"] == row["bytes"])
 
     def blob(self, digest):
         row = self._objects[digest]

@@ -963,13 +963,47 @@ def runtime_environment(runtime):
     return {key: runtime[key] for key in keys if key in runtime}
 
 
+def locked_build_inputs(spec):
+    """Read role-specific auxiliary inputs without inferring anything from a workstation."""
+    if "build_inputs" not in spec:
+        return []
+    if __package__:
+        from .image_materials import build_input_name
+    else:
+        from image_materials import build_input_name
+    items = spec["build_inputs"]
+    if not isinstance(items, list) or not items:
+        raise ValueError("Expected nonempty build input list")
+    names, digests = set(), set()
+    for row in items:
+        if (not isinstance(row, dict) or set(row) != {"filename", "sha256", "bytes"}
+                or not build_input_name(row["filename"]) or row["filename"] in names
+                or not isinstance(row["sha256"], str) or not re.fullmatch("[0-9a-f]{64}", row["sha256"])
+                or row["sha256"] in digests or type(row["bytes"]) is not int or row["bytes"] <= 0):
+            raise ValueError("Invalid or duplicate build input")
+        names.add(row["filename"])
+        digests.add(row["sha256"])
+    return items
+
+
+def verify_build_inputs(spec, store):
+    items = locked_build_inputs(spec)
+    for row in items:
+        if store is None or not store.indexes_build_input(row):
+            raise ValueError("Missing registered build input: " + row["filename"])
+        with store.blob(row["sha256"]).open("rb") as stream:
+            if copy_digest(stream) != row["sha256"]:
+                raise ValueError("Build input digest mismatch: " + row["filename"])
+    return items
+
+
 def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None, offline=False, store=None,
                      min_free_bytes=None):
     spec = json.loads(descriptor.read_text())
     if (
         not {"schema", "base_image", "runtimes", "sources"}
         <= set(spec)
-        <= {"schema", "base_image", "runtimes", "sources", "system_packages", "runtime_python_image"}
+        <= {"schema", "base_image", "runtimes", "sources", "system_packages", "runtime_python_image", "build_inputs"}
         or spec["schema"] != "sim-platform-runtime-build.v1"
         or not isinstance(spec["runtimes"], list)
         or not spec["runtimes"]
@@ -978,6 +1012,8 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     materials = context / "native-materials"
     materials.mkdir()
     inventory = {"runtimes": [], "sources": [], "catalog_bindings": {}}
+    if "build_inputs" in spec:
+        inventory["build_inputs"] = verify_build_inputs(spec, store)
     environments = []
     (materials / "wheels").mkdir()
     if "runtime_python_image" in spec:

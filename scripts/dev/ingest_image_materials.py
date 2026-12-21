@@ -45,6 +45,8 @@ def locked_inputs(root, commit, roles, catalog, filenames):
     for row in updates.material_review(root, result, catalog)["requirements"]:
         if row["kind"] == "npm":
             allow("npm", row["sha512"])
+        elif row["kind"] == "build-input":
+            allow("build-input", row["sha256"], row["name"], row["bytes"])
         elif row["kind"] == "deb":
             allow("deb", row["sha256"], size=row["bytes"])
         elif row["kind"] == "wheel":
@@ -88,6 +90,8 @@ def prior_inputs(catalog):
     for kind, entries in (("wheel", catalog.wheels), ("sdist", catalog.sdists)):
         for name, digest in entries.items():
             add(kind, digest, filename=name, expected_sha256=digest)
+    for digest, name in catalog.build_inputs.items():
+        add("build-input", digest, filename=name, expected_sha256=digest)
     for digest in catalog.debs:
         add("deb", digest, expected_sha256=digest)
     for checksum, digest in catalog.npm.items():
@@ -167,6 +171,9 @@ def stage(path, temp, pins, planned, *, native_linux=False):
     name = native_linux_name(path.name) if native_linux else path.name
     kind = next((kind for suffix, kind in ((".whl", "wheel"), (".deb", "deb"), (".tgz", "npm"), (".tar.gz", "sdist"))
                  if name.endswith(suffix)), None)
+    # A locked source repack can end in .tar.gz just like a Python source release.
+    if any(key[0] == "build-input" and value[0] == name for key, value in pins.items()):
+        kind = "build-input"
     if not kind:
         raise ValueError("Unsupported archive: " + name)
     sha, npm = sha256(), sha512() if kind == "npm" else None
@@ -191,12 +198,12 @@ def stage(path, temp, pins, planned, *, native_linux=False):
     origin = npm.hexdigest() if npm else digest
     expected, length = pins.get((kind, origin), (None, None))
     if (not size or (kind, origin) not in pins or (length is not None and size != length)
-            or (kind == "wheel" and name not in expected) or (kind == "sdist" and name != expected)):
+            or (kind == "wheel" and name not in expected) or (kind in {"sdist", "build-input"} and name != expected)):
         raise ValueError("Archive does not match the selected roles and commit: " + name)
     if kind == "wheel":
         wheel_tags(name, temp)
     row = {"state": "cached", "kind": kind, "blob_sha256": digest}
-    if kind in {"wheel", "sdist"}:
+    if kind in {"wheel", "sdist", "build-input"}:
         row["filename"] = name
     if npm:
         row["expected_sha512"] = origin

@@ -26,6 +26,10 @@ def expected_materials(store, requirements):
         kind = row["kind"]
         if kind == "wheel":
             objects.update(row["matches"])
+        elif kind == "build-input":
+            if store.build_inputs.get(row["sha256"]) != row["name"]:
+                raise ValueError("Wrong indexed build input")
+            objects.add(row["sha256"])
         elif kind == "deb":
             objects.add(store.debs[row["sha256"]])
         elif kind == "npm":

@@ -601,6 +601,9 @@ def material_review(root, result, store):
                     sha256=pkg["sha256"], version=pkg["version"], bytes=pkg["size"])
         if capability != "native":
             continue
+        for row in build.locked_build_inputs(spec):
+            add(role, "build-input", row["filename"], store.indexes_build_input(row),
+                sha256=row["sha256"], bytes=row["bytes"])
         bases[role]["PYTHON_IMAGE"] = build.pinned(spec["base_image"])
         if "runtime_python_image" in spec:
             bases[role]["NATIVE_PYTHON_IMAGE"] = build.pinned(spec["runtime_python_image"])

@@ -16,6 +16,7 @@ if __package__:
         editable_owner, editable_packages, editable_settings, mimicgen_inputs, runtime_environment, verify_mimicgen_sources,
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
+    from .build_capability_image import locked_build_inputs
     from .plan_image_updates import native_lock_path
     from . import local_image_store, plan_image_release, release_oci, release_inventory as inventory
     from . import release_chart, release_helm, release_workloads, site_chart, site_delivery, site_promotion
@@ -32,6 +33,7 @@ else:
         editable_owner, editable_packages, editable_settings, mimicgen_inputs, runtime_environment, verify_mimicgen_sources,
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
+    from build_capability_image import locked_build_inputs
     from plan_image_updates import native_lock_path
     import local_image_store
     import plan_image_release
@@ -94,6 +96,11 @@ def check_native_inputs(receipt, recipe):
             or native.get("catalog_bindings") != bindings or not isinstance(native.get("runtimes"), list)
             or len(native["runtimes"]) != len(spec["runtimes"])):
         raise ValueError("Native bases, runtime bindings or locks differ from the build commit")
+    if "build_inputs" in spec or "build_inputs" in native:
+        items = locked_build_inputs(spec)
+        if (not items or locked_build_inputs(native) != items
+                or not {row["sha256"] for row in items} <= set(receipt.get("material_catalog", {}).get("objects", []))):
+            raise ValueError("Build input receipt differs from the build commit")
     if "system_packages" in spec:
         locked(spec["system_packages"])
     if not any("compatibility" in runtime for runtime in spec["runtimes"]):
