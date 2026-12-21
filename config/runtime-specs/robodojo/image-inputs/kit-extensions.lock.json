@@ -1,0 +1,58 @@
+{
+  "schema": "sim-platform-robodojo-kit.v1",
+  "kit_version": "107.3.3+production.229672.69cbf6ad.gl",
+  "extensions": {
+    "isaacsim.asset.importer.urdf-2.4.31+107.3.3.lx64.r.cp311": {
+      "registry": {
+        "filename": "shared-registry.gz",
+        "url": "https://ovextensionsprod.blob.core.windows.net/exts/kit/prod/107/shared/v2/registry.gz",
+        "bytes": 9377,
+        "sha256": "fd50cdb1a4ea0259dc86e11c82a535f5422a7b42379888e1aebcedd03b29e6fb"
+      },
+      "index": {
+        "filename": "shared-isaacsim.asset.importer.urdf.gz",
+        "url": "https://ovextensionsprod.blob.core.windows.net/exts/kit/prod/107/shared/v2/packages/isaacsim.asset.importer.urdf.gz",
+        "bytes": 1858,
+        "sha256": "96a9231ad030cbb87d5906be4053ddb16e7b9b899625302d7bd1f73c97da2509"
+      },
+      "archive": {
+        "filename": "isaacsim.asset.importer.urdf-2.4.31+107.3.3.lx64.r.cp311.zip",
+        "url": "https://d4i3qtqj3r0z5.cloudfront.net/isaacsim.asset.importer.urdf-2.4.31%2B107.3.3.lx64.r.cp311.zip",
+        "bytes": 17480710,
+        "sha256": "665cc13d48842ac6d0c203359819c1d5c767a1d920fb8a00179e147ec2fb5201"
+      },
+      "output": {
+        "files": 181,
+        "directories": 56,
+        "bytes": 58882276,
+        "inventory_sha256": "14daf2f59637c7af1fb84ac6df6273583229e415af597a29b1634a81de37e8a6"
+      }
+    },
+    "omni.kit.pip_archive-0.0.0+69cbf6ad.lx64.cp311": {
+      "registry": {
+        "filename": "sdk-registry.gz",
+        "url": "https://ovextensionsprod.blob.core.windows.net/exts/kit/prod/sdk/107.3/69cbf6ad/v2/registry.gz",
+        "bytes": 5443,
+        "sha256": "3ebc4c77b9a4dd727cdb7fe216dc76a142a0fd5a6b81fad187709dd99b34dc9e"
+      },
+      "index": {
+        "filename": "sdk-omni.kit.pip_archive.gz",
+        "url": "https://ovextensionsprod.blob.core.windows.net/exts/kit/prod/sdk/107.3/69cbf6ad/v2/packages/omni.kit.pip_archive.gz",
+        "bytes": 400,
+        "sha256": "9b0a51bea3c61414c90d0236c767489bc7b1fdc1e6e1052d6947a9b37ecb40f2"
+      },
+      "archive": {
+        "filename": "omni.kit.pip_archive-0.0.0+69cbf6ad.lx64.cp311.zip",
+        "url": "https://d4i3qtqj3r0z5.cloudfront.net/omni.kit.pip_archive-d38fa9ecd1fb6df4.zip",
+        "bytes": 43517202,
+        "sha256": "3a0d0623be2349a2861f566dc8d5bdb5040c11b0977bb255c6d522b4be7bd682"
+      },
+      "output": {
+        "files": 3163,
+        "directories": 310,
+        "bytes": 122302923,
+        "inventory_sha256": "99d574a7864ccbe38d9de34ba8df2283c65ca739a96895821a9f16ec137da388"
+      }
+    }
+  }
+}
