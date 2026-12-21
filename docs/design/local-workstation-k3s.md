@@ -161,6 +161,26 @@ flowchart LR
 3. SeaweedFS 以 1000:1000 运行。整卷挂到 `/data`，保留 filer 元数据、配置和卷。为 `sim-s3-server` 提供 TLS 文件，`sim-s3-identities` 的 `s3.json` 须包含实际的受限身份并禁用匿名访问。[mini](https://github.com/seaweedfs/seaweedfs/blob/4.53/weed/command/mini.go) 的 24 个 128 MB 卷仅供空库小样本，包含额外占用，不能据此推算可用量。临时授权存储管理员从受限维护环境建桶并启用版本，随后收回维护通路。主端口同时配置私钥且独立 HTTPS 端口为 0 时使用 [TLS](https://github.com/seaweedfs/seaweedfs/blob/4.53/weed/command/s3.go#L515-L604)。Chart 对象端口同步设为 8333。
 4. 先在新命名空间做服务端试算，禁止直接对已有实例套用零副本示例。检查是否还有其他策略扩大访问范围。确认凭据与私钥的投射权限、只读根和临时目录，再分别启动。探针只检查监听。用实际角色验证数据库 `verify-full`、对象 CA 和桶版本查询。核验错误身份、明文和跨命名空间访问被拒绝。对同键写两个版本，重建两个 Pod 后读回数据库标记及两个指定版本。管理、存储监测和恢复另开受限路径，未验收前不开业务入口。
 
+### 联合核对五个常驻 Pod
+
+选自管数据服务时，从 [CPU 试点计划](../../scripts/dev/plan_cpu_checks.py) 导出带实际控制卷、资源预算和
+API 地址的 `workstation.values` JSON。将占位仓库替换为本站核对过的引用，保持镜像绑定和摘要一致。
+仅提交引用名称，不给检查器传 Secret 内容。以同一份 values 离线渲染应用，
+数据面单独准备同架构的两份清单，准备态均为零副本，运行态各一副本。
+分别对原文件计算摘要。下面检查运行态，准备态改用 `--phase prepare` 和对应文件、摘要。
+
+```bash
+python -m scripts.dev.check_workstation_pilot --phase running \
+  --values "$SITE_VALUES_JSON" "$VALUES_SHA256" \
+  --rendered "$APP_RENDERED" "$APP_SHA256" --data "$DATA_RENDERED" "$DATA_SHA256"
+```
+
+默认 release 为 `sim-local`，应用命名空间为 `sim-local-system`。变更时同时指定 `--release`、`--namespace`。
+[核对工具](../../scripts/dev/check_workstation_pilot.py)检查服务选择器和端口、控制卷、回调地址、
+CA 与凭据文件引用、数据服务镜像和八条预期连接的双向策略。核对失败时修正来源并重新渲染。
+检查聚焦本试点模板，不评估其他策略叠加，也不确认独立物理卷、凭据值、证书有效性、镜像可拉取或实际连通。
+准备态的应用清单仅供核对。先完成数据服务的启动与持久化测试，再开放控制面。
+
 ## 计算预算与单卡能力
 
 以下是首轮**试配值**。以 `kubectl describe node` 的 Allocatable、已请求量及实际峰值校准，CPU 数以 Kubernetes CPU 为单位。容量变化只改站点配置和已验证的 profile。
