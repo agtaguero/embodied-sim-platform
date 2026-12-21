@@ -1,4 +1,4 @@
-"""Exercise an unregistered LIBERO target in an isolated recipe tree, with no dependency installs."""
+"""Check the registered LIBERO build against its source and product locks without installing packages."""
 
 from hashlib import sha256
 import json
@@ -12,7 +12,45 @@ from config.kubernetes.images import native_libero as target
 from scripts.dev import build_capability_image as build, libero_recipe as proposal
 
 FILES = "config/kubernetes/images/"
-DESCRIPTOR = Path("config/runtime-specs/libero/candidate-image-build.json")
+DESCRIPTOR = Path("config/runtime-specs/libero/evaluation-image-build.json")
+
+
+def test_real_registered_libero_build_matches_all_reviewed_sources_and_products():
+    from scripts.dev import evaluation_sources
+
+    args = SimpleNamespace(capability="native", role=None, native_build=DESCRIPTOR)
+    descriptor, role, stage = build.native_recipe(args, build.ROOT)
+    assert (descriptor, role, stage) == (build.ROOT / DESCRIPTOR, "bench-libero", "libero-bench")
+    product = json.loads(proposal.LOCK.with_name("evaluation-products.lock.json").read_bytes())
+    shared = {item["name"]: item for item in proposal.materials.sources.registered("libero-replay")["sdists"]}
+    pins = {}
+    for raw in json.loads(proposal.materials.LOCK.read_bytes())["packages"]:
+        name = raw["name"]
+        if raw["filename"].endswith(".whl"):
+            digest = raw["sha256"]
+        elif name in shared:
+            assert shared[name]["source_sha256"] == raw["sha256"]
+            assert shared[name]["version"] == raw["version"]
+            digest = shared[name]["wheel_sha256"]
+        else:
+            source = product["plan"]["config"]["sources"][name]
+            assert source["sha256"] == raw["sha256"] and source["filename"] == raw["filename"]
+            digest = product["wheels"][name]["sha256"]
+        pins[name + "==" + raw["version"]] = digest
+    expected = "".join(f"{key} --hash=sha256:{value}\n" for key, value in sorted(pins.items())).encode()
+    assert len(pins) == len(set(pins.values())) == 99
+    assert sha256(expected).hexdigest() == product["wheel_lock_sha256"]
+    spec = json.loads(descriptor.read_bytes())
+    worker, = spec["runtimes"]
+    assert build.recipe_lock(descriptor, worker["lock"]) == expected
+    image = dict(spec=json.loads(proposal.LOCK.read_bytes()),
+                 sources=evaluation_sources.selection(lambda path: (build.ROOT / path).read_bytes(), role))
+    draft = json.loads(proposal.proposal(image, expected)["candidate-image-build.json"])
+    draft["runtimes"][0]["lock"] = "evaluation-linux-amd64-cp310-cpu.lock.txt"
+    assert draft == spec
+    args.role = "replay-libero-cpu"
+    with pytest.raises(ValueError, match="belongs"):
+        build.native_recipe(args, build.ROOT)
 
 
 def test_paired_recipe_requires_explicit_enrollment(tmp_path):

@@ -211,7 +211,10 @@ def test_unmatched_or_stale_builds_never_form_a_release(repo, builder):
     with pytest.raises(ValueError, match="Unexpected"):
         initial(repo, pair, roles=("web",))
     with pytest.raises(ValueError, match="held roles"):
-        initial(repo, roles=("bench-libero",))
+        initial(repo, roles=("bench-robodojo",))
+    for role in ("bench-libero", "policy-openvla-oft"):
+        with pytest.raises(ValueError, match=f"Missing required builds: {role}"):
+            initial(repo, roles=(role,))
     with pytest.raises(ValueError, match="List every"):
         initial(repo, pair, roles=(DATA, DATA))
     stage, receipt = pair

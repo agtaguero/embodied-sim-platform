@@ -1,0 +1,55 @@
+{
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:13cc673c11ee90d6ba92d95f35f4d8e59148937f1e3b4044788e93268bfe9d2e",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "schema": "sim-platform-runtime-build.v1",
+  "runtimes": [
+    {
+      "name": "libero",
+      "python": "/app/.runtimes/python/worker/bin/python3.10",
+      "version": "3.10",
+      "pytorch_channel": "cpu",
+      "lock": "evaluation-linux-amd64-cp310-cpu.lock.txt",
+      "lock_sha256": "603641a61e9362b6972ba59609297732463ff540d2e7b9ed446e9e7db5ba40c0",
+      "imports": [
+        "h5py",
+        "numpy",
+        "torch",
+        "torchvision",
+        "mujoco",
+        "grpc",
+        "google.protobuf"
+      ],
+      "editable_source": {
+        "directory": "libero-source",
+        "distribution": "libero",
+        "version": "0.1.0"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "checkout": "libero-source",
+      "destination": "libero-source",
+      "family": "libero",
+      "name": "libero-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "libero/configs",
+        "libero/libero/__init__.py",
+        "libero/libero/benchmark",
+        "libero/libero/envs",
+        "libero/libero/utils",
+        "libero/lifelong",
+        "requirements.txt",
+        "scripts",
+        "setup.py"
+      ]
+    }
+  ]
+}

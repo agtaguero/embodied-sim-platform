@@ -299,7 +299,7 @@ python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_
   --output "$NEW_RECEIPTS" --initial --cache-only "$CACHE_LIMIT"
 ```
 
-- 省略 `--role` 核对全部候选，或重复指定不同角色。批次执行期间保持提交和镜像库存不变。
+- 省略 `--role` 按当前提交的角色目录选择尚缺独立配方的候选，或重复指定不同候选。已登记的角色走[普通构建](#先核对整批构建)，不再加入这个批次。切换配方后保留原配置内九个预算，集合收缩时用 `--initial` 建立新基线。构建期间保持提交和镜像库存不变。
 - 下一轮换新输出目录，将 `--initial` 换为 `--since "$PREVIOUS/summary.json" "$SUMMARY_SHA256"`。
   仅复用同一输入配置与角色集合、可追溯到祖先提交的完整缓存批次。保留相邻的每个角色的 `<角色>.review.json` 和 `<角色>.cache.json` 回执及原提交。
   `reuse` 表示沿用已核过的构建记录，不能保证缓存层仍驻留。检验冷恢复时另做实际构建。
@@ -375,7 +375,9 @@ python3 -B -m scripts.dev.libero_toolchain --archive "$NEW_KIT" --stage "$NEW_RO
 [配对目标](../../config/kubernetes/images/Dockerfile.native) `libero-bench` 使用平台的 imageio-ffmpeg 0.6.0，
 [核对归属及摘要](../../config/kubernetes/images/native_libero.py)后将 FFmpeg 7.0.2 硬链接至固定工具路径。
 由运行账户再核对同一文件、仿真源码、环境和入口。跨层写入可能导致底层文件复制，容量以实际镜像层为准。
-未将草案接入目录或自动构建。登记前还需验证运行账户、工具路径、素材挂载及双容器握手。
+已登记的 `bench-libero` 使用[独立配方](../../config/runtime-specs/libero/evaluation-image-build.json)与[99 项运行锁](../../config/runtime-specs/libero/evaluation-linux-amd64-cp310-cpu.lock.txt)。
+其中 92 个上游 wheel、4 个回放共用成品和 3 个双次构建成品逐项与评测原件对应。后续构建要从构件目录直接读取这些 wheel。
+草案或原始双构建回执不能替代新提交的普通构建、封存和运行验收。
 独立文件无法证明构建过程。仍需两份来源和工具链回执、目标镜像读回、动态链接及实际执行检查。
 
 ### 合并候选角色缺件
@@ -547,7 +549,7 @@ python -B -m scripts.dev.check_oft_inputs \
 [独立目标](../../config/kubernetes/images/Dockerfile.native)直接从原生运行时构建 `oft-candidate`，
 在断网环境中以镜像账户检查指定分支、Prismatic、RPC、离线缓存和 CUDA 初始化状态。
 可先用 `--cache-only` 验证完整流程。只有 `--load-candidate` 会额外写本机镜像。
-这两个角色仍需单独的执行验证与正式发布，既有目录中登记的目标保持不变。
+该目标和文件名沿用已验证的输入路径。`policy-openvla-oft` 已接入普通构建，候选命令仅用于复核历史输入。不得用候选回执代替发布验收。
 
 `bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
 `editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖

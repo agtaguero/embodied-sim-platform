@@ -24,13 +24,15 @@ def recipe():
     return json.loads((build.ROOT / SPEC).read_bytes())
 
 
-def test_candidate_matches_the_runtime_sources_and_cannot_be_promoted_as_the_registered_role():
+def test_registered_oft_recipe_uses_the_reviewed_source_and_requires_the_right_role():
     args = SimpleNamespace(capability="native", native_build=SPEC, role=None)
     desc, role, target = build.native_recipe(args, build.ROOT)
-    assert desc == build.ROOT / SPEC and (role, target) == ("policy-oft", "native")
-    args.role = "policy-openvla-oft"
-    with pytest.raises(ValueError, match="do not match"):
+    assert desc == build.ROOT / SPEC and (role, target) == (ROLE, "oft-candidate")
+    args.role = "policy-openpi"
+    with pytest.raises(ValueError, match="belongs"):
         build.native_recipe(args, build.ROOT)
+    args.role = ROLE
+    assert build.native_recipe(args, build.ROOT) == (desc, role, target)
     doc = recipe()
     records = [build.native_source_record(item, lambda n: (build.ROOT / n).read_bytes())[0] for item in doc["sources"]]
     assert [r["commit"] for r in records] == [SOURCE_REVISION, TRANSFORMERS_REVISION]
@@ -135,7 +137,7 @@ def test_untrusted_editable_cannot_mask_a_dependency_error(fault):
         wheels.check(SimpleNamespace(wheels={}), ROLE, read=read)
 
 
-def test_unregistered_final_stage_uses_pod_scratch_without_the_legacy_overlay(monkeypatch, tmp_path):
+def test_registered_final_stage_uses_pod_scratch_without_the_legacy_overlay(monkeypatch, tmp_path):
     from local_platform.cluster_execution.pod import child_environment
     from local_platform.native.environment import allowed_environment
     from local_platform.vla.oft import _configure_offline_cache
@@ -143,10 +145,9 @@ def test_unregistered_final_stage_uses_pod_scratch_without_the_legacy_overlay(mo
 
     catalog = json.loads((build.ROOT / updates.CATALOG).read_bytes())
     recipe = catalog[ROLE]
-    assert recipe["target"] == "oft" and "policy-oft" not in catalog
-    dockerfile = (build.ROOT / recipe["dockerfile"]).read_text()
-    assert "oft-candidate" not in dockerfile and "COPY runtime/env/" in dockerfile
     standalone = updates.IMAGES + "Dockerfile.native"
+    assert recipe == dict(target="oft-candidate", dockerfile=standalone, materials=SPEC.as_posix())
+    assert "policy-oft" not in catalog
     target = (build.ROOT / standalone).read_text().split("FROM native-runtime AS oft-candidate\n")[1]
     candidate = target.split("\nFROM ", 1)[0]
     assert "COPY " not in candidate and "runtime/env/" not in candidate
@@ -169,7 +170,7 @@ def test_unregistered_final_stage_uses_pod_scratch_without_the_legacy_overlay(mo
     receipt = {"schema": "sim-platform-image-receipt.v1", "role": ROLE, "source_commit": "a" * 40,
                "local_id": "sha256:" + "1" * 64, "manifest_digest": "sha256:" + "2" * 64,
                "local_tag": f"sim-platform-build/{ROLE}:build-20261220-gaaaaaaaaaaaa-bbbbbbbbbbbb",
-               "dockerfile": standalone, "target": "oft-candidate"}
+               "dockerfile": updates.IMAGES + "Dockerfile.vla", "target": "oft"}
     with pytest.raises(ValueError, match="Unregistered Dockerfile or target"):
         image_promotion.check_receipt(receipt, catalog)
 

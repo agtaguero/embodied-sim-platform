@@ -227,7 +227,7 @@ def compare(root, base, target, catalog, roles):
                 return {role} | locks.get(path, set())
         if path in {"scripts/dev/native_candidate_context.py", "scripts/dev/build_native_candidate.py",
                     "scripts/dev/build_native_batch.py", "scripts/dev/store_candidate_products.py"}:
-            return NATIVE_PROPOSALS
+            return NATIVE_PROPOSALS - native
         if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json",
                     "scripts/dev/check_oft_inputs.py", IMAGES + "native_oft.py"}:
             return {"policy-openvla-oft"}

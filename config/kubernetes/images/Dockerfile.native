@@ -135,7 +135,7 @@ ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
-# Local, unregistered OFT build. No base image from the legacy overlay or intermediate tag is needed.
+# Use the locked OFT environment and its pinned Transformers source directly.
 FROM native-runtime AS oft-candidate
 USER 1000:1000
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl

@@ -24,13 +24,15 @@ def commit(repo, **files):
 
 SDIST_USERS = {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo",
                "bench-robodojo", "bench-robotwin", "policy-octo"}
-HELD_NATIVE = SDIST_USERS | {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
+HELD_NATIVE = SDIST_USERS | {"bench-robocasa"}
+PAIR = {"bench-libero", "policy-openvla-oft"}
 
 
 def test_native_batch_uses_actual_held_roles_and_only_rechecks_changed_inputs(repo, monkeypatch):
     monkeypatch.setattr(build, "ROOT", repo)
     initial = updates.revision(repo, "HEAD")
-    roles = sorted(build_native_batch.ROLES)
+    roles = build_native_batch.candidate_roles(initial)
+    assert set(roles) == HELD_NATIVE
     assert set(build_native_batch.selection(initial, roles, None).values()) == {"review"}
     assert set(build_native_batch.selection(initial, roles, initial).values()) == {"reuse"}
     revision = commit(repo, **{updates.IMAGES + "octo.dockerfile.inc": "new image stage"})
@@ -61,11 +63,12 @@ def scope(result, action="build"):
 def test_initial_does_not_turn_vendor_or_overlay_images_into_automatic_builds(repo, capsys, monkeypatch):
     job = updates.plan(repo, "HEAD", initial=True)
     assert len(job["roles"]) == 22
-    assert len(scope(job)) == 13 and len(scope(job, "hold")) == 9
+    assert len(scope(job)) == 15 and scope(job, "hold") == HELD_NATIVE
     assert not scope(job, "unchanged")
     assert {"control", "web", "worker-data", "bench-maniskill", "policy-maniskill-torch", "policy-groot"} <= scope(job)
     assert "bench-simpler" in scope(job)
-    assert {"policy-openpi", "bench-libero", "policy-octo"} <= scope(job, "hold")
+    assert PAIR <= scope(job)
+    assert {"policy-openpi", "policy-octo"} <= scope(job, "hold")
     for role in ("oidc-recovery", "postgres", "unknown"):
         with pytest.raises(ValueError, match="registered"):
             updates.plan(repo, "HEAD", initial=True, roles=[role])
@@ -169,7 +172,7 @@ def test_split_import_and_controller_changes_keep_worker_digests(repo):
     assert len(scope(result, "unchanged")) == 20 and not scope(result, "hold")
     commit(repo, **{folder + "service.py": "shared", "local_platform/cluster_pod/dataset_transfer.py": "handler"})
     shared = updates.plan(repo, "HEAD", base=first)
-    assert len(scope(shared)) == 13 and len(scope(shared, "hold")) == 9
+    assert len(scope(shared)) == 15 and scope(shared, "hold") == HELD_NATIVE
 
 
 def test_freeze_is_control_only_but_shared_domain_access_remains_a_worker_input(repo):
@@ -302,12 +305,12 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
     catalog["bench-libero"]["target"] = "new"
     commit(repo, **{updates.CATALOG: json.dumps(catalog)})
     changed = updates.plan(repo, "HEAD", base="HEAD^")
-    assert not scope(changed)
-    assert scope(changed, "hold") == {"bench-libero"}
+    assert scope(changed) == {"bench-libero"}
+    assert not scope(changed, "hold")
     shared = updates.SPECS + "maniskill/debian-bookworm-amd64.lock.json"
     commit(repo, **{shared: "shared"})
     consumers = {"bench-maniskill", "policy-maniskill-torch", "gen-maniskill",
-                 "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot", "bench-simpler"}
+                 "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot", "bench-simpler"} | PAIR
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan) == consumers
     proposals = HELD_NATIVE
@@ -372,13 +375,13 @@ def test_wheel_stage_rebuilds_supported_python_roles_and_flags_native_proposals(
 def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo, path):
     commit(repo, **{path: "new origin hashes"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    held = {"bench-libero"}
+    held = set()
     if path in {"scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
                 "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
         held |= SDIST_USERS
     if path.endswith(("egl-toolchain.lock.json", "libero_toolchain.py")):
         held |= {"bench-robotwin", "policy-openpi", "policy-openpi-robocasa"}
-    assert scope(result, "hold") == held and not scope(result)
+    assert scope(result, "hold") == held and scope(result) == {"bench-libero"}
 
 
 @pytest.mark.parametrize("path", [updates.OPENPI_INPUTS, updates.OPENPI_BUILD_TOOLS, updates.OPENPI_LEROBOT,
@@ -454,22 +457,25 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     (updates.IMAGES + "octo.dockerfile.inc", {"policy-octo"}),
     (updates.SPECS + "policy-octo/image-inputs/candidate.json", {"policy-octo"}),
     ("scripts/setup/cuda_build.py", {"bench-robotwin"}),
-    (updates.IMAGES + "Dockerfile.vla", {"policy-openvla-oft"}),
+    (updates.IMAGES + "Dockerfile.vla", set()),
+    (updates.SPECS + "libero/evaluation-linux-amd64-cp310-cpu.lock.txt", {"bench-libero"}),
     (updates.SPECS + "robotwin/image-inputs/source.json", {"bench-robotwin"}),
     (updates.SPECS + "robocasa/image-inputs/source.json", {"bench-robocasa"}),
     *((path, {role}) for role, path in updates.EVALUATION_SOURCES.items()),
 ])
-def test_evaluation_projection_changes_only_select_their_held_roles(repo, file, roles):
+def test_evaluation_projection_changes_only_select_their_consumers(repo, file, roles):
     commit(repo, **{file: "updated source contract"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(result, "hold") == roles and not scope(result)
+    assert scope(result, "hold") == roles - PAIR
+    assert scope(result) == roles & PAIR
 
 
 @pytest.mark.parametrize("role,paths", sorted(updates.WHEEL_INPUTS.items()))
-def test_new_wheel_and_archive_locks_select_review_only_for_their_owner(repo, role, paths):
+def test_new_wheel_and_archive_locks_select_only_their_owner(repo, role, paths):
     commit(repo, **{path: "new pins" for path in paths})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(result, "hold") == {role} and not scope(result)
+    assert scope(result, "hold") == {role} - PAIR
+    assert scope(result) == {role} & PAIR
     assert len(scope(result, "unchanged")) == 21
 
 
@@ -497,21 +503,23 @@ def test_lock_sources_are_excluded_by_exact_path_and_octo_still_requires_review(
         assert scope(updates.plan(repo, changed, base="HEAD^"), "unchanged") == {"web"}
 
 
-def test_oft_candidate_only_holds_its_legacy_role(repo):
-    commit(repo, **{updates.SPECS + "policy-oft/" + path: "candidate"
-                    for path in ("candidate-image-build.json", "image-inputs/source.json")})
+@pytest.mark.parametrize("role", sorted(PAIR))
+def test_paired_recipe_changes_rebuild_only_the_changed_role(repo, role):
+    name = inventory.read(repo / updates.CATALOG)[role]["materials"]
+    spec = inventory.read(repo / name)
+    spec["runtimes"][0]["imports"].append("logging")
+    commit(repo, **{name: json.dumps(spec)})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(result, "hold") == {"policy-openvla-oft"} and not scope(result)
+    assert scope(result) == {role} and not scope(result, "hold")
+    assert result["roles"][role]["paths"] == [name]
 
 
 @pytest.mark.parametrize("checker", ["material_targets", "check_candidate_wheels", "run_candidate_tool"])
 def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(repo, checker):
     commit(repo, **{"scripts/dev/" + checker + ".py": "marker change"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(result, "hold") == set(updates.WHEEL_INPUTS) | {
-        "bench-libero", "policy-openpi", "policy-openpi-robocasa"
-    }
-    assert not scope(result)
+    assert scope(result, "hold") == (set(updates.WHEEL_INPUTS) - PAIR) | {"policy-openpi", "policy-openpi-robocasa"}
+    assert scope(result) == PAIR
 
 
 def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
@@ -692,8 +700,10 @@ def test_auxiliary_profiles_staging_and_independent_containers_share_the_same_ch
 def test_source_build_changes_only_select_the_consuming_native_roles(repo, path, roles):
     commit(repo, **{path: "changed"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
+    if "replay-libero-cpu" in roles:
+        roles = roles | {"bench-libero"}
     assert scope(result) == roles
-    held = {"bench-libero"} if "replay-libero-cpu" in roles else set()
+    held = set()
     if path == "config/requirements/native-builder.lock.txt":
         held |= SDIST_USERS
     assert scope(result, "hold") == held
@@ -722,7 +732,7 @@ def test_mimicgen_lock_consumers_follow_real_recipe_reads_but_task_stays_shared(
     commit(repo, **{task: inputs[task].decode()})
     shared = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(shared, "unchanged") == {"web"}
-    assert "control" in scope(shared) and "bench-libero" in scope(shared, "hold")
+    assert {"control", "bench-libero"} <= scope(shared)
 
 
 def test_removing_compatibility_still_tracks_locks_in_previous_recipe(repo):

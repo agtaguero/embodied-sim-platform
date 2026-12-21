@@ -1,4 +1,4 @@
-# Separate the pinned native runtime into independently allocatable images.
+# Legacy OpenPI builder for previously qualified inputs. LIBERO builds independently.
 ARG BASE_IMAGE
 ARG LOCKED_NATIVE_IMAGE
 FROM ${LOCKED_NATIVE_IMAGE} AS locked
@@ -16,13 +16,6 @@ COPY --from=locked /app/.runtimes/envs/policy-pi05/ /app/.runtimes/envs/policy-p
 COPY --chown=1000:1000 --from=locked /app/.runtimes/sources/openpi-source/ /app/.runtimes/sources/openpi-source/
 RUN echo /app/.runtimes/python/worker/lib > /etc/ld.so.conf.d/sim-worker-python.conf && ldconfig
 
-FROM common AS libero-runtime
-COPY --from=locked /app/.runtimes/python/libero-3.10.12/ /app/.runtimes/python/libero-3.10.12/
-COPY --from=locked /app/.runtimes/envs/libero/ /app/.runtimes/envs/libero/
-COPY --chown=1000:1000 --from=locked /app/.runtimes/sources/libero-source/ /app/.runtimes/sources/libero-source/
-COPY --from=locked /app/.runtimes/tools/ /app/.runtimes/tools/
-RUN ldconfig
-
 FROM openpi-runtime AS openpi
 COPY --from=locked /usr/bin/git /usr/bin/git
 COPY local_platform /app/local_platform
@@ -32,13 +25,3 @@ COPY scripts /app/scripts
 COPY docs/validation /app/docs/validation
 USER 1000:1000
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
-
-FROM libero-runtime AS libero
-COPY --from=locked /usr/bin/git /usr/bin/git
-COPY local_platform /app/local_platform
-COPY config /app/config
-COPY contracts /app/contracts
-COPY scripts /app/scripts
-COPY docs/validation /app/docs/validation
-USER 1000:1000
-ENTRYPOINT ["python","-m","local_platform.libero_execution.paired"]
