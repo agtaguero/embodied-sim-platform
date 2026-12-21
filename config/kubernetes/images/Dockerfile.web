@@ -16,15 +16,15 @@ COPY config/version.json /src/config/version.json
 RUN npm run build
 
 FROM ${WEB_IMAGE}
-ARG SOURCE_COMMIT
 ARG WEB_IMAGE
-LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
-RUN echo "$WEB_IMAGE" | grep -Eq '^.+@sha256:[a-f0-9]{64}$' \
- && echo "$SOURCE_COMMIT" | grep -Eq '^[a-f0-9]{40}$'
+RUN echo "$WEB_IMAGE" | grep -Eq '^.+@sha256:[a-f0-9]{64}$'
 COPY --from=build /src/apps/web/dist /usr/share/nginx/html
 COPY config/kubernetes/images/nginx.conf /etc/nginx/nginx.conf
 USER 1000:1000
 RUN --network=none --mount=type=tmpfs,target=/tmp \
     --mount=type=bind,source=config/kubernetes/images/check_web.sh,target=/opt/check_web.sh,ro \
     /bin/sh -e /opt/check_web.sh
+ARG SOURCE_COMMIT
+RUN --network=none test "${#SOURCE_COMMIT}" -eq 40 && printf '%s\n' "$SOURCE_COMMIT" | grep -Eq '^[a-f0-9]{40}$'
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["nginx","-g","daemon off;"]

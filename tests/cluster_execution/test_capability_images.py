@@ -18,6 +18,46 @@ ROOT = Path(__file__).resolve().parents[2]
 build = vars(build_capability_image)
 
 
+@pytest.mark.parametrize("family, targets", [
+    ("platform", {"control", "cpu-resource", "cpu-data", "cpu-export"}),
+    ("native", {"native", "maniskill-bench", "maniskill-policy", "groot-policy", "libero-bench", "simpler-bench"}),
+    ("web", {"${WEB_IMAGE}"}),
+])
+def test_image_revision_does_not_change_the_environment_of_shared_build_steps(family, targets):
+    stages = {}
+    for line in (ROOT / "config/kubernetes/images" / f"Dockerfile.{family}").read_text().splitlines():
+        if line.startswith("FROM "):
+            parent, key = line.split()[1], line.split()[-1]
+            if parent in stages:
+                assert parent not in targets, "A labelled parent exposes its revision to child RUN instructions"
+            stages[key] = []
+        elif stages and line.startswith(("RUN ", "ARG ", "LABEL ", "COPY ", "ADD ")):
+            stages[key].append(line)
+    label = 'LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"'
+    assert {key for key, steps in stages.items() if "ARG SOURCE_COMMIT" in steps} == targets
+    for key in targets:
+        instructions = stages[key]
+        marker = instructions.index("ARG SOURCE_COMMIT")
+        assert instructions.count(label) == 1 and instructions.index(label) > marker
+        tail = [line for line in instructions[marker:] if line.startswith(("RUN ", "COPY ", "ADD "))]
+        if family == "web":
+            check, = tail
+            assert check.startswith("RUN --network=none ") and "SOURCE_COMMIT" in check
+        else:
+            assert not tail
+
+
+@pytest.mark.parametrize("revision, valid", [
+    ("f" * 40, True), ("f" * 39, False), ("g" * 40, False), ("a" * 40 + "\n", False), ("", False),
+])
+def test_web_revision_still_validates_the_full_value(revision, valid):
+    lines = (ROOT / "config/kubernetes/images/Dockerfile.web").read_text().splitlines()
+    guard, = [line for line in lines if line.startswith("RUN --network=none ") and "SOURCE_COMMIT" in line]
+    result = subprocess.run(["/bin/sh", "-c", guard.removeprefix("RUN --network=none ")],
+                            env={"SOURCE_COMMIT": revision, "PATH": os.defpath}, check=False)
+    assert (result.returncode == 0) == valid
+
+
 @pytest.mark.parametrize("store", ["classic", "config-only", "containerd", "two-identities"])
 def test_only_a_distinct_build_manifest_can_receive_a_release_identity(store):
     from scripts.dev import image_promotion

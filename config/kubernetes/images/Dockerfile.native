@@ -34,7 +34,7 @@ FROM native-platform AS native-with-python
 COPY --from=worker-python /usr/local /app/.runtimes/python/worker
 RUN echo /app/.runtimes/python/worker/lib > /etc/ld.so.conf.d/sim-worker-python.conf && ldconfig
 
-FROM ${NATIVE_RUNTIME_STAGE} AS native
+FROM ${NATIVE_RUNTIME_STAGE} AS native-runtime
 COPY native-materials/locks /opt/native-build/locks
 COPY --chmod=0444 native-materials/dependencies.json /opt/native-build/dependencies.json
 RUN --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,ro \
@@ -50,28 +50,35 @@ COPY contracts /app/contracts
 COPY docs/validation /app/docs/validation
 COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
 RUN --network=none python /opt/native-build/install_native.py --install-sources
-ARG SOURCE_COMMIT
-LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
 RUN python -c 'import local_platform.cluster_pod.handlers'
 RUN python /opt/native-build/install_native.py --verify-sources
+
+# Keep per-commit metadata out of the shared runtime and its validation steps.
+FROM native-runtime AS native
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 # The two ManiSkill evaluation containers use the same locked interpreter and
 # sparse PPO checkout. They have separate entry points and image identities.
-FROM native AS maniskill-evaluation
+FROM native-runtime AS maniskill-evaluation
 ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
 RUN --network=none python -c 'import json; from pathlib import Path; from local_platform.maniskill_execution.preflight import inspect_interpreter; inspect_interpreter(Path("/app"), json.loads(Path("config/runtime-specs/maniskill/native-evaluation.json").read_bytes()))'
 
 FROM maniskill-evaluation AS maniskill-bench
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 FROM maniskill-evaluation AS maniskill-policy
 RUN --network=none python -c 'import local_platform.maniskill_execution.paired' \
  && /app/.runtimes/envs/maniskill/bin/python -c 'from local_platform.maniskill_execution import paired_policy, paired_visual_policy'
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.maniskill_execution.paired"]
 
-FROM native AS groot-policy
+FROM native-runtime AS groot-policy
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 NO_ALBUMENTATIONS_UPDATE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl HUGGINGFACE_HUB_CACHE=/tmp/hub
 RUN --network=none /app/.runtimes/envs/policy-groot17/bin/python - <<'PY'
 from importlib.metadata import version
@@ -93,18 +100,22 @@ assert Path(gr00t.__file__).resolve().is_relative_to(source)
 assert {name: version(name) for name in RUNTIME_VERSIONS} == RUNTIME_VERSIONS
 assert torch.version.cuda == "12.8" and not torch.cuda.is_initialized()
 PY
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 # The paired evaluator uses its own CPU interpreter and the platform recorder.
-FROM native AS libero-bench
+FROM native-runtime AS libero-bench
 ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
 USER 0
 RUN --network=none python -I -B config/kubernetes/images/native_libero.py --link-media
 USER 1000:1000
 RUN --network=none python -B config/kubernetes/images/native_libero.py --verify
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.libero_execution.paired"]
 
-FROM native AS simpler-bench
+FROM native-runtime AS simpler-bench
 ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
 USER root
 RUN --network=none python - <<'PY'
@@ -146,4 +157,6 @@ native_tools(project, "simpler")
 assert paired.SimplerSimulator.runtime == "simpler"
 PY
 RUN --network=none /app/.runtimes/envs/simpler/bin/python -c 'from local_platform.simpler_execution import worker; from local_platform.rpc import policy_pb2_grpc'
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

@@ -29,11 +29,11 @@ RUN --mount=type=bind,source=platform-materials/control,target=/opt/host-wheels,
     python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --install --lock /opt/requirements/control.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
  && python -m pip check
 COPY --from=source /app /app
-ARG SOURCE_COMMIT
-LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
 RUN --network=none --mount=type=tmpfs,target=/tmp \
     python -c 'from scripts.dev.pilot_image_checks import check_in_image; check_in_image("control")'
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 CMD ["python","-m","uvicorn","local_platform.app.split_api:create_api","--factory","--host","0.0.0.0","--port","8080"]
 
 FROM runtime AS cpu-resource
@@ -49,19 +49,19 @@ RUN --mount=type=bind,source=platform-materials/resource,target=/opt/host-wheels
     python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --install --lock /opt/requirements/resource.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
  && python -m pip check
 COPY --from=source /app /app
-ARG SOURCE_COMMIT
-LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
 RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.asset_inspection.service; from local_platform.native.software_egl_driver import driver_configuration; driver_configuration()'
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 FROM runtime AS cpu-data
 COPY --from=source /app /app
-ARG SOURCE_COMMIT
-LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
 RUN --network=none --mount=type=tmpfs,target=/tmp \
     python -c 'from scripts.dev.pilot_image_checks import check_in_image; check_in_image("worker-data")'
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 FROM ${EXPORT_PYTHON_IMAGE} AS export-reader
@@ -81,9 +81,9 @@ COPY --from=export-reader /usr/local/lib/python3.11 /usr/local/lib/python3.11
 COPY --from=export-reader /app/.runtimes/envs/lerobot-export /app/.runtimes/envs/lerobot-export
 RUN ldconfig
 COPY --from=source /app /app
-ARG SOURCE_COMMIT
-LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
 RUN --network=none --mount=type=tmpfs,target=/tmp \
     HOME=/tmp OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -m scripts.dev.check_export_image
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

@@ -42,7 +42,7 @@ def test_paired_recipe_requires_explicit_enrollment(tmp_path):
 def test_image_entry_and_media_do_not_require_a_policy_or_native_assets():
     config = json.loads(proposal.LOCK.read_bytes())
     text = (build.ROOT / FILES / "Dockerfile.native").read_text()
-    body = text.split("FROM native AS libero-bench\n", 1)[1].split("\nFROM ", 1)[0]
+    body = text.split("FROM native-runtime AS libero-bench\n", 1)[1].split("\nFROM ", 1)[0]
     entry = body.split("ENTRYPOINT ", 1)[1].splitlines()[0]
     assert json.loads(entry) == config["entrypoint"]
     assert body.index("--link-media") < body.index("USER 1000:1000") < body.index("--verify")
