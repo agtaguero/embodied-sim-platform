@@ -54,7 +54,7 @@ def measure(root):
     return dict(counts)
 
 
-def _report_status(project, path, expected):
+def _report_status(project, path, expected, digests):
     """An accessible source copy cannot establish that the report moved with the project."""
     if not path.is_relative_to(project) or '..' in path.parts:
         return 'unmapped'
@@ -64,9 +64,21 @@ def _report_status(project, path, expected):
         return 'unmapped'
     if not target.is_relative_to(project):
         return 'unmapped'
-    if not target.is_file():
+    try:
+        info = target.stat()
+    except (FileNotFoundError, NotADirectoryError):
         return 'missing'
-    return 'matched' if hashlib.sha256(target.read_bytes()).hexdigest() == expected else 'changed'
+    if not stat.S_ISREG(info.st_mode):
+        return 'missing'
+    # A batch can share a report. Reuse its bytes' digest, never another recipe's verdict.
+    key = info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    if key not in digests:
+        digest = hashlib.sha256()
+        with target.open('rb') as stream:
+            while block := stream.read(1024 * 1024):
+                digest.update(block)
+        digests[key] = digest.hexdigest()
+    return 'matched' if digests[key] == expected else 'changed'
 
 
 def _paths(project, previous):
@@ -87,23 +99,29 @@ def _paths(project, previous):
 def _gate(project, local_path):
     gate = (project / 'config/generation/capability-gate.json').read_bytes()
     recipes = json.loads(gate)['recipes']
-    checks = []
-    for recipe, entry in recipes.items():
-        report, expected = entry.get('report'), entry.get('report_sha256')
-        if report and expected:
-            path = local_path(Path(report))
-            checks.append({'recipe': recipe, 'path': report, 'expected_sha256': expected,
-                           'status': _report_status(project, path, expected)})
-    return recipes, {'gate_sha256': hashlib.sha256(gate).hexdigest(), 'gate_report_checks': checks,
-                     'gate_report_check_counts': dict(collections.Counter(row['status'] for row in checks))}
+    summary = {'gate_sha256': hashlib.sha256(gate).hexdigest()}
+    digests = {}
+    for field in ('report', 'raw_report'):
+        checks = []
+        for recipe, entry in recipes.items():
+            report, expected = entry.get(field), entry.get(field + '_sha256')
+            if report and expected:
+                path = local_path(Path(report))
+                checks.append({'recipe': recipe, 'path': report, 'expected_sha256': expected,
+                               'status': _report_status(project, path, expected, digests)})
+        summary[f'gate_{field}_checks'] = checks
+        summary[f'gate_{field}_check_counts'] = dict(collections.Counter(row['status'] for row in checks))
+    return recipes, summary
 
 
 def audit_reports(project, *, previous_project=None):
     """Recheck only directly pinned reports, without a platform database or a data inventory."""
     project, _, local_path = _paths(project, previous_project)
     recipes, summary = _gate(project, local_path)
+    pinned = {row['recipe'] for key in ('gate_report_checks', 'gate_raw_report_checks') for row in summary[key]}
     return {'schema_version': 'data-retention-gate.v1', 'read_only': True,
-            'recipes_without_pinned_report': len(recipes) - len(summary['gate_report_checks']), **summary}
+            'recipes_without_pinned_report': len(recipes) - len(summary['gate_report_checks']),
+            'recipes_without_any_pinned_report': len(recipes) - len(pinned), **summary}
 
 
 def audit(project, platform, *, previous_project=None):
@@ -184,7 +202,8 @@ def main():
                         help='Map original .local-data report paths into this project. External paths stay unmapped.')
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument('--platform', type=Path)
-    scope.add_argument('--gate-only', action='store_true', help='Check pinned reports only, skipping databases and unit scans.')
+    scope.add_argument('--gate-only', action='store_true',
+                       help='Check pinned primary and raw reports separately, skipping databases and unit scans.')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.gate_only:
@@ -194,9 +213,11 @@ def main():
     with args.output.open('x') as handle:
         json.dump(result, handle, indent=2, ensure_ascii=False)
         handle.write('\n')
-    summary = {'gate_report_checks': result['gate_report_check_counts']}
+    summary = {'gate_report_checks': result['gate_report_check_counts'],
+               'gate_raw_report_checks': result['gate_raw_report_check_counts']}
     if args.gate_only:
         summary['recipes_without_pinned_report'] = result['recipes_without_pinned_report']
+        summary['recipes_without_any_pinned_report'] = result['recipes_without_any_pinned_report']
     else:
         summary.update(units=len(result['units']), status_counts=result['status_counts'])
     print(json.dumps(summary))

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from scripts.dev.audit_data_retention import audit
+from scripts.dev.audit_data_retention import audit, audit_reports
 
 
 def test_protects_references_without_turning_unreferenced_data_into_garbage(tmp_path):
@@ -85,13 +85,13 @@ def test_original_report_visible_only_in_old_project_does_not_pass_cutover(tmp_p
     later.write_text(json.dumps({'recipe_id': 'recipe', 'job_id': 'other-job'}))
     moved = new / report.relative_to(old)
     moved.parent.mkdir(parents=True)
-    read_bytes = Path.read_bytes
+    original_open = Path.open
 
-    def read_current(path):
+    def read_current(path, *args, **kwargs):
         assert not path.resolve().is_relative_to(old), 'the old project must not supply a report'
-        return read_bytes(path)
+        return original_open(path, *args, **kwargs)
 
-    monkeypatch.setattr(Path, 'read_bytes', read_current)
+    monkeypatch.setattr(Path, 'open', read_current)
     for previous in (None, tmp_path / 'unrelated'):
         assert audit(new, platform, previous_project=previous)['gate_report_check_counts'] == {'unmapped': 1}
     result = audit(new, platform, previous_project=old)
@@ -117,10 +117,41 @@ def test_report_cannot_point_back_to_old_root_via_parent_or_link(tmp_path):
     gate = new / 'config/generation/capability-gate.json'
     gate.parent.mkdir(parents=True)
     paths = {'linked': str(original), 'parent': str(Path('../old') / original.relative_to(old))}
-    gate.write_text(json.dumps({'recipes': {recipe: {'report': path, 'report_sha256': expected}
+    gate.write_text(json.dumps({'recipes': {recipe: {'report': path, 'report_sha256': expected,
+                                                    'raw_report': path, 'raw_report_sha256': expected}
                                             for recipe, path in paths.items()}}))
     result = audit(new, new / '.local-data/platform', previous_project=old)
     assert result['gate_report_check_counts'] == {'unmapped': 2}
+    assert result['gate_raw_report_check_counts'] == {'unmapped': 2}
+
+
+def test_raw_and_primary_reports_do_not_substitute_for_each_other(tmp_path):
+    raw = '.local-data/validation/batch/raw.json'
+    main = '.local-data/validation/batch/report.json'
+    payload = b'x' * 2**20 + b'raw'
+    raw_pin = hashlib.sha256(payload).hexdigest()
+    (tmp_path / raw).parent.mkdir(parents=True)
+    (tmp_path / raw).write_bytes(payload)
+    gate = tmp_path / 'config/generation/capability-gate.json'
+    gate.parent.mkdir(parents=True)
+    gate.write_text(json.dumps({'recipes': {'both': {
+        'report': main, 'report_sha256': hashlib.sha256(b'main').hexdigest(),
+        'raw_report': raw, 'raw_report_sha256': raw_pin,
+    }}}))
+    before = gate.read_bytes()
+    result = audit_reports(tmp_path)
+    assert result['gate_report_check_counts'] == {'missing': 1}
+    assert result['recipes_without_any_pinned_report'] == 0
+    assert result['gate_raw_report_checks'] == [{'recipe': 'both', 'path': raw,
+                                                 'expected_sha256': raw_pin, 'status': 'matched'}]
+    (tmp_path / raw).write_bytes(payload[:-3] + b'bad')
+    (tmp_path / main).write_bytes(b'main')
+    result = audit_reports(tmp_path)
+    assert result['gate_report_check_counts'] == {'matched': 1}
+    assert result['gate_raw_report_check_counts'] == {'changed': 1}
+    (tmp_path / raw).unlink()
+    assert audit_reports(tmp_path)['gate_raw_report_check_counts'] == {'missing': 1}
+    assert gate.read_bytes() == before
 
 
 def test_gate_only_never_opens_business_data_or_measures_archives(tmp_path, monkeypatch, capsys):
@@ -134,7 +165,9 @@ def test_gate_only_never_opens_business_data_or_measures_archives(tmp_path, monk
     report.parent.mkdir(parents=True)
     report.write_bytes(b"proof")
     recipes = {"kept": {"report": str(source), "report_sha256": hashlib.sha256(b"proof").hexdigest()},
-               "no-hash": {"report": str(source)}, "pending": {"status": "pending"}}
+               "no-hash": {"report": "docs/validation/summary.json", "raw_report": str(source),
+                           "raw_report_sha256": hashlib.sha256(b"different").hexdigest()},
+               "pending": {"status": "pending", "raw_report": str(source)}}
     gate = root / "config/generation/capability-gate.json"
     gate.parent.mkdir(parents=True)
     gate.write_text(json.dumps({"recipes": recipes}))
@@ -143,17 +176,33 @@ def test_gate_only_never_opens_business_data_or_measures_archives(tmp_path, monk
     def refuse(*args, **kwargs):
         raise AssertionError("The report check must not inspect unrelated data")
 
+    opened = []
+    original_open = Path.open
+
+    def track_reports(path, *args, **kwargs):
+        if path not in (gate, output):
+            opened.append(path)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", track_reports)
     monkeypatch.setattr(tool, "measure", refuse)
     monkeypatch.setattr(sqlite3, "connect", refuse)
     monkeypatch.setattr(Path, "rglob", refuse)
     monkeypatch.setattr("sys.argv", ["audit", "--gate-only", "--project", str(root),
                                      "--previous-project", str(old), "--output", str(output)])
     tool.main()
+    assert opened == [report]
     result = json.loads(output.read_bytes())
     assert result["schema_version"] == "data-retention-gate.v1" and result["read_only"]
     assert not {"units", "canonical_platform"} & result.keys()
     assert result["recipes_without_pinned_report"] == 2
-    for key in ("gate_sha256", "gate_report_checks", "gate_report_check_counts"):
+    assert result["recipes_without_any_pinned_report"] == 1
+    for key in ("gate_sha256", "gate_report_checks", "gate_report_check_counts",
+                "gate_raw_report_checks", "gate_raw_report_check_counts"):
         assert result[key] == full[key]
     assert result["gate_report_check_counts"] == {"matched": 1}
-    assert str(tmp_path) not in capsys.readouterr().out
+    assert result["gate_raw_report_check_counts"] == {"changed": 1}
+    stdout = capsys.readouterr().out
+    assert str(tmp_path) not in stdout
+    assert json.loads(stdout) == {"gate_report_checks": {"matched": 1}, "gate_raw_report_checks": {"changed": 1},
+                                  "recipes_without_pinned_report": 2, "recipes_without_any_pinned_report": 1}
