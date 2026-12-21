@@ -171,11 +171,9 @@ def validate_limits(limits, peak):
         raise ValueError("Specify complete nonnegative site limits and a positive build peak")
 
 
-def _cache_bytes(lines):
-    # Buildx renders decimal sizes with variable precision. Round up one
-    # displayed unit; shared or reclaimable bytes are not free disk.
-    total, = (line for line in lines if line.startswith("Total:"))
-    match = re.fullmatch(r"Total:\s+([0-9]{1,9})(?:\.([0-9]{1,9}))?([kKMGTPE]?)B\s*", total)
+def _cache_interval(value):
+    # Allow a whole unit of the displayed precision in either direction.
+    match = re.fullmatch(r"\s+([0-9]{1,9})(?:\.([0-9]{1,9}))?([kKMGTPE]?)B\s*", value)
     if not match:
         raise ValueError("Unsupported Buildx disk-usage summary")
     whole, tail, suffix = match.groups("")
@@ -183,7 +181,35 @@ def _cache_bytes(lines):
     unit = 1000 ** (" KMGTPE".index(suffix.upper()) if suffix else 0)
     if unit == 1 and tail:
         raise ValueError("Fractional cache byte count")
-    return ((int(whole + tail) + int(unit > 1)) * unit + scale - 1) // scale
+    count = int(whole + tail)
+    margin = int(unit > 1)
+    lower = max(0, count - margin) * unit // scale
+    upper = ((count + margin) * unit + scale - 1) // scale
+    return lower, upper
+
+
+def _cache_bytes(lines):
+    # A rounded Total can have much less precision than its two components.
+    # Intersect complete bounds from this one sample. Never subtract shared
+    # or reclaimable layers and never infer a missing component from zero.
+    sizes = {}
+    for line in lines:
+        name, separator, value = line.partition(":")
+        if not separator or name not in {"Total", "Shared", "Private"}:
+            continue
+        if name in sizes:
+            raise ValueError("Duplicate Buildx disk-usage summary")
+        sizes[name] = _cache_interval(value)
+    if "Total" not in sizes:
+        raise ValueError("Missing Buildx disk-usage total")
+    lower, upper = sizes["Total"]
+    if "Shared" in sizes and "Private" in sizes:
+        shared, private = sizes["Shared"], sizes["Private"]
+        lower = max(lower, shared[0] + private[0])
+        upper = min(upper, shared[1] + private[1])
+        if lower > upper:
+            raise ValueError("Contradictory Buildx disk-usage summary")
+    return upper
 
 
 def cache_snapshot(scratch):

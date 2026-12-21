@@ -31,6 +31,35 @@ def test_an_ambiguous_cache_inventory_never_counts_as_zero(lines):
         inv._cache_bytes(lines)
 
 
+def test_both_private_and_shared_can_tighten_a_coarsely_rounded_total():
+    # Same builder and sample. 171 GB alone rounds up by an entire GB.
+    rows = ["Shared:\t\t150.6GB", "Private:\t20.46GB", "Reclaimable: 171GB", "Total: 171GB"]
+    upper = inv._cache_bytes(iter(rows))
+    assert upper == 171_170_000_000
+    assert upper + 14 * 2**30 < 174 * 2**30
+    assert inv._cache_bytes([rows[-1]]) + 14 * 2**30 > 174 * 2**30
+    for missing in (0, 1):
+        assert inv._cache_bytes(rows[:missing] + rows[missing + 1:]) == 172_000_000_000
+
+
+def test_precision_changes_and_mixed_units_do_not_subtract_shared_data():
+    assert inv._cache_bytes(["Shared: 2GB", "Private: 4GB", "Total: 5.99GB"]) == 6_000_000_000
+    assert inv._cache_bytes(["Shared: 1001B", "Private: 3.25kB", "Total: 4kB"]) == 4261
+    assert inv._cache_bytes(["Shared: 500B", "Private: 800B", "Total: 1kB"]) == 1300
+    assert inv._cache_bytes(["Shared: 0B", "Private: 0B", "Total: 0B"]) == 0
+
+
+@pytest.mark.parametrize("extra", [
+    ["Shared: 3B", "Private: 20B"], ["Shared: 10B", "Private: 9B"],
+    ["Shared: 0B", "Private: 0B"], ["Shared: 10B", "Private: ?"],
+    ["Shared: 10B", "Shared: 10B", "Private: 10B"],
+    ["Shared: 10B", "Private: 10B", "Private: 10B"],
+])
+def test_contradictory_subtotals_are_not_an_alternative_capacity_signal(extra):
+    with pytest.raises(ValueError):
+        inv._cache_bytes(["Total: 20B", *extra])
+
+
 def test_all_engine_images_include_dangling_ids_but_names_stay_private(monkeypatch, tmp_path):
     rows = [budget.IDENT + "|private/site|existing", budget.OTHER + "|<none>|<none>"]
 
