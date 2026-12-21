@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 from tarfile import TarError
 import tempfile
@@ -55,16 +56,24 @@ def _directories(first, repeat, output, expected):
 
 
 def _read_wheel(path, seen):
-    if path.is_symlink() or not path.is_file():
+    def stamp(row):
+        # Reading can update atime. Bind the object, its metadata and nanosecond change times instead.
+        return (row.st_dev, row.st_ino, row.st_mode, row.st_nlink, row.st_uid, row.st_gid,
+                row.st_size, row.st_mtime_ns, row.st_ctime_ns)
+
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
         raise ValueError("Expected an ordinary wheel")
-    info = path.stat()
     key = (info.st_dev, info.st_ino)
     if key in seen or not 0 < info.st_size <= products.LIMIT:
         raise ValueError("Aliased or oversized wheel")
     seen.add(key)
-    with path.open("rb") as stream:
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        if stamp(os.fstat(stream.fileno())) != stamp(info):
+            raise ValueError("Wheel changed before review")
         data = stream.read(products.LIMIT + 1)
-        if os.fstat(stream.fileno()) != info or len(data) != info.st_size:
+        if (stamp(os.fstat(stream.fileno())) != stamp(info) or stamp(path.lstat()) != stamp(info)
+                or len(data) != info.st_size):
             raise ValueError("Wheel changed during review")
     return data
 

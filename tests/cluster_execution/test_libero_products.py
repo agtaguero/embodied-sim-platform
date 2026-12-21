@@ -299,3 +299,38 @@ def test_cannot_issue_partial_or_stale_proposals(pair, fault):
     with pytest.raises(ValueError):
         review(**pair)
     assert not pair["output"].exists()
+
+
+@pytest.mark.parametrize("change", ["atime", "mtime", "replacement"])
+def test_wheel_read_allows_only_access_time_changes(tmp_path, monkeypatch, change):
+    import os
+    from types import SimpleNamespace
+
+    path = tmp_path / "input.whl"
+    path.write_bytes(b"input")
+    original = path.stat()
+    calls = 0
+    fstat = os.fstat
+
+    def after_read(fd):
+        nonlocal calls
+        row = fstat(fd)
+        calls += 1
+        if calls != 2:
+            return row
+        if change == "replacement":
+            other = tmp_path / "other.whl"
+            other.write_bytes(b"input")
+            other.replace(path)
+        fields = {name: getattr(row, name) for name in dir(row) if name.startswith("st_")}
+        fields["st_atime"] = original.st_atime + 5
+        if change == "mtime":
+            fields["st_mtime_ns"] += 1
+        return SimpleNamespace(**fields)
+
+    monkeypatch.setattr(check.os, "fstat", after_read)
+    if change == "atime":
+        assert check._read_wheel(path, set()) == b"input"
+    else:
+        with pytest.raises(ValueError, match="changed"):
+            check._read_wheel(path, set())
