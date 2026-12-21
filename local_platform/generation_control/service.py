@@ -30,6 +30,7 @@ from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, export_da
 from local_platform.data_assets.manifest import read_manifest
 from local_platform.data_assets.relations import DatasetProvenance
 from local_platform.native.content import canonical, digest, file_digest, safe_path
+from local_platform.generation.acceptance import admission_display_fields
 from local_platform.generation.contracts import GenerationRequest
 from local_platform.generation_control.outcomes import candidate_counts
 from local_platform.generation.exports import DatasetExportMixin
@@ -199,7 +200,16 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             identity_fields["release_target"] = result["generation_release"]["target"]
         identity = digest(identity_fields)
         proof = service_evidence(self, recipe_id, identity, release_target=identity_fields.get("release_target"))
+        # The frozen input predates this release's admission. Never copy its
+        # episode counts or status onto a different execution identity.
+        for name in ("validation_accepted_episodes", "validation_target_episodes", "validation_quantity_shortfall",
+                     "validation_note", "validation_evidence_verified"):
+            recipe.pop(name, None)
+        if proof:
+            recipe.update(admission_display_fields(proof))
+        status = "validated_partial" if proof and proof.get("status") == "accepted_partial" else "validated"
         recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
+            validation_status=status if proof else "unverified",
             reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
             cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
                      "preflight_attempt_id": attempt["attempt_id"],

@@ -201,6 +201,98 @@ def test_official_and_current_verification_are_separate_recipe_facts(setup, proj
     assert item['official_support'] == 'documented' and item['current_verification'] == 'stale'
 
 
+def test_published_index_uses_current_evidence_instead_of_local_display(setup, monkeypatch):
+    from local_platform.generation.acceptance import NATIVE_POLICY
+    from local_platform.generation_control import releases, service as control
+    from local_platform.generation_control.capabilities import declared_recipes
+    from local_platform.read_cache import ReadCache
+
+    work, client, _, display, _, _ = setup
+    declared = deepcopy(declared_recipes()[0])
+    profile = SimpleNamespace(image='test.invalid/worker@sha256:' + 'c' * 64, sha256='b' * 64)
+    target, key = 'd' * 64, declared['id']
+    old = dict(declared, identity_sha256='a' * 64, validation_status='validated',
+               validation_accepted_episodes=99, validation_target_episodes=99,
+               validation_note='obsolete', validation_quantity_shortfall=False,
+               validation_evidence_verified=True, execution={'path': 'private-input'})
+    display.value['items'] = [dict(old, available=True, validation_evidence={
+        'identity_sha256': 'a' * 64, 'status': 'passed', 'accepted_episodes': 99})]
+    obj = object.__new__(releases.GenerationReleases)
+    obj.catalog_cache = ReadCache(max_entries=2)
+    obj.config = SimpleNamespace(generation_publication={'recipes': {key: 'v1'}})
+    work.generation.releases = obj
+    calls, now = [], [1]
+    monkeypatch.setattr(releases, 'monotonic', lambda: now[0])
+    monkeypatch.setattr(releases, 'recipe_definitions', lambda: [(declared, None)])
+
+    def evidence(service, identifier, identity, *, release_target):
+        assert identifier == key and release_target == target
+        if now[0] != 61:
+            return {}
+        return dict(identity_sha256=identity, acceptance_policy=NATIVE_POLICY, validation_scope='native_workbench',
+                    status='accepted_partial', native_execution_performed=True, accepted_episodes=1,
+                    minimum_successful_episodes=1, target_episodes=2, target_reached=False,
+                    quantity_shortfall=dict(actual=1, target=2, reason='fixture'), state_observation='obs__policy_state',
+                    export=dict(verification=dict(verified=True, lerobot_version='0.4.4', episodes=1, frames=8,
+                                                  camera_keys=[], export_code_sha256='1' * 64)))
+
+    def resolve(identifier, *, admission):
+        assert identifier == key and not admission
+        calls.append(now[0])
+        result = dict(recipe=dict(old, dependencies_ready=True),
+                      cluster=dict(image_digest=profile.image, profile_sha256=profile.sha256),
+                      worker_code_sha256='f' * 64, generation_release=dict(target=target))
+        row = control.GenerationService.bind_result(work.generation, key, 'generation', profile, result,
+                                                    dict(attempt_id='test', result_sha256='3' * 64))
+        row['cluster']['generation_release'] = result['generation_release']
+        return row
+
+    monkeypatch.setattr(obj, 'resolve', resolve)
+    monkeypatch.setattr(control, 'service_evidence', evidence)
+    for minute, verified in ((1, False), (61, True), (121, False)):
+        now[0] = minute
+        response = client.get('/api/generation-capabilities', params={'task_id': declared['task_id']})
+        assert response.status_code == 200
+        value = response.json()
+        state = value['catalog_status']
+        assert state.get('verification_scope') == 'PUBLISHED_INPUT_VERSION'
+        assert state['state'] == 'ready' and not state['refreshing']
+        entry = groups(value['items'][0])['expert'][0]
+        assert entry['current_verification'] == ('verified' if verified else 'unverified')
+        assert entry['validation_status'] == ('validated_partial' if verified else 'unverified')
+        assert entry['requires_preflight'] is True
+        public = obj.snapshot(None)
+        assert public['catalog_status']['checked_at'] == state['checked_at']
+        row, = public['items']
+        assert not {'cluster', 'execution', 'validation_evidence'} & row.keys()
+        assert 'private-input' not in response.text and row['available'] is verified
+        if verified:
+            assert (row['validation_accepted_episodes'], row['validation_target_episodes']) == (1, 2)
+            assert row['validation_quantity_shortfall'] is True and row['validation_note'] != 'obsolete'
+        else:
+            assert not {'validation_accepted_episodes', 'validation_target_episodes',
+                        'validation_quantity_shortfall', 'validation_note'} & row.keys()
+        assert obj.snapshot(public['catalog_revision'])['unchanged'] is True
+        assert 'items' in workbench.peek_catalog(work.generation)
+    assert calls == [1, 61, 121]
+    assert old['validation_accepted_episodes'] == 99
+
+
+def test_unreadable_publication_does_not_expose_storage_or_show_local_success(setup):
+    work, _, _, display, _, _ = setup
+
+    def unavailable(revision):
+        raise OSError("private storage address")
+
+    display.value["items"] = [recipe("local-only", "SCRIPT_PLANNER")]
+    work.generation.releases = SimpleNamespace(snapshot=unavailable)
+    value = work.read(task_id="task-a")
+    assert value["catalog_status"]["state"] == "error"
+    assert not value["catalog_status"]["refreshing"]
+    assert "发布目录" in value["catalog_status"]["error"]
+    assert "private storage" not in str(value) and "local-only" not in str(value)
+
+
 def test_audit_error_keeps_tasks_but_does_not_invent_official_support(setup):
     service, _, _, display, _, _ = setup
     display.value['items'] = [recipe('test', 'SCRIPT_PLANNER')]

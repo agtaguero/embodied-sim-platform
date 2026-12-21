@@ -185,8 +185,17 @@ class GenerationReleases:
         if admission and known_bad:
             records.write(marker, {**invalid, "failed": False})
 
+    def _observed_catalog(self):
+        def load():
+            return self._catalog(), datetime.now(timezone.utc).isoformat()
+
+        # Both views share the same observation and timestamp. An unchanged
+        # response or a poll from the index must not extend the observation.
+        return self.catalog_cache.get(int(monotonic() // 60), load)
+
     def catalog(self):
-        return deepcopy(self.catalog_cache.get(int(monotonic() // 60), self._catalog))
+        catalog, _ = self._observed_catalog()
+        return deepcopy(catalog)
 
     def _catalog(self):
         from .cluster_catalog import _catalog
@@ -218,12 +227,13 @@ class GenerationReleases:
 
     def snapshot(self, known_revision):
         from local_platform.generation.catalog_snapshot import public_catalog
-        value = public_catalog(self.catalog())
+        catalog, checked_at = self._observed_catalog()
+        value = public_catalog(catalog)
         revision = digest(value["items"])
         ready = sum(1 for row in value["items"] if row.get("dependencies_ready"))
         preparing = any(row.get("preparation_state") == "preparing" for row in value["items"])
         status = {"state": "ready", "stale": False, "refreshing": preparing, "declared_only": False,
-                  "checked_recipe_count": ready, "checked_at": datetime.now(timezone.utc).isoformat(),
+                  "checked_recipe_count": ready, "checked_at": checked_at,
                   "error": None, "verification_scope": "PUBLISHED_INPUT_VERSION"}
         return {**({"unchanged": True} if revision == known_revision else value),
                 "catalog_status": status, "catalog_revision": revision}

@@ -91,7 +91,13 @@ def scope_decisions(path=None):
 
 
 def peek_catalog(generation):
-    """Do not call read()/catalog_snapshot(): those can launch a refresh process."""
+    """Use the published projection when configured. Never launch a local refresh."""
+    releases = getattr(generation, "releases", None)
+    if releases is not None:
+        try:
+            return releases.snapshot(None)
+        except (ValueError, RuntimeError, OSError) as exc:
+            raise RuntimeError("当前发布目录暂不可读，请稍后重试") from exc
     display = getattr(generation, "display", None)
     if display is None:
         return {"items": [], "catalog_status": {"state": "loading", "checked_at": None,
