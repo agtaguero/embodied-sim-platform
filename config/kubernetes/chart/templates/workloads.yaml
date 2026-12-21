@@ -7,13 +7,7 @@
 {{- fail "objectCAConfigMap must be a DNS label" }}
 {{- end }}
 {{- end }}
-{{- $config := .Values.clusterConfiguration -}}
-{{- if not $config }}
-{{- $existing := lookup "v1" "ConfigMap" .Release.Namespace .Values.clusterConfigMap }}
-{{- if $existing }}
-{{- $config = mustFromJson (required "Existing cluster ConfigMap requires cluster.json" (index $existing.data "cluster.json")) }}
-{{- end }}
-{{- end }}
+{{- $config := include "sim.clusterConfiguration" . | mustFromJson -}}
 {{- range $role := list "api" "orchestrator" "web" }}
 {{- $web := eq $role "web" }}
 {{- $api := eq $role "api" }}

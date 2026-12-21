@@ -9,6 +9,38 @@
 {{- default .Release.Namespace .Values.workloadNamespace -}}
 {{- end -}}
 
+{{- define "sim.clusterConfiguration" -}}
+{{- $config := .Values.clusterConfiguration -}}
+{{- if not $config }}
+{{- $existing := lookup "v1" "ConfigMap" .Release.Namespace .Values.clusterConfigMap }}
+{{- if $existing }}
+{{- $config = mustFromJson (required "Existing cluster ConfigMap requires cluster.json" (index $existing.data "cluster.json")) }}
+{{- end }}
+{{- end }}
+{{- mustToJson (default dict $config) -}}
+{{- end -}}
+
+{{/* Match the route, then its handler, then a profile offering the handler.
+     Retain the normal proxy allowance for preparing inputs and reading results. */}}
+{{- define "sim.datasetResponseSeconds" -}}
+{{- $config := .config -}}
+{{- $routes := default dict $config.routes -}}
+{{- $selected := default (index $routes .handler) (index $routes .route) -}}
+{{- $seconds := 300 -}}
+{{- range $p := $config.profiles -}}
+  {{- if and (or (not $selected) (eq $p.id $selected)) (has $.handler (default list $p.handlers)) -}}
+    {{- $b := default dict $p.budgets -}}
+    {{- $queue := default 0 $b.queue_wait_seconds -}}
+    {{- $start := coalesce $b.startup_seconds $config.startup_seconds 300 -}}
+    {{- $run := coalesce $b.wall_seconds $p.wall_seconds 3600 -}}
+    {{- $stop := coalesce $b.termination_seconds $config.termination_seconds 30 -}}
+    {{- $finish := coalesce $b.finalize_seconds $config.finalize_seconds 600 -}}
+    {{- $seconds = max $seconds (add 300 $queue $start $run $stop $finish) -}}
+  {{- end -}}
+{{- end -}}
+{{- $seconds -}}
+{{- end -}}
+
 {{- define "sim.storageBytes" -}}
 {{- $quantity := toString . -}}
 {{- $number := regexFind "^[+]?[0-9]+([.][0-9]+)?" $quantity -}}

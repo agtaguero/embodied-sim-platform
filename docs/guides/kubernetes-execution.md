@@ -931,8 +931,14 @@ helm lint --strict config/kubernetes/chart -f "$SIM_CHART_VALUES"
 helm template sim-platform config/kubernetes/chart --namespace "$SIM_TEST_NAMESPACE" -f "$SIM_CHART_VALUES"
 ```
 
-Web Service 提供静态页面并将同源的 `/api/` 转到 API Service。启用公共 Ingress 后，
-它直接将该前缀转到 API Service。设置 `callbackTLS.secretName` 可为集群内 worker
+Web Service 提供静态页面并将同源的 `/api/` 转到 API Service。内置代理对普通请求保留 300 秒的上游读取间隔。数据集的导入、片段预览、下载、训练导出及导出能力查询
+可以等待工作节点，按路由所选 profile 的排队、启动、执行、终止和收尾预算之和，再加 300 秒准备与读回余量。
+例如工作站 CPU 示例的预览与下载是 5,130 秒。长请求禁用代理重试，避免再次发起任务。实际截止时间仍由任务侧控制。
+若部署值和已有 ConfigMap 都没有提供可匹配的 profile，按普通请求处理。
+使用公共 Ingress 时，`/api` 直接到 API Service。需另外核对入口控制器、外部代理和客户端的等待时限。
+站点更新后分别测试 Web Service 和实际对外入口。
+
+设置 `callbackTLS.secretName` 可为集群内 worker
 提供独立 TLS Service，将证书 DNS 名 `<release>-callbacks.<namespace>.svc` 加入
 `allowedHosts`，将证书信任链写入 cluster 配置指定的回调 CA ConfigMap。
 worker 使用 `https://<release>-callbacks.<namespace>.svc/internal/v1` 回调。

@@ -231,6 +231,26 @@ def test_render_worker_authority_and_network_peers(tmp_path, configured):
             assert selector["matchExpressions"] == [{"key": "execution.sim-platform.io/attempt", "operator": "Exists"}]
 
 
+def test_web_waits_for_the_selected_dataset_worker_without_extending_other_routes(tmp_path):
+    cfg = cpu_values("sim-workers", "sim-workers")["clusterConfiguration"]
+    slow = dict(cfg["profiles"][0], id="slow", handlers=["dataset.preview", "cli.dataset_export"])
+    slow["budgets"] = dict(slow["budgets"], wall_seconds=1800)
+    cfg["profiles"].append(slow)
+    cfg["routes"].update(dataset_preview="slow", **{"cli.dataset_export": "slow"})
+    result = render(tmp_path, "sim-workers", "sim-workers", clusterConfiguration=cfg)
+    assert result.returncode == 0, result.stderr
+    config = next(obj["data"] for obj in yaml.safe_load_all(result.stdout)
+                  if obj["kind"] == "ConfigMap" and obj["metadata"]["name"] == "platform-web-proxy")
+    normal, *routes = config["api.location"].split("location ~ ")
+    assert "proxy_read_timeout 300s;" in normal
+    assert "proxy_next_upstream off;" not in normal
+    assert len(routes) == 4
+    for path, seconds in (("episodes/", 2790), ("download", 1590), ("exports", 2790), ("datasets/import", 1590)):
+        item, = [location for location in routes if path in location.split("{", 1)[0]]
+        assert f"proxy_read_timeout {seconds}s;" in item and "proxy_next_upstream off;" in item
+    assert "proxy_read_timeout" not in config["callbacks.server"]
+
+
 def test_render_refuses_worker_namespace_disagreement(tmp_path):
     result = render(tmp_path, "sim-workers", CONTROL)
     assert result.returncode != 0

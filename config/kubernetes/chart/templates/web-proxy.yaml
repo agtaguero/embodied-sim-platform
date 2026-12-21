@@ -1,16 +1,33 @@
+{{- $config := include "sim.clusterConfiguration" . | mustFromJson -}}
+{{- $api := printf "http://%s-api.%s.svc" .Release.Name .Release.Namespace -}}
+{{- $operations := list
+      (dict "route" "dataset_preview" "handler" "dataset.preview" "path" "[^/]+/episodes/[^/]+(?:/frame)?")
+      (dict "route" "dataset_download" "handler" "cli.dataset_transfer" "path" "[^/]+/download")
+      (dict "route" "dataset_import" "handler" "cli.dataset_transfer" "path" "import")
+      (dict "route" "dataset_export" "handler" "cli.dataset_export" "path" "[^/]+/(?:exports|export-options)") -}}
 apiVersion: v1
 kind: ConfigMap
 metadata: {name: {{ .Release.Name }}-web-proxy}
 data:
   api.location: |
     location ^~ /api/ {
-        proxy_pass http://{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc;
+        proxy_pass {{ $api }};
         proxy_set_header Host $http_host;
         proxy_http_version 1.1;
         proxy_buffering off;
         proxy_request_buffering off;
         proxy_read_timeout 300s;
         client_max_body_size 0;
+        {{- range $op := $operations }}
+        {{- $seconds := include "sim.datasetResponseSeconds" (merge (dict "config" $config) $op) | int }}
+        {{- if gt $seconds 300 }}
+        location ~ ^/api/datasets/{{ $op.path }}/?$ {
+            proxy_pass {{ $api }};
+            proxy_read_timeout {{ $seconds }}s;
+            proxy_next_upstream off;
+        }
+        {{- end }}
+        {{- end }}
     }
   {{- if .Values.callbackTLS.secretName }}
   callbacks.server: |
