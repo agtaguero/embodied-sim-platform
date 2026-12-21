@@ -14,7 +14,7 @@ import tempfile
 
 from . import build_staged_image as single
 from . import local_regression as suite
-from . import regression_fixtures, regression_materials, regression_source
+from . import regression_fixtures, regression_materials, regression_native, regression_source
 from . import regression_service_inputs, regression_services, regression_tools
 
 docker = single.docker
@@ -107,6 +107,8 @@ def _command(work, results, args, image):
     if args.services_only:
         cmd.extend(["--mount", f"type=bind,src={work / 'services'},dst=/service-inputs,readonly"])
         target = ["scripts.dev.regression_services", "--commit", args.commit, "--mode", args.services_only]
+    elif args.native_only:
+        target = ["scripts.dev.regression_native", "--commit", args.commit, "--mode", args.native_only]
     else:
         target = ["scripts.dev.local_regression", "--commit", args.commit, "--output", "/results/suite", "--reports-only"]
     return [*cmd, "--entrypoint=/usr/bin/timeout", image, "--kill-after=30s", str(args.timeout_seconds),
@@ -175,7 +177,7 @@ def run(root, args):
                 raise ValueError("The local builder or image inventory changed before the test build")
             print("Building the temporary regression image", file=sys.stderr, flush=True)
             with _tool_image(work, args, kit, before["builder"], engine_fd) as identity:
-                scope = "service checks" if args.services_only else "software suite"
+                scope = "service checks" if args.services_only else "native checks" if args.native_only else "software suite"
                 print("Running the offline " + scope, file=sys.stderr, flush=True)
                 with (output / "test.log").open("xb") as log:
                     completed = subprocess.run(_command(work, results, args, identity), check=True,
@@ -190,16 +192,21 @@ def run(root, args):
         raise ValueError("Only the outer runner can publish a regression receipt")
     claim = json.loads(completed.stdout, object_pairs_hook=single._unique)
     limits = dict(cpus=args.cpus, memory_mib=args.memory_mib, timeout_seconds=args.timeout_seconds)
-    if args.services_only:
-        report = regression_services.evidence(results / "services", args.services_only, args.commit, tree)
+    if args.services_only or args.native_only:
+        if args.native_only:
+            kind = "native"
+            report = regression_native.evidence(results / "native", args.native_only, args.commit, tree)
+        else:
+            kind = "service"
+            report = regression_services.evidence(results / "services", args.services_only, args.commit, tree)
         if single.release.fingerprint(claim) != single.release.fingerprint(report):
-            raise ValueError("Runner output differs from the verified service reports")
+            raise ValueError(f"Runner output differs from the verified {kind} reports")
         outcome = dict(report, inputs_sha256=inputs, local_id=identity, builder=before["builder"],
                        image_retired=True, images_before=before, images_after=after,
                        test_network="none", run_limits=limits)
         # A supplemental run never issues the software regression gate.
-        checksum = _write(output / "service-checks.json", outcome)
-        return dict(outcome, service_checks_sha256=checksum)
+        checksum = _write(output / f"{kind}-checks.json", outcome)
+        return {**outcome, f"{kind}_checks_sha256": checksum}
     if not isinstance(claim, dict) or "receipt_sha256" not in claim:
         raise ValueError("Missing the regression runner's independent receipt digest")
     pin = claim.pop("receipt_sha256")
@@ -230,6 +237,8 @@ def main(argv=None):
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--services-only", choices=regression_service_inputs.MODES,
                        help="Run only temporary, isolated service tests. Does not issue a software gate.")
+    scope.add_argument("--native-only", choices=["mesa"],
+                       help="Run only native resource tests with software graphics, without issuing a software gate.")
     scope.add_argument("--include-tools", action="store_true",
                        help="Require pinned Helm, Node and Nginx fixtures for the offline software suite.")
     single.offline.catalog_arguments(parser)

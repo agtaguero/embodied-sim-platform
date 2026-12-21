@@ -11,7 +11,8 @@ import socket
 import pytest
 
 from scripts.dev import regression_persistence as site
-from scripts.dev.regression_services import WORK, _isolated
+from scripts.dev.regression_checks import WORK, isolated
+from scripts.dev.regression_services import INPUTS
 from tests.control_plane import test_postgres_object_recovery as recovery
 
 base_rig = recovery.base_rig
@@ -21,7 +22,7 @@ controllers = recovery.controllers
 @pytest.fixture(scope="session", autouse=True)
 def disposable_site():
     # Run before even the first temporary database fixture.
-    _isolated(initialized=True)
+    isolated(INPUTS, initialized=True)
     for key, filename in (("POSTGRES", "db-conn"), ("ARTIFACT", "s3-conn")):
         path = WORK / filename
         if (os.environ.get(f"SIM_PLATFORM_TEST_{key}_CREDENTIAL_FILE") != str(path)

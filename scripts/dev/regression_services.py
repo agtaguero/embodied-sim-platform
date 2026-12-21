@@ -6,12 +6,11 @@ import os
 from pathlib import Path
 import pwd
 import re
-import subprocess
-import sys
 from xml.etree import ElementTree
 
 from . import local_regression as suite
 from . import regression_service_inputs as inputs
+from .regression_checks import PROJECT, WORK, group, initialize
 from .regression_persistence import persistence
 
 
@@ -22,10 +21,8 @@ REGISTRY = [
     "tests/cluster_execution/test_image_promotion.py::test_future_candidates_survive_post_promotion_sweep_until_used_or_abandoned",
 ]
 RECOVERY = "tests/control_plane/isolated_object_recovery.py::test_joint_recovery_without_primary"
-PROJECT = Path("/project")
 INPUTS = Path("/service-inputs")
 RESULTS = Path("/results/services")
-WORK = Path("/tmp/site")
 
 
 def groups(mode):
@@ -82,72 +79,12 @@ def evidence(results, mode, commit, tree):
                 qualified=False, deployed=False)
 
 
-def _isolated(*, initialized=False):
-    status = Path("/proc/self/status").read_text()
-    mounts = [line.split() for line in Path("/proc/mounts").read_text().splitlines()]
-    if (not os.getuid() or os.getuid() != os.geteuid() or not os.getgid()
-            or set(os.getgroups()) - {os.getgid()} or set(os.listdir("/sys/class/net")) != {"lo"}
-            or not re.search(r"^CapEff:\s*0+$", status, re.MULTILINE)
-            or not re.search(r"^NoNewPrivs:\s*1$", status, re.MULTILINE)
-            or not any(row[1:3] == ["/tmp", "tmpfs"] for row in mounts)
-            or any(not os.statvfs(p).f_flag & os.ST_RDONLY for p in ("/", PROJECT, INPUTS, "/fixtures"))
-            or Path("/var/run/docker.sock").exists() or Path.cwd() != PROJECT
-            or (not initialized and any(Path("/results").iterdir()))):
-        raise ValueError("Use the non-root, loopback-only offline test container with an empty results directory")
-
-
-def _environment():
-    keep = ("PATH", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT",
-            "SIM_PLATFORM_TEST_EVALUATOR_ROOT", "SIM_PLATFORM_TEST_PANDA_ASSETS")
-    env = {k: os.environ[k] for k in keep}
-    env.update(HOME=str(WORK), TMPDIR="/tmp", LC_ALL="C", TZ="UTC", LANG="C", KUBECONFIG=os.devnull,
-               AWS_EC2_METADATA_DISABLED="true", OTEL_SDK_DISABLED="true",
-               OTEL_TRACES_EXPORTER="none", OTEL_METRICS_EXPORTER="none",
-               HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PIP_NO_INDEX="1", NPM_CONFIG_OFFLINE="true",
-               PYTHONDONTWRITEBYTECODE="1", UV_OFFLINE="1", UV_PYTHON_DOWNLOADS="never")
-    return env
-
-
-def _group(name, selection, extra, redact=()):
-    work = WORK / ("check-" + name)
-    work.mkdir()
-    env = dict(os.environ, **extra, SIM_PLATFORM_DATA=str(work / "data"),
-               SIM_PLATFORM_RUNTIME_HOME=str(work / "runtimes"), XDG_CACHE_HOME=str(work / "cache"))
-    cmd = [sys.executable, "-B", "-m", "pytest", "-q", "-rs", "--tb=short", "-p", "no:cacheprovider",
-           "--basetemp", str(work / "tests"), "--junitxml", str(work / "pytest.xml"), *selection]
-    print("Testing", name, file=sys.stderr, flush=True)
-    with (work / "pytest.log").open("xb") as log:
-        run = subprocess.run(cmd, cwd=PROJECT, env=env, stdout=log, stderr=subprocess.STDOUT)
-    for ext in ("log", "xml"):
-        path = work / ("pytest." + ext)
-        if not path.exists():
-            continue
-        if path.stat().st_size > 32 * 1024**2:
-            raise ValueError("Oversized service report")
-        data = path.read_bytes()
-        for token in redact:
-            data = data.replace(token.encode(), b"[redacted]")
-        with (RESULTS / f"{name}.{ext}").open("xb") as out:
-            out.write(data)
-    run.check_returncode()
-    if suite._counts(RESULTS / (name + ".xml"))["skipped"]:
-        raise ValueError(f"Skipped tests in {name}")
-
-
 def run(mode, commit):
-    _isolated()
-    os.umask(0o077)
-    env = _environment()
-    os.environ.clear()
-    os.environ.update(env)
-    tree = suite._tree(PROJECT, commit, checkout=True)
-    WORK.mkdir()
-    RESULTS.mkdir()
-    os.chdir(WORK)
+    tree = initialize(RESULTS, commit, INPUTS)
     inputs.unpack(PROJECT, INPUTS, WORK, mode)
     commands = groups(mode)
     if "registry" in commands:
-        _group("registry", commands.pop("registry"), dict(
+        group(RESULTS, "registry", commands.pop("registry"), dict(
             DISTRIBUTION_BIN=str(WORK / "registry"),
             SIM_PLATFORM_TEST_ARCHIVE_RECIPE=str(INPUTS / "oidc-recovery.Dockerfile")))
     if commands:
@@ -156,8 +93,8 @@ def run(mode, commit):
         with persistence(WORK) as (extra, redact, proof, online):
             with online:
                 for name, selection in commands.items():
-                    _group(name, selection, extra, redact)
-            _group("recovery", recovery, extra, redact)
+                    group(RESULTS, name, selection, extra, redact)
+            group(RESULTS, "recovery", recovery, extra, redact)
         with (RESULTS / "restart.json").open("xb") as out:
             out.write(suite.encode(proof))
     if suite._tree(PROJECT, commit, checkout=True) != tree:

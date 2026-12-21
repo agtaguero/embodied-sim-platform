@@ -87,6 +87,29 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
             return subprocess.CompletedProcess(cmd, 0)
         assert cmd[1] == "run" and "--init" in cmd[:cmd.index(IMAGE)]
         assert cmd[cmd.index("--user") + 1] == "1234:321"
+        if "scripts.dev.regression_native" in cmd:
+            assert cmd[-2:] == ["--mode", "mesa"] and "--reports-only" not in cmd
+            assert "--network=none" in cmd and "--cap-drop=ALL" in cmd and "--read-only" in cmd
+            assert not any("/service-inputs" in part or "--gpus" in part for part in cmd)
+            assert any(part.startswith("SIM_PLATFORM_TEST_PANDA_ASSETS=/fixtures/") for part in cmd)
+            volumes = [cmd[i + 1] for i, opt in enumerate(cmd) if opt == "--mount"]
+            source = Path(volumes[0].split(",")[1][4:])
+            out = m.output / "results/native"
+            out.mkdir()
+            names = sorted(runner.regression_native.MESA)
+            (out / "mesa.log").write_text("native supplemental run")
+            if m.fault == "duplicate":
+                names[-1] = names[0]
+            xml = "".join(f'<testcase classname="{c}" name="{n}"/>' for c, n in
+                          (item.rsplit(".", 1) for item in names))
+            (out / "mesa.xml").write_text(
+                f'<testsuites><testsuite tests="{len(names)}" skipped="0" failures="0" errors="0">'
+                + xml + "</testsuite></testsuites>")
+            result = runner.regression_native.evidence(out, "mesa", m.commit, runner.suite._tree(source, m.commit))
+            m.tested = True
+            if m.fault == "tamper":
+                (out / "mesa.log").write_text("different report")
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(result).encode())
         if "scripts.dev.regression_services" in cmd:
             assert cmd[-2:] == ["--mode", "registry"] and "--reports-only" not in cmd
             assert "--network=none" in cmd and "--read-only" in cmd and "--cap-drop=ALL" in cmd
@@ -282,3 +305,37 @@ def test_cli_fixtures_are_explicit_read_only_and_excluded_from_service_probes(sc
     runner.main([*m.args, "--include-tools"])
     assert len(prepared) == 1 and not prepared[0].exists()
     assert json.loads((m.output / "inputs.json").read_bytes())["tools"]["lock_sha256"] == "a" * 64
+
+
+@pytest.mark.parametrize("fault", [None, "duplicate", "tamper"])
+def test_mesa_rechecks_exact_native_inputs_without_minting_the_software_gate(scenario, capsys, fault):
+    m = scenario
+    m.fault = fault
+    args = [*m.args, "--native-only", "mesa"]
+    if fault:
+        with pytest.raises(SystemExit):
+            runner.main(args)
+        assert not (m.output / "native-checks.json").exists()
+    else:
+        runner.main(args)
+        report = json.loads(capsys.readouterr().out)
+        path = m.output / "native-checks.json"
+        assert sha256(path.read_bytes()).hexdigest() == report["native_checks_sha256"]
+        assert report["passed"] == 8 and report["skipped"] == 0 and report["mode"] == "mesa"
+        assert not report["qualified"] and not report["deployed"] and report["image_retired"]
+    assert any("scripts.dev.regression_native" in command for command in m.commands)
+    assert m.tag is None and not list(m.output.rglob("regression.json"))
+    assert not (m.output / "service-checks.json").exists()
+    with pytest.raises(SystemExit):
+        runner.main([*args, "--services-only", "all"])
+
+
+def test_mesa_rejects_missing_or_skipped_native_workflows(tmp_path):
+    (tmp_path / "mesa.log").write_text("diagnostics")
+    xml = tmp_path / "mesa.xml"
+    for skipped in (0, 1):
+        xml.write_text(f'<testsuites><testsuite tests="2" skipped="{skipped}" errors="0" failures="0">'
+                       '<testcase name="partial"/><testcase name="second">'
+                       + ("<skipped/>" if skipped else "") + '</testcase></testsuite></testsuites>')
+        with pytest.raises(ValueError):
+            runner.regression_native.evidence(tmp_path, "mesa", "a" * 40, "b" * 40)

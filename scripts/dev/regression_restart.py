@@ -121,8 +121,9 @@ def readback(work, digest, *, restarted):
 
 
 if __name__ == "__main__":
-    from .regression_services import WORK, _isolated
+    from .regression_checks import WORK, isolated
+    from .regression_services import INPUTS
 
-    _isolated(initialized=True)
+    isolated(INPUTS, initialized=True)
     pin, = sys.argv[1:]
     sys.stdout.buffer.write(encode(readback(WORK, pin, restarted=True)))

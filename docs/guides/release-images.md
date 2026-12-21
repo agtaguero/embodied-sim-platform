@@ -686,6 +686,12 @@ Helm 使用隔离配置离线渲染，Nginx 仅监听测试套接字，Node 检�
 仅在命令成功、生成 `runner.json` 且测试前后镜像清单一致时使用其标准输出的 `receipt` 和 `receipt_sha256`。
 其中 `receipt` 位于 `$RUN_DIR/results/suite/regression.json`。跳过项另验，专用服务与站点验收均独立记录。
 
+复测工作台的资源操作时，换用新的私有输出目录，把 `--include-tools` 换成 `--native-only mesa`。
+[原生补测入口](../../scripts/dev/regression_native.py)在无显卡设备的容器中使用 Mesa EGL 和已锁定的 Panda 资产。
+运行 `tests/resources` 的 native 组，逐项核对基准场景、起始状态、键盘控制、任务、回放和场景组合。
+8 个指定用例须全部出现，跳过、重复、失败或报告不符均停止。结果位于 `native-checks.json` 与
+`results/native/`。不生成通用回归凭据，也不授予 NVIDIA 渲染或站点资格。
+
 单独补验证数据库、版本桶或镜像仓库时，给上面的命令换一个全新输出目录，再加一个选项。
 
 | 选项 | 临时环境和检查 |

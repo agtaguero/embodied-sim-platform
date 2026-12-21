@@ -8,7 +8,7 @@ import tarfile
 
 import pytest
 
-from scripts.dev import regression_service_inputs as inputs, regression_services as services
+from scripts.dev import regression_checks, regression_service_inputs as inputs, regression_services as services
 
 
 def test_select_pinned_service_blobs_only(tmp_path):
@@ -221,7 +221,7 @@ def test_service_runner_ignores_live_connection_settings(monkeypatch):
     for name in ("SIM_PLATFORM_TEST_PANDA_ASSETS", "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT",
                  "SIM_PLATFORM_TEST_EVALUATOR_ROOT", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
         monkeypatch.setenv(name, "test")
-    assert "must-not-propagate" not in services._environment().values()
+    assert "must-not-propagate" not in regression_checks.environment().values()
 
 
 def test_initialization_uses_the_staged_database_tools(tmp_path, monkeypatch):
