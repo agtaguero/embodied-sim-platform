@@ -132,6 +132,12 @@ def stage(store, read, report, commit, reserve, receipt, limit):
     materials = context / "native-materials"
     debs = build.debian_packages(materials, None, offline=True, store=store)
     inventory["sources"] = attach_sources(store.scratch, materials, report)
+    inventory["robocasa_simulation"] = {
+        "files_sha256": {name: row["files_sha256"] for name, row in report["editable"].items()},
+        "controller_sha256": report["controller_sha256"],
+        "receipt_sha256": report["policy_source"]["receipt_sha256"],
+        "profile_sha256": report["simulation_profile"]["sha256"],
+    }
     (materials / "inventory.json").write_text(json.dumps(inventory, sort_keys=True) + "\n")
     if shutil.disk_usage(store.scratch).free < reserve:
         raise ValueError("Temporary RoboCasa context exceeded its budget")

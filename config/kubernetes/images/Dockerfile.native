@@ -115,6 +115,21 @@ ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.libero_execution.paired"]
 
+# The held simulation proposal is separate from the registered replay and policy recipes.
+FROM native-runtime AS robocasa-bench
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl NUMBA_CACHE_DIR=/tmp/numba
+ENV PATH=/app/.runtimes/tools/bin:$PATH
+USER 0
+RUN --network=none /app/.runtimes/envs/robocasa/bin/python -I -B -m pip --disable-pip-version-check install \
+    --no-index --no-deps --no-build-isolation --no-cache-dir --use-pep517 \
+    --editable /app/.runtimes/sources/robocasa-robosuite-source \
+    --editable /app/.runtimes/sources/robocasa-source
+USER 1000:1000
+RUN --network=none python -B config/kubernetes/images/native_robocasa.py
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
 FROM native-runtime AS simpler-bench
 ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
 USER root

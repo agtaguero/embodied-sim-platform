@@ -69,6 +69,9 @@ MIMICGEN_LOCKS = {
     for name in ("image-compatibility.json", "packages.lock", "linux-amd64-cp311-cu126.lock.txt")
 }
 STANDARD = {role: name for name, role in build.STANDARD_ROLES.items()}
+# These local proposals consume the native stages and the shared Debian lock.
+# Their registered Dockerfiles still select the preserved implementations.
+NATIVE_PROPOSALS = {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
 CONTROL_ONLY = (
     "local_platform/app/", "local_platform/migration/", "local_platform/persistence/migrations/",
     "local_platform/persistence/identity_migrations/", "local_platform/cluster_execution/ledger/",
@@ -202,7 +205,7 @@ def compare(root, base, target, catalog, roles):
         if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
         if path in {"scripts/dev/check_robocasa_inputs.py", "scripts/dev/robocasa_recipe.py",
-                    SPECS + "robocasa/image-inputs/evaluation.json"}:
+                    SPECS + "robocasa/image-inputs/evaluation.json", IMAGES + "native_robocasa.py"}:
             return {"bench-robocasa"}
         if path in {"scripts/dev/check_robotwin_inputs.py", "scripts/setup/cuda_build.py"}:
             return {"bench-robotwin"}
@@ -217,7 +220,7 @@ def compare(root, base, target, catalog, roles):
             return {"bench-libero"}
         # The evaluator reviews the replay source products, their runtime lock and the shared Debian set.
         if path == SPECS + "maniskill/debian-bookworm-amd64.lock.json":
-            return locks.get(path, set()) | {"bench-libero", "bench-robocasa"}
+            return locks.get(path, set()) | NATIVE_PROPOSALS
         if "replay-libero-cpu" in locks.get(path, ()):
             return locks.get(path, set()) | {"bench-libero"}
         if path == "scripts/dev/openpi_sources.py":
@@ -244,13 +247,13 @@ def compare(root, base, target, catalog, roles):
         }:
             return {"web"}
         if path == IMAGES + "install_native.py":
-            return native | {"worker-resource"}
+            return native | {"worker-resource"} | NATIVE_PROPOSALS
         if path == IMAGES + "native_graphics.py":
-            return native
+            return native | NATIVE_PROPOSALS
         if path in {"scripts/dev/prepare_mimicgen_sdists.py", LOCKS + "native-builder.lock.txt"}:
             return {role for role, _ in SOURCE_BUILDS.values()} | {"bench-libero"}
         if path in {"scripts/dev/prepare_worker_wheels.py", "scripts/dev/wheel_inputs.py"}:
-            return native | (python & STANDARD.keys())
+            return native | (python & STANDARD.keys()) | NATIVE_PROPOSALS
         if path in build.HOST_LOCK_SOURCES:
             return locks.get(path, set()) | ({"policy-octo"} if path == build.OCTO_REQUIREMENTS else set())
         if path.startswith(LOCKS):
@@ -280,7 +283,8 @@ def compare(root, base, target, catalog, roles):
         if control_only(path):
             return {"control"}
         if path.startswith("config/kubernetes/") and path.rsplit("/", 1)[-1].startswith("Dockerfile"):
-            return {r for r in roles if catalog[r].get("dockerfile") == path}
+            proposals = NATIVE_PROPOSALS if path == IMAGES + "Dockerfile.native" else set()
+            return {r for r in roles if catalog[r].get("dockerfile") == path} | proposals
         if path in build.HOST_VALIDATORS:
             return set()
         # The site uses independently pinned values, never the seed templates.

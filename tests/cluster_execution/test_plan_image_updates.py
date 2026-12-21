@@ -70,11 +70,17 @@ def test_historical_export_alias_and_multiple_digests_require_review(repo):
     assert scope(result, "hold") == {"worker-data"}
 
 
-def test_graphics_metadata_belongs_to_the_native_builder_only(repo):
-    commit(repo, **{updates.IMAGES + "native_graphics.py": "changed"})
+@pytest.mark.parametrize("path", [updates.IMAGES + "native_graphics.py", updates.IMAGES + "Dockerfile.native",
+                                  updates.IMAGES + "install_native.py"])
+def test_shared_native_inputs_select_registered_targets_and_review_proposals(repo, path):
+    commit(repo, **{path: "changed"})
     expected = {name for name, recipe in inventory.read(repo / updates.CATALOG).items()
                 if recipe.get("dockerfile") == updates.IMAGES + "Dockerfile.native"}
-    assert scope(updates.plan(repo, "HEAD", base="HEAD^")) == expected
+    if path.endswith("/install_native.py"):
+        expected.add("worker-resource")
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result) == expected
+    assert scope(result, "hold") == {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
 
 
 def test_scope_uses_committed_blobs_and_both_sides_of_a_rename(repo):
@@ -286,12 +292,13 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
                  "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot", "bench-simpler"}
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan) == consumers
-    assert scope(plan, "hold") == {"bench-libero", "bench-robocasa"}
+    proposals = {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
+    assert scope(plan, "hold") == proposals
     (repo / shared).unlink()
     commit(repo)
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan) == consumers
-    assert scope(plan, "hold") == {"bench-libero", "bench-robocasa"}
+    assert scope(plan, "hold") == proposals
     descriptor = inventory.read(repo / updates.CAPTURE)
     for key, expected in [
         ("system_packages", {"worker-mujoco", "worker-resource"}),
@@ -328,11 +335,11 @@ def test_material_reader_change_rechecks_all_supported_builds(repo, module):
 
 
 @pytest.mark.parametrize("module", ["prepare_worker_wheels", "wheel_inputs"])
-def test_wheel_stage_selects_supported_python_roles_only(repo, module):
+def test_wheel_stage_rebuilds_supported_python_roles_and_flags_native_proposals(repo, module):
     commit(repo, **{f"scripts/dev/{module}.py": "changed wheel handling"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result) == scope(updates.plan(repo, "HEAD", initial=True)) - {"web"}
-    assert not scope(result, "hold")
+    assert scope(result, "hold") == {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
 
 
 @pytest.mark.parametrize("path", [updates.LIBERO_INPUTS, "scripts/dev/check_libero_materials.py",
@@ -373,6 +380,7 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa"}),
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
+    (updates.IMAGES + "native_robocasa.py", {"bench-robocasa"}),
     (updates.SPECS + "robocasa/image-inputs/evaluation.json", {"bench-robocasa"}),
     ("scripts/dev/check_robotwin_inputs.py", {"bench-robotwin"}),
     ("scripts/setup/cuda_build.py", {"bench-robotwin"}),
