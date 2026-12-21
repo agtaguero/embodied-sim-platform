@@ -101,6 +101,13 @@ def _command(work, results, args, image):
             "--commit", args.commit, "--output", "/results/suite", "--reports-only"]
 
 
+def check_location(root, args, store):
+    path = args.output
+    common = single.updates.git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
+    if any(path.is_relative_to(p) for p in (root, common, args.panda_repository.resolve(), store.root)):
+        raise ValueError("Put private test outputs outside the project, Git directory and input stores")
+
+
 def _check_output(root, args):
     if (os.getuid() == 0 or os.getgid() == 0 or min(args.cpus, args.memory_mib, args.timeout_seconds,
                                                     args.peak_bytes, args.cache_limit_bytes) <= 0
@@ -111,9 +118,7 @@ def _check_output(root, args):
             or any(c in str(path) for c in ',\r\n"')):
         raise ValueError("Choose a new absolute output directory without mount delimiters or symlinks")
     _, store = single.offline.open_inputs(Path(args.inputs[0]), args.inputs[1])
-    common = single.updates.git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
-    if any(path.is_relative_to(p) for p in (root, common, args.panda_repository.resolve(), store.root)):
-        raise ValueError("Put private test outputs outside the project, Git directory and input stores")
+    check_location(root, args, store)
     if shutil.disk_usage(path.parent).free < args.reserve_bytes + args.peak_bytes:
         raise ValueError("Insufficient space for test inputs and reserve")
 

@@ -644,6 +644,34 @@ Nginx 测试可通过 `SIM_PLATFORM_TEST_NGINX` 选择本地程序，或通过 `
 保留 `regression.json`、`pytest.xml` 和 `pytest.log` 在本机，日志可能含本地路径或测试内容。
 从受信任运行器单独取得 `receipt_sha256`。哈希可检查内容是否变化，无法证明回执来源。
 
+### 从一次主线通知自动完成离线回归和构建
+
+[受控入口](../../scripts/dev/verified_main_event.py)供本地运行器逐次调用，只接受已核对的本地 `main`
+完整提交号。站点已有验收账本后再接入。先用下面的第一条命令看决策，第二条才会执行。
+`TEST_ROOT` 是仓库、构件库和站点之外的自有私有目录。测试记录须由本机受信任运行器保管。
+业务构建和测试分别固定目录链，两者使用同一份基础输入清单。
+
+```bash
+source_event=(--expect-main "$MAIN_COMMIT" --state "$SITE/releases.json"
+              --inputs "$INPUTS" "$INPUTS_SHA256" --catalog-chain "$CHAIN" "$CHAIN_SHA256"
+              --python-image "$PYTHON_IMAGE" --node-image "$NODE_IMAGE" --web-image "$WEB_IMAGE"
+              --export-python-image "$EXPORT_PYTHON_IMAGE")
+python3 -B -S -m scripts.dev.verified_main_event "${source_event[@]}"
+python3 -B -S -m scripts.dev.verified_main_event "${source_event[@]}" --build \
+  --limits "$LIMITS" "$LIMITS_SHA256" --peaks "$PEAKS" "$PEAKS_SHA256" \
+  --scratch-directory "$SCRATCH" --scratch-free-bytes "$RESERVE" \
+  --test-root "$TEST_ROOT" --test-catalog-chain "$TEST_CHAIN" "$TEST_CHAIN_SHA256" \
+  --panda-repository "$MENAGERIE_GIT" --maniskill-wheel "$MANISKILL_WHEEL" \
+  --test-peak-bytes "$TEST_PEAK" --test-cache-limit-bytes "$TEST_CACHE_MAX"
+```
+
+主线变化、账本待处理或站点暂停时停止。`noop`、`hold` 和 `deployment-review` 均不启动测试镜像。
+对需要构建的主线，在隔离回归、工具镜像回收及本机清单复核完成后再核对同一事件号，随后只构建被选中的角色。
+同一源码和测试材料复用已完成的回归，仍核对完成记录、原始回执、日志、JUnit 和实际镜像。
+不完整目录保留待查，不会自动重启测试或重新认领失败的构建。
+换用 `--cache-only "$CACHE_LIMIT"` 可仅验证构建缓存，不能与 `--build` 并用。
+入口不会安装监听器，也不会上传、改站点或部署。调用时不要让外部 PR 代码控制本机运行器。
+
 ### 处理一次已验证的主线变更
 
 首个已验站点版本建立后，受控的本机运行器可将主线完整提交号与[回归回执](#生成本地软件回归回执)的摘要交给

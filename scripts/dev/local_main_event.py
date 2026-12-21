@@ -233,7 +233,7 @@ def _repeat(root, args, event, request, directory, work):
     claim_path = directory / "request.json"
     result = _read(directory / "result.json")
     claim = single.pinned(claim_path, result["claim_sha256"])
-    evidence._same(claim["request"], request, "local build request")
+    evidence._same(claim, dict(request=request, regression_sha256=args.regression[1]), "local build request")
     if result["decision"] == "hold":
         detail = "batch_sha256" if "batch_sha256" in result else "blocked"
         if set(result) != {"decision", "claim_sha256", "blockers", detail}:
@@ -258,7 +258,7 @@ def _repeat(root, args, event, request, directory, work):
     return dict(result, decision="reuse")
 
 
-def run(root, args):
+def run(root, args, *, expected_event_id=None):
     cache = getattr(args, "cache_only", None)
     if cache is not None and (type(cache) is not int or cache <= 0 or args.build or args.existing):
         raise ValueError("Use a positive cache limit without ordinary builds or reuse")
@@ -266,6 +266,8 @@ def run(root, args):
     regression = local_regression.verify(root, args.commit, *args.regression)
     bases = {key: getattr(args, key.lower()) for key in offline.DEFAULTS}
     event = _review(root, args, bases)
+    if expected_event_id is not None:
+        evidence._same(event["event_id"], expected_event_id, "handoff after regression")
     response = dict(schema="sim-platform-main-event.v1", event_id=event["event_id"], source_commit=args.commit,
                     regression_sha256=args.regression[1], passed=regression["passed"], skipped=regression["skipped"],
                     decision=event["decision"], rebuild=event["rebuild"], blocked=event["blocked"],
@@ -325,17 +327,18 @@ def run(root, args):
     return response
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+def arguments(parser, *, regression=True):
     parser.add_argument("--expect-main", dest="commit", required=True)
     parser.add_argument("--state", required=True, type=Path)
     for key in offline.DEFAULTS:
         parser.add_argument("--" + key.lower().replace("_", "-"))
     offline.catalog_arguments(parser)
-    for key in ("regression", "inputs", "limits", "peaks", "existing"):
+    if regression:
+        parser.add_argument("--regression", nargs=2, required=True, metavar=("FILE", "SHA256"))
+    for key in ("inputs", "limits", "peaks", "existing"):
         repeated = key == "existing"
         parser.add_argument("--" + key, nargs=2, metavar=("FILE", "SHA256"),
-                            required=key in ("regression", "inputs"), action="append" if repeated else "store",
+                            required=key == "inputs", action="append" if repeated else "store",
                             default=[] if repeated else None)
     parser.add_argument("--scratch-directory", type=Path)
     parser.add_argument("--scratch-free-bytes", type=int)
@@ -343,6 +346,11 @@ def main(argv=None):
     action.add_argument("--build", action="store_true", help="Claim and build a new local event at most once")
     action.add_argument("--cache-only", type=int, metavar="TOTAL_CACHE_BYTES",
                         help="Check this update in the build cache without claiming the publication event")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    arguments(parser)
     args = parser.parse_args(argv)
     try:
         args.extend_catalog = offline.catalog_extensions(args, *args.inputs)

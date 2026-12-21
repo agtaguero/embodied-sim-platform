@@ -1,0 +1,191 @@
+"""A local main event must still own the same site handoff after the offline suite."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import pytest
+
+from scripts.dev import catalog_chain, verified_main_event as flow
+from . import test_local_main_event as base
+from .test_plan_image_updates import commit
+
+batch, stage, site, update = base.batch, base.stage, base.site, base.update
+
+
+@pytest.fixture
+def workstation(update, tmp_path, monkeypatch):
+    w = update
+    w.tests = tmp_path / "private"
+    w.tests.mkdir(mode=0o700)
+    w.executed = []
+    w.fault = None
+    w.args = w.cli[:]
+    pos = w.args.index("--regression")
+    del w.args[pos:pos + 3]
+    chain = tmp_path / "tools.json"
+    source, pin = w.options["inputs"]
+    chain.write_bytes(catalog_chain.encode(pin, w.options["extensions"][:1]))
+    w.args += ["--test-root", str(w.tests), "--test-peak-bytes", "20", "--test-cache-limit-bytes", "200",
+               "--test-catalog-chain", str(chain), sha256(chain.read_bytes()).hexdigest(),
+               "--panda-repository", str(tmp_path / "panda"), "--maniskill-wheel", str(tmp_path / "locked.whl")]
+
+    def suite(root, test):
+        w.executed.append(test.commit)
+        test.output.mkdir(mode=0o700)
+        if w.fault == "busy":
+            raise BlockingIOError("busy engine")
+        w.results = test.output
+        (test.output / "results").mkdir()
+        _, digest = base.regression(root, test.commit, test.output / "results/suite")
+        if w.fault == "retirement":
+            raise ValueError("cleanup interrupted")
+        tree = flow.runner.suite._tree(root, test.commit)
+        inputs, _ = flow.single.offline.open_inputs(Path(source), pin)
+        keys = [inputs["catalog_sha256"], w.options["extensions"][0][1]]
+        materials = dict(source_commit=test.commit, catalog_chain=keys, local_bases=dict(inputs_sha256=pin))
+        data = dict(materials=materials, source=dict(tree=tree, commit=test.commit),
+                    fixtures=dict(source_commit=test.commit))
+        inputs_pin = flow.runner._write(test.output / "inputs.json", data)
+        before = dict(builder="default", image_rows=1, image_rows_sha256="a" * 64)
+        outcome = dict(schema="sim-platform-offline-regression.v1", source_commit=test.commit, source_tree=tree,
+                       inputs_sha256=inputs_pin, image_retired=w.fault != "stuck", images_before=before,
+                       images_after=before, passed=3, skipped=1, receipt_sha256=digest,
+                       test_network="none", qualified=False, deployed=False)
+        pin_out = flow.runner._write(test.output / "runner.json", outcome)
+        if w.fault == "main":
+            commit(root, **{"docs/new.md": "tip"})
+        elif w.fault == "ledger":
+            w.path.write_bytes(w.path.read_bytes() + b" ")
+        elif w.fault == "pause":
+            with flow.events.site.writer(w.path.parent):
+                flow.events.site.pause(w.path.parent, "rollback", "r2")
+        elif w.fault == "pending":
+            w.path.with_name("pending.json").write_text("{}")
+        return dict(outcome, runner_sha256=pin_out)
+
+    monkeypatch.setattr(flow.runner, "run", suite)
+    return w
+
+
+def call(w, capsys, *args, expected=0):
+    assert flow.main(w.args + list(args)) == expected
+    return json.loads(capsys.readouterr().out)
+
+
+def test_preview_is_read_only_and_duplicate_checks_reuse_both_results(workstation, capsys):
+    w = workstation
+    initial = call(w, capsys)
+    assert initial["decision"] == "build" and initial["regression"] == "not-run"
+    assert not w.executed and not w.calls and not list(w.tests.iterdir())
+    built = call(w, capsys, "--build")
+    assert built["decision"] == "built" and built["regression"] == "passed"
+    assert not built["deployed"] and built["event_id"] == initial["event_id"]
+    again = call(w, capsys, "--build")
+    assert again["decision"] == "reuse" and again["regression"] == "reused"
+    assert again["regression_sha256"] == built["regression_sha256"]
+    extended = call(w, capsys, "--build", *base.extend_unrelated(w))
+    assert extended["duplicate"] and extended["event_id"] == built["event_id"]
+    assert w.executed == [w.commit] and w.calls == ["stage", "stage", "build", "build"]
+
+
+@pytest.mark.parametrize("fault", ["main", "pause", "ledger", "pending", "stuck", "busy", "retirement"])
+def test_failed_runner_or_changed_authority_never_claims(workstation, capsys, fault):
+    w = workstation
+    w.fault = fault
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    if fault in ("stuck", "busy", "retirement"):
+        w.fault = None
+        with pytest.raises(SystemExit):
+            call(w, capsys, "--build")
+    assert len(w.executed) == 1 and not w.anchor.exists() and not w.calls
+
+
+@pytest.mark.parametrize("name", ["runner.json", "inputs.json", "results/suite/pytest.log",
+                                  "results/suite/regression.json", "completed.json"])
+def test_incomplete_or_changed_local_gate_blocks_replay(workstation, capsys, name):
+    w = workstation
+    assert call(w, capsys, "--build")["decision"] == "built"
+    file = w.results / name
+    if name == "completed.json":
+        file.rename(w.results / "incomplete")
+    else:
+        file.write_bytes(file.read_bytes() + b" ")
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    assert len(w.executed) == 1 and len(w.calls) == 4
+
+
+@pytest.mark.parametrize("change", ["chart", "noop", "receipt", "cost", "test-chain"])
+def test_preflight_does_not_start_unnecessary_tests(workstation, capsys, change):
+    w = workstation
+    if change in ("chart", "noop"):
+        flow.single.build.git(w.repo, "rm", "--quiet", "local_platform/shared.py")
+        w.args[1] = commit(w.repo, **({base.handoffs.CHART: "replicas: 1\n"} if change == "chart" else {}))
+        result = call(w, capsys, "--build", expected=int(change == "chart"))
+        assert result["decision"] == ("deployment-review" if change == "chart" else "noop")
+    else:
+        if change == "receipt":
+            w.args.extend(["--regression", "old", "0" * 64])
+        elif change == "test-chain":
+            w.args[w.args.index("--test-catalog-chain") + 2] = "0" * 64
+        else:
+            w.args.extend(["--test-peak-bytes", "-1"])
+        with pytest.raises(SystemExit):
+            call(w, capsys, "--build")
+    assert not w.executed and not w.calls and not w.anchor.exists()
+
+
+def test_another_valid_gate_cannot_replace_the_original_claim(workstation, capsys, tmp_path):
+    w = workstation
+    assert call(w, capsys, "--build")["decision"] == "built"
+    alternate = tmp_path / "second"
+    base.regression(w.repo, w.commit, alternate)
+    (alternate / "pytest.log").write_text("independent successful rerun")
+    record = flow.runner.suite._evidence(alternate, w.commit, flow.runner.suite._tree(w.repo, w.commit))
+    pair = base.cases.engine.write(alternate / flow.runner.suite.RECEIPT, record)
+    pos = w.cli.index("--regression") + 1
+    w.cli[pos:pos + 2] = pair
+    with pytest.raises(SystemExit):
+        base.invoke(w, capsys)
+    assert len(w.calls) == 4
+
+
+def test_no_second_test_after_missing_original_gate(workstation, capsys, tmp_path):
+    w = workstation
+    assert call(w, capsys, "--build")["decision"] == "built"
+    new = tmp_path / "fresh"
+    new.mkdir(mode=0o700)
+    w.args.extend(["--test-root", str(new)])
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    assert not list(new.iterdir()) and len(w.executed) == 1 and len(w.calls) == 4
+
+
+@pytest.mark.parametrize("folder", ["git", "source", "materials", "link"])
+def test_test_cache_cannot_be_supplied_from_the_checkout_or_store(workstation, capsys, folder):
+    w = workstation
+    if folder == "link":
+        path = w.tests.with_name("link")
+        path.symlink_to(w.tests, target_is_directory=True)
+    else:
+        parent = {"git": w.repo / ".git", "source": w.repo, "materials": Path(w.options["inputs"][0]).parents[2]}
+        path = parent[folder] / "untrusted"
+        path.mkdir(mode=0o700)
+    w.args.extend(["--test-root", str(path)])
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    assert not w.executed and not w.anchor.exists()
+
+
+main_cache = base.main_cache
+
+
+def test_controlled_cache_probe_runs_no_publishable_build(main_cache, workstation, capsys):
+    commands, _ = main_cache
+    w = workstation
+    result = call(w, capsys, "--cache-only", "40")
+    assert result["decision"] == "cache-only" and result["regression"] == "passed"
+    assert not result["claimed"] and not result["deployed"] and len(commands) == 2
+    assert not w.anchor.exists()
