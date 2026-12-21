@@ -53,7 +53,8 @@
   站点另验每个检查点的路由、模型目录、预检与任务分别启动、两侧退出后释放卡。模型未达到目标与任务执行失败分别记录。
   已用现有 CPU 回放镜像和 `policy-groot` [联调 LIBERO-10](../validation/local-workstation-audit-20261220.md#libero-10-与-gr00t-的隔离联调)。
   正式 `bench-libero` 和 `policy-openpi` 仍需独立构建，随后用正式仿真镜像逐一验证 OpenPI、OFT 和 GR00T。
-  这两个方向均不能证明两侧共享一张 GPU。
+  两个默认组合各有一侧使用 GPU。另在临时容器实测 GR00T 推理与 NVIDIA EGL 仿真共卡，
+  仅供同卡预算参考。保留现行 LIBERO 的 CPU 渲染协议，在集群单独验证双侧调度和互斥。
 - 双侧 GPU 分别验证 `bench-simpler` 与 `policy-octo`、`bench-robotwin` 与 `policy-openpi`、
   `bench-robocasa` 与 `policy-openpi-robocasa`、`bench-robodojo` 与 `policy-pi05-robodojo`。
   先验证隔离分时池，后续可以独立验证 DRA。两侧同 Pod，任务间保持物理卡互斥。资源不足时排队或说明不支持原因，
