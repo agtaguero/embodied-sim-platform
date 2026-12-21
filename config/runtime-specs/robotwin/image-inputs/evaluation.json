@@ -1,0 +1,26 @@
+{
+  "schema": "sim-platform-robotwin-image-inputs.v1",
+  "role": "bench-robotwin",
+  "entrypoint": ["python", "-m", "local_platform.cluster_pod"],
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:4b4c524dc3dce996864e030c7bd9c6b0e517597189fee48f48e05b499442444b",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "runtime": {
+    "name": "robotwin",
+    "python": "/app/.runtimes/python/worker/bin/python3.11",
+    "version": "3.11",
+    "imports": ["torch", "numpy", "scipy", "toppra", "imageio_ffmpeg", "grpc", "google.protobuf"],
+    "install_ffmpeg_tool": true,
+    "lock": "bench-robotwin.wheels.lock.txt",
+    "lock_sha256": "97d4b963d8383d85ef1dcaea96db25a09480810b091c2e2e03aa31c7c5ed1be5"
+  },
+  "toppra": {
+    "filename": "toppra-0.6.3-cp311-cp311-linux_x86_64.whl",
+    "bytes": 207273,
+    "sha256": "43b9340e0a67f2a96906ec3bbbb11d56b204eca93144fdaea3519aa85b84873e"
+  },
+  "curobo_tag_sha256": "8596c5bf1bcf894d701a337a29256db3e9d2c2ea9813150dc3501c34a0c0bb88"
+}
