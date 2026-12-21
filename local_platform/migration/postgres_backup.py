@@ -105,11 +105,13 @@ def sequence_evidence(db):
     return report
 
 
-def read_recovery(vault):
+def read_recovery(vault, *, recovery_sha256=None):
     report = json.loads(ordinary_path(vault / "recovery.json").read_bytes())
     expected = report.pop("sha256")
     if report.get("schema") not in {"sim-platform-pg-backup.v1", "sim-platform-pg-backup.v2"} or sha256(encoded(report)).hexdigest() != expected:
         raise ValueError("Invalid recovery manifest")
+    if recovery_sha256 is not None and expected != recovery_sha256:
+        raise ValueError("Manifest does not match the selected recovery point")
     if report["schema"] == "sim-platform-pg-backup.v1":
         if report["tables"].get("sim_platform.artifact_revisions", {}).get("rows", 0):
             raise ValueError("A v1 recovery manifest cannot identify stored object versions")
@@ -218,10 +220,10 @@ def require_empty_target(db):
         raise RuntimeError("Restore requires a new empty target database")
 
 
-def restore(credential, vault, destination, *, object_credential=None):
+def restore(credential, vault, destination, *, object_credential=None, recovery_sha256=None):
     vault = ordinary_path(vault, strict=True)
     destination = _new_destination(vault, destination)
-    report, expected = read_recovery(vault)
+    report, expected = read_recovery(vault, recovery_sha256=recovery_sha256)
     dump = vault / "control.dump"
     size = report["database"]["bytes"]
     if type(size) is not int or size <= 0 or dump.lstat().st_size != size:
@@ -292,11 +294,11 @@ def restore(credential, vault, destination, *, object_credential=None):
             "object_revisions": len(revisions)}
 
 
-def resume(credential, vault, files, *, clients=(), configurations=(), object_credential=None):
+def resume(credential, vault, files, *, clients=(), configurations=(), object_credential=None, recovery_sha256=None):
     """Resume only a verified joint restore after checking affected Kubernetes namespaces."""
     vault = ordinary_path(vault, strict=True)
     files = ordinary_path(files, strict=True)
-    report, expected = read_recovery(vault)
+    report, expected = read_recovery(vault, recovery_sha256=recovery_sha256)
     instance = report["instance_id"]
     with legacy_ownership(files) as verify_ownership, connect(credential) as db:
         check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])

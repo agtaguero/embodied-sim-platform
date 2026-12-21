@@ -72,7 +72,8 @@ def test_restore_verifies_versions_again_before_admission(postgres_credentials, 
     assert not restored.exists()
     with connect(empty_postgres_target) as target:
         assert target.execute("SELECT to_regclass('sim_platform.domain_authority')").fetchone() == (None,)
-    assert restore(empty_postgres_target, vault, restored, object_credential=secret)["sha256"] == receipt["sha256"]
+    result = restore(empty_postgres_target, vault, restored, object_credential=secret, recovery_sha256=receipt["sha256"])
+    assert result["sha256"] == receipt["sha256"]
     with pytest.raises(RuntimeError, match="credential"):
         resume(empty_postgres_target, vault, restored)
     storage.client.delete_object(Bucket=storage.bucket, Key=file["object_key"], VersionId=file["version_id"])

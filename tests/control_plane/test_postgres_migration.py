@@ -400,7 +400,7 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     archive = tmp_path / "pg-backup"
     metadata = backup(credential, files, archive)
     recovered = tmp_path / "recovered-files"
-    check = restore(empty_postgres_target, archive, recovered)
+    check = restore(empty_postgres_target, archive, recovered, recovery_sha256=metadata["sha256"])
     assert check["state"] == "FROZEN" and check["sha256"] == metadata["sha256"]
     assert (recovered / artifact.relative_to(files)).read_bytes() == artifact.read_bytes()
     with connect(empty_postgres_target) as db:
@@ -429,7 +429,10 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     with connect(empty_postgres_target) as db:
         assert db.execute("SELECT state FROM domain_authority WHERE singleton").fetchone() == ("FROZEN",)
     held.rename(marker)
-    assert resume(empty_postgres_target, archive, recovered, clients=[ctl.executor.client])["state"] == "ACTIVE"
+    with pytest.raises(ValueError, match="selected recovery point"):
+        resume(empty_postgres_target, archive, recovered, clients=[ctl.executor.client], recovery_sha256="f" * 64)
+    result = resume(empty_postgres_target, archive, recovered, clients=[ctl.executor.client], recovery_sha256=metadata["sha256"])
+    assert result["state"] == "ACTIVE" and result["recovery_sha256"] == metadata["sha256"]
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(empty_postgres_target))
     with TestClient(create_app(recovered), headers=headers) as active:
         assert family_id in {r["id"] for r in active.get("/api/model-registry/families").json()["items"]}

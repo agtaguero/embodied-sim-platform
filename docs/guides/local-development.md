@@ -222,6 +222,11 @@ py=.venv/bin/python
 
 运行联合备份与恢复的维护环境须能调用匹配数据库版本的 `pg_dump` 和 `pg_restore`，可通过
 `PG_BINDIR` 指定客户端目录。请用独立的空目标库，先核对端点和库名，保持原写端冻结。
+将 `backup-postgres` 输出的 `sha256` 单独保存在恢复点目录以外。演练和切换时把选定回执的值作为
+`RECOVERY_SHA256` 同时传给恢复和恢复接单命令。不能从待恢复目录现算现填，否则另一份完整的旧备份也能通过。
+指定 `--recovery-sha256` 时，两步都在连接目标、取对象和展开文件前比对。旧命令未指定时仍按原规则校验清单，
+不校验所选备份的身份。它也不能代替核对目标端点或隔离旧写端。
+
 `restore-postgres` 核对归档长度和目标库。空目标在新文件根的父目录所在文件系统另需
 一份 `control.dump` 的临时空间。流式复制时核对摘要，使用同一份匿名临时文件作为
 [`pg_restore --list` 和实际恢复的标准输入](https://www.postgresql.org/docs/16/app-pgrestore.html)。
@@ -240,8 +245,8 @@ py=.venv/bin/python
 
 ```bash
 "$py" -m local_platform.migration backup-postgres --credential-file "$TEST_DB_CREDENTIAL" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERY_POINT" --object-credential-file "$SOURCE_OBJECT_CREDENTIAL" --recovery-object-credential-file "$RESTORED_OBJECT_CREDENTIAL"
-"$py" -m local_platform.migration restore-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --destination "$RECOVERED_FILE_ROOT" --object-credential-file "$RESTORED_OBJECT_CREDENTIAL"
-"$py" -m local_platform.migration resume-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --current-files "$RECOVERED_FILE_ROOT" --object-credential-file "$RESTORED_OBJECT_CREDENTIAL" --cluster-config "$TEST_CLUSTER_CONFIG"
+"$py" -m local_platform.migration restore-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --recovery-sha256 "${RECOVERY_SHA256:?}" --destination "$RECOVERED_FILE_ROOT" --object-credential-file "$RESTORED_OBJECT_CREDENTIAL"
+"$py" -m local_platform.migration resume-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --recovery-sha256 "${RECOVERY_SHA256:?}" --current-files "$RECOVERED_FILE_ROOT" --object-credential-file "$RESTORED_OBJECT_CREDENTIAL" --cluster-config "$TEST_CLUSTER_CONFIG"
 ```
 
 恢复到独立空库后保持 `FROZEN`。文件根保留 `database-authority.json`，从 SQLite 迁入的实例还要保留 `migration-file-source.json`。恢复时检查实例、来源及快照摘要，拒绝仍有旧冻结标记的文件根。开放接单前，CLI 再次逐项读回，并使用已认证的 Kubernetes 客户端全量列举 Job、Pod。对每个受影响的 namespace 重复提供 `--cluster-config`。开放接单的事务在文件独占锁和数据库行锁下复核身份。绑定不符、缺少指定对象版本或发现遗留执行时保持冻结。核对原恢复点并从中恢复正确文件，勿手改标记。完成独立权限授予后切换 API 和编排器的数据库及对象端点，使用原任务 ID 复核下载，并通过新任务核对接单。原写端保持冻结。仅有旧文件和数据库的恢复点可省略对象服务参数。

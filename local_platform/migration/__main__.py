@@ -49,11 +49,14 @@ def main(argv=None):
         sub.add_argument("--object-credential-file", type=Path, help="Versioned object service to verify")
         if operation == "backup-postgres":
             sub.add_argument("--recovery-object-credential-file", type=Path, help="Independently restored provider snapshot to verify")
+        else:
+            sub.add_argument("--recovery-sha256", help="Expected sha256 from the separately retained backup receipt")
     resume = commands.add_parser(
         "resume-postgres", help="Verify restored rows, files and affected namespaces before admission"
     )
     resume.add_argument("--credential-file", required=True, type=Path)
     resume.add_argument("--vault", required=True, type=Path)
+    resume.add_argument("--recovery-sha256", help="Expected sha256 from the separately retained backup receipt")
     resume.add_argument("--current-files", required=True, type=Path)
     resume.add_argument("--cluster-config", action="append", default=[], type=Path)
     resume.add_argument("--object-credential-file", type=Path)
@@ -112,7 +115,7 @@ def main(argv=None):
         from .postgres_backup import resume
 
         report = resume(args.credential_file, args.vault, args.current_files, configurations=args.cluster_config,
-                        object_credential=args.object_credential_file)
+                        object_credential=args.object_credential_file, recovery_sha256=args.recovery_sha256)
     elif args.operation == "backup-postgres":
         from .postgres_backup import backup
 
@@ -121,7 +124,8 @@ def main(argv=None):
     elif args.operation == "restore-postgres":
         from .postgres_backup import restore
 
-        report = restore(args.credential_file, args.vault, args.destination, object_credential=args.object_credential_file)
+        report = restore(args.credential_file, args.vault, args.destination, object_credential=args.object_credential_file,
+                         recovery_sha256=args.recovery_sha256)
     else:
         from .reverse import reverse
 

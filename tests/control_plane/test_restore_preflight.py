@@ -36,6 +36,41 @@ def test_joint_recovery_rejects_a_destination_inside_the_input_before_any_io(tmp
     assert list(root.iterdir()) == [root / "runs"] and not destination.exists()
 
 
+@pytest.mark.parametrize("operation", ["restore-postgres", "resume-postgres"])
+@pytest.mark.parametrize("wrong", ["other-point", "blank"])
+def test_recovery_command_rejects_an_unselected_valid_vault_before_io(tmp_path, monkeypatch, operation, wrong):
+    from local_platform.migration.__main__ import main
+
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    files = tmp_path / "files"
+    endpoint = "--destination"
+    if operation == "resume-postgres":
+        endpoint = "--current-files"
+        files.mkdir()
+    report = {"schema": "sim-platform-pg-backup.v2", "instance_id": str(uuid4()),
+              "source_id": None, "snapshot_sha256": None, "files": [], "object_revisions": [],
+              "tables": {}, "sequences": {}, "database": {"bytes": 10, "sha256": "a" * 64}}
+    selected = sha256(encoded(report)).hexdigest()
+    report["database"]["sha256"] = "b" * 64
+    other = sha256(encoded(report)).hexdigest()
+    write_document(vault / "recovery.json", {**report, "sha256": other})
+    assert backup.read_recovery(vault) == (report, other)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Unselected vault reached the file lock, staging, objects or database")
+
+    for name in ("legacy_ownership", "TemporaryDirectory", "connect", "verify_versions"):
+        monkeypatch.setattr(backup, name, unexpected)
+    with pytest.raises(ValueError, match="selected recovery point"):
+        main([operation, "--vault", str(vault), endpoint, str(files), "--credential-file", "unused",
+              "--recovery-sha256", selected if wrong == "other-point" else ""])
+    if operation == "restore-postgres":
+        assert not files.exists()
+    else:
+        assert not list(files.iterdir())
+
+
 def test_empty_check_excludes_only_system_prefixes():
     with closing(sqlite3.connect(":memory:")) as db:
         db.executescript("""
@@ -176,7 +211,8 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
             backup.restore("isolated", vault, destination)
         assert destination.is_dir() and not list(destination.iterdir())
     elif case in {"fresh", "retry", "dump-replaced", "dump-overwritten"}:
-        assert backup.restore("isolated", vault, destination)["state"] == "FROZEN"
+        pin = sha256(encoded(report)).hexdigest()
+        assert backup.restore("isolated", vault, destination, recovery_sha256=pin)["state"] == "FROZEN"
         assert (destination / "database-authority.json").is_file()
         assert events.count("objects") == events.count("files") == events.count("tables") == 1
         assert events.index("files") < events.index("lock") < events.index("catalogue")
