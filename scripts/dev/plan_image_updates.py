@@ -255,10 +255,13 @@ def compare(root, base, target, catalog, roles):
         if path in {LIBERO_INPUTS, SPECS + "libero/image-inputs/evaluation.json",
                     IMAGES + "native_libero.py", SPECS + "libero/image-inputs/evaluation-products.lock.json",
                     "scripts/dev/libero_candidate.py", "scripts/dev/libero_recipe.py",
-                    "scripts/dev/check_libero_materials.py", "scripts/dev/libero_abi.py"}:
+                    "scripts/dev/check_libero_materials.py"}:
             return {"bench-libero"}
-        if path in {SPECS + "libero/image-inputs/egl-toolchain.lock.json", "scripts/dev/libero_toolchain.py"}:
-            return {"bench-libero", "bench-robotwin", *OPENPI_ROLES}
+        if path in {SPECS + "libero/image-inputs/egl-toolchain.lock.json", "scripts/dev/libero_toolchain.py",
+                    "scripts/dev/libero_abi.py"}:
+            # The shared compiler and ELF checks cover toppra, pyliblzfse and evdev.
+            # Both OpenPI policies reuse the RoboDojo policy's evdev wheel.
+            return {"bench-libero", "bench-robotwin", *ROBODOJO_ROLES, *OPENPI_ROLES}
         # The evaluator reviews the replay source products, their runtime lock and the shared Debian set.
         if path == SPECS + "maniskill/debian-bookworm-amd64.lock.json":
             return locks.get(path, set()) | NATIVE_PROPOSALS

@@ -373,8 +373,6 @@ def test_wheel_stage_rebuilds_all_python_roles(repo, module):
 @pytest.mark.parametrize("path", [updates.LIBERO_INPUTS, "scripts/dev/check_libero_materials.py",
                                   "scripts/dev/libero_recipe.py", updates.SPECS + "libero/image-inputs/evaluation.json",
                                   "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py",
-                                  "scripts/dev/libero_abi.py", "scripts/dev/libero_toolchain.py",
-                                  updates.SPECS + "libero/image-inputs/egl-toolchain.lock.json",
                                   updates.SPECS + "libero/image-inputs/evaluation-products.lock.json",
                                   "scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
                                   "scripts/dev/libero_candidate.py",
@@ -386,9 +384,32 @@ def test_evaluation_raw_lock_rebuilds_consumers_without_touching_replay(repo, pa
     if path in {"scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
                 "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
         shared |= SDIST_USERS
-    if path.endswith(("egl-toolchain.lock.json", "libero_toolchain.py")):
-        shared |= {"bench-robotwin", "policy-openpi", "policy-openpi-robocasa"}
     check_native_selection(result, shared | {"bench-libero"})
+
+
+@pytest.mark.parametrize("path", ["scripts/dev/libero_abi.py", "scripts/dev/libero_toolchain.py",
+                                  updates.SPECS + "libero/image-inputs/egl-toolchain.lock.json"])
+def test_shared_compiler_and_elf_checks_follow_the_locked_products(repo, path):
+    from scripts.dev import sdist_products
+
+    base = updates.revision(repo, "HEAD")
+    catalog = inventory.read(repo / updates.CATALOG)
+    images, products = {}, {}
+    for index, role in enumerate(sorted(ENROLLED)):
+        item = catalog[role]
+        descriptor = build.ROOT / item["materials"]
+        runtime, = inventory.read(descriptor)["runtimes"]
+        pins = build.locked_wheel_requirements(build.recipe_lock(descriptor, runtime["lock"]))
+        products[role] = {line for line in pins if line.partition("==")[0] in sdist_products.EXTENSIONS}
+        images[role] = {"source": f"site/{role}@sha256:{index:064x}", "source_commit": base,
+                        "recipe": item["dockerfile"] + "#" + item["target"]}
+    # The OpenPI policies reuse the RoboDojo evdev wheel. RoboCasa uses a different build.
+    compiled = set().union(*(products[role] for role in sdist_products.ROLES))
+    consumers = {"bench-libero"} | {role for role, pins in products.items() if pins & compiled}
+    state = inventory.advance(None, {"revision": "r1", "images": images}, "none", catalog)
+    target = commit(repo, **{path: "changed"})
+    check_native_selection(updates.plan(repo, target, base=base), consumers)
+    assert scope(updates.automatic_plan(repo, target, state=state)) == consumers
 
 
 @pytest.mark.parametrize("path", [updates.OPENPI_INPUTS, updates.OPENPI_BUILD_TOOLS, updates.OPENPI_LEROBOT,
