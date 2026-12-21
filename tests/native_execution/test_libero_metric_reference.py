@@ -9,8 +9,6 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
-torch = pytest.importorskip('torch', reason='Complete LIBERO metric test needs the dedicated native environment')
-
 from local_platform.libero_execution.reference import load_metric, MetricAlgorithm
 from local_platform.libero_execution import metric_evidence
 from local_platform.runners.libero import _configure_source
@@ -20,6 +18,7 @@ from local_platform.vla.libero_metric import MetricPolicy
 @pytest.mark.native
 @pytest.mark.parametrize('sequence', [False, True])
 def test_original_parallel_batches_keep_extra_lanes_and_native_done_rules(tmp_path, monkeypatch, sequence):
+    torch = pytest.importorskip('torch', reason='Complete LIBERO metric test needs the dedicated native environment')
     monkeypatch.setattr(metric_evidence.multiprocessing, 'get_start_method', lambda **_: 'spawn')
     source = Path(__file__).resolve().parents[2] / '.runtimes/sources/libero-source'
     if not source.is_dir(): pytest.skip('Locked LIBERO source is not installed')

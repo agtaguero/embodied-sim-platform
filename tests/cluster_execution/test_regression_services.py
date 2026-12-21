@@ -92,7 +92,10 @@ def test_service_allowlist_never_extracts_links_paths_or_duplicates(tmp_path):
 
 @pytest.mark.parametrize("fault", ["missing", "skipped", "counts", "restart", "failure"])
 def test_partial_supplements_are_rejected(tmp_path, fault):
+    _recovery_report(tmp_path)
     for name in services.groups("all"):
+        if name == "recovery":
+            continue
         count = 4 if name == "registry" and fault != "counts" else 2
         skipped = int(fault == "skipped")
         case = "<testcase><skipped/></testcase>" if skipped else "<testcase/>"
@@ -106,6 +109,61 @@ def test_partial_supplements_are_rejected(tmp_path, fault):
     (tmp_path / "restart.json").write_text(json.dumps(restart))
     with pytest.raises(ValueError):
         services.evidence(tmp_path, "all", "c" * 40, "d" * 40)
+
+
+def _recovery_report(tmp_path, *, case="test_joint_recovery_without_primary", revisions="6"):
+    (tmp_path / "recovery.xml").write_text(
+        '<testsuites><testsuite tests="1" skipped="0" failures="0" errors="0">'
+        f'<properties><property name="independent_revisions" value="{revisions}" /></properties>'
+        f'<testcase name="{case}" /></testsuite></testsuites>')
+    (tmp_path / "recovery.log").write_text("private readback")
+
+
+def test_isolated_store_recovery_is_pinned_and_required(tmp_path):
+    assert services.groups("persistence")["recovery"] == [
+        "tests/control_plane/isolated_object_recovery.py::test_joint_recovery_without_primary"]
+    assert "recovery" not in services.groups("registry")
+    assert services.groups("persistence")["postgres"] == ["-m", "postgres", "tests"]
+    for name in ("postgres", "s3"):
+        (tmp_path / f"{name}.xml").write_text(
+            '<testsuites><testsuite tests="1" skipped="0" failures="0" errors="0"><testcase/></testsuite></testsuites>')
+        (tmp_path / f"{name}.log").write_text("passed")
+    restart = dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0)
+    (tmp_path / "restart.json").write_text(json.dumps(restart))
+
+    def collect():
+        return services.evidence(tmp_path, "persistence", "a" * 40, "b" * 40)
+
+    for invalid in (dict(case="test_read_same_store"), dict(revisions="1"), dict(revisions=""), dict(revisions="3.5")):
+        _recovery_report(tmp_path, **invalid)
+        with pytest.raises(ValueError, match="recovery"):
+            collect()
+    _recovery_report(tmp_path)
+    report = collect()
+    assert report["passed"] == 3 and report["groups"]["recovery"]["independent_revisions"] == 6
+    assert not report["qualified"] and not report["deployed"]
+
+
+def test_disposable_snapshot_does_not_follow_links_or_share_data(tmp_path):
+    from tests.control_plane.isolated_object_recovery import _copy_store
+
+    source, copy = tmp_path / "source", tmp_path / "copy"
+    source.mkdir()
+    with pytest.raises(ValueError, match="size"):
+        _copy_store(source, copy)
+    bad = source / "linked"
+    bad.symlink_to(tmp_path)
+    with pytest.raises(ValueError, match="regular"):
+        _copy_store(source, copy)
+    assert not copy.exists()
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    (clean / "entry").write_bytes(b"version")
+    _copy_store(clean, copy)
+    (copy / "entry").write_bytes(b"other")
+    assert (clean / "entry").read_bytes() == b"version"
+    with pytest.raises(FileExistsError):
+        _copy_store(clean, copy)
 
 
 def test_service_runner_ignores_live_connection_settings(monkeypatch):

@@ -40,25 +40,34 @@ def _postgres(work, env):
 
 
 @contextmanager
-def _objects(work, settings):
+def _objects(work, settings, *, replica=False):
     import boto3
     from botocore.config import Config
 
-    args = [work / "usr/bin/weed", "mini", "-dir=" + str(work / "store"), "-ip=127.0.0.1", "-ip.bind=127.0.0.1",
+    data = work / ("replica" if replica else "store")
+    port = 8334 if replica else 8333
+    if settings["endpoint_url"] != f"http://127.0.0.1:{port}" or data.resolve() != data or not data.is_dir():
+        raise ValueError("Unexpected disposable store directory or endpoint")
+    args = [work / "usr/bin/weed", "mini", "-dir=" + str(data), "-ip=127.0.0.1", "-ip.bind=127.0.0.1",
             "-master.volumeSizeLimitMB=128", "-master.volumePreallocate=false", "-volume.max=24",
-            "-master.telemetry=false", "-webdav=false", "-admin.ui=false", "-s3=true", "-s3.port=8333",
+            "-master.telemetry=false", "-webdav=false", "-admin.ui=false", "-s3=true", f"-s3.port={port}",
             "-s3.config=" + str(work / "s3.json"), "-s3.autoCreateBucket=false", "-s3.iam=false",
             "-s3.port.iceberg=0", "-s3.port.lance=0"]
-    env = dict(os.environ, GOMEMLIMIT="2GiB", GOMAXPROCS="3")
+    if replica:
+        # Mini uses separate HTTP and gRPC servers for its data and administrative services.
+        args.extend(["-master.port=9454", "-master.port.grpc=19454", "-volume.port=8359", "-volume.port.grpc=18359",
+                     "-filer.port=8898", "-filer.port.grpc=18898", "-s3.port.grpc=18334", "-admin.port=23746",
+                     "-admin.port.grpc=33746", "-admin.port.legacy=0"])
+    env = dict(os.environ, HOME=str(data), GOMEMLIMIT="2GiB", GOMAXPROCS="3")
     with (work / "store.log").open("ab") as log:
-        proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env)
+        proc = subprocess.Popen(args, cwd=data, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env)
         try:
             deadline = time.monotonic() + 65
             while True:
                 if proc.poll() is not None or time.monotonic() > deadline:
                     raise ValueError("Temporary versioned storage did not start")
                 try:
-                    with socket.create_connection(("127.0.0.1", 8333), timeout=1):
+                    with socket.create_connection(("127.0.0.1", port), timeout=1):
                         break
                 except OSError:
                     time.sleep(0.25)
@@ -109,6 +118,16 @@ def _readback(client, versions):
 
 
 @contextmanager
+def _restarted_objects(work, settings, versions, proof):
+    with _objects(work, settings) as client:
+        after = _readback(client, versions)
+        proof.update(after)
+        yield
+        if _readback(client, versions) != after:
+            raise ValueError("Object markers changed during regression")
+
+
+@contextmanager
 def persistence(work):
     """Initialize only the new test directory. Verify the same bytes across a full process restart."""
     socket_dir = work / "socket"
@@ -138,14 +157,15 @@ def persistence(work):
         client.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
         versions = [client.put_object(Bucket=BUCKET, Key=KEY, Body=body)["VersionId"] for body in BODIES]
         _readback(client, versions)
-    with _postgres(work, env) as sql, _objects(work, settings) as client:
+    with _postgres(work, env) as sql:
         marker = sql("SELECT id FROM pilot")
         if marker != "1729":
             raise ValueError("PostgreSQL marker missing after restart")
-        after = _readback(client, versions)
-        proof = dict(postgres_marker=int(marker), **after)
-        yield (dict(pg, SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE=str(work / "db-conn"),
-                    SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE=str(work / "s3-conn")), (access, secret), proof)
+        proof = dict(postgres_marker=int(marker))
+        extra = dict(pg, SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE=str(work / "db-conn"),
+                     SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE=str(work / "s3-conn"))
+        # The recovery test owns both object processes after the first process has exited.
+        yield extra, (access, secret), proof, _restarted_objects(work, settings, versions, proof)
         proof["remaining_databases"] = int(sql("SELECT count(*) FROM pg_database WHERE datname LIKE 'sim_test_%'"))
-        if sql("SELECT id FROM pilot") != marker or proof["remaining_databases"] or _readback(client, versions) != after:
-            raise ValueError("Temporary databases remain or markers changed during the test")
+        if sql("SELECT id FROM pilot") != marker or proof["remaining_databases"]:
+            raise ValueError("Temporary databases remain or the database marker changed")

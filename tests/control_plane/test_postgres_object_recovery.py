@@ -124,6 +124,11 @@ def test_cold_read_after_cutover_write_and_joint_restore(
     postgres_credentials, empty_postgres_target, controllers, objects, tmp_path, monkeypatch
 ):
     """Old downloads and post-cutover receipts survive losing the original file roots."""
+    _joint_restore(postgres_credentials, empty_postgres_target, controllers, objects, tmp_path, monkeypatch)
+
+
+def _joint_restore(postgres_credentials, empty_postgres_target, controllers, objects, tmp_path, monkeypatch,
+                   *, snapshot_store=None):
     from local_platform.cluster_execution.artifact_store.bundles import freeze_inputs
     from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
     from local_platform.migration import artifacts as history, importer
@@ -169,8 +174,13 @@ def test_cold_read_after_cutover_write_and_joint_restore(
         reverse(db, offline, files, tmp_path / "cannot-downgrade")
 
     vault, recovered = tmp_path / "joint", tmp_path / "recovered"
-    saved = backup(db, files, vault, object_credential=secret)
-    assert saved["object_revisions"] >= 2 and not saved["replica_checked"]
+    replica, disconnect = snapshot_store() if snapshot_store else (None, None)
+    saved = backup(db, files, vault, object_credential=secret, recovery_object_credential=replica)
+    assert saved["object_revisions"] >= 2 and saved["replica_checked"] is bool(snapshot_store)
+    if replica:
+        disconnect()
+        secret = replica
+        monkeypatch.setenv("SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE", str(secret))
     for directory in (source, offline, files):
         directory.rename(directory.with_suffix(".disconnected"))
     options = dict(object_credential=secret, recovery_sha256=saved["sha256"])
@@ -195,3 +205,4 @@ def test_cold_read_after_cutover_write_and_joint_restore(
     with connect(empty_postgres_target) as db_after:
         assert db_after.execute("SELECT count(*) FROM tasks").fetchone() == (2,)
     assert artifacts.tasks.create(ctl, "still-fenced").status_code == 503
+    return saved["object_revisions"]
