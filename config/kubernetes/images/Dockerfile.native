@@ -67,6 +67,14 @@ ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
+# Public replays supply data only. CUDA PhysX comes from the locked image.
+FROM native-runtime AS maniskill-generation
+COPY --link --chmod=0444 native-materials/libPhysXGpu_64.so /app/.runtimes/assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so
+RUN --network=none python -c 'import json, sys; from pathlib import Path; from local_platform.generation.source_replay import physx_library_identity; lock=json.loads(Path("config/runtime-specs/maniskill/ppo-checkpoints.json").read_bytes())["physx_library"]; sys.exit(physx_library_identity("/app") != dict(lock, path="/app/"+lock["path"]))'
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
 # The two ManiSkill evaluation containers use the same locked interpreter and
 # sparse PPO checkout. They have separate entry points and image identities.
 FROM native-runtime AS maniskill-evaluation

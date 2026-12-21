@@ -200,9 +200,11 @@ def test_offline_plan_lists_every_candidate_once_per_compatible_lock(tmp_path, c
     assert result["not_indexed"] == len(rows)
     assert {"wheel", "npm", "deb", "git-pack", "build-input"} == {row["kind"] for row in rows}
     auxiliary = [row for row in rows if row["kind"] == "build-input"]
-    assert len({row["name"] for row in auxiliary}) == len(auxiliary) == 6
+    assert len({row["name"] for row in auxiliary}) == len(auxiliary) == 7
     for row in auxiliary:
-        if row["name"].startswith("openpi-robocasa-"):
+        if row["name"] == "maniskill-physx-linux-amd64.tar":
+            assert row["roles"] == ["gen-maniskill"]
+        elif row["name"].startswith("openpi-robocasa-"):
             assert row["roles"] == ["bench-robocasa", "policy-openpi-robocasa"]
         else:
             assert row["name"].startswith(("cuda_", "gcc-"))

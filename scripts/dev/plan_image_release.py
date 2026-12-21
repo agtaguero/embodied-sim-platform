@@ -37,6 +37,17 @@ def verify_wheels(lines, wheels, version):
 
 def verify_backend(spec, native, role, descriptor, read):
     """Use the same committed backend tool identities for staging and publication."""
+    if role == "gen-maniskill" and "build_inputs" in spec:
+        if __package__:
+            from . import maniskill_physics
+        else:
+            import maniskill_physics
+        items = build.locked_build_inputs(spec)
+        maniskill_physics.check_inputs(items)
+        if native.get("build_inputs") != items or native.get("physx_library") != maniskill_physics.identity(read):
+            raise ValueError("PhysX receipt differs from the committed ManiSkill library or archive")
+    elif "physx_library" in native:
+        raise ValueError("Unexpected PhysX receipt")
     if "backend_wheels" in spec or role in {"policy-openpi", "policy-openpi-robocasa"}:
         if __package__:
             from . import openpi_recipe

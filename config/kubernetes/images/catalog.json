@@ -13,7 +13,7 @@
   "bench-maniskill": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "maniskill-bench", "materials": "config/runtime-specs/maniskill/image-build.json"},
   "bench-simpler": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "simpler-bench", "materials": "config/runtime-specs/simpler/image-build.json"},
   "bench-robodojo": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "robodojo-bench", "materials": "config/runtime-specs/robodojo/evaluation-image-build.json"},
-  "gen-maniskill": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "native", "materials": "config/runtime-specs/maniskill/generation-image-build.json"},
+  "gen-maniskill": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "maniskill-generation", "materials": "config/runtime-specs/maniskill/generation-image-build.json"},
   "replay-libero-cpu": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "native", "materials": "config/runtime-specs/libero/generation-image-build.json"},
   "replay-robocasa": {"dockerfile": "config/kubernetes/images/Dockerfile.robocasa", "target": "bench"},
   "gen-robocasa-mimicgen": {"dockerfile": "config/kubernetes/images/Dockerfile.native", "target": "native", "materials": "config/runtime-specs/robocasa/mimicgen-image-build.json"},

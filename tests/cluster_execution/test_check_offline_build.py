@@ -339,6 +339,7 @@ def stage(batch):
     """Exercise the real builder entry point, without any image or package installation."""
     root = Path(__file__).resolve().parents[2]
     for name in ("scripts/dev/build_capability_image.py", "scripts/dev/image_materials.py", "scripts/dev/wheel_inputs.py",
+                 "scripts/dev/maniskill_physics.py",
                  "scripts/dev/openpi_recipe.py", "scripts/dev/openpi_sources.py", "scripts/dev/robocasa_image.py",
                  "scripts/dev/robodojo_recipe.py", "scripts/dev/stage_robotwin.py", "scripts/dev/check_robotwin_inputs.py",
                  "scripts/dev/robotwin_toolchain.py", "scripts/dev/libero_toolchain.py",

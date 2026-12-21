@@ -6,6 +6,13 @@
     "lock": "debian-bookworm-amd64.lock.json",
     "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
   },
+  "build_inputs": [
+    {
+      "filename": "maniskill-physx-linux-amd64.tar",
+      "bytes": 236707840,
+      "sha256": "30c2a9ab4b3371b3d97699e40b9494b46842a4f8bda2b088ca7350f11890284e"
+    }
+  ],
   "runtimes": [
     {
       "name": "generation-maniskill",

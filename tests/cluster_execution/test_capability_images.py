@@ -20,7 +20,7 @@ build = vars(build_capability_image)
 
 @pytest.mark.parametrize("family, targets", [
     ("platform", {"control", "cpu-resource", "cpu-data", "cpu-export"}),
-    ("native", {"native", "maniskill-bench", "maniskill-policy", "groot-policy", "libero-bench",
+    ("native", {"native", "maniskill-generation", "maniskill-bench", "maniskill-policy", "groot-policy", "libero-bench",
                 "robocasa-bench", "oft-candidate", "octo-candidate", "simpler-bench", "robotwin-bench",
                 "robodojo-bench", "robodojo-policy", "openpi-candidate", "openpi-robocasa-candidate"}),
     ("web", {"${WEB_IMAGE}"}),
