@@ -225,12 +225,21 @@ def check_remote_reads(api, ticket, credentials, kube, tmp_path, monkeypatch):
         destination = tmp_path / "download.zip"
         destination.write_bytes(response.content)
         cpu.check_download(destination, tmp_path / "reopened", manifest)
-        exported, attempts = serve_reader(owner, api, kube, db, tmp_path, lambda: api.post(
-            item + "/exports", json={"format": "native_hdf5"}, timeout=30))
-        assert exported.status_code == 201 and len(attempts) == 1
-        assert exported.json()["dataset_sha256"] == manifest["sha256"]
-        assert not list((tmp_path / "reader/datasets").rglob("*.npz"))
-        return exported.json()
+        return request_training_export(owner, api, kube, db, tmp_path, ticket, manifest)
+
+
+def request_training_export(owner, api, kube, db, work, ticket, manifest):
+    path = "/api/datasets/" + ticket["dataset_id"] + "/exports"
+    exported, attempts = serve_reader(owner, api, kube, db, work, lambda: api.post(
+        path, json={"format": "native_hdf5"}, timeout=30))
+    assert exported.status_code == 201 and len(attempts) == 1
+    assert exported.json()["dataset_sha256"] == manifest["sha256"]
+    assert not list((work / "reader/datasets").rglob("*.npz"))
+    assert db.execute(
+        """SELECT t.status,p.result_slot FROM tasks t JOIN publications p ON p.task_id=t.id
+           WHERE t.scope='dataset_export' AND p.attempt_id=%s""", (attempts[0],)
+    ).fetchall() == [("SUCCEEDED", "execution-output")]
+    return exported.json()
 
 
 def check_training_export(api, receipt, manifest):

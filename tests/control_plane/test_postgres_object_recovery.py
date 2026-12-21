@@ -197,12 +197,13 @@ def restore_after_interrupt(credential, vault, files, options, monkeypatch):
 
 
 def read_write_on_replica(credential, signing, ctl, root, tmp_path, monkeypatch, headers, original):
+    from local_platform.persistence.postgres import connect
     from tests.control_plane import test_postgres_dataset_roundtrip as cpu
     from tests.control_plane import test_postgres_public_domains as public
 
     work = tmp_path / "after-recovery"
     work.mkdir()
-    cpu.configure_import()
+    cpu.configure_import(exporter=True)
     content, checksum = cpu.submission(work)
     with public.live_replica(work / "uploader", headers) as api:
         ticket = cpu.retry_upload(api, content)
@@ -214,6 +215,16 @@ def read_write_on_replica(credential, signing, ctl, root, tmp_path, monkeypatch,
     with public.live_replica(work / "reader", headers) as api:
         cpu.read_cold(api, receipt, checksum)
         _cold_read(api, *original)
+        manifest = json.loads((work / "worker/output/data/datasets" / receipt["dataset_id"] / "manifest.json").read_bytes())
+        with (cpu.controller_for((credential, signing), ctl.kube, work, monkeypatch, controller_root=root) as owner,
+              connect(credential) as db):
+            exported = cpu.request_training_export(owner, api, ctl.kube, db, work, receipt, manifest)
+    # The source store is still offline. Reopen the new export outside the writer and its cache.
+    export_cache = work / "export-cache"
+    assert not export_cache.exists()
+    monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(export_cache))
+    with public.live_replica(work / "export-reader", headers) as api:
+        cpu.check_training_export(api, exported, manifest)
     return receipt
 
 
@@ -305,6 +316,6 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
         if snapshot_store:
             assert db_after.execute("SELECT status FROM tasks WHERE id=%s AND scope='dataset_import'",
                                     (result["task_id"],)).fetchone() == ("SUCCEEDED",)
-        assert db_after.execute("SELECT count(*) FROM tasks").fetchone() == (3 if snapshot_store else 2,)
+        assert db_after.execute("SELECT count(*) FROM tasks").fetchone() == (4 if snapshot_store else 2,)
     assert artifacts.tasks.create(ctl, "still-fenced").status_code == 503
     return saved["object_revisions"]
