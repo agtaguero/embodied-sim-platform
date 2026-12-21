@@ -276,6 +276,8 @@ def compare(root, base, target, catalog, roles):
             return {"control"}
         if path.startswith("config/kubernetes/") and path.rsplit("/", 1)[-1].startswith("Dockerfile"):
             return {r for r in roles if catalog[r].get("dockerfile") == path}
+        if path in build.HOST_VALIDATORS:
+            return set()
         # The site uses independently pinned values, never the seed templates.
         if path == WORKSTATION or path in build.SITE_TEMPLATES:
             return set()

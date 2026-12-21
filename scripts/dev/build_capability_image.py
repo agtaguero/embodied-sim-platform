@@ -26,6 +26,18 @@ ROOT = Path(__file__).resolve().parents[2]
 DIGEST = re.compile(r"[^\s@]+@sha256:[a-f0-9]{64}\Z")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\Z")
 COMMON = ["local_platform", "config", "contracts", "scripts", "docs/validation"]
+# Dockerfile wheel preparation, in-image tests, and helpers imported by the
+# packaged setup and validation scripts. Other development tools stay on the
+# build host, where offline_staging independently checks the builder's commit.
+IMAGE_TOOLS = frozenset("scripts/dev/" + name + ".py" for name in (
+    "prepare_worker_wheels", "wheel_inputs", "pilot_image_checks", "check_export_image",
+    "compact_uv_cache", "isolate_runtime_environments", "create_vla_fixture",
+))
+HOST_VALIDATORS = (
+    "scripts/validation/validate_benchmark_http.py",
+    "scripts/validation/validate_media_http.py",
+    "scripts/validation/README.md",
+)
 # Inputs to manual setup or draft generation only. Keep the list exact.
 SITE_TEMPLATES = (
     "config/kubernetes/cluster.example.json",
@@ -57,7 +69,16 @@ def git(root, *args):
 
 def archive(root, commit, paths, target):
     target.mkdir(parents=True, exist_ok=True)
-    exclude = [":(top,exclude,literal)" + name for name in SITE_TEMPLATES] if "config" in paths else []
+    omitted = list(SITE_TEMPLATES) if "config" in paths else []
+    if "scripts" in paths:
+        # Use the requested tree, including paths no longer in the checkout.
+        tools = git(root, "ls-tree", "-rz", "--name-only", commit, "--", "scripts/dev")
+        omitted.extend(name for name in tools.split("\0") if name and name not in IMAGE_TOOLS)
+        omitted.extend(HOST_VALIDATORS)
+    exclude = [":(top,exclude,literal)" + name for name in omitted]
+    if "docs/validation" in paths:
+        # The generation gates refer to historical JSON, including nested paths.
+        exclude.append(":(top,exclude,glob)docs/validation/**/*.md")
     with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".tar") as tar:
         subprocess.run(
             ["git", "-C", str(root), "-c", "tar.umask=0022", "archive", commit,

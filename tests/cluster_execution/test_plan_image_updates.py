@@ -163,6 +163,41 @@ def test_freeze_is_control_only_but_shared_domain_access_remains_a_worker_input(
         assert all(row["paths"] == [shared] for role, row in result["roles"].items() if role not in {"web", "control"})
 
 
+def test_worker_archive_keeps_image_tools_and_reports_without_host_clients(repo, tmp_path_factory):
+    tools = {f"scripts/dev/{name}.py" for name in (
+        "prepare_worker_wheels", "wheel_inputs", "pilot_image_checks", "check_export_image",
+        "compact_uv_cache", "isolate_runtime_environments", "create_vla_fixture",
+    )}
+    retained = tools | {"scripts/lib/runtime_paths.sh", "scripts/validation/validate_libero_registry.py",
+                        "scripts/validation/validate_generation_capability.py", "scripts/validation/future.py",
+                        "docs/validation/validation-capture-capabilities.json", "docs/validation/history.json"}
+    omitted = {"scripts/validation/validate_benchmark_http.py", "scripts/validation/validate_media_http.py",
+               "scripts/validation/README.md", "scripts/dev/local_main_event.py", "scripts/dev/path [0].py",
+               "docs/validation/log.md", "docs/validation/old/subdir/log.md"}
+    first = commit(repo, **dict.fromkeys(retained, "stored"))
+    head = commit(repo, **dict.fromkeys(omitted, "local"))
+    changed = commit(repo, **dict.fromkeys(retained, "new values"))
+    for revision in (first, head):
+        context = tmp_path_factory.mktemp("archived")
+        build.archive(repo, revision, ["scripts", "docs/validation"], context)
+        assert {str(path.relative_to(context)) for path in context.rglob("*") if path.is_file()} == retained
+        assert all((context / name).read_text() == "stored" for name in retained)
+    result = updates.plan(repo, head, base=first)
+    assert not result["deployment_paths"] and len(scope(result, "unchanged")) == 22
+    live = updates.plan(repo, changed, base=head)
+    assert scope(live, "unchanged") == {"web"}
+    assert all("scripts/validation/future.py" in row["paths"] for role, row in live["roles"].items() if role != "web")
+
+
+def test_host_builder_still_invalidates_its_roles_when_absent_from_image(repo, tmp_path_factory):
+    root = commit(repo, **{"scripts/lib/runtime_paths.sh": "kept"})
+    changed = commit(repo, **{"scripts/dev/build_capability_image.py": "new builder"})
+    context = tmp_path_factory.mktemp("archived")
+    build.archive(repo, changed, ["scripts"], context)
+    assert not (context / "scripts/dev/build_capability_image.py").exists()
+    assert not scope(updates.plan(repo, changed, base=root), "unchanged")
+
+
 def test_fresh_site_samples_are_absent_from_the_build_context_and_update_plan(repo, tmp_path_factory):
     prefix = "config/kubernetes/"
     examples = {prefix + x: "{}" for x in (

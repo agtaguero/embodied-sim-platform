@@ -80,6 +80,10 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
   第一个用于填写站点参数，后两个用于生成空站草案和规划容量。只改这三份不触发已有站点的镜像重建或配置复核。
   初次生成草案仍核对模板和实际参数。正式更新单独核对已接受的 values、站点和读回摘要。
   Chart、PVC、数据服务清单、其他示例和未知配置仍按各自规则复核。
+- 宿主机上的 HTTP 媒体检查、基准检查以及验收脚本的 README 不参与 Python 镜像更新。构建归档按提交排除
+  这三项和 `docs/validation` 内的 Markdown，保留采集及生成验收所用 JSON、执行脚本和其他未分类的验收程序。
+  `scripts/dev` 仅打包 [IMAGE_TOOLS](../../scripts/dev/build_capability_image.py) 中的离线 wheel 工具、
+  容器自检与已有脚本调用的辅助程序。新增调用要同步核对清单。构建器和锁仍在宿主机按提交验证，其改动按影响范围重建。
 - 旧根冻结与归属检查 `local_platform/persistence/freeze.py` 由 API、编排器和迁移命令使用，单独变更只重建 `control`。
   持久层其余共享模块（如 `domain.py`）继续触发工作镜像。新增工作入口时复核其完整执行依赖和动态登记。
 - 可用 `--values` 检查当前站点的 JSON 镜像绑定。主发布保留原键，附属 Helm 发布使用 `helm/<集群>/<命名空间>/<发布名>/…`，独立容器使用 `workload/<登记键>`。命中配对 profile 的任一容器时，整个组合需重新冻结并验收。没有 values 时 `review_bindings` 为 `null`。
