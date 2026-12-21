@@ -15,6 +15,7 @@ else:
 # These are destinations to verify, not a claim of compatible packages or of
 # an active release. Keep tools outside of runtime images visible as well.
 ENVIRONMENTS = {
+    "capture-mujoco": ("worker-mujoco",),
     "generation-libero": ("replay-libero-cpu",),
     "generation-maniskill": ("gen-maniskill",),
     "generation-robocasa": ("replay-robocasa",),

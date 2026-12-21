@@ -32,11 +32,28 @@ def test_materials_match_local_consumer_mapping():
             continue
         inputs = review.inventory.read(review.inventory.ROOT / entry["materials"])
         for runtime in inputs["runtimes"]:
-            # Local generation-mujoco uses .venv, the isolated capture image
-            # supplies its own interpreter instead.
-            unit = ".venv" if runtime.get("catalog_id") == "generation-mujoco" else "envs/" + runtime["name"]
-            assert role in review.ROLES[unit]
+            assert role in review.ROLES["envs/" + runtime["name"]]
 
+
+def test_independent_mujoco_and_default_share_an_interpreter_across_release_slots(tmp_path):
+    root = checkout(tmp_path)
+    python = root / ".runtimes/python/demo/bin/python"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    link(root, ".venv", python)
+    link(root, ".runtimes/envs/capture-mujoco", python)
+    state = review.inventory.read(review.inventory.CATALOG.with_name("workstation-release.json"))
+    catalog = review.inventory.read(review.inventory.CATALOG)
+    del state["current"]["images"]["worker-mujoco"]
+    result = review.review(root, catalog, state)
+    units = result["units"]
+    assert "worker-mujoco" in result["slots"]["rollback"]
+    assert units["envs/capture-mujoco"]["targets"] == ["worker-mujoco"]
+    assert "worker-mujoco" in units[".venv"]["targets"]
+    for unit in (".venv", "envs/capture-mujoco"):
+        assert "worker-mujoco" in units[unit]["outside_current"]
+    assert units["python/demo"]["linked_environments"] == [".venv", "envs/capture-mujoco"]
+    assert not result["unclassified"] and not result["unresolved"]
 
 
 def test_links_and_reference_slots_do_not_establish_retirement(tmp_path, monkeypatch):

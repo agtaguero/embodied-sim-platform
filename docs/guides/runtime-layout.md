@@ -45,6 +45,8 @@ python3 -E -s -S -B scripts/dev/review_runtime_consumers.py
 [使用方检查](../../scripts/dev/review_runtime_consumers.py)只枚举 `.venv` 及 `.runtimes` 下的 envs、python、tools、overlays。
 `units` 中的 `targets` 是要逐项验证的替代角色，`outside_current` 表示当前槽没有这个角色。
 解释器按最终文件归组，保留版本别名。工具、参考评测及历史安装材料另列。
+`generation-mujoco` 默认使用 `.venv`，也可按[独立采集说明](../../config/runtime-specs/capture-mujoco/README.md)
+配置 `envs/capture-mujoco`。两个位置都要核对 `worker-mujoco`，只在回退槽出现时仍要保留相应恢复材料。
 `unclassified`、`unresolved`、`unmapped_roles` 分别列出未知环境或工具、无法归属的链接等条目、缺少对应关系的发布角色。
 脚本不打开虚拟环境内的软件包或凭据，不遍历模型、源码与资产，也不判断物理可回收空间。
 
