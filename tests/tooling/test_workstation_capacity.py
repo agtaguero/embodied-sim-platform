@@ -346,7 +346,7 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
     monkeypatch.setattr(sys, "argv", args)
     db = Mock(transaction=nullcontext)
     old = ["f" * 64]
-    db.execute.return_value.fetchall.return_value = [("cpu", 1, None), ("gpu", 2, old)]
+    db.execute.return_value.fetchall.return_value = [("cpu", 1, None, False), ("gpu", 1, old, True)]
     monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
     inventory = {"kind": "NodeList", "items": [pool_node("one", 1)]}
     kube = Mock()
@@ -375,7 +375,8 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
     assert result["gpu_profiles"]["large"]["blocked_by"] == "no-fitting-node"
     assert result["previous_gpu_profile_digests"] == old
     assert result["reserve_per_node"]["pods"] == 1
-    assert db.execute.call_args.args[1] == (1, [first.sha256], "gpu")
+    assert result["previous_serial_gpu"] and not result["serial_gpu"]
+    assert db.execute.call_args.args[1] == (1, [first.sha256], False, "gpu")
 
 
 @pytest.mark.parametrize("allowed,capacity,active,expected", [
@@ -426,7 +427,7 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     kube = Mock(return_value=json.dumps({"items": [pool_node("one"), pool_node("two")]}))
     monkeypatch.setattr(tool.subprocess, "check_output", kube)
     db = Mock(transaction=nullcontext)
-    db.execute.return_value.fetchall.return_value = [("cpu", 16, None), ("gpu", 8, None)]
+    db.execute.return_value.fetchall.return_value = [("cpu", 16, None, False), ("gpu", 8, None, False)]
     monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
     args = ["sizing", "--kubeconfig", "test-only", "--config", str(config), "--max-cpu-jobs", "1",
             "--reserve-cpu", "2", "--reserve-memory-mib", "2048", "--apply-to", "no-such-credential"]
@@ -443,5 +444,6 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     assert report["configuration_check"] == "cluster-configuration"
     assert report["active_capacity"] == {"cpu": 1, "gpu": 0}
     assert report["previous_gpu_profile_digests"] is None
-    update = "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s WHERE id=%s"
-    assert db.execute.call_args_list[1:] == [call(update, (1, None, "cpu")), call(update, (0, [], "gpu"))]
+    assert report["previous_serial_gpu"] is report["serial_gpu"] is False
+    update = "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s,serial_gpu=%s WHERE id=%s"
+    assert db.execute.call_args_list[1:] == [call(update, (1, None, False, "cpu")), call(update, (0, [], False, "gpu"))]

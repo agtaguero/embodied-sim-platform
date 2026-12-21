@@ -23,7 +23,7 @@ class SchedulingRepository:
             WHERE t.status='QUEUED' AND t.desired_state='RUN' AND t.queue_deadline_at>clock_timestamp()
             AND storage_admission_open()
             AND (p.gpu_profile_digests IS NULL OR t.profile_digest=ANY(p.gpu_profile_digests))
-            AND p.active_capacity>=execution_pool_slots(t.spec) +
+            AND p.active_capacity>=(CASE WHEN p.serial_gpu THEN 1 ELSE execution_pool_slots(t.spec) END) +
                 (SELECT coalesce(sum(execution_pool_slots(b.spec)),0)
                  FROM task_attempts a JOIN tasks b ON b.id=a.task_id WHERE NOT a.reclaimed AND b.pool_id=p.id)
             ORDER BY q.service_index,
@@ -34,7 +34,8 @@ class SchedulingRepository:
         """Check a frozen request against the sizing snapshot, then current reservations."""
         pool = self.db.execute(
             "SELECT active_capacity,gpu_profile_digests,storage_admission_open() AS storage_ok,"
-            "execution_pool_slots(%s) AS demand FROM execution_pools WHERE id=%s"
+            "CASE WHEN serial_gpu THEN 1 ELSE execution_pool_slots(%s) END AS demand "
+            "FROM execution_pools WHERE id=%s"
             + (" FOR UPDATE" if lock else ""), (task["spec"], task["pool_id"]),
         ).fetchone()
         if pool is None:

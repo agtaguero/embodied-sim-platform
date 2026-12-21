@@ -62,7 +62,7 @@ def eligible_for(node, profile):
     return True
 
 
-def quota_bounds(values, profiles, *, gpu_ids=None):
+def quota_bounds(values, profiles, *, gpu_ids=None, serial_gpu=False):
     """Bound the worst set of runnable profiles in each quota, once across all nodes."""
     worker = values.get("workerQuota", {})
     if not isinstance(worker, dict) or set(worker) - {"hard", "priorityClasses"}:
@@ -93,7 +93,8 @@ def quota_bounds(values, profiles, *, gpu_ids=None):
                 lane = "gpu" if units else "cpu"
                 claim = profile.id in storage and storage_class in (None, storage[profile.id])
                 amount = pod_demand(request, claim, whole=units, shared=0)[name]
-                costs[lane] = max(costs[lane], Decimal(amount) / max(1, units))
+                denominator = 1 if serial_gpu else max(1, units)
+                costs[lane] = max(costs[lane], Decimal(amount) / denominator)
             bounds.append((group, key, total, costs))
     return bounds
 
@@ -187,6 +188,44 @@ def node_gpu_reservation(profiles, devices, available):
     return slots, peak(slots)
 
 
+def size_nodes(sized, gpu_limit, *, serial_gpu=False):
+    """Reserve enough for the largest allowed mix on each potential destination."""
+    counts = {"cpu": 0, "gpu": 0}
+    details = []
+    for _, name, node, cpu_profiles, gpu_profiles, free, cost in sized:
+        allocated = node["status"]["allocatable"]
+        gpu_slots = 0
+        if gpu_profiles and serial_gpu:
+            # Only one Pod runs in the whole pool. Any matching node can be its destination.
+            gpu_slots = 1
+            peak = map(max, zip(*(job_cost(p) for p in gpu_profiles)))
+            free = tuple(total - used for total, used in zip(free, peak))
+        elif gpu_profiles:
+            devices = min(allocatable_gpus(node, p.gpu_class) for p in gpu_profiles)
+            if gpu_limit is not None:
+                devices = min(devices, gpu_limit - counts["gpu"])
+            available = tuple(total - reserved for total, reserved in zip(free, cost))
+            gpu_slots, gpu_cost = node_gpu_reservation(gpu_profiles, devices, available)
+            free = tuple(total - used for total, used in zip(free, gpu_cost))
+        cpu_slots = min(int(total // used) for total, used in zip(free, cost)) if cpu_profiles else 0
+        counts["gpu"] += gpu_slots
+        counts["cpu"] += cpu_slots
+        details.append(
+            {
+                "node": name,
+                "uid": node["metadata"]["uid"],
+                "allocatable": {
+                    k: allocated.get(k, "0") for k in ("cpu", "memory", "ephemeral-storage", "pods", "nvidia.com/gpu")
+                },
+                "cpu_jobs": cpu_slots,
+                "gpu_jobs": gpu_slots,
+            }
+        )
+    if serial_gpu:
+        counts["gpu"] = min(1, counts["gpu"])
+    return counts, details
+
+
 def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib=0, *,
                   values=None, max_cpu_jobs=None, max_gpu_slots=None, reserve_pods=0):
     if type(reserve_pods) is not int or min(reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib, reserve_pods) < 0:
@@ -241,47 +280,29 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
         # Assign even-only nodes first. Leave a possible last odd slot to a
         # node that can run a single, regardless of inventory order or labels.
         sized.sort(key=lambda entry: (-entry[0], entry[1]))
-    counts = {"cpu": 0, "gpu": 0}
-    details = []
-    for _, name, node, cpu_profiles, gpu_profiles, free, cost in sized:
-        allocated = node["status"]["allocatable"]
-        gpu_slots = 0
-        if gpu_profiles:
-            devices = min(allocatable_gpus(node, p.gpu_class) for p in gpu_profiles)
-            if gpu_limit is not None:
-                devices = min(devices, gpu_limit - counts["gpu"])
-            available = tuple(total - reserved for total, reserved in zip(free, cost))
-            gpu_slots, gpu_cost = node_gpu_reservation(gpu_profiles, devices, available)
-            free = tuple(total - used for total, used in zip(free, gpu_cost))
-        cpu_slots = min(int(total // used) for total, used in zip(free, cost)) if cpu_profiles else 0
-        counts["gpu"] += gpu_slots
-        counts["cpu"] += cpu_slots
-        details.append(
-            {
-                "node": name,
-                "uid": node["metadata"]["uid"],
-                "allocatable": {
-                    k: allocated.get(k, "0") for k in ("cpu", "memory", "ephemeral-storage", "pods", "nvidia.com/gpu")
-                },
-                "cpu_jobs": cpu_slots,
-                "gpu_jobs": gpu_slots,
-            }
-        )
+    counts, details = size_nodes(sized, gpu_limit)
+    # A two-device Pod can still fit when only one single-device Pod fits.
+    # Use this mode only after checking the whole job against site, quota and node limits.
+    serial_gpu = counts["gpu"] == 1 and any(gpu_profile_status[key]["required_slots"] == 2 for key in viable)
+    if serial_gpu:
+        bounds = quota_bounds(values, profiles, gpu_ids=viable, serial_gpu=True)
+        counts, details = size_nodes(sized, gpu_limit, serial_gpu=True)
     available = counts.copy()
     cpu_limit = bounded(cpu_limit, bounds, "cpu", counts["gpu"])
     if cpu_limit is not None:
         counts["cpu"] = min(cpu_limit, counts["cpu"])
     for status in gpu_profile_status.values():
-        if not status["blocked_by"] and counts["gpu"] < status["required_slots"]:
+        if not serial_gpu and not status["blocked_by"] and counts["gpu"] < status["required_slots"]:
             status["blocked_by"] = "shared-pool-limit"
     return {
         "active_capacity": counts,
         "gpu_profiles": gpu_profile_status,
+        "serial_gpu": serial_gpu,
         "site_limits": {"cpu_jobs": max_cpu_jobs, "gpu_slots": max_gpu_slots},
         "node_capacity_after_gpu_reserve": available,
         "quotas": [
             {"scope": scope, "key": key, "capacity": str(total),
-             "per_cpu_job": str(cost["cpu"]), "per_gpu_slot": str(cost["gpu"])}
+             "per_cpu_job": str(cost["cpu"]), ("per_gpu_job" if serial_gpu else "per_gpu_slot"): str(cost["gpu"])}
             for scope, key, total, cost in bounds
         ],
         "nodes": details,
@@ -364,18 +385,21 @@ def main():
     if args.apply_to:
         with connect(args.apply_to) as db, db.transaction():
             before = {
-                name: (size, digests) for name, size, digests in db.execute(
-                    "SELECT id,active_capacity,gpu_profile_digests FROM execution_pools ORDER BY id FOR UPDATE"
+                name: (size, digests, serial) for name, size, digests, serial in db.execute(
+                    "SELECT id,active_capacity,gpu_profile_digests,serial_gpu FROM execution_pools ORDER BY id FOR UPDATE"
                 ).fetchall()
             }
             allowed = sorted(p["profile_sha256"] for p in report["gpu_profiles"].values() if not p["blocked_by"])
             for lane, value in report["active_capacity"].items():
                 if lane not in before:
                     raise ValueError(f"Missing configured dispatch lane {lane}")
-                db.execute("UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s WHERE id=%s",
-                           (value, allowed if lane == "gpu" else None, lane))
+                db.execute(
+                    "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s,serial_gpu=%s WHERE id=%s",
+                    (value, allowed if lane == "gpu" else None, lane == "gpu" and report["serial_gpu"], lane),
+                )
             report["previous_capacity"] = {k: v[0] for k, v in before.items()}
             report["previous_gpu_profile_digests"] = before["gpu"][1]
+            report["previous_serial_gpu"] = before["gpu"][2]
     print(json.dumps(report, indent=2))
 
 

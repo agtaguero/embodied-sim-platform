@@ -365,6 +365,121 @@ def test_exact_mixed_node_capacity_does_not_round_a_third_slot_into_another_half
     assert capacity_plan([host], [single, pair], 0, 0)["active_capacity"]["gpu"] == 2
 
 
+def mixed_pool(rig):
+    doc = simpler_profile_document(rig, "octo-small")
+    doc["placement"] = {"nodeSelector": {"pool": "mixed"}, "priorityClassName": "batch"}
+    pair = ClusterProfile.from_dict(doc)
+    single = replace(rig.profile, resources=cluster.Resources(1, 512, 4096, 1024), gpu_class=pair.gpu_class)
+    node = {"metadata": {"name": "mix", "uid": "mix", "labels": {
+        **pair.gpu_class.node_selector, "nvidia.com/gpu.memory": "24576", "nvidia.com/gpu.count": "2"}},
+        "status": {"capacity": {"nvidia.com/gpu": "2"}, "conditions": [{"type": "Ready", "status": "True"}],
+                   "allocatable": {"nvidia.com/gpu": "2", "cpu": "8", "memory": "32Gi", "pods": "6",
+                                   "ephemeral-storage": "16Gi"}}}
+    return single, pair, node
+
+
+def test_serial_gpu_reserves_the_worst_whole_pod_and_respects_physical_limits(rig):
+    from scripts.dev.configure_cluster_pools import capacity_plan
+
+    single, pair, node = mixed_pool(rig)
+    quota = {"pods": "1", "requests.nvidia.com/gpu": "2"}
+
+    def plan(**limits):
+        return capacity_plan([node], [single, pair], 0, 0, values={"namespaceQuota": quota}, **limits)
+
+    result = plan()
+    assert result["serial_gpu"] and result["active_capacity"] == {"cpu": 0, "gpu": 1}
+    assert {r["key"]: r["per_gpu_job"] for r in result["quotas"]} == {"pods": "1", "requests.nvidia.com/gpu": "2"}
+    assert all(not r["blocked_by"] for r in result["gpu_profiles"].values())
+    assert result["gpu_profiles"][pair.id]["required_slots"] == 2
+    for limited in [plan(max_gpu_slots=1), plan(max_gpu_slots=0)]:
+        assert not limited["serial_gpu"]
+        assert limited["gpu_profiles"][pair.id]["blocked_by"] == "site-or-quota-limit"
+    quota["requests.nvidia.com/gpu"] = "1"
+    limited = plan()
+    assert not limited["serial_gpu"] and not limited["gpu_profiles"][single.id]["blocked_by"]
+    assert limited["gpu_profiles"][pair.id]["blocked_by"] == "site-or-quota-limit"
+
+    # The shared CPU budget must still cover a full pair on either eligible node.
+    other = deepcopy(node)
+    other["metadata"].update(name="other", uid="other")
+    cpu = replace(rig.profile, id="cpu")
+    result = capacity_plan([node, other], [single, pair, cpu], 0, 0, values={
+        "namespaceQuota": {"requests.cpu": "9"},
+        "workerQuota": {"priorityClasses": ["batch"], "hard": {"pods": "1"}},
+    })
+    assert not result["serial_gpu"]
+    result = capacity_plan([node, other], [single, pair, cpu], 0, 0,
+                           values={"namespaceQuota": {"pods": "2", "requests.cpu": "9"}})
+    assert result["serial_gpu"] and result["active_capacity"] == {"cpu": 1, "gpu": 1}
+    assert [n["cpu_jobs"] for n in result["nodes"]] == [2, 2]
+    assert result["node_capacity_after_gpu_reserve"] == {"cpu": 4, "gpu": 1}
+    # The node alone also limits concurrent Pods, independently of a namespace quota.
+    assert capacity_plan([node], [single, pair], 0, 0, reserve_pods=5)["serial_gpu"]
+
+
+@pytest.mark.parametrize("pair_first", [True, False])
+def test_calibrated_gpu_lane_dispatches_a_whole_job_until_actual_reclamation(
+    controllers, postgres_credentials, tmp_path, monkeypatch, capsys, pair_first,
+):
+    import json
+    import sys
+    from scripts.dev import configure_cluster_pools as tool
+    from local_platform.cluster_execution.ledger.scheduling import ActivePoolFull
+
+    first, second = controllers
+    store = first.store
+    single, pair, node = mixed_pool(first)
+    config = tmp_path / "mixed.json"
+    doc = {"schema": "sim-platform-cluster.v1", "namespace": "tests", "artifact_backend": "s3",
+           "callback_url": "https://controller.tests.svc/internal/v1", "volumes": [],
+           "profiles": [single.snapshot(), pair.snapshot()]}
+    monkeypatch.setattr(tool.subprocess, "check_output", lambda cmd: json.dumps({"items": [node]}))
+    monkeypatch.setattr(sys, "argv", ["sizing", "--kubeconfig", "unused", "--config", str(config),
+                        "--node-selector", "pool=mixed", "--reserve-cpu", "0", "--reserve-memory-mib", "0",
+                        "--apply-to", str(postgres_credentials[0])])
+
+    def size(pods):
+        config.write_text(json.dumps({"clusterConfiguration": doc, "namespaceQuota": {"pods": str(pods)}}))
+        tool.main()
+        return json.loads(capsys.readouterr().out)
+
+    plan = size(1)
+    assert plan["serial_gpu"] and not plan["previous_serial_gpu"]
+    assert plan["active_capacity"]["gpu"] == 1
+    # Freeze the real two profile shapes. The SQL path does not launch a worker.
+    base = first.executor.frozen_request(handler="cpu.probe", payload={}, profile_id=first.profile.id)
+    requests = []
+    for profile in ([pair, single] if pair_first else [single, pair]):
+        request = {**base, "requirements": profile.resources.to_dict(), "profile_id": profile.id,
+                   "profile_sha256": profile.sha256, "handler": profile.handlers[0], "image_digest": profile.image,
+                   "deadline_seconds": profile.wall_seconds}
+        if profile.policy:
+            request["profile_snapshot"] = profile.snapshot()
+        requests.append(request)
+    with store.unit_of_work() as work:
+        early, late = [
+            work.tasks.accept("default", "team", req["profile_id"], "test", req["profile_id"], req) for req in requests
+        ]
+    actual = store.db.execute("SELECT execution_pool_slots(spec) FROM tasks ORDER BY source_id").fetchall()
+    assert sorted(row[0] for row in actual) == [1, 2]
+    attempt = second.store.prepare_queued(first.config.namespace)
+    assert attempt["task_id"] == early["id"]
+    assert not store.prepare_queued(first.config.namespace)
+    with store.unit_of_work() as work, pytest.raises(ActivePoolFull, match="ACTIVE_POOL_FULL"):
+        work.scheduler.reserve_active(work.tasks.get(late["id"]))
+    # Once CREATE was issued, cancellation by itself cannot release the slot.
+    store.submission_started(attempt["attempt_id"])
+    store.cancel(attempt["attempt_id"])
+    assert not second.store.prepare_queued(first.config.namespace)
+    store.mark_reclaimed(attempt["attempt_id"])
+    assert second.store.prepare_queued(first.config.namespace)["task_id"] == late["id"]
+    restored = size(2)
+    assert not restored["serial_gpu"] and restored["previous_serial_gpu"]
+    assert restored["active_capacity"]["gpu"] == 2
+    assert restored["previous_gpu_profile_digests"] == sorted([single.sha256, pair.sha256])
+
+
 def test_exclusive_pair_needs_both_allocatable_gpus_on_the_same_node(rig):
     from scripts.dev.configure_cluster_pools import capacity_plan
 
