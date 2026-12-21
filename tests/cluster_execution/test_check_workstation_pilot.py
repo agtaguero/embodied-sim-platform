@@ -247,6 +247,93 @@ def test_bootstrap_matches_the_exact_pilot_phase(sample, fault):
                       phase="running" if fault == "wrong-phase" else "initialize")
 
 
+def _pilot_pod(docs, kind, name):
+    record, = (r for r in docs if r["kind"] == kind and r["metadata"]["name"] == name)
+    return record["spec"]["template"]["spec"]
+
+
+@pytest.mark.parametrize("phase", ["prepare", "initialize", "running"])
+@pytest.mark.parametrize("fault", ["temporary", "override", "tls", "users", "command", "read-only"])
+def test_object_server_requires_persistent_data_and_expected_projections(sample, phase, fault):
+    values, rendered, raw = sample
+    data = _data_for_phase(raw, phase)
+    pod = _pilot_pod(data, "StatefulSet", "seaweedfs")
+    server, = pod["containers"]
+    volumes = {v["name"]: v for v in pod["volumes"]}
+    if fault == "temporary":
+        server["args"][server["args"].index("-dir=/data")] = "-dir=/tmp"
+    elif fault == "override":
+        server["args"].append("-dir=/tmp")
+    elif fault == "tls":
+        volumes["tls"]["secret"]["items"][0]["path"] = "wrong.crt"
+    elif fault == "users":
+        volumes["identities"]["secret"]["items"][0]["key"] = "wrong.json"
+    elif fault == "command":
+        server["command"] = ["another-server"]
+    else:
+        volumes["data"]["persistentVolumeClaim"]["readOnly"] = True
+    with pytest.raises(pilot.PilotMismatch):
+        pilot.inspect(values, list(yaml.safe_load_all(rendered)), data, phase=phase)
+
+
+@pytest.mark.parametrize("fault", ["root", "readonly-claim", "readonly-mount", "nested", "command", "args", "config",
+                                   "execution", "domain", "api-root", "api-command", "api-config"])
+def test_control_process_must_use_the_verified_mounts(sample, fault):
+    values, raw, servers = sample
+    rendered = list(yaml.safe_load_all(raw))
+    role = "api" if fault.startswith("api-") else "orchestrator"
+    pod = _pilot_pod(rendered, "Deployment", "sim-local-" + role)
+    process, = pod["containers"]
+    mounts = {m["name"]: m for m in process["volumeMounts"]}
+    env = {e["name"]: e for e in process["env"]}
+    if fault in {"root", "api-root"}:
+        env["SIM_PLATFORM_DATA"]["value"] = "/state/platform" if role == "orchestrator" else "/tmp"
+    elif fault == "readonly-claim":
+        claim = next(v for v in pod["volumes"] if v["name"] == "controller-data")
+        claim["persistentVolumeClaim"]["readOnly"] = True
+    elif fault == "readonly-mount":
+        mounts["controller-data"]["readOnly"] = True
+    elif fault == "nested":
+        mounts["scratch"]["mountPath"] = "/var/lib/sim-platform/generation"
+    elif fault in {"command", "api-command"}:
+        process["command"][2] = "another.module"
+    elif fault == "args":
+        process["args"] = ["--help"]
+    elif fault in {"config", "api-config"}:
+        env["SIM_PLATFORM_CLUSTER_CONFIG"]["value"] = "/tmp/cluster.json"
+    elif fault == "execution":
+        env["SIM_PLATFORM_EXECUTION_BACKEND"]["value"] = "local"
+    else:
+        env["SIM_PLATFORM_DOMAIN_BACKEND"]["value"] = "sqlite"
+    with pytest.raises(ValueError):
+        pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
+
+
+@pytest.mark.parametrize("handler", ["cli.dataset_transfer", "dataset.import_inspected", "dataset.inspect", "dataset.preview"])
+def test_final_values_and_render_cannot_omit_supported_worker_operations(sample, handler):
+    values, raw, servers = deepcopy(sample)
+    config = values["clusterConfiguration"]
+    config["profiles"][0]["handlers"].remove(handler)
+    rendered = list(yaml.safe_load_all(raw))
+    resource, = (d for d in rendered if d["kind"] == "ConfigMap" and "cluster.json" in d["data"])
+    resource["data"]["cluster.json"] = json.dumps(config)
+    with pytest.raises(ValueError):
+        pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
+
+
+def test_site_data_identifiers_can_be_supplied_without_changing_projections(sample):
+    values, raw, servers = sample
+    data = _data_for_phase(servers, "running")
+    for role in pilot.DATA:
+        for volume in _pilot_pod(data, "StatefulSet", role)["volumes"]:
+            if "secret" in volume:
+                volume["secret"]["secretName"] = "pilot-" + volume["name"] + "-" + role
+            if "persistentVolumeClaim" in volume:
+                volume["persistentVolumeClaim"]["claimName"] = "data-" + role
+    result = pilot.inspect(values, list(yaml.safe_load_all(raw)), data, phase="running")
+    assert result["site_verified"] is False
+
+
 @pytest.mark.parametrize("remaining", ["volume", "both", "init-args", "password-file"])
 def test_running_rejects_any_bootstrap_remainder(sample, remaining):
     values, rendered, raw = sample

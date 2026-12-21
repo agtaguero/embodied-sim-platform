@@ -8,9 +8,9 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from local_platform.cluster_execution.configuration import ClusterConfiguration
 from local_platform.cluster_execution.models import dns_label
 from scripts.dev import build_staged_image as inputs, image_promotion, release_inventory
+from scripts.dev.plan_cpu_checks import pilot_worker
 from scripts.dev.plan_workstation_storage import ROLES, workspace
 
 KUBE = Path(__file__).resolve().parents[2] / "config/kubernetes"
@@ -122,14 +122,46 @@ def _files(pod, container):
     volumes = _index(pod["volumes"], "name")
     mounts = _index(container["volumeMounts"], "name")
     _expect(mounts.keys() <= volumes.keys(), "unbound volume")
+    for name, volume in volumes.items():
+        if "persistentVolumeClaim" in volume:
+            _expect(not volume["persistentVolumeClaim"].get("readOnly") and name in mounts
+                    and not mounts[name].get("readOnly"), "writable pilot claim")
     claims = {name: v["persistentVolumeClaim"]["claimName"] for name, v in volumes.items()
               if "persistentVolumeClaim" in v}
     return volumes, mounts, claims
 
 
+def _control_process(role, container, env, volumes, mounts):
+    controller = role == "orchestrator"
+    command = (["python", "-m", "local_platform.app.orchestrator"] if controller else
+               ["python", "-m", "uvicorn", "local_platform.app.split_api:create_api", "--factory",
+                "--host", "0.0.0.0", "--port", "8080"])
+    _expect(container["command"] == command and not container.get("args") and not container.get("envFrom")
+            and env["SIM_PLATFORM_EXECUTION_BACKEND"] == "kubernetes"
+            and env["SIM_PLATFORM_DOMAIN_BACKEND"] == "postgresql", role + " startup")
+    _expect(env["SIM_PLATFORM_CLUSTER_CONFIG"] == "/etc/sim-platform/cluster.json"
+            and set(volumes["config"]["configMap"]) == {"name"}
+            and mounts["config"] == {"name": "config", "mountPath": "/etc/sim-platform", "readOnly": True},
+            role + " cluster configuration")
+    root = "/var/lib/sim-platform" if controller else "/state/platform"
+    if controller:
+        _expect(mounts["controller-data"].get("subPath") == "platform"
+                and not mounts["controller-data"].get("subPathExpr")
+                and mounts["controller-data"]["mountPath"] == root, "controller data mount")
+    else:
+        _expect(mounts["state"]["mountPath"] == "/state" and not mounts["state"].get("readOnly")
+                and "emptyDir" in volumes["state"], "API scratch space")
+    # A nested scratch mount can silently redirect a subset of controller writes.
+    _expect(env["SIM_PLATFORM_DATA"] == root and not any(
+        m["mountPath"].startswith(root + "/") or (m["mountPath"] == root and k != "controller-data")
+        or m["mountPath"].startswith("/etc/sim-platform/") for k, m in mounts.items()), role + " data path")
+
+
 def _controls(app, values, endpoints, namespace, release):
     config = values["clusterConfiguration"]
-    worker, = ClusterConfiguration.from_dict(config).profiles.values()
+    worker = pilot_worker(config)
+    _expect(config["artifact_backend"] == "s3" and config["namespace"] == values["workloadNamespace"]
+            and worker.service_account == values["workerServiceAccount"], "worker location")
     _expect(not worker.resources.gpu_count and config["callback_ca_config_map"]
             and values["releaseImageBindings"] == image_promotion.image_bindings(values), "worker bindings or CA")
     _image(worker.image)
@@ -173,6 +205,7 @@ def _controls(app, values, endpoints, namespace, release):
                             for key in ("api.location", "callbacks.server")), "web proxy or callback TLS")
             continue
         env = {k: v.get("value") for k, v in _index(container["env"], "name").items()}
+        _control_process(role, container, env, volumes, mounts)
         actual = app["ConfigMap", namespace, volumes["config"]["configMap"]["name"]]["data"]["cluster.json"]
         _expect(json.loads(actual, object_pairs_hook=inputs._unique) == config
                 and volumes["object-ca"]["configMap"]["name"] == values["objectCAConfigMap"]
@@ -188,14 +221,19 @@ def _controls(app, values, endpoints, namespace, release):
         if role == "api":
             _expect(env["SIM_PLATFORM_ALLOWED_HOSTS"] == values["allowedHosts"], "allowed callback host")
         else:
-            mount = mounts["controller-data"]
-            _expect(mount["mountPath"] == "/var/lib/sim-platform" and mount["subPath"] == "platform"
-                    and env["SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP"] == values["objectCAConfigMap"]
+            _expect(env["SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP"] == values["objectCAConfigMap"]
                     and volumes["signing"]["secret"]["secretName"]
                     and env["SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE"] == mounts["signing"]["mountPath"] + "/key",
                     "orchestrator files")
     _expect(all(len(refs) == 2 for refs in secrets.values()), "separate API and controller credential references")
     return worker.sha256
+
+
+def _secret_files(volumes, sources, keys):
+    for key in keys:
+        secret = volumes[key]["secret"]
+        _expect(secret == dict(sources[key]["secret"], secretName=dns_label(secret["secretName"])),
+                "data service file projection")
 
 
 def _postgres(data, namespace, server, files, example, hba, bootstrap):
@@ -211,10 +249,7 @@ def _postgres(data, namespace, server, files, example, hba, bootstrap):
             "PostgreSQL bootstrap phase")
     _expect(not server.get("command") and server["args"] == expected["args"], "PostgreSQL options")
     projections = ("tls", "bootstrap") if bootstrap else ("tls",)
-    for key in projections:
-        secret = volumes[key]["secret"]
-        _expect(secret == dict(sources[key]["secret"], secretName=dns_label(secret["secretName"])),
-                "PostgreSQL file projection")
+    _secret_files(volumes, sources, projections)
     config = volumes["hba"]["configMap"]
     rules = data["ConfigMap", namespace, config["name"]]
     _expect(set(config) == {"name"} and rules.get("immutable") is True and rules["data"] == hba["data"],
@@ -247,14 +282,17 @@ def _servers(data, endpoints, namespace, replicas, bootstrap):
         files = _files(pod, container)
         volumes, mounts, persistent = files
         example = baseline["spec"]["template"]["spec"]
-        _expect(set(persistent) == {volume} and not mounts[volume].get("readOnly"), name + " storage")
+        _expect(set(persistent) == {volume}, name + " storage")
         if name == "postgresql":
             _postgres(data, namespace, container, files, example, hba, bootstrap)
         else:
-            paths = _index(example["containers"][0]["volumeMounts"], "name")
-            _expect(all(volumes[k]["secret"]["secretName"] for k in ("tls", "identities"))
-                    and all(mounts[k]["mountPath"] == paths[k]["mountPath"] for k in (volume, "tls", "identities")),
-                    name + " storage or TLS")
+            expected, = example["containers"]
+            sources, expected_mounts, _ = _files(example, expected)
+            _expect(not container.get("command") and container["args"] == expected["args"]
+                    and not container.get("env") and not container.get("envFrom")
+                    and sources.keys() == volumes.keys() and mounts == expected_mounts,
+                    "SeaweedFS options or mounts")
+            _secret_files(volumes, sources, ("tls", "identities"))
         claims.add(dns_label(persistent[volume]))
     _expect(len(claims) == 2, "shared database and object PVC")
 

@@ -186,11 +186,23 @@ def _api_targets(endpoints):
     return [{"ipBlock": {"cidr": peer}} for peer in sorted(peers)], ports.pop()
 
 
-def _workstation(jobs, endpoints, namespace, controller_data_claim):
-    """Bind the local seed example to these exact checks, without using live or private settings."""
+def pilot_worker(config):
+    """Verify every operation used by the first CPU dataset on the actual worker."""
     from local_platform.cluster_execution.configuration import ClusterConfiguration
     from local_platform.cluster_execution.protocol import AttemptProtocol
 
+    cluster = ClusterConfiguration.from_dict(config)
+    worker, = cluster.profiles.values()
+    protocol = AttemptProtocol(None, cluster)
+    for route, handler in (("dataset_import", "cli.dataset_transfer"), ("dataset_import", "dataset.import_inspected"),
+                           ("dataset_download", "cli.dataset_transfer"), ("dataset_inspection", "dataset.inspect"),
+                           ("dataset_preview", "dataset.preview")):
+        protocol.resolve_profile(route, handler)
+    return worker
+
+
+def _workstation(jobs, endpoints, namespace, controller_data_claim):
+    """Bind the local seed example to these exact checks, without using live or private settings."""
     path = Path(__file__).resolve().parents[2] / "config/kubernetes/workstation-cpu.example.json"
     if not path.is_file() or path.resolve() != path:
         raise ValueError("Expected the local workstation example")
@@ -203,13 +215,7 @@ def _workstation(jobs, endpoints, namespace, controller_data_claim):
     policy = values["networkPolicy"]
     policy["kubernetesPeers"], policy["kubernetesPort"] = _api_targets(endpoints)
     values["releaseImageBindings"] = image_promotion.image_bindings(values)
-    cluster = ClusterConfiguration.from_dict(values["clusterConfiguration"])
-    worker, = cluster.profiles.values()
-    protocol = AttemptProtocol(None, cluster)
-    for route, handler in (("dataset_import", "cli.dataset_transfer"), ("dataset_import", "dataset.import_inspected"),
-                           ("dataset_download", "cli.dataset_transfer"), ("dataset_inspection", "dataset.inspect"),
-                           ("dataset_preview", "dataset.preview")):
-        protocol.resolve_profile(route, handler)
+    worker = pilot_worker(values["clusterConfiguration"])
     seed = dict(release="sim-local", namespace="sim-local-system", template_sha256=hashlib.sha256(raw).hexdigest(),
                 worker_profile_sha256=worker.sha256, values=values, rendered=False, site_verified=False)
     if controller_data_claim is not None:

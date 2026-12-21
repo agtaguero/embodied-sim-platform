@@ -189,8 +189,10 @@ python -m scripts.dev.check_workstation_pilot --phase running \
 ```
 
 默认 release 为 `sim-local`，应用命名空间为 `sim-local-system`。变更时同时指定 `--release`、`--namespace`。
-[核对工具](../../scripts/dev/check_workstation_pilot.py)检查服务选择器和端口、控制卷、回调地址、
-CA 与凭据文件引用、数据服务镜像和八条预期连接的双向策略。核对失败时修正来源并重新渲染。
+[核对工具](../../scripts/dev/check_workstation_pilot.py)检查服务选择器、端口、回调地址、八条预期连接的双向策略，
+并逐项解析导入、检查、预览和下载的处理器。三个阶段都要核对实际启动参数、编排器数据根、数据服务镜像、
+可写卷、CA 和凭据文件投射。站点可改卷名和密钥引用，SeaweedFS 的试点参数按独立清单固定。
+核对失败时修正来源并重新渲染。
 检查聚焦本试点模板，不评估其他策略叠加，也不确认独立物理卷、凭据值、证书有效性、镜像可拉取或实际连通。
 准备和首次初始化期间的应用清单仅供核对。先完成数据服务的重启与持久化测试，再开放控制面。
 
