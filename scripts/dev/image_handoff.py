@@ -20,7 +20,7 @@ def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=No
     commit = site_delivery.current_main(root, expected)
     state, checksum = site_delivery.accepted_ledger(path)
     epoch = site_delivery.epoch(path.parent)
-    applied = site_chart.accepted(root, path.parent, state["current"])
+    applied = site_chart.baseline(root, path.parent, state["current"])
     report = offline.check(root, commit, (), inputs, pin, bases, state=state, extensions=extensions)
     report["deployment_paths"] = site_chart.deployment_paths(root, applied, commit, report["deployment_paths"])
     roles = report["roles"]
@@ -42,7 +42,7 @@ def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=No
         decision=decision, blocked=blocked, rebuild=rebuild,
     )
     if applied is not None:
-        result["applied_chart"] = applied
+        result["chart_review" if "rollback_target" in applied else "applied_chart"] = applied
     result["event_id"] = fingerprint(result)
     if verify is not None:
         previous = json.loads(verify.read_bytes(), object_pairs_hook=site_delivery.unique)
@@ -52,7 +52,7 @@ def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=No
     # again at the point of use. This read-only receipt never holds a site lock.
     if site_delivery.accepted_ledger(path)[1] != checksum or site_delivery.epoch(path.parent) != epoch:
         raise ValueError("The accepted site ledger changed during planning")
-    if site_chart.accepted(root, path.parent, state["current"]) != applied:
+    if site_chart.baseline(root, path.parent, state["current"]) != applied:
         raise ValueError("The accepted chart readback changed during planning")
     site_delivery.current_main(root, expected)
     return result

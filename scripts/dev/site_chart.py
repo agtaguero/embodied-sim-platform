@@ -19,7 +19,8 @@ else:
 def receipt(root, directory, current, observed, commit, digest):
     """Bind this site's accepted images and live result to the exact tree given to Helm."""
     if (not isinstance(observed, dict) or observed.get("revision") != current["revision"] or observed.get("auxiliaryHelm")
-            or "appliedChart" in observed or not isinstance(observed.get("configMapUID"), str)
+            or "appliedChart" in observed or "rollbackChartReview" in observed
+            or not isinstance(observed.get("configMapUID"), str)
             or not observed["configMapUID"] or not isinstance(observed.get("readyPods"), dict)
             or not all(observed["readyPods"].get(k) for k in ("api", "web", "orchestrator"))
             or not isinstance(observed.get("imageBindingsDigest"), str)
@@ -37,8 +38,8 @@ def receipt(root, directory, current, observed, commit, digest):
             "readback_sha256": fingerprint(observed)}
 
 
-def accepted(root, directory, current):
-    """Older sites have no chart proof. Never guess one from image source commits."""
+def baseline(root, directory, current):
+    """Distinguish a legacy site, a confirmed chart and a rollback requiring review."""
     revision = current.get("revision") if isinstance(current, dict) else None
     if not isinstance(revision, str) or not release_inventory.REVISION.fullmatch(revision):
         raise ValueError("Expected a Helm revision for the chart readback")
@@ -53,6 +54,12 @@ def accepted(root, directory, current):
     body = json.loads(raw, object_pairs_hook=site_delivery.unique)
     if not isinstance(body, dict):
         raise ValueError("Expected a site chart readback object")
+    if "rollbackChartReview" in body:
+        target = body["rollbackChartReview"]
+        if ("appliedChart" in body or body.get("revision") != revision or not isinstance(target, str)
+                or not release_inventory.REVISION.fullmatch(target) or int(target[1:]) >= int(revision[1:])):
+            raise ValueError("Invalid chart review marker after rollback")
+        return {"rollback_target": target, "observed_sha256": sha256(raw).hexdigest()}
     if "appliedChart" not in body:
         return None
     proof = body.pop("appliedChart")
@@ -64,11 +71,53 @@ def accepted(root, directory, current):
             "observed_sha256": sha256(raw).hexdigest()}
 
 
+def accepted(root, directory, current):
+    proof = baseline(root, directory, current)
+    return proof if proof and "source_commit" in proof else None
+
+
+def rollback_target(root, directory, target, expected):
+    proof = baseline(root, directory, target)
+    if expected is not None and (not proof or expected != proof["observed_sha256"]):
+        raise ValueError("Rollback target chart observation changed")
+    return proof
+
+
+def restored(root, directory, current, observed, target, prior, *, executed):
+    """Only our own successful rollback to a proven single release can rebind the chart."""
+    if baseline(root, directory, target) != prior:
+        raise ValueError("Rollback target chart changed during recovery")
+    if not prior:
+        return
+    if executed and "source_commit" in prior and not observed.get("auxiliaryHelm"):
+        observed["appliedChart"] = receipt(
+            root, directory, current, observed, prior["source_commit"], prior["chart_sha256"])
+    else:
+        observed["rollbackChartReview"] = target["revision"]
+
+
+def verify_restored(root, directory, current, target, expected):
+    """Finish an already committed rollback only with its matching readback or explicit review marker."""
+    prior = rollback_target(root, directory, dict(current, revision=target), expected)
+    saved = baseline(root, directory, current)
+    if not saved or not prior:
+        if expected is not None or saved:
+            raise ValueError("Missing rollback chart observation")
+        return
+    if "rollback_target" in saved:
+        if saved["rollback_target"] != target:
+            raise ValueError("Rollback chart review names another target")
+    elif any(saved[k] != prior.get(k) for k in ("source_commit", "chart_sha256")):
+        raise ValueError("Rollback chart confirmation differs from the selected target")
+
+
 def deployment_paths(root, proof, target, paths):
     """Replace only the chart portion of the per-image union, retaining every other review."""
     if proof is None:
         return paths
     chart = release_chart.CHART
+    if "rollback_target" in proof:
+        return sorted(set(paths) | {chart})
     result = {p for p in paths if p != chart and not p.startswith(chart + "/")}
     diff = updates.git(root, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z",
                        proof["source_commit"], target, "--", chart)

@@ -934,6 +934,12 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         legacy_path = directory / "legacy-bindings.json"
         legacy = inventory.read(legacy_path) if legacy_path.exists() else {}
         if args.command == "rollback":
+            chart_pin = None
+            if pending and "rollbackChartReadbackSha256" in pending:
+                chart_pin = pending.pop("rollbackChartReadbackSha256")
+                if (not rollback_target or not isinstance(chart_pin, str)
+                        or not re.fullmatch("[a-f0-9]{64}", chart_pin)):
+                    raise ValueError("Invalid rollback chart readback fingerprint")
             retry_from = None
             if pending and "rollbackRetryFrom" in pending:
                 retry_from = pending.pop("rollbackRetryFrom")
@@ -950,6 +956,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("The recorded rollback does not match this request")
                 _check_committed_rollback(site, directory, state, formal, legacy, rollback_target, rollback_digest,
                                           rollback_settings)
+                site_chart.verify_restored(inventory.ROOT, directory, state["current"], rollback_target, chart_pin)
                 site_delivery.pause(directory, "rollback", args.expected)
                 pending_file.unlink()
                 return
@@ -971,6 +978,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             check_values(site_for_revision(site, target_values), restored, target_values, allowed)
             target_overlay = image_overlay(target_values)
             expected_digest = bindings_digest(target["revision"], target_overlay)
+            target_chart = site_chart.rollback_target(inventory.ROOT, directory, target, chart_pin)
             origin = _observation(directory, target["revision"])
             previous_digest = origin.get("imageBindingsDigest")
             if any(d and d != expected_digest for d in (previous_digest, rollback_digest)):
@@ -1017,6 +1025,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 check_auxiliary_models(site, desired_helm)
             journal = dict(restored, rollbackTarget=target["revision"], rollbackBindingsDigest=expected_digest,
                            rollbackValuesSha256=target_settings)
+            if target_chart:
+                journal["rollbackChartReadbackSha256"] = target_chart["observed_sha256"]
             if retry_from or actual == rev:
                 # Registry and model checks can outlast a Helm transition. Recheck before advancing the journal.
                 latest = command_json([*helm, "status", site["release"], "-o", "json"])
@@ -1041,6 +1051,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             observed = live_readback(site, restored, formal, allowed, values_fingerprint=target_settings)
             if observed.get("imageBindingsDigest") != bindings_digest(rev, target_overlay):
                 raise ValueError("Rollback did not restore the selected image bindings")
+            site_chart.restored(inventory.ROOT, directory, restored["current"], observed, target, target_chart,
+                                executed=actual != rev and not desired_helm and not site.get("releaseHelm"))
             inventory.write(directory / ("observed-" + rev + ".json"), observed)
             inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
             if desired_external:

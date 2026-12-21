@@ -51,8 +51,12 @@ def rollback(tmp_path, monkeypatch):
         version = int(command[command.index("--revision") + 1]) if "--revision" in command else case.version
         return deepcopy(case.history[version])
 
-    def primary(command, check):
-        assert check and command[3:6] == ["rollback", "pilot", "1"]
+    run = subprocess.run
+
+    def primary(command, *args, **kwargs):
+        if command[0] == "git":
+            return run(command, *args, **kwargs)
+        assert kwargs["check"] and command[3:6] == ["rollback", "pilot", "1"]
         case.version += 1
         case.actions.append(("primary", case.version))
         case.history[case.version] = deepcopy(case.history[1])
@@ -78,6 +82,7 @@ def rollback(tmp_path, monkeypatch):
     monkeypatch.setattr(release_site, "deployed_workload", lambda *_: ["ready"])
     monkeypatch.setattr(flow.release_workloads, "restore", auxiliary)
     monkeypatch.setattr(subprocess, "run", primary)
+    case.catalog = catalog
     case.resume = resume
     case.withdraw = lambda: flow.operate(SimpleNamespace(command="withdraw", revision="r3"), catalog, site)
     case.confirm = lambda: flow.operate(SimpleNamespace(command="confirm", revision="r2"), catalog, site)
@@ -347,3 +352,157 @@ def test_previously_committed_legacy_journal_checks_target_when_completing(rollb
     del case.history[3]["replicas"]
     case.resume()
     assert not case.pending.exists() and not case.actions
+
+
+@pytest.fixture
+def chart_rollback(rollback, monkeypatch, tmp_path):
+    """Both image baselines use chart A. Revision 1 was independently confirmed with chart B."""
+    from scripts.dev import build_capability_image as build, image_handoff, release_chart, site_chart
+    from .test_plan_image_updates import commit
+
+    case = rollback
+    repo = tmp_path / "source"
+    repo.mkdir()
+    build.git(repo, "init", "-q", "--template=", "--initial-branch=main")
+    path = release_chart.CHART + "/values.yaml"
+    old = commit(repo, **{path: "replicas: 1\n", release_chart.CHART + "/Chart.yaml": "name: test\n",
+                         release_chart.CHART + "/templates/job.yaml": "kind: Job\n"})
+    source = commit(repo, **{path: "replicas: 2\n"})
+    head = commit(repo, **{path: "replicas: 1\n"})
+    monkeypatch.setattr(inventory, "ROOT", repo)
+    state = inventory.read(case.state)
+    for release in state.values():
+        for role, image in release["images"].items():
+            image.update(recipe="Dockerfile." + role, source_commit=old)
+            case.catalog[role].update(dockerfile=image["recipe"])
+    inventory.validate(state, case.catalog)
+    inventory.write(case.state, state)
+    original = tmp_path / "observed-r1.json"
+    saved = inventory.read(original)
+    saved.update(configMapUID="old", readyPods={key: ["original"] for key in ("api", "web", "orchestrator")},
+                 helmValuesSha256=release_site.settings_digest(case.history[1]))
+    saved["appliedChart"] = site_chart.receipt(repo, tmp_path, state["rollback"], saved, source,
+                                              release_chart.identity(repo, source, {}))
+    inventory.write(original, saved)
+
+    def unchanged(root, selected, *args, state, **kwargs):
+        # No changes to the image trees in the two identical values revisions.
+        bases = {image["source_commit"] for image in state["current"]["images"].values()}
+        assert bases == {old} and not build.git(root, "diff", old, selected)
+        return dict(source_commit=selected, release_revision=state["current"]["revision"], inputs_sha256="1" * 64,
+                    catalog_chain=[], catalog_sha256="2" * 64, roles={k: dict(action="unchanged") for k in case.catalog},
+                    built=False, deployed=False, package_payloads_checked=False, deployment_paths=[], blocked=[])
+
+    monkeypatch.setattr(image_handoff.offline, "check", unchanged)
+
+    def review():
+        state, checksum = flow.site_delivery.accepted_ledger(case.state)
+        paused = tmp_path / flow.site_delivery.MARKER
+        flow.site_delivery.resume(repo, tmp_path, case.catalog, revision=state["current"]["revision"],
+                                  state_hash=checksum, commit=head, paused_hash=sha256(paused.read_bytes()).hexdigest())
+        return image_handoff.review(repo, head, case.state, None, None, {})
+
+    case.origin, case.source, case.review = original, source, review
+    return case
+
+
+@pytest.mark.parametrize("failure", [None, "failed-helm", "lost-reply", "ledger"])
+def test_chart_only_change_never_becomes_noop_after_rollback(chart_rollback, failure, monkeypatch):
+    case = chart_rollback
+    original = case.origin.read_bytes()
+    if failure == "failed-helm":
+        case.fail_primary = True
+        with pytest.raises(subprocess.CalledProcessError):
+            case.resume()
+        case.fail_primary = False
+    if failure == "lost-reply":
+        case.interrupt_primary = True
+        with pytest.raises(KeyboardInterrupt):
+            case.resume()
+        case.interrupt_primary = False
+    if failure == "ledger":
+        interrupt_commit(case, monkeypatch)
+    case.resume()
+    assert case.origin.read_bytes() == original and not case.pending.exists()
+    event = case.review()
+    assert event["decision"] == "deployment-review" and not event["rebuild"]
+    current = inventory.read(case.state)["current"]
+    saved = inventory.read(case.state.with_name("observed-" + current["revision"] + ".json"))
+    if failure == "lost-reply":
+        assert "applied_chart" not in event and "appliedChart" not in saved
+        assert saved["rollbackChartReview"] == "r1"
+        assert event["deployment_paths"] == [flow.release_chart.CHART]
+    else:
+        assert event["applied_chart"]["source_commit"] == case.source
+        assert event["deployment_paths"] == [flow.release_chart.CHART + "/values.yaml"]
+        proof = saved.pop("appliedChart")
+        assert proof["readback_sha256"] == flow.plan_image_release.fingerprint(saved)
+        assert proof["release_sha256"] == flow.plan_image_release.fingerprint(current)
+        assert proof["readback_sha256"] != json.loads(original)["appliedChart"]["readback_sha256"]
+
+
+@pytest.mark.parametrize("when", ["before", "during", "retry", "committed"])
+def test_changed_rollback_chart_proof_keeps_the_recovery_point(chart_rollback, monkeypatch, when):
+    case = chart_rollback
+
+    def changed(path):
+        record = inventory.read(path)
+        record["configMapUID"] = "unexpected"
+        inventory.write(path, record)
+
+    if when == "during":
+        original = flow.live_readback
+
+        def read(*args, **kwargs):
+            result = original(*args, **kwargs)
+            changed(case.origin)
+            return result
+
+        monkeypatch.setattr(flow, "live_readback", read)
+    elif when == "committed":
+        interrupt_commit(case, monkeypatch)
+        changed(case.state.with_name("observed-r3.json"))
+    elif when == "retry":
+        case.interrupt_primary = True
+        with pytest.raises(KeyboardInterrupt):
+            case.resume()
+        record = inventory.read(case.origin)
+        record.pop("appliedChart")
+        inventory.write(case.origin, record)
+        case.actions.clear()
+    else:
+        changed(case.origin)
+    before = case.state.read_bytes()
+    with pytest.raises(ValueError, match="chart"):
+        case.resume()
+    assert case.state.read_bytes() == before
+    assert case.pending.exists() is (when != "before")
+    if when != "during":
+        assert not case.actions
+
+
+@pytest.mark.parametrize("fault", ["pending", "ambiguous", "same-version", "moved-site"])
+def test_rollback_cannot_invent_a_chart_for_an_unproven_target(chart_rollback, fault):
+    case = chart_rollback
+    if fault == "pending":
+        case.fail_primary = True
+        with pytest.raises(subprocess.CalledProcessError):
+            case.resume()
+        case.fail_primary = False
+        journal = inventory.read(case.pending)
+        journal["rollbackChartReadbackSha256"] = "0" * 64
+        inventory.write(case.pending, journal)
+        case.actions.clear()
+    else:
+        record = inventory.read(case.origin)
+        if fault == "moved-site":
+            record["appliedChart"]["site_sha256"] = "0" * 64
+        else:
+            record["rollbackChartReview"] = "r1"
+            if fault == "same-version":
+                record.pop("appliedChart")
+        inventory.write(case.origin, record)
+    state = case.state.read_bytes()
+    with pytest.raises(ValueError, match="chart"):
+        case.resume()
+    assert not case.actions and case.state.read_bytes() == state
