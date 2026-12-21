@@ -15,24 +15,50 @@ sys.path.insert(0, str(ROOT))
 
 from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_manifest
 from local_platform.generation.robocasa_software_renderer import configure
+from local_platform.generation.robocasa_shared.replay import replay_object_scratch, runtime_identity
 from local_platform.generation.native import isolated_seed
 from scripts.validation.frame_comparison import compare
 from scripts.validation.resource_pool import diagnostic_lease
+
+
+def comparison_summary(arrays, fields, steps):
+    expected = {"state", "done", "success", "reward"}
+    expected.update(key.removeprefix("obs__").removeprefix("rgb_")
+                    for key in arrays if key.startswith("obs__"))
+    if set(fields) != expected or any(row["frames"] != steps + (name != "reward")
+                                      for name, row in fields.items()):
+        raise ValueError("Incomplete native comparison field or frame coverage")
+    differing = sorted(name for name, row in fields.items() if row["different_frames"])
+    return {"compared_fields_exact": not differing, "differing_fields": differing}
 
 
 def audit(dataset):
     manifest = read_manifest(dataset)
     metadata, arrays = next(iter_episodes(dataset, manifest))
     execution = manifest['execution']
-    fixed = execution['official_source']
-    provenance = metadata['provenance']
+    identity = runtime_identity(execution['runtime_root'])
+    if identity != execution['robocasa_source_identity']:
+        raise ValueError('Native sources differ from frozen replay')
     configure(execution['software_renderer'])
     for name in ('robosuite', 'robocasa'):
-        sys.path.insert(0, execution['robocasa_source_identity'][name]['source_path'])
+        sys.path.insert(0, identity[name]['source_path'])
+    import robosuite
+    import robocasa
+    for module in (robosuite, robocasa):
+        name = module.__name__
+        if Path(module.__file__).resolve() != (Path(identity[name]['source_path'])/name/'__init__.py').resolve():
+            raise ValueError('Native import differs from frozen source')
+    with replay_object_scratch(execution['runtime_root']):
+        return _compare_episode(manifest, metadata, arrays)
+
+
+def _compare_episode(manifest, metadata, arrays):
     import robosuite
     import robocasa
     from robocasa.scripts.dataset_scripts.playback_dataset import playback_trajectory_with_env
 
+    fixed = manifest['execution']['official_source']
+    provenance = metadata['provenance']
     root = Path(fixed['directory'])/'data'
     key = provenance['source_episode']
     episode = root/'extras'/key
@@ -93,7 +119,10 @@ def audit(dataset):
                     dataset_sha256=manifest['sha256'], source_sha256=fixed['source']['sha256'],
                     source_episode=key, seed=provenance['seed'], platform_steps=frame,
                     official_first_success_step=first_success, official_final_success=bool(env._check_success()),
-                    robocasa_version=robocasa.__version__, fields=fields)
+                    robocasa_version=robocasa.__version__, fields=fields,
+                    episode_sha256=metadata['sha256'], compared_episodes=1,
+                    dataset_episodes=manifest['accepted_episodes'],
+                    **comparison_summary(arrays, fields, frame))
     finally:
         env.close()
 
@@ -103,6 +132,8 @@ if __name__ == '__main__':
     parser.add_argument('dataset', type=Path)
     parser.add_argument('report', type=Path)
     args = parser.parse_args()
+    if args.report.exists():
+        parser.error('Use a new report path; existing comparison evidence is retained')
     with tempfile.TemporaryDirectory(dir=args.report.parent) as temp:
         with diagnostic_lease(Path(temp)/'capacity', 'robocasa-official-replay', mode='cpu_shared', cpu_threads=1) as lease:
             os.environ.update(lease.child_environment())

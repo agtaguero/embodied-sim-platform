@@ -9,6 +9,7 @@ the recorded final state was reached by those actions.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import copy
 import hashlib
 import importlib.metadata
@@ -296,7 +297,7 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
     from local_platform.data_assets.dataset import read_manifest, iter_episodes
     from local_platform.generation.provider_registry import code_identity
     from local_platform.generation.robocasa_sources import read_model
-    from local_platform.generation.robocasa_shared.replay import runtime_identity
+    from local_platform.generation.robocasa_shared.replay import replay_object_scratch, runtime_identity
 
     if not 0 < max_episodes <= 32 or not 0 < max_wall_seconds <= 1800:
         raise ValueError('Saved-state audit exceeds its bounded scope')
@@ -370,9 +371,7 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
         settings.update(has_renderer=False, has_offscreen_renderer=False, use_camera_obs=False,
                         initialization_noise=None, control_freq=20, horizon=metadata['T']+1,
                         ignore_done=True, seed=int(provenance['seed']))
-        env = None
-        try:
-            env = robosuite.make(**settings)
+        with replay_object_scratch(execution['runtime_root']), closing(robosuite.make(**settings)) as env:
             if env.sim is not None or env.load_model_on_init:
                 raise ValueError('Unexpected bootstrap simulation')
             reset_to(env, dict(model=model, ep_meta=json.dumps(ep_metadata),
@@ -394,9 +393,6 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
                                    drawer_region_refreshed_without_physics_change=drawer_refreshed, **measured))
             rows.append(dict(candidate_id=metadata['candidate_id'], source_episode=key,
                              episode_sha256=metadata['sha256'], states=states))
-        finally:
-            if env is not None:
-                env.close()
     if not rows:
         raise ValueError('Saved-state audit found no published episodes')
     complete = len(rows) == manifest['accepted_episodes']
