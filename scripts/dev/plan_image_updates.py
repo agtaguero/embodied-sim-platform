@@ -212,7 +212,7 @@ def compare(root, base, target, catalog, roles):
             return {"policy-pi05-robodojo"}
         if path == IMAGES + "native_worker.sh":
             return {"policy-octo", "policy-pi05-robodojo"}
-        if path in {"scripts/dev/octo_candidate.py", IMAGES + "octo.dockerfile.inc", IMAGES + "native_octo.py",
+        if path in {"scripts/dev/octo_candidate.py", IMAGES + "native_octo.py",
                     SPECS + "policy-octo/image-inputs/candidate.json"}:
             return {"policy-octo"}
         if path in {build.REPLAY_WHEELS, "scripts/dev/check_robocasa_replay_inputs.py"}:

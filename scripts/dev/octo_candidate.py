@@ -1,4 +1,4 @@
-"""Rebuild the held Octo policy context from committed locks and verified offline inputs."""
+"""Verify the registered Octo policy build against its source, wheel and product locks."""
 
 import argparse
 import csv
@@ -21,9 +21,12 @@ from .image_materials import MaterialCatalog
 ROLE = "policy-octo"
 TARGET = "octo-candidate"
 SCHEMA = "sim-platform-octo-context.v1"
-CONFIG = updates.SPECS + ROLE + "/image-inputs/candidate.json"
+FAMILY = updates.SPECS + ROLE + "/"
+CONFIG = FAMILY + "image-inputs/candidate.json"
+DESCRIPTOR = FAMILY + "image-build.json"
+LOCK = FAMILY + "policy-linux-amd64-cp310.lock.txt"
 DOCKERFILE = updates.IMAGES + "Dockerfile.native"
-FRAGMENT = updates.IMAGES + "octo.dockerfile.inc"
+ACCOUNT = updates.IMAGES + "native_worker.sh"
 PROBE = updates.IMAGES + "native_octo.py"
 PRODUCT = "ml-collections"
 DOC = "docs/conf.py"
@@ -104,36 +107,24 @@ def shared_documentation(product, optax, expected):
     return expected
 
 
-def dockerfile(context, read):
-    data = read(DOCKERFILE)
-    marker = b"# Keep per-commit metadata out of the shared runtime and its validation steps."
-    prefix, _, _ = data.partition(marker)
-    fragment = read(FRAGMENT)
-    if (data.count(marker) != 1 or not prefix.rstrip().endswith(b"RUN python /opt/native-build/install_native.py --verify-sources")
-            or any((context / name).read_bytes() != read(name) for name in (DOCKERFILE, FRAGMENT, PROBE))
-            or fragment.count(("FROM native-runtime AS " + TARGET + "\n").encode()) != 1):
-        raise ValueError("Unexpected native runtime boundary or Octo stage")
-    body = prefix + fragment
-    (context / DOCKERFILE).write_bytes(body)
-    return sha256(body).hexdigest()
+def image_recipe(spec, selection):
+    """Derive the descriptor from the same inputs that produced the verified policy environment."""
+    runtime = dict(name=ROLE, python="/app/.runtimes/python/worker/bin/python3.10", version="3.10",
+                   lock=Path(LOCK).name, lock_sha256=spec["runtime_lock_sha256"],
+                   imports=["numpy", "grpc", "google.protobuf", "ml_collections", "octo"],
+                   editable_source=sources.editable_project("policy-octo-source"), resolve_after_editables=True)
+    bases = {key: spec[key] for key in ("base_image", "runtime_python_image", "system_packages")}
+    return dict(schema="sim-platform-runtime-build.v1", **bases, runtimes=[runtime], sources=selection)
 
 
-def assemble(store, context, spec, selection, lock, external, reserve):
-    folder = context / updates.SPECS / ROLE
-    with tempfile.NamedTemporaryFile(dir=folder) as pins, tempfile.NamedTemporaryFile(dir=folder) as descriptor:
-        pins.write(lock)
-        pins.flush()
-        runtime = dict(name=ROLE, version="3.10", python="/app/.runtimes/python/worker/bin/python3.10",
-                       lock=Path(pins.name).name, lock_sha256=spec["runtime_lock_sha256"],
-                       imports=["numpy", "grpc", "google.protobuf", "ml_collections", "octo"],
-                       editable_source=sources.editable_project("policy-octo-source"), resolve_after_editables=True)
-        definition = {key: spec[key] for key in ("base_image", "runtime_python_image", "system_packages")}
-        definition.update(schema="sim-platform-runtime-build.v1", runtimes=[runtime], sources=selection)
-        descriptor.write(json.dumps(definition).encode())
-        descriptor.flush()
-        _, inventory = build.native_materials(Path(descriptor.name), context, wheelhouse=external, offline=True,
-                                              store=store, min_free_bytes=reserve)
-    return inventory
+def check_image(context, read, spec, selection, lock):
+    """Use the committed descriptor and Dockerfile in both the offline review and the normal builder."""
+    if (json.loads(read(DESCRIPTOR)) != image_recipe(spec, selection) or read(LOCK) != lock
+            or read(DOCKERFILE).count(("FROM native-runtime AS " + TARGET + "\n").encode()) != 1
+            or any((context / name).read_bytes() != read(name)
+                   for name in (DESCRIPTOR, LOCK, DOCKERFILE, PROBE, ACCOUNT))):
+        raise ValueError("Changed Octo image recipe, lock or stage")
+    return sha256(read(DOCKERFILE)).hexdigest()
 
 
 def review(store, read, commit, reserve, base, limit, directory):
@@ -152,6 +143,8 @@ def review(store, read, commit, reserve, base, limit, directory):
     report = wheels.check(store, ROLE, verify=True, read=absolute)
     lock = runtime_lock(spec, report, versions, hashes)
     product = spec["product"]
+    if store.wheels.get(product["filename"], product["sha256"]) != product["sha256"]:
+        raise ValueError("Conflicting catalog entry for ml-collections")
     if reserve < 0 or shutil.disk_usage(store.scratch).free < reserve + 2 * product["bytes"]:
         raise ValueError("Insufficient space for ml-collections verification")
     external = store.scratch / "products"
@@ -161,7 +154,9 @@ def review(store, read, commit, reserve, base, limit, directory):
     bases = shared.archive_bases(store, spec, base, limit)
     context, platform = shared.prepare_platform(store, read, {"present": present}, commit, reserve,
                                                 CONFIG, source_bytes=source_bytes)
-    inventory = assemble(store, context, spec, selection, lock, external, reserve)
+    digest = check_image(context, read, spec, selection, lock)
+    _, inventory = build.native_materials(context / DESCRIPTOR, context, wheelhouse=external, offline=True,
+                                          store=store, min_free_bytes=reserve)
     materials = context / "native-materials"
     proof = sources.verify(materials, inventory["sources"], read, ROLE)
     runtime, = inventory["runtimes"]
@@ -172,11 +167,11 @@ def review(store, read, commit, reserve, base, limit, directory):
     docs = shared_documentation(materials / "wheels" / product["filename"], materials / "wheels" / present["optax"],
                                 spec["docs_conf_sha256"])
     debs = build.debian_packages(materials, None, offline=True, store=store)
-    digest = dockerfile(context, read)
     if shutil.disk_usage(store.scratch).free < reserve:
         raise ValueError("Temporary Octo context exceeded its storage budget")
     return dict(schema=SCHEMA, source_commit=commit, role=ROLE, catalog_sha256=store.checksum,
-                proposal_sha256=sha256(read(CONFIG)).hexdigest(), base_inputs_sha256=base[1], bases=bases,
+                proposal_sha256=sha256(read(CONFIG)).hexdigest(), recipe_sha256=sha256(read(DESCRIPTOR)).hexdigest(),
+                base_inputs_sha256=base[1], bases=bases,
                 platform=platform, worker=expected, wheel_lock_sha256=runtime["lock_sha256"], sources=proof,
                 editable_source=runtime["editable_source"], dockerfile_sha256=digest,
                 system_packages=debs, materials=store.receipt(), selected_extras=report["selected_extras"],

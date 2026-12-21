@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform.cluster_pod.catalog_worker import image_runtimes
-from scripts.dev import build_capability_image, octo_candidate, openpi_candidate
+from scripts.dev import build_capability_image, openpi_candidate
 
 ROOT = Path(__file__).resolve().parents[2]
 build = vars(build_capability_image)
@@ -21,7 +21,7 @@ build = vars(build_capability_image)
 @pytest.mark.parametrize("family, targets", [
     ("platform", {"control", "cpu-resource", "cpu-data", "cpu-export"}),
     ("native", {"native", "maniskill-bench", "maniskill-policy", "groot-policy", "libero-bench",
-                "robocasa-bench", "oft-candidate", "simpler-bench", "robotwin-bench",
+                "robocasa-bench", "oft-candidate", "octo-candidate", "simpler-bench", "robotwin-bench",
                 "robodojo-bench", "robodojo-policy"}),
     ("web", {"${WEB_IMAGE}"}),
 ])
@@ -31,7 +31,6 @@ def test_image_revision_does_not_change_the_environment_of_shared_build_steps(fa
 
 
 @pytest.mark.parametrize("candidate, targets", [
-    (octo_candidate, {"octo-candidate"}),
     (openpi_candidate, {"openpi-candidate", "openpi-robocasa-candidate"}),
 ])
 def test_generated_targets_keep_revision_out_of_shared_layers(tmp_path, candidate, targets):

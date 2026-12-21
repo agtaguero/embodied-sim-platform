@@ -1080,7 +1080,7 @@ def release_role(args, materials):
         return default
     known = {"simpler": "bench-simpler", "policy-groot17": "policy-groot", "generation-maniskill": "gen-maniskill", "maniskill": "bench-maniskill",
              "generation-libero": "replay-libero-cpu", "libero": "bench-libero", "capture-mujoco": "worker-mujoco",
-             "policy-oft": "policy-openvla-oft",
+             "policy-oft": "policy-openvla-oft", "policy-octo": "policy-octo",
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])
     if args.role:

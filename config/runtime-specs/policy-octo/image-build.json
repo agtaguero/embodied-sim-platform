@@ -1,0 +1,65 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:13cc673c11ee90d6ba92d95f35f4d8e59148937f1e3b4044788e93268bfe9d2e",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "runtimes": [
+    {
+      "name": "policy-octo",
+      "python": "/app/.runtimes/python/worker/bin/python3.10",
+      "version": "3.10",
+      "lock": "policy-linux-amd64-cp310.lock.txt",
+      "lock_sha256": "647a6454e078b3283870cf7beec138c60bb91d02591f8bfa72cf1d8544187460",
+      "imports": [
+        "numpy",
+        "grpc",
+        "google.protobuf",
+        "ml_collections",
+        "octo"
+      ],
+      "editable_source": {
+        "directory": "policy-octo-source",
+        "distribution": "octo",
+        "version": "0.0.0"
+      },
+      "resolve_after_editables": true
+    }
+  ],
+  "sources": [
+    {
+      "checkout": "policy-octo-source",
+      "destination": "policy-octo-source",
+      "family": "policy-octo",
+      "name": "policy-octo-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "octo",
+        "pyproject.toml",
+        "requirements.txt",
+        "setup.py"
+      ]
+    },
+    {
+      "checkout": "simpler-source",
+      "destination": "simpler-source",
+      "family": "simpler",
+      "name": "simpler-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "simpler_env/__init__.py",
+        "simpler_env/policies/__init__.py",
+        "simpler_env/policies/octo/__init__.py",
+        "simpler_env/policies/octo/octo_model.py",
+        "simpler_env/utils/__init__.py",
+        "simpler_env/utils/action"
+      ]
+    }
+  ]
+}

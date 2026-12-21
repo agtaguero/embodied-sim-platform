@@ -118,24 +118,120 @@ def test_probe_requires_exact_module_origin(tmp_path):
         probe["require_source"](model, tmp_path / "other", "model.py")
 
 
-def test_no_other_held_stage_or_simulator_payload_is_used(tmp_path):
-    for name in (octo.DOCKERFILE, octo.FRAGMENT, octo.PROBE):
+def test_registered_build_matches_the_reviewed_lock_and_sparse_sources():
+    args = SimpleNamespace(capability="native", role=None, native_build=Path(octo.DESCRIPTOR))
+    descriptor, role, target = octo.build.native_recipe(args, octo.build.ROOT)
+    assert (descriptor, role, target) == (octo.build.ROOT / octo.DESCRIPTOR, octo.ROLE, octo.TARGET)
+    spec, report, versions, hashes = inventory()
+    lock = octo.runtime_lock(spec, report, versions, hashes)
+    selected = octo.sources.selection(read, role)
+    digest = octo.check_image(octo.build.ROOT, read, spec, selected, lock)
+    assert digest == sha256(read(octo.DOCKERFILE)).hexdigest()
+    image = json.loads(descriptor.read_bytes())
+    assert image["sources"] == selected
+    runtime, = image["runtimes"]
+    assert octo.build.recipe_lock(descriptor, runtime["lock"]) == lock
+    assert runtime["editable_source"] == {"directory": "policy-octo-source",
+                                         "distribution": "octo", "version": "0.0.0"}
+    assert runtime["resolve_after_editables"] is True
+    args.role = "bench-simpler"
+    with pytest.raises(ValueError):
+        octo.build.native_recipe(args, octo.build.ROOT)
+
+
+@pytest.mark.parametrize("fault", ["source", "provider", "extra", "dockerfile", "account"])
+def test_review_rejects_changed_registered_inputs(tmp_path, fault):
+    spec, report, versions, hashes = inventory()
+    lock = octo.runtime_lock(spec, report, versions, hashes)
+    selected = octo.sources.selection(read, octo.ROLE)
+    for name in (octo.DESCRIPTOR, octo.LOCK, octo.DOCKERFILE, octo.PROBE, octo.ACCOUNT):
         dest = tmp_path / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(read(name))
-    digest = octo.dockerfile(tmp_path, read)
-    body = (tmp_path / octo.DOCKERFILE).read_bytes()
-    assert sha256(body).hexdigest() == digest
-    stage = body.split(b"FROM native-runtime AS octo-candidate\n")[1]
+    if fault in ("source", "provider"):
+        path = tmp_path / octo.DESCRIPTOR
+        image = json.loads(path.read_bytes())
+        if fault == "source":
+            image["sources"][1]["paths"].append("ManiSkill2_real2sim")
+        else:
+            image["runtimes"][0]["editable_source"]["directory"] = "simpler-source"
+        path.write_text(json.dumps(image))
+    elif fault == "extra":
+        (tmp_path / octo.LOCK).write_bytes(lock.replace(b"jax[cuda12_pip]", b"jax"))
+    else:
+        (tmp_path / (octo.DOCKERFILE if fault == "dockerfile" else octo.ACCOUNT)).write_bytes(b"changed")
+    # Check both a divergent commit and an alteration after archiving.
+    reader = (lambda name: (tmp_path / name).read_bytes()) if fault in ("source", "provider", "extra") else read
+    with pytest.raises(ValueError, match="Changed Octo image"):
+        octo.check_image(tmp_path, reader, spec, selected, lock)
+
+
+def test_policy_uses_only_the_shared_runtime_and_checks_as_the_worker():
+    body = read(octo.DOCKERFILE)
+    stage = body.split(b"FROM native-runtime AS octo-candidate\n", 1)[1].split(b"\nFROM ", 1)[0]
     probe = stage.index(b"config/kubernetes/images/native_octo.py")
     setup = b"RUN --network=none sh config/kubernetes/images/native_worker.sh"
     assert stage.index(b"USER root") < stage.index(setup) < stage.index(b"USER 1000:1000") < probe
-    assert b"USER root" not in stage[probe:]
-    assert b" AS oft-candidate" not in body and b" AS simpler-bench" not in body
-    assert b"inspect_interpreter" in body and b"/policy-octo/bin/python -I -B" in body
-    assert b"install_native.py --install-sources" in body and b"USER 1000:1000" in body
-    with pytest.raises(ValueError):
-        octo.dockerfile(tmp_path, read)
+    assert b"USER root" not in stage[probe:] and b"COPY" not in stage and b"ADD " not in stage
+    assert b"inspect_interpreter" in stage and b"/policy-octo/bin/python -I -B" in stage
+    assert all(line.startswith(b"RUN --network=none ") for line in stage.splitlines() if line.startswith(b"RUN "))
+    assert json.loads(stage.split(b"ENTRYPOINT ", 1)[1].splitlines()[0]) == ["python", "-m", "local_platform.cluster_pod"]
+
+
+@pytest.mark.parametrize("fault", ["wheel", "editable", "lock", "resolution"])
+def test_probe_requires_the_registered_product_and_editable(tmp_path, fault):
+    check = runpy.run_path(str(octo.build.ROOT / octo.PROBE))["check_runtime"]
+    pins = octo.recipe(read)
+    row, = json.loads(read(octo.DESCRIPTOR))["runtimes"]
+    product = pins["product"]
+    row["staged_wheels"] = {product["filename"]: product["sha256"]}
+    lock = tmp_path / "locks/policy-octo.txt"
+    lock.parent.mkdir()
+    lock.write_bytes(read(octo.LOCK))
+    inventory = tmp_path / "inventory.json"
+    inventory.write_text(json.dumps({"runtimes": [row]}))
+    check(tmp_path, pins)
+    if fault == "wheel":
+        row["staged_wheels"][product["filename"]] = "0" * 64
+    elif fault == "editable":
+        row["editable_source"]["distribution"] = "other"
+    elif fault == "resolution":
+        row["resolve_after_editables"] = False
+    else:
+        lock.write_bytes(b"changed")
+    inventory.write_text(json.dumps({"runtimes": [row]}))
+    with pytest.raises(ValueError, match="Octo runtime"):
+        check(tmp_path, pins)
+
+
+def test_probe_checks_simpler_action_code_without_the_simulator(tmp_path, monkeypatch):
+    from local_platform.evaluation_protocols import catalog
+
+    probe = runpy.run_path(str(octo.build.ROOT / octo.PROBE))
+    spec = json.loads(read(octo.FAMILY + "source.json"))
+    policy = spec["native_policy"]
+    source, bridge = tmp_path / "octo", tmp_path / "simpler"
+    rows = []
+    for key, root, ref, names in (("octo", source, spec, spec["files"]),
+                                   ("simpler", bridge, policy, (policy["path"], probe["ACTION"]))):
+        files = []
+        for name in names:
+            path = root / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_text(name)
+            digest = sha256(path.read_bytes()).hexdigest()
+            files.append({"path": name, "sha256": digest})
+            if key == "octo":
+                spec["files"][name] = digest
+            elif name == policy["path"]:
+                policy["sha256"] = digest
+        rows.append(dict(id=key, revision=ref["revision"], repository=ref["repository"], files=files))
+    rows[1]["files"].append({"path": "scripts/octo_bridge.sh", "sha256": "0" * 64})
+    monkeypatch.setattr(catalog, "get_protocol", lambda _: {"sources": rows})
+    probe["check_sources"](spec, source, bridge)
+    (bridge / probe["ACTION"]).write_bytes(b"changed")
+    with pytest.raises(ValueError, match="action_ensemble"):
+        probe["check_sources"](spec, source, bridge)
 
 
 def test_reassembly_is_scoped_to_one_offline_product_directory(tmp_path):
