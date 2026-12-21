@@ -18,6 +18,23 @@ ROLE = "bench-robocasa"
 SOURCE = "https://files.pythonhosted.org/packages/aa/bb/" + "c" * 60 + "/"
 
 
+def test_only_preverified_kit_cache_accepts_its_exact_expanded_size():
+    size, expanded = intake.KIT_BYTES
+    member = ZipInfo("kit/locked-resource.bin")
+    member.file_size = expanded
+    archive = SimpleNamespace(infolist=lambda: [member])
+    assert intake.contents(archive, size, verified_pin=intake.KIT_CACHE) == ({member.filename: member}, expanded)
+    for pin in (None, "c" * 64):
+        with pytest.raises(ValueError, match="oversized"):
+            intake.contents(archive, size, verified_pin=pin)
+    with pytest.raises(ValueError, match="length"):
+        intake.contents(archive, size - 1, verified_pin=intake.KIT_CACHE)
+    for change in (-1, 1):
+        member.file_size = expanded + change
+        with pytest.raises(ValueError, match="size"):
+            intake.contents(archive, size, verified_pin=intake.KIT_CACHE)
+
+
 def make_wheel(package, fault=None):
     folder = package + "-1.dist-info/"
     record = folder + "RECORD"

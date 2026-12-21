@@ -26,7 +26,17 @@ from .check_offline_build import extended_catalog
 from .image_materials import MaterialCatalog
 
 
-def contents(archive, size):
+# The pinned Isaac Sim 5.1 Kit cache expands beyond the general limit. The intake path
+# passes its digest only after pending() has verified the full wheel against the approval.
+KIT_CACHE = "82c0c43a4a8a62a37c82a6c32a489be6ac2fb52baf17041dcccb80295d94721f"
+KIT_BYTES = (3_021_340_845, 6_054_914_094)
+
+
+def contents(archive, size, *, verified_pin=None):
+    kit = verified_pin == KIT_CACHE
+    if kit and size != KIT_BYTES[0]:
+        raise ValueError("Kit wheel length differs from the locked distribution")
+    limit = KIT_BYTES[1] if kit else 5 * 2**30
     files = {}
     expanded = 0
     directories = set()
@@ -37,7 +47,7 @@ def contents(archive, size):
         if (entry.orig_filename != entry.filename or entry.flag_bits & 1 or "\\" in name
                 or len(name) > 4096 or name.count("/") > 128 or any(p in {"", ".", ".."} for p in name.split("/"))
                 or name in files or name in directories
-                or expanded > min(5 * 2**30, 256 * size + 16 * 2**20)
+                or expanded > min(limit, 256 * size + 16 * 2**20)
                 or len(files) + len(directories) >= 200_000):
             raise ValueError("Invalid, duplicate or oversized wheel member")
         if entry.is_dir():
@@ -51,15 +61,17 @@ def contents(archive, size):
     for name in files.keys() | directories:
         if any(parent.as_posix() in files for parent in Path(name).parents):
             raise ValueError("Wheel uses a file as a parent directory")
+    if kit and expanded != limit:
+        raise ValueError("Kit wheel expanded size differs from the reviewed archive")
     return files, expanded
 
 
-def verify_records(path, filename, *, hex_record=False, native_linux=False):
+def verify_records(path, filename, *, hex_record=False, native_linux=False, verified_pin=None):
     """Stream each listed member once. Never extract or execute an archive."""
     wheel_metadata(filename, path)
     distribution, version, _, _ = parse_wheel_filename(filename)
     with ZipFile(path) as archive:
-        files, expanded = contents(archive, path.stat().st_size)
+        files, expanded = contents(archive, path.stat().st_size, verified_pin=verified_pin)
         folders = {name.split("/")[0] for name in files if name.split("/")[0].endswith(".dist-info")}
         if len(folders) != 1:
             raise ValueError("Expected a single wheel metadata directory")
@@ -172,7 +184,7 @@ def ingest(args):
                 info = verify_source(path, entries[pin])
             else:
                 materials.wheel_tags(name, path)
-                info = verify_records(path, name, native_linux=name != original_name,
+                info = verify_records(path, name, verified_pin=pin, native_linux=name != original_name,
                                       hex_record=pin in args.hex_record_sha256)
             if name != original_name:
                 info.update(original_filename=original_name, catalog_filename=name)
