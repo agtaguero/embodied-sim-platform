@@ -210,6 +210,7 @@ def main(argv=None):
         parser.error(str(exc))
     print(json.dumps(dict(result, source_commit=revision), indent=2, sort_keys=True))
     return int(bool(result["missing_sha256"] or result["base_dependency_conflicts"]
+                    or result["extra_dependency_conflicts"] or result["unverified_extras"]
                     or result["editable_conflicts"] or not result["solver_extra_checked"]))
 
 

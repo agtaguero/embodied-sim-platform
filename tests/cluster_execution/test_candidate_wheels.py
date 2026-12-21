@@ -183,3 +183,52 @@ def test_extras_must_be_declared_and_transitive_extras_request_matching_targets(
     ]
     assert env["extra"] == ""
     assert not list(audit.base_conflicts("model", meta, versions, env))
+
+
+@pytest.mark.parametrize("fault", ["none", "inactive", "missing", "undeclared", "version", "unknown"])
+def test_selected_wheel_extras_follow_target_markers_cycles_and_unverified_providers(fault):
+    role = "bench-robocasa"
+    _, _, versions, pins, _, _ = audit.candidates(role, Path.read_bytes)
+    meta = {name: Message() for name in ("etils", "mujoco", "numpy")}
+    for name, info in meta.items():
+        info["Name"] = name
+        info["Version"] = versions[name]
+    meta["mujoco"]["Requires-Dist"] = 'etils[e_path]; python_version == "3.11"'
+    meta["etils"]["Provides-Extra"] = "e-path"
+    meta["etils"]["Requires-Dist"] = 'etils[epy]; extra == "e-path"'
+    meta["etils"]["Provides-Extra"] = "epy"
+    meta["etils"]["Requires-Dist"] = 'numpy[records]; extra == "epy"'
+    meta["numpy"]["Requires-Dist"] = 'etils[e-path]; extra == "records"'
+    meta["numpy"]["Requires-Dist"] = 'other; extra == "records" and sys_platform == "win32"'
+    meta["etils"]["Requires-Dist"] = 'unrequested[feature]; extra == "full"'
+    if fault != "undeclared":
+        meta["numpy"]["Provides-Extra"] = "records"
+    if fault == "inactive":
+        del meta["mujoco"]["Requires-Dist"]
+    if fault == "missing":
+        meta["numpy"]["Requires-Dist"] = 'missing; extra == "records"'
+    if fault == "version":
+        meta["numpy"]["Requires-Dist"] = 'six<1; extra == "records"'
+    if fault == "unknown":
+        del meta["numpy"]
+    selected = {f"{name}-{versions[name]}-py3-none-any.whl": pins[name] for name in meta}
+    store = SimpleNamespace(wheels=selected)
+    seen = []
+
+    def inspect(store, filename, pin, verify):
+        seen.append(pin)
+        return meta[filename.split("-")[0]] if verify else True
+
+    result = audit.check(store, role, verify=True, inspect_object=inspect)
+    assert not result["base_dependency_conflicts"]
+    assert sorted(seen) == sorted(selected.values())
+    active = {"etils": ["e-path", "epy"], "numpy": ["records"]}
+    assert result["selected_extras"] == ({} if fault == "inactive" else active)
+    assert result["unverified_extras"] == ({"numpy": ["records"]} if fault == "unknown" else {})
+    assert result["extra_dependency_conflicts"] == {
+        "missing": [["numpy", "missing", "", None]],
+        "version": [["numpy", "six", "<1", versions["six"]]],
+        "undeclared": [["numpy", "numpy", "undeclared-extra", "records"]],
+    }.get(fault, [])
+    review = audit.check(store, role, inspect_object=inspect)
+    assert all(review[key] is None for key in ("selected_extras", "unverified_extras", "extra_dependency_conflicts"))

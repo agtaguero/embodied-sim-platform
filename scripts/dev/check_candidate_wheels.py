@@ -92,10 +92,7 @@ def source_rows(role, raw):
     return archives, unresolved
 
 
-def candidates(role, read):
-    python, names = INVENTORIES[role]
-    lock, *extra = (build.ROOT / path for path in updates.WHEEL_INPUTS[role])
-    raw = read(lock)
+def wheel_pins(raw):
     rows = build.locked_wheel_requirements(raw)
     packages = {}
     wheels = {}
@@ -108,6 +105,14 @@ def candidates(role, read):
         wheels[name] = pins[0].removeprefix("--hash=sha256:")
     if len(set(wheels.values())) != len(wheels):
         raise ValueError("One wheel digest cannot identify different packages")
+    return packages, wheels
+
+
+def candidates(role, read):
+    python, names = INVENTORIES[role]
+    lock, *extra = (build.ROOT / path for path in updates.WHEEL_INPUTS[role])
+    raw = read(lock)
+    packages, wheels = wheel_pins(raw)
     archives, unresolved = source_rows(role, read(extra[0])) if extra else ({}, {})
     for row in [*archives.values(), *unresolved.values()]:
         name = row["name"]
@@ -245,11 +250,31 @@ def profile_evidence(role, read, versions, metadata, conflicts):
                                "exceptions": observations}}
 
 
-def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=inspect):
-    python, checksum, versions, wheels, archives, unresolved = candidates(role, read)
-    editables = oft_editable(read, checksum, versions) if role == "policy-openvla-oft" else {}
-    # A declared editable can satisfy a version constraint, but is never a verified wheel or a source receipt.
-    providers = {**versions, **{name: item["version"] for name, item in editables.items()}}
+def selected_extras(metadata, env, requested=None):
+    """Follow active Requires-Dist edges once per (distribution, extra), even for self references."""
+    active = {name: set() for name in metadata}
+    pending = [(name, "") for name in metadata]
+    for name, extras in (requested or {}).items():
+        active.setdefault(name, set()).update(map(canonicalize_name, extras))
+        pending.extend((name, key) for key in active[name])
+    while pending:
+        name, extra = pending.pop()
+        if name not in metadata:
+            continue
+        for raw in metadata[name].get_all("Requires-Dist", []):
+            req = Requirement(raw)
+            if not req.extras or (req.marker and not req.marker.evaluate({**env, "extra": extra})):
+                continue
+            target = canonicalize_name(req.name)
+            seen = active.setdefault(target, set())
+            new = {canonicalize_name(key) for key in req.extras} - seen
+            seen.update(new)
+            pending.extend((target, key) for key in new)
+    return {name: sorted(flags) for name, flags in sorted(active.items()) if flags}
+
+
+def review_wheels(store, python, versions, wheels, *, verify, inspect_object=inspect, requested=None):
+    """Read pinned wheels once. Keep optional requirements separate from unconditional conflicts."""
     env = target_environment(python)
     conflicts = []
     metadata = {}
@@ -273,9 +298,29 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
             raise ValueError("Missing indexed wheel " + name)
         found[name] = filename
         if verify:
-            conflicts.extend(base_conflicts(name, info, providers, env))
-            if role in PROFILES:
-                metadata[name] = info
+            conflicts.extend(base_conflicts(name, info, versions, env))
+            metadata[name] = info
+    selected = selected_extras(metadata, env, requested) if verify else None
+    unknown = optional = None
+    if verify:
+        unknown = {name: flags for name, flags in selected.items() if name not in metadata}
+        active = {name: selected.get(name, ()) for name in versions}
+        optional = [issue for name, info in metadata.items() if name in selected
+                    for issue in base_conflicts(name, info, versions, env, extras=active)
+                    if issue not in conflicts]
+    return {
+        "present": found, "missing_sha256": missing, "base_dependency_conflicts": conflicts if verify else None,
+        "selected_extras": selected, "unverified_extras": unknown, "extra_dependency_conflicts": optional,
+    }, metadata
+
+
+def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=inspect):
+    python, checksum, versions, wheels, archives, unresolved = candidates(role, read)
+    editables = oft_editable(read, checksum, versions) if role == "policy-openvla-oft" else {}
+    # A declared editable can satisfy a version constraint, but is never a verified wheel or a source receipt.
+    providers = {**versions, **{name: item["version"] for name, item in editables.items()}}
+    review, metadata = review_wheels(store, python, providers, wheels, verify=verify, inspect_object=inspect_object)
+    found, missing = review["present"], review["missing_sha256"]
     for name, row in archives.items():
         if inspect_object(store, row["filename"], row["sha256"], verify, row["bytes"]):
             found[name] = row["filename"]
@@ -284,9 +329,8 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
     return {
         "role": role, "target": "linux/amd64", "python": python, "wheel_lock_sha256": checksum,
         "packages": len(versions), "wheel_pins": len(wheels), "unresolved": unresolved,
-        "source_products_unlocked": sorted(archives), "present": found, "missing_sha256": missing,
-        "base_dependency_conflicts": conflicts if verify else None,
-        **profile_evidence(role, read, providers, metadata, conflicts),
+        "source_products_unlocked": sorted(archives), **review,
+        **profile_evidence(role, read, providers, metadata, review["base_dependency_conflicts"] or []),
         **({"unverified_editables": editables} if editables else {}),
         "present_payloads_checked": verify, "source_checkouts_checked": False, "built": False,
     }
@@ -316,8 +360,10 @@ def main(argv=None):
     except (ValueError, KeyError, OSError, TypeError, AttributeError, subprocess.CalledProcessError, BadZipFile) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2, sort_keys=True))
-    return int(bool(missing) or any(r["unresolved"] or r["source_products_unlocked"] or r["base_dependency_conflicts"]
-                                    for r in reports.values()))
+    return int(bool(missing) or any(
+        r["unresolved"] or r["source_products_unlocked"] or r["base_dependency_conflicts"]
+        or r["extra_dependency_conflicts"] or r["unverified_extras"] for r in reports.values()
+    ))
 
 
 if __name__ == "__main__":
