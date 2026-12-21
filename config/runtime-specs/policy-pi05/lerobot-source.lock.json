@@ -1,0 +1,9 @@
+{
+  "schema": "sim-platform-openpi-lerobot-source.v1",
+  "repository": "https://github.com/huggingface/lerobot",
+  "revision": "0cf864870cf29f4738d3ade893e6fd13fbd7cdb5",
+  "root_tree": "ac788fd9d08f6a475ae9c0380cf2e0b48983dfab",
+  "file_count": 103,
+  "bytes": 1231649,
+  "content_sha256": "c30464f668b7b176481bbb072870976474f69872089a4569d048203241c06413"
+}

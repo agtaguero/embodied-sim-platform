@@ -30,6 +30,8 @@ WORKSTATION = IMAGES + "workstation-release.json"
 SPECS = "config/runtime-specs/"
 LIBERO_INPUTS = SPECS + "libero/evaluation-inputs.lock.json"
 OPENPI_INPUTS = SPECS + "policy-pi05/image-inputs.lock.json"
+OPENPI_BUILD_TOOLS = SPECS + "policy-pi05/image-build-tools.lock.json"
+OPENPI_LEROBOT = SPECS + "policy-pi05/lerobot-source.lock.json"
 ROBODOJO_SOURCES = SPECS + "robodojo/image-inputs/sources.lock.json"
 EVALUATION_SOURCES = {
     role: SPECS + role.removeprefix("bench-") + "/image-inputs/sources.lock.json"
@@ -234,7 +236,8 @@ def compare(root, base, target, catalog, roles):
             return {"bench-robocasa", "policy-openpi", "policy-openpi-robocasa"}
         if path == "scripts/dev/openpi_workspace.py":
             return {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo"}
-        if path in {OPENPI_INPUTS, "scripts/dev/check_openpi_materials.py"}:
+        if path in {OPENPI_INPUTS, OPENPI_BUILD_TOOLS, OPENPI_LEROBOT, "scripts/dev/check_openpi_materials.py",
+                    "scripts/dev/openpi_lerobot.py", "scripts/dev/ingest_openpi_source.py"}:
             return {"policy-openpi", "policy-openpi-robocasa"}
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}

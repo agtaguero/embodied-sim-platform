@@ -14,14 +14,14 @@ import pytest
 from scripts.dev import run_candidate_tool as tool
 
 
-def fixture(tmp_path, fault=""):
+def fixture(tmp_path, fault="", command="plan_candidate_materials"):
     project = tmp_path / "project"
     dev = project / "scripts/dev"
     dev.mkdir(parents=True)
     # Keep the real catalog, lock and WHEEL checks. Stand in only for the selected CLI.
     for src in Path(tool.__file__).parent.glob("*.py"):
         shutil.copyfile(src, dev / src.name)
-    script = dev / "plan_candidate_materials.py"
+    script = dev / (command + ".py")
     script.write_text(
         "import json, sys, packaging\n"
         "print(json.dumps(dict(argv=sys.argv[1:], package=packaging.__file__, site='site' in sys.modules)))\n"
@@ -69,9 +69,10 @@ def fixture(tmp_path, fault=""):
     return launch, scratch
 
 
-def test_launcher_uses_only_pinned_dependencies_and_preserves_status(tmp_path):
-    launch, scratch = fixture(tmp_path)
-    run = launch("-I", "-S", "-B")
+@pytest.mark.parametrize("command", ["plan_candidate_materials", "ingest_openpi_source"])
+def test_launcher_uses_only_pinned_dependencies_and_preserves_status(tmp_path, command):
+    launch, scratch = fixture(tmp_path, command=command)
+    run = launch("-I", "-S", "-B", command=command)
     assert run.returncode == 7, run.stderr
     result = json.loads(run.stdout)
     assert result["argv"] == ["--some-flag", "a b"] and not result["site"]

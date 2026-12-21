@@ -390,21 +390,72 @@ def test_missing_or_misplaced_packaging_sources_block_the_layout(workspace, faul
         check.build_projects(*workspace, "openpi-source")
 
 
-def test_matched_backend_wheel_remains_unlocked_and_cannot_prove_the_build_chain(tmp_path):
-    path = tmp_path / "candidate"
-    store = SimpleNamespace(wheels={"hatchling-1.0-cp312-cp312-linux_x86_64.whl": "1" * 64},
-                            blob=lambda digest: path)
+def test_builder_pins_are_separate_from_runtime_pins_and_reuse_overlapping_wheels():
+    tools = check.build_tool_inputs()
+    _, selected = check.selections(*settings())
+    shared = tools.keys() & selected.keys()
+    assert shared == {"packaging", "pluggy"}
+    for name in shared:
+        assert all(tools[name][key] == selected[name][key] for key in ("filename", "version", "sha256"))
+    assert "poetry-core" in tools and "hatchling" in tools and "editables" in tools
+    assert "setuptools" not in tools  # evdev and antlr4 products still need their own build contracts.
+
+
+@pytest.mark.parametrize("fault", ["missing", "duplicate", "backend", "size", "url", "tag", "digest", "python"])
+def test_reject_unreviewed_or_incomplete_builder_pins(fault):
+    lock = json.loads(check.TOOLS_LOCK.read_bytes())
+    row = next(r for r in lock["wheels"] if r["filename"].startswith("editables-"))
+    if fault == "missing":
+        lock["wheels"].remove(row)
+    elif fault == "duplicate":
+        lock["wheels"].append(row)
+    elif fault == "backend":
+        for key in ("filename", "url"):
+            row[key] = row[key].replace("editables-0.5", "editables-0.1")
+    elif fault == "size":
+        row["bytes"] = True
+    elif fault == "url":
+        row["url"] += "?mirror"
+    elif fault == "tag":
+        for key in ("filename", "url"):
+            row[key] = row[key].replace("py3-", "py2-")
+    elif fault == "digest":
+        row["sha256"] = "0" * 63
+    else:
+        lock["python_version"] = "3.10.12"
+    with pytest.raises(ValueError, match="OpenPI build"):
+        check.build_tool_inputs(lambda _: json.dumps(lock).encode())
+
+
+def test_only_locked_builder_wheels_contribute_metadata_and_no_backend_is_executed(tmp_path):
+    lock = json.loads(check.TOOLS_LOCK.read_bytes())
+    tools = check.build_tool_inputs()
+    paths = {}
+    store = SimpleNamespace(wheels={"hatchling-1.0-py3-none-any.whl": "1" * 64}, blob=paths.__getitem__)
     missing = check.build_toolchain(store, True)
-    assert missing["missing_target_wheels"] == ["hatchling"] and missing["tag_matched_wheels"] == {}
-    with ZipFile(path, "w") as archive:
-        archive.writestr("hatchling-1.0.dist-info/WHEEL", "Wheel-Version: 1.0\nTag: py3-none-any\n")
-        archive.writestr("hatchling/build.py", "raise RuntimeError('verification must not import a backend')")
-    name = "hatchling-1.0-py3-none-any.whl"
-    store.wheels[name] = digest = sha256(path.read_bytes()).hexdigest()
-    found = check.build_toolchain(store, True)
-    assert found["tag_matched_wheels"] == {name: digest} and found["missing_target_wheels"] == []
-    assert found["unlocked"] == ["hatchling"] and not found["dependencies_checked"] and not found["installed"]
-    path.write_bytes(b"changed")
-    assert check.build_toolchain(store, False)["unlocked"] == ["hatchling"]
+    assert set(missing["missing_target_wheels"]) == tools.keys() and not missing["dependencies_checked"]
+    for row in lock["wheels"]:
+        path = tmp_path / row["filename"]
+        name, version = check.parse_wheel_filename(path.name)[:2]
+        folder = f"{name}-{version}.dist-info"
+        metadata = f"Name: {name}\nVersion: {version}\nRequires-Python: >=3.9\n"
+        if name == "hatchling":
+            metadata += 'Requires-Dist: tomli; python_version < "3.11"\nRequires-Dist: pluggy>=2\n'
+        with ZipFile(path, "w") as archive:
+            archive.writestr(folder + "/WHEEL", "Wheel-Version: 1.0\nTag: py3-none-any\n")
+            archive.writestr(folder + "/METADATA", metadata)
+            archive.writestr(name + "/build.py", "raise AssertionError('backend executed')")
+        store.wheels[path.name] = row["sha256"] = sha256(path.read_bytes()).hexdigest()
+        row["bytes"] = path.stat().st_size
+        paths[row["sha256"]] = path
+
+    def read(_):
+        return json.dumps(lock).encode()
+
+    assert not check.build_toolchain(store, False, read=read)["dependencies_checked"]
+    found = check.build_toolchain(store, True, read=read)
+    assert found["missing_target_wheels"] == [] and found["dependencies_checked"] and not found["installed"]
+    assert found["metadata_conflicts"] == [["hatchling", "pluggy", ">=2", "1.6.0"]]
+    path.write_bytes(b"x" * row["bytes"])
     with pytest.raises(ValueError, match="digest"):
-        check.build_toolchain(store, True)
+        check.build_toolchain(store, True, read=read)

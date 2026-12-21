@@ -357,11 +357,11 @@ def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo
     assert scope(result, "hold") == {"bench-libero"} and not scope(result)
 
 
-def test_openpi_raw_selection_targets_just_the_two_affected_policy_roles(repo):
-    commit(repo, **{
-        updates.OPENPI_INPUTS: "shared",
-        "scripts/dev/check_openpi_materials.py": "inspect",
-    })
+@pytest.mark.parametrize("path", [updates.OPENPI_INPUTS, updates.OPENPI_BUILD_TOOLS, updates.OPENPI_LEROBOT,
+                                  "scripts/dev/check_openpi_materials.py", "scripts/dev/openpi_lerobot.py",
+                                  "scripts/dev/ingest_openpi_source.py"])
+def test_openpi_raw_selection_targets_just_the_two_affected_policy_roles(repo, path):
+    commit(repo, **{path: "shared"})
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan, "hold") == {"policy-openpi", "policy-openpi-robocasa"}
     assert len(scope(plan, "unchanged")) == 20 and not scope(plan)

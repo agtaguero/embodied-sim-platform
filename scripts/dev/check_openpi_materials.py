@@ -13,6 +13,7 @@ from zipfile import BadZipFile
 import zlib
 
 from packaging.markers import Marker
+from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name, parse_sdist_filename, parse_wheel_filename
 
 try:
@@ -22,25 +23,25 @@ except ModuleNotFoundError:
 
 if __package__:
     from . import build_capability_image as build, openpi_sources as sources, plan_image_updates as updates
-    from . import check_candidate_wheels as wheels, openpi_workspace as workspace
+    from . import check_candidate_wheels as wheels, openpi_lerobot as lerobot, openpi_workspace as workspace
     from .image_materials import MaterialCatalog
-    from .ingest_image_materials import available
     from .material_targets import target_environment, target_tags
 else:
     import build_capability_image as build
     import check_candidate_wheels as wheels
+    import openpi_lerobot as lerobot
     import openpi_sources as sources
     import openpi_workspace as workspace
     import plan_image_updates as updates
     from image_materials import MaterialCatalog
-    from ingest_image_materials import available
     from material_targets import target_environment, target_tags
 
 
 LOCK = build.ROOT / updates.OPENPI_INPUTS
+TOOLS_LOCK = build.ROOT / updates.OPENPI_BUILD_TOOLS
 BASE_ROLE = "policy-openpi"
 FORK_ROLE = "policy-openpi-robocasa"
-GIT = "https://github.com/huggingface/lerobot"
+GIT = lerobot.GIT
 ENV = target_environment("3.11")
 CLIENT_DIR = workspace.CLIENT_DIR
 CLIENT_PROJECT = workspace.CLIENT_PROJECT
@@ -279,19 +280,50 @@ def base_projection(store, read, spec, projects, verify):
     return result
 
 
-def build_toolchain(store, verify):
-    """Neither project pins Hatchling. Report matching catalog entries without selecting a version."""
-    candidates = {}
-    for filename, digest in sorted(store.wheels.items()):
-        if not filename.lower().startswith("hatchling-"):
+def build_tool_inputs(read=Path.read_bytes):
+    """The platform pins both PEP 517 backends separately from all three runtime proposals."""
+    lock = json.loads(read(TOOLS_LOCK))
+    if (lock["schema"] != "sim-platform-openpi-build-tools.v1"
+            or lock["python_version"] != ENV["python_full_version"]):
+        raise ValueError("Invalid OpenPI build tools lock")
+    expected = {"editables", "hatchling", "packaging", "pathspec", "pluggy", "poetry-core", "trove-classifiers"}
+    tools = {}
+    for row in lock["wheels"]:
+        filename = row["filename"]
+        name, version, _, _ = parse_wheel_filename(filename)
+        if (name not in expected or name in tools or filename != f"{name.replace('-', '_')}-{version}-py3-none-any.whl"
+                or set(row) != {"filename", "sha256", "bytes", "url"}
+                or type(row["bytes"]) is not int or row["bytes"] <= 0 or not re.fullmatch("[a-f0-9]{64}", row["sha256"])
+                or not re.fullmatch(r"https://files\.pythonhosted\.org/packages/[a-f0-9]{2}/[a-f0-9]{2}/[a-f0-9]{60}/"
+                                    + re.escape(filename), row["url"])):
+            raise ValueError("Invalid OpenPI build tool: " + filename)
+        tools[name] = dict(row, version=str(version))
+    # This editable hook adds a dependency that is absent from Hatchling's wheel metadata.
+    if (tools.keys() != expected or len({row["sha256"] for row in tools.values()}) != len(expected)
+            or tools["hatchling"]["version"] != "1.27.0"
+            or not SpecifierSet("~=0.3").contains(tools["editables"]["version"])):
+        raise ValueError("Incomplete or unreviewed OpenPI build tools")
+    return tools
+
+
+def build_toolchain(store, verify, *, read=Path.read_bytes):
+    raw = read(TOOLS_LOCK)
+    tools = build_tool_inputs(lambda _: raw)
+    versions = {name: row["version"] for name, row in tools.items()}
+    found, missing, conflicts = {}, [], []
+    for name, row in sorted(tools.items()):
+        info = wheels.inspect(store, row["filename"], row["sha256"], verify, row["bytes"])
+        if not info:
+            missing.append(name)
             continue
-        name, _, _, tags = parse_wheel_filename(filename)
-        if (name == "hatchling" and tags.intersection(target_tags(ENV["python_version"]))
-                and available(store, filename, digest, verify)):
-            candidates[filename] = digest
-    return {"unlocked": ["hatchling"], "missing_target_wheels": [] if candidates else ["hatchling"],
-            "tag_matched_wheels": candidates, "wheel_requires_python_checked": False,
-            "dependencies_checked": False, "installed": False}
+        found[row["filename"]] = row["sha256"]
+        if verify:
+            conflicts.extend(wheels.base_conflicts(name, info, versions, ENV, extras=dict.fromkeys(versions, ())))
+    return {"projects": ["openpi", "openpi-client", "lerobot"], "lock_sha256": sha256(raw).hexdigest(),
+            "unlocked": [], "versions": versions, "missing_target_wheels": missing,
+            "missing_bytes": sum(tools[name]["bytes"] for name in missing),
+            "tag_matched_wheels": found, "wheel_requires_python_checked": verify and not missing,
+            "dependencies_checked": verify and not missing, "metadata_conflicts": conflicts, "installed": False}
 
 
 def fork_transfer(files, missing, fork):
@@ -306,7 +338,7 @@ def fork_transfer(files, missing, fork):
             "union_missing_bytes": sum((reference | alternate).values())}
 
 
-def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
+def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None, staged_lerobot=None):
     raw = read(LOCK)
     lock = json.loads(raw)
     spec = json.loads(read(sources.BASE / "source.json"))
@@ -325,12 +357,15 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
     layout = build_projects(base_files, pkgs, versions, spec["files_sha256"], "openpi-source")
     if any(p["declaration_conflicts"] for p in layout["projects"].values()):
         raise ValueError("OpenPI direct dependencies conflict with the reference")
+    project, source = lerobot.source(store, read, lock["lerobot"], versions["lerobot"], staged=staged_lerobot)
+    if project:
+        source["candidates"] = {"base": lerobot.dependencies(project, pkgs, base)}
     report = {
         "schema": "sim-platform-openpi-check.v1", "lock_sha256": sha256(raw).hexdigest(),
         "catalog_sha256": store.checksum, "verified_indexed_payloads": verify,
         "source": {"revision": spec["revision"], "registered_files": len(spec["files_sha256"]), **layout,
                    "projection": base_projection(store, read, spec, layout["projects"], verify)},
-        "build_toolchain": build_toolchain(store, verify),
+        "lerobot": source,
         "roles": [BASE_ROLE], "base_package_count": len(base), "built": False, "installed": False, "deployed": False,
     }
     if fork_digest:
@@ -347,6 +382,9 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
         if reference.keys() != combined.keys():
             raise ValueError("RoboCasa supplement is not closed over the base package set")
         upstream_active = dependencies(fork_pkgs, supplement)
+        if project:
+            source["candidates"]["robocasa_reference"] = lerobot.dependencies(project, pkgs, reference)
+            source["candidates"]["robocasa_upstream"] = lerobot.dependencies(project, fork_pkgs, upstream_active)
         upstream_set = upstream_active.keys()
         differences = {}
         for name, row in selected.items():
@@ -387,12 +425,7 @@ def check(store, *, read=Path.read_bytes, verify=False, fork_digest=None):
         candidates["robocasa_reference"] = candidate(pkgs, reference, files, checked, project_files=fork_files)
         candidates["robocasa_upstream"] = candidate(fork_pkgs, upstream_active, {**files, **alternatives},
                                                     {**checked, **alternatives_checked}, project_files=fork_files)
-    # Presence of a source commit alone would not prove a built LeRobot wheel.
-    key = ("lerobot-source", lock["lerobot"])
-    if key in store.packs:
-        store.repository(*key)
     report.update(
-        lerobot={"revision": key[1], "repository": GIT, "pack_present": key in store.packs},
         distributions=files, missing=missing, missing_bytes=sum(files[k]["bytes"] for k in missing),
         indexed=len(files) - len(missing), candidates=candidates,
         unlocked_products=sorted({key for item in candidates.values() for key in item["unlocked_products"]}),
@@ -417,13 +450,15 @@ def main(argv=None):
         with tempfile.TemporaryDirectory() as scratch:
             store = MaterialCatalog(args.material_catalog, args.catalog_sha256, scratch)
             report = check(store, read=read, verify=args.verify_payloads, fork_digest=args.fork_repack_sha256)
+            # Runtime transfer plans can still be reproduced for commits predating the separate builder lock.
+            report["build_toolchain"] = build_toolchain(store, args.verify_payloads, read=read)
     except (ValueError, KeyError, OSError, TypeError, AttributeError, EOFError, BadZipFile,
             tarfile.TarError, zlib.error, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
     print(json.dumps(dict(report, source_commit=commit), indent=2, sort_keys=True))
     other = report.get("robocasa", {})
     return int(bool(report["missing"] or report["unlocked_products"] or not report["lerobot"]["pack_present"]
-                    or report["build_toolchain"]["unlocked"]
+                    or report["build_toolchain"]["missing_target_wheels"] or report["build_toolchain"]["metadata_conflicts"]
                     or any(item["metadata_conflicts"] or any(item["declaration_conflicts"].values())
                            for item in report["candidates"].values())
                     or any(not item["native_path_accepted"] or item["declaration_conflicts"]
