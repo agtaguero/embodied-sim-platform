@@ -115,7 +115,7 @@ def _container(role, other, image, requirements, projection):
     )
 
 
-def _job(node, profile, report):
+def trial_placement(node, profile):
     meta = node["metadata"]
     name = meta["name"]
     if (node["apiVersion"] != "v1" or len(name) > 253 or not isinstance(meta["uid"], str)
@@ -132,6 +132,10 @@ def _job(node, profile, report):
     selectors(selector)
     term = dict(matchFields=[dict(key="metadata.name", operator="In", values=[name])])
     affinity = {"nodeAffinity": {"requiredDuringSchedulingIgnoredDuringExecution": {"nodeSelectorTerms": [term]}}}
+    return dict(nodeSelector=selector, affinity=affinity)
+
+
+def _job(node, profile, report):
     topology = profile.policy["topology"]
     peer = peer_role(topology)
     primary = container_resources(profile.resources.to_dict(), topology)
@@ -146,7 +150,7 @@ def _job(node, profile, report):
     pod = dict(
         restartPolicy="Never", terminationGracePeriodSeconds=min(30, profile.policy["budgets"]["termination_seconds"]),
         automountServiceAccountToken=False, enableServiceLinks=False,
-        nodeSelector=selector, affinity=affinity, priorityClassName=quota["priority_class"], preemptionPolicy="Never",
+        **trial_placement(node, profile), priorityClassName=quota["priority_class"], preemptionPolicy="Never",
         securityContext=dict(runAsNonRoot=True, runAsUser=profile.run_as_user, runAsGroup=profile.run_as_group,
                              fsGroup=profile.fs_group, seccompProfile=dict(type="RuntimeDefault")),
         containers=containers, volumes=[*scratch, dict(name="probe-ipc", emptyDir=dict(sizeLimit="1Mi"))],

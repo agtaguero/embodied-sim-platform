@@ -299,7 +299,7 @@ def _init_contract(init, resources, image, blocked, missing):
             blocked.add("init-reservation")
 
 
-def _trial_contract(profile, pods, quota, values, priority, max_objects, launch):
+def _trial_contract(profile, pods, quota, values, priority, max_objects, launch, *, pinned_node=None):
     """Compare both observations with the projected trial, never a production admission."""
     review = Review(launch)
     blocked, missing = review.blocked, review.missing
@@ -321,7 +321,11 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects, launch)
 
     inspect_bindings(review, profile, pods, dedicated_stage)
     placement = effective_placement(profile)
-    placement["nodeSelector"] = {**placement["nodeSelector"], MODE: "paired-time-slicing"}
+    if pinned_node is None:
+        placement["nodeSelector"] = {**placement["nodeSelector"], MODE: "paired-time-slicing"}
+    else:
+        from scripts.dev.plan_gpu_probe import trial_placement
+        placement.update(trial_placement(pinned_node, profile))
     resources = _resources(profile.resources.to_dict())
     for amounts in resources.values():
         amounts.pop(GPU, None)
@@ -428,7 +432,7 @@ def _project_queue(tasks, sampled_at, projection, drain, last):
 def audit(node, plugin, document, reserve, witness, active, final_node, finished, *,
           trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None,
           expected_warmup_seconds=None, cancelled=False, drained_node=None, drained_pods=None,
-          queued_tasks=None, queue_at=None, runtime_class=None):
+          queued_tasks=None, queue_at=None, runtime_class=None, require_node_binding=False):
     """Cross-check operator-supplied records. No file here authenticates its own source."""
     if type(cancelled) is not bool:
         raise ValueError("Specify whether the trial was cancelled")
@@ -476,7 +480,8 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     result = {"check": "offline-paired-observations", "admission": False, "reuse_authorized": False,
               "profile_sha256": before["exclusive_profile_sha256"], "same_physical_uuid_reported": True,
               "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,
-                                                max(first_objects, last_objects), launch),
+                                                max(first_objects, last_objects), launch,
+                                                pinned_node=node if require_node_binding else None),
               "job_contract": inspect_jobs(profile, (first, last), active_job, finished_job, launch, cancelled=cancelled),
               "reserved_margin_mib": budget["remaining"], "observed_free_mib": free,
               "min_free_minus_demand_mib": min(free.values()) - requested,

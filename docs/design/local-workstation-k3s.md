@@ -328,6 +328,24 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 和 [NVIDIA GPU 驱动适配](https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu)的独立试验。
 在本机 RTX 4090 验证同一任务两侧共享、不同任务互斥、取消回收和协议支持后才考虑切换。不要在同一设备上同时开放两种分配方式。
 
+#### 将真实请求同试验记录核对
+
+准备带业务输入的双容器试验时，保留探针的六份原件、余量、受保护命名空间和可选 RuntimeClass 参数，
+将模块换为 [scripts.dev.project_gpu_pair](../../scripts/dev/project_gpu_pair.py)。只在独立试验区已有完整 S3 配置、
+空闲节点快照和冻结请求时使用。附加参数均使用绝对路径和预先保存的 SHA-256。
+
+1. 传入 `--envelope FILE SHA256` 和重复的 `--revision FILE SHA256`。分别提供冻结的执行请求、
+   输入包、模型及源资产引用对应的 `ArtifactStore.resolve` 结果。每个引用一次。程序重算请求摘要，
+   在内存渲染常规整卡 Job，再将两侧各一份设备改为共享资源，按探针限定节点。初始化容器不分配 GPU。
+   单侧用卡和多卡独占沿用原方案。单独保留输出的 `projection_sha256`。
+2. 复核时保留全部原参数，追加 `--projection-sha256 SHA256 --records FILE SHA256`。
+   记录含下节的 `witness` 对象、布尔值 `cancelled`、运行及结束时的 `active`、`finished`（各含
+   `node`、`job`、`pods`），以及前台清理后的 `drained`（含 `node`、`pods`）。四次 PodList
+   需完整且版本不同。实际 Job 和 Pod 均要匹配原先的请求、启动命令、挂载和资源，即便两组观察彼此相符。
+
+命令只给摘要和比较结果。试验失败或取消也可能得到 `matches-frozen-request`，需另看终态与退出码。
+未读真实对象载荷，未证明硬件已释放，无权放行下一任务。没有完整原件时可按下节排查单项差异。
+
 ### 复核隔离试验的双容器记录
 
 [试验读回](../../scripts/dev/audit_gpu_pair.py)仅供独立试验。当前业务执行器仍要求整卡互斥，同卡证据不能提交为业务资格。

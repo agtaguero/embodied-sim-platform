@@ -12,17 +12,20 @@ from local_platform.cluster_execution.profile_v2 import peer_role
 from local_platform.native.evaluation_warmup import ADAPTERS
 
 
+class OfflineRenderer(ClusterExecutor):
+    """Only use the manifest renderer and pure Pod comparison, with no cluster or database."""
+
+    def __init__(self, config, *, object_ca=None, expected=None):
+        self.configuration = config
+        self.store = SimpleNamespace(manifest=lambda _: expected)
+        self.object_ca_config_map = object_ca
+
+
 def _pod_specification(profile, *, warmup=None):
     """Render from a frozen profile only. No client, stored manifest or observed container is consulted."""
     config = ClusterConfiguration("offline", "https://controller.invalid/internal/v1", {profile.id: profile}, (),
                                   artifact_backend="s3", token_path=None, ca_path=None,
                                   evaluation_warmup_seconds=warmup or {})
-
-    class Renderer(ClusterExecutor):
-        def __init__(self):
-            self.configuration = config
-            self.store = SimpleNamespace(manifest=lambda _: None)
-            self.object_ca_config_map = None
 
     # _manifest selects the peer command by presence of the warmup key.
     # With no site evidence we can check this shape without inventing a timeout.
@@ -32,14 +35,15 @@ def _pod_specification(profile, *, warmup=None):
     envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256,
                 "requirements": profile.resources.to_dict(), "callback_url": config.callback_url,
                 "image_digest": profile.image, "payload": {"schema": OBJECT_SCHEMA, "invocation": invocation}}
-    job = Renderer()._manifest({"attempt_id": "offline", "job_name": "offline", "request_sha256": "0" * 64,
+    job = OfflineRenderer(config)._manifest({"attempt_id": "offline", "job_name": "offline", "request_sha256": "0" * 64,
                                 "envelope": envelope})
     return job["spec"]["template"]["spec"]
 
 
-def projected_devices(profile, probe, plans):
+def projected_devices(profile, probe, plans, *, business=None):
     """Compare the actual exclusive S3 Pod renderer to a two-unit probe. Return counts only."""
-    business = _pod_specification(profile)
+    if business is None:
+        business = _pod_specification(profile)
     mode = "execution.sim-platform.io/gpu-sharing"
     if (business["nodeSelector"].get(mode) != "exclusive"
             or probe["nodeSelector"].get(mode) != "paired-time-slicing" or probe.get("initContainers")):

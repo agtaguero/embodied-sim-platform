@@ -1,0 +1,270 @@
+"""A frozen execution, a one-card projection, and independent observations. No cluster I/O."""
+
+from copy import deepcopy
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import pytest
+
+from local_platform.cluster_execution.artifact_store.bundles import input_manifest
+from local_platform.cluster_execution.artifact_store.repository import artifact_ref
+from local_platform.cluster_execution.artifact_store.source_layout import ARCHIVE
+from local_platform.cluster_execution.artifacts import MANIFEST_FILE, OBJECT_SCHEMA, digest
+from local_platform.cluster_execution.configuration import ClusterConfiguration
+from local_platform.cluster_execution.models import AttemptFenced, SCHEMA, document_digest
+from local_platform.cluster_execution.protocol import AttemptProtocol
+from scripts.dev import check_gpu_pair, project_gpu_pair as projection
+from tests.cluster_execution import test_gpu_pair_observations as records, test_plan_gpu_probe as probe
+
+candidate = records.candidate
+pair_run = records.pair_run
+trial = records.trial
+observed = records.observed
+inputs = probe.inputs
+
+
+def pin(root, name, document):
+    data = json.dumps(document).encode()
+    path = root / name
+    path.write_bytes(data)
+    return str(path), sha256(data).hexdigest()
+
+
+def revision(root, number, files):
+    uid = f"00000000-0000-4000-8000-{number:012d}"
+    items = [dict(path=k, size_bytes=len(data), sha256=sha256(data).hexdigest(),
+                  version_id=f"v-{number}", object_key=f"private-prefix/{number}/{k}") for k, data in sorted(files.items())]
+    doc = dict(schema_version=1, project_id="default", artifact_id=uid, revision=1, files=items,
+               provenance_kind="IMPORT", provenance={"actor_id": "offline-test"})
+    doc["sha256"] = digest(doc)
+    return dict(ref=artifact_ref("default", uid, 1), sha256=doc["sha256"]), pin(root, f"revision-{number}", doc)
+
+
+def prepare(tmp_path, observed, inputs, adapter="octo-simpler", warmup=0):
+    records.select_pair(observed, adapter)
+    document = inputs["profile"]
+    model, ref1 = revision(tmp_path, 1, {"model/checkpoint": b"model"})
+    source, ref2 = revision(tmp_path, 2, {ARCHIVE: b"source"})
+    document["model_artifact"] = model
+    document["source_artifact"].update(source)
+    inputs["pod_inventory"]["metadata"]["resourceVersion"] = "before"
+    values = inputs["trial_values"]
+    values["workloadNamespace"] = "validation"
+    values["objectCAConfigMap"] = "test-object-ca"
+    raw = values["clusterConfiguration"]
+    raw.update(schema="sim-platform-cluster.v1", callback_url="https://controller.example/internal/v1",
+               namespace="validation", profiles=[document], volumes=[], artifact_backend="s3",
+               callback_ca_config_map="test-callbacks", labels={"app.kubernetes.io/instance": "trial"})
+    invocation = {"frozen_operation": "private-operation"}
+    if warmup:
+        raw["evaluation_warmup_seconds"] = {document["id"]: warmup}
+        invocation["warmup"] = {"idle_seconds": warmup}
+    config = ClusterConfiguration.from_dict(raw)
+    profile = config.profiles[document["id"]]
+    observed[4]["exclusive_profile_sha256"] = profile.sha256
+    inventory, descriptor, _ = input_manifest({"trial.json": b"{}"})
+    task, ref3 = revision(tmp_path, 3, {MANIFEST_FILE: descriptor, "files/trial.json": b"{}"})
+    revisions = [ref1, ref2, ref3]
+    payload = dict(schema=OBJECT_SCHEMA, artifact_ref=task["ref"], artifact_manifest_sha256=task["sha256"],
+                   input_manifest_sha256=inventory, input_subdirectory="bundle", invocation=invocation,
+                   inputs=dict(path=MANIFEST_FILE, size_bytes=len(descriptor), sha256=sha256(descriptor).hexdigest()))
+    protocol = AttemptProtocol(None, config)
+    protocol.artifacts = projection.SavedRevisions(revisions)
+    request = protocol.frozen_request(handler="service.native", payload=payload, profile_id=profile.id)
+    request.update(scope="evaluation", run_id="private-run-id")
+    envelope = dict(request, schema=SCHEMA, attempt_id="attempt-" + "b" * 32,
+                    fencing_token=1, request_sha256=document_digest(request))
+    return probe.pinned(tmp_path, inputs), pin(tmp_path, "envelope", envelope), revisions
+
+
+def capture(observed, job):
+    template = job["spec"]["template"]
+    active = deepcopy(job)
+    active["metadata"].update(uid="trial-job", resourceVersion="r1")
+    active["status"] = {"active": 1}
+    finished = deepcopy(active)
+    finished["metadata"].update(resourceVersion="r2")
+    finished["status"] = {"succeeded": 1, "conditions": [{"type": "Complete", "status": "True"}]}
+    for snapshot in (observed[5], observed[7]):
+        pod = snapshot["items"][0]
+        pod["metadata"].update(deepcopy(template["metadata"]))
+        pod["metadata"]["ownerReferences"][0].update(name=active["metadata"]["name"], apiVersion="batch/v1")
+        pod["spec"] = deepcopy(template["spec"])
+        pod["spec"].update(nodeName="workstation", priority=100)
+    drained = records.samples.inventory()
+    drained["metadata"]["resourceVersion"] = "after"
+    return dict(active=dict(node=observed[0], job=active, pods=observed[5]), witness=observed[4], cancelled=False,
+                finished=dict(node=observed[6], job=finished, pods=observed[7]),
+                drained=dict(node=observed[6], pods=drained))
+
+
+def arguments(options, envelope, revisions):
+    return {**options, "envelope": envelope, "revision": revisions}
+
+
+def recheck(tmp_path, options, report, actual):
+    return projection.check(**options, records=pin(tmp_path, "seen", actual),
+                            projection_sha256=report["projection_sha256"])
+
+
+@pytest.mark.parametrize("adapter,warmup", records.PAIRED_MODES)
+def test_two_consumers_share_only_in_the_offline_projection(tmp_path, observed, inputs, adapter, warmup):
+    opts, envelope, revisions = prepare(tmp_path, observed, inputs, adapter, warmup)
+    frozen = deepcopy(inputs)
+    report, job, attempt, _ = projection._project(envelope, revisions, opts)
+    args = arguments(opts, envelope, revisions)
+    assert report == projection.check(**args)
+    assert report["observations"] == "not-checked"
+    template = job["spec"]["template"]["spec"]
+    assert template["nodeSelector"][check_gpu_pair.MODE] == "paired-time-slicing"
+    assert template["affinity"]["nodeAffinity"] and not template.get("nodeName")
+    for item in template["containers"]:
+        for r in item["resources"].values():
+            assert r[check_gpu_pair.SHARED] == "1" and check_gpu_pair.GPU not in r
+    init, = template["initContainers"]
+    assert not any(k.startswith("nvidia.") for r in init["resources"].values() for k in r)
+    result = recheck(tmp_path, args, report, capture(observed, job))
+    assert result["observations"] == "matches-frozen-request"
+    assert inputs == frozen and result["terminal_phase"] == "Succeeded"
+    assert result["original_pod_absent"] and not result["physical_release_verified"]
+    assert not any(result[k] for k in ("admission", "deployed", "submitted", "reuse_authorized", "qualified",
+                                       "object_bytes_verified"))
+    text = json.dumps(result)
+    assert all(name not in text for name in ("private-", "trial-job", "spec", observed[4]["gpu_uuid"]))
+    with pytest.raises(AttemptFenced, match="disjoint"):
+        AttemptProtocol._validate_evidence(attempt, observed[4]["evidence"])
+
+
+@pytest.mark.parametrize("fault", ["request", "attempt", "mount", "stage", "node", "uid", "placement", "incomplete"])
+def test_records_that_agree_with_each_other_but_not_the_original_are_rejected(tmp_path, observed, inputs, fault):
+    opts, envelope, revisions = prepare(tmp_path, observed, inputs)
+    report, job, _, _ = projection._project(envelope, revisions, opts)
+    trial = job["spec"]["template"]
+    spec = trial["spec"]
+    if fault == "request":
+        for doc in (job, trial):
+            doc["metadata"]["annotations"]["execution.sim-platform.io/request-sha256"] = "1" * 64
+    elif fault == "attempt":
+        for doc in (job, trial):
+            doc["metadata"]["labels"]["execution.sim-platform.io/attempt"] = "attempt-other"
+    elif fault == "mount":
+        next(m for m in spec["containers"][0]["volumeMounts"] if m["name"] == "execution-inputs")["mountPath"] = "/other"
+    elif fault == "stage":
+        spec["initContainers"][0]["image"] = "registry/another@sha256:" + "c" * 64
+    elif fault == "placement":
+        spec.pop("affinity")
+    actual = capture(observed, job)
+    if fault == "node":
+        actual["active"]["node"] = deepcopy(actual["active"]["node"])
+        actual["active"]["node"]["metadata"]["name"] = "another"
+    if fault == "uid":
+        actual["witness"]["node_uid"] = "reused"
+    if fault == "incomplete":
+        del actual["drained"]
+    with pytest.raises((ValueError, AttemptFenced)):
+        recheck(tmp_path, arguments(opts, envelope, revisions), report, actual)
+
+
+@pytest.mark.parametrize("warmup", [None, {"idle_seconds": 30.0}, {"idle_seconds": True}])
+def test_malformed_warmup_cannot_select_a_different_peer_command(tmp_path, observed, inputs, warmup):
+    seconds = 1 if warmup and warmup["idle_seconds"] is True else 30
+    _, envelope, revisions = prepare(tmp_path, observed, inputs, "pi05-robocasa", seconds)
+    request = json.loads(Path(envelope[0]).read_bytes())
+    request["payload"]["invocation"]["warmup"] = warmup
+    cluster = ClusterConfiguration.from_dict(inputs["trial_values"]["clusterConfiguration"])
+    protocol = AttemptProtocol(None, cluster)
+    protocol.artifacts = projection.SavedRevisions(revisions)
+    with pytest.raises(ValueError, match="warmup"):
+        protocol.frozen_request(handler="service.native", payload=request["payload"], profile_id=request["profile_id"])
+
+
+@pytest.mark.parametrize("scenario", ["cancel", "failed", "held", "reused-ordinal", "replaced"])
+def test_only_a_consistent_exit_and_drain_match_a_recorded_request(tmp_path, observed, inputs, scenario):
+    opts, envelope, revisions = prepare(tmp_path, observed, inputs)
+    report, job, _, _ = projection._project(envelope, revisions, opts)
+    actual = capture(observed, job)
+    args = arguments(opts, envelope, revisions)
+    done = actual["finished"]
+    pod, = done["pods"]["items"]
+    status = pod["status"]
+    status["phase"] = "Failed"
+    status["containerStatuses"][0]["state"]["terminated"]["exitCode"] = 143
+    done["job"]["status"] = {"failed": 1, "conditions": [{"type": "Failed", "status": "True"}]}
+    if scenario == "cancel":
+        actual["cancelled"] = True
+        meta = done["job"]["metadata"]
+        meta["deletionTimestamp"] = records.stamp(24)
+        meta["finalizers"].append("foregroundDeletion")
+        done["job"]["status"] = {"active": 1}
+        pod["metadata"]["deletionTimestamp"] = records.stamp(30)
+    if scenario in {"failed", "cancel"}:
+        result = recheck(tmp_path, args, report, actual)
+        assert result["terminal_phase"] == "Failed" and 143 in result["exit_codes"].values()
+        assert result["cancelled"] == (scenario == "cancel")
+        assert not result["qualified"] and not result["reuse_authorized"]
+        return
+    if scenario == "held":
+        actual["drained"]["pods"]["items"].append(pod)
+    elif scenario == "reused-ordinal":
+        actual["drained"]["pods"]["metadata"]["resourceVersion"] = "before"
+    else:
+        actual["active"]["pods"]["items"][0]["status"]["containerStatuses"][0]["containerID"] += "-new"
+    with pytest.raises(ValueError):
+        recheck(tmp_path, args, report, actual)
+
+
+def test_pretrial_pin_binds_runtime_placement_and_does_not_emit_private_content(tmp_path, observed, inputs, capsys):
+    opts, envelope, revisions = prepare(tmp_path, observed, inputs)
+    cli = ["--protect-namespace", "production", "--protect-namespace", "controller",
+           "--reserve-vram-mib", "4096", "--envelope", *envelope]
+    for name in inputs:
+        cli.extend(["--" + name.replace("_", "-"), *opts[name]])
+    for revision_pin in revisions:
+        cli.extend(["--revision", *revision_pin])
+    projection.main(cli)
+    report = json.loads(capsys.readouterr().out)
+    _, job, _, _ = projection._project(envelope, revisions, opts)
+    records_pin = pin(tmp_path, "observations", capture(observed, job))
+    cli.extend(["--records", *records_pin, "--projection-sha256", report["projection_sha256"]])
+    projection.main(cli)
+    complete = capsys.readouterr().out
+    assert json.loads(complete)["observations"] == "matches-frozen-request"
+    assert "private-" not in complete and "workstation" not in complete and "trial-job" not in complete
+    for index in (cli.index("--projection-sha256") + 1, cli.index("--envelope") + 2):
+        other = cli.copy()
+        other[index] = "0" * 64
+        with pytest.raises(SystemExit) as exc:
+            projection.main(other)
+        assert exc.value.code == 2
+        error = capsys.readouterr()
+        assert not error.out and "private-" not in error.err and str(tmp_path) not in error.err
+
+
+@pytest.mark.parametrize("fault", ["cold", "wrong-pin", "bytes", "extra", "callback", "budget", "pressure", "invocation"])
+def test_input_pins_or_current_site_cannot_be_substituted(tmp_path, observed, inputs, fault):
+    opts, envelope, revisions = prepare(tmp_path, observed, inputs)
+    if fault == "cold":
+        revisions.pop()
+    elif fault == "wrong-pin":
+        Path(envelope[0]).write_bytes(b"{}")
+    elif fault == "bytes":
+        doc = json.loads(Path(revisions[0][0]).read_bytes())
+        doc["files"][0]["size_bytes"] += 1
+        revisions[0] = pin(tmp_path, "altered", doc)
+    elif fault == "extra":
+        revisions.append(revision(tmp_path, 5, {"external": b"x"})[1])
+    elif fault in {"callback", "invocation"}:
+        doc = json.loads(Path(envelope[0]).read_bytes())
+        if fault == "callback":
+            doc["callback_url"] = "https://another.invalid/internal/v1"
+        else:
+            doc["payload"]["invocation"]["frozen_operation"] = "changed"
+        envelope = pin(tmp_path, "other", doc)
+    elif fault == "budget":
+        opts["reserve_vram_mib"] += 1
+    else:
+        inputs["trial_values"]["namespaceQuota"]["requests.nvidia.com/gpu.shared"] = 0
+        opts = probe.pinned(tmp_path, inputs)
+    with pytest.raises((ValueError, KeyError)):
+        projection.check(**arguments(opts, envelope, revisions))

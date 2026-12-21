@@ -43,10 +43,15 @@ class AttemptProtocol:
         profile = self._profile(profile_id)
         if handler not in profile.handlers:
             raise ValueError("Handler is not authorized by the trusted execution profile")
-        requested = payload.get("invocation", {}).get("warmup")
-        if requested is not None:
+        invocation = payload.get("invocation", {})
+        if not isinstance(invocation, dict):
+            raise ValueError("Execution invocation must be an object")
+        # The Pod renderer and worker select prewarming by key presence.
+        if "warmup" in invocation:
+            requested = invocation["warmup"]
             seconds = self.configuration.evaluation_warmup_seconds.get(profile.id)
-            if handler != "service.native" or seconds is None or requested != {"idle_seconds": seconds}:
+            if (handler != "service.native" or seconds is None or not isinstance(requested, dict)
+                    or type(requested.get("idle_seconds")) is not int or requested != {"idle_seconds": seconds}):
                 raise ValueError("This profile does not admit the requested evaluation warmup")
         from .artifacts import OBJECT_SCHEMA
         if self.configuration.artifact_backend == "s3" or payload.get("schema") == OBJECT_SCHEMA:
