@@ -273,7 +273,8 @@ python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_
 
 ### 从构件库批量复建原生候选
 
-[批次入口](../../scripts/dev/build_native_batch.py)处理尚未取得独立发布资格的原生候选。
+当前 22 个在用角色已有独立配方，全部走[普通批量构建](#先核对整批构建)。
+[候选批次入口](../../scripts/dev/build_native_batch.py)仅用于重现尚有角色缺独立配方的历史提交。对当前提交会报告没有待构建的候选。
 它按提交变化选择角色，先核对全部选中角色的原件和构建输入，再串行使用本机 BuildKit。
 只需要核对材料时用 `--review-only`。以下首轮示例还执行有总量上限的缓存构建。
 
@@ -468,8 +469,13 @@ done
   --robocasa-repack-sha256 "$REPACK_SHA256" --scratch-root "$SCRATCH" --min-free-bytes "$RESERVE"
 ```
 
-RoboCasa 仿真端本身会载入评测入口及客户端。另给已留存的本地 OpenPI 分支重打包件摘要，
-按原始内容清单核验全部文件。保留该分支原件引用，不能用重打包摘要签发官方归档收据。
+`bench-robocasa` 走[普通构建](#先核对整批构建)，使用[仿真配方](../../config/runtime-specs/robocasa/evaluation-image-build.json)
+和 `robocasa-bench` 目标。离机恢复时，连同基础镜像、平台包、Debian 包、仿真 wheel 和两个稀疏 Git 包，
+携带[两项共用原件](../../config/runtime-specs/policy-pi05-robocasa/image-fork.lock.json)及包含它们的构件目录追加链。
+仿真端需要载入评测入口和客户端，与 `policy-openpi-robocasa` 共同使用本地 OpenPI 分支重打包件
+及原始固定源码安装回执。两端均核对分支全部文件、评测协议和回执。保留回执原始字节，
+不能根据重打包件重签官方归档收据。场景资产和模型另按运行时约定只读提供。
+
 共享 GPU 的两个容器也要各自核对源码。Octo 只核对策略所用的协议文件，模拟器文件由 `bench-simpler` 核对。
 
 要核对 RoboCasa 仿真端，需同时给出重打包件和**原始**固定源码安装回执。下面的检查在临时目录还原源码，
@@ -488,6 +494,9 @@ python -B -m scripts.dev.check_robocasa_inputs \
 声明变化或额外冲突都会阻止相应检查通过。可选依赖、求解器、真实安装和原生任务另验。
 此配置不覆盖数据转换、回放、训练和独立策略容器。
 
+仿真端不安装上游声明的 `lerobot==0.3.3` 和 `tianshou==0.4.10`。两者的依赖约束分别与本版 Gymnasium 和 Protobuf 锁冲突。
+镜像内的 `pip check` 必须恰好报告上述两项缺失，同时单独核验控制器所需的 `qpsolvers[quadprog]`。任何新的缺项或版本偏差均会中止构建。
+
 要单独检查[仿真镜像材料](../../config/runtime-specs/robocasa/image-inputs/evaluation.json)，
 在上面的命令末尾增加 `--check-simulation-context "$INPUTS" "$INPUTS_SHA256" --max-base-tar-bytes "$LIMIT"`。
 两个基础镜像的索引和包清单可来自同一构件库的不同固定批次。每个基础镜像各自受解压字节上限约束。
@@ -496,7 +505,7 @@ python -B -m scripts.dev.check_robocasa_inputs \
 只放入选定源码，不带场景资产。临时目录随检查结束清理。成功时返回 0，报告保留上游冲突和
 `simulation_context`。此模式未执行安装、镜像构建或仿真，不改变发布目录。
 
-在获准执行固定离线构建后，把本次上下文检查的 JSON 与独立 SHA-256 一起交给[原生候选构建器](../../scripts/dev/build_native_candidate.py)。
+仅在复核旧候选时，把本次上下文检查的 JSON 与独立 SHA-256 一起交给[原生候选构建器](../../scripts/dev/build_native_candidate.py)。
 它需要干净的同一提交、同库基础镜像索引、构件目录、原始回执和可用的本地 Docker 基础镜像。
 构件库中已验证的原始回执副本也可以作为输入。构建前再次装配并逐项比对，不接收现成上下文。
 
@@ -698,6 +707,8 @@ python3 scripts/dev/manage_release_images.py resume-updates --site "$SITE_CONFIG
 重新生成事件，已核验的普通镜像可按实际输入复用。换站点或还原到不同目录时先核对站点身份。
 
 原生构建回执按其源码提交核对系统锁、解释器、导入清单、运行时绑定和可编辑安装目录。
+共用编译器锁与二进制检查工具变化时，复核 LIBERO、RoboTwin、RoboDojo 两侧和两套复用同一 evdev 成品的 OpenPI 策略。已锁 wheel 仍按原始摘要匹配，重新编译和换锁另行验证。
+跨过 Octo 和 OpenPI 构建片段退役的提交时，两个已知片段的删除只触发相关策略镜像。片段重新出现、内容变化或其他未知站点文件变化仍触发配置复核。
 MimicGen 兼容性清单和两份包锁按新旧配方选择使用者。构建源码包的公共工具变化还需重验 LIBERO CPU 回放。
 安装与协议目录的 README、本机安装编排入口 `scripts/setup/reproduce.py` 不触发镜像重建。
 分离部署中由应用工厂装配的导入回执、采集控制、计划检查、验收登记和生成发布模块只触发控制面。
