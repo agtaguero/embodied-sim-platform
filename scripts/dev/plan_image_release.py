@@ -37,11 +37,15 @@ def verify_wheels(lines, wheels, version):
 
 def verify_backend(spec, native, role, descriptor, read):
     """Use the same committed backend tool identities for staging and publication."""
-    if role == "gen-maniskill" and "build_inputs" in spec:
-        if __package__:
-            from . import maniskill_physics
-        else:
-            import maniskill_physics
+    if __package__:
+        from . import maniskill_physics
+    else:
+        import maniskill_physics
+    # Older committed descriptors had no archive. Preserve their receipts for
+    # rollback and retirement without accepting a library they never declared.
+    if role in maniskill_physics.TARGETS and "build_inputs" in spec:
+        if descriptor != maniskill_physics.TARGETS[role][0]:
+            raise ValueError("Unexpected PhysX recipe for role")
         items = build.locked_build_inputs(spec)
         maniskill_physics.check_inputs(items)
         if native.get("build_inputs") != items or native.get("physx_library") != maniskill_physics.identity(read):

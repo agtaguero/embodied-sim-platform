@@ -203,7 +203,7 @@ def compare(root, base, target, catalog, roles):
 
     def affected(path):
         if path == "scripts/dev/maniskill_physics.py":
-            return {"gen-maniskill"}
+            return {"gen-maniskill", "bench-maniskill", "policy-maniskill-torch"}
         if path == "config/requirements/candidate-sdist-builder.lock.txt":
             return {"bench-robotwin"}
         if path in {"scripts/dev/build_candidate_sdists.py", "scripts/dev/sdist_products.py",

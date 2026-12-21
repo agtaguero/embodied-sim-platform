@@ -1033,11 +1033,11 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     inventory = {"runtimes": [], "sources": [], "catalog_bindings": {}}
     if "build_inputs" in spec:
         inventory["build_inputs"] = verify_build_inputs(spec, store)
-    if descriptor == context / "config/runtime-specs/maniskill/generation-image-build.json":
-        if __package__:
-            from . import maniskill_physics
-        else:
-            import maniskill_physics
+    if __package__:
+        from . import maniskill_physics
+    else:
+        import maniskill_physics
+    if descriptor in {context / maniskill_physics.GENERATION, context / maniskill_physics.EVALUATION}:
         inventory["physx_library"] = maniskill_physics.stage(
             store, materials, inventory.get("build_inputs", []), lambda name: (context / name).read_bytes()
         )
@@ -1237,8 +1237,13 @@ def native_recipe(args, context):
     if (not entry or entry.get("dockerfile") != "config/kubernetes/images/Dockerfile.native"
             or entry.get("materials") != selected.as_posix() or not NAME.fullmatch(entry.get("target", ""))):
         raise ValueError("Native image role and build recipe do not match the selected commit")
-    if (role == "gen-maniskill") != (entry["target"] == "maniskill-generation"):
-        raise ValueError("ManiSkill generation requires its dedicated PhysX image target")
+    if __package__:
+        from . import maniskill_physics
+    else:
+        import maniskill_physics
+    for key, (path, target) in maniskill_physics.TARGETS.items():
+        if (role == key) != (entry["target"] == target) or (role == key and selected.as_posix() != path):
+            raise ValueError("ManiSkill requires its registered PhysX recipe and image target")
     return descriptor, role, entry["target"]
 
 

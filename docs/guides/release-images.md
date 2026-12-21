@@ -240,9 +240,9 @@ python3 -B scripts/dev/build_image_batch.py --initial --commit "$COMMIT" \
    暂停记录本身不能充当回执。
    检查点不许可部署，不能据此覆盖旧文件或跳过验收。
 
-### ManiSkill 生成镜像的 PhysX 库
+### ManiSkill 仿真镜像的 PhysX 库
 
-`gen-maniskill` 从构件库读取固定的单文件归档。若缺件，指定已核验的
+`gen-maniskill` 与 `bench-maniskill` 从构件库复用同一份单文件归档。若缺件，指定已核验的
 `libPhysXGpu_64.so` 原件与新的空目录，在当前构建提交执行以下命令。
 
 ```bash
@@ -251,9 +251,14 @@ python scripts/dev/maniskill_physics.py --library "$PHYSX_FILE" --output-directo
 
 工具按 `config/runtime-specs/maniskill/ppo-checkpoints.json` 核对文件大小和摘要，
 输出的文件名、字节数和 SHA-256 必须与同目录 `generation-image-build.json`
-的 `build_inputs` 完全一致。按下文的构件追加流程用 `--role gen-maniskill` 入库。
-构建时复核归档与库本身，镜像内再以执行用户核对安装路径和内容。任务只提供轨迹
-和元数据，禁止从回放包加载动态库。检查通过仍需在分配的设备上验证实际回放。
+和 `image-build.json` 的 `build_inputs` 一致。已有归档可直接复用，缺件时按
+下文的构件追加流程用 `--role gen-maniskill` 入库一次。评测两侧共用材料清单
+和解释器，只有仿真侧与生成镜像复制经过核验的库层，`policy-maniskill-torch`
+不带这份动态库。构建、装配发布计划时分别核对原始库与归档的绑定。
+
+通用环境运行可直接使用镜像内的 CUDA 物理库。配对评测仍按已登记的模型修订
+核验专属输入。回放包只提供轨迹和元数据，禁止从中加载动态库。设备上的实际
+运行、渲染和任务成功判定需要分开验证。
 
 ### RoboCasa 原始示范回放材料
 

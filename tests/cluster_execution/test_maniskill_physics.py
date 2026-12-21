@@ -78,18 +78,30 @@ def test_stage_enforces_canonical_payload_even_given_a_new_outer_pin(tmp_path, f
         assert not list(staged.iterdir())
 
 
-def test_build_and_promotion_use_the_same_generation_library():
-    spec = json.loads((ROOT / RECIPE).read_bytes())
-    args = SimpleNamespace(capability="native", role="gen-maniskill", native_build=RECIPE)
-    assert build.native_recipe(args, ROOT) == (ROOT / RECIPE, args.role, "maniskill-generation")
+@pytest.mark.parametrize("role, recipe, target", [
+    ("gen-maniskill", RECIPE, "maniskill-generation"),
+    ("bench-maniskill", RECIPE.with_name("image-build.json"), "maniskill-bench"),
+    ("policy-maniskill-torch", RECIPE.with_name("image-build.json"), "maniskill-policy"),
+])
+def test_build_and_promotion_use_the_same_library(role, recipe, target):
+    spec = json.loads((ROOT / recipe).read_bytes())
+    assert spec["build_inputs"] == json.loads((ROOT / RECIPE).read_bytes())["build_inputs"]
+    args = SimpleNamespace(capability="native", role=role, native_build=recipe)
+    assert build.native_recipe(args, ROOT) == (ROOT / recipe, args.role, target)
     row = physics.identity(lambda name: (ROOT / name).read_bytes())
     native = {"physx_library": row, "build_inputs": spec["build_inputs"]}
-    plan_image_release.verify_backend(spec, native, args.role, str(RECIPE), reader(row))
+    plan_image_release.verify_backend(spec, native, args.role, str(recipe), reader(row))
     for changed in (dict(native, physx_library=dict(row, sha256="0" * 64)), dict(native, build_inputs=[]), {}):
         with pytest.raises(ValueError, match="PhysX"):
-            plan_image_release.verify_backend(spec, changed, args.role, str(RECIPE), reader(row))
+            plan_image_release.verify_backend(spec, changed, args.role, str(recipe), reader(row))
     with pytest.raises(ValueError, match="Unexpected PhysX"):
-        plan_image_release.verify_backend(spec, native, "bench-maniskill", str(RECIPE), reader(row))
+        plan_image_release.verify_backend(spec, native, role, "wrong.json", reader(row))
+    with pytest.raises(ValueError, match="Unexpected PhysX"):
+        plan_image_release.verify_backend(spec, native, "bench-libero", str(recipe), reader(row))
+    historical = {k: v for k, v in spec.items() if k != "build_inputs"}
+    plan_image_release.verify_backend(historical, {}, role, str(recipe), reader(row))
+    with pytest.raises(ValueError, match="Unexpected PhysX"):
+        plan_image_release.verify_backend(historical, native, role, str(recipe), reader(row))
     with pytest.raises(ValueError, match="PhysX"):
         physics.identity(reader(dict(row, path="other/lib.so")))
     with pytest.raises(ValueError, match="single"):

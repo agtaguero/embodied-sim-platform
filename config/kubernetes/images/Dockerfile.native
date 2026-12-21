@@ -67,10 +67,13 @@ ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
-# Public replays supply data only. CUDA PhysX comes from the locked image.
-FROM native-runtime AS maniskill-generation
+# Public replays and generic benchmark scenes supply data only. Validate the
+# shared CUDA library as the runtime user before selecting a simulation target.
+FROM native-runtime AS maniskill-physics
 COPY --link --chmod=0444 native-materials/libPhysXGpu_64.so /app/.runtimes/assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so
 RUN --network=none python -c 'import json, sys; from pathlib import Path; from local_platform.generation.source_replay import physx_library_identity; lock=json.loads(Path("config/runtime-specs/maniskill/ppo-checkpoints.json").read_bytes())["physx_library"]; sys.exit(physx_library_identity("/app") != dict(lock, path="/app/"+lock["path"]))'
+
+FROM maniskill-physics AS maniskill-generation
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
@@ -82,6 +85,8 @@ ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
 RUN --network=none python -c 'import json; from pathlib import Path; from local_platform.maniskill_execution.preflight import inspect_interpreter; inspect_interpreter(Path("/app"), json.loads(Path("config/runtime-specs/maniskill/native-evaluation.json").read_bytes()))'
 
 FROM maniskill-evaluation AS maniskill-bench
+# Policy-only containers share the interpreter and build inventory, not this layer.
+COPY --link --from=maniskill-physics /app/.runtimes/assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so /app/.runtimes/assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

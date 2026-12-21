@@ -1,4 +1,4 @@
-"""Package the registered PhysX library for offline ManiSkill generation builds."""
+"""Package the registered PhysX library for offline ManiSkill builds."""
 
 import argparse
 from hashlib import sha256
@@ -10,6 +10,13 @@ import tarfile
 import tempfile
 
 
+GENERATION = "config/runtime-specs/maniskill/generation-image-build.json"
+EVALUATION = "config/runtime-specs/maniskill/image-build.json"
+TARGETS = {
+    "gen-maniskill": (GENERATION, "maniskill-generation"),
+    "bench-maniskill": (EVALUATION, "maniskill-bench"),
+    "policy-maniskill-torch": (EVALUATION, "maniskill-policy"),
+}
 LOCK = "config/runtime-specs/maniskill/ppo-checkpoints.json"
 LIBRARY = ".runtimes/assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so"
 ARCHIVE = "maniskill-physx-linux-amd64.tar"

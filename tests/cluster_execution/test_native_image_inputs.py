@@ -12,6 +12,8 @@ import pytest
 
 from scripts.dev import build_capability_image as build
 from scripts.dev import image_promotion as promotion
+from scripts.dev import maniskill_physics as physics
+from .test_image_materials import catalog as material_catalog
 
 
 SPEC = Path("config/runtime-specs/maniskill/image-build.json")
@@ -53,6 +55,19 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
         (root / name).mkdir(parents=True, exist_ok=True)
         (root / name / "placeholder").touch()
     catalog = json.loads((root / CATALOG).read_bytes())
+    # Verify a miniature library through the real sealed catalog and build CLI.
+    raw = tmp_path / "physx"
+    raw.write_bytes(b"test PhysX")
+    library = {"path": physics.LIBRARY, "size_bytes": raw.stat().st_size, "sha256": sha256(raw.read_bytes()).hexdigest()}
+    (root / physics.LOCK).write_text(json.dumps({"physx_library": library}))
+    item = physics.prepare(raw, tmp_path / "incoming", library)
+    descriptor["build_inputs"] = [item]
+    (root / SPEC).write_text(json.dumps(descriptor))
+    archive = (tmp_path / "incoming" / item["filename"]).read_bytes()
+    manifest, pin = material_catalog(tmp_path, (archive, {"kind": "build-input", "filename": physics.ARCHIVE}))
+    monkeypatch.setattr(build, "stage_wheels", lambda *args, **kwargs: {})
+    monkeypatch.setattr(build, "debian_packages", lambda *args, **kwargs: {})
+    monkeypatch.setattr(build, "offline_builder", lambda *_: None)
     source = commit(root)
     expected = {"path": SPEC.as_posix(), "sha256": sha256((root / SPEC).read_bytes()).hexdigest()}
     # Neither the input selector nor promotion can consume a newer uncommitted tree.
@@ -74,6 +89,7 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
         commands.append(command[command.index("--target") + 1])
         directory = Path(command[-1]) / "native-materials"
         dependencies = json.loads((directory / "dependencies.json").read_bytes())
+        assert (directory / physics.MEMBER).read_bytes() == raw.read_bytes()
         assert set(dependencies) == {"runtimes", "catalog_bindings"}
         assert "staged_wheels" not in dependencies["runtimes"][0]
         assert revision not in (directory / "dependencies.json").read_text()
@@ -90,12 +106,15 @@ def test_maniskill_roles_share_locked_inputs_but_select_distinct_entries(tmp_pat
     for role, flags in [("bench-maniskill", []), ("policy-maniskill-torch", ["--role", "policy-maniskill-torch"])]:
         receipt = tmp_path / (role + ".json")
         monkeypatch.setattr(sys, "argv", ["builder", "native", "--commit", source, *flags, "--receipt", str(receipt),
+                                         "--material-catalog", str(manifest), "--catalog-sha256", pin,
                                          "--source-directory", str(sources), "--native-build", str(root / SPEC)])
         build.main()
         row = json.loads(receipt.read_bytes())
         results.append(row)
         assert row["role"] == role and row["native_recipe"] == expected
         assert row["platform_lock_sha256"].keys() == {"resource", "runtime"}
+        assert row["material_catalog"]["objects"] == [item["sha256"]]
+        assert row["native"]["physx_library"] == library
         assert row["native"]["catalog_bindings"] == {}
         assert row["native"]["sources"][0]["commit"] == revision
         assert promotion.check_receipt(row, catalog)[2] == NATIVE.as_posix() + "#" + commands[-1]

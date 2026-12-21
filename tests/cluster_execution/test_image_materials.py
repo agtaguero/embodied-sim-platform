@@ -203,7 +203,7 @@ def test_offline_plan_lists_every_candidate_once_per_compatible_lock(tmp_path, c
     assert len({row["name"] for row in auxiliary}) == len(auxiliary) == 7
     for row in auxiliary:
         if row["name"] == "maniskill-physx-linux-amd64.tar":
-            assert row["roles"] == ["gen-maniskill"]
+            assert row["roles"] == ["bench-maniskill", "gen-maniskill", "policy-maniskill-torch"]
         elif row["name"].startswith("openpi-robocasa-"):
             assert row["roles"] == ["bench-robocasa", "policy-openpi-robocasa"]
         else:
