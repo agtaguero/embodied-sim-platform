@@ -81,3 +81,117 @@ def test_restore_verifies_versions_again_before_admission(postgres_credentials, 
         resume(empty_postgres_target, vault, restored, object_credential=secret)
     with connect(empty_postgres_target) as recovered_db:
         assert recovered_db.execute("SELECT state FROM domain_authority WHERE singleton").fetchone() == ("FROZEN",)
+
+
+def _offline_export(source, monkeypatch):
+    import secrets
+    from fastapi.testclient import TestClient
+    from local_platform.app.factory import create_app
+    from tests.generation.test_generation_dataops import dataset
+
+    token = secrets.token_hex(32)
+    monkeypatch.setenv("SIM_PLATFORM_AUTH_TOKEN", token)
+    with TestClient(create_app(source), headers={"Authorization": "Bearer " + token}) as client:
+        manifest, arrays, _ = dataset(client.app.state.generation)
+        reply = client.post("/api/datasets/example/exports", json={"format": "native_hdf5"})
+        assert reply.status_code == 201, reply.text
+        url = reply.json()["download_url"]
+        content = client.get(url)
+        assert content.status_code == 200
+        return manifest, arrays, url, content.content
+
+
+def _cold_read(api, manifest, arrays, url, content):
+    from io import BytesIO
+    import h5py
+    import numpy as np
+
+    part = api.get(url, headers={"Range": "bytes=1-4"})
+    assert part.status_code == 206 and part.content == content[1:5]
+    response = api.get(url)
+    assert response.status_code == 200 and response.content == content
+    assert response.headers["etag"] == part.headers["etag"] == '"' + sha256(content).hexdigest() + '"'
+    with h5py.File(BytesIO(response.content)) as file:
+        assert json.loads(file.attrs["manifest_json"]) == manifest
+        episode = file["data/demo_0"]
+        assert episode.attrs["num_samples"] == 2
+        for key, values in arrays.items():
+            np.testing.assert_array_equal(episode[key][:], values)
+            assert episode[key].dtype == values.dtype
+
+
+def test_cold_read_after_cutover_write_and_joint_restore(
+    postgres_credentials, empty_postgres_target, controllers, objects, tmp_path, monkeypatch
+):
+    """Old downloads and post-cutover receipts survive losing the original file roots."""
+    from local_platform.cluster_execution.artifact_store.bundles import freeze_inputs
+    from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+    from local_platform.migration import artifacts as history, importer
+    from local_platform.migration.materialize import materialize
+    from local_platform.migration.postgres_backup import backup, restore, resume
+    from local_platform.migration.reverse import freeze_target, reverse
+    from local_platform.migration.snapshot import capture
+    from local_platform.persistence.postgres import connect
+    from tests.control_plane import test_postgres_public_domains as public, test_postgres_split as split
+
+    source, offline, files = (tmp_path / p for p in ("original", "offline", "controller"))
+    with monkeypatch.context() as local:
+        original = _offline_export(source, local)
+    db = postgres_credentials[0]
+    snapshot = capture(source, offline)
+    importer.import_snapshot(db, offline)
+    materialize(offline, files)
+    importer.activate(db, source_id=snapshot["source_id"], source=source, vault=offline, current_files=files)
+    ctl = controllers[0]
+    secret, storage = objects
+    store = ArtifactStore(ctl.store, storage)
+    history.import_snapshot(store, offline)
+    history.verify_snapshot(store, offline)
+    payload = freeze_inputs(store, {"dataset/case.json": b'{"i":7}'},
+                            {"case": {"$input": "dataset/case.json"}}, storage_mib=1024)
+    task = dict(scope="test", run_id="pre-backup", handler="cpu.probe", payload=payload)
+    key = {"Idempotency-Key": "request-before-restore"}
+    with split.api_role(db, tmp_path / "first-api-db") as api_db:
+        headers = public.configure_public(objects, api_db, ctl, tmp_path, monkeypatch)
+        monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(tmp_path / "first-cache"))
+        with public.live_replica(tmp_path / "first-api", headers) as api:
+            assert api.get(original[2]).content == original[3]
+            reply = api.post("/api/v2/tasks", headers=key, json=task)
+            assert reply.status_code == 202, reply.text
+            accepted = reply.json()
+            status = accepted["status_url"]
+            cancelled = api.post(status + "/cancel", headers={"Idempotency-Key": "cancel"},
+                                 json={"expected_revision": accepted["revision"]})
+            assert cancelled.json()["status"] == "CANCELLED"
+    freeze_target(db, files)
+    assert artifacts.tasks.create(ctl, "fenced").status_code == 503
+    with pytest.raises(ValueError, match="Versioned task history"):
+        reverse(db, offline, files, tmp_path / "cannot-downgrade")
+
+    vault, recovered = tmp_path / "joint", tmp_path / "recovered"
+    saved = backup(db, files, vault, object_credential=secret)
+    assert saved["object_revisions"] >= 2 and not saved["replica_checked"]
+    for directory in (source, offline, files):
+        directory.rename(directory.with_suffix(".disconnected"))
+    options = dict(object_credential=secret, recovery_sha256=saved["sha256"])
+    restored = restore(empty_postgres_target, vault, recovered, **options)
+    assert restored["state"] == "FROZEN" and restored["sha256"] == saved["sha256"]
+    active = resume(empty_postgres_target, vault, recovered, clients=[ctl.executor.client], **options)
+    assert active["state"] == "ACTIVE" and active["recovery_sha256"] == saved["sha256"]
+    cache = tmp_path / "empty-cache"
+    monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(cache))
+    with split.api_role(empty_postgres_target, tmp_path / "restored-api-db") as (path, _):
+        monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(path))
+        assert not cache.exists()
+        with public.live_replica(tmp_path / "new-api", headers) as api:
+            _cold_read(api, *original)
+            replay = api.post("/api/v2/tasks", headers=key, json=task)
+            assert replay.status_code == 202 and replay.json() == accepted
+            current = api.get(status).json()
+            assert current["status"] == "CANCELLED" and current["revision"] == cancelled.json()["revision"]
+            another = api.post("/api/v2/tasks", headers={"Idempotency-Key": "after-restore"},
+                               json=dict(task, run_id="after-restore"))
+            assert another.status_code == 202 and another.json()["id"] != accepted["id"]
+    with connect(empty_postgres_target) as db_after:
+        assert db_after.execute("SELECT count(*) FROM tasks").fetchone() == (2,)
+    assert artifacts.tasks.create(ctl, "still-fenced").status_code == 503

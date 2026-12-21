@@ -34,6 +34,10 @@ historical_ledger = comparison.saved
 @pytest.fixture
 def public_environment(objects, api_db, postgres_credentials, base_rig, tmp_path, monkeypatch):
     activate(postgres_credentials[0], empty=True)
+    return configure_public(objects, api_db, base_rig, tmp_path, monkeypatch)
+
+
+def configure_public(objects, api_db, base_rig, tmp_path, monkeypatch):
     base, path = split.split_config(base_rig, tmp_path)
     config = replace(base, artifact_backend="s3", volumes=(), controller_input_root=None, controller_output_root=None)
     doc = asdict(config)

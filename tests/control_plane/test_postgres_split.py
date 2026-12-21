@@ -1,6 +1,6 @@
 """Independent HTTP and orchestration entry points with PostgreSQL and a simulated Kubernetes API."""
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import asdict, replace
 import json
 import os
@@ -42,19 +42,23 @@ def split_config(base_rig, tmp_path):
 
 @pytest.fixture
 def api_db(postgres_credentials, tmp_path):
+    with api_role(postgres_credentials[0], tmp_path / "api-db-credential") as binding:
+        yield binding
+
+
+@contextmanager
+def api_role(credential, path):
     import psycopg
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
     from local_platform.persistence.access import grant_api_role
 
-    credential, _ = postgres_credentials
     role = "test_api_" + secrets.token_hex(12)
     dsn = credential.read_text().strip()
     with psycopg.connect(dsn, autocommit=True) as db:
         db.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(role)))
         try:
             grant_api_role(credential, role)
-            path = tmp_path / "api-db-credential"
             with path.open("xb") as stream:
                 path.chmod(0o600)
                 stream.write(make_conninfo(dsn, options="-c role=" + role).encode())
