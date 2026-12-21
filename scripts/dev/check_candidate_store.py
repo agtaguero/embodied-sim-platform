@@ -9,12 +9,13 @@ import subprocess
 
 if __package__:
     from . import build_staged_image as staged, image_promotion, local_build_inventory as inventory
-    from . import local_image_store as store
+    from . import local_image_store as store, site_build_evidence
 else:
     import build_staged_image as staged
     import image_promotion
     import local_build_inventory as inventory
     import local_image_store as store
+    import site_build_evidence
 
 
 def _stamp(path):
@@ -142,12 +143,19 @@ def main(argv=None):
     parser.add_argument("--limits", nargs=2, metavar=("FILE", "SHA256"), help="Pinned whole-store and role budgets")
     parser.add_argument("--verify-diff-ids", type=int, metavar="MAX_TAR_BYTES_PER_IMAGE")
     parser.add_argument("--check-docker", action="store_true", help="Compare with the local Docker inventory")
+    parser.add_argument("--batch", nargs=2, metavar=("FILE", "SHA256"), help="Forecast minimum layouts for a completed local batch")
+    parser.add_argument("--build-limits", nargs=2, metavar=("FILE", "SHA256"), help="Engine limits pinned by --batch")
     args = parser.parse_args(argv)
     try:
+        if (args.batch or args.build_limits) and not (args.batch and args.build_limits and args.inventory and args.limits):
+            parser.error("Batch sizing requires --inventory, --limits, --batch and --build-limits")
         if args.inventory:
             if args.check_docker or args.verify_diff_ids is not None:
                 parser.error("Select receipts to verify layers or check Docker")
-            report = store.inventory(args.store, store.budget.read_limits(args.limits))
+            targets = site_build_evidence.capacity_targets(args.batch, args.build_limits) if args.batch else None
+            report = store.inventory(args.store, store.budget.read_limits(args.limits), targets=targets)
+            if targets:
+                report["batch"].update(batch_sha256=args.batch[1], build_limits_sha256=args.build_limits[1])
             report["limits_sha256"] = args.limits[1] if args.limits else None
             print(json.dumps(report, sort_keys=True, indent=2, allow_nan=False))
             return int(bool(report["blockers"]))

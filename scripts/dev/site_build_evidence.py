@@ -85,6 +85,25 @@ def _batch(report, event, limits, limit_hash):
     ), "completed site batch")
 
 
+def capacity_targets(batch, limits):
+    """Read only the claimed configs for sizing. Release still requires independent selection and receipts."""
+    report = _read(*batch)
+    roles = report["roles"]
+    if not isinstance(roles, dict) or not re.fullmatch("[a-f0-9]{40}", report["source_commit"]):
+        raise ValueError("Expected a completed local image batch at a full commit")
+    event = {key: report[key] for key in ("source_commit", "inputs_sha256", "event_id")}
+    _batch(report, {**event, "rebuild": sorted(roles)}, _read(*limits), limits[1])
+    for name, row in roles.items():
+        tag = row["tag"].removeprefix(single.inventory.PREFIX + name + ":")
+        match = single.inventory.TAG.fullmatch(tag)
+        if (not single.inventory.ROLE.fullmatch(name) or not single.inventory.ID.fullmatch(row["local_id"])
+                or tag == row["tag"] or not match or match[1] != "build" or match[2] != report["source_commit"][:12]
+                or not all(re.fullmatch("[a-f0-9]{64}", value) for value in
+                           (report["inputs_sha256"], row["staged_sha256"], row["receipt_sha256"]))):
+            raise ValueError("Expected an ordinary local image and receipt per role")
+    return {name: row["local_id"] for name, row in roles.items()}
+
+
 def _pair(root, event, role, row, paths, inputs, extensions):
     staged_path, local_path, sealed_path, sealed_hash = paths
     staged = _read(staged_path, row["staged_sha256"])

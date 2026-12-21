@@ -870,6 +870,10 @@ MimicGen 的四棵源码树由登记任务确定。构建和发布共用
 python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
   --inventory --limits "$STORE_LIMITS" "$STORE_LIMITS_SHA256"
 
+python3 -B scripts/dev/check_candidate_store.py --store "$CANDIDATES" \
+  --inventory --limits "$STORE_LIMITS" "$STORE_LIMITS_SHA256" \
+  --batch "$BATCH" "$BATCH_SHA256" --build-limits "$LIMITS" "$LIMITS_SHA256"
+
 python3 scripts/dev/local_image_store.py --store "$CANDIDATES" \
   --receipt "$LOCAL_RECEIPT" --receipt-sha256 "$LOCAL_RECEIPT_SHA256" \
   --limits "$STORE_LIMITS" "$STORE_LIMITS_SHA256" \
@@ -879,6 +883,11 @@ python3 scripts/dev/local_image_store.py --store "$CANDIDATES" \
   --receipt "$BUILD_RECEIPT" --receipt-sha256 "$BUILD_RECEIPT_SHA256" \
   --max-tar-bytes "$LIMIT_BYTES" --verify
 ```
+
+自动封存前用第二条命令估算整批最少需要的布局数。传入批量构建完成的报告与当时的引擎预算，
+同时检查新建和复用的本地镜像。同角色未找到该配置摘要时必增一个布局。全库或任一角色确定超限则退出 1。
+`batch.possible_reuse` 只表示同角色有相同配置，清单和压缩层仍需核对，不能据此确认零增量或放行发布。
+预估不预留名额，也不预测额外字节，逐次封存仍在写锁内复核。普通构建与缓存测试无需封存名额。
 
 `--inventory` 只读盘点整库，无需回执或 Docker，不复验压缩层内容。配置、清单和压缩层的共享对象在全库只计一次，
 每个角色内另行去重。同角色同清单复核通过后增量为零，即使预算已调低也可重复封存。另一角色复用同一清单时新增一个布局，

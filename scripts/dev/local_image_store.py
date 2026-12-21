@@ -242,14 +242,19 @@ def _budget(root, limit, reserve):
         raise ValueError("Insufficient candidate storage for input budget, gzip overhead and reserve")
 
 
-def inventory(root, limits=None):
+def inventory(root, limits=None, *, targets=None):
     with budget.locked(root):
         # A first export can be interrupted before the marker exists. Report only its
         # scratch names in that case, without entering them or claiming the directory.
         initialized = any(not p.name.startswith(".seal-") for p in root.iterdir())
         if initialized:
             store_root(root)
-        return dict(budget.scan(root).report(limits), initialized=initialized)
+        snapshot = budget.scan(root)
+        result = dict(snapshot.report(limits), initialized=initialized)
+        if targets is not None:
+            result["batch"] = snapshot.layout_demand(targets, limits)
+            result["blockers"] = sorted(set(result["blockers"] + result["batch"]["blockers"]))
+        return result
 
 
 def seal(root, receipt, limit, reserve, *, limits=None):

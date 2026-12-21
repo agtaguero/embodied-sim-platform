@@ -220,7 +220,9 @@ def test_reuse_and_mixed_batches_preserve_their_distinct_capacity_accounting(sit
     assert runner.main(args) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["decision"] == "reuse" and report["additional_tags"] == report["reserved_bytes"] == 0
-    verify(site, batch=engine.write(tmp_path / "reused", report), limits=lower)
+    reused = engine.write(tmp_path / "reused", report)
+    verify(site, batch=reused, limits=lower)
+    assert set(evidence.capacity_targets(reused, lower)) == {DATA, EXPORT}
     mixed = tmp_path / "mixed"
     mixed.mkdir()
     site.tags.pop(report["roles"][EXPORT]["tag"])
@@ -228,7 +230,50 @@ def test_reuse_and_mixed_batches_preserve_their_distinct_capacity_accounting(sit
     assert runner.main([*site.args, "--existing", *pin(prior), "--build-directory", str(mixed)]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["built"] == [EXPORT] and report["reserved_bytes"] == 10
-    verify(site, batch=engine.write(tmp_path / "mixed-report", report))
+    completed = engine.write(tmp_path / "mixed-report", report)
+    verify(site, batch=completed)
+    assert evidence.capacity_targets(completed, site.options["limits"]) == {
+        name: row["local_id"] for name, row in report["roles"].items()
+    }
+
+
+def test_preseal_inventory_only_counts_completed_batch_configs(site, tmp_path, capsys, monkeypatch):
+    from scripts.dev import check_candidate_store as audit
+
+    archive = tmp_path / "archive"
+    limits = dict(max_layouts=2, max_role_layouts=1, max_unique_bytes=2**24, max_role_unique_bytes=2**24)
+    cli = ["--inventory", "--limits", *engine.write(tmp_path / "store-budget", limits),
+           "--build-limits", *site.options["limits"]]
+    read = ["--batch", *site.options["batch"]]
+    batch = single.pinned(*site.options["batch"])
+    monkeypatch.setattr(single.inventory, "snapshot", lambda: pytest.fail("Docker is not required"))
+    assert audit.main(["--store", str(archive), *cli, *read]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["batch"]["possible_reuse"] == sorted([DATA, EXPORT])
+    assert info["batch"]["batch_sha256"] == site.options["batch"][1]
+    assert not info["layer_digests_checked"] and not info["deleted"]
+
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    budget = engine.write(tmp_path / "single", {**limits, "max_layouts": 1})
+    cli[2:4] = budget
+    args = ["--store", str(empty), *cli]
+    assert audit.main([*args, *read]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["blockers"] == ["max_layouts"] and info["batch"]["minimum_new_layouts"] == 2
+    assert not list(empty.iterdir())
+
+    for change in ({"schema": "sim-platform-cache-batch.v1"}, {"decision": "build"}, {"decision": "hold"},
+                   {"roles": {}}, {"deployed": True},
+                   {"roles": {name: {**row, "local_id": "invalid"} for name, row in batch["roles"].items()}}):
+        data = engine.write(tmp_path / "unverified", {**batch, **change})
+        with pytest.raises(SystemExit, match="2"):
+            audit.main([*args, "--batch", *data])
+    with pytest.raises(SystemExit, match="2"):
+        audit.main([*args, *read[:-1], "f" * 64])
+    with pytest.raises(SystemExit, match="2"):
+        audit.main([*args[:-3], *read])
+    assert not list(empty.iterdir())
 
 
 def test_batch_must_be_one_successful_readback_for_every_role(site, tmp_path):

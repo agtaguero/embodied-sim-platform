@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import fcntl
 from hashlib import sha256
 import json
@@ -95,7 +95,7 @@ def _layout(root, path, objects):
     expected = {key, image.config[7:], *(layer for _, layer in image.layers)}
     if aliases != expected:
         raise ValueError("Unexpected candidate layout members")
-    return aliases
+    return aliases, image.config
 
 
 @dataclass
@@ -103,6 +103,7 @@ class Inventory:
     objects: dict
     layouts: dict
     incomplete: list
+    configs: dict = field(default_factory=dict)
 
     def report(self, limits=None):
         by_role, manifests = defaultdict(set), defaultdict(list)
@@ -139,18 +140,31 @@ class Inventory:
                     incomplete=self.incomplete, blockers=blockers, limits=limits, layer_digests_checked=False,
                     external_references_checked=False, deleted=False)
 
+    def layout_demand(self, targets, limits):
+        """One ordinary result per role. Matching the config cannot prove manifest reuse."""
+        validate(limits)
+        missing, possible, blocked = [], [], []
+        for role, config in sorted(targets.items()):
+            owned = [key for key in self.layouts if key[0] == role]
+            if any(self.configs[key] == config for key in owned):
+                possible.append(role)
+                continue
+            missing.append(role)
+            if len(owned) >= limits["max_role_layouts"]:
+                blocked.append("max_role_layouts/" + role)
+        minimum = len(self.layouts) + len(missing)
+        if missing and minimum > limits["max_layouts"]:
+            blocked.insert(0, "max_layouts")
+        return dict(missing_roles=missing, possible_reuse=possible, minimum_new_layouts=len(missing),
+                    minimum_total_layouts=minimum, blockers=blocked, manifest_reuse_verified=False,
+                    additional_bytes_verified=False)
+
     def check_layout_room(self, role, local_id, limits):
         """Avoid an export when even a completely deduplicated layout cannot fit."""
-        if limits is None:
-            return
-        owned = [members for (name, _), members in self.layouts.items() if name == role]
-        if any(local_id[7:] in members for members in owned):
-            # Possibly a repeat. Only the full manifest and content checks can confirm it.
-            return
-        if len(self.layouts) >= limits["max_layouts"]:
-            raise ValueError("Candidate store budget exceeded: max_layouts")
-        if len(owned) >= limits["max_role_layouts"]:
-            raise ValueError("Candidate store budget exceeded: max_role_layouts/" + role)
+        if limits is not None:
+            blockers = self.layout_demand({role: local_id}, limits)["blockers"]
+            if blockers:
+                raise ValueError("Candidate store budget exceeded: " + ", ".join(blockers))
 
     def admit(self, role, selected, files, limits):
         """Only a new layout can increase usage. Existing storage remains readable under lower limits."""
@@ -199,7 +213,7 @@ def scan(root, *, pending=None):
     entries = {p.name: p for p in root.iterdir() if p != pending and p.name != MARKER}
     incomplete = list(entries.keys() - {"blobs", "manifests"})
     objects = _objects(root, incomplete) if "blobs" in entries else {}
-    layouts = {}
+    layouts, configs = {}, {}
     if "manifests" in entries:
         if not _directory(entries["manifests"]):
             incomplete.append("manifests")
@@ -210,7 +224,8 @@ def scan(root, *, pending=None):
                     continue
                 for path in role.iterdir():
                     try:
-                        layouts[role.name, path.name] = _layout(root, path, objects)
+                        key = role.name, path.name
+                        layouts[key], configs[key] = _layout(root, path, objects)
                     except (ValueError, KeyError, TypeError, AttributeError, OSError, RuntimeError):
                         incomplete.append(str(path.relative_to(root)))
-    return Inventory(objects, layouts, sorted(incomplete))
+    return Inventory(objects, layouts, sorted(incomplete), configs)

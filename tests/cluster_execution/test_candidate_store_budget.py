@@ -33,6 +33,33 @@ def files(root):
             for p in root.rglob("*") if p.is_file() and not p.is_symlink()}
 
 
+def test_projection_counts_entire_batch_and_keeps_existing_layout_readable(image):
+    first = seal(image)
+    before = files(image.root)
+    config = image.receipt["local_id"]
+    limits = {**LIMITS, "max_layouts": 1, "max_role_layouts": 1}
+    result = store.inventory(image.root, limits, targets={"web": config})
+    assert not result["blockers"]
+    assert result["batch"]["possible_reuse"] == ["web"]
+    assert result["batch"]["minimum_new_layouts"] == 0
+    assert not result["batch"]["manifest_reuse_verified"]
+    assert not result["batch"]["additional_bytes_verified"]
+
+    # A manifest or layer in the same role cannot substitute for a config ID.
+    for other in [first["manifest_digest"], next(k for k in image.objects if k != config)]:
+        result = store.inventory(image.root, limits, targets={"web": other})
+        assert result["batch"]["missing_roles"] == ["web"]
+        assert set(result["blockers"]) == {"max_layouts", "max_role_layouts/web"}
+
+    assert not store.inventory(image.root, LIMITS, targets={"control": config})["blockers"]
+    # Same config in another role still needs a new layout. Two roles require two slots.
+    result = store.inventory(image.root, LIMITS, targets={"web": config, "control": config, "worker-data": config})
+    assert result["batch"]["missing_roles"] == ["control", "worker-data"]
+    assert result["batch"]["minimum_total_layouts"] == 3
+    assert result["blockers"] == ["max_layouts"]
+    assert len(image.calls) == 1 and files(image.root) == before
+
+
 def test_whole_store_reuses_layout_and_counts_each_role_separately(image, monkeypatch):
     root = image.root
     assert store.inventory(root)["unique_bytes"] == 0 and not list(root.iterdir())
