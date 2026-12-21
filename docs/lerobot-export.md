@@ -33,6 +33,28 @@ Python 3.11，依赖见 [独立导出锁](../config/requirements/lerobot-export.
 
 当前环境和重测状态见[工程状态](status.md)，导出队列与部署待办见[部署审计](design/scheduling-deployment-audit.md)。
 
+## 多种场景尺寸的 RoboCasa 回放复验
+
+不同的厨房场景可能带有不同长度的 `state__mujoco_flattened`。保留原样 HDF5 用于整批读回。
+单个 LeRobot v3 数据集仍要求字段、完整控制规格和标称频率一致。多个规格可以使用
+[离线分组复验](../scripts/validation/validate_robocasa_replay_groups.py)，不改变工作台的单包导出条件。
+
+先用 `validate_robocasa_source_replay.py` 或 `validate_robocasa_registry_replay.py`
+核对发布数据与官方原始命令。下面的 `COMMAND_AUDIT` 为对应的完整读回报告。
+仅在隔离的验证根运行。输入为只读的原生回放数据集，输出须为源目录外的新目录。
+
+```sh
+.venv/bin/python scripts/validation/validate_robocasa_replay_groups.py "$DATASET" \
+  --command-audit "$COMMAND_AUDIT" --output "$NEW_OUTPUT"
+```
+
+脚本使用既有的独立导出环境。验证导出镜像时将该脚本作为只读测试输入挂载到
+`/audit/scripts/validation/`，沿用镜像内导出器和解释器。它不进入生产镜像。
+先核对父数据集、原始示范、划分和全部候选的成功证据，再按相同格式分组。每组 ZIP
+保留原始元数据和数组，记录父数据集摘要。每组独立通过官方读取器后才写总报告
+`report.json`，可按成员摘要核对完整覆盖。中途失败的部分输出不能用作整批通过证明。
+导出不会新增原生验收资格。原生状态不补零，未改变动作、拆分或原始成功语义。
+
 ## 格式与语义
 
 - `POST /api/datasets/{id}/exports`，请求 `{"format":"lerobot_v3"}`；响应包含

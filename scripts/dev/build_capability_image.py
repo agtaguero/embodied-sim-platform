@@ -36,6 +36,7 @@ IMAGE_TOOLS = frozenset("scripts/dev/" + name + ".py" for name in (
 HOST_VALIDATORS = (
     "scripts/validation/validate_benchmark_http.py",
     "scripts/validation/validate_media_http.py",
+    "scripts/validation/validate_robocasa_replay_groups.py",
     "scripts/validation/README.md",
 )
 # Inputs to manual setup or draft generation only. Keep the list exact.

@@ -172,6 +172,7 @@ def test_worker_archive_keeps_image_tools_and_reports_without_host_clients(repo,
                         "scripts/validation/validate_generation_capability.py", "scripts/validation/future.py",
                         "docs/validation/validation-capture-capabilities.json", "docs/validation/history.json"}
     omitted = {"scripts/validation/validate_benchmark_http.py", "scripts/validation/validate_media_http.py",
+               "scripts/validation/validate_robocasa_replay_groups.py",
                "scripts/validation/README.md", "scripts/dev/local_main_event.py", "scripts/dev/path [0].py",
                "docs/validation/log.md", "docs/validation/old/subdir/log.md"}
     first = commit(repo, **dict.fromkeys(retained, "stored"))
