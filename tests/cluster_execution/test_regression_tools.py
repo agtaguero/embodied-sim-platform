@@ -85,6 +85,7 @@ def test_only_reviewed_members_leave_their_archives(tmp_path, monkeypatch, fault
             tools.stage(*args)
     else:
         result = tools.stage(*args)
+        assert result == tools.identity(tmp_path, "revision")
         assert result["lock_sha256"] == sha256(raw).hexdigest()
         assert result["files"].keys() == {"helm", "node", "nginx"} | tools.NGINX
         for name, expected in result["files"].items():

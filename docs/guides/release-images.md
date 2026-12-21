@@ -735,14 +735,17 @@ python3 -B -S -m scripts.dev.verified_main_event "${source_event[@]}"
 python3 -B -S -m scripts.dev.verified_main_event "${source_event[@]}" --build \
   --limits "$LIMITS" "$LIMITS_SHA256" --peaks "$PEAKS" "$PEAKS_SHA256" \
   --scratch-directory "$SCRATCH" --scratch-free-bytes "$RESERVE" \
-  --test-root "$TEST_ROOT" --test-catalog-chain "$TEST_CHAIN" "$TEST_CHAIN_SHA256" \
+  --include-tools --test-root "$TEST_ROOT" --test-catalog-chain "$TEST_CHAIN" "$TEST_CHAIN_SHA256" \
   --panda-repository "$MENAGERIE_GIT" --maniskill-wheel "$MANISKILL_WHEEL" \
   --test-peak-bytes "$TEST_PEAK" --test-cache-limit-bytes "$TEST_CACHE_MAX"
 ```
 
 主线变化、账本待处理或站点暂停时停止。`noop`、`hold` 和 `deployment-review` 均不启动测试镜像。
 对需要构建的主线，在隔离回归、工具镜像回收及本机清单复核完成后再核对同一事件号，随后只构建被选中的角色。
+建议如上追加 `--include-tools`，从构件库只读提供锁定的 Helm、Node 和 Nginx，补测 Chart、前端运行时和代理。
 同一源码和测试材料复用已完成的回归，仍核对完成记录、原始回执、日志、JUnit 和实际镜像。
+工具锁、解包文件及 Nginx 启动脚本的摘要都参与复用判定。未带此参数的回归保留独立目录。
+一个事件被认领后，重试时须保持原测试选项。此入口不会启动数据库、版本桶或私库，按实际结果另报跳过项。
 不完整目录保留待查，不会自动重启测试或重新认领失败的构建。
 换用 `--cache-only "$CACHE_LIMIT"` 可仅验证构建缓存，不能与 `--build` 并用。
 入口不会安装监听器，也不会上传、改站点或部署。调用时不要让外部 PR 代码控制本机运行器。

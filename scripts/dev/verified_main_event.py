@@ -27,11 +27,13 @@ def _test_request(root, args, tree):
                               maniskill_wheel=args.maniskill_wheel, reserve_bytes=args.scratch_free_bytes,
                               peak_bytes=args.test_peak_bytes, cache_limit_bytes=args.test_cache_limit_bytes,
                               cpus=8, memory_mib=16384, timeout_seconds=5400, services_only=None,
-                              include_tools=False)
+                              include_tools=args.include_tools)
     extensions = single.offline.catalog_extensions(test, *args.inputs)
     spec, store = single.offline.open_inputs(Path(args.inputs[0]), args.inputs[1])
     _, _, chain = single.offline.extended_catalog(store.root / spec["material_catalog"], store, extensions)
     selection = dict(source_commit=args.commit, source_tree=tree, inputs_sha256=args.inputs[1], catalog_chain=chain)
+    if test.include_tools:
+        selection["tools"] = runner.regression_tools.identity(root, test.commit)
     test.output = directory / single.release.fingerprint(selection)
     runner.check_location(root, test, store)
     return test, selection
@@ -57,6 +59,10 @@ def _verified_gate(root, test, selection, completion):
     for key in ("passed", "skipped", "source_tree", "source_commit"):
         same(result[key], checked[key], "regression " + key)
     inputs = single.pinned(output / "inputs.json", result["inputs_sha256"])
+    if test.include_tools:
+        same(inputs.get("tools"), selection["tools"], "locked regression tools")
+    elif "tools" in inputs:
+        raise ValueError("Unexpected tools in the original offline test run")
     materials = inputs["materials"]
     same(materials["catalog_chain"], selection["catalog_chain"], "tool catalog")
     same(materials["local_bases"]["inputs_sha256"], selection["inputs_sha256"], "tool inputs")
@@ -117,6 +123,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     events.arguments(parser, regression=False)
     parser.add_argument("--test-root", type=Path)
+    parser.add_argument("--include-tools", action="store_true", help="Use the locked Helm, Node and Nginx fixtures")
     parser.add_argument("--test-catalog-chain", nargs=2, metavar=("FILE", "SHA256"))
     parser.add_argument("--panda-repository", type=Path)
     parser.add_argument("--maniskill-wheel", type=Path)

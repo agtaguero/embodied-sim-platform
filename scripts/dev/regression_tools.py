@@ -65,12 +65,30 @@ def _image(store, bases, source, directory, names):
     return found
 
 
-def stage(root, commit, inputs, directory, reserve):
-    """Validate a committed lock, Helm archive and selected web image layers before the test build."""
+def _lock(root, commit):
     data = updates.git(root, "cat-file", "blob", commit + ":" + LOCK)
     lock = json.loads(data)
     if lock["schema"] != "sim-platform-software-tools.v1" or lock["platform"] != "linux/amd64":
         raise ValueError("Unexpected regression tool lock")
+    files = {"helm": lock["helm"]["sha256"], "nginx": sha256(WRAPPER).hexdigest()}
+    for key, names in (("node", {"node"}), ("nginx", NGINX)):
+        members = lock[key]["members"]
+        if set(members) != names:
+            raise ValueError("Unexpected software tool inventory")
+        files.update({k: row["sha256"] for k, row in members.items()})
+    if any(not offline_oci.DIGEST.fullmatch("sha256:" + digest) for digest in files.values()):
+        raise ValueError("Invalid software tool digest")
+    return lock, dict(lock_sha256=sha256(data).hexdigest(), files=files)
+
+
+def identity(root, commit):
+    """Expected file identities for a completed run, without rereading any archives."""
+    return _lock(root, commit)[1]
+
+
+def stage(root, commit, inputs, directory, reserve):
+    """Validate a committed lock, Helm archive and selected web image layers before the test build."""
+    lock, expected = _lock(root, commit)
     spec, store = offline_oci.open_inputs(Path(inputs[0]), inputs[1])
     if shutil.disk_usage(directory.parent).free < reserve + 1024**3:
         raise ValueError("Allow a GiB above reserve to stage the software tools")
@@ -94,4 +112,6 @@ def stage(root, commit, inputs, directory, reserve):
     with _create(bin_dir / "nginx") as wrapper:
         wrapper.write(WRAPPER)
     files["nginx"] = sha256(WRAPPER).hexdigest()
-    return dict(lock_sha256=sha256(data).hexdigest(), files=files)
+    if files != expected["files"]:
+        raise ValueError("Staged software tools differ from the committed lock")
+    return expected

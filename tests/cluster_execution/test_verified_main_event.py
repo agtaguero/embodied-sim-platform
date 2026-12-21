@@ -38,7 +38,9 @@ def workstation(update, tmp_path, monkeypatch):
         assert command[command.index("-m") + 1:] == [
             "scripts.dev.local_regression", "--commit", test.commit, "--output", "/results/suite", "--reports-only",
         ]
-        assert all(flow.runner.regression_tools.MOUNT not in arg and "/service-inputs" not in arg for arg in command)
+        assert all("/service-inputs" not in arg for arg in command)
+        mount = flow.runner.regression_tools.MOUNT
+        assert any(f"dst={mount},readonly" in arg for arg in command) == test.include_tools
         w.executed.append(test.commit)
         test.output.mkdir(mode=0o700)
         if w.fault == "busy":
@@ -54,6 +56,10 @@ def workstation(update, tmp_path, monkeypatch):
         materials = dict(source_commit=test.commit, catalog_chain=keys, local_bases=dict(inputs_sha256=pin))
         data = dict(materials=materials, source=dict(tree=tree, commit=test.commit),
                     fixtures=dict(source_commit=test.commit))
+        if test.include_tools and w.fault != "missing":
+            data["tools"] = flow.runner.regression_tools.identity(root, test.commit)
+        if w.fault in {"wrong", "unexpected"}:
+            data["tools"] = {"lock_sha256": "b" * 64, "files": {"helm": "a" * 64}}
         inputs_pin = flow.runner._write(test.output / "inputs.json", data)
         before = dict(builder="default", image_rows=1, image_rows_sha256="a" * 64)
         outcome = dict(schema="sim-platform-offline-regression.v1", source_commit=test.commit, source_tree=tree,
@@ -79,6 +85,31 @@ def workstation(update, tmp_path, monkeypatch):
 def call(w, capsys, *args, expected=0):
     assert flow.main(w.args + list(args)) == expected
     return json.loads(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("fault", [None, "missing", "wrong", "unexpected"])
+def test_tool_selection_binds_the_actual_test_inventory_and_cannot_replace_a_claim(
+    workstation, capsys, monkeypatch, fault,
+):
+    w = workstation
+    expected = dict(lock_sha256="b" * 64, files={"helm": "d" * 64})
+    monkeypatch.setattr(flow.runner.regression_tools, "identity", lambda root, commit: expected)
+    w.fault = fault
+    mode = [] if fault == "unexpected" else ["--include-tools"]
+    if fault:
+        with pytest.raises(SystemExit):
+            call(w, capsys, "--build", *mode)
+        assert not (w.results / "completed.json").exists() and not w.calls
+        return
+    built = call(w, capsys, "--build", *mode)
+    assert built["regression"] == "passed" and not built["deployed"]
+    assert json.loads((w.results / "completed.json").read_bytes())["selection"]["tools"] == expected
+    repeated = call(w, capsys, "--build", *mode)
+    assert repeated["regression"] == "reused" and repeated["main_completion"] == built["main_completion"]
+    # Reusing this event with a reduced gate must neither start a second suite nor accept the first one.
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    assert len(w.executed) == 1 and len(w.calls) == 4
 
 
 def test_preview_is_read_only_and_duplicate_checks_reuse_both_results(workstation, capsys):
