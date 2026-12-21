@@ -68,6 +68,51 @@ def test_success_counts_selected_cases_and_binds_private_outputs(project, capsys
         gate.verify(root, head, receipt, sha256(receipt.read_bytes()).hexdigest())
 
 
+@pytest.mark.parametrize("name,value", [
+    ("SIM_PLATFORM_TEST_NGINX", "/opt/fixture/nginx"),
+    ("SIM_PLATFORM_TEST_NGINX_IMAGE", "sha256:" + "a" * 64),
+])
+def test_explicit_software_fixtures_reach_an_isolated_checkout(project, monkeypatch, tmp_path, name, value):
+    root, _, output = project
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("SIM_PLATFORM_TEST_NGINX", raising=False)
+    monkeypatch.delenv("SIM_PLATFORM_TEST_NGINX_IMAGE", raising=False)
+    monkeypatch.setenv(name, value)
+    monkeypatch.setenv("DOCKER_CONFIG", str(tmp_path))
+    monkeypatch.setenv("DOCKER_CONTEXT", "unrelated")
+    monkeypatch.setenv("DOCKER_HOST", "unix:///tmp/fixture.sock")
+    monkeypatch.setenv("SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT", str(tmp_path))
+    monkeypatch.setenv("SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE", "not-for-tests")
+    monkeypatch.setenv("SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE", "not-for-tests")
+    (tmp_path / "fixture").write_text(value)
+    head = commit(root, **{"tests/test_fixtures.py": f"""import os, pathlib
+def test_inputs():
+    assert 'SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE' not in os.environ
+    assert 'SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE' not in os.environ
+    external = pathlib.Path(os.environ['SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT'])
+    assert (external / 'fixture').read_text() == os.environ[{name!r}]
+    assert 'DOCKER_CONTEXT' not in os.environ
+    if {name!r} == 'SIM_PLATFORM_TEST_NGINX_IMAGE':
+        assert os.environ['DOCKER_HOST'] == 'unix:///tmp/fixture.sock'
+        config = pathlib.Path(os.environ['DOCKER_CONFIG'])
+        assert config != external and not list(config.iterdir())
+    else:
+        assert 'DOCKER_HOST' not in os.environ and 'DOCKER_CONFIG' not in os.environ
+"""})
+    result = gate.run(root, head, output)
+    assert (result["passed"], result["skipped"]) == (2, 1)
+    assert str(tmp_path) not in (output / gate.RECEIPT).read_text()
+
+
+def test_image_test_rejects_a_remote_docker_endpoint(project, monkeypatch):
+    root, head, output = project
+    monkeypatch.setenv("SIM_PLATFORM_TEST_NGINX_IMAGE", "sha256:" + "a" * 64)
+    monkeypatch.setenv("DOCKER_HOST", "tcp://example.invalid:2376")
+    with pytest.raises(ValueError, match="local Docker socket"):
+        gate.run(root, head, output)
+    assert not (output / gate.RECEIPT).exists()
+
+
 @pytest.mark.parametrize("change", ["untracked", "modified", "staged", "old", "short", "during", "inside", "link"])
 def test_reject_dirty_moved_or_ambiguous_source_and_destination(project, monkeypatch, change):
     root, head, output = project

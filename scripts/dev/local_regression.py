@@ -81,9 +81,22 @@ def run(root, commit, directory):
     directory.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory(prefix="sim-reg-") as temporary:
         work = Path(temporary)
+        # Only forward explicit software fixtures. Other SIM_PLATFORM_TEST_* settings can open live stores.
         keep = ("HOME", "PATH", "LANG", "LC_ALL", "TZ", "TMPDIR", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS",
-                "SIM_PLATFORM_TEST_PANDA_ASSETS")
+                "SIM_PLATFORM_TEST_PANDA_ASSETS", "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT",
+                "SIM_PLATFORM_TEST_NGINX", "SIM_PLATFORM_TEST_NGINX_IMAGE")
         env = {k: os.environ[k] for k in keep if k in os.environ}
+        if env.get("SIM_PLATFORM_TEST_NGINX_IMAGE"):
+            # A saved Docker context may point elsewhere. Use a fresh client directory
+            # and only the default local socket or one explicitly selected on this host.
+            endpoint = os.environ.get("DOCKER_HOST")
+            if endpoint:
+                if not re.fullmatch(r"unix:///[^\s?#]+", endpoint):
+                    raise ValueError("The Nginx image test requires a local Docker socket")
+                env["DOCKER_HOST"] = endpoint
+            client = work / "docker"
+            client.mkdir()
+            env["DOCKER_CONFIG"] = str(client)
         env.update(SIM_PLATFORM_DATA=str(work / "data"), SIM_PLATFORM_RUNTIME_HOME=str(work / "runtime"),
                    PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1", UV_OFFLINE="1", UV_PYTHON_DOWNLOADS="never",
                    NPM_CONFIG_OFFLINE="true", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONDONTWRITEBYTECODE="1")
