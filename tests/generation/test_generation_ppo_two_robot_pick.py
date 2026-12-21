@@ -22,6 +22,8 @@ from local_platform.generation.native_ppo_two_robot_pick.validation import (
 from local_platform.generation.acceptance import admission_evidence_fields
 
 MODE = 'pd_joint_delta_pos'
+FIXTURE_RUNTIME = Path(os.environ.get('SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT',
+    os.environ.get('SIM_PLATFORM_RUNTIME_ROOT', str(catalog.ROOT))))
 
 
 def box(dimension):
@@ -37,8 +39,7 @@ def image(frame):
 @pytest.fixture
 def official_action():
     """Use the fixed publisher wrapper method, without importing/starting an engine."""
-    runtime = Path(os.environ.get('SIM_PLATFORM_RUNTIME_ROOT', str(Path(__file__).resolve().parents[2])))
-    paths = list((runtime / '.runtimes/envs/maniskill/lib').glob('python*/site-packages/mani_skill/utils/wrappers/flatten.py'))
+    paths = list((FIXTURE_RUNTIME / '.runtimes/envs/maniskill/lib').glob('python*/site-packages/mani_skill/utils/wrappers/flatten.py'))
     if len(paths) != 1:
         pytest.skip('Pinned ManiSkill source not installed; no native engine is required for this test')
     source = paths[0].read_bytes()
