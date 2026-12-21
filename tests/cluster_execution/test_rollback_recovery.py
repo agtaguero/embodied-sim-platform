@@ -406,6 +406,76 @@ def chart_rollback(rollback, monkeypatch, tmp_path):
     return case
 
 
+@pytest.fixture
+def chart_withdrawal(chart_rollback):
+    """A separate upgrade failed. Helm restored the accepted values, possibly as r4."""
+    case = chart_rollback
+    state = inventory.read(case.state)
+    case.accepted = case.state.with_name("observed-r2.json")
+    current = inventory.read(case.accepted)
+    current.update(configMapUID="second", readyPods={key: ["second"] for key in ("api", "web", "orchestrator")},
+                   helmValuesSha256=release_site.settings_digest(case.history[2]))
+    digest = flow.release_chart.identity(inventory.ROOT, case.source, {})
+    current["appliedChart"] = flow.site_chart.receipt(inventory.ROOT, case.state.parent, state["current"],
+                                                     current, case.source, digest)
+    inventory.write(case.accepted, current)
+    inventory.write(case.pending, {"rollback": state["current"], "current": dict(state["rollback"], revision="r3")})
+    case.version = 4
+    case.history[4] = deepcopy(case.history[2])
+    return case
+
+
+@pytest.mark.parametrize("proven", [True, False])
+def test_withdrawal_under_new_revision_preserves_chart_review(chart_withdrawal, proven):
+    case = chart_withdrawal
+    if not proven:
+        prior = inventory.read(case.accepted)
+        prior.pop("appliedChart")
+        inventory.write(case.accepted, dict(prior, rollbackChartReview="r1"))
+    before = case.accepted.read_bytes()
+    rollback = inventory.read(case.state)["rollback"]
+    case.withdraw()
+    assert not case.pending.exists() and case.accepted.read_bytes() == before
+    assert inventory.read(case.state)["rollback"] == rollback
+    saved = inventory.read(case.state.with_name("observed-r4.json"))
+    assert "appliedChart" not in saved
+    event = case.review()
+    assert event["decision"] == "deployment-review" and event["deployment_paths"] == [flow.release_chart.CHART]
+    assert "applied_chart" not in event and saved["rollbackChartReview"] == "r2"
+
+
+def test_same_revision_withdrawal_keeps_exact_chart_readback(chart_withdrawal):
+    case = chart_withdrawal
+    case.version = 2
+    before = case.accepted.read_bytes()
+    case.withdraw()
+    assert not case.pending.exists() and case.accepted.read_bytes() == before
+    assert case.review()["applied_chart"]["source_commit"] == case.source
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_withdrawal_stops_if_accepted_chart_changes(chart_withdrawal, monkeypatch, when):
+    case = chart_withdrawal
+    before = case.state.read_bytes()
+    if when == "during":
+        read = flow.live_readback
+
+        def altered(*args, **kwargs):
+            result = read(*args, **kwargs)
+            data = inventory.read(case.accepted)
+            data.pop("appliedChart")
+            inventory.write(case.accepted, data)
+            return result
+
+        monkeypatch.setattr(flow, "live_readback", altered)
+    else:
+        inventory.write(case.accepted, dict(inventory.read(case.accepted), configMapUID="changed"))
+    with pytest.raises(ValueError, match="chart"):
+        case.withdraw()
+    assert case.pending.exists() and case.state.read_bytes() == before
+    assert not case.state.with_name("observed-r4.json").exists()
+
+
 @pytest.mark.parametrize("failure", [None, "failed-helm", "lost-reply", "ledger"])
 def test_chart_only_change_never_becomes_noop_after_rollback(chart_rollback, failure, monkeypatch):
     case = chart_rollback

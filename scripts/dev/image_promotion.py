@@ -1219,6 +1219,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("The primary Helm release must finish recovery before withdrawal")
                 rev = "r" + str(actual["version"])
                 accepted = state["current"]["revision"]
+                if rev != accepted:
+                    accepted_chart = site_chart.baseline(inventory.ROOT, directory, state["current"])
                 origin = _observation(directory, accepted)
                 expected_settings = observed_settings(origin)
                 values = [*helm, "get", "values", site["release"], "--all", "-o", "json", "--revision"]
@@ -1268,6 +1270,9 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 if expected_digest and rev == accepted and observed.get("imageBindingsDigest") != expected_digest:
                     raise ValueError("Withdrawal did not restore the last confirmed image bindings")
                 if rev != accepted:
+                    # Identical values after an external recovery cannot identify the chart Helm applied.
+                    site_chart.restored(inventory.ROOT, directory, previous["current"], observed,
+                                        state["current"], accepted_chart, executed=False)
                     inventory.validate(previous, catalog)
                     inventory.write(directory / ("observed-" + rev + ".json"), observed)
                     inventory.write(directory / ("bindings-" + rev + ".json"), observed["legacyBindings"])
