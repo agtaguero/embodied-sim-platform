@@ -106,20 +106,25 @@ def ingest(args):
         if materials.encode(expected) != materials.encode(plan):
             raise ValueError("Original plan differs from committed inputs or the pinned listing")
         manifest, parent, chain = extended_catalog(original, base, args.extension)
-        missing = {r["sha256"]: r["bytes"] for r in fetch.pending(args.stage, rows, approval)}
+        pending, archived = fetch.pending(args.stage, rows, approval, catalog=parent if args.reuse_archived else None)
+        missing = {r["sha256"]: r["bytes"] for r in pending}
         selected = {row["sha256"] for row in rows}
         result = {"plan_sha256": args.plan[1], "approved_sha256": approval, "catalog_chain": chain,
                   "source_commit": plan["source_commit"], "approved": len(rows), "missing": len(missing),
                   "roles": sorted({r for entry in plan["files"] if entry["sha256"] in selected for r in entry["roles"]}),
-                  "pending_bytes": sum(missing.values()), "verified": {}, "reused": 0,
+                  "pending_bytes": sum(missing.values()), "verified": {}, "reused": 0, "from_catalog": len(archived),
                   "append_bytes": 0, "extension": None, "installed": False, "built": False}
         additions = []
         for row in rows:
             if row["sha256"] in missing:
                 continue
             name, pin = row["filename"], row["sha256"]
-            path = args.stage / name
-            if materials.available(parent, name, pin, True, row["bytes"]):
+            path = archived.get(name, args.stage / name)
+            # pending() already checked the complete catalog object when no staged copy exists.
+            if name in archived:
+                materials.wheel_tags(name, path)
+                result["reused"] += 1
+            elif materials.available(parent, name, pin, True, row["bytes"]):
                 result["reused"] += 1
             else:
                 materials.wheel_tags(name, path)
@@ -177,6 +182,8 @@ def main(argv=None):
     parser.add_argument("--release-inventory", type=Path, required=True)
     parser.add_argument("--extension", action="append", nargs=2, default=[], metavar=("FILE", "SHA256"))
     parser.add_argument("--stage", type=Path, required=True)
+    parser.add_argument("--reuse-archived", action="store_true",
+                        help="Read archived wheels from the last verified catalog using original stage receipts")
     parser.add_argument("--append-bytes", type=int, help="Write only this exact amount of new catalog input")
     parser.add_argument("--min-free-bytes", type=int)
     args = parser.parse_args(argv)

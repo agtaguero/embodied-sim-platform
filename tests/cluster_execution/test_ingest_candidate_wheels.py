@@ -214,7 +214,88 @@ def test_stale_extension_cannot_hide_missing_or_corrupt_blobs(setup, capsys):
     assert blob.read_bytes() == b"x" * args.rows[0]["bytes"]
 
 
-def test_appending_only_the_outstanding_file_to_a_pinned_partial_batch(setup, capsys, tmp_path):
+@pytest.mark.parametrize("fault", ["blob", "catalog", "missing-receipt", "receipt", "receipt-link",
+                                   "unpaired", "stopped", "staged-damage", "hash-conflict", "orphan"])
+def test_catalog_cannot_hide_changed_or_unpaired_inputs(setup, capsys, tmp_path, monkeypatch, fault):
+    args = setup()
+    assert intake.main(args.cli + args.append) == 0
+    batch = json.loads(capsys.readouterr().out)["extension"]
+    extra = extension(args, batch)
+    first = args.rows[0]
+    name, pin = first["filename"], first["sha256"]
+    file = args.stage / name
+    control = file.with_name(name + ".json")
+    file.unlink()
+    latest = Path(extra[1])
+    if fault == "blob":
+        obj = args.library / "blobs/sha256" / pin[:2] / pin
+        obj.unlink()
+        obj.write_bytes(b"x" * first["bytes"])
+    elif fault == "catalog":
+        extra[-1] = "9" * 64
+    elif fault == "missing-receipt":
+        control.unlink()
+    elif fault == "receipt":
+        data = json.loads(control.read_bytes())
+        data["source_csv_sha256"] = "e" * 64
+        save(control, data)
+    elif fault == "receipt-link":
+        alternate = tmp_path / "control"
+        control.rename(alternate)
+        control.symlink_to(alternate)
+    elif fault == "unpaired":
+        # A real staged copy must take precedence, including its own transfer receipt.
+        (args.stage / (args.rows[1]["filename"] + ".json")).unlink()
+    elif fault == "stopped":
+        (args.stage / "stopped.json").write_text("{}")
+    elif fault == "staged-damage":
+        file.write_bytes(b"x" * first["bytes"])
+    elif fault == "hash-conflict":
+        manifest = json.loads(latest.read_bytes())
+        item = next(e for e in manifest["items"].values() if e["filename"] == name)
+        item["expected_sha256"] = item["blob_sha256"] = args.rows[1]["sha256"]
+        different = latest.parents[1] / "other" / "catalog.json"
+        different.parent.mkdir()
+        manifest["batch"] = different.parent.name
+        extra = ["--extension", str(different), save(different, manifest)]
+    else:
+        (args.stage / "unknown").touch()
+    monkeypatch.setattr(intake.fetch, "build_opener", lambda *_: pytest.fail("Unexpected network request"))
+    with pytest.raises(SystemExit) as exc:
+        intake.fetch.main(args.cli[:6] + args.cli[-2:] + ["--reuse-catalog", *extra[1:], "--fetch-bytes", "0"])
+    assert exc.value.code == 2
+    with pytest.raises(SystemExit) as exc:
+        intake.main(args.cli + extra + ["--reuse-archived", "--append-bytes", "0", "--min-free-bytes", "1"])
+    assert exc.value.code == 2
+
+
+def test_resume_from_receipts_after_staging_bytes_are_gone(setup, capsys):
+    args = setup()
+    assert intake.main(args.cli + args.append) == 0
+    extra = extension(args, json.loads(capsys.readouterr().out)["extension"])
+    for row in args.rows:
+        (args.stage / row["filename"]).unlink()
+    before = {p: p.read_bytes() for p in args.stage.iterdir()}
+    with pytest.raises(SystemExit):
+        intake.main(args.cli + extra)
+    command = args.cli[:6] + args.cli[-2:]
+    with pytest.raises(SystemExit):
+        intake.fetch.main(command)
+    intake.fetch.main(command + ["--reuse-catalog", *extra[1:]])
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["from_catalog"] == summary["existing"] == 2
+    assert summary["pending_before_bytes"] == summary["fetched"] == 0
+    assert summary["catalog_sha256"] == extra[-1]
+    assert intake.main(args.cli + extra + ["--reuse-archived", "--append-bytes", "0", "--min-free-bytes", "1"]) == 0
+    verified = json.loads(capsys.readouterr().out)
+    assert verified["from_catalog"] == verified["reused"] == len(verified["verified"]) == 2
+    assert verified["extension"] is None and verified["pending_bytes"] == 0
+    assert before == {p: p.read_bytes() for p in args.stage.iterdir()}
+
+
+@pytest.mark.parametrize("receipts_only", [False, True])
+def test_appending_only_the_outstanding_file_to_a_pinned_partial_batch(setup, capsys, tmp_path, monkeypatch,
+                                                                       receipts_only):
     args = setup()
     first, second = args.rows
     stage = tmp_path / "earlier"
@@ -231,6 +312,37 @@ def test_appending_only_the_outstanding_file_to_a_pinned_partial_batch(setup, ca
     extra = extension(args, partial)
     path = Path(extra[1])
     previous = json.loads(path.read_bytes())
+    if receipts_only:
+        from email.message import Message
+
+        (args.stage / name).unlink()
+        next_bytes = (args.stage / second["filename"]).read_bytes()
+        for suffix in ("", ".json"):
+            (args.stage / (second["filename"] + suffix)).unlink()
+        calls = []
+
+        def request(req, timeout):
+            calls.append(req.full_url)
+            response = BytesIO(next_bytes)
+            response.status = 200
+            response.geturl = lambda: second["url"]
+            response.headers = Message()
+            response.headers["Content-Length"] = str(len(next_bytes))
+            return response
+
+        monkeypatch.setattr(intake.fetch, "build_opener", lambda *_: SimpleNamespace(open=request))
+        download = args.cli[:6] + args.cli[-2:] + ["--reuse-catalog", *extra[1:]]
+        with pytest.raises(SystemExit):
+            intake.fetch.main(download + ["--fetch-bytes", str(first["bytes"] + second["bytes"])])
+        assert not calls
+        extra += ["--reuse-archived"]
+        assert intake.main(args.cli + extra) == 1
+        preview = json.loads(capsys.readouterr().out)
+        assert preview["pending_bytes"] == len(next_bytes) and preview["from_catalog"] == 1
+        intake.fetch.main(download + ["--fetch-bytes", str(len(next_bytes))])
+        fetched = json.loads(capsys.readouterr().out)
+        assert calls == [second["url"]] and fetched["fetched"] == fetched["from_catalog"] == 1
+        assert not (args.stage / name).exists()
     with pytest.raises(SystemExit):
         intake.main(args.cli + extra + args.append)
     assert intake.main(args.cli + extra + ["--append-bytes", str(second["bytes"]), "--min-free-bytes", "1"]) == 0

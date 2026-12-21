@@ -19,6 +19,7 @@ from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from .image_materials import MaterialCatalog
 from .wheel_inputs import verify_existing_wheel
 
 
@@ -84,18 +85,25 @@ def reserve(root):
         os.close(fd)
 
 
-def pending(root, rows, approval):
-    """A mismatched receipt, unknown file or interrupted pair holds the whole batch."""
+def pending(root, rows, approval, *, catalog=None):
+    """Match receipts to staged bytes or an explicitly pinned catalog. Never repair a broken pair."""
     if root != root.resolve() or not root.is_dir() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise ValueError("Use a private, ordinary staging directory")
     unknown = {p.name for p in root.iterdir()}
-    missing = []
+    missing, archived = [], {}
     for row in rows:
-        wheel = root / row["filename"]
-        receipt = root / (wheel.name + ".json")
-        if wheel.name not in unknown and receipt.name not in unknown:
-            missing.append(row)
-            continue
+        name = row["filename"]
+        wheel = root / name
+        receipt = root / (name + ".json")
+        stored = catalog.wheels.get(name) if catalog is not None else None
+        if stored is not None and stored != row["sha256"]:
+            raise ValueError("Reuse catalog disagrees with approval")
+        if name not in unknown:
+            if stored is not None:
+                wheel = archived[name] = catalog.blob(stored)
+            elif receipt.name not in unknown:
+                missing.append(row)
+                continue
         if (not receipt.is_file() or receipt.is_symlink() or receipt.stat().st_size > 65536
                 or wheel.is_symlink() or not wheel.is_file() or wheel.stat().st_size != row["bytes"]):
             raise ValueError("Missing or invalid wheel/receipt pair")
@@ -105,10 +113,10 @@ def pending(root, rows, approval):
         if not isinstance(record, dict) or not all(record.get(k) == v for k, v in expected.items()):
             raise ValueError("Receipt differs from approval")
         verify_existing_wheel(wheel, row["sha256"])
-        unknown.difference_update([wheel.name, receipt.name])
+        unknown.difference_update([name, receipt.name])
     if unknown:
         raise ValueError("Unexpected files or an earlier stop in staging")
-    return missing
+    return missing, archived
 
 
 def validate_response(response, row, start):
@@ -209,6 +217,8 @@ def main(argv=None):
     parser.add_argument("--plan", nargs=2, required=True, metavar=("FILE", "SHA256"))
     parser.add_argument("--approval", nargs=2, required=True, metavar=("CSV", "SHA256"))
     parser.add_argument("--stage", required=True, type=Path)
+    parser.add_argument("--reuse-catalog", nargs=2, metavar=("FILE", "SHA256"),
+                        help="Use pinned catalog bytes with the original transfer receipts in this stage")
     parser.add_argument("--fetch-bytes", type=int, help="Transfer only a separately authorized exact byte count")
     parser.add_argument("--continuations", type=int, default=0, help="Authorized continuations per interrupted stream")
     args = parser.parse_args(argv)
@@ -217,7 +227,8 @@ def main(argv=None):
         approval = args.approval[1]
         rows = approved_rows(plan, reviewed(Path(args.approval[0]), approval))
         with reserve(args.stage):
-            missing = pending(args.stage, rows, approval)
+            catalog = MaterialCatalog(*args.reuse_catalog, None) if args.reuse_catalog else None
+            missing, archived = pending(args.stage, rows, approval, catalog=catalog)
             amount = sum(r["bytes"] for r in missing)
             if args.fetch_bytes is not None:
                 fetch(args.stage, missing, approval, budget=args.fetch_bytes,
@@ -225,9 +236,10 @@ def main(argv=None):
             elif args.continuations:
                 raise ValueError("Review does not resume transfers")
         print(json.dumps({"approved_csv_sha256": approval, "files": len(rows), "existing": len(rows) - len(missing),
+                          "catalog_sha256": catalog.checksum if catalog else None, "from_catalog": len(archived),
                           "pending_before_bytes": amount, "fetched": len(missing) if args.fetch_bytes is not None else 0,
                           "catalog_updated": False, "installed": False}))
-    except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, csv.Error) as exc:
         parser.error(str(exc))
 
 
