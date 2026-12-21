@@ -1,5 +1,6 @@
 """One real CPU import across isolated API roots, PG and S3. Kubernetes events are simulated."""
-from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
 from hashlib import sha256
 import json
 import os
@@ -14,7 +15,7 @@ from local_platform.app.factory import run_domain_controller
 from local_platform.app.orchestrator import Orchestrator
 from local_platform.app.split_api import create_api
 from local_platform.cluster_execution import KubernetesClient
-from local_platform.cluster_execution.artifacts import bundle_inputs
+from local_platform.cluster_execution.artifacts import bundle_inputs, file_identity, ordinary
 from local_platform.cluster_execution.artifact_store.worker_io import stage, upload_outputs
 from local_platform.cluster_execution.worker import _sealed_completion
 from local_platform.data_assets.dataset import export_dataset
@@ -36,7 +37,8 @@ def configure_import():
     config = json.loads(path.read_bytes())
     profile, = config["profiles"]
     profile["handlers"] = ["cli.dataset_transfer", "dataset.preview", "dataset.inspect", "dataset.import_inspected"]
-    config["routes"].update(dataset_import=profile["id"], dataset_inspection=profile["id"])
+    config["routes"].update(dataset_import=profile["id"], dataset_inspection=profile["id"],
+                            dataset_preview=profile["id"], dataset_download=profile["id"])
     path.write_text(json.dumps(config))
 
 
@@ -61,13 +63,13 @@ def retry_upload(client, archive):
     return resumed
 
 
-def finish_import(api, owner, kube, ticket, root, checksum):
+def finish_worker(api, owner, kube, task_id, root, handler, *, archive_sha256=None):
     assert owner.reconcile_once()
-    task = api.get("/api/v2/tasks/" + ticket["task_id"]).json()
+    task = api.get("/api/v2/tasks/" + task_id).json()
     aid = task["current_attempt_id"]
     attempt = owner.executor.store.get(aid)
     envelope = attempt["envelope"]
-    assert envelope["handler"] == "dataset.import_inspected"
+    assert envelope["handler"] == handler
     pod = kube.pod(kube.objects["jobs"][attempt["job_name"]], phase="Pending")
     owner.reconcile_once()
     uid = pod["metadata"]["uid"]
@@ -85,17 +87,22 @@ def finish_import(api, owner, kube, ticket, root, checksum):
     callbacks = SimpleNamespace(bootstrap_wait=60, call=call)
     stage(envelope, callbacks, incoming)
     payload = envelope["payload"]
-    _, files = bundle_inputs(payload, incoming / "bundle")
-    source = files / "archive.zip"
-    assert sha256(source.read_bytes()).hexdigest() == checksum
+    spec, files = bundle_inputs(payload, incoming / "bundle")
+    # This temporary staging tree has no Pod read-only remount. Check the staged bytes
+    # before sending just the declared inputs to the CPU handler fixture.
+    inputs = {row["path"]: ordinary(files, row["path"]) for row in spec["files"]}
+    assert spec["files"] == [{"path": key, **file_identity(path)} for key, path in inputs.items()]
+    if archive_sha256:
+        assert sha256(inputs["archive.zip"].read_bytes()).hexdigest() == archive_sha256
     pod["status"]["phase"] = "Running"
     evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
                 "memory_limit_mib": 512, "gpu_devices": [], "cuda_visible_uuids": [],
                 "image_digest": envelope["image_digest"]}
     call("grant", evidence=evidence)
-    folder, result, _ = cpu.worker(root / "worker", envelope["handler"], payload["invocation"], {"archive.zip": source})
-    assert result["value"]["manifest"]["source_archive_sha256"] == checksum
-    assert result["value"]["initial_preview"]["episode_id"] == "candidate-000000"
+    folder, result, _ = cpu.worker(root / "worker", handler, payload["invocation"], inputs)
+    if archive_sha256:
+        assert result["value"]["manifest"]["source_archive_sha256"] == archive_sha256
+        assert result["value"]["initial_preview"]["episode_id"] == "candidate-000000"
     completion = _sealed_completion(folder, result, envelope, uid, evidence)
     manifest = json.loads((folder / "artifact-manifest.json").read_bytes())
     completion.update(upload_outputs(callbacks, SimpleNamespace(check=lambda: call("heartbeat")),
@@ -109,7 +116,8 @@ def finish_import(api, owner, kube, ticket, root, checksum):
     return aid
 
 
-def publish(api, ticket, postgres_credentials, kube, tmp_path, monkeypatch, checksum):
+@contextmanager
+def controller_for(postgres_credentials, kube, tmp_path, monkeypatch):
     credential, signing = postgres_credentials
     root = tmp_path / "controller"
     with monkeypatch.context() as controller:
@@ -120,17 +128,24 @@ def publish(api, ticket, postgres_credentials, kube, tmp_path, monkeypatch, chec
         controller.setattr(KubernetesClient, "from_configuration", staticmethod(lambda cfg: KubernetesClient(
             "https://kube.example", cfg.namespace, client=httpx.Client(transport=kube.transport))))
         with closing(Orchestrator.from_environment()) as owner:
-            aid = finish_import(api, owner, kube, ticket, tmp_path, checksum)
-            finalizing = api.get(ticket["status_url"]).json()
-            assert finalizing["status"] == "FINALIZING" and finalizing["attempt_id"] == aid
-            with domain_term(root, owner.term), run_domain_controller(root, owner.service, owner.domain_ownership):
-                deadline = time.monotonic() + 25
-                while time.monotonic() < deadline:
-                    state = api.get(ticket["status_url"]).json()
-                    if state["status"] != "FINALIZING":
-                        break
-                    time.sleep(.1)
-                assert state["status"] == "READY" and not state["data_asset_registration_error"], state["status"]
+            yield owner
+
+
+def publish(api, ticket, postgres_credentials, kube, tmp_path, monkeypatch, checksum):
+    with controller_for(postgres_credentials, kube, tmp_path, monkeypatch) as owner:
+        root = owner.executor.store.directory
+        aid = finish_worker(api, owner, kube, ticket["task_id"], tmp_path,
+                            "dataset.import_inspected", archive_sha256=checksum)
+        finalizing = api.get(ticket["status_url"]).json()
+        assert finalizing["status"] == "FINALIZING" and finalizing["attempt_id"] == aid
+        with domain_term(root, owner.term), run_domain_controller(root, owner.service, owner.domain_ownership):
+            deadline = time.monotonic() + 25
+            while time.monotonic() < deadline:
+                state = api.get(ticket["status_url"]).json()
+                if state["status"] != "FINALIZING":
+                    break
+                time.sleep(.1)
+            assert state["status"] == "READY" and not state["data_asset_registration_error"], state["status"]
     return state
 
 
@@ -145,6 +160,52 @@ def read_cold(api, receipt, checksum):
     image = api.get(item + "/episodes/candidate-000000/frame", params={"field": "obs__rgb", "index": 1})
     assert image.status_code == 200 and image.headers["content-type"] == "image/png"
     cpu.check_frame(image.content, 120)
+
+
+def serve_reader(owner, api, kube, db, root, fetch):
+    """Drive worker callbacks while a loopback replica waits on a synchronous preview or ZIP."""
+    handlers = {"dataset_preview": "dataset.preview", "dataset_download": "cli.dataset_transfer"}
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        reply = pool.submit(fetch)
+        deadline = time.monotonic() + 25
+        dispatched = []
+        while not reply.done() and time.monotonic() < deadline:
+            tasks = db.execute("SELECT id::text,scope FROM tasks WHERE status='QUEUED' "
+                               "AND scope IN ('dataset_preview','dataset_download')").fetchall()
+            if not tasks:
+                time.sleep(.05)
+                continue
+            (task_id, scope), = tasks
+            directory = root / task_id
+            directory.mkdir()
+            dispatched.append(finish_worker(api, owner, kube, task_id, directory, handlers[scope]))
+        return reply.result(timeout=5), dispatched
+
+
+def check_remote_reads(api, ticket, credentials, kube, tmp_path, monkeypatch):
+    item = "/api/datasets/" + ticket["dataset_id"]
+    episode = item + "/episodes/candidate-000001"
+    manifest = json.loads((tmp_path / "worker/output/data/datasets" / ticket["dataset_id"] / "manifest.json").read_bytes())
+    with controller_for(credentials, kube, tmp_path, monkeypatch) as owner, connect(credentials[0]) as db:
+        def fetch(path):
+            return serve_reader(owner, api, kube, db, tmp_path, lambda: api.get(path, timeout=30))
+
+        details, metadata = fetch(episode)
+        assert details.status_code == 200 and details.json()["frames"] == 3
+        image, frames = fetch(episode + "/frame?field=obs__rgb&index=1")
+        assert image.status_code == 200
+        cpu.check_frame(image.content, 210)
+        cached, extra = fetch(episode + "/frame?field=obs__rgb&index=0")
+        assert cached.status_code == 200 and not extra
+        cpu.check_frame(cached.content, 0)
+        response, downloads = fetch(item + "/download")
+        assert response.status_code == 200
+        assert len(metadata) == len(frames) == len(downloads) == 1
+        assert len(set(metadata + frames + downloads)) == 3
+        assert response.headers["etag"] == '"' + sha256(response.content).hexdigest() + '"'
+        destination = tmp_path / "download.zip"
+        destination.write_bytes(response.content)
+        cpu.check_download(destination, tmp_path / "reopened", manifest)
 
 
 def test_one_upload_reaches_cold_preview_after_cancel_and_retry(
@@ -164,8 +225,9 @@ def test_one_upload_reaches_cold_preview_after_cancel_and_retry(
 
     monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "reader"))
     monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(tmp_path / "cold-cache"))
-    with TestClient(create_api(), headers=public_environment) as cold:
+    with domains.live_replica(tmp_path / "reader", public_environment) as cold:
         read_cold(cold, receipt, checksum)
+        check_remote_reads(cold, receipt, postgres_credentials, base_rig.kube, tmp_path, monkeypatch)
     with connect(postgres_credentials[0]) as db:
         assert db.execute("SELECT count(*) FROM tasks WHERE scope='dataset_import'").fetchone() == (1,)
         assert db.execute("SELECT task_id::text,archive_sha256,dataset_id FROM dataset_import_requests").fetchall() == [
