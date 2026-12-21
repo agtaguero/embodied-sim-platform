@@ -55,9 +55,21 @@ def check_identity(expected, identity):
         raise ValueError("Installed simulator or controller differs from staged sources")
 
 
+def check_registry(gym, evaluator, protocol):
+    rows = protocol["configurations"]
+    if (evaluator.gym is not gym or not callable(evaluator.eval_env)
+            or len(rows) != 50 or len({row["task_id"] for row in rows}) != len(rows)):
+        raise ValueError("Expected the registered 50-task RoboCasa evaluator")
+    for row in rows:
+        name = row["task_id"]
+        if gym.spec("robocasa/" + name).id != "robocasa/" + name or evaluator.get_task_horizon(name) != row["max_steps"]:
+            raise ValueError("RoboCasa Gym entry or native horizon changed: " + name)
+
+
 def worker(proof):
     from config.kubernetes.images.install_native import verify_editables
-    from local_platform.robocasa_execution import native
+    from local_platform.evaluation_protocols import get_protocol
+    from local_platform.robocasa_execution import native, reference
     from local_platform.rpc import policy_pb2_grpc
     import imageio_ffmpeg
 
@@ -65,8 +77,17 @@ def worker(proof):
         raise ValueError("Expected the simulation worker and RPC bindings")
     verify_editables([{"directory": directory, "distribution": name, "version": version}
                       for name, (directory, version) in EDITABLES.items()])
-    _, _, identity = native.inspect_runtime(SOURCES / "robocasa-source", "OpenFridgeDrawer", "pretrain")
+    native.NativeRoboCasa._exclusive()
+    os.environ.setdefault("MUJOCO_GL", "egl")
+    source, _, identity = native.inspect_runtime(SOURCES / "robocasa-source", "OpenFridgeDrawer", "pretrain")
     check_identity(proof, identity)
+    # Import in the dedicated worker only. No Gym construction, asset access or policy calls.
+    gym = native._load(source, identity)
+    evaluator = reference.load_evaluator(SOURCES / "openpi-robocasa-source")
+    check_registry(gym, evaluator, get_protocol("robocasa-pretrain-default.v4"))
+    if {"tianshou", "lerobot"} & sys.modules.keys():
+        raise ValueError("Unexpected training or conversion module in the simulator")
+    print("RoboCasa evaluator loaded, verified 50 Gym registrations and horizons")
     media = PROJECT / ".runtimes/tools/bin/ffmpeg"
     if media.is_symlink() or not media.samefile(imageio_ffmpeg.get_ffmpeg_exe()):
         raise ValueError("Expected the simulator's locked recorder")

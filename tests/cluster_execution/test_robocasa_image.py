@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -93,3 +94,26 @@ def test_check_requires_the_unprivileged_platform_before_probing_an_interpreter(
     monkeypatch.setattr(image.sys, "prefix", str(Path("/unrelated")))
     with pytest.raises(ValueError, match="platform interpreter"):
         image.platform({})
+
+
+@pytest.mark.parametrize("fault", ["", "gym", "wrong-id", "late-horizon", "duplicate", "short", "function"])
+def test_worker_compares_all_registered_tasks_to_the_frozen_protocol_without_constructing_envs(fault):
+    from local_platform.evaluation_protocols import get_protocol
+    from local_platform.runners.robocasa import catalog
+
+    horizons = {row["native_id"]: row["max_episode_steps"] for row in catalog("robocasa")["tasks"]}
+    rows = [dict(r) for r in get_protocol("robocasa-pretrain-default.v4")["configurations"]]
+    gym = SimpleNamespace(spec=lambda key: SimpleNamespace(id=key if fault != "wrong-id" else "other"))
+    evaluator = SimpleNamespace(gym=gym if fault != "gym" else object(), get_task_horizon=horizons.__getitem__,
+                                eval_env=None if fault == "function" else lambda: pytest.fail("must not run"))
+    if fault == "late-horizon":
+        rows[-1]["max_steps"] += 1
+    elif fault == "duplicate":
+        rows[-1] = rows[0]
+    elif fault == "short":
+        rows.pop()
+    if fault:
+        with pytest.raises(ValueError):
+            image.check_registry(gym, evaluator, {"configurations": rows})
+    else:
+        image.check_registry(gym, evaluator, {"configurations": rows})
