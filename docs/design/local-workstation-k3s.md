@@ -17,7 +17,7 @@
 
 | 已有证据 | 仍需证明 |
 | --- | --- |
-| [角色目录](../../config/kubernetes/images/catalog.json)对应 22 个在用自研角色。13 份配方有冷构建、缓存复建和本地 OCI 读回记录。`13e35689` 实测 13 个角色的缓存构建。`6c01b6aa` 的 [12 个后端角色仅完成输入预检](../validation/local-workstation-audit-20261220.md#两种独立候选与现有角色回归) | 两个登记角色仍有依赖诊断。另 9 个待登记，其中 RoboCasa 有独立仿真候选，OFT 有待补件的目标。部署前逐项核对输入和运行入口，旧站标签不能充当本站基线 |
+| [角色目录](../../config/kubernetes/images/catalog.json)对应 22 个在用自研角色。`ccd6f910` [同一提交复建 13 个登记角色和 9 个候选](../validation/local-workstation-audit-20261220.md#从构件库复建二十二个角色)。后续修复了 Octo 账户和 RoboTwin 编解码入口，两者均已在本机运行 | 仍需完成正式配方登记、冷恢复、依赖复核及每个入口的验收。缓存回执和旧站标签不能充当本站发布基线 |
 | 已按原始摘要、平台和层顺序核定 7 个基础镜像并载入本站 Docker。用本地别名传给构建器，保留原始引用和配置摘要 | 私库与节点 CRI 的冷拉、恢复和引用核验。Docker 本机别名不直接下发给集群 |
 | 两盘已有容量保护、恢复点和模型、资产、回放、生成输入副本。9 个业务 SQLite 库已从备份隔离恢复，394 组合成与导出关联已读回 | 在目标数据库、版本桶和控制卷完成迁移、联合恢复和最后增量核对。156 份旧报告缺原件，有后续同配方记录，保留缺件状态 |
 | K3s、Helm、PostgreSQL、SeaweedFS 已有下载及摘要回执。站点模板、变更分析、GPU 试验检查和本地软件回归已有结果 | 安装及启用、端点隔离、真实发布回滚、同卡共享、任务互斥和故障恢复均待现场确认。原双卡站点历史成绩分开保留 |
@@ -52,7 +52,7 @@
 - `bench-maniskill` 和 `policy-maniskill-torch` 已完成[本机 GPU 仿真与 CPU 推理](../validation/local-workstation-audit-20261220.md#单侧使用-gpu-的原生检查)。
   站点另验每个检查点的路由、模型目录、预检与任务分别启动、两侧退出后释放卡。模型未达到目标与任务执行失败分别记录。
   已用现有 CPU 回放镜像和 `policy-groot` [联调 LIBERO-10](../validation/local-workstation-audit-20261220.md#libero-10-与-gr00t-的隔离联调)。
-  正式 `bench-libero` 和 `policy-openpi` 仍需独立构建，随后用正式仿真镜像逐一验证 OpenPI、OFT 和 GR00T。
+  另以独立 `bench-libero` 候选[分别跑通 OFT 和 OpenPI 的单回合](../validation/local-workstation-audit-20261220.md#独立镜像的双容器读回)。正式镜像按新摘要逐一验证，另验 GR00T。
   两个默认组合各有一侧使用 GPU。另在临时容器实测 GR00T 推理与 NVIDIA EGL 仿真共卡，
   仅供同卡预算参考。保留现行 LIBERO 的 CPU 渲染协议，在集群单独验证双侧调度和互斥。
 - 双侧 GPU 分别验证 `bench-simpler` 与 `policy-octo`、`bench-robotwin` 与 `policy-openpi`、
@@ -66,10 +66,9 @@
 构建成功后再记录角色、完整提交、Dockerfile、构件目录、镜像摘要和实际运行版本。同一镜像的不同入口各自保存任务回执。
 测试失败、未运行、环境缺失和通过必须分列。回执含站点、时间和可读回的证据位置。
 
-9 个待登记角色中，[RoboCasa 仿真候选](../validation/local-workstation-audit-20261220.md#robocasa-仿真覆盖与重复性)在只读覆盖源码下完成 50 个任务的短测，尚缺同版本独立镜像、依赖与场景差异处理及策略联调。
-[OFT 候选](../validation/local-workstation-audit-20261220.md#openvla-oft-的候选配方)尚缺 6 份 wheel。另 7 个角色仍需分别完成配方与验收。
-LIBERO 已定位 99 项去重原件，下一步经授权补三个[源码包的成品锁及构建验证](../validation/local-workstation-audit-20261220.md#libero-原件与构建风险)。两套 OpenPI 均需锁定 Hatchling、嵌套客户端和 LeRobot，另验分支差异。
-以[最近的缺件与来源核对](../validation/local-workstation-audit-20261220.md#最新构件目录与剩余原件)制定取件顺序。发布前须核对源码成品、实际入口与安装结果。
+原有九个候选已有[独立构建与增量检查](../validation/local-workstation-audit-20261220.md#从构件库复建二十二个角色)，包括 LIBERO 三个源码包的成品锁和两套 OpenPI 所需的源码及工具。
+按[候选批次流程](../guides/release-images.md#从构件库批量复建原生候选)保留输入、代码和执行结果，逐个转成可重复核验的正式构建。
+每个入口核对离线安装结果、协议与实际任务结果。对不影响任务语义的小幅数值偏差保留原始数据和判定依据，状态翻转、缺帧或协议不一致须单独调查。
 应用变更优先[仅写构建缓存](../validation/local-workstation-audit-20261220.md#原生构建缓存复用)。需要新增可运行镜像时先查库存、容器、封存和回退引用。
 待取候选与已验发布物分别登记，按文件名、Python ABI、架构和原始摘要匹配，源码提交要能在本地还原所需目录树。
 对历史环境的可选依赖冲突，先验证真实入口与上游限制，再决定隔离或补齐。禁止从安装目录反推可发布的包。
