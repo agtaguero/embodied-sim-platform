@@ -22,6 +22,52 @@ def retry(controller, task, key):
     )
 
 
+def test_storage_pause_fences_new_retries_but_preserves_receipt_replays(controllers, postgres_credentials):
+    from uuid import uuid4
+    from local_platform.migration.importer import activate
+    from local_platform.persistence.postgres import connect
+
+    credential, _ = postgres_credentials
+    activate(credential, empty=True)
+    first, second = controllers
+    volume = uuid4()
+    submitted = create(first, "storage-fence").json()
+    terminal = tasks.cancel(first, submitted, "stop").json()
+    assert terminal["status"] == "CANCELLED"
+
+    with connect(credential) as db:
+        def snapshot():
+            return (
+                db.execute("SELECT status,revision FROM tasks").fetchall(),
+                db.execute("SELECT category,queued FROM queue_limits ORDER BY category,name").fetchall(),
+                db.execute("SELECT count(*) FROM task_events").fetchone(),
+                db.execute("SELECT count(*) FROM submissions").fetchone(),
+                db.execute("SELECT count(*) FROM outbox").fetchone(),
+            )
+
+        db.execute("""INSERT INTO workstation_storage_guard(expected_uuid,stop_bytes,warn_bytes,heartbeat_seconds)
+                      VALUES(%s,100,200,120)""", (volume,))
+        before = snapshot()
+        for sample in ((volume, 99), (uuid4(), 500), (volume, 500)):
+            db.execute("SELECT report_workstation_storage(%s,%s)", sample)
+            if sample == (volume, 500):
+                db.execute("UPDATE workstation_storage_guard SET observed_at=clock_timestamp()-interval '121 seconds'")
+            refused = retry(second, terminal, "try-again")
+            assert refused.status_code == 503 and refused.json()["detail"] == "STORAGE_ADMISSION_PAUSED"
+            assert snapshot() == before
+
+        db.execute("SELECT report_workstation_storage(%s,100)", (volume,))
+        accepted = retry(first, terminal, "try-again")
+        assert accepted.status_code == 202 and accepted.json()["status"] == "QUEUED"
+        after = snapshot()
+        assert after[0] == [("QUEUED", terminal["revision"] + 1)]
+        assert [count for _, count in after[1]] == [1, 1]
+        db.execute("SELECT report_workstation_storage(%s,0)", (volume,))
+        assert retry(second, terminal, "try-again").json() == accepted.json()
+        assert snapshot() == after
+        assert tasks.cancel(second, accepted.json(), "stop-again").json()["status"] == "CANCELLED"
+
+
 def test_retry_after_startup_expiry_is_single_and_increments_fence(controllers):
     first, second = controllers
     task = create(first, "never-issued").json()

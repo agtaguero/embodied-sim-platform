@@ -66,6 +66,7 @@ type CapacitySnapshot = {
 type ClusterCapacity = {
   schema_version: 'cluster-admission.v1'
   status: 'ready' | 'paused'
+  pause_reason?: 'ADMISSION_PAUSED' | 'STORAGE_ADMISSION_PAUSED' | null
   queue_limits: { category: string; name: string; capacity: number; queued: number; queue_wait_seconds: number }[]
   pools: { id: string; active_capacity: number }[]
   active: { task_id: string; scope: string; run_id: string; attempt_id: string; state: string }[]
@@ -529,6 +530,11 @@ export default function ExecutionCapacityPanel({
         <p className="capacity-loading" role="status">
           <LoaderCircle size={15} className="spin" />
           正在读取执行资源…
+        </p>
+      )}
+      {cluster?.status === 'paused' && cluster.pause_reason === 'STORAGE_ADMISSION_PAUSED' && (
+        <p className="capacity-message" role="status">
+          存储检查未通过，请检查数据盘挂载、可用空间和监测心跳。已接收的任务仍可查询或取消。
         </p>
       )}
       {cluster && <ClusterCapacityView value={cluster} />}

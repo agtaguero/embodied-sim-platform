@@ -48,17 +48,27 @@ def test_import_zip_receipt_is_atomic_and_replayable_across_public_replicas(
         for replica in ("a", "b"):
             monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / replica))
             clients.append(stack.enter_context(TestClient(create_api(), raise_server_exceptions=False)))
+
+        def capacity(client):
+            response = client.get("/api/execution-capacity", headers=headers)
+            assert response.status_code == 200
+            value = response.json()
+            return value["status"], value["accepting"], value.get("pause_reason")
+
         if inspection == "shared":
+            assert capacity(clients[0]) == ("ready", True, None)
             volume = uuid4()
             with connect(postgres_credentials[0]) as db:
                 db.execute("""INSERT INTO workstation_storage_guard(expected_uuid,stop_bytes,warn_bytes,heartbeat_seconds)
                     VALUES(%s,100,200,120)""", (volume,))
+            assert capacity(clients[1]) == ("paused", False, "STORAGE_ADMISSION_PAUSED")
             paused = clients[0].post("/api/datasets/import", headers=headers, content=archive)
             assert paused.status_code == 503 and paused.json()["detail"] == "STORAGE_ADMISSION_PAUSED"
             with connect(postgres_credentials[0]) as db:
                 for table in ("tasks", "artifact_uploads", "input_reservations", "dataset_import_requests"):
                     assert db.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
                 db.execute("SELECT report_workstation_storage(%s,300)", (volume,))
+            assert capacity(clients[0]) == ("ready", True, None)
         with ThreadPoolExecutor(2) as pool:
             posts = [pool.submit(client.post, "/api/datasets/import", headers=headers, content=archive) for client in clients]
             receipts = [post.result(timeout=15) for post in posts]

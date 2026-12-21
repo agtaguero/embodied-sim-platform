@@ -104,6 +104,7 @@ class PublicCapacity:
 
     def snapshot(self):
         with self.store.unit_of_work(read_only=True):
+            storage_ok = self.store.db.execute("SELECT storage_admission_open()").fetchone()[0]
             limits = self.store.db.execute(
                 "SELECT category,name,capacity,queued,accepting,queue_wait_seconds FROM queue_limits "
                 "WHERE category='global' OR (category='project' AND name='default') ORDER BY category"
@@ -122,10 +123,12 @@ class PublicCapacity:
                      WHERE project_id='default' AND state='QUEUED' AND charged
                    ) entries ORDER BY queue_deadline_at,scope,run_id LIMIT 100"""
             ).fetchall()
-        accepting = len(limits) == 2 and all(row["accepting"] for row in limits)
+        accepting = storage_ok and len(limits) == 2 and all(row["accepting"] for row in limits)
+        reason = None if accepting else ("ADMISSION_PAUSED" if storage_ok else "STORAGE_ADMISSION_PAUSED")
         queued = next((row["queued"] for row in limits if row["category"] == "project"), 0)
         return {"schema_version": "cluster-admission.v1", "budget_scope": "cluster_queue", "local_only": False,
-                "status": "ready" if accepting else "paused", "accepting": accepting, "queue_limits": limits,
+                "status": "ready" if accepting else "paused", "accepting": accepting, "pause_reason": reason,
+                "queue_limits": limits,
                 "pools": pools, "waiting": waiting, "active": active, "active_count": len(active), "waiting_count": queued,
                 "cpu_slots": None, "task_cpu_slots": None, "gpu_devices": []}
 
