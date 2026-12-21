@@ -15,7 +15,7 @@ import tempfile
 from . import build_staged_image as single
 from . import local_regression as suite
 from . import regression_fixtures, regression_materials, regression_source
-from . import regression_service_inputs, regression_services
+from . import regression_service_inputs, regression_services, regression_tools
 
 docker = single.docker
 inventory = single.inventory
@@ -98,6 +98,11 @@ def _command(work, results, args, image):
     for path, target, mode in ((work / "source", "/project", ",readonly"),
                                (work / "assets/fixtures", "/fixtures", ",readonly"), (results, "/results", "")):
         cmd.extend(["--mount", f"type=bind,src={path},dst={target}{mode}"])
+    if args.include_tools:
+        target = regression_tools.MOUNT
+        cmd.extend(["--mount", f"type=bind,src={work / 'tools'},dst={target},readonly",
+                    "--env", f"PATH={target}/bin:/opt/test-tools/venv/bin:/usr/local/bin:/usr/bin:/bin",
+                    "--env", f"SIM_PLATFORM_TEST_NGINX={target}/bin/nginx"])
     if args.services_only:
         cmd.extend(["--mount", f"type=bind,src={work / 'services'},dst=/service-inputs,readonly"])
         target = ["scripts.dev.regression_services", "--commit", args.commit, "--mode", args.services_only]
@@ -153,6 +158,9 @@ def run(root, args):
                     or assets["source_commit"] != args.commit):
                 raise ValueError("Regression inputs differ from the requested checkout")
             prepared = dict(materials=kit, source=source, fixtures=assets)
+            if args.include_tools:
+                prepared["tools"] = regression_tools.stage(
+                    root, args.commit, args.inputs, work / "tools", args.reserve_bytes)
             if args.services_only:
                 prepared["services"] = regression_service_inputs.stage(
                     root, Path(args.inputs[0]).absolute().parents[2], work / "services", args.services_only)
@@ -214,8 +222,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--inputs", required=True, nargs=2, metavar=("FILE", "SHA256"))
-    parser.add_argument("--services-only", choices=regression_service_inputs.MODES,
-                        help="Run only temporary, isolated service tests. Does not issue a software gate.")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--services-only", choices=regression_service_inputs.MODES,
+                       help="Run only temporary, isolated service tests. Does not issue a software gate.")
+    scope.add_argument("--include-tools", action="store_true",
+                       help="Require pinned Helm, Node and Nginx fixtures for the offline software suite.")
     single.offline.catalog_arguments(parser)
     parser.add_argument("--panda-repository", type=Path, required=True)
     parser.add_argument("--maniskill-wheel", type=Path, required=True)

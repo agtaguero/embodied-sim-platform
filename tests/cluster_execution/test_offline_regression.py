@@ -106,7 +106,12 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
                 "--security-opt=no-new-privileges", "1234:321", "--entrypoint=/usr/bin/timeout"} <= set(cmd)
         assert cmd[cmd.index(IMAGE) + 1:cmd.index(IMAGE) + 3] == ["--kill-after=30s", "5400"]
         volumes = [cmd[i + 1] for i, opt in enumerate(cmd) if opt == "--mount"]
-        assert [v.split(",dst=")[1] for v in volumes] == ["/project,readonly", "/fixtures,readonly", "/results"]
+        destinations = ["/project,readonly", "/fixtures,readonly", "/results"]
+        if m.fault == "include-tools":
+            destinations.append("/software-tools,readonly")
+            assert "SIM_PLATFORM_TEST_NGINX=/software-tools/bin/nginx" in cmd
+            assert any(part.startswith("PATH=/software-tools/bin:") for part in cmd)
+        assert [v.split(",dst=")[1] for v in volumes] == destinations
         source = Path(volumes[0].split(",")[1][4:])
         assert runner.suite._tree(source, m.commit, checkout=True)
         m.tested = True
@@ -222,3 +227,23 @@ def test_no_gate_after_failure_or_ambiguous_retirement(scenario, fault):
     assert not (m.output / "results/suite/regression.json").exists()
     assert bool(m.tag) == (fault in ("stuck", "alias", "owner", "in-use", "replaced"))
     assert m.tested == (fault not in ("parent", "builder"))
+
+
+def test_cli_fixtures_are_explicit_read_only_and_excluded_from_service_probes(scenario, monkeypatch):
+    m = scenario
+    m.fault = "include-tools"
+    prepared = []
+
+    def stage(root, commit, inputs, output, reserve):
+        assert root == m.repo and commit == m.commit and inputs == [str(m.order), m.pin]
+        output.mkdir()
+        prepared.append(output)
+        return {"lock_sha256": "a" * 64}
+
+    monkeypatch.setattr(runner.regression_tools, "stage", stage)
+    with pytest.raises(SystemExit, match="2"):
+        runner.main([*m.args, "--include-tools", "--services-only", "registry"])
+    assert not prepared
+    runner.main([*m.args, "--include-tools"])
+    assert len(prepared) == 1 and not prepared[0].exists()
+    assert json.loads((m.output / "inputs.json").read_bytes())["tools"]["lock_sha256"] == "a" * 64

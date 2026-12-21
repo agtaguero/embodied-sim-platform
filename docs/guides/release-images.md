@@ -626,6 +626,12 @@ python3 -B -S -m scripts.dev.offline_regression \
   --cache-limit-bytes "$CACHE_MAX"
 ```
 
+建议软件回归追加 `--include-tools`，按[工具锁](../../scripts/dev/regression-tools-amd64.lock.json)从本地
+Helm 归档和已登记的 Node、Nginx 基础镜像选取固定文件。归档取自构件库 `blobs/sha256`，基础镜像取自
+`inputs.json` 的 `known_bases`。校验所用层、解压摘要及成员后，只读挂载到测试容器，额外预留 1 GiB 暂存。
+Helm 使用隔离配置离线渲染，Nginx 仅监听测试套接字，Node 检查离线安装脚本。缺件时停止，不回退到宿主命令。
+该选项和 `--services-only` 分开执行。基础测试镜像的 Bookworm 包锁已包含 xz 和 zstd，按上述流程补入目录链。
+
 测试镜像只含工具链，构建步骤禁网，基础镜像从已核对的本地别名解析。
 容器用调用者的非特权身份，挂载只读的[单提交检出](../../scripts/dev/regression_source.py)和[固定测试素材](../../scripts/dev/regression_fixtures.py)，
 使用独立临时文件系统与回环网络，不挂载 Docker 套接字、原仓库或实例目录。默认 8 核、16 GiB、5400 秒。

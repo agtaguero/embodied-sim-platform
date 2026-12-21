@@ -16,6 +16,6 @@ RUN --network=none --mount=type=bind,source=wheels,target=/opt/wheels,ro \
  && ln -s /usr/local/bin/python3 /usr/bin/python3
 ENV PATH=/opt/test-tools/venv/bin:$PATH HOME=/tmp
 USER 1000:1000
-RUN --network=none python -I -B -c 'import boto3, grpc_tools, psycopg, pytest' && git --version && xz --version
+RUN --network=none python -I -B -c 'import boto3, grpc_tools, psycopg, pytest' && git --version && xz --version && zstd --version
 WORKDIR /project
 CMD ["python", "-B", "-m", "scripts.dev.local_regression", "--help"]

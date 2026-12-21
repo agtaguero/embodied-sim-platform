@@ -1,0 +1,66 @@
+{
+  "helm": {
+    "archive": "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656",
+    "bytes": 66330784,
+    "member": "linux-amd64/helm",
+    "sha256": "aa3a2a5e06dce2711845f61255956373a7360ab3ce4f961e164d15d4e5485d5a",
+    "size": 20379432,
+    "url": "https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz"
+  },
+  "nginx": {
+    "manifest": "sha256:4d1d4ce08432dc7dfe4af762cb224ce6b5273ae878f41e020ea2425d02ea91a4",
+    "members": {
+      "ld-musl-x86_64.so.1": {
+        "bytes": 670312,
+        "layer": 0,
+        "path": "lib/ld-musl-x86_64.so.1",
+        "sha256": "095b047c631447e4fa50401fa7ffce01f678587040d65ba18c574981dc630de5"
+      },
+      "libcrypto.so.3": {
+        "bytes": 4993808,
+        "layer": 0,
+        "path": "usr/lib/libcrypto.so.3",
+        "sha256": "bb2d86be6845456696f90f0948b6de6369f66612b7cf3ffa755e664436fdbc88"
+      },
+      "libpcre2-8.so.0": {
+        "bytes": 784352,
+        "layer": 1,
+        "path": "usr/lib/libpcre2-8.so.0.16.1",
+        "sha256": "496ce2b43e3910e8c232105fa04cf1b47df8860f9ec90e75dde05303c2fc69be"
+      },
+      "libssl.so.3": {
+        "bytes": 843640,
+        "layer": 0,
+        "path": "usr/lib/libssl.so.3",
+        "sha256": "ed8d30405217b3904a8df9ac311002d0ae43df516e60c5b3a8a998eda68ee340"
+      },
+      "libz.so.1": {
+        "bytes": 108376,
+        "layer": 0,
+        "path": "usr/lib/libz.so.1.3.2",
+        "sha256": "ecc8b9dfc45eb7fa29b410ffaca6257873890de53b80fe91735737b49067c5f2"
+      },
+      "nginx.bin": {
+        "bytes": 1328864,
+        "layer": 1,
+        "path": "usr/sbin/nginx",
+        "sha256": "a4140d19f0bc98a4509b2a9191a1f5c953a985504939207471a07c7a282b98b0"
+      }
+    },
+    "source": "docker.io/library/nginx@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3"
+  },
+  "node": {
+    "manifest": "sha256:46feb5752989c05b8606e6323fbbc3db667d14ade1c24f5d0d44d9ca9909d607",
+    "members": {
+      "node": {
+        "bytes": 121158216,
+        "layer": 2,
+        "path": "usr/local/bin/node",
+        "sha256": "53fb205ae78805130177e24bcb459a69a1518c8d98f8965f31d85aae7ea840fc"
+      }
+    },
+    "source": "docker.io/library/node@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f"
+  },
+  "platform": "linux/amd64",
+  "schema": "sim-platform-software-tools.v1"
+}

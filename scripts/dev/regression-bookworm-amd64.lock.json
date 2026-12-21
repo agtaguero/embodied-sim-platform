@@ -11,6 +11,14 @@
       "sha256": "cc6dc501e0c06be3f89e9a7f8dfd7a97f92aadfd9daa60fad19b90d6a5558b80",
       "url": "https://deb.debian.org/debian/pool/main/x/xz-utils/xz-utils_5.4.1-1+deb12u1_amd64.deb",
       "architecture": "amd64"
+    },
+    {
+      "name": "zstd",
+      "version": "1.5.4+dfsg2-5",
+      "size": 700656,
+      "sha256": "3f6f833ae2fd533a0c9238310aef1148f51a64aa5d5f1278451ddc793d4d6d15",
+      "url": "https://deb.debian.org/debian/pool/main/libz/libzstd/zstd_1.5.4+dfsg2-5_amd64.deb",
+      "architecture": "amd64"
     }
   ]
 }
