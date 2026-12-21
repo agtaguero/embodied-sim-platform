@@ -22,6 +22,13 @@ def test_isolated():
     assert 'PGPASSWORD' not in os.environ
     assert 'PYTHONPATH' not in os.environ
     assert 'PYTEST_ADDOPTS' not in os.environ
+    assert os.environ["KUBECONFIG"] == os.devnull and os.environ["HELM_DRIVER"] == "memory"
+    releases = pathlib.Path(os.environ["HELM_MEMORY_DRIVER_DATA"])
+    assert releases.read_text().strip() == "[]"
+    assert not list(pathlib.Path(os.environ["HELM_PLUGINS"]).iterdir())
+    for key in ("HELM_PLUGINS", "HELM_CONFIG_HOME", "HELM_DATA_HOME", "HELM_CACHE_HOME"):
+        assert pathlib.Path(os.environ[key]).parent == releases.parent
+    assert "HELM_KUBEAPISERVER" not in os.environ
     pathlib.Path(os.environ['SIM_PLATFORM_DATA']).mkdir()
 @pytest.mark.skip
 def test_skipped():
@@ -37,6 +44,10 @@ def test_unselected():
     monkeypatch.setenv("PYTHONPATH", "not-for-tests")
     monkeypatch.setenv("PGPASSWORD", "not-for-tests")
     monkeypatch.setenv("PYTEST_ADDOPTS", "-k test_skipped")
+    monkeypatch.setenv("KUBECONFIG", str(tmp_path / "unused"))
+    monkeypatch.setenv("HELM_KUBEAPISERVER", "https://unused.invalid")
+    monkeypatch.setenv("HELM_PLUGINS", str(root))
+    monkeypatch.setenv("HELM_DRIVER", "secret")
     return root, head, tmp_path / "output"
 
 

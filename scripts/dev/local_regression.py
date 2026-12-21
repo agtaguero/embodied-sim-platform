@@ -86,6 +86,13 @@ def run(root, commit, directory):
                 "SIM_PLATFORM_TEST_PANDA_ASSETS", "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT",
                 "SIM_PLATFORM_TEST_NGINX", "SIM_PLATFORM_TEST_NGINX_IMAGE")
         env = {k: os.environ[k] for k in keep if k in os.environ}
+        # Chart tests render locally, even when the developer has a real kubeconfig and plugins.
+        helm = work / "helm"
+        (helm / "plugins").mkdir(parents=True)
+        (helm / "empty.yaml").write_text("[]\n")
+        env.update(KUBECONFIG=os.devnull, HELM_DRIVER="memory", HELM_MEMORY_DRIVER_DATA=str(helm / "empty.yaml"),
+                   HELM_PLUGINS=str(helm / "plugins"), HELM_CONFIG_HOME=str(helm / "config"),
+                   HELM_DATA_HOME=str(helm / "data"), HELM_CACHE_HOME=str(helm / "cache"))
         if env.get("SIM_PLATFORM_TEST_NGINX_IMAGE"):
             # A saved Docker context may point elsewhere. Use a fresh client directory
             # and only the default local socket or one explicitly selected on this host.

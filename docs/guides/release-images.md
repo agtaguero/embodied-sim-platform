@@ -602,7 +602,7 @@ export SIM_PLATFORM_TEST_PANDA_ASSETS="$PWD/.runtimes/assets/mujoco-menagerie-b0
 
 [入口](../../scripts/dev/local_regression.py)分别在测试前后核对完整提交和工作树。
 固定运行 `tests` 中排除 `native`、`gpu`、`egl` 标记后的套件。保留通过与跳过数，
-不继承数据库和对象存储连接配置。单独验证[专用环境](local-development.md#软件检查)、前端和原生任务。
+不继承数据库和对象存储连接配置。Chart 测试使用空 kubeconfig、临时插件与配置目录和空的内存发布记录。单独验证[专用环境](local-development.md#软件检查)、前端和原生任务。
 分离工作树时可显式传 `SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT` 指向带固定源码的工程根。
 Nginx 测试可通过 `SIM_PLATFORM_TEST_NGINX` 选择本地程序，或通过 `SIM_PLATFORM_TEST_NGINX_IMAGE`
 选择已存在的完整镜像配置 ID。镜像方式使用临时 Docker 客户端目录，只接受默认本地套接字或显式的
