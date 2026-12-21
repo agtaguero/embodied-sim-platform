@@ -54,7 +54,7 @@ def _release(tag, identity, marker):
 
 
 @contextmanager
-def _tool_image(work, args, materials, builder):
+def _tool_image(work, args, materials, builder, engine_fd):
     if inventory.docker("image", "ls", "-a", "-q", REPOSITORY):
         raise ValueError("A previous test tag remains. Check its private build record before another run")
     marker = secrets.token_hex(12)
@@ -69,7 +69,7 @@ def _tool_image(work, args, materials, builder):
            "--label", "sim-platform.io/test-run=" + marker, *materials["build_options"], str(work / "kit/context")]
     _write(args.output / "build.json", dict(tag=tag, marker=marker, source_commit=args.commit, builder=builder))
     with (args.output / "build.log").open("xb") as log:
-        subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, check=True)
+        subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, check=True, pass_fds=(engine_fd,))
     identity = iid.read_text().strip()
     if not inventory.ID.fullmatch(identity):
         raise ValueError("Unexpected local image ID from the regression build")
@@ -98,7 +98,7 @@ def _command(work, results, args, image):
         cmd.extend(["--mount", f"type=bind,src={path},dst={target}{mode}"])
     return [*cmd, "--entrypoint=/usr/bin/timeout", image, "--kill-after=30s", str(args.timeout_seconds),
             "/opt/test-tools/venv/bin/python", "-B", "-m", "scripts.dev.local_regression",
-            "--commit", args.commit, "--output", "/results/suite"]
+            "--commit", args.commit, "--output", "/results/suite", "--reports-only"]
 
 
 def _check_output(root, args):
@@ -123,7 +123,7 @@ def run(root, args):
     tree = suite._tree(root, args.commit, checkout=True)
     chain = single.offline.catalog_extensions(args, *args.inputs)
     output = args.output
-    with single.serial(output.parent):
+    with single.serial(output.parent) as engine_fd:
         before = _budget(output.parent, args, args.peak_bytes)
         output.mkdir(mode=0o700)
         results = output / "results"
@@ -142,25 +142,26 @@ def run(root, args):
             if single._cache_drift(before, staged):
                 raise ValueError("The local builder or image inventory changed before the test build")
             print("Building the temporary regression image", file=sys.stderr, flush=True)
-            with _tool_image(work, args, kit, before["builder"]) as identity:
+            with _tool_image(work, args, kit, before["builder"], engine_fd) as identity:
                 print("Running the offline software suite", file=sys.stderr, flush=True)
                 with (output / "test.log").open("xb") as log:
                     completed = subprocess.run(_command(work, results, args, identity), check=True,
-                                               stdout=subprocess.PIPE, stderr=log)
+                                               stdout=subprocess.PIPE, stderr=log, pass_fds=(engine_fd,))
         after = _budget(output, args, 0)
         if single._cache_drift(before, after):
             raise ValueError("The local builder or image inventory differs after test image retirement")
     if suite._tree(root, args.commit, checkout=True) != tree:
         raise ValueError("The source checkout changed during verification")
     receipt = results / "suite" / suite.RECEIPT
-    if receipt.resolve() != receipt or not receipt.is_file():
-        raise ValueError("Missing a regular regression receipt")
+    if receipt.resolve() != receipt or os.path.lexists(receipt):
+        raise ValueError("Only the outer runner can publish a regression receipt")
     claim = json.loads(completed.stdout, object_pairs_hook=single._unique)
     if not isinstance(claim, dict) or "receipt_sha256" not in claim:
         raise ValueError("Missing the regression runner's independent receipt digest")
     pin = claim.pop("receipt_sha256")
-    report = suite.verify(root, args.commit, receipt, pin)
-    if single.release.fingerprint(claim) != single.release.fingerprint(report):
+    report = suite._evidence(receipt.parent, args.commit, tree)
+    raw = suite.encode(report)
+    if pin != sha256(raw).hexdigest() or single.release.fingerprint(claim) != single.release.fingerprint(report):
         raise ValueError("Runner output differs from the verified regression")
     outcome = dict(schema="sim-platform-offline-regression.v1", source_commit=args.commit, source_tree=tree,
                    inputs_sha256=inputs, local_id=identity, builder=before["builder"],
@@ -169,8 +170,14 @@ def run(root, args):
                    test_network="none", run_limits=dict(cpus=args.cpus, memory_mib=args.memory_mib,
                                                        timeout_seconds=args.timeout_seconds),
                    qualified=False, deployed=False)
-    _write(output / "runner.json", outcome)
-    return dict(outcome, receipt=str(receipt))
+    runner_pin = _write(output / "runner.json", outcome)
+    # Publish the only consumable gate after cleanup and independent report verification.
+    # Interrupted writes cannot yield a truncated regression.json.
+    with tempfile.TemporaryDirectory(dir=output) as staging:
+        pending = Path(staging) / "checked"
+        single._write_new(pending, raw)
+        os.link(pending, receipt)
+    return dict(outcome, receipt=str(receipt), runner_sha256=runner_pin)
 
 
 def main(argv=None):

@@ -74,7 +74,11 @@ def verify(root, commit, path, checksum):
     return record
 
 
-def run(root, commit, directory):
+def encode(payload):
+    return (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode()
+
+
+def run(root, commit, directory, *, reports_only=False):
     tree = _tree(root, commit, checkout=True)
     if directory.resolve() != directory or directory.is_relative_to(root) or not directory.parent.is_dir():
         raise ValueError("Choose a new absolute directory outside the checkout for private evidence")
@@ -114,8 +118,9 @@ def run(root, commit, directory):
             os.fsync(log.fileno())
     payload = _evidence(directory, commit, tree)
     _tree(root, commit, checkout=True)
-    raw = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode()
-    single._write_new(directory / RECEIPT, raw)
+    raw = encode(payload)
+    if not reports_only:
+        single._write_new(directory / RECEIPT, raw)
     return dict(payload, receipt_sha256=sha256(raw).hexdigest())
 
 
@@ -123,9 +128,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--reports-only", action="store_true",
+                        help="Leave the gate receipt to the caller after test image retirement")
     args = parser.parse_args(argv)
     try:
-        result = run(single.build.ROOT, args.commit, args.output)
+        result = run(single.build.ROOT, args.commit, args.output, reports_only=args.reports_only)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2, sort_keys=True))

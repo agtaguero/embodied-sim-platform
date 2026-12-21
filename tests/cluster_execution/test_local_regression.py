@@ -51,6 +51,16 @@ def test_unselected():
     return root, head, tmp_path / "output"
 
 
+def test_container_reports_are_not_yet_a_gate(project, capsys):
+    root, head, output = project
+    gate.main(["--commit", head, "--output", str(output), "--reports-only"])
+    claim = json.loads(capsys.readouterr().out)
+    pin = claim.pop("receipt_sha256")
+    assert not (output / gate.RECEIPT).exists()
+    assert claim == gate._evidence(output, head, gate._tree(root, head))
+    assert pin == sha256(gate.encode(claim)).hexdigest()
+
+
 def test_success_counts_selected_cases_and_binds_private_outputs(project, capsys):
     root, head, output = project
     gate.main(["--commit", head, "--output", str(output)])

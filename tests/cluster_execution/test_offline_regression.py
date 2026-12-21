@@ -70,6 +70,9 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
         if cmd[0] != "docker":
             return original(cmd, **kwargs)
         m.commands.append(cmd)
+        fd, = kwargs["pass_fds"]
+        with runner.docker.engine_lock(fd):
+            pass
         if cmd[1] == "buildx":
             assert "--network=none" in cmd and "--pull=false" in cmd and "--build-context" in cmd
             assert (Path(cmd[-1]) / "wheels/foo-1-py3-none-any.whl").read_bytes() == b"wheel"
@@ -78,6 +81,7 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
             Path(cmd[cmd.index("--iidfile") + 1]).write_text(IMAGE)
             return subprocess.CompletedProcess(cmd, 0)
         assert cmd[1] == "run" and "--init" in cmd[:cmd.index(IMAGE)]
+        assert "--reports-only" in cmd[cmd.index(IMAGE):]
         assert {"--network=none", "--pull=never", "--read-only", "--cap-drop=ALL", "--rm",
                 "--security-opt=no-new-privileges", "1234:321", "--entrypoint=/usr/bin/timeout"} <= set(cmd)
         assert cmd[cmd.index(IMAGE) + 1:cmd.index(IMAGE) + 3] == ["--kill-after=30s", "5400"]
@@ -94,7 +98,7 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
         (out / "pytest.xml").write_text(
             '<testsuites><testsuite tests="1" skipped="0" failures="0" errors="0"><testcase/></testsuite></testsuites>')
         record = runner.suite._evidence(out, m.commit, runner.suite._tree(source, m.commit))
-        pin = runner._write(out / runner.suite.RECEIPT, record)
+        pin = sha256(runner.suite.encode(record)).hexdigest()
         if m.fault == "tamper":
             (out / "pytest.xml").write_text("changed")
         if m.fault == "checkout":
@@ -121,6 +125,7 @@ def test_software_gate_binds_outputs_and_retires_the_image(scenario, capsys):
     result = json.loads(capsys.readouterr().out)
     path = Path(result.pop("receipt"))
     assert path == m.output / "results/suite/regression.json"
+    assert result.pop("runner_sha256") == runner.suite._digest(m.output / "runner.json")
     assert result == json.loads((m.output / "runner.json").read_bytes())
     assert result["image_retired"] and not result["deployed"] and not result["qualified"]
     assert result["inputs_sha256"] == runner.suite._digest(m.output / "inputs.json")
@@ -159,5 +164,6 @@ def test_no_gate_after_failure_or_ambiguous_retirement(scenario, fault):
     with pytest.raises(SystemExit, match="2"):
         runner.main(m.args)
     assert (m.output / "build.json").is_file() and not (m.output / "runner.json").exists()
+    assert not (m.output / "results/suite/regression.json").exists()
     assert bool(m.tag) == (fault in ("stuck", "alias", "owner", "in-use", "replaced"))
     assert m.tested == (fault not in ("parent", "builder"))
