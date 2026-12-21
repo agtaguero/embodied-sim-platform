@@ -609,6 +609,19 @@ python3 -B scripts/dev/review_local_image_retention.py \
 未提供回执时保留原来的清单试算，`check_receipts_verified` 为假。
 所有方式均不查外部集群、恢复点或其他消费者。处理前须核对这些引用，单独确认清理范围。
 
+对准备退役的本地冷热对照组，先在独立磁盘保留能恢复原标签的副本。每组按**两个完整标签**
+导出到全新文件，避免只按配置 ID 导出时丢掉标签。可将多组放入一份 Docker save 归档。
+在带全套 `--pair-receipt` 的试算命令上，每份归档追加一次
+`--check-archive "$ARCHIVE" "$ARCHIVE_SHA256" "$EXPANDED_BYTES"`。最后一项是完整 tar 流的字节上限，
+包括元数据和填充。支持工作站 Docker 导出的 OCI 兼容 tar 及用已有 zstd 压缩的 `.tar.zst`。
+不自动安装解码器。归档校验只在准备退役或复验恢复点时显式运行，普通构建和状态页不读大文件。
+
+工具在本机核对文件摘要、展开上限、Docker 和 OCI 两套标签映射、配置、构建提交、运行用户、
+基础层前缀和有序层摘要。每个配置的冷暖标签须在同一份归档中，不能夹带普通候选。
+不执行镜像，不解包到文件系统。仅覆盖部分对照组时返回 1，在 `check_archives.missing_tags`
+列出缺口。归档损坏、标签错配、重复或越界返回 2。通过后仍保留旧回执的保护原因和外部引用核对要求，
+实际导入和恢复运行另验。压缩副本计入备份盘用量，只有实测的磁盘余量用于下次构建。
+
 要核算下一轮普通构建，传入 `--limits` 后每个角色追加一次 `--reserve-build ROLE PEAK_BYTES`。
 例如 `--reserve-build web "$WEB_PEAK" --reserve-build worker-data "$DATA_PEAK"`。每个角色按新增一个标签、
 一个配置和完整峰值计算，保留原有普通镜像。只接受正整数峰值，不能重复指定同一角色。

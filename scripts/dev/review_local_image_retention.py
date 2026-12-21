@@ -7,10 +7,11 @@ import re
 import subprocess
 
 if __package__:
-    from . import check_candidate_store as candidates, local_build_inventory as inventory, local_image_layers
+    from . import check_candidate_store as candidates, local_build_inventory as inventory, local_check_archive, local_image_layers
 else:
     import check_candidate_store as candidates
     import local_build_inventory as inventory
+    import local_check_archive
     import local_image_layers
 
 
@@ -231,7 +232,7 @@ def _project_builds(state, before, after, limits, reserve):
     return dict(peaks=peaks, before=project(before), after=project(after))
 
 
-def review(state, report, *, limits=None, keep=(), inspect_layers=False, receipts=(), reserve=()):
+def review(state, report, *, limits=None, keep=(), inspect_layers=False, receipts=(), reserve=(), archives=()):
     """Retain every ordinary tag. Source dates do not establish build or publication order."""
     if limits is not None and (not isinstance(limits, dict) or limits.keys() != LIMITS
                                or any(type(n) is not int or n < 0 for n in limits.values())):
@@ -278,8 +279,12 @@ def review(state, report, *, limits=None, keep=(), inspect_layers=False, receipt
         row["minimum_gap"] = max(0, 2 - row["verified_sealed_configs"])
 
     evidence, legacy = None, set()
+    receipts = tuple(receipts or ())
     if receipts:
         evidence, legacy = _check_pairs(receipts, checks, set(joined["matched"]), images, objects, index)
+    if archives and not evidence:
+        raise ValueError("Check archives require the pinned pair receipts")
+    backups = local_check_archive.verify(archives, receipts, evidence["digests"]) if archives else None
     omit = set()
     for (role, name, normal), tags in sorted(checks.items()):
         ids = {index[tag] for tag in tags.values()}
@@ -312,6 +317,7 @@ def review(state, report, *, limits=None, keep=(), inspect_layers=False, receipt
         external_references_checked=False, external_checks_required=["clusters", "rollback", "backups", "offline-users"],
         all_ordinary_tags_retained=True, minimum_ordinary_configs=2, unresolved_keep=unresolved,
         check_receipts_verified=evidence is not None, pair_receipts=evidence,
+        check_archives=backups,
         docker_snapshot_compared=report["docker"] is not None,
         new_builds=_project_builds(state, before, after, limits, reserve) if reserve else None,
         coverage=joined, verification="layers-and-diff-ids" if verified else "metadata-only",
@@ -331,12 +337,14 @@ def main(argv=None):
     parser.add_argument("--pair-receipt", action="append", nargs=2, metavar=("FILE", "SHA256"),
                         help="Verify all cold/warm checks and their matching sealed builds, one pin per file")
     parser.add_argument("--inspect-layers", action="store_true", help="Read local layer chains and numeric history sizes")
+    parser.add_argument("--check-archive", action="append", nargs=3, metavar=("FILE", "SHA256", "EXPANDED_BYTES"),
+                        help="Read back Docker save check pairs (.tar or .tar.zst) without loading them")
     args = parser.parse_args(argv)
     try:
         read = candidates.staged.pinned
         result = review(read(*args.inventory), read(*args.coverage), keep=args.keep, inspect_layers=args.inspect_layers,
                         limits=read(*args.limits) if args.limits else None,
-                        receipts=args.pair_receipt, reserve=args.reserve_build)
+                        receipts=args.pair_receipt, reserve=args.reserve_build, archives=args.check_archive)
         result.update(inventory_sha256=args.inventory[1], coverage_sha256=args.coverage[1],
                       limits_sha256=args.limits[1] if args.limits else None)
     except (KeyError, TypeError, AttributeError, ValueError, OSError, subprocess.SubprocessError) as exc:
@@ -344,7 +352,8 @@ def main(argv=None):
     print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
     pending = result["new_builds"]
     return int(bool(result["blockers"] or result["before"]["over_limits"] or (pending and pending["before"]["blockers"])
-                    or result["coverage"]["unsealed"] or result["coverage"]["conflict"]))
+                    or result["coverage"]["unsealed"] or result["coverage"]["conflict"]
+                    or (result["check_archives"] and result["check_archives"]["missing_tags"])))
 
 
 if __name__ == "__main__":
