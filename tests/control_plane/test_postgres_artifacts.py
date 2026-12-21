@@ -482,6 +482,62 @@ def test_two_api_replicas_resolve_only_exact_sealed_versions(
             assert db.execute("SELECT count(*) FROM publications").fetchone()[0] == 0
 
 
+@pytest.mark.parametrize("fault", ["throttled", "denied", "no-reply", "lost-ack", "ambiguous", "concurrent"])
+def test_multipart_creation_distinguishes_rejection_from_lost_reply(objects, controllers, monkeypatch, fault):
+    from botocore.exceptions import ClientError, ConnectionClosedError
+    from local_platform.cluster_execution.models import AttemptConflict
+
+    _, storage = objects
+    first = ArtifactStore(controllers[0].store, storage)
+    other = ArtifactStore(controllers[1].store, storage)
+    req = first.open_upload("default", "team", "creation", [info("file", b"x" * (8 * MIB + 1))])
+    args = (req["upload_id"], "default", "team", "file")
+    key = first.file(*args)[0]["object_key"]
+    create = storage.client.create_multipart_upload
+    attempts = []
+
+    def interrupt(**kwargs):
+        attempts.append(kwargs["Key"])
+        if fault in {"lost-ack", "ambiguous", "concurrent"}:
+            create(**kwargs)
+            if fault == "ambiguous":
+                create(**kwargs)
+            if fault == "concurrent":
+                # Another controller has already bound the only extant server session.
+                assert Transfers(other).ticket(*args, part=1)["method"] == "PUT"
+        if fault in {"no-reply", "lost-ack", "ambiguous"}:
+            raise ConnectionClosedError(endpoint_url="isolated-test")
+        status, code = (429, "TooManyRequests") if fault == "throttled" else (403, "AccessDenied")
+        raise ClientError({"Error": {"Code": code}, "ResponseMetadata": {
+            "HTTPStatusCode": status, "RetryAttempts": 0}}, "CreateMultipartUpload")
+
+    def issue():
+        return Transfers(other).ticket(*args, part=1)
+
+    with monkeypatch.context() as ctx:
+        ctx.setattr(storage.client, "create_multipart_upload", interrupt)
+        if fault in {"no-reply", "ambiguous"}:
+            with pytest.raises(AttemptConflict, match="MULTIPART_CREATION_UNCONFIRMED"):
+                Transfers(first).ticket(*args, part=1)
+            with pytest.raises(AttemptConflict, match="MULTIPART_CREATION_UNCONFIRMED"):
+                issue()
+            assert first.file(*args)[0]["multipart_state"] == "CREATING"
+            assert attempts == [key]
+            return
+        if fault == "lost-ack":
+            assert Transfers(first).ticket(*args, part=1)["method"] == "PUT"
+        else:
+            with pytest.raises(ClientError):
+                Transfers(first).ticket(*args, part=1)
+    assert attempts == [key]
+    expected = "NONE" if fault in {"throttled", "denied"} else "OPEN"
+    assert first.file(*args)[0]["multipart_state"] == expected
+    assert issue()["method"] == "PUT"
+    row = first.file(*args)[0]
+    assert row["multipart_state"] == "OPEN" and row["version_id"] is None
+    assert storage.multipart(key) == [row["multipart_id"]]
+
+
 def test_multipart_resume_rechecks_all_bytes_and_conditional_revision(objects, controllers, tmp_path):
     _, storage = objects
     store = ArtifactStore(controllers[0].store, storage)

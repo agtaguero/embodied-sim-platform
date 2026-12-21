@@ -208,14 +208,22 @@ class S3Versions:
             if response.get("VersionId") != version or response["ContentLength"] != size:
                 raise ValueError("Stored artifact version or length differs")
             digest, seen = hashlib.sha256(), 0
+            last = None
             for block in iter(lambda: stream.read(MIB), b""):
                 seen += len(block)
                 if seen > size:
                     raise ValueError("Stored artifact exceeds declared size")
                 digest.update(block)
-                yield block
+                # A client can accept the download as soon as Content-Length bytes arrive.
+                # Hold at most the final block until both EOF and the digest are verified.
+                if seen == size:
+                    last = block
+                else:
+                    yield block
             if seen != size or digest.hexdigest() != sha256:
                 raise ValueError("Stored artifact checksum differs")
+        if last is not None:
+            yield last
 
     def ticket(self, method, key, ttl, *, audience="public", **fields):
         signer = {"public": self.signer, "worker": self.worker_signer, "controller": self.client}[audience]

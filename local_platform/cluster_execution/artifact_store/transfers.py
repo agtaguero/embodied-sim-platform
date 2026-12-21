@@ -28,6 +28,17 @@ def uncertain(error):
     return isinstance(error, BotoCoreError)
 
 
+def creation_rejected(error):
+    """Only a definitive refusal of a single request permits another create."""
+    from botocore.exceptions import ClientError
+
+    if not isinstance(error, ClientError):
+        return False
+    meta = error.response.get("ResponseMetadata", {})
+    return (meta.get("RetryAttempts") == 0
+            and meta.get("HTTPStatusCode") in {403, 429})
+
+
 class Transfers:
     def __init__(self, store, *, controller=False):
         self.audience = "controller" if controller else "public"
@@ -58,6 +69,16 @@ class Transfers:
             try:
                 multipart = storage.client.create_multipart_upload(Bucket=storage.bucket, Key=key)["UploadId"]
             except Exception as exc:
+                if creation_rejected(exc):
+                    with self.store._transaction(worker=worker):
+                        self.store._session(upload, project, actor, worker=worker, lock=True)
+                        self.db.execute(
+                            """UPDATE artifact_upload_files SET multipart_state='NONE'
+                            WHERE upload_id=%s AND path=%s AND multipart_state='CREATING'
+                              AND multipart_id IS NULL AND version_id IS NULL""",
+                            (upload, path),
+                        )
+                    raise
                 if not uncertain(exc):
                     raise
                 multipart = adopted()

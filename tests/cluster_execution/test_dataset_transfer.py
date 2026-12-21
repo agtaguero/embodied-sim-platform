@@ -587,6 +587,29 @@ def test_download_budget_tracks_profile_and_declared_bytes_before_array_get(cold
     assert not any(key.endswith(".npz") for key, _ in api.objects.reads)
 
 
+@pytest.mark.parametrize("size", [13, 2 * MIB, 2 * MIB + 13])
+@pytest.mark.parametrize("fault", ["ok", "wrong-bytes", "extra-after-length", "truncated"])
+def test_bounded_download_finishes_only_after_verified_eof(monkeypatch, size, fault):
+    source = OfflineVersions()
+    raw = b"a" * size
+    body = BytesIO({"ok": raw, "wrong-bytes": b"b" + raw[1:], "extra-after-length": raw + b"!",
+                    "truncated": raw[:-1]}[fault])
+    response = {"VersionId": "v1", "ContentLength": size, "Body": body}
+    monkeypatch.setattr(source, "_version_response", Mock(return_value=response))
+    stream = source.chunks("dataset.zip", "v1", size, sha256(raw).hexdigest())
+    received = []
+    if fault == "ok":
+        for data in stream:
+            received.append(data)
+            assert 0 < len(data) <= MIB
+        assert b"".join(received) == raw
+    else:
+        with pytest.raises(ValueError, match="exceeds|checksum"):
+            received.extend(stream)
+        assert sum(map(len, received)) < size
+    assert body.closed
+
+
 def test_streamed_multipart_reads_are_bounded_and_interleaved(monkeypatch):
     events = []
     part_size = 2 * MIB
