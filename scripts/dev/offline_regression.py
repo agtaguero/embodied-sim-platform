@@ -67,6 +67,7 @@ def _tool_image(work, args, materials, builder, engine_fd):
     iid = work / "iid"
     cmd = ["docker", "buildx", "build", "--builder", builder, "--platform=linux/amd64",
            "--network=none", "--pull=false", "--provenance=false", "--load", "--tag", tag, "--iidfile", str(iid),
+           "--build-arg", f"REGRESSION_UID={os.getuid()}", "--build-arg", f"REGRESSION_GID={os.getgid()}",
            "--label", "sim-platform.io/test-run=" + marker, *materials["build_options"], str(work / "kit/context")]
     _write(args.output / "build.json", dict(tag=tag, marker=marker, source_commit=args.commit, builder=builder))
     with (args.output / "build.log").open("xb") as log:

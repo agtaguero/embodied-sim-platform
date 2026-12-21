@@ -78,12 +78,15 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
             pass
         if cmd[1] == "buildx":
             assert "--network=none" in cmd and "--pull=false" in cmd and "--build-context" in cmd
+            options = dict(cmd[i + 1].split("=", 1) for i, opt in enumerate(cmd) if opt == "--build-arg")
+            assert options.get("REGRESSION_UID") == "1234" and options.get("REGRESSION_GID") == "321"
             assert (Path(cmd[-1]) / "wheels/foo-1-py3-none-any.whl").read_bytes() == b"wheel"
             m.tag = cmd[cmd.index("--tag") + 1]
             m.marker = cmd[cmd.index("--label") + 1].split("=")[1]
             Path(cmd[cmd.index("--iidfile") + 1]).write_text(IMAGE)
             return subprocess.CompletedProcess(cmd, 0)
         assert cmd[1] == "run" and "--init" in cmd[:cmd.index(IMAGE)]
+        assert cmd[cmd.index("--user") + 1] == "1234:321"
         if "scripts.dev.regression_services" in cmd:
             assert cmd[-2:] == ["--mode", "registry"] and "--reports-only" not in cmd
             assert "--network=none" in cmd and "--read-only" in cmd and "--cap-drop=ALL" in cmd
@@ -104,7 +107,7 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
         assert "--reports-only" in cmd[cmd.index(IMAGE):]
         assert "SIM_PLATFORM_TEST_EVALUATOR_ROOT=/fixtures/evaluators" in cmd
         assert {"--network=none", "--pull=never", "--read-only", "--cap-drop=ALL", "--rm",
-                "--security-opt=no-new-privileges", "1234:321", "--entrypoint=/usr/bin/timeout"} <= set(cmd)
+                "--security-opt=no-new-privileges", "--entrypoint=/usr/bin/timeout"} <= set(cmd)
         assert cmd[cmd.index(IMAGE) + 1:cmd.index(IMAGE) + 3] == ["--kill-after=30s", "5400"]
         volumes = [cmd[i + 1] for i, opt in enumerate(cmd) if opt == "--mount"]
         destinations = ["/project,readonly", "/fixtures,readonly", "/results"]
@@ -143,6 +146,30 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
     monkeypatch.setattr(runner.single.build, "offline_builder", lambda images, builder: None)
     monkeypatch.setattr(subprocess, "run", simulate)
     return m
+
+
+@pytest.mark.parametrize("uid,gid,create", [(1000, 1000, []), (1234, 321, ["group", "user"]),
+                                           (1000, 321, ["group"]), (1234, 100, ["user"])])
+def test_regression_image_resolves_peer_account_without_replacing_existing_ids(uid, gid, create):
+    recipe = Path(runner.__file__).with_name("Dockerfile.regression").read_text().replace("\\\n", " ")
+    # Simulate the image after native_worker.sh. No external account utilities are available.
+    shell = """
+getent() { [ "$2" = 1000 ] || [ "$1:$2" = group:100 ]; }
+groupadd() { echo "group $*"; }
+useradd() { echo "user $*"; }
+"""
+    setup = "\n".join(line.removeprefix("RUN --network=none ") for line in recipe.splitlines() if "getent" in line)
+    result = subprocess.run(["/bin/sh", "-ec", shell + setup], capture_output=True, check=True, text=True,
+                            env=dict(PATH="/nonexistent", REGRESSION_UID=str(uid), REGRESSION_GID=str(gid)))
+    commands = [line.split() for line in result.stdout.splitlines()]
+    assert [cmd[0] for cmd in commands] == create
+    for cmd in commands:
+        assert cmd[cmd.index("-g") + 1] == str(gid)
+        if cmd[0] == "user":
+            assert cmd[cmd.index("-u") + 1] == str(uid)
+    assert "ARG REGRESSION_UID=1000" in recipe and "ARG REGRESSION_GID=1000" in recipe
+    assert "USER ${REGRESSION_UID}:${REGRESSION_GID}" in recipe
+    assert "pwd.getpwuid(os.getuid())" in recipe
 
 
 @pytest.mark.parametrize("fault", [None, "tamper", "in-use", "concurrent"])
@@ -202,12 +229,15 @@ def test_software_gate_binds_outputs_and_retires_the_image(scenario, capsys, fro
     assert len(m.commands) == 2
 
 
-@pytest.mark.parametrize("fault", ["cache", "free", "previous", "fixture", "drift", "root", "link", "store", "mount"])
+@pytest.mark.parametrize("fault", ["cache", "free", "previous", "fixture", "drift", "root", "root-group",
+                                   "link", "store", "mount"])
 def test_blockers_before_build(scenario, fault, tmp_path, monkeypatch):
     m = scenario
     m.fault = fault
     if fault == "root":
         monkeypatch.setattr(runner.os, "getuid", lambda: 0)
+    if fault == "root-group":
+        monkeypatch.setattr(runner.os, "getgid", lambda: 0)
     if fault == "link":
         (tmp_path / "link").symlink_to(tmp_path, target_is_directory=True)
         m.args.extend(["--output", str(tmp_path / "link" / "out")])

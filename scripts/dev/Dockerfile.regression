@@ -14,8 +14,17 @@ RUN --network=none --mount=type=bind,source=wheels,target=/opt/wheels,ro \
  && /opt/test-tools/venv/bin/python -m pip check \
  && sh /opt/test-tools/native_worker.sh \
  && ln -s /usr/local/bin/python3 /usr/bin/python3
+# The bind mounts use the caller's IDs. PostgreSQL peer authentication also needs a local account.
+ARG REGRESSION_UID=1000
+ARG REGRESSION_GID=1000
+RUN --network=none set -eu; \
+    test "$REGRESSION_UID" -gt 0; test "$REGRESSION_GID" -gt 0; \
+    getent group "$REGRESSION_GID" >/dev/null || groupadd -g "$REGRESSION_GID" simregression; \
+    getent passwd "$REGRESSION_UID" >/dev/null || \
+        useradd -N -M -l -u "$REGRESSION_UID" -g "$REGRESSION_GID" -d /tmp -s /bin/false simregression
 ENV PATH=/opt/test-tools/venv/bin:$PATH HOME=/tmp
-USER 1000:1000
-RUN --network=none python -I -B -c 'import boto3, grpc_tools, psycopg, pytest' && git --version && xz --version && zstd --version
+USER ${REGRESSION_UID}:${REGRESSION_GID}
+RUN --network=none python -I -B -c 'import boto3, grpc_tools, grp, os, psycopg, pwd, pytest; pwd.getpwuid(os.getuid()); grp.getgrgid(os.getgid())' \
+ && git --version && xz --version && zstd --version
 WORKDIR /project
 CMD ["python", "-B", "-m", "scripts.dev.local_regression", "--help"]
