@@ -120,7 +120,11 @@ def main():
                           args.apply, catalog, inv.RELEASE_TAG, Registry(args.registry, args.credentials) if args.registry else None,
                           previous_authority=args.previous_authority)
     else:
-        image_promotion.run(args, catalog)
+        try:
+            image_promotion.run(args, catalog)
+        except image_promotion.PostCommitCleanupError as exc:
+            print(json.dumps(exc.report), file=sys.stderr)
+            raise SystemExit(3) from None
 
 
 if __name__ == "__main__":

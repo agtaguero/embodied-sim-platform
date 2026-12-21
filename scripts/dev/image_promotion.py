@@ -694,6 +694,23 @@ def _check_seed(site, revision, status):
         raise ValueError("Plan the next Helm revision after the deployed seed. Reconcile any pending recovery first")
 
 
+class PostCommitCleanupError(RuntimeError):
+    """The release is confirmed. Retrying the entire transition could switch it again."""
+
+    def __init__(self, operation, revision):
+        self.report = dict(operation=operation, revision=revision, confirmed=True,
+                           cleanup="incomplete", retry="sweep")
+        super().__init__(f"{operation} confirmed at {revision}. Retry only sweep.")
+
+
+def _cleanup_after_commit(args, catalog, site, completed, operation, revision):
+    args.command = "sweep"
+    try:
+        return operate(args, catalog, site, completed=completed)
+    except Exception as exc:
+        raise PostCommitCleanupError(operation, revision) from exc
+
+
 def run(args, catalog):
     reviewed = getattr(args, "reviewed_chart", None)
     if reviewed and (args.command != "promote" or getattr(args, "plan_sha256", None)
@@ -721,9 +738,8 @@ def run(args, catalog):
             return
         completed = _completed_builds(site, getattr(args, "completed_build", ()), catalog)
         if args.command == "rollback":
-            operate(args, catalog, site)
-            args.command = "sweep"
-            return operate(args, catalog, site, completed=completed)
+            confirmed = operate(args, catalog, site)
+            return _cleanup_after_commit(args, catalog, site, completed, "rollback", confirmed)
         if args.command != "promote":
             return operate(args, catalog, site, completed=completed, request=request)
         plan = request.plan if request else manual_plan(args.plan)
@@ -806,8 +822,7 @@ def run(args, catalog):
             cpu.confirmed(site, args, plan, directory)
         args.command, args.revision = "confirm", rev
         operate(args, catalog, site, requested_bindings=bindings, request=request, applied_chart=applied)
-        args.command = "sweep"
-        operate(args, catalog, site, completed=completed)
+        return _cleanup_after_commit(args, catalog, site, completed, "promote", rev)
 
 
 def _observation(directory, revision):
@@ -959,7 +974,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 site_chart.verify_restored(inventory.ROOT, directory, state["current"], rollback_target, chart_pin)
                 site_delivery.pause(directory, "rollback", args.expected)
                 pending_file.unlink()
-                return
+                return state["current"]["revision"]
             if not state or not state["rollback"] or state["current"]["revision"] != args.expected:
                 raise ValueError("Rollback needs the current accepted revision and a complete previous release")
             target = state["rollback"]
@@ -1062,7 +1077,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             inventory.write(legacy_path, observed["legacyBindings"])
             inventory.write(state_file, restored)
             pending_file.unlink()
-            return
+            return restored["current"]["revision"]
         if args.command in {"reserve", "prepare"}:
             if rollback_target:
                 raise ValueError("Finish or withdraw the pending rollback first")

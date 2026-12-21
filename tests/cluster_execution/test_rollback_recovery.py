@@ -82,6 +82,7 @@ def rollback(tmp_path, monkeypatch):
     monkeypatch.setattr(release_site, "deployed_workload", lambda *_: ["ready"])
     monkeypatch.setattr(flow.release_workloads, "restore", auxiliary)
     monkeypatch.setattr(subprocess, "run", primary)
+    case.site = site
     case.catalog = catalog
     case.resume = resume
     case.withdraw = lambda: flow.operate(SimpleNamespace(command="withdraw", revision="r3"), catalog, site)
@@ -212,6 +213,53 @@ def interrupt_commit(case, monkeypatch):
     assert inventory.read(case.state)["current"]["revision"] == f"r{case.version}" and case.pending.is_file()
     case.actions.clear()
     case.readbacks.clear()
+
+
+@pytest.mark.parametrize("recover_committed", [False, True])
+def test_only_retry_cleanup_after_confirmed_rollback(rollback, tmp_path, monkeypatch, recover_committed):
+    case = rollback
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    site_file = tmp_path / "site.json"
+    inventory.write(site_file, case.site)
+    if recover_committed:
+        interrupt_commit(case, monkeypatch)
+    original = flow.operate
+    attempts = []
+
+    def operate(args, *rest, **kwargs):
+        if args.command != "sweep":
+            return original(args, *rest, **kwargs)
+        assert not case.pending.exists()
+        attempts.append(inventory.read(case.state))
+        if len(attempts) == 1:
+            raise ValueError("private registry location")
+
+    monkeypatch.setattr(flow, "operate", operate)
+    with pytest.raises(flow.PostCommitCleanupError) as failure:
+        flow.run(SimpleNamespace(command="rollback", site=site_file, expected="r2"), case.catalog)
+    assert failure.value.report == {
+        "operation": "rollback", "revision": "r3", "confirmed": True, "cleanup": "incomplete", "retry": "sweep",
+    }
+    assert "private registry" not in str(failure.value)
+    marker = tmp_path / flow.site_delivery.MARKER
+    pause = marker.read_bytes()
+    assert attempts[0]["current"]["revision"] == "r3" and attempts[0]["rollback"]["revision"] == "r2"
+    assert case.version == 3 and not case.pending.exists()
+    actions = list(case.actions)
+    flow.run(SimpleNamespace(command="sweep", site=site_file), case.catalog)
+    assert attempts[0] == attempts[1] == inventory.read(case.state)
+    assert case.actions == actions and case.version == 3 and marker.read_bytes() == pause
+
+
+def test_unconfirmed_rollback_still_raises_the_original_failure(rollback, tmp_path, monkeypatch):
+    case = rollback
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    site_file = tmp_path / "site.json"
+    inventory.write(site_file, case.site)
+    case.fail_primary = True
+    with pytest.raises(subprocess.CalledProcessError):
+        flow.run(SimpleNamespace(command="rollback", site=site_file, expected="r2"), case.catalog)
+    assert case.pending.is_file() and inventory.read(case.state)["current"]["revision"] == "r2"
 
 
 @pytest.mark.parametrize("failures", [0, 2])

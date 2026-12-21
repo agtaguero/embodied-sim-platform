@@ -249,6 +249,33 @@ def test_manual_chart_review_uses_only_the_selected_snapshot_and_own_upgrade(tri
         assert actions == (["prepare"] if case == "already-running" else [])
 
 
+def test_cli_reports_confirmed_promotion_separately_from_cleanup(trial, monkeypatch, capsys):
+    from scripts.dev import manage_release_images
+
+    trial.ready()
+    original = promotion.operate
+
+    def operate(args, *rest, **kwargs):
+        if args.command == "sweep":
+            assert not trial.pending.exists()
+            raise OSError("private registry location")
+        return original(args, *rest, **kwargs)
+
+    monkeypatch.setattr(promotion, "operate", operate)
+    monkeypatch.setattr(sys, "argv", ["manage_release_images", "promote", "--site", str(trial.station.settings),
+                                      "--plan-sha256", trial.token, str(trial.file), "--from", "r2",
+                                      "--accepted-values", str(trial.station.values)])
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as failure:
+        manage_release_images.main()
+    assert failure.value.code == 3
+    assert json.loads(capsys.readouterr().err) == {
+        "operation": "promote", "revision": "r3", "confirmed": True, "cleanup": "incomplete", "retry": "sweep",
+    }
+    assert ledger.read(trial.station.path)["current"]["revision"] == "r3"
+    assert not trial.pending.exists() and trial.actions == ["upgrade", "readback"]
+
+
 def test_one_site_delivery_follows_the_original_batch_through_retries(trial):
     for name in ("stage", "qualify", "reserve", "prepare", "promote"):
         with pytest.raises(ValueError, match="Pin|pinned"):

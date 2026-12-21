@@ -1230,6 +1230,12 @@ python3 "$release" rollback --site "$site" --from "$CURRENT_REVISION"
 python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 ```
 
+若 `promote` 或 `rollback` 已读回并写入账本，随后自动清理抛错，命令以 3 退出。
+标准错误中的 JSON 会报告 `confirmed=true`、实际修订号、`cleanup=incomplete` 和 `retry=sweep`。
+此时核对 `releases.json` 与现役修订，保留本次 `--in-use` 和 `--completed-build` 参数，
+只重试同一站点的 `sweep`。再次执行切换可能破坏已恢复的组合。回退后的自动更新仍保持暂停。
+中断或其他退出状态不能据此判断已确认，先检查待办、账本和线上读回。
+
 **跨清理周期保留。** 同一站点的定时清理、发布和回退后的清理、手工 `sweep` 和 `discard`
 共用站点配置中的 `retainedImagesFile`。有离线使用方、异地备份或恢复点依赖时，在启用清理前
 把它设为本站受控 JSON 文件的绝对路径。每轮清理都重新读取。内容是字符串数组，正式引用写作
