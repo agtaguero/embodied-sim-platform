@@ -234,6 +234,17 @@ def worker_finished(controller, attempt, pod):
     }
 
 
+def test_confirmed_exit_without_an_input_claim_does_not_authorize_pod_deletion(controllers):
+    first, second = controllers
+    _, attempt, _, pod = running(controllers, "exit-without-claim")
+    worker_finished(first, attempt, pod)
+    key = attempt["attempt_id"]
+    assert first.store.observe_pod(key, pod)
+    with pytest.raises(AttemptFenced):
+        second.store.authorize_delete(key, "Pod", pod["metadata"]["name"], pod["metadata"]["uid"])
+    assert first.executor.reconcile(key)["cleanup_complete"]
+
+
 def terminal(controller, attempt, pod):
     worker_finished(controller, attempt, pod)
     assert controller.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]

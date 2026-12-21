@@ -209,3 +209,82 @@ def test_postgres_single_slot_waits_for_cpu_policy_and_reclaims_original_uid(pai
         _, _, next_auth = assigned(pairs, executor, other)
         api = AttemptProtocol(store, pairs.config)
         assert api.start_worker(other["attempt_id"], evidence=pairs.bootstrap, **next_auth)["accepted"]
+
+
+@pytest.mark.parametrize("outcome", ["Succeeded", "Failed", "init-failure"])
+def test_postgres_ephemeral_input_release_waits_for_pod_claim_and_volume(pairs, postgres_credentials, tmp_path, outcome):
+    config = replace(pairs.config, input_storage_classes={"maniskill-ppo": "scratch.example"})
+    kube = pairs.kube
+    kube.save("storageclasses", {"metadata": {"name": "scratch.example"}, "reclaimPolicy": "Delete"})
+    with closing(AttemptStore.from_environment(tmp_path)) as store:
+        store.db.execute(
+            "UPDATE execution_pools SET active_capacity=1,gpu_profile_digests=%s WHERE id='gpu'",
+            ([p.sha256 for p in config.profiles.values()],),
+        )
+        executor = ClusterExecutor(store, pairs.client, config)
+        attempt = executor.submit(
+            "native", "lift", handler="service.native", profile_id="maniskill-ppo", payload=pairs.payload
+        )
+        key = attempt["attempt_id"]
+        job = kube.objects["jobs"][attempt["job_name"]]
+        if outcome == "init-failure":
+            pod = kube.pod(job)
+            pod["status"] = {
+                "phase": "Failed",
+                "initContainerStatuses": [{"name": "stage", "state": {"terminated": {"exitCode": 2}}}],
+            }
+        else:
+            _, pod, auth = assigned(pairs, executor, attempt)
+            assert executor.start_worker(key, evidence=pairs.bootstrap, **auth)["accepted"]
+            pod["status"]["phase"] = outcome
+            worker, policy = pod["status"]["containerStatuses"]
+            worker["state"] = {"terminated": {"exitCode": 0 if outcome == "Succeeded" else 9}}
+            assert not executor.reconcile(key)["cleanup_complete"]
+            with pytest.raises(AttemptFenced):
+                store.authorize_delete(key, "Pod", pod["metadata"]["name"], auth["pod_uid"])
+            policy["state"] = {"terminated": {"exitCode": 0}}
+
+        name, uid = pod["metadata"]["name"], pod["metadata"]["uid"]
+        template = job["spec"]["template"]["spec"]["volumes"][0]["ephemeral"]["volumeClaimTemplate"]
+        claim = name + "-execution-inputs"
+        kube.save("persistentvolumeclaims", {"metadata": {"name": claim, "labels": template["metadata"]["labels"]}})
+        ref = {"namespace": config.namespace, "name": claim}
+        kube.save("persistentvolumes", {"metadata": {"name": "input-volume"}, "spec": {"claimRef": ref}})
+        request = executor.frozen_request(handler="service.native", profile_id="maniskill-rgb-sac", payload=pairs.payload)
+        queued = store.accept_task("native", "cube", "cube", request)
+        # Both the terminal Pod and the Job's terminal condition are needed before issuing DELETE.
+        assert not executor.reconcile(key)["cleanup_complete"]
+        assert "deletionTimestamp" not in kube.objects["pods"][name]["metadata"]
+        assert store.pods(key)[0]["terminal"]
+        for other_name, other_uid in [(name + "-other", uid), (name, uid + "-other")]:
+            with pytest.raises(AttemptFenced):
+                store.authorize_delete(key, "Pod", other_name, other_uid)
+        condition = "Complete" if outcome == "Succeeded" else "Failed"
+        job["status"] = {"conditions": [{"type": condition, "status": "True"}]}
+        volumes = job["spec"]["template"]["spec"]["volumes"]
+        claim_volume = volumes[0]
+        volumes[0] = {"name": "execution-inputs", "emptyDir": {}}
+        with pytest.raises(AttemptFenced, match="input volume"):
+            executor.reconcile(key)
+        assert not store.get(key)["cleanup_complete"]
+        volumes[0] = claim_volume
+        waiting = executor.reconcile(key)
+        assert not waiting["cleanup_complete"] and "volume" in waiting["pending_reason"]
+        assert kube.objects["pods"][name]["metadata"]["deletionTimestamp"]
+        assert "deletionTimestamp" not in job["metadata"]
+        assert store.prepare_queued(config.namespace) is None
+
+    # Configuration may change during a restart. Keep the claim from the frozen manifest.
+    with closing(AttemptStore.from_environment(tmp_path)) as store:
+        executor = ClusterExecutor(store, pairs.client, pairs.config)
+        for kind in ("pods", "persistentvolumeclaims"):
+            kube.objects[kind].clear()
+            assert not executor.reconcile(key)["cleanup_complete"]
+            assert store.prepare_queued(config.namespace) is None
+        kube.objects["persistentvolumes"].clear()
+        stopped = executor.reconcile(key)
+        # A successful process exit alone must never publish a missing worker result.
+        assert stopped["cleanup_complete"] and stopped["state"] == "failed"
+        if outcome == "Failed":
+            assert "worker: exit 9" in stopped["last_error"]
+        assert store.prepare_queued(config.namespace)["task_id"] == queued["id"]

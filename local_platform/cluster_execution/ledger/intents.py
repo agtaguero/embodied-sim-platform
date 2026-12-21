@@ -44,7 +44,25 @@ class IntentRepository:
             raise AttemptFenced("The task no longer authorizes creation of this attempt")
         self.state(row["id"], "ISSUED")
 
-    def delete_issued(self, attempt, task, kind, name, uid):
+    def _terminated_input_owner(self, attempt, task, name, uid):
+        # The Pod owns its generic ephemeral PVC. Its deletion must precede volume reclamation.
+        # An init failure can leave no bound worker, but still needs an exact recorded Pod exit.
+        if (task["current_attempt_id"] != attempt["attempt_id"] or task["desired_state"] != "RUN"
+                or not attempt["job_uid"] or attempt["pod_uid"] not in (None, uid)):
+            return False
+        return self.db.execute(
+            """SELECT 1 FROM remote_pods p
+               JOIN observed_pods o ON o.attempt_id=p.attempt_id AND o.pod_uid=p.uid
+               JOIN reclamation_evidence e ON e.attempt_id=p.attempt_id AND e.pod_uid=p.uid
+               WHERE p.attempt_id=%s AND p.name=%s AND p.uid=%s AND p.terminal=1
+                 AND o.job_uid=%s AND NOT o.currently_eligible
+                 AND e.evidence->>'source'='kubernetes_pod_status'
+                 AND e.evidence->>'job_uid'=o.job_uid AND e.evidence->>'pod_uid'=p.uid
+                 AND e.evidence->>'phase'=p.phase LIMIT 1""",
+            (attempt["attempt_id"], name, uid, attempt["job_uid"]),
+        ).fetchone() is not None
+
+    def delete_issued(self, attempt, task, kind, name, uid, *, input_claim=False):
         if not uid:
             raise AttemptFenced("An exact object UID is required before deletion")
         cancelled = task["desired_state"] == "CANCEL" and task["current_attempt_id"] == attempt["attempt_id"]
@@ -66,7 +84,8 @@ class IntentRepository:
             ).fetchone()
         )
         if not (attempt["cleanup_complete"] or cancelled or duplicate or finished):
-            raise AttemptFenced("Neither verified reclamation nor a persisted stop authorizes this deletion")
+            if kind != "Pod" or not input_claim or not self._terminated_input_owner(attempt, task, name, uid):
+                raise AttemptFenced("Neither verified reclamation nor a persisted stop authorizes this deletion")
         if kind == "Job" and uid != attempt["job_uid"]:
             raise AttemptFenced("The Job UID differs from the ledger")
         if cancelled:

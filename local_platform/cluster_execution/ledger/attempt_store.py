@@ -308,7 +308,11 @@ class PostgresAttemptStore(AttemptStore):
 
     def authorize_delete(self, attempt_id, kind, name, uid):
         with self.unit_of_work(attempt_id=attempt_id) as work:
-            return work.intents.delete_issued(self.get(attempt_id), work.tasks.for_attempt(attempt_id), kind, name, uid)
+            attempt = self.get(attempt_id)
+            claim = kind == "Pod" and self.uses_input_claim(self.manifest(attempt_id))
+            return work.intents.delete_issued(
+                attempt, work.tasks.for_attempt(attempt_id), kind, name, uid, input_claim=claim
+            )
 
     def acknowledge_delete(self, attempt_id, intent_id, *, error=None):
         with self.unit_of_work(attempt_id=attempt_id) as work:

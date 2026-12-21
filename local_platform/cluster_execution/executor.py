@@ -749,6 +749,9 @@ class ClusterExecutor(AttemptProtocol):
 
     def _input_storage_reclaimed(self, attempt, job, pods, recorded):
         spec = job["spec"]["template"]["spec"]
+        frozen = self.store.manifest(attempt["attempt_id"])
+        if frozen is not None and self.store.uses_input_claim(frozen) != self.store.uses_input_claim(job):
+            raise AttemptFenced("Job input volume differs from its frozen submission")
         if not any("ephemeral" in volume for volume in spec.get("volumes", [])):
             return True
         # Delete only already terminated, UID-bound Pods. Keep our Job finalizer and
@@ -885,7 +888,8 @@ class ClusterExecutor(AttemptProtocol):
             no_live = not pending and all(row["terminal"] for row in recorded)
             if no_live and (terminal_conditions or deleted_dependents):
                 if not self._input_storage_reclaimed(attempt, job, pods, recorded):
-                    self.store.note(attempt_id, pending_reason="Waiting for ephemeral input volume reclamation")
+                    self.store.note(attempt_id, pending_reason="Waiting for ephemeral input volume reclamation",
+                                    error="; ".join(termination_errors)[:4096] or None)
                     return self.store.get(attempt_id)
                 attempt = self.store.mark_reclaimed(attempt_id, failed_reason="; ".join(termination_errors)[:4096] or None)
                 self._cleanup_objects(attempt, job, defer_gc_transport_errors=defer_gc_transport_errors)

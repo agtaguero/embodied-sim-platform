@@ -168,6 +168,13 @@ class AttemptStore:
             self.database.execute("UPDATE remote_attempts SET job_manifest=?,job_manifest_sha256=? WHERE attempt_id=?",
                             (encoded, digest, attempt_id))
 
+    @staticmethod
+    def uses_input_claim(manifest):
+        if manifest is None:
+            return False
+        return any(volume.get("name") == "execution-inputs" and "volumeClaimTemplate" in volume.get("ephemeral", {})
+                   for volume in manifest["spec"]["template"]["spec"].get("volumes", []))
+
     def manifest(self, attempt_id):
         with self.lock:
             return self._stored_manifest(self._row(attempt_id))
