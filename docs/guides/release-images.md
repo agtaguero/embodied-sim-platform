@@ -220,6 +220,25 @@ python3 -B scripts/dev/build_image_batch.py --initial --commit "$COMMIT" \
    暂停记录本身不能充当回执。
    检查点不许可部署，不能据此覆盖旧文件或跳过验收。
 
+### RoboCasa 原始示范回放材料
+
+本机发布清单未启用 `replay-robocasa`。需要替代 `generation-robocasa` 时，先复核
+[独立回放清单](../../config/runtime-specs/robocasa/image-inputs/replay-linux-amd64-cp311.wheels.lock.txt)。
+从已核对的材料目录和空临时目录运行以下命令。使用工程开发解释器，工作区输入须与 HEAD 相符。
+
+```bash
+python -B -m scripts.dev.check_robocasa_replay_inputs \
+  --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256" \
+  --scratch-root "$SCRATCH" --min-free-bytes "$RESERVE_BYTES"
+```
+
+[工具](../../scripts/dev/check_robocasa_replay_inputs.py)按评测端的同一组选取规则还原两份 Git 源码，
+不展开单独挂载的资产，也不运行上游安装脚本。核对回放身份、直接依赖、发行文件摘要及 Linux amd64
+CPython 3.11 的 wheel 标签。上游的通用安装要求和本机回放所需导入范围分开记录。
+缺件、声明冲突和未验证的可选依赖返回 1，材料错误或空间不足返回 2。返回 0 也仅说明此轮材料检查通过。
+还须有专用配方、目标系统层和图形库、只读资产与示范来源，并在目标镜像中实跑。
+评测镜像的 `robocasa` 环境和 MimicGen 的验收均不能替代此项。
+
 ### LIBERO 评测原件
 
 评测和历史回放使用独立环境。[评测原件锁](../../config/runtime-specs/libero/evaluation-inputs.lock.json)按 Linux amd64、CPython 3.10.12 固定两份需求的并集。核对原件时使用已记下的目录摘要，不执行归档代码。以下命令默认只对索引，首次复核构件或有损坏迹象时追加 `--verify-payloads` 核验内容和 wheel 标签。

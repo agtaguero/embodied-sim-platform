@@ -613,7 +613,9 @@ threadpoolctl、Pillow、colorlog、Gymnasium、cuda-pathfinder 的索引引用�
 
 用带有 packaging 的开发解释器执行[核验工具](../../scripts/dev/check_candidate_wheels.py)。
 省略 `--verify-payloads` 只比对目录。加此选项后按摘要复用本次读回结果，校验 wheel 的标签、
-名称、版本及目标环境的基本依赖。可选依赖、可编辑源码、编译产物和执行资格另验。
+名称、版本及目标环境的基本依赖。从 `9acd28e1` 起还跟踪已读回 wheel 递归请求的可选依赖。
+在同一进程按包和选项去重，按目标平台标记检查。只看索引时这三列均为未核验。
+可编辑源码、源码包成品和执行资格另验。
 
 ```bash
 python -B scripts/dev/check_candidate_wheels.py --commit HEAD \
@@ -652,6 +654,32 @@ python -B scripts/dev/check_candidate_wheels.py --commit HEAD \
 在参考组合中缺失，未验证额外求解器。按真实入口复验前保留差异。
 [RoboTwin 检查](../../scripts/dev/check_robotwin_inputs.py)在隔离目录还原 cuRobo 标签、5 个 CUDA 扩展的 13 个编译单元和 3 个头文件。
 仍缺 46 份发行原件、toppra 成品锁，3 份 CUDA 工具归档未核。没有编译。
+
+### 回放与评测的依赖分界
+
+在 `9acd28e1` 对上表 6 个角色重验，原有基本依赖冲突仍保留。3 个角色触发了可选依赖，
+包括 etils 的 epath 和 epy、requests 的 socks、fsspec 的 http、Hugging Face Hub 的 cli 和 hf-transfer、
+imageio 的 ffmpeg。已读回的这一部分没有新增冲突，缺失原件中的声明仍然未知。
+
+`cb673a63` 另按[回放专用预检](../guides/release-images.md#robocasa-原始示范回放材料)
+核对可选角色 `replay-robocasa`。本机 22 个自研角色未增加。候选锁单独变化时，实测更新计划的
+22 个角色均保持不变。更改相邻未知配置仍会列入 Python 镜像检查。文件数及命中数只计本次试验。
+
+- 评测与回放有 57 个同名包。53 个候选摘要相同，filelock、fsspec、MarkupSafe 和 NetworkX
+  使用回放补充要求中的其他版本。两次读到相同的 73 份原件，共 502,607,397 字节。
+  缺 13 份原件，约 40,564,326 字节，已包含在评测的 15 个缺件内。没有新增下载。
+- 从离线包还原的 RoboCasa 和 Robosuite 各有 863 和 241 个受检查文件，逐文件与本机同版源码一致。
+  原始回放的源码身份检查通过，资产树未打包。两次命令均返回 1，输出摘要一致。
+  另一次以过高的保留空间要求运行，返回 2。三次结束临时目录均为空。
+- 已核对的 wheel 仍有 12 条基础声明、4 条可选声明不满足。后者涉及 aiohttp、InquirerPy、
+  hf-transfer 和 imageio-ffmpeg。源码同时声明 tianshou 0.4.10 和 LeRobot 0.3.3，回放清单没有前者，
+  后者固定 0.4.4。qpsolvers 的 quadprog 选项待核。实际回放结果与完整安装检查分别保留。
+- 变更前后 1,520 份应用归档文件的字节和文件模式均一致。130 组执行身份和 858 份绑定文件逐项相同。
+  两个版本的 13 份构建输入记录仅来源提交不同，均核对了 786 条材料要求和 7 个基础镜像。
+  其中 8 个目标通过缓存预算，144 步中 126 步命中，29.47 秒。其余 5 个各预留 14 GiB，
+  仍受 174 GiB 缓存限额约束。未重复构建这 5 个目标，也未把先前构建记录转成当前提交的产物。
+  本次 82 个项目标签、61 个项目镜像 ID、整机镜像清单摘要均未变。专项 384 项通过。
+  本地证据见 `replay-inputs-cb673a63`。
 
 ## 六个角色的源码还原
 
