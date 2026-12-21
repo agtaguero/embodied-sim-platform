@@ -258,7 +258,9 @@ class ClusterService:
         from .native_adapter import QUALIFIED_SOURCES
         settings = getattr(self.executor.configuration, "evaluation_warmup_seconds", {})
         if settings and service.source in QUALIFIED_SOURCES:
-            if any(m["id"] == model_id and m["status"] == "READY" for m in service.option_models()):
+            options = (service.option_models() if service.source == "libero_native"
+                       else self.model_qualifications.serial_options(service))
+            if any(m["id"] == model_id and m["status"] == "READY" for m in options):
                 profile = self.native_profile(service, {"model_id": model_id})
                 if profile.id in settings:
                     return {"supported": True, "idle_seconds": settings[profile.id]}

@@ -145,6 +145,18 @@ class ModelControl:
                 (algorithm, profile)).fetchone()
         return row[0] if row else None
 
+    def native_registration_options(self, algorithm, profile):
+        """Return the newest registration and possible fallback IDs for this family only."""
+        with self.lock:
+            latest = self.latest_native_registration(algorithm, profile)
+            if not latest:
+                return []
+            ready = self.db.execute("""SELECT id, json_extract(payload,'$.cluster_profile_id') FROM models
+                WHERE json_extract(payload,'$.algorithm')=? AND json_extract(payload,'$.execution_profile')=?
+                AND json_extract(payload,'$.status')='READY' AND id<>? ORDER BY rowid DESC""",
+                (algorithm, profile, latest)).fetchall()
+        return [(latest, None), *ready]
+
     def qualification_candidates(self):
         """Find pending qualifications and retained registrations across all pages."""
         state, archive = "json_extract(payload,'$.status')", "json_extract(payload,'$.retained_model_artifact')"

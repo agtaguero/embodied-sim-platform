@@ -169,6 +169,29 @@ def test_public_external_validation_queues_once_and_pages_across_replicas(public
         assert db.execute("SELECT count(*) FROM sim_external_validations.jobs").fetchone()[0] == 1
 
 
+def test_serial_model_options_on_an_empty_site_and_after_registration(public_replicas, postgres_credentials):
+    from local_platform.persistence.postgres import connect
+    from local_platform.robocasa_execution import model_registry as casa
+    from local_platform.robotwin_execution import model_registry as twin
+
+    first, second = public_replicas
+    for index, (kind, family) in enumerate((("robotwin", twin), ("robocasa", casa)), 1):
+        route = f"/api/{kind}-serial-executions/model-options"
+        empty = first.get(route)
+        assert empty.status_code == 200, empty.text
+        before, = empty.json()["items"]
+        assert before["id"] is None and before["execution_profile"] == family.PROFILE
+        assert before["status"] == "NOT_INSTALLED" and "集群" in before["error"]
+        record = dict(id=f"{index:016x}", algorithm=family.ALGORITHM, execution_profile=family.PROFILE,
+                      name=kind, benchmark_id=kind, status="REJECTED", model_ready=False, error="test refusal")
+        with connect(postgres_credentials[0]) as db:
+            db.execute("INSERT INTO sim_models.models(id,payload) VALUES(%s,%s)", (record["id"], json.dumps(record)))
+        shown = second.get(route)
+        assert shown.status_code == 200, shown.text
+        row, = shown.json()["items"]
+        assert row["id"] == record["id"] and row["status"] == "REJECTED" and not row["model_ready"]
+
+
 def test_native_comparison_lists_an_empty_postgres_workspace(public_replicas):
     first, second = public_replicas
     for api in (first, second):
