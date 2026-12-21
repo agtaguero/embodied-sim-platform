@@ -210,6 +210,8 @@ def compare(root, base, target, catalog, roles):
             return {"bench-robodojo"}
         if path == SPECS + "policy-robodojo-pi05/image-inputs/policy-products.lock.json":
             return {"policy-pi05-robodojo"}
+        if path == IMAGES + "native_worker.sh":
+            return {"policy-octo", "policy-pi05-robodojo"}
         if path in {"scripts/dev/octo_candidate.py", IMAGES + "octo.dockerfile.inc", IMAGES + "native_octo.py",
                     SPECS + "policy-octo/image-inputs/candidate.json"}:
             return {"policy-octo"}

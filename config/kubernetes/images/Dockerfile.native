@@ -225,6 +225,9 @@ LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 FROM robodojo-software AS robodojo-policy
+USER root
+RUN --network=none sh config/kubernetes/images/native_worker.sh
+USER 1000:1000
 RUN --network=none python -B /opt/native-build/native_robodojo.py --verify policy-robodojo-pi05
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"

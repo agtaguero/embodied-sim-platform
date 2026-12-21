@@ -450,6 +450,7 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     (updates.SPECS + "policy-robodojo-pi05/image-inputs/policy-products.lock.json", {"policy-pi05-robodojo"}),
     ("scripts/dev/octo_candidate.py", {"policy-octo"}),
     (updates.IMAGES + "native_octo.py", {"policy-octo"}),
+    (updates.IMAGES + "native_worker.sh", {"policy-octo", "policy-pi05-robodojo"}),
     (updates.IMAGES + "octo.dockerfile.inc", {"policy-octo"}),
     (updates.SPECS + "policy-octo/image-inputs/candidate.json", {"policy-octo"}),
     ("scripts/setup/cuda_build.py", {"bench-robotwin"}),

@@ -172,6 +172,13 @@ def test_private_candidate_targets_run_separate_unprivileged_checks(role):
     assert text.index("USER 1000:1000") < text.index("native_robodojo.py --sources")
     target = text.split("FROM robodojo-software AS " + candidate.TARGETS[role])[1].split("\nFROM ")[0]
     assert "native_robodojo.py --verify " + candidate.wheels.PROFILES[role] in target
+    setup = "RUN --network=none sh config/kubernetes/images/native_worker.sh"
+    if role == POLICY:
+        assert target.index("USER root") < target.index(setup) < target.index("USER 1000:1000")
+        assert target.index("USER 1000:1000") < target.index("native_robodojo.py --verify")
+        assert "USER root" not in target.split("USER 1000:1000")[1]
+    else:
+        assert setup not in target
     expected = "local_platform.cluster_pod" if role == BENCH else "local_platform.cluster_execution.robodojo_peer"
     assert f'ENTRYPOINT ["python","-m","{expected}"]' in target
 

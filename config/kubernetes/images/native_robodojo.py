@@ -91,10 +91,17 @@ def check_worker(name):
             if result.status_code != 200 or result.json() != {"value": 7} or client.get("/probe/x").status_code != 422:
                 raise ValueError("FastAPI and Starlette did not pass the in-process request check")
     else:
+        # Import the policy's actual model configuration. Torch initializes its
+        # cache path here, before the first request or checkpoint restore.
+        import pwd
+
         import openpi
         import openpi_client
+        from openpi.policies import policy_config
 
-        for module in (openpi, openpi_client):
+        if (os.getuid(), os.getgid()) != (1000, 1000) or not pwd.getpwuid(os.getuid()).pw_name:
+            raise ValueError("Expected a named unprivileged RoboDojo policy user")
+        for module in (openpi, openpi_client, policy_config):
             if not Path(module.__file__).resolve(strict=True).is_relative_to(SOURCES / "robodojo-source/XPolicyLab"):
                 raise ValueError("Unexpected XPolicyLab provider")
     if any(name in sys.modules for name in ("isaacsim", "omni", "omni.kit")) or torch.cuda.is_initialized():

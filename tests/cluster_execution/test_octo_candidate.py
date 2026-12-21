@@ -128,7 +128,8 @@ def test_no_other_held_stage_or_simulator_payload_is_used(tmp_path):
     assert sha256(body).hexdigest() == digest
     stage = body.split(b"FROM native-runtime AS octo-candidate\n")[1]
     probe = stage.index(b"config/kubernetes/images/native_octo.py")
-    assert stage.index(b"getent group 1000") < stage.index(b"getent passwd 1000") < stage.index(b"USER 1000:1000") < probe
+    setup = b"RUN --network=none sh config/kubernetes/images/native_worker.sh"
+    assert stage.index(b"USER root") < stage.index(setup) < stage.index(b"USER 1000:1000") < probe
     assert b"USER root" not in stage[probe:]
     assert b" AS oft-candidate" not in body and b" AS simpler-bench" not in body
     assert b"inspect_interpreter" in body and b"/policy-octo/bin/python -I -B" in body
