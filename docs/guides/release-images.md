@@ -80,6 +80,10 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
   第一个用于填写站点参数，后两个用于生成空站草案和规划容量。只改这三份不触发已有站点的镜像重建或配置复核。
   初次生成草案仍核对模板和实际参数。正式更新单独核对已接受的 values、站点和读回摘要。
   Chart、PVC、数据服务清单、其他示例和未知配置仍按各自规则复核。
+- [主机专用的六份锁输入](../../scripts/dev/build_capability_image.py)按路径从公共构建上下文排除。
+  只改 Octo 的 `requirements.in` 时复核该角色的直接版本与 JAX CUDA 扩展。其余五份要在对应的解析结果
+  变化后才触发镜像更新。保留运行时读取的版本锁、源码声明和 GR00T 安装入口直接使用的 `requirements.in`。
+  未登记的新文件沿用保守的影响范围。
 - 宿主机上的 HTTP 媒体检查、基准检查以及验收脚本的 README 不参与 Python 镜像更新。构建归档按提交排除
   这三项和 `docs/validation` 内的 Markdown，保留采集及生成验收所用 JSON、执行脚本和其他未分类的验收程序。
   `scripts/dev` 仅打包 [IMAGE_TOOLS](../../scripts/dev/build_capability_image.py) 中的离线 wheel 工具、
@@ -317,6 +321,26 @@ python3 -B -m scripts.dev.libero_toolchain --archive "$NEW_KIT" --stage "$NEW_RO
 由运行账户再核对同一文件、仿真源码、环境和入口。跨层写入可能导致底层文件复制，容量以实际镜像层为准。
 未将草案接入目录或自动构建。登记前还需验证运行账户、工具路径、素材挂载及双容器握手。
 独立文件无法证明构建过程。仍需两份来源和工具链回执、目标镜像读回、动态链接及实际执行检查。
+
+### 合并候选角色缺件
+
+[离线汇总工具](../../scripts/dev/plan_candidate_materials.py)从指定提交和本地目录重算六个评测角色与两个 OpenPI 角色的
+缺件。按 SHA-256 去重，分别给出单独取件和仅该角色使用的体积。重复 `--role` 可选择子集。
+OpenPI 的 RoboCasa 分支使用平台参考锁，比较上游分支的额外候选需另跑 OpenPI 预检。
+
+```bash
+"$PYTHON" -B -m scripts.dev.plan_candidate_materials --commit "$COMMIT" \
+  --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256" \
+  --fork-repack-sha256 "$REPACK_SHA256"
+```
+
+无发行清单时体积为 `null`。要估算传输量，同时传入 `--release-inventory` 和独立核对的
+`--inventory-sha256`。本地 JSON 的 `schema` 为 `sim-platform-release-inventory.v1`，`files` 数组逐项记录
+`filename`、`sha256`、`url`、正整数 `bytes`、发布记录摘要 `index_sha256`、`requires_python`
+（缺失用 `null`）和布尔值 `yanked`、`indexed_size`。只有目录给出且核对过大小才把后者设为真。
+输入须先对照官方记录，工具离线核对所选锁、目标标签、Python 约束、来源范围和撤回状态。
+不能以本地清单替代上游原始记录。已入库的文件自动退出缺件统计。结果不含系统包、工具链及
+源码构建产物。Git 缺件和未决包另列。命令成功只表示算出了清单，下载授权、实物校验与构建验收须分别记录。
 
 ### 离线还原评测源码
 
