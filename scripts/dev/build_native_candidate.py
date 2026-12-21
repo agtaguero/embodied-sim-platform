@@ -12,17 +12,24 @@ from zipfile import BadZipFile
 from . import build_capability_image as build, build_staged_image as single
 from . import check_oft_inputs as oft, check_robocasa_inputs as robocasa, native_candidate_context as shared
 from . import libero_candidate as libero, local_build_inventory as inventory, offline_docker as docker
-from . import offline_staging, robocasa_recipe
+from . import offline_staging, openpi_candidate as openpi, robocasa_recipe
 from .image_materials import MaterialCatalog
 
 
-TARGETS = {robocasa.ROLE: "robocasa-bench", oft.ROLE: "oft-candidate", libero.ROLE: "libero-bench"}
+TARGETS = {robocasa.ROLE: "robocasa-bench", oft.ROLE: "oft-candidate", libero.ROLE: "libero-bench",
+           **openpi.TARGETS}
 
 
 def validate_scope(options, reviewed, commit):
     if (reviewed["source_commit"] != commit or reviewed["role"] != options.role
             or build.git(build.ROOT, "status", "--porcelain")):
         raise ValueError("Use a clean checkout of the reviewed role and commit")
+    if options.role in openpi.TARGETS:
+        if options.libero_products is not None:
+            raise ValueError("An OpenPI build cannot reuse the LIBERO product directory")
+        return openpi.validate_scope(options, reviewed)
+    if options.openpi_products is not None:
+        raise ValueError("Only OpenPI roles accept --openpi-products")
     if options.role == libero.ROLE:
         products = options.libero_products
         if (options.source_receipt is not None or products is None or not products.is_dir()
@@ -61,6 +68,10 @@ def prepare(options, expected, commit, scratch):
         report = libero.review(store, read, commit, options.scratch_free_bytes, base, options.max_base_tar_bytes,
                                options.libero_products, expected["products_sha256"])
         recipe = libero.recipe(read)
+    elif options.role in openpi.TARGETS:
+        base = options.base_inputs, expected["base_inputs_sha256"]
+        report = openpi.reassemble(store, read, options, expected, commit, base)
+        recipe = openpi.recipe(read)
     else:
         raise ValueError("Unsupported native candidate role")
     if report != expected:
@@ -178,8 +189,9 @@ def main(argv=None):
     parser.add_argument("--review", nargs=2, required=True, metavar=("FILE", "SHA256"))
     parser.add_argument("--limits", nargs=2, required=True, metavar=("FILE", "SHA256"))
     parser.add_argument("--role", choices=sorted(TARGETS), required=True)
+    parser.add_argument("--source-receipt", type=Path, help="Required for the RoboCasa simulator and OpenPI fork")
     external = parser.add_mutually_exclusive_group()
-    external.add_argument("--source-receipt", type=Path, help="Required only for bench-robocasa")
+    external.add_argument("--openpi-products", type=Path, help="Reviewed product wheels for the two OpenPI workers")
     external.add_argument("--libero-products", type=Path, help="Required double-build directory for bench-libero")
     for name in ("base-inputs", "material-catalog", "scratch-directory"):
         parser.add_argument("--" + name, required=True, type=Path)

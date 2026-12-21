@@ -1,4 +1,4 @@
-"""Offline rehearsal path and one-image limit for the held RoboCasa, OFT and LIBERO targets."""
+"""Offline rehearsal path and one-image limit for held native targets."""
 
 from argparse import Namespace
 from hashlib import sha256
@@ -20,7 +20,7 @@ STATE = dict(ids=0, tags=0, logical_bytes=0, objects={}, roles={}, engine_ids=["
 RC = "bench-robocasa"
 OFT = "policy-openvla-oft"
 LIBERO = "bench-libero"
-BUDGET = Namespace(role=RC, source_receipt=Path("source"), libero_products=None,
+BUDGET = Namespace(role=RC, source_receipt=Path("source"), libero_products=None, openpi_products=None,
                    peak_bytes=100, scratch_free_bytes=20, cache_only=130)
 
 
@@ -35,7 +35,8 @@ def inputs():
     return dict(bindings=bindings, inputs_sha256="f" * 64), references
 
 
-@pytest.mark.parametrize("role,target", [(RC, "robocasa-bench"), (OFT, "oft-candidate"), (LIBERO, "libero-bench")])
+@pytest.mark.parametrize("role,target", [(RC, "robocasa-bench"), (OFT, "oft-candidate"), (LIBERO, "libero-bench"),
+                                         *candidate.openpi.TARGETS.items()])
 @pytest.mark.parametrize("tag", [None, TAG])
 def test_build_command_never_routes_to_a_remote_or_creates_unrequested_tags(tmp_path, tag, role, target):
     if tag:
@@ -210,7 +211,7 @@ def test_candidate_build_writes_a_separate_nonpromotable_receipt_only_after_read
 def test_wrong_role_or_source_receipt_stops_before_engine_access(monkeypatch, role, source, review):
     monkeypatch.setattr(candidate.build, "git", lambda *_: "")
     with pytest.raises(ValueError):
-        candidate.validate_scope(Namespace(role=role, source_receipt=source, libero_products=None),
+        candidate.validate_scope(Namespace(role=role, source_receipt=source, libero_products=None, openpi_products=None),
                                  dict(review, source_commit=SHA), SHA)
 
 
@@ -275,6 +276,26 @@ def test_libero_scope_rejects_unverified_or_misrouted_products(tmp_path, monkeyp
     if fault == "alias":
         products = tmp_path / "alias"
         products.symlink_to(tmp_path)
-    options = Namespace(role=role, libero_products=products, source_receipt="unexpected" if fault == "mixed" else None)
+    options = Namespace(role=role, libero_products=products, openpi_products=None,
+                        source_receipt="unexpected" if fault == "mixed" else None)
     with pytest.raises(ValueError):
         candidate.validate_scope(options, review, SHA)
+
+
+@pytest.mark.parametrize("role", sorted(candidate.openpi.TARGETS))
+def test_openpi_roles_require_the_correct_worker_and_shared_source_receipt(monkeypatch, tmp_path, role):
+    monkeypatch.setattr(candidate.build, "git", lambda *a: "")
+    fork = role == "policy-openpi-robocasa"
+    receipt = tmp_path / "fork.json" if fork else None
+    options = Namespace(role=role, source_receipt=receipt, libero_products=None, openpi_products=tmp_path)
+    review = dict(source_commit=SHA, role=role, schema=candidate.openpi.SCHEMA, policy_source={} if fork else None)
+    candidate.validate_scope(options, review, SHA)
+    with pytest.raises(ValueError):
+        candidate.validate_scope(options, dict(review, policy_source=None if fork else {}), SHA)
+    options.libero_products = tmp_path
+    with pytest.raises(ValueError):
+        candidate.validate_scope(options, review, SHA)
+    options.role = OFT
+    options.libero_products = None
+    with pytest.raises(ValueError):
+        candidate.validate_scope(options, dict(review, role=OFT, schema=candidate.oft.SCHEMA), SHA)

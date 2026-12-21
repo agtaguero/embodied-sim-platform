@@ -22,6 +22,9 @@ def commit(repo, **files):
     return build.git(repo, "rev-parse", "HEAD")
 
 
+HELD_NATIVE = {"bench-libero", "bench-robocasa", "policy-openvla-oft", "policy-openpi", "policy-openpi-robocasa"}
+
+
 @pytest.fixture
 def repo(tmp_path):
     build.git(tmp_path, "init", "--quiet", "--template=")
@@ -80,7 +83,7 @@ def test_shared_native_inputs_select_registered_targets_and_review_proposals(rep
         expected.add("worker-resource")
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result) == expected
-    assert scope(result, "hold") == {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
+    assert scope(result, "hold") == HELD_NATIVE
 
 
 def test_scope_uses_committed_blobs_and_both_sides_of_a_rename(repo):
@@ -292,7 +295,7 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
                  "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot", "bench-simpler"}
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan) == consumers
-    proposals = {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
+    proposals = HELD_NATIVE
     assert scope(plan, "hold") == proposals
     (repo / shared).unlink()
     commit(repo)
@@ -339,7 +342,7 @@ def test_wheel_stage_rebuilds_supported_python_roles_and_flags_native_proposals(
     commit(repo, **{f"scripts/dev/{module}.py": "changed wheel handling"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result) == scope(updates.plan(repo, "HEAD", initial=True)) - {"web"}
-    assert scope(result, "hold") == {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
+    assert scope(result, "hold") == HELD_NATIVE
 
 
 @pytest.mark.parametrize("path", [updates.LIBERO_INPUTS, "scripts/dev/check_libero_materials.py",
@@ -361,7 +364,10 @@ def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo
                                   "scripts/dev/check_openpi_materials.py", "scripts/dev/openpi_lerobot.py",
                                   "scripts/dev/ingest_openpi_source.py", "scripts/dev/ingest_openpi_tools.py",
                                   "scripts/dev/build_openpi_lerobot.py", "scripts/dev/openpi_wheel_worker.py",
-                                  "config/runtime-specs/policy-pi05/openpi-native.json"])
+                                  "config/runtime-specs/policy-pi05/openpi-native.json",
+                                  "config/runtime-specs/policy-pi05/openpi-products.lock.json",
+                                  "scripts/dev/openpi_candidate.py", "scripts/dev/openpi_products.py",
+                                  updates.IMAGES + "native_openpi.py", updates.IMAGES + "openpi.dockerfile.inc"])
 def test_openpi_raw_selection_targets_just_the_two_affected_policy_roles(repo, path):
     commit(repo, **{path: "shared"})
     plan = updates.plan(repo, "HEAD", base="HEAD^")
@@ -395,12 +401,12 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/check_candidate_sources.py",
      set(updates.EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}),
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
-    ("scripts/dev/native_candidate_context.py", {"bench-libero", "bench-robocasa", "policy-openvla-oft"}),
+    ("scripts/dev/native_candidate_context.py", HELD_NATIVE),
     ("scripts/dev/check_oft_inputs.py", {"policy-openvla-oft"}),
-    ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa"}),
+    ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa", "policy-openpi-robocasa"}),
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
     ("scripts/dev/probe_robocasa_candidate.py", {"bench-robocasa"}),
-    ("scripts/dev/build_native_candidate.py", {"bench-libero", "bench-robocasa", "policy-openvla-oft"}),
+    ("scripts/dev/build_native_candidate.py", HELD_NATIVE),
     (updates.IMAGES + "native_oft.py", {"policy-openvla-oft"}),
     (updates.IMAGES + "native_robocasa.py", {"bench-robocasa"}),
     (updates.SPECS + "robocasa/image-inputs/evaluation.json", {"bench-robocasa"}),

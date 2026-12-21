@@ -73,7 +73,7 @@ MIMICGEN_LOCKS = {
 STANDARD = {role: name for name, role in build.STANDARD_ROLES.items()}
 # These local proposals consume the native stages and the shared Debian lock.
 # Their registered Dockerfiles still select the preserved implementations.
-NATIVE_PROPOSALS = {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
+NATIVE_PROPOSALS = {"bench-libero", "bench-robocasa", "policy-openvla-oft", "policy-openpi", "policy-openpi-robocasa"}
 CONTROL_ONLY = (
     "local_platform/app/", "local_platform/migration/", "local_platform/persistence/migrations/",
     "local_platform/persistence/identity_migrations/", "local_platform/cluster_execution/ledger/",
@@ -216,7 +216,9 @@ def compare(root, base, target, catalog, roles):
         if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py",
                     "scripts/dev/run_candidate_tool.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
-        if path in {"scripts/dev/check_robocasa_inputs.py", "scripts/dev/robocasa_recipe.py",
+        if path == "scripts/dev/check_robocasa_inputs.py":
+            return {"bench-robocasa", "policy-openpi-robocasa"}
+        if path in {"scripts/dev/robocasa_recipe.py",
                     "scripts/dev/probe_robocasa_candidate.py",
                     SPECS + "robocasa/image-inputs/evaluation.json", IMAGES + "native_robocasa.py"}:
             return {"bench-robocasa"}
@@ -245,7 +247,9 @@ def compare(root, base, target, catalog, roles):
         if path in {OPENPI_INPUTS, OPENPI_BUILD_TOOLS, OPENPI_LEROBOT, "scripts/dev/check_openpi_materials.py",
                     "scripts/dev/openpi_lerobot.py", "scripts/dev/ingest_openpi_source.py",
                     "scripts/dev/ingest_openpi_tools.py", "scripts/dev/build_openpi_lerobot.py",
-                    "scripts/dev/openpi_wheel_worker.py", SPECS + "policy-pi05/openpi-native.json"}:
+                    "scripts/dev/openpi_wheel_worker.py", SPECS + "policy-pi05/openpi-native.json",
+                    SPECS + "policy-pi05/openpi-products.lock.json", IMAGES + "openpi.dockerfile.inc",
+                    IMAGES + "native_openpi.py", "scripts/dev/openpi_candidate.py", "scripts/dev/openpi_products.py"}:
             return {"policy-openpi", "policy-openpi-robocasa"}
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}

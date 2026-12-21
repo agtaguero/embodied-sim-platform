@@ -6,7 +6,7 @@ from pathlib import Path
 
 def manifests(inventory):
     names = {runtime["name"] for runtime in inventory["runtimes"]}
-    vulkan = names & {"simpler", "maniskill", "generation-maniskill"}
+    vulkan = names & {"simpler", "maniskill", "generation-maniskill", "robotwin", "robodojo"}
     result = {}
     if vulkan or names & {"capture-mujoco", "robocasa"}:
         # On headless nodes libGLX_nvidia may also need the EGL vendor mapping
