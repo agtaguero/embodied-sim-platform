@@ -580,7 +580,19 @@ python -B -m scripts.dev.check_oft_inputs \
 构建只写链接，拒绝覆盖已有同名路径。执行时将对应版本只读挂入 `.runtimes/assets/robodojo/<revision>`，
 预检仍须确认链接目标、安装清单、机器人配置和布局。策略镜像不创建这个链接。
 [Kit 两个扩展的六份原件](../../config/runtime-specs/robodojo/image-inputs/kit-extensions.lock.json)由站点在镜像外管理。
-软件构建不启动 Kit，不接受许可，也不证明资产加载、策略前向或集群评测已通过。
+用[运行时材料工具](../../scripts/dev/robodojo_kit_store.py)在库内保留独立批次。第一条命令只收原件，
+复用已核对的同摘要对象，全部就绪后才发布目录。第二条从库读回，对照已有目录，不需要原下载位置。
+
+```bash
+"$SITE_PY" -B -m scripts.dev.robodojo_kit_store --store "$MATERIALS" \
+  --inputs "$KIT_DOWNLOADS" --min-free-bytes "$FREE_MIN"
+"$SITE_PY" -B -m scripts.dev.robodojo_kit_store --store "$MATERIALS" --verify "$KIT_EXTS_3"
+```
+
+省略 `--verify` 可只检查库中原件。仅在具备复制权时，改用 `--output` 和库外全新的 `exts/3` 目录还原，
+拒绝合并到已有安装。目录名在库中按锁摘要确定，保留回执的 `batch` 和 `catalog_sha256`。
+这是外置运行时输入，不加入构建目录链，也不更改正在使用的环境或挂载。软件构建和材料核对都
+不启动 Kit，不接受许可，也不证明资产加载、策略前向或集群评测已通过。
 
 `bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
 `editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖
