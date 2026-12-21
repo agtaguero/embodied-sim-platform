@@ -1342,13 +1342,16 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             raise HTTPException(404, "数据集不存在")
         return safe_path(self.datasets, dataset_id)
 
-    def dataset_directory(self, dataset_id, *, manifest_only=False):
+    def dataset_directory(self, dataset_id, *, manifest_only=False, inspected_files=None):
         directory = self._dataset_path(dataset_id)
         if self.domain_files is not None:
-            if not self.domain_files.hydrate(directory / "manifest.json"):
-                raise HTTPException(404, "数据集不存在")
-            if not manifest_only:
-                self.domain_files.hydrate(directory, tree=True)
+            if inspected_files is not None:
+                self.domain_files.hydrate_inventory(directory, inspected_files)
+            else:
+                if not self.domain_files.hydrate(directory / "manifest.json"):
+                    raise HTTPException(404, "数据集不存在")
+                if not manifest_only:
+                    self.domain_files.hydrate(directory, tree=True)
         if not (directory / "manifest.json").is_file():
             raise HTTPException(404, "数据集不存在")
         return directory

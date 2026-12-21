@@ -249,6 +249,40 @@ def check_training_export(api, receipt, manifest):
             assert archive[f"data/demo_{n}/obs__rgb"][1, 0, 0, 1] == green
 
 
+def check_reinspection(store, dataset_id, tmp_path):
+    """Use a fresh replica. A warm file must not vouch for its missing S3 version."""
+    from unittest.mock import patch
+
+    import pytest
+
+    from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
+    from local_platform.cluster_execution.artifact_store.storage import ObjectVersionMissing
+
+    files = DomainFiles(store, tmp_path / "inspector")
+    directory = files.root / "datasets" / dataset_id
+    inventory = json.loads((tmp_path / "worker/output/data/inspection.json").read_bytes())["result"]["files"]
+    assert len(inventory) == 5
+    storage = store.objects
+    with (patch.object(store, "resolve", wraps=store.resolve) as resolve,
+          patch.object(storage, "exact", wraps=storage.exact) as transfer,
+          patch.object(storage, "confirm_version", wraps=storage.confirm_version) as confirm):
+        files.hydrate_inventory(directory, inventory)
+        assert (resolve.call_count, transfer.call_count, confirm.call_count) == (1, 5, 0)
+        files.hydrate_inventory(directory, inventory)
+        assert (resolve.call_count, transfer.call_count, confirm.call_count) == (2, 5, 5)
+    target = next(directory / row["path"] for row in inventory if row["format"] == "npz")
+    original = file_identity(target)
+    row, = files.lookup(files.name(target))
+    retained = files._entry(row)
+    assert storage.bucket.startswith("sim-test-")
+    storage.client.put_object(Bucket=storage.bucket, Key=retained["object_key"], Body=b"later")
+    files.hydrate_inventory(directory, inventory)
+    storage.client.delete_object(Bucket=storage.bucket, Key=retained["object_key"], VersionId=retained["version_id"])
+    with pytest.raises(ObjectVersionMissing):
+        files.hydrate_inventory(directory, inventory)
+    assert file_identity(target) == original
+
+
 def test_one_upload_reaches_cold_preview_after_cancel_and_retry(
         public_environment, base_rig, postgres_credentials, tmp_path, monkeypatch):
     configure_import(exporter=True)
@@ -272,3 +306,5 @@ def test_one_upload_reaches_cold_preview_after_cancel_and_retry(
         assert db.execute("SELECT count(*) FROM tasks WHERE scope='dataset_import'").fetchone() == (1,)
         assert db.execute("SELECT task_id::text,archive_sha256,dataset_id FROM dataset_import_requests").fetchall() == [
             (ticket["task_id"], checksum, receipt["dataset_id"])]
+    with controller_for(postgres_credentials, base_rig.kube, tmp_path, monkeypatch) as owner:
+        check_reinspection(owner.executor.artifacts, receipt["dataset_id"], tmp_path)

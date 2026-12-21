@@ -254,6 +254,55 @@ def cold_api(tmp_path, published, monkeypatch):
                               base="/api/datasets/" + published.manifest["id"], run=run)
 
 
+@pytest.mark.parametrize("fault", ["missing-member", "missing-version", "different-binding", "offline"])
+def test_warm_inspection_cannot_hide_lost_published_files(cold_api, published, monkeypatch, fault):
+    from local_platform.data_assets.dataset_inspection import inspect_dataset
+    from local_platform.execution_errors import VersionReadUnavailable
+
+    service = cold_api.service
+    domain = service.domain_files
+    objects = domain.store.objects
+    assets = PublishedDatasetAssets(SimpleNamespace(), service)
+    dataset_id = published.manifest["id"]
+    checksum = published.manifest["sha256"]
+    directory = service.dataset_directory(dataset_id)
+    inspection = inspect_dataset(directory, dataset_id, checksum)
+    objects.reads.clear()
+    confirmations = Mock(wraps=objects.confirm_version)
+    monkeypatch.setattr(objects, "confirm_version", confirmations)
+    assets._verify_inspected_files(dataset_id, checksum, inspection)
+    assert not objects.reads
+    files = inspection[1]
+    name = next(row["path"] for row in files if row["format"] == "npz")
+    path = directory / name
+    snapshot = path.read_bytes()
+    lookup = domain.lookup
+    row, = lookup(domain.name(path))
+    member = domain._entry(row)
+    error = ValueError
+    if fault == "missing-member":
+        monkeypatch.setattr(domain, "lookup",
+                            lambda *a, **kw: [r for r in lookup(*a, **kw) if r["path"] != row["path"]])
+    elif fault == "missing-version":
+        del objects.bodies[member["object_key"], member["version_id"]]
+        error = ObjectVersionMissing
+    elif fault == "different-binding":
+        replacement = next(r for r in lookup(domain.name(directory), tree=True)
+                           if r["path"].endswith(".npz") and r != row)
+
+        def changed(*args, **kwargs):
+            return [dict(replacement, path=row["path"]) if r == row else r for r in lookup(*args, **kwargs)]
+
+        monkeypatch.setattr(domain, "lookup", changed)
+    else:
+        confirmations.side_effect = VersionReadUnavailable("temporary")
+        error = VersionReadUnavailable
+    with pytest.raises(error):
+        assets._verify_inspected_files(dataset_id, checksum, inspection)
+    assert not objects.reads and path.read_bytes() == snapshot
+    assert confirmations.call_count >= len(files)
+
+
 @pytest.fixture
 def export_api(cold_api, monkeypatch):
     """Retain the CPU export handler, separate its real route from the data worker."""

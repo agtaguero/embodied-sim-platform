@@ -166,12 +166,13 @@ class PublishedDatasetAssets:
         from local_platform.cluster_execution.artifacts import file_identity, ordinary
         from .dataset import read_json
         manifest, files, metadata, families = inspection
-        directory = self.generation.dataset_directory(dataset_id)
-        ordinary(directory, "manifest.json")
-        if (not isinstance(manifest, dict) or manifest["id"] != dataset_id or manifest["sha256"] != manifest_sha256
-                or digest(read_manifest(directory)) != digest(manifest)):
+        if not isinstance(manifest, dict) or manifest["id"] != dataset_id or manifest["sha256"] != manifest_sha256:
             raise ValueError("Dataset manifest changed after inspection")
         _inspection_inventory(manifest, files, metadata, families)
+        directory = self.generation.dataset_directory(dataset_id, inspected_files=files)
+        ordinary(directory, "manifest.json")
+        if digest(read_manifest(directory)) != digest(manifest):
+            raise ValueError("Dataset manifest changed after inspection")
         for episode, item in zip(manifest["episodes"], metadata, strict=True):
             if digest(read_json(ordinary(directory, episode["path"]))) != digest(item):
                 raise ValueError("Inspected metadata differs from the episode file")

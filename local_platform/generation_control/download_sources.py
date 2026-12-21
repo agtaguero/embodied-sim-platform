@@ -2,7 +2,7 @@
 
 from contextlib import closing, contextmanager
 import errno
-from functools import lru_cache, partial
+from functools import partial
 import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,8 +11,7 @@ from fastapi import HTTPException
 
 from local_platform.cluster_execution.artifact_store.bundles import input_manifest
 from local_platform.cluster_execution.artifact_store.materialize import StreamInput
-from local_platform.cluster_execution.artifact_store.repository import artifact_ref
-from local_platform.cluster_execution.artifact_store.storage import MIB, version_identity
+from local_platform.cluster_execution.artifact_store.storage import MIB
 from local_platform.cluster_execution.artifacts import MAX_FILES, MAX_MANIFEST_BYTES, relative
 from local_platform.data_assets.dataset import EPISODE_SCHEMA, MAX_BYTES, MAX_JSON, read_json
 from local_platform.data_assets.manifest import read_manifest
@@ -56,18 +55,7 @@ def _prepare(files, directory, root, stop, storage_mib, *, download):
     def bindings():
         return {row["path"]: row for row in files.lookup(prefix, tree=True)}
 
-    # New publications share one revision with the whole worker output.
-    # Migrated files may each have their own revision. Index only the last one.
-    @lru_cache(maxsize=1)
-    def members(ref):
-        revision = files.store.resolve("default", ref)
-        if artifact_ref(revision["project_id"], revision["artifact_id"], revision["revision"]) != ref:
-            raise ValueError("Retained dataset points to a different revision")
-        index = {entry["path"]: entry for entry in revision["files"]}
-        if len(index) != len(revision["files"]):
-            raise ValueError("Duplicate member in a retained revision")
-        return index
-
+    member = files.member_reader()
     rows = bindings()
     selected = set()
     inputs = {}
@@ -93,13 +81,8 @@ def _prepare(files, directory, root, stop, storage_mib, *, download):
         if key is None or key in selected:
             raise ValueError("Dataset contains a private or duplicate path")
         selected.add(key)
-        row = rows[key]
-        entry = members(artifact_ref("default", row["artifact_id"], row["revision"]))[row["file_path"]]
+        _, _, entry = member(rows[key])
         size = entry["size_bytes"]
-        if (type(size) is not int or size < 0 or size != row["size_bytes"] or entry["sha256"] != row["sha256"]
-                or not isinstance(entry["object_key"], str) or not entry["object_key"]):
-            raise ValueError("Dataset file differs from its retained revision")
-        version_identity(entry["version_id"])
         if size > (MAX_JSON if document else MAX_BYTES):
             raise HTTPException(413, "数据集单个文件超过工作节点读取上限")
         reader = partial(read, entry)

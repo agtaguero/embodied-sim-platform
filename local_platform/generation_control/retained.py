@@ -9,8 +9,6 @@ from fastapi import HTTPException
 
 from local_platform.cluster_execution.artifact_store.cache import cache_root, pin_revision
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
-from local_platform.cluster_execution.artifact_store.repository import artifact_ref
-from local_platform.cluster_execution.artifact_store.storage import version_identity
 from local_platform.cluster_execution.artifacts import ordinary
 from local_platform.data_assets.dataset import MAX_JSON
 from local_platform.native.content import canonical
@@ -30,15 +28,9 @@ class RetainedFile:
         if not rows:
             raise HTTPException(404, "文件不存在")
         row, = rows
-        ref = artifact_ref("default", row["artifact_id"], row["revision"])
-        manifest = files.store.resolve("default", ref)
-        entry, = (item for item in manifest["files"] if item["path"] == row["file_path"])
-        if (row["path"] != name or artifact_ref(manifest["project_id"], manifest["artifact_id"],
-                                               manifest["revision"]) != ref
-                or (entry["sha256"], entry["size_bytes"]) != (row["sha256"], row["size_bytes"])
-                or type(entry["size_bytes"]) is not int or entry["size_bytes"] < 0):
+        if row["path"] != name:
             raise ValueError("Retained path differs from the published artifact")
-        version_identity(entry["version_id"])
+        ref, manifest, entry = files.member_reader()(row)
         return cls(files, ref, manifest, entry)
 
     def small_payload(self):
