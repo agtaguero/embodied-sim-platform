@@ -1,4 +1,4 @@
-"""Review a time-slicing trial and, for cancellation, a third Pod inventory. No dispatch or clearance."""
+"""Review a time-slicing trial, its drain and pending demand. No dispatch or clearance."""
 
 import argparse
 from collections import defaultdict
@@ -9,7 +9,7 @@ import re
 
 from local_platform.cluster_execution.configuration import ClusterProfile
 from local_platform.cluster_execution.executor import ClusterExecutor, _resources
-from local_platform.cluster_execution.models import AttemptFenced, resource_quantity
+from local_platform.cluster_execution.models import AttemptFenced, document_digest, resource_quantity
 from local_platform.cluster_execution.profile_v2 import (
     container_resources, effective_placement, peer_role, verify_placement,
 )
@@ -328,7 +328,7 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects, launch)
 
 
 def _drain(review, drained, original, history):
-    """The foreground delete must not hide a retry, a retained UID or another request."""
+    """Collection must not hide a retry, a retained UID or another request."""
     version = drained["metadata"]["resourceVersion"]
     if any(version == prior["metadata"]["resourceVersion"] for prior in history):
         review.blocked.add("repeated-pod-list")
@@ -350,12 +350,70 @@ def _drain(review, drained, original, history):
         return "original-pod-present" not in review.blocked
 
 
+def _project_queue(tasks, sampled_at, projection, drain, last):
+    """One immutable batch in caller-supplied order. Only the reviewed profile was sized here."""
+    instant = _instant(sampled_at)
+    _, last_exit, _ = _window(last)
+    if not tasks or instant is None or (last_exit and instant <= last_exit):
+        raise ValueError("Supply task details and an RFC3339 queue observation after the trial")
+    # This isolated namespace has room for one Pod. Charge the physical card and both
+    # replicas in the same decision, including when the same task was observed twice.
+    available = (drain["state"] == "matches-observations" and drain["original_pod_absent"] is True
+                 and drain["request_headroom"] == "fits-snapshot-requests")
+    seen, decisions = {}, []
+    projected = None
+    for index, task in enumerate(tasks, 1):
+        key = task.get("task_id")
+        if (not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", key)
+                or key != task.get("id")):
+            raise ValueError("Expected a v2 task detail with matching task identifiers")
+        digest = document_digest(task)
+        if key in seen:
+            prior, position = seen[key]
+            if digest != prior:
+                raise ValueError("Conflicting queue observations for the same task")
+            decisions.append({"state": "same-task", "position": position})
+            continue
+        seen[key] = digest, index
+        enqueued = task.get("enqueued_at")
+        since = _instant(task.get("created_at") if enqueued is None else enqueued)
+        updated = _instant(task.get("updated_at"))
+        deadline = _instant(task.get("queue_deadline_at"))
+        attempts = task.get("attempts")
+        if task.get("pool_id") != "gpu" or task.get("profile_digest") != projection["exclusive_profile_sha256"]:
+            state = "outside-reviewed-profile"
+        elif (task.get("status") != "QUEUED" or task.get("desired_state") != "RUN"
+              or task.get("current_attempt_id", "") is not None):
+            state = "not-queued"
+        elif not since or not updated or not deadline or not max(since, updated) <= instant < deadline:
+            state = "outside-queue-window"
+        elif not isinstance(attempts, list) or any(
+            not isinstance(row, dict) or type(row.get("cleanup_complete")) is not int or row["cleanup_complete"] != 1
+            for row in attempts
+        ):
+            state = "unconfirmed-prior-cleanup"
+        elif task.get("dispatch_blocker") is not None:
+            state = "dispatch-blocked"
+        elif not available or projected is not None:
+            state = "waiting-for-pair"
+        else:
+            projected = index
+            state = "projected-demand"
+        decisions.append({"state": state})
+    return {"admission": False, "reuse_authorized": False, "decisions": decisions,
+            "projected_position": projected, "physical_cards": int(projected is not None),
+            "shared_units": sum(projection["replicas_per_container"].values()) if projected is not None else 0}
+
+
 def audit(node, plugin, document, reserve, witness, active, final_node, finished, *,
           trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None,
-          expected_warmup_seconds=None, cancelled=False, drained_node=None, drained_pods=None):
+          expected_warmup_seconds=None, cancelled=False, drained_node=None, drained_pods=None,
+          queued_tasks=None, queue_at=None):
     """Cross-check operator-supplied records. No file here authenticates its own source."""
-    if type(cancelled) is not bool or (not cancelled and (drained_node is not None or drained_pods is not None)):
-        raise ValueError("Use --cancelled to review post-deletion samples")
+    if type(cancelled) is not bool:
+        raise ValueError("Specify whether the trial was cancelled")
+    if (queued_tasks is None) != (queue_at is None):
+        raise ValueError("Supply --queued-task and --queue-at together")
     binding = {"node_uid", "namespace", "job_uid", "pod_uid", "exclusive_profile_sha256", "gpu_uuid"}
     if (set(witness) != binding | {"evidence"}
             or any(not isinstance(witness[k], str) or not witness[k].strip() for k in binding)):
@@ -404,7 +462,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
               "min_free_minus_demand_mib": min(free.values()) - requested,
               "runtime_image_ids": "stable" if len(start_images) == len(end_images) == 2 else "incomplete",
               "final_node_projection": final_status, "terminal_phase": last["status"]["phase"], "exit_codes": exits}
-    if not cancelled:
+    if not cancelled and drained_node is None and drained_pods is None and queued_tasks is None:
         result["device_windows"] = _device_windows(first, last, active, finished)
         return result
 
@@ -418,7 +476,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
         review.blocked.add("exit-node")
     if result["runtime_image_ids"] != "stable":
         review.missing.add("runtime-images")
-    if finished_job is not None and "malformed-job" not in review.blocked:
+    if cancelled and finished_job is not None and "malformed-job" not in review.blocked:
         if not _instant(finished_job.get("metadata", {}).get("deletionTimestamp")):
             review.blocked.add("job-deletion")
     headroom, windows, absent = "unknown", None, None
@@ -447,7 +505,10 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
         review.blocked.add("competing-device-use")
     if windows["unknown"] or not windows["trial_window_complete"]:
         review.missing.add("device-windows")
-    result["cancellation"] = {**review.report(), "original_pod_absent": absent, "request_headroom": headroom}
+    drain = {**review.report(), "original_pod_absent": absent, "request_headroom": headroom}
+    result["cancellation" if cancelled else "drain"] = drain
+    if queued_tasks is not None:
+        result["queue_projection"] = _project_queue(queued_tasks, queue_at, before, drain, last)
     return result
 
 
@@ -464,6 +525,9 @@ def main():
     parser.add_argument("--cancelled", action="store_true", help="Review a foreground cancellation and its Pod drain")
     parser.add_argument("--drained-node", type=Path, help="Same Node after removal of the original Pod")
     parser.add_argument("--drained-pods", type=Path, help="Full all-namespace PodList after removal of the original Pod")
+    parser.add_argument("--queued-task", type=Path, action="append",
+                        help="Saved GET /api/v2/tasks/{id} detail, repeat in proposed order")
+    parser.add_argument("--queue-at", help="RFC3339 time of the task snapshot after both exits")
     parser.add_argument("--priority-class", type=Path)
     parser.add_argument("--protect-namespace", action="append")
     args = parser.parse_args()
@@ -482,6 +546,8 @@ def main():
                        cancelled=args.cancelled,
                        drained_node=load(args.drained_node) if args.drained_node else None,
                        drained_pods=load(args.drained_pods) if args.drained_pods else None,
+                       queued_tasks=[load(path) for path in args.queued_task] if args.queued_task else None,
+                       queue_at=args.queue_at,
                        active_job=load(args.active_job) if args.active_job else None,
                        finished_job=load(args.finished_job) if args.finished_job else None,
                        priority_class=load(args.priority_class) if args.priority_class else None,
