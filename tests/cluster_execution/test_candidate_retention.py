@@ -181,6 +181,66 @@ def discard(tmp_path, site, monkeypatch):
                      entry=site.entry, changed=changed)
 
 
+def test_scheduled_sweep_rereads_offline_recovery_and_temporary_holds(site, discard, tmp_path, monkeypatch):
+    # Exercise both registries, the actual host selector and ledger cleanup without a live publisher.
+    retained, once = tmp_path / "recovery", tmp_path / "one-off"
+    old = "sha256:" + "2" * 64
+    ref = "sim-platform-build/web@" + SHA
+    inv.write(retained, [ref])
+    inv.write(once, ["sim-platform/web@" + old])
+    site.site.update(retainedImagesFile=str(retained), candidateRetentionDays=1)
+    inv.write(site.path, site.site)
+    (tmp_path / "state/pending.json").rename(tmp_path / "unused")
+    inv.write(site.entry, {"staged": 1, "receipt": FIRST})
+    formal = flow.client(site.site["formal"])
+    formal.url = site.site["formal"]["url"]
+    formal.tags_by_name["r2"] = old
+    formal.repositories = lambda: {"sim-platform/web"}
+    discard.candidate.repositories = lambda: {"sim-platform-build/web"}
+    monkeypatch.setattr(flow, "live_readback", lambda *args: None)
+
+    def sweep(extra=None):
+        flow.run(Namespace(command="sweep", site=site.path, completed_build=[], in_use=extra), CATALOG)
+
+    sweep(once)
+    assert not formal.removed and not discard.candidate.removed
+    sweep()
+    assert formal.removed == [old]
+    discard.run()
+    assert not discard.candidate.removed and not discard.changed
+    assert discard.entry.is_file() and discard.proof.is_file()
+    inv.write(retained, [])
+    sweep()
+    assert discard.candidate.removed == [SHA] and set(discard.changed) == discard.named
+    assert not discard.entry.exists() and not discard.proof.exists()
+
+
+@pytest.mark.parametrize("source", ["site", "cli"])
+@pytest.mark.parametrize("bad", [
+    ["reader.invalid/sim-platform-build/web@" + SHA], ["sim-platform/weeeb@" + SHA],
+    ["other/web@" + SHA], ["sim-platform/web/extra@" + SHA], ["sim-platform/web@" + SHA, False],
+    {}, "missing",
+])
+def test_bad_retention_file_never_authorizes_discard(site, discard, tmp_path, bad, source):
+    path = tmp_path / "offline"
+    if bad != "missing":
+        inv.write(path, bad)
+    if source == "site":
+        inv.write(site.path, dict(site.site, retainedImagesFile=str(path)))
+    with pytest.raises((ValueError, FileNotFoundError)):
+        discard.run(path if source == "cli" else None)
+    assert not discard.changed and not discard.candidate.removed
+    assert discard.entry.is_file() and discard.proof.is_file()
+
+
+@pytest.mark.parametrize("location", [None, "", "offline.json", 0])
+def test_site_retention_requires_absolute_file(site, discard, location):
+    inv.write(site.path, dict(site.site, retainedImagesFile=location))
+    with pytest.raises(ValueError, match="retainedImagesFile"):
+        discard.run()
+    assert not discard.changed and not discard.candidate.removed
+
+
 def test_discard_only_removes_named_build_and_exact_candidate_aliases(discard):
     untouched = {
         # Current formal tag not yet reconciled, plus rollback, pending and unrelated tags.

@@ -1283,7 +1283,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             if args.command == "sweep" and pending:
                 print("Pending release", pending["current"]["revision"], "protects the current and prepared artifacts")
                 return
-            holds = inventory.read_holds(args.in_use) or set()
+            holds = inventory.site_holds(site, catalog, args.in_use)
             ledger = Path(site["candidateDirectory"])
             staged = [inventory.read(f) for f in ledger.glob("*/*.json")]
             receipts = list(completed) if completed is not None else _completed_builds(site, args.completed_build, catalog)
@@ -1449,5 +1449,5 @@ def configure(commands):
         if name in {"confirm", "withdraw"}:
             parser.add_argument("revision")
         if name in {"promote", "sweep", "discard", "rollback"}:
-            parser.add_argument("--in-use", type=Path)
+            parser.add_argument("--in-use", type=Path, help="Additional references for this cleanup only")
             parser.add_argument("--completed-build", action="append", type=Path, default=[], required=name == "discard")

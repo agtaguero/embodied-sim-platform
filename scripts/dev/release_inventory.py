@@ -303,6 +303,23 @@ def read_holds(path):
     if path is None:
         return None
     refs = read(path)
-    if not isinstance(refs, list):
+    if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
         raise ValueError("Expected a JSON array of exact in-use references")
     return {split_ref(ref) for ref in refs}
+
+
+def site_holds(site, catalog, temporary):
+    """Every publisher cleanup reads the same recovery pins plus this run's additions."""
+    holds = read_holds(temporary) or set()
+    if "retainedImagesFile" in site:
+        path = site["retainedImagesFile"]
+        if not isinstance(path, str) or not Path(path).is_absolute():
+            raise ValueError("retainedImagesFile must be an absolute path")
+        holds.update(read_holds(Path(path)))
+    # A hostname without a port also parses as a repository prefix, but would
+    # never match the registry-relative keys used by expired() and discard.
+    for repo, _ in holds:
+        prefix, _, role = repo.partition("/")
+        if prefix not in {NAMESPACE, NAMESPACE + "-build"} or role not in catalog or "/" in role:
+            raise ValueError("Expected a registry-relative formal or candidate reference for a catalog role")
+    return holds
