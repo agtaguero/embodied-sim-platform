@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.dev import check_robocasa_inputs as check, robocasa_recipe as candidate
+from scripts.dev import check_robocasa_inputs as check, native_candidate_context as shared, robocasa_recipe as candidate
 
 
 def read(name):
@@ -149,16 +149,16 @@ def test_both_archives_must_be_in_the_same_store_and_checked_with_a_limit(tmp_pa
     catalog = SimpleNamespace(root=tmp_path if same_store else tmp_path / "other")
     refs = [spec["base_image"], spec["runtime_python_image"]]
     inputs = {"known_bases": {ref: i for i, ref in enumerate(refs)}}
-    monkeypatch.setattr(candidate.offline_oci, "open_inputs", lambda *_: (inputs, catalog))
-    monkeypatch.setattr(candidate.offline_oci, "inspect_base",
+    monkeypatch.setattr(shared.offline_oci, "open_inputs", lambda *_: (inputs, catalog))
+    monkeypatch.setattr(shared.offline_oci, "inspect_base",
                         lambda root, ref, row, **kw: calls.append((root, ref, row, kw)))
     receipt = ("inputs.json", "pin")
     if not same_store or not limit:
         with pytest.raises(ValueError, match="offline library"):
-            candidate.archive_bases(store, spec, receipt, limit)
+            shared.archive_bases(store, spec, receipt, limit)
         assert not calls
         return
-    candidate.archive_bases(store, spec, receipt, limit)
+    shared.archive_bases(store, spec, receipt, limit)
     assert calls == [(tmp_path, ref, i, {"max_tar_bytes": limit}) for i, ref in enumerate(refs)]
 
 
@@ -167,8 +167,8 @@ def test_room_for_archive_but_not_all_locked_packages_never_starts_staging(tmp_p
     store = SimpleNamespace(checksum="catalog", scratch=tmp_path, wheels={})
     report = dict(catalog_sha256="catalog", wheel_lock_sha256=spec["runtimes"][0]["lock_sha256"], present={})
     monkeypatch.setattr(candidate, "require_simulation", lambda _: None)
-    monkeypatch.setattr(candidate, "archive_bases", lambda *_: {})
-    monkeypatch.setattr(candidate.shutil, "disk_usage", lambda _: SimpleNamespace(free=1024))
+    monkeypatch.setattr(shared, "archive_bases", lambda *_: {})
+    monkeypatch.setattr(shared.shutil, "disk_usage", lambda _: SimpleNamespace(free=1024))
     with pytest.raises(ValueError, match="Insufficient room"):
         candidate.stage(store, read, report, "head", 1024, ("inputs.json", "pin"), 1234)
     assert not (tmp_path / "context").exists()

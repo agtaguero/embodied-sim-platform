@@ -378,6 +378,8 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/check_candidate_sources.py",
      set(updates.EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}),
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
+    ("scripts/dev/native_candidate_context.py", {"bench-robocasa", "policy-openvla-oft"}),
+    ("scripts/dev/check_oft_inputs.py", {"policy-openvla-oft"}),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa"}),
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
     ("scripts/dev/build_robocasa_candidate.py", {"bench-robocasa"}),

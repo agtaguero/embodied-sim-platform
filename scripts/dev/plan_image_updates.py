@@ -200,7 +200,10 @@ def compare(root, base, target, catalog, roles):
             if path == definition or (role in {"bench-robocasa", "bench-robotwin"}
                                       and path == definition.removesuffix("sources.lock.json") + "source.json"):
                 return {role} | locks.get(path, set())
-        if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json"}:
+        if path == "scripts/dev/native_candidate_context.py":
+            return {"bench-robocasa", "policy-openvla-oft"}
+        if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json",
+                    "scripts/dev/check_oft_inputs.py"}:
             return {"policy-openvla-oft"}
         if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}

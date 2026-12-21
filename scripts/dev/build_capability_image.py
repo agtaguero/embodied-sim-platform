@@ -963,7 +963,8 @@ def runtime_environment(runtime):
     return {key: runtime[key] for key in keys if key in runtime}
 
 
-def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None, offline=False, store=None):
+def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None, offline=False, store=None,
+                     min_free_bytes=None):
     spec = json.loads(descriptor.read_text())
     if (
         not {"schema", "base_image", "runtimes", "sources"}
@@ -1058,7 +1059,8 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         inventory["runtimes"].append(entry)
     directory = source_directory if store else source_directory or descriptor.parent
     inventory["sources"].extend(stage_registered_sources(
-        spec["sources"], lambda name: (context / name).read_bytes(), directory, materials, store=store
+        spec["sources"], lambda name: (context / name).read_bytes(), directory, materials, store=store,
+        min_free_bytes=min_free_bytes,
     ))
     (materials / "sources").mkdir(exist_ok=True)
     for runtime in inventory["runtimes"]:

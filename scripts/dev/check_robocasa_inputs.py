@@ -2,7 +2,6 @@
 
 import argparse
 import ast
-from functools import cache
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -19,6 +18,7 @@ from packaging.utils import canonicalize_name, parse_wheel_filename
 from . import check_candidate_sources as sources, check_candidate_wheels as wheels, openpi_sources
 from . import evaluation_sources, plan_image_updates as updates
 from .image_materials import MaterialCatalog
+from .native_candidate_context import committed_reader
 from .material_targets import target_environment, target_tags
 
 
@@ -217,17 +217,6 @@ def review(store, read, reserve, repack, receipt):
     return dict(report, schema="sim-platform-robocasa-input-check.v1", source_checkouts_checked=True,
                 source=proof, editable=identities, controller_sha256=sha256(raw).hexdigest(),
                 policy_source=policy, catalog_sha256=store.checksum, installed=False, native_execution=False)
-
-
-def committed_reader(root, revision):
-    @cache
-    def read(path):
-        raw = updates.git(root, "cat-file", "blob", revision + ":" + path)
-        if raw != (root / path).read_bytes():
-            raise ValueError("RoboCasa inputs differ from HEAD")
-        return raw
-
-    return read
 
 
 def main(argv=None):
