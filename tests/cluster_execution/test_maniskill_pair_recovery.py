@@ -1,6 +1,7 @@
 """Cancellation across the two one-GPU ManiSkill profiles, with a simulated Kubernetes API."""
 
-from contextlib import closing
+from contextlib import ExitStack, closing
+from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -14,7 +15,9 @@ from local_platform.cluster_execution.protocol import AttemptProtocol
 from tests.cluster_execution import test_executor as cluster
 from tests.cluster_execution.test_gpu_grants import evidence
 from tests.cluster_execution.test_profile_v2 import maniskill_profile_document
+from tests.control_plane import test_postgres_split as split
 
+api_db = split.api_db
 rig = cluster.rig
 
 
@@ -332,6 +335,90 @@ def test_cpu_policy_exit_and_foreground_cleanup_fence_the_card_across_restart(pa
         assert result["state"] == "cancelled" and result["cleanup_complete"]
         assert executor.start_worker(other_key, evidence=pairs.bootstrap, **next_auth)["accepted"]
         assert_no_publication(pairs, executor, key, auth)
+
+
+def test_postgres_split_api_same_card_conflicts_until_both_processes_are_reclaimed(pairs, api_db, tmp_path):
+    """Simulate a duplicate device assignment despite two valid slots. No actual GPU or Kubernetes API."""
+    from local_platform.app.public_dispatch import PublicDispatch
+    from local_platform.cluster_execution.ledger.attempt_store import PostgresAttemptStore
+    from local_platform.cluster_execution.ledger.postgres_attempts import PostgresAttemptDatabase
+    from tests.cluster_execution.test_postgres_tasks import concurrent
+
+    def callback(stack):
+        db = PostgresAttemptDatabase(api_db[0], None)
+        return PublicDispatch(stack.enter_context(closing(PostgresAttemptStore(tmp_path, database=db))), pairs.config)
+
+    def start(client, request):
+        return client.start_worker(request.key, evidence=request.evidence, **request.auth)["accepted"]
+
+    def race(client, request):
+        try:
+            return start(client, request)
+        except AttemptFenced as exc:
+            assert "GPU reservation" in str(exc)
+            return False
+
+    with ExitStack() as stack:
+        store = stack.enter_context(closing(AttemptStore.from_environment(tmp_path)))
+        store.db.execute("UPDATE execution_pools SET active_capacity=2,gpu_profile_digests=%s WHERE id='gpu'",
+                         ([p.sha256 for p in pairs.config.profiles.values()],))
+        executor = ClusterExecutor(store, pairs.client, pairs.config)
+        requests = []
+        for profile_id in pairs.config.profiles:
+            attempt = executor.submit("native", profile_id, handler="service.native", profile_id=profile_id,
+                                      payload=pairs.payload)
+            job, pod, auth = assigned(pairs, executor, attempt)
+            requests.append(SimpleNamespace(key=attempt["attempt_id"], job=job, pod=pod, auth=auth,
+                                            evidence=deepcopy(pairs.bootstrap)))
+        left, right = requests
+        device, = right.evidence["gpu_devices"]
+        device["uuid"] = device["uuid"].upper()
+        right.evidence["cuda_visible_uuids"] = [device["uuid"]]
+        first, second = callback(stack), callback(stack)
+        outcomes = concurrent([lambda: race(first, left), lambda: race(second, right)])
+        assert sorted(outcomes) == [False, True]
+        owner, other = requests[outcomes.index(True)], requests[outcomes.index(False)]
+        assert store.db.execute("SELECT attempt_id,state FROM worker_leases").fetchall() == [
+            {"attempt_id": owner.key, "state": "ACTIVE"}
+        ]
+        assert store.get(other.key)["pod_uid"] is store.get(other.key)["bootstrap"] is None
+        first.cancel(owner.key)
+        assert store.pending_stops() == [owner.key]
+        assert executor.cancel(owner.key)["state"] == "cancelling"
+        assert not race(second, other)
+
+    with ExitStack() as stack:
+        store = stack.enter_context(closing(AttemptStore.from_environment(tmp_path)))
+        executor = ClusterExecutor(store, pairs.client, pairs.config)
+        client = callback(stack)
+        assert store.db.execute("SELECT attempt_id,state FROM worker_leases").fetchall() == [
+            {"attempt_id": owner.key, "state": "REVOKED"}
+        ]
+        with pytest.raises(AttemptConflict, match="termination evidence"):
+            store.mark_reclaimed(owner.key)
+        pod = owner.pod
+        pod["metadata"]["deletionTimestamp"] = owner.job["metadata"]["deletionTimestamp"]
+        pod["status"]["containerStatuses"][0]["state"] = {"terminated": {"exitCode": 143}}
+        assert not executor.reconcile(owner.key)["cleanup_complete"] and not race(client, other)
+        pod["status"]["phase"] = "Failed"
+        pod["status"]["containerStatuses"].pop()
+        assert not executor.reconcile(owner.key)["cleanup_complete"] and not race(client, other)
+        _exit(pod, 143, 0)
+        assert not executor.reconcile(owner.key)["cleanup_complete"] and not race(client, other)
+        assert store.get(other.key)["pod_uid"] is None
+        owner.job["metadata"]["finalizers"].remove("foregroundDeletion")
+        stopped = executor.reconcile(owner.key)
+        assert stopped["state"] == "cancelled" and stopped["cleanup_complete"]
+        proof = store.db.execute("SELECT evidence FROM reclamation_evidence WHERE attempt_id=%s", (owner.key,)).fetchone()[0]
+        assert (proof["job_uid"], proof["pod_uid"]) == (owner.job["metadata"]["uid"], owner.auth["pod_uid"])
+        assert {row["name"]: row["exit"] for row in proof["containerStatuses"]} == {"worker": 143, "policy": 0}
+        assert store.db.execute("SELECT reclaimed FROM task_attempts WHERE attempt_id=%s", (owner.key,)).fetchone()[0] is True
+        assert not store.db.execute("SELECT 1 FROM publications").fetchone()
+        # Explicitly exercise a fresh call, not an implicit worker retry on a rejected callback.
+        executor.reconcile(other.key)
+        assert start(client, other)
+        active = store.db.execute("SELECT attempt_id FROM worker_leases WHERE state='ACTIVE'").fetchall()
+        assert active == [{"attempt_id": other.key}]
 
 
 def test_postgres_single_slot_waits_for_cpu_policy_and_reclaims_original_uid(pairs, postgres_credentials, tmp_path):
