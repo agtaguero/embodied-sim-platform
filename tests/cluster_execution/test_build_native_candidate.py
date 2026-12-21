@@ -1,4 +1,4 @@
-"""Offline rehearsal path and one-image limit for the held RoboCasa simulation role."""
+"""Offline rehearsal path and one-image limit for the held RoboCasa and OFT targets."""
 
 from argparse import Namespace
 from hashlib import sha256
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.dev import build_robocasa_candidate as candidate
+from scripts.dev import build_native_candidate as candidate
 
 
 SHA = "a" * 40
@@ -17,7 +17,9 @@ LIMITS = dict(max_ids=5, max_tags=5, max_logical_bytes=600, max_role_builds=2, m
 SAMPLE = dict(cache_upper_bytes=20, builder="default", same_filesystem=False, engine_free_bytes=200,
               scratch_free_bytes=200, image_rows=1, image_rows_sha256="image-set")
 STATE = dict(ids=0, tags=0, logical_bytes=0, objects={}, roles={}, engine_ids=["other"], docker_free_bytes=200)
-BUDGET = Namespace(peak_bytes=100, scratch_free_bytes=20, cache_only=130)
+RC = "bench-robocasa"
+OFT = "policy-openvla-oft"
+BUDGET = Namespace(role=RC, source_receipt=Path("source"), peak_bytes=100, scratch_free_bytes=20, cache_only=130)
 
 
 def inputs():
@@ -31,14 +33,17 @@ def inputs():
     return dict(bindings=bindings, inputs_sha256="f" * 64), references
 
 
+@pytest.mark.parametrize("role,target", [(RC, "robocasa-bench"), (OFT, "oft-candidate")])
 @pytest.mark.parametrize("tag", [None, TAG])
-def test_build_command_never_routes_to_a_remote_or_creates_unrequested_tags(tmp_path, tag):
+def test_build_command_never_routes_to_a_remote_or_creates_unrequested_tags(tmp_path, tag, role, target):
+    if tag:
+        tag = tag.replace(RC, role)
     bindings, refs = inputs()
-    cmd = candidate.command(tmp_path, "default", bindings, refs, SHA, tag)
+    cmd = candidate.command(tmp_path, "default", bindings, refs, SHA, tag, role)
     assert cmd[:3] == ["docker", "buildx", "build"]
     assert {"--pull=false", "--network=none", "SIM_BUILD_OFFLINE=1", "SOURCE_COMMIT=" + SHA} <= set(cmd)
     assert not {"--pull", "--push", "--ssh", "--secret"} & set(cmd)
-    assert cmd[cmd.index("--target") + 1] == "robocasa-bench" and cmd.count("--build-context") == 2
+    assert cmd[cmd.index("--target") + 1] == target and cmd.count("--build-context") == 2
     assert cmd[-1] == str(tmp_path / "context")
     assert all("docker.io" not in arg for arg in cmd)
     for name, ref in refs.items():
@@ -52,7 +57,7 @@ def test_build_command_never_routes_to_a_remote_or_creates_unrequested_tags(tmp_
         assert {"--load", "--tag"}.isdisjoint(cmd) and cmd.count("--output=type=cacheonly") == 1
     bindings["bindings"][refs["PYTHON_IMAGE"]]["local_tag"] = "docker.io/example:untrusted"
     with pytest.raises(ValueError):
-        candidate.command(tmp_path, "default", bindings, refs, SHA, tag)
+        candidate.command(tmp_path, "default", bindings, refs, SHA, tag, role)
 
 
 @pytest.mark.parametrize("change", [
@@ -66,7 +71,7 @@ def test_capacity_or_builder_drift_holds_both_modes(change):
 
 
 def test_even_a_different_existing_test_image_uses_the_only_load_slot():
-    occupied = dict(STATE, roles={candidate.ROLE: {"build": 1}})
+    occupied = dict(STATE, roles={RC: {"build": 1}})
     with pytest.raises(ValueError, match="already exists"):
         candidate.check_space(BUDGET, LIMITS, SAMPLE, occupied, TAG)
     candidate.check_space(BUDGET, LIMITS, SAMPLE, occupied, None)
@@ -112,14 +117,22 @@ def pin(root, name, data):
     return path, sha256(path.read_bytes()).hexdigest()
 
 
+@pytest.mark.parametrize("role", [RC, OFT])
 @pytest.mark.parametrize("action", ["cache", "load", "preexisting", "build-error", "changed-review", "changed-head"])
-def test_candidate_build_writes_a_separate_nonpromotable_receipt_only_after_readback(tmp_path, monkeypatch, action):
+def test_candidate_build_writes_a_separate_nonpromotable_receipt_only_after_readback(tmp_path, monkeypatch, action, role):
     destination = tmp_path / "receipt" if action != "cache" else None
     context = dict(schema="sim-platform-robocasa-simulation-context.v1")
-    review = dict(source_commit=SHA, role=candidate.ROLE, simulation_context=context)
+    review = dict(source_commit=SHA, role=role)
+    if role == RC:
+        review["simulation_context"] = context
+    else:
+        review["schema"] = candidate.oft.SCHEMA
     options = Namespace(**vars(BUDGET), scratch_directory=tmp_path, max_base_tar_bytes=1024,
                         review=pin(tmp_path, "review.json", review), load_candidate=destination,
                         limits=pin(tmp_path, "limits.json", LIMITS))
+    options.role = role
+    if role == OFT:
+        options.source_receipt = None
     if action == "changed-review":
         options.review[0].write_text("{}")
     if action == "preexisting":
@@ -170,9 +183,60 @@ def test_candidate_build_writes_a_separate_nonpromotable_receipt_only_after_read
     else:
         result = candidate.solve(options, 3, tmp_path)
         assert result["release_eligible"] is False and result["loaded"] == (action == "load")
-        assert len(calls) == 1
+        assert len(calls) == 1 and result["role"] == role
+        assert result["target"] == calls[0][calls[0].index("--target") + 1] == candidate.TARGETS[role]
         if destination:
+            assert result["local_tag"].startswith("sim-platform-build/" + role + ":")
             assert json.loads((destination / "verified.json").read_bytes()) == result
             assert result["local_id"] == DIGEST
         else:
             assert "local_id" not in result and result["local_tag"] is None
+
+
+@pytest.mark.parametrize("role,source,review", [
+    (OFT, None, {"role": RC}), (RC, None, {"role": RC}), (OFT, "unexpected", {"role": OFT}),
+    (RC, "source", {"role": RC, "simulation_context": {"schema": "wrong"}}),
+    (OFT, None, {"role": OFT, "schema": "wrong"}), ("other", None, {"role": "other"}),
+])
+def test_wrong_role_or_source_receipt_stops_before_engine_access(monkeypatch, role, source, review):
+    monkeypatch.setattr(candidate.build, "git", lambda *_: "")
+    with pytest.raises(ValueError):
+        candidate.validate_scope(Namespace(role=role, source_receipt=source), dict(review, source_commit=SHA), SHA)
+
+
+@pytest.mark.parametrize("role", [RC, OFT])
+def test_reassembled_catalog_and_base_must_match_review(tmp_path, monkeypatch, role):
+    expected = dict(catalog_sha256="c" * 64, source_commit=SHA, role=role)
+    if role == OFT:
+        expected.update(base_inputs_sha256="d" * 64)
+    else:
+        expected.update(simulation_context=dict(base_inputs_sha256="d" * 64),
+                        policy_source=dict(repack_sha256="r", receipt_sha256="s"))
+    args = Namespace(role=role, base_inputs=tmp_path / "base", material_catalog=tmp_path / "manifest",
+                     source_receipt=tmp_path / "source", scratch_free_bytes=77, max_base_tar_bytes=45)
+    base = (args.base_inputs, "d" * 64)
+    recipe = dict(base_image="a", runtime_python_image="b")
+
+    def store(path, digest, scratch):
+        assert (path, digest, scratch) == (args.material_catalog, "c" * 64, tmp_path)
+        return Namespace(root=tmp_path)
+
+    def review_oft(store, read, commit, reserve, receipt, limit):
+        assert commit == SHA and (reserve, receipt, limit) == (77, base, 45)
+        return expected.copy()
+
+    def review_rc(store, read, reserve, repack, original):
+        assert (reserve, repack, original) == (77, "r", (args.source_receipt, "s"))
+        return dict(role=RC, policy_source=expected["policy_source"], catalog_sha256=expected["catalog_sha256"])
+
+    monkeypatch.setattr(candidate, "MaterialCatalog", store)
+    monkeypatch.setattr(candidate.oft, "review", review_oft)
+    monkeypatch.setattr(candidate.oft, "recipe", lambda read: recipe)
+    monkeypatch.setattr(candidate.robocasa, "review", review_rc)
+    monkeypatch.setattr(candidate.robocasa_recipe, "stage", lambda *_: expected["simulation_context"])
+    monkeypatch.setattr(candidate.robocasa_recipe, "recipe", lambda read: recipe)
+    monkeypatch.setattr(candidate.docker, "resolve_bindings", lambda *a: a)
+    args_out = {"PYTHON_IMAGE": "a", "NATIVE_PYTHON_IMAGE": "b"}
+    assert candidate.prepare(args, expected, SHA, tmp_path) == ((*base, args_out, tmp_path), args_out)
+    with pytest.raises(ValueError, match="Reassembled"):
+        candidate.prepare(args, dict(expected, unexpected=True), SHA, tmp_path)

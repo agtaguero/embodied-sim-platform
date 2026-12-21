@@ -145,13 +145,17 @@ def test_unregistered_final_stage_uses_pod_scratch_without_the_legacy_overlay(mo
     recipe = catalog[ROLE]
     assert recipe["target"] == "oft" and "policy-oft" not in catalog
     dockerfile = (build.ROOT / recipe["dockerfile"]).read_text()
-    common, rest = dockerfile.split("FROM common AS oft-candidate\n")
-    candidate, legacy = rest.split("FROM common AS oft\n")
-    assert "COPY " not in common + candidate and "COPY runtime/env/" in legacy
+    assert "oft-candidate" not in dockerfile and "COPY runtime/env/" in dockerfile
+    standalone = updates.IMAGES + "Dockerfile.native"
+    target = (build.ROOT / standalone).read_text().split("FROM native-runtime AS oft-candidate\n")[1]
+    candidate = target.split("\nFROM ", 1)[0]
+    assert "COPY " not in candidate and "runtime/env/" not in candidate
+    assert 'org.opencontainers.image.revision="${SOURCE_COMMIT}"' in candidate
     assert "USER 1000:1000" in candidate and "--network=none --mount=type=tmpfs,target=/tmp" in candidate
-    code = candidate.split("<<'PY'\n")[1].split("\nPY\n")[0]
-    compile(code, recipe["dockerfile"], "exec")
-    environment = dict(item.split("=", 1) for line in (common + candidate).splitlines()
+    check = updates.IMAGES + "native_oft.py"
+    assert "/app/.runtimes/envs/policy-oft/bin/python -I -B " + check in candidate
+    compile((build.ROOT / check).read_bytes(), check, "exec")
+    environment = dict(item.split("=", 1) for line in candidate.splitlines()
                        if line.startswith("ENV ") for item in shlex.split(line)[1:])
     child = child_environment(allowed_environment(environment))
     assert child["HUGGINGFACE_HUB_CACHE"] == child["HF_HUB_CACHE"] == "/tmp/hub"
@@ -165,7 +169,7 @@ def test_unregistered_final_stage_uses_pod_scratch_without_the_legacy_overlay(mo
     receipt = {"schema": "sim-platform-image-receipt.v1", "role": ROLE, "source_commit": "a" * 40,
                "local_id": "sha256:" + "1" * 64, "manifest_digest": "sha256:" + "2" * 64,
                "local_tag": f"sim-platform-build/{ROLE}:build-20261220-gaaaaaaaaaaaa-bbbbbbbbbbbb",
-               "dockerfile": recipe["dockerfile"], "target": "oft-candidate"}
+               "dockerfile": standalone, "target": "oft-candidate"}
     with pytest.raises(ValueError, match="Unregistered Dockerfile or target"):
         image_promotion.check_receipt(receipt, catalog)
 

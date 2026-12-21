@@ -130,6 +130,16 @@ ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
+# Local, unregistered OFT build. No base image from the legacy overlay or intermediate tag is needed.
+FROM native-runtime AS oft-candidate
+USER 1000:1000
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
+ENV HUGGINGFACE_HUB_CACHE=/tmp/hub HF_HOME=/tmp/hf HF_HUB_CACHE=/tmp/hub
+RUN --network=none --mount=type=tmpfs,target=/tmp /app/.runtimes/envs/policy-oft/bin/python -I -B config/kubernetes/images/native_oft.py
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
 FROM native-runtime AS simpler-bench
 ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl
 USER root

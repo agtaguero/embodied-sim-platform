@@ -21,7 +21,7 @@ build = vars(build_capability_image)
 @pytest.mark.parametrize("family, targets", [
     ("platform", {"control", "cpu-resource", "cpu-data", "cpu-export"}),
     ("native", {"native", "maniskill-bench", "maniskill-policy", "groot-policy", "libero-bench",
-                "robocasa-bench", "simpler-bench"}),
+                "robocasa-bench", "oft-candidate", "simpler-bench"}),
     ("web", {"${WEB_IMAGE}"}),
 ])
 def test_image_revision_does_not_change_the_environment_of_shared_build_steps(family, targets):

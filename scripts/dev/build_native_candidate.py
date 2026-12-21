@@ -1,4 +1,4 @@
-"""Rebuild the reviewed RoboCasa simulator offline. Cache only, or load one local test image."""
+"""Rebuild a reviewed native candidate offline. Cache only, or load one local test image."""
 
 import argparse
 import json
@@ -8,39 +8,59 @@ import sys
 import tempfile
 from zipfile import BadZipFile
 
-from . import build_capability_image as build, build_staged_image as single, check_robocasa_inputs as audit
+from . import build_capability_image as build, build_staged_image as single
+from . import check_oft_inputs as oft, check_robocasa_inputs as robocasa, native_candidate_context as shared
 from . import local_build_inventory as inventory, offline_docker as docker, offline_staging, robocasa_recipe
 from .image_materials import MaterialCatalog
 
 
-ROLE = robocasa_recipe.ROLE
-TARGET = "robocasa-bench"
+TARGETS = {robocasa.ROLE: "robocasa-bench", oft.ROLE: "oft-candidate"}
+
+
+def validate_scope(options, reviewed, commit):
+    if (reviewed["source_commit"] != commit or reviewed["role"] != options.role
+            or build.git(build.ROOT, "status", "--porcelain")):
+        raise ValueError("Use a clean checkout of the reviewed role and commit")
+    if options.role == robocasa.ROLE:
+        if (options.source_receipt is None
+                or reviewed["simulation_context"]["schema"] != "sim-platform-robocasa-simulation-context.v1"):
+            raise ValueError("RoboCasa requires a reviewed simulation context and the source receipt")
+    elif options.role != oft.ROLE or options.source_receipt is not None or reviewed["schema"] != oft.SCHEMA:
+        raise ValueError("OFT requires a reviewed context with both source packs and no external receipt")
 
 
 def prepare(options, expected, commit, scratch):
     """Reassemble from approved content, never from an unpacked context or a user-supplied Dockerfile."""
-    read = audit.committed_reader(build.ROOT, commit)
+    read = shared.committed_reader(build.ROOT, commit)
     store = MaterialCatalog(options.material_catalog, expected["catalog_sha256"], scratch)
-    fork = expected["policy_source"]
-    report = audit.review(store, read, options.scratch_free_bytes, fork["repack_sha256"],
-                          (options.source_receipt, fork["receipt_sha256"]))
-    base = options.base_inputs, expected["simulation_context"]["base_inputs_sha256"]
-    report["simulation_context"] = robocasa_recipe.stage(
-        store, read, report, commit, options.scratch_free_bytes, base, options.max_base_tar_bytes)
-    if dict(report, source_commit=commit) != expected:
-        raise ValueError("Reassembled inputs differ from the reviewed simulation context")
-    recipe = robocasa_recipe.recipe(read)
+    if options.role == robocasa.ROLE:
+        fork = expected["policy_source"]
+        report = robocasa.review(store, read, options.scratch_free_bytes, fork["repack_sha256"],
+                                 (options.source_receipt, fork["receipt_sha256"]))
+        base = options.base_inputs, expected["simulation_context"]["base_inputs_sha256"]
+        report["simulation_context"] = robocasa_recipe.stage(
+            store, read, report, commit, options.scratch_free_bytes, base, options.max_base_tar_bytes)
+        report["source_commit"] = commit
+        recipe = robocasa_recipe.recipe(read)
+    elif options.role == oft.ROLE:
+        base = options.base_inputs, expected["base_inputs_sha256"]
+        report = oft.review(store, read, commit, options.scratch_free_bytes, base, options.max_base_tar_bytes)
+        recipe = oft.recipe(read)
+    else:
+        raise ValueError("Unsupported native candidate role")
+    if report != expected:
+        raise ValueError("Reassembled inputs differ from the reviewed candidate context")
     arguments = {"PYTHON_IMAGE": recipe["base_image"], "NATIVE_PYTHON_IMAGE": recipe["runtime_python_image"]}
     return docker.resolve_bindings(*base, arguments, store.root), arguments
 
 
-def command(scratch, builder, bindings, arguments, commit, tag):
+def command(scratch, builder, bindings, arguments, commit, tag, role):
     contexts, routed = docker.build_contexts(bindings, arguments)
     context = scratch / "context"
     output = ["--load", "--tag", tag] if tag else ["--output=type=cacheonly"]
     args = ["docker", "buildx", "build", "--provenance=false", *output,
             "--metadata-file", str(scratch / "metadata.json"), "-f", str(context / "config/kubernetes/images/Dockerfile.native"),
-            "--target", TARGET, "--builder", builder, *contexts, "--platform=linux/amd64",
+            "--target", TARGETS[role], "--builder", builder, *contexts, "--platform=linux/amd64",
             "--pull=false", "--network=none", "--build-arg", "SIM_BUILD_OFFLINE=1",
             "--build-arg", "NATIVE_RUNTIME_STAGE=native-with-python"]
     for key, value in {**routed, "SOURCE_COMMIT": commit}.items():
@@ -51,17 +71,17 @@ def command(scratch, builder, bindings, arguments, commit, tag):
 def check_space(options, limits, sample, state, tag, origin=None):
     blocked = single.cache_blockers(sample, options, limits, state, origin)
     if tag:
-        if ROLE in state["roles"]:
-            raise ValueError("A local RoboCasa simulator candidate already exists. Keep or retire it explicitly")
+        if options.role in state["roles"]:
+            raise ValueError(f"A local {options.role} candidate already exists. Keep or retire it explicitly")
         blocked.extend(inventory.decide(state, tag, limits, options.peak_bytes)["blockers"])
     if blocked:
-        raise ValueError("RoboCasa build held: " + ", ".join(sorted(set(blocked))))
+        raise ValueError(options.role + " build held: " + ", ".join(sorted(set(blocked))))
 
 
 def readback(before, after, state, final, options, limits, commit, tag, local_id):
     """Account for exactly one new tag on a load. A cache solve must leave the full image inventory intact."""
     if after["cache_upper_bytes"] - before["cache_upper_bytes"] > options.peak_bytes:
-        raise ValueError("RoboCasa solve exceeded the cache growth budget")
+        raise ValueError("Native solve exceeded the cache growth budget")
     if not tag:
         if single.cache_readback(before, after, options, limits):
             raise ValueError("Unexpected image, builder or capacity change during the cache solve")
@@ -76,16 +96,13 @@ def readback(before, after, state, final, options, limits, commit, tag, local_id
     if (image["tags"] != [tag] or image["other_aliases"] or image["container"] or not image["expected_metadata"]
             or image["revision"] != commit or image["size"] > options.peak_bytes
             or single.cache_blockers(after, argparse.Namespace(**{**vars(options), "peak_bytes": 0}), limits, final)):
-        raise ValueError("Unexpected RoboCasa test image or final budget")
+        raise ValueError("Unexpected native test image or final budget")
 
 
 def solve(options, engine_fd, scratch):
     commit = build.git(build.ROOT, "rev-parse", "HEAD")
     reviewed = single.pinned(*options.review)
-    if (reviewed["source_commit"] != commit or reviewed["role"] != ROLE
-            or reviewed["simulation_context"]["schema"] != "sim-platform-robocasa-simulation-context.v1"
-            or build.git(build.ROOT, "status", "--porcelain")):
-        raise ValueError("Use a clean checkout of the reviewed RoboCasa commit")
+    validate_scope(options, reviewed, commit)
     offline_staging.builder(build.ROOT, commit, local_bases=True)
     limits = single.pinned(*options.limits)
     inventory.validate_limits(limits, options.peak_bytes)
@@ -97,7 +114,7 @@ def solve(options, engine_fd, scratch):
         if destination != destination.resolve() or destination.exists() or not destination.parent.is_dir():
             raise ValueError("Use a fresh absolute directory for the local test receipt")
         date = build.git(build.ROOT, "show", "-s", "--format=%cs", commit).replace("-", "")
-        tag = inventory.PREFIX + ROLE + ":" + build.result_label(commit, date, options.review[1])
+        tag = inventory.PREFIX + options.role + ":" + build.result_label(commit, date, options.review[1])
     builder = docker.current_builder()
     build.offline_builder((), builder=builder)
     origin = inventory.cache_snapshot(options.scratch_directory)
@@ -111,11 +128,12 @@ def solve(options, engine_fd, scratch):
     if (before["builder"] != builder or build.git(build.ROOT, "rev-parse", "HEAD") != commit
             or build.git(build.ROOT, "status", "--porcelain") or (tag and docker.inspect_local(tag) is not None)):
         raise ValueError("Builder, checkout or intended local tag changed during staging")
-    request = dict(schema="sim-platform-robocasa-candidate.v1", role=ROLE, source_commit=commit,
+    request = dict(schema="sim-platform-native-candidate.v1", role=options.role, source_commit=commit,
+                   target=TARGETS[options.role],
                    review_sha256=options.review[1], limits_sha256=options.limits[1],
                    cache_limit_bytes=options.cache_only, peak_bytes=options.peak_bytes, local_tag=tag,
                    before=before, release_eligible=False)
-    args = command(scratch, builder, bindings, arguments, commit, tag)
+    args = command(scratch, builder, bindings, arguments, commit, tag, options.role)
     metadata = scratch / "metadata.json"
     local_id = None
     if tag:
@@ -142,7 +160,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--review", nargs=2, required=True, metavar=("FILE", "SHA256"))
     parser.add_argument("--limits", nargs=2, required=True, metavar=("FILE", "SHA256"))
-    for name in ("base-inputs", "material-catalog", "source-receipt", "scratch-directory"):
+    parser.add_argument("--role", choices=sorted(TARGETS), required=True)
+    parser.add_argument("--source-receipt", type=Path, help="Required only for bench-robocasa")
+    for name in ("base-inputs", "material-catalog", "scratch-directory"):
         parser.add_argument("--" + name, required=True, type=Path)
     for name in ("max-base-tar-bytes", "peak-bytes", "scratch-free-bytes"):
         parser.add_argument("--" + name, required=True, type=int)

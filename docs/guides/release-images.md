@@ -387,12 +387,12 @@ python -B -m scripts.dev.check_robocasa_inputs \
 只放入选定源码，不带场景资产。临时目录随检查结束清理。成功时返回 0，报告保留上游冲突和
 `simulation_context`。此模式未执行安装、镜像构建或仿真，不改变发布目录。
 
-在获准执行固定离线构建后，把本次上下文检查的 JSON 与独立 SHA-256 一起交给[仿真候选构建器](../../scripts/dev/build_robocasa_candidate.py)。
+在获准执行固定离线构建后，把本次上下文检查的 JSON 与独立 SHA-256 一起交给[原生候选构建器](../../scripts/dev/build_native_candidate.py)。
 它需要干净的同一提交、同库基础镜像索引、构件目录、原始回执和可用的本地 Docker 基础镜像。
 构件库中已验证的原始回执副本也可以作为输入。构建前再次装配并逐项比对，不接收现成上下文。
 
 ```bash
-python -B -m scripts.dev.build_robocasa_candidate \
+python -B -m scripts.dev.build_native_candidate --role bench-robocasa \
   --review "$CHECK" "$CHECK_SHA256" --material-catalog "$CATALOG" \
   --base-inputs "$INPUTS" --source-receipt "$RECEIPT" --max-base-tar-bytes "$LIMIT" \
   --limits "$LIMITS" "$LIMITS_SHA256" --peak-bytes "$PEAK" --max-cache-bytes "$CACHE_LIMIT" \
@@ -401,11 +401,30 @@ python -B -m scripts.dev.build_robocasa_candidate \
 
 `--cache-only` 只使用本地基础镜像和有上限的构建缓存，不产生标签。经确认需要容器验证时，
 将该选项替换为 `--load-candidate "$NEW_RECEIPT_DIR"`，使用全新绝对目录。
-只允许额外载入一份 `bench-robocasa` 候选，已有同角色标签时停止。
+候选按角色分别限制为一份，已有同角色本地构建标签时停止载入。
 `request.json` 记录意向，核对镜像用户、父层、库存、提交和容量后才写 `verified.json`。
 中断后先按请求核对本地标签，不能仅凭标签认定通过。两个模式均不发布。
 构建期间导入官方评测入口，核对 50 项 Gym 注册和步数上限，保留完整依赖冲突。
 挂载只读资产后的实际执行、策略容器联调和集群资格另验。
+
+**OpenVLA-OFT** 使用[固定配方](../../config/runtime-specs/policy-oft/candidate-image-build.json)和同一构建器。
+先用[离线检查](../../scripts/dev/check_oft_inputs.py)在临时目录内装配上下文。两个源码项目只从同一构件库
+指定的 Git 包还原，检查 103 个 wheel、Transformers 源码版本、工作目录、系统库及两个基础镜像。
+检查命令不运行包内代码。用新的输出路径保存标准输出，在本地留存摘要和审核通过的材料清单。
+
+```bash
+python -B -m scripts.dev.check_oft_inputs \
+  --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256" \
+  --base-inputs "$INPUTS" "$INPUTS_SHA256" --max-base-tar-bytes "$LIMIT" \
+  --scratch-directory "$SCRATCH" --scratch-free-bytes "$RESERVE"
+```
+
+获准构建后，设置 `CHECK` 和 `CHECK_SHA256` 指向此次 OFT 检查结果，按 OFT 峰值调整 `PEAK`。
+复用上面构建命令时，传 `--role policy-openvla-oft`，去掉 `--source-receipt` 及其参数。
+[独立目标](../../config/kubernetes/images/Dockerfile.native)直接从原生运行时构建 `oft-candidate`，
+在断网环境中以镜像账户检查指定分支、Prismatic、RPC、离线缓存和 CUDA 初始化状态。
+可先用 `--cache-only` 验证完整流程。只有 `--load-candidate` 会额外写本机镜像。
+这两个角色仍需单独的执行验证与正式发布，既有目录中登记的目标保持不变。
 
 `bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
 `editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖

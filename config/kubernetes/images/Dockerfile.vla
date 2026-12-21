@@ -3,50 +3,6 @@ FROM ${BASE_IMAGE} AS common
 WORKDIR /app
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl PYTHONDONTWRITEBYTECODE=1 HUGGINGFACE_HUB_CACHE=/tmp/hub
 
-# Unregistered smoke target only. Bind BASE_IMAGE to the verified local policy-oft
-# native result by fixed identity. No new intermediate tag or legacy overlay is needed.
-# The native receipt identifies the input only. This output is not a release candidate.
-FROM common AS oft-candidate
-USER 1000:1000
-ENV HF_HOME=/tmp/hf HF_HUB_CACHE=/tmp/hub
-RUN --network=none --mount=type=tmpfs,target=/tmp /app/.runtimes/envs/policy-oft/bin/python -I -B - <<'PY'
-import json
-import os
-from pathlib import Path
-import sys
-import tempfile
-
-root = Path.cwd()
-assert (os.getuid(), os.getgid()) == (1000, 1000) and not os.access(root, os.W_OK)
-runtime, = json.loads(Path("/opt/native-build/inventory.json").read_bytes())["runtimes"]
-expected, = json.loads((root / "config/runtime-specs/policy-oft/candidate-image-build.json").read_bytes())["runtimes"]
-assert runtime["name"] == expected["name"] == "policy-oft"
-assert runtime["lock_sha256"] == expected["lock_sha256"] and runtime["editable_source"] == expected["editable_source"]
-sys.path.insert(0, str(root))
-os.environ["CUDA_VISIBLE_DEVICES"] = ""
-from local_platform.vla import oft
-
-oft._configure_offline_cache()
-with tempfile.TemporaryFile(dir=os.environ["HUGGINGFACE_HUB_CACHE"]):
-    pass
-source = root / ".runtimes/sources/oft-source"
-oft._verify_checkout(source, oft.SOURCE_REVISION)
-sys.path.insert(0, str(source))
-oft._expose_inference_packages(source)
-import torch, transformers
-from local_platform.rpc import policy_pb2_grpc
-from prismatic.extern.hf.modeling_prismatic import OpenVLAForActionPrediction
-from prismatic.extern.hf.processing_prismatic import PrismaticProcessor
-from prismatic.models.action_heads import L1RegressionActionHead
-from prismatic.models.projectors import ProprioProjector
-
-fork = root / ".runtimes/sources/oft-transformers-source"
-assert Path(transformers.__file__).resolve() == fork / "src/transformers/__init__.py"
-oft._verify_checkout(fork, oft.TRANSFORMERS_REVISION)
-assert transformers.__version__ == "4.40.1" and not torch.cuda.is_initialized()
-PY
-ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
-
 # Existing registered target uses the qualified base and its legacy overlay.
 FROM common AS oft
 COPY --chown=1000:1000 runtime/sources/ /app/.runtimes/sources/
