@@ -232,3 +232,45 @@ def test_selected_wheel_extras_follow_target_markers_cycles_and_unverified_provi
     }.get(fault, [])
     review = audit.check(store, role, inspect_object=inspect)
     assert all(review[key] is None for key in ("selected_extras", "unverified_extras", "extra_dependency_conflicts"))
+
+
+def test_octo_explicit_cuda_extra_survives_flattened_lock_and_checks_only_active_edges():
+    role = "policy-octo"
+    _, _, versions, pins, _, _ = audit.candidates(role, Path.read_bytes)
+    store = SimpleNamespace(wheels={}, sdists={})
+    missing = audit.check(store, role, verify=True)
+    assert missing["requested_extras"] == missing["unverified_extras"] == {"jax": ["cuda12-pip"]}
+    store.wheels["jax-" + versions["jax"] + "-py3-none-any.whl"] = pins["jax"]
+    info = Message()
+    info["Name"] = "jax"
+    info["Version"] = versions["jax"]
+    info["Provides-Extra"] = "cuda12_pip"
+    info["Requires-Dist"] = 'jaxlib==0.4.20+cuda12.cudnn89; extra == "cuda12_pip"'
+    info["Requires-Dist"] = 'nvidia-cudnn-cu12>=9; extra == "cuda12-pip"'
+    info["Requires-Dist"] = 'tpu-only; extra == "tpu"'
+
+    def inspect(store, filename, digest, verify, size=None):
+        return info if digest == pins["jax"] else None
+
+    result = audit.check(store, role, verify=True, inspect_object=inspect)
+    assert result["selected_extras"] == {"jax": ["cuda12-pip"]} and not result["unverified_extras"]
+    assert not result["base_dependency_conflicts"]
+    assert result["extra_dependency_conflicts"] == [
+        ["jax", "nvidia-cudnn-cu12", ">=9", versions["nvidia-cudnn-cu12"]]]
+    assert result["unresolved"]["jaxlib"]["reason"] == "missing-digest"
+
+
+@pytest.mark.parametrize("change", [
+    "jax==0.4.20", "jax[cuda11_pip]==0.4.20", "jax[cuda12_pip]==0.4.21",
+    "jax[cuda12_pip]>=0.4.20", 'jax[cuda12_pip]==0.4.20; python_version == "3.10"',
+    "jax[cuda12_pip]==0.4.20\njax==0.4.20", "jax[cuda12_pip]==0.4.20\nscipy==0.1",
+    "jax[cuda12_pip]==0.4.20\nundeclared-input==1",
+])
+def test_octo_rejects_unlocked_roots_or_dropped_gpu_extra(change):
+    def read(path):
+        if path.name == "requirements.in":
+            return change.encode()
+        return path.read_bytes()
+
+    with pytest.raises(ValueError, match="Octo"):
+        audit.check(SimpleNamespace(wheels={}, sdists={}), "policy-octo", read=read)

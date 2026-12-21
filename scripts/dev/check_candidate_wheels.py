@@ -67,6 +67,27 @@ def versions(role, raw, *, expect_editable=False):
     return result
 
 
+def octo_extras(read, versions):
+    """The compiled lock flattens extras, including the CUDA variant requested by Octo."""
+    raw = read(build.ROOT / updates.SPECS / "policy-octo/requirements.in")
+    roots, requested = set(), {}
+    for line in raw.decode().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line == INDEX_LINES["policy-octo"]:
+            continue
+        req = Requirement(line)
+        name = canonicalize_name(req.name)
+        if (name in roots or name not in versions or req.marker or req.url
+                or str(req.specifier) != "==" + versions[name]):
+            raise ValueError("Octo direct requirement differs from lock for " + name)
+        roots.add(name)
+        if req.extras:
+            requested[name] = sorted({canonicalize_name(key) for key in req.extras})
+    if "cuda12-pip" not in requested.get("jax", ()):
+        raise ValueError("Octo requires its JAX CUDA extra")
+    return requested
+
+
 def source_rows(role, raw):
     data = json.loads(raw)
     if data["role"] != role or data["schema"] != "sim-platform-source-candidates.v1":
@@ -319,7 +340,9 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
     editables = oft_editable(read, checksum, versions) if role == "policy-openvla-oft" else {}
     # A declared editable can satisfy a version constraint, but is never a verified wheel or a source receipt.
     providers = {**versions, **{name: item["version"] for name, item in editables.items()}}
-    review, metadata = review_wheels(store, python, providers, wheels, verify=verify, inspect_object=inspect_object)
+    requested = octo_extras(read, versions) if role == "policy-octo" else None
+    review, metadata = review_wheels(store, python, providers, wheels, verify=verify,
+                                     inspect_object=inspect_object, requested=requested)
     found, missing = review["present"], review["missing_sha256"]
     for name, row in archives.items():
         if inspect_object(store, row["filename"], row["sha256"], verify, row["bytes"]):
@@ -330,6 +353,7 @@ def check(store, role, *, read=Path.read_bytes, verify=False, inspect_object=ins
         "role": role, "target": "linux/amd64", "python": python, "wheel_lock_sha256": checksum,
         "packages": len(versions), "wheel_pins": len(wheels), "unresolved": unresolved,
         "source_products_unlocked": sorted(archives), **review,
+        **({"requested_extras": requested} if requested else {}),
         **profile_evidence(role, read, providers, metadata, review["base_dependency_conflicts"] or []),
         **({"unverified_editables": editables} if editables else {}),
         "present_payloads_checked": verify, "source_checkouts_checked": False, "built": False,
