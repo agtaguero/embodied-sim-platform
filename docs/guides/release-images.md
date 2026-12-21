@@ -1097,6 +1097,27 @@ python3 -B scripts/dev/review_local_image_retention.py \
 两次都用实测磁盘余量，不从逻辑减量推算空闲字节。当前整批容量不足也会退出 1。
 试算不验证真实构建输入、复用、并发、暂存盘或缓存余量。实际构建仍执行[整批检查](#先核对整批构建)。
 
+### 复核本机构建缓存
+
+镜像标签和 BuildKit 缓存分别核算。使用[缓存复核工具](../../scripts/dev/review_build_cache.py)在离线副本中对账。
+先保存同一构建器、同一时间段的本机库存、完整的 `buildx du --verbose` 输出（含总计）、
+按目标筛选的明细（不含总计）与独立核对过归属的目标文件。每份文件用绝对路径和另存的 SHA-256，单份上限 8 MiB。
+目标 JSON 以 25 位缓存 ID 为键，每项包含可追踪的 `owner` 和 `rec`。
+`rec` 保留明细表各字段的原名和去掉首尾空白的字符串值，省略随时间变化的 `Last used`。不向仓库提交构建命令和私有路径。
+
+```bash
+python3 -B -S -m scripts.dev.review_build_cache \
+  --before "$INVENTORY" "$INVENTORY_SHA" --full "$FULL" "$FULL_SHA" \
+  --scope "$SCOPE" "$SCOPE_SHA" --targets "$TARGETS" "$TARGETS_SHA"
+```
+
+预审可反复追加 `--keep ID` 保护仍需的记录。共享、不可回收、保留项依赖目标、筛选不符或保护项缺失时停止。
+`reviewed` 只表示提供的快照和目标吻合。工具不连接 Docker，不证明归属或外部引用，不执行删除。
+先独立排除在途构建、回退、恢复点与离线复用需求。归属不清的记录保留。
+已有操作后的快照时，在原命令追加 `--after "$NEXT" "$NEXT_SHA" --after-full "$NEXT_FULL" "$NEXT_FULL_SHA"`。
+仅精确移除指定记录、保留项不变且本机镜像库存一致时返回 `verified`。未通过时 `hold` 退出 1，输入错误退出 2。
+总计为带单位取整值的上界，两次之差不能当作释放的磁盘空间。
+
 ### 评审空站的首批三个镜像
 
 用 [review_cpu_pilot.py](../../scripts/dev/review_cpu_pilot.py) 复核同一提交上以 `--initial` 完成的整批结果。
