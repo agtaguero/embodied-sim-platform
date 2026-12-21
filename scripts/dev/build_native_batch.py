@@ -75,6 +75,13 @@ def ancestor(previous, commit):
     updates.git(build.ROOT, "merge-base", "--is-ancestor", previous, commit)
 
 
+def candidate_roles(commit):
+    """Keep the full input profile while selecting only roles without independent recipes at this commit."""
+    raw = updates.git(build.ROOT, "cat-file", "blob", commit + ":" + updates.CATALOG)
+    catalog = json.loads(raw, object_pairs_hook=staged._unique)
+    return [role for role in sorted(ROLES) if updates.capability(role, catalog[role]) is None]
+
+
 def selection(commit, roles, previous):
     if (not roles or len(roles) != len(set(roles)) or set(roles) - ROLES
             or ROLES != updates.NATIVE_PROPOSALS):
@@ -87,6 +94,9 @@ def selection(commit, roles, previous):
         raise ValueError("Change plan differs from the selected checkout")
     decisions = {}
     for role, row in rows.items():
+        # A plan may report unchanged inputs even for a role with an independent recipe.
+        if row["capability"] is not None:
+            raise ValueError("Role has an independent build recipe: " + role)
         if row["action"] == "hold" and row.get("blocker") == "no-independent-build":
             decisions[role] = "review"
         elif previous and row["action"] == "unchanged" and not row["paths"]:
@@ -211,7 +221,9 @@ def run(options):
         raise ValueError("Use external scratch, a fresh output directory and explicit capacity limits")
     profile = staged.pinned(*options.profile)
     paths = inputs(options.library, profile)
-    roles = options.role or sorted(ROLES)
+    roles = candidate_roles(options.commit) if options.role is None else options.role
+    if not roles:
+        raise ValueError("No native candidates remain at this commit")
     if set(roles) - ROLES:
         raise ValueError("Unknown candidate role")
     base, previous = previous_rows(options, roles)
