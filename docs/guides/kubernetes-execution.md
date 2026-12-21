@@ -338,7 +338,17 @@ python -m local_platform.migration.evaluation_inputs \
 等 Pod、PVC 及关联 PV 回收后才释放该尝试的容量。采用外部 `clusterConfigMap` 时先安装包含
 `cluster.json` 的配置，并把共享发布 PVC 的本命名空间名称填入 `generationPublicationReadClaim`。
 
-生成评测的 RoboCasa 源包时，使用 `python -m local_platform.generation.robocasa_source_package --runtime-root "$RUNTIME" --layout robocasa-native/pretrain-v4 --output "$OUT"`；
+RoboCasa 评测包可用标准库生成。输出目录须已创建，目标文件须不存在。
+
+```bash
+python3 -m local_platform.generation.robocasa_source_package \
+  --runtime-root "$RUNTIME" --layout robocasa-native/pretrain-v4 --output "$OUT/runtime-data.zip"
+```
+
+异根重装时可追加 `--assets-manifest "$REGISTERED_MANIFEST"`，指定已登记的原始清单。
+打包器核对固定 SHA-256，只读当前根内的 RoboCasa 和 robosuite 两棵资产树，逐件比对大小和摘要。
+保留原清单中的登记路径，不按它们访问原机器，也不修改当前清单。清单及含清单的归档应留在受控存储。
+此选项仅适用于评测。
 MimicGen 生成任务继续按已登记的任务名使用 `--task`。控制器和打包器核对同一份任务及来源登记。
 PickPlace 保留来源目录本身或已登记的子目录。四项柜门和冰箱门任务分别核对开启与关闭的四个阶段。
 水槽保留 bootstrap-v2 示范，两个抽屉分别绑定原登记。两者共用提供程序，一条固定来源路由一次只对应一个抽屉任务。

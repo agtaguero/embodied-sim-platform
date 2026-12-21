@@ -269,6 +269,13 @@ def test_native_policy_scopes_each_card_and_mounts_only_the_model(rig, family, l
     assert policy["name"] == "policy" and policy["image"] == topology["policy_image"]
     if family == "robocasa":
         assert policy["command"][1:] == ["-m", "local_platform.robocasa_execution.paired"]
+        from local_platform.cluster_execution.artifact_store import source_layout
+        mounts = [m for m in sim["volumeMounts"] if m.get("subPath", "").startswith("source/")]
+        expected = source_layout.mount_paths(*source_layout.registration(layout))
+        assert len(mounts) == len(expected) == 3
+        assert {m["subPath"]: m["mountPath"] for m in mounts} == {
+            "source/" + area: "/app/" + path for area, path in expected.items()}
+        assert all(m["readOnly"] and m["name"] == "execution-inputs" for m in mounts)
         with pytest.raises(ValueError, match="frozen adapter"):
             ClusterProfile.from_dict({**doc, "qualification": {"robotwin": doc["qualification"][family]}})
     assert not any("valueFrom" in var and "secretKeyRef" in var["valueFrom"] for var in policy["env"])

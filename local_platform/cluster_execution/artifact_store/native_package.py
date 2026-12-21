@@ -82,16 +82,23 @@ def _copy_verified(reader, writer, expected, size, name):
         raise ValueError("Native input differs from its registered size or digest: " + name)
 
 
-def prepare(runtime_root, task_layout, destination, binding):
+def prepare(runtime_root, task_layout, destination, binding, *, assets_manifest=None):
     """Check each original byte against the registered files and create one new ZIP."""
     root, destination = Path(runtime_root).resolve(strict=True), Path(destination).absolute()
     mounts = mount_paths(*binding)
     if destination.exists() or destination.resolve().is_relative_to(root):
         raise ValueError("Choose a new private package outside the native installation")
 
+    if assets_manifest is not None and binding[0].get("benchmark_id") != "robocasa":
+        raise ValueError("An external asset manifest requires the registered RoboCasa evaluation layout")
+
     def source(name):
         area, path = relative(name).split("/", 1)
-        local = root / mounts[area] / path
+        # Only the pinned metadata may live elsewhere. Asset paths always come from the local mount map.
+        if assets_manifest is not None and name == "inventory/assets-manifest.json":
+            local = Path(assets_manifest).absolute()
+        else:
+            local = root / mounts[area] / path
         if local.resolve(strict=True) != local or not local.is_file():
             raise ValueError("Registered native input must be an ordinary contained file: " + name)
         return local

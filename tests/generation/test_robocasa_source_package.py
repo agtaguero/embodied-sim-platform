@@ -20,7 +20,7 @@ def miniature_source(tmp_path, monkeypatch):
     task = {"input_provenance": preparation + "/input/provenance.json",
             "prepared": {"path": preparation + "/prepared.hdf5"}}
     source = {"id": source_id, "task_id": "OpenFridgeDrawer"}
-    monkeypatch.setattr(package, "task_binding", lambda name: ({"source": source}, task))
+    monkeypatch.setattr(runtime, "task_binding", lambda name: ({"source": source}, task))
     monkeypatch.setattr(source_layout, "registration", lambda name: ({"source": source}, task))
     mounts = package.layout(binding)
 
@@ -53,6 +53,96 @@ def miniature_source(tmp_path, monkeypatch):
     archive = tmp_path / package.ARCHIVE
     bound = package.prepare(original, binding, archive)
     return original, archive, bound, task
+
+
+@pytest.fixture
+def evaluation_sources(tmp_path, monkeypatch):
+    original, current = tmp_path / "registered", tmp_path / "reinstalled"
+    layout = source_layout.ROBOCASA_EVALUATION
+    definition, _ = source_layout.registration(layout)
+    for root in original, current:
+        for name, path in robocasa_assets.TREES.items():
+            mesh = root / path / "meshes/box.obj"
+            mesh.parent.mkdir(parents=True)
+            mesh.write_bytes(name.encode())
+    receipt = robocasa_assets.prepare_manifest(original)
+    fresh = robocasa_assets.prepare_manifest(current)
+    assert receipt["content_digest"] == fresh["content_digest"]
+    assert receipt["manifest_sha256"] != fresh["manifest_sha256"]
+    monkeypatch.setattr(source_layout, "registration",
+                        lambda _: (definition, {"assets_manifest_sha256": receipt["manifest_sha256"]}))
+    return current, original / robocasa_assets.MANIFEST, layout
+
+
+def test_evaluation_package_reuses_pinned_original_after_reinstallation(tmp_path, evaluation_sources, monkeypatch):
+    from local_platform.robocasa_execution.reference import asset_identity
+
+    current, manifest, layout = evaluation_sources
+    fresh = current / robocasa_assets.MANIFEST
+    before = fresh.read_bytes()
+    old = manifest.read_bytes()
+    archive = tmp_path / package.ARCHIVE
+    with pytest.raises(ValueError, match="registered SHA256"):
+        package.prepare(current, layout, archive)
+    bound = package.prepare(current, layout, archive, assets_manifest=manifest)
+    assert bound["file_count"] == 3
+    stage = tmp_path / "inputs/source"
+    stage.parent.mkdir()
+    for _ in range(2):
+        package.unpack(archive, stage, bound, lambda: None)
+    assert (stage / "inventory/assets-manifest.json").read_bytes() == old
+    assert fresh.read_bytes() == before and manifest.read_bytes() == old
+
+    runtime_root = tmp_path / "worker"
+    for area, path in package.layout(layout).items():
+        target = runtime_root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        (stage / area).rename(target)
+    registration = runtime_root / "config/runtime-specs/robocasa/assets.json"
+    registration.parent.mkdir(parents=True)
+    registration.write_text(json.dumps({"schema": "robocasa-installed-assets-binding.v1",
+                                        "manifest": robocasa_assets.MANIFEST, "manifest_sha256": sha256(old).hexdigest()}))
+    monkeypatch.setenv("SIM_PLATFORM_FROZEN_SOURCE_LAYOUT", layout)
+    monkeypatch.delenv("SIM_PLATFORM_FROZEN_MODEL_ROOT", raising=False)
+    verified = asset_identity(runtime_root)
+    assert verified["assets_verified"] and verified["file_count"] == 2
+    (runtime_root / robocasa_assets.TREES["robosuite"] / "meshes/box.obj").write_bytes(b"Xobosuite")
+    with pytest.raises(ValueError, match="content SHA256"):
+        asset_identity(runtime_root)
+
+
+@pytest.mark.parametrize("fault", ["substituted", "link", "changed-mesh", "missing-tree", "output-name"])
+def test_evaluation_package_never_substitutes_registered_material(tmp_path, evaluation_sources, fault):
+    current, manifest, layout = evaluation_sources
+    archive = tmp_path / package.ARCHIVE
+    if fault == "substituted":
+        manifest = current / robocasa_assets.MANIFEST
+    elif fault == "link":
+        link = tmp_path / "manifest-link"
+        link.symlink_to(manifest)
+        manifest = link
+    elif fault == "changed-mesh":
+        (current / robocasa_assets.TREES["robocasa"] / "meshes/box.obj").write_bytes(b"Xobocasa")
+    elif fault == "missing-tree":
+        (current / robocasa_assets.TREES["robosuite"]).rename(tmp_path / "absent")
+    else:
+        archive = tmp_path / "other.zip"
+    with pytest.raises((ValueError, FileNotFoundError)):
+        package.prepare(current, layout, archive, assets_manifest=manifest)
+    assert not archive.exists()
+
+
+def test_evaluation_packager_starts_without_a_simulation_environment():
+    import subprocess
+    import sys
+
+    process = subprocess.run([sys.executable, "-BS", "-m", package.__name__, "--help"],
+                             cwd=source_layout.ROOT, capture_output=True, text=True, check=True)
+    assert "--assets-manifest" in process.stdout
+    refused = subprocess.run([sys.executable, "-BS", "-m", package.__name__, "--runtime-root", ".",
+                              "--task", "OpenDrawer", "--assets-manifest", "unknown", "--output", package.ARCHIVE],
+                             cwd=source_layout.ROOT, capture_output=True, text=True)
+    assert refused.returncode == 2 and "only available for the evaluation layout" in refused.stderr
 
 
 def test_pod_mounts_match_the_registered_native_reader():
@@ -187,6 +277,9 @@ def test_registered_source_relocates_only_verified_bytes_and_preserves_its_pinne
     package.unpack(archive, output, bound, lambda: None)
     package.unpack(archive, output, bound, lambda: None)
     assert (output / "prepared/prepared.hdf5").read_bytes() == b"prepared"
+    with pytest.raises(ValueError, match="registered RoboCasa evaluation layout"):
+        package.prepare(original, bound["layout"], tmp_path / "extra.zip", assets_manifest=original / robocasa_assets.MANIFEST)
+    assert not (tmp_path / "extra.zip").exists()
 
     new_root = tmp_path / "target-runtime"
     mounts = package.layout(bound["layout"])
@@ -432,7 +525,7 @@ def test_dynamic_door_refuses_an_unrelated_provider_or_missing_stage(tmp_path, m
 def test_package_rejects_disagreement_with_static_mount_identity(monkeypatch):
     key = "PickPlaceCabinetToCounter"
     original = runtime.task_binding(key)
-    monkeypatch.setattr(package, "task_binding", lambda _: (original[0], {**original[1], "provider_id": "other"}))
+    monkeypatch.setattr(runtime, "task_binding", lambda _: (original[0], {**original[1], "provider_id": "other"}))
     with pytest.raises(ValueError, match="mount registration"):
         package.layout(source_layout.PREFIX + key)
 

@@ -4,7 +4,6 @@ from pathlib import Path
 
 from local_platform.cluster_execution.artifact_store import native_package, robocasa_inputs, source_layout
 from local_platform.cluster_execution.artifact_store.source_layout import ARCHIVE, PREFIX, ROBOCASA_EVALUATION
-from .robocasa_mimicgen_tasks_runtime import task_binding
 
 __all__ = ["ARCHIVE", "PREFIX", "layout", "prepare", "unpack"]
 
@@ -26,7 +25,7 @@ def _registration(name):
     else:
         dedicated = robocasa_inputs.DOOR_PROVIDERS.get(key)
         if not dedicated:
-            reader = task_binding
+            from .robocasa_mimicgen_tasks_runtime import task_binding as reader
         elif dedicated[1] == "robocasa_mimicgen_open_multi_door":
             from .robocasa_mimicgen_open_multi_door.runtime import task_binding as reader
         else:
@@ -41,8 +40,11 @@ def layout(task_layout):
     return source_layout.mount_paths(*_registration(task_layout))
 
 
-def prepare(runtime_root, task_layout, destination):
-    return native_package.prepare(runtime_root, task_layout, destination, _registration(task_layout))
+def prepare(runtime_root, task_layout, destination, *, assets_manifest=None):
+    if task_layout == ROBOCASA_EVALUATION and Path(destination).name != ARCHIVE:
+        raise ValueError("RoboCasa evaluation requires " + ARCHIVE)
+    return native_package.prepare(runtime_root, task_layout, destination, _registration(task_layout),
+                                  assets_manifest=assets_manifest)
 
 
 def unpack(path, destination, binding, deadline_check):
@@ -58,6 +60,10 @@ if __name__ == "__main__":
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument("--task", help="Registered MimicGen task")
     choice.add_argument("--layout", choices=[ROBOCASA_EVALUATION])
+    parser.add_argument("--assets-manifest", type=Path, help="Original registered evaluation manifest after relocation")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    print(json.dumps(prepare(args.runtime_root, args.layout or PREFIX + args.task, args.output), sort_keys=True))
+    if args.assets_manifest and not args.layout:
+        parser.error("--assets-manifest is only available for the evaluation layout")
+    result = prepare(args.runtime_root, args.layout or PREFIX + args.task, args.output, assets_manifest=args.assets_manifest)
+    print(json.dumps(result, sort_keys=True))
