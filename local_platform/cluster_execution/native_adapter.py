@@ -195,10 +195,15 @@ def execute_native(cluster, service, run, value, stream, output, cancelled):
         worker_root = Path(verified.attempt["result"]["output_directory"])
         output.mkdir(parents=True, exist_ok=True)
         verified.copy_file("execution-preflight.json", output / "execution-preflight.json")
+        # copy_file checks the sealed size and SHA before binding the destination.
+        # A second path() would download the same version again on a cold replica.
+        promoted = {}
         for row in verified.manifest["files"]:
             name = row["path"]
             if name.startswith("native/") and Path(name).name not in {"processes.json", "policy-processes.json"}:
-                verified.copy_file(name, output / name.removeprefix("native/"))
+                destination = verified.copy_file(name, output / name.removeprefix("native/"))
+                promoted[name] = destination, row
+
         def project_artifacts(item):
             if isinstance(item, list):
                 return [project_artifacts(value) for value in item]
@@ -209,10 +214,14 @@ def execute_native(cluster, service, run, value, stream, output, cancelled):
                 path = Path(item["path"])
                 if path.is_relative_to(worker_root / "native"):
                     relative = path.relative_to(worker_root).as_posix()
-                    actual = verified.path(relative)
-                    if actual.stat().st_size != item["size_bytes"]:
+                    if relative not in promoted:
+                        raise ValueError("Native artifact was not promoted from the sealed attempt")
+                    destination, sealed = promoted[relative]
+                    if type(item["size_bytes"]) is not int or sealed["size_bytes"] != item["size_bytes"]:
                         raise ValueError("Native artifact size differs from sealed remote bytes")
-                    result["path"] = str(output / path.relative_to(worker_root / "native"))
+                    if "sha256" in item and item["sha256"] != sealed["sha256"]:
+                        raise ValueError("Native artifact checksum differs from sealed remote bytes")
+                    result["path"] = str(destination)
             return result
         result = project_artifacts(verified.result["native_result"])
         result["remote_execution"] = {"attempt_id": handle.attempt_id, "pod_uid": verified.attempt["pod_uid"],
