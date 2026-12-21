@@ -342,6 +342,34 @@ def test_unregistered_device_claims_are_not_part_of_worker_reservations(rig, sec
         start(rig, attempt, pod)
 
 
+@pytest.mark.parametrize("section,field,value", [
+    ("pod", "resources", {"requests": {"cpu": "2"}}),
+    ("containers", "args", ["--extra"]),
+    ("containers", "envFrom", [{"configMapRef": {"name": "unplanned"}}]),
+    ("containers", "workingDir", "/elsewhere"),
+    ("containers", "lifecycle", {"postStart": {"exec": {"command": ["extra"]}}}),
+    ("containers", "livenessProbe", {"exec": {"command": ["extra"]}}),
+    ("initContainers", "args", ["unplanned"]),
+    ("initContainers", "restartPolicy", "Always"),
+    ("initContainers", "restartPolicyRules", [{"action": "Restart"}]),
+    ("initContainers", "envFrom", [{"prefix": "EXTRA", "configMapRef": {"name": "extra"}}]),
+])
+def test_pod_must_match_the_frozen_startup_and_resource_contract(rig, section, field, value):
+    attempt = submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    spec = pod["spec"]
+    changed = spec if section == "pod" else spec[section][0]
+    changed[field] = value
+    with pytest.raises(AttemptFenced, match="frozen"):
+        start(rig, attempt, pod)
+    assert not rig.store.get(attempt["attempt_id"])["pod_uid"]
+    del changed[field]
+    spec["resources"] = {}
+    for container in (*spec["containers"], *spec["initContainers"]):
+        container.update(envFrom=[], args=[], workingDir="")
+    assert start(rig, attempt, pod)[0]["accepted"]
+
+
 def test_pod_mutated_resource_or_unbounded_cgroup_cannot_start(rig):
     attempt = submit(rig)
     pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])

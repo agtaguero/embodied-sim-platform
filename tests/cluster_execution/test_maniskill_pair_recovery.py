@@ -113,6 +113,47 @@ def assert_no_publication(rig, executor, key, auth):
     assert executor.store.get(key)["result_sha256"] is None
 
 
+@pytest.mark.parametrize("field, extra", [("args", ["--extra"]), ("envFrom", [{"configMapRef": {"name": "extra"}}])])
+def test_changed_peer_launch_expires_split_callback_eligibility(pairs, monkeypatch, field, extra):
+    monkeypatch.setattr(pairs.store, "invalidate_absent_pods", Mock(), raising=False)
+    executor = ClusterExecutor(pairs.store, pairs.client, pairs.config)
+    attempt = executor.submit("native", "lift", handler="service.native", profile_id="maniskill-ppo", payload=pairs.payload)
+    key = attempt["attempt_id"]
+    _, pod, auth = assigned(pairs, executor, attempt)
+    seen = Mock(wraps=pairs.store.observe_pod)
+    monkeypatch.setattr(pairs.store, "observe_pod", seen)
+    peer = next(c for c in pod["spec"]["containers"] if c["name"] == "policy")
+    peer[field] = extra
+    with pytest.raises(AttemptFenced, match="frozen"):
+        executor.reconcile(key)
+    assert not seen.call_args.kwargs.get("eligible", False)
+    with pytest.raises(AttemptFenced, match="frozen"):
+        executor.start_worker(key, evidence=pairs.bootstrap, **auth)
+    assert pairs.store.get(key)["pod_uid"] is None
+
+
+def test_postgres_peer_drift_revokes_observed_grant_until_verified_again(pairs, postgres_credentials, tmp_path):
+    with closing(AttemptStore.from_environment(tmp_path)) as store:
+        store.db.execute("UPDATE execution_pools SET active_capacity=1,gpu_profile_digests=%s WHERE id='gpu'",
+                         ([p.sha256 for p in pairs.config.profiles.values()],))
+        executor = ClusterExecutor(store, pairs.client, pairs.config)
+        attempt = executor.submit("native", "lift", handler="service.native", profile_id="maniskill-ppo", payload=pairs.payload)
+        key = attempt["attempt_id"]
+        _, pod, auth = assigned(pairs, executor, attempt)
+        callback = AttemptProtocol(store, pairs.config)
+        peer = next(c for c in pod["spec"]["containers"] if c["name"] == "policy")
+        peer["args"] = ["--extra"]
+        with pytest.raises(AttemptFenced, match="frozen"):
+            executor.reconcile(key)
+        with pytest.raises(AttemptFenced, match="did not authorize"):
+            callback.start_worker(key, evidence=pairs.bootstrap, **auth)
+        del peer["args"]
+        with pytest.raises(AttemptFenced, match="did not authorize"):
+            callback.start_worker(key, evidence=pairs.bootstrap, **auth)
+        executor.reconcile(key)
+        assert callback.start_worker(key, evidence=pairs.bootstrap, **auth)["accepted"]
+
+
 def _candidate(pairs, executor):
     attempt = executor.submit("native", "lift", handler="service.native", profile_id="maniskill-ppo", payload=pairs.payload)
     key = attempt["attempt_id"]

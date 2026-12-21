@@ -599,15 +599,20 @@ class ClusterExecutor(AttemptProtocol):
                     variable.setdefault("value", "")
         if actual.get("resourceClaims"):
             raise AttemptFenced("Worker Pod requested unbudgeted device claims")
+        if actual.get("resources"):
+            raise AttemptFenced("Pod-level resources are outside the frozen per-container budget")
         containers = actual.get("containers", [])
         if len(containers) != len(desired["containers"]):
             raise AttemptFenced("Execution Pod must contain exactly its budgeted containers")
-        for container, expected_container in zip(containers, desired["containers"]):
-            self._validate_resources(container.pop("resources", {}), expected_container.pop("resources"))
         initializers = actual.get("initContainers", [])
         if len(initializers) != 1:
             raise AttemptFenced("Worker Pod changed its fixed output-directory initializer")
-        self._validate_resources(initializers[0].pop("resources", {}), desired["initContainers"][0].pop("resources"))
+        # The general comparison accepts API defaults. It cannot detect extra startup fields
+        # omitted from the submitted Job, including an init container changed into a sidecar.
+        for container, plan in zip((*containers, *initializers), (*desired["containers"], *desired["initContainers"]),
+                                   strict=True):
+            self._validate_resources(container.pop("resources", {}), plan.pop("resources"))
+            self._validate_launch(container, plan)
         # Kubernetes may normalize a requested capacity (for example Mi to Gi).
         for volumes in (actual.get("volumes", []), desired["volumes"]):
             for volume in volumes:
@@ -628,6 +633,14 @@ class ClusterExecutor(AttemptProtocol):
         if (actual.get("hostPID") or actual.get("hostIPC") or actual.get("hostNetwork")
                 or actual.get("ephemeralContainers")):
             raise AttemptFenced("Worker Pod acquired unbudgeted containers or host namespaces")
+
+    @staticmethod
+    def _validate_launch(container, plan):
+        if (container.get("args", []) != plan.get("args", [])
+                or container.get("workingDir", "") != plan.get("workingDir", "")
+                or any(container.get(k) for k in ("envFrom", "lifecycle", "restartPolicy", "restartPolicyRules",
+                                                  "startupProbe", "livenessProbe", "readinessProbe"))):
+            raise AttemptFenced("Worker container launch differs from the frozen Job")
 
     @staticmethod
     def _validate_resources(actual, expected):
