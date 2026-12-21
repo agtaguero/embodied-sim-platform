@@ -660,27 +660,30 @@ def test_standalone_confirm_rechecks_the_original_prepared_delivery(trial, monke
     assert not observed.exists() and trial.actions.count("upgrade") == 1
 
 
+@pytest.mark.parametrize("when", ["before", "after"])
 @pytest.mark.parametrize("fault", [None, "missing", "tamper", "stripped", "changed", "pods"])
-def test_confirm_resumes_after_ledger_write_without_a_second_rollout(trial, monkeypatch, fault):
+def test_confirm_preserves_sealed_readback_across_ledger_write(trial, monkeypatch, fault, when):
     trial.ready()
     write_record = ledger.write
     seal = trial.base / "prepared-site-journal.json"
 
     def lost(path, value):
-        write_record(path, value)
+        if path != trial.station.path or when == "after":
+            write_record(path, value)
         if path == trial.station.path:
-            raise OSError("lost response after commit")
+            raise OSError("interrupted " + when + " commit")
 
     with monkeypatch.context() as patch:
         patch.setattr(ledger, "write", lost)
-        with pytest.raises(OSError, match="after commit"):
+        with pytest.raises(OSError, match=when + " commit"):
             trial.call("promote")
-    committed = pin(trial.station.path)
-    assert ledger.read(trial.station.path)["current"]["revision"] == "r3"
+    interrupted = pin(trial.station.path)
+    assert ledger.read(trial.station.path)["current"]["revision"] == ("r2" if when == "before" else "r3")
     assert trial.pending.is_file() and seal.is_file()
     observed = trial.base / "observed-r3.json"
     saved = ledger.read(observed)
     original = pin(observed)
+    assert ledger.read(seal)["observed"] == original[1]
     assert saved["appliedChart"]["source_commit"] == trial.plan["rebuild"]["delivery"]["evidence"]["source_commit"]
     if fault == "missing":
         observed.unlink()
@@ -704,12 +707,17 @@ def test_confirm_resumes_after_ledger_write_without_a_second_rollout(trial, monk
         with pytest.raises(ValueError, match="chart|readback"):
             trial.call("confirm")
         assert trial.pending.is_file() and seal.is_file()
-        assert pin(trial.station.path) == committed and trial.actions.count("upgrade") == 1
+        assert pin(trial.station.path) == interrupted and trial.actions.count("upgrade") == 1
         assert (pin(observed) if observed.exists() else None) == before
         return
+    pending = ledger.read(trial.pending)
     trial.call("confirm")
     assert pin(observed) == original
-    assert pin(trial.station.path) == committed and trial.actions.count("upgrade") == 1
+    assert ledger.read(trial.station.path) == {key: pending[key] for key in ("current", "rollback")}
+    assert ledger.read(trial.base / "last-promoted.json") == "r3"
+    if when == "after":
+        assert pin(trial.station.path) == interrupted
+    assert trial.actions.count("upgrade") == 1
     assert not trial.pending.exists() and not seal.exists()
 
 

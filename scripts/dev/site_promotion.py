@@ -54,6 +54,7 @@ def confirmation_guard(directory, pending, state):
     observed = directory / ("observed-" + selected["current"]["revision"] + ".json")
 
     def recheck(*, record=None):
+        """Return whether a prior confirmation already sealed its readback."""
         checked = evidence._read(directory / "pending.json", receipt["pending"])
         if evidence.single._read(seal) != raw or release.fingerprint(checked) != original:
             raise ValueError("The prepared site journal changed before confirmation")
@@ -61,20 +62,22 @@ def confirmation_guard(directory, pending, state):
         if state == selected:
             if inventory.read(ledger) != selected:
                 raise ValueError("The committed site release changed during confirmation")
-            if "observed" in receipt:
-                try:
-                    evidence._read(observed, receipt["observed"])
-                except (OSError, ValueError) as exc:
-                    raise ValueError("Committed site readback missing or changed") from exc
         elif evidence._read(ledger, receipt["before"]) != state:
             raise ValueError("The accepted site release changed before confirmation")
-        elif record is not None:
+        if "observed" in receipt:
+            try:
+                evidence._read(observed, receipt["observed"])
+            except (OSError, ValueError) as exc:
+                raise ValueError("Sealed site readback missing or changed") from exc
+            return True
+        if record is not None:
             # Before committing the ledger, pin the whole readback, including
             # whether an applied chart was recorded in this process.
             content = evidence.single._read(observed)
             if release.fingerprint(json.loads(content, object_pairs_hook=site_delivery.unique)) != release.fingerprint(record):
                 raise ValueError("The site readback changed before commit")
             inventory.write(seal, dict(receipt, observed=sha256(content).hexdigest()))
+        return False
 
     recheck()
     return recheck

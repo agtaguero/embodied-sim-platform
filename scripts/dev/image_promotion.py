@@ -833,12 +833,12 @@ def _observation(directory, revision):
     return inventory.read(saved) if saved.is_file() else {}
 
 
-def _check_committed_confirmation(directory, current, live):
+def _check_saved_confirmation(directory, current, live):
     """Preserve the observed release while rechecking stable facts after a lost response."""
     chart = site_chart.baseline(inventory.ROOT, directory, current)
     saved = _observation(directory, current["revision"])
     if not saved or (chart and "rollback_target" in chart):
-        raise ValueError("Missing or conflicting committed release readback")
+        raise ValueError("Missing or conflicting saved release readback")
 
     def stable(row):
         # live_readback has already checked readiness and image identity. A
@@ -852,7 +852,7 @@ def _check_committed_confirmation(directory, current, live):
         return plan_image_release.fingerprint(result)
 
     if stable(saved) != stable(live):
-        raise ValueError("Live site differs from the committed release readback")
+        raise ValueError("Live site differs from the saved release readback")
 
 
 def _prepared_overlay(path, revision, expected):
@@ -1240,8 +1240,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     if baseline or accepted:
                         match["baseline_fingerprint"] = baseline or accepted
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True, **match)
-                if recheck:
-                    recheck()
+                sealed = recheck is not None and recheck()
                 observed.update(delivery_fields)
                 if qualifications:
                     observed[site_qualifications.KEY] = qualifications
@@ -1251,10 +1250,10 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 if (observed.get("imageBindingsDigest") != prepared_digest
                         or requested_bindings and requested_bindings != prepared_digest):
                     raise ValueError("Deployed image bindings differ from the prepared release")
-                if state == pending:
-                    # The original confirmation already committed its exact chart and
-                    # snapshots. A new live observation may contain replacement Pods.
-                    _check_committed_confirmation(directory, pending["current"], observed)
+                if state == pending or sealed:
+                    # The readback is sealed before the ledger write. Preserve the
+                    # original chart and snapshots across either interruption.
+                    _check_saved_confirmation(directory, pending["current"], observed)
                     if recheck:
                         recheck()
                 else:
@@ -1277,6 +1276,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
                     if recheck:
                         recheck(record=observed)
+                if state != pending:
                     # Only a confirmed release plan can supersede scheduled builds.
                     inventory.write(directory / "last-promoted.json", args.revision)
                     inventory.write(state_file, pending)
