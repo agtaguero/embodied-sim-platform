@@ -39,6 +39,10 @@ PASSW、CREDENTIAL、PRIVATE、API_KEY、ACCESS_KEY、AUTH、COOKIE 的变量即
 运行时设置和 RoboTwin、RoboCasa 的 Pi0.5 安装绑定以含有 `.sim-platform-root` 的工程目录为基准。例如，策略解释器写为 `.runtimes/envs/policy-pi05/bin/python`。在「执行资源 → 本机维护 → 运行时路径」选择目标运行时，可填写工程相对路径或外部绝对路径，清除覆盖并保存即可恢复默认位置。ManiSkill 的 `.models/maniskill-visual.json` 以登记文件的父目录为基准，权重可写为 `maniskill-rgb-sac/pickcube-visual.pt`。路径解析与启动服务时的工作目录无关。
 
 复制安装后，用 `.venv/bin/python scripts/validation/audit_runtime_isolation.py --root "$PWD"` 检查当前实例的设置、原生绑定、模型登记和解释器。旧绝对路径仍指向原位置。原安装已迁移时，使用新目录下的解释器和已核对的权重重新生成原生绑定。RoboTwin 的 `scripts/setup/setup_robotwin_pi05_binding.py` 同时输出设置片段，RoboCasa 使用策略解释器运行 `-m local_platform.robocasa_execution.policy freeze-binding`。安装引用可以随工程移动。已执行的模型资格、作业及产物保留执行时的身份，迁移或更换解释器后须重新验证。历史生成验收基线按原摘要封存。读回随工程迁移的旧报告时，存储审计 `scripts/dev/audit_data_retention.py` 可用 `--previous-project` 明确指定旧工程根目录，并在当前位置复核报告摘要。
+只对旧根下的 `.local-data/` 做这项映射。未映射的外部路径、跨目录引用或指向工程外的链接单列为 `unmapped`。
+完成映射后，按新位置的原件区分 `matched`、`changed` 和 `missing`。旧位置仍可读或同配方后来成功，都不能补齐历史缺件或授予目标镜像资格。
+只核查历史报告时，用 `--gate-only` 代替 `--platform`，保留 `--project` 和未使用的私有 `--output` 路径。
+此操作仅核对有原摘要的报告，另计缺少路径或摘要的配方。它不读业务库、不遍历存储单元，也不提供清理依据。
 
 在「评测 → 模型」选择 π0.5 和对应基准。LIBERO、RoboTwin 和 RoboCasa 可以直接提交原生观测前向。RoboDojo 可选择训练 seed 0、1 或 2，以同一布局种子准备单回合原生验证。
 

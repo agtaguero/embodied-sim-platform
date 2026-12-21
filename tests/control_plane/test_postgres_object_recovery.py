@@ -120,6 +120,50 @@ def _cold_read(api, manifest, arrays, url, content):
             assert episode[key].dtype == values.dtype
 
 
+def _historical_validation(root):
+    """Synthetic metadata only. A later job on one image cannot qualify another."""
+    from local_platform.generation.acceptance import NATIVE_POLICY
+    from local_platform.generation.native_validation import index_path
+    from local_platform.native.content import canonical, digest
+
+    record = dict(schema_version="native-generation-validation.v1", acceptance_policy=NATIVE_POLICY,
+                  recipe_id="fixture-recipe", job_id="gen-later", identity_sha256=digest("source-image"),
+                  validation_scope="native_workbench", native_execution_performed=True, status="passed",
+                  target_episodes=1, accepted_episodes=1, target_reached=True, minimum_successful_episodes=1,
+                  export={"verification": dict(verified=True, lerobot_version="0.4.4", episodes=1, frames=2,
+                                               camera_keys=["fixture"], export_code_sha256=digest("source-export"))})
+    record["sha256"] = digest(record)
+    index = index_path(root, record["recipe_id"])
+    report = root / "generation/native-validation-records/gen-later.json"
+    retained = {index: canonical({"job_id": record["job_id"], "record_sha256": record["sha256"]}),
+                report: canonical(record)}
+    for path, payload in retained.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+    return {path.relative_to(root): payload for path, payload in retained.items()}
+
+
+def _cold_validation(root, retained, headers, monkeypatch):
+    from fastapi.testclient import TestClient
+    from local_platform.app.split_api import create_api
+    from local_platform.generation.native_validation import inspect_evidence, service_evidence
+    from local_platform.native.content import digest
+
+    assert not root.exists()
+    with monkeypatch.context() as reader:
+        reader.setenv("SIM_PLATFORM_DATA", str(root))
+        reader.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(root.parent / "validation-cache"))
+        with TestClient(create_api(), headers=headers) as api:
+            generation = api.app.state.generation
+            target = digest("target-image")
+            assert service_evidence(generation, "fixture-recipe", target, job_id="gen-missing") is None
+            proof, reason = inspect_evidence(root, "fixture-recipe", target, records=generation.records,
+                                             domain_files=generation.domain_files)
+            assert proof == {} and "不匹配" in reason
+            assert {path: (root / path).read_bytes() for path in retained} == retained
+            assert not (root / "generation/native-validation-records/gen-missing.json").exists()
+
+
 def test_cold_read_after_cutover_write_and_joint_restore(
     postgres_credentials, empty_postgres_target, controllers, objects, tmp_path, monkeypatch
 ):
@@ -188,6 +232,7 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
     source, offline, files = (tmp_path / p for p in ("original", "offline", "controller"))
     with monkeypatch.context() as local:
         original = _offline_export(source, local)
+    retained = _historical_validation(source)
     db = postgres_credentials[0]
     snapshot = capture(source, offline)
     importer.import_snapshot(db, offline)
@@ -235,12 +280,14 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
     else:
         restored = restore(empty_postgres_target, vault, recovered, **options)
     assert restored["state"] == "FROZEN" and restored["sha256"] == saved["sha256"]
+    assert {path: (recovered / path).read_bytes() for path in retained} == retained
     active = resume(empty_postgres_target, vault, recovered, clients=[ctl.executor.client], **options)
     assert active["state"] == "ACTIVE" and active["recovery_sha256"] == saved["sha256"]
     cache = tmp_path / "empty-cache"
     monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(cache))
     with split.api_role(empty_postgres_target, tmp_path / "restored-api-db") as (path, _):
         monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(path))
+        _cold_validation(tmp_path / "validation-api", retained, headers, monkeypatch)
         assert not cache.exists()
         with public.live_replica(tmp_path / "new-api", headers) as api:
             _cold_read(api, *original)

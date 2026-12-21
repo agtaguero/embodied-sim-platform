@@ -54,8 +54,61 @@ def measure(root):
     return dict(counts)
 
 
+def _report_status(project, path, expected):
+    """An accessible source copy cannot establish that the report moved with the project."""
+    if not path.is_relative_to(project) or '..' in path.parts:
+        return 'unmapped'
+    try:
+        target = path.resolve()
+    except RuntimeError:  # Symlink loop
+        return 'unmapped'
+    if not target.is_relative_to(project):
+        return 'unmapped'
+    if not target.is_file():
+        return 'missing'
+    return 'matched' if hashlib.sha256(target.read_bytes()).hexdigest() == expected else 'changed'
+
+
+def _paths(project, previous):
+    project = Path(project).resolve()
+    if previous is not None:
+        previous = Path(previous)
+        if not previous.is_absolute() or '..' in previous.parts:
+            raise ValueError('Previous project must be an explicit absolute path')
+
+    def local_path(path):
+        if previous is not None and path.is_relative_to(previous / '.local-data'):
+            path = path.relative_to(previous)
+        return project / path
+
+    return project, previous, local_path
+
+
+def _gate(project, local_path):
+    gate = (project / 'config/generation/capability-gate.json').read_bytes()
+    recipes = json.loads(gate)['recipes']
+    checks = []
+    for recipe, entry in recipes.items():
+        report, expected = entry.get('report'), entry.get('report_sha256')
+        if report and expected:
+            path = local_path(Path(report))
+            checks.append({'recipe': recipe, 'path': report, 'expected_sha256': expected,
+                           'status': _report_status(project, path, expected)})
+    return recipes, {'gate_sha256': hashlib.sha256(gate).hexdigest(), 'gate_report_checks': checks,
+                     'gate_report_check_counts': dict(collections.Counter(row['status'] for row in checks))}
+
+
+def audit_reports(project, *, previous_project=None):
+    """Recheck only directly pinned reports, without a platform database or a data inventory."""
+    project, _, local_path = _paths(project, previous_project)
+    recipes, summary = _gate(project, local_path)
+    return {'schema_version': 'data-retention-gate.v1', 'read_only': True,
+            'recipes_without_pinned_report': len(recipes) - len(summary['gate_report_checks']), **summary}
+
+
 def audit(project, platform, *, previous_project=None):
-    project, platform = Path(project).resolve(), Path(platform).resolve()
+    project, previous_project, local_path = _paths(project, previous_project)
+    platform = Path(platform).resolve()
     local = project / '.local-data'
     units = {}
     for name in (*VALIDATION_ROOTS, 'maintenance'):
@@ -66,20 +119,10 @@ def audit(project, platform, *, previous_project=None):
         if path.is_dir() and not path.is_symlink():
             units[path] = 'retired_archive'
     references = collections.defaultdict(list)
-    roots = [project]
-    if previous_project is not None:
-        previous_project = Path(previous_project)
-        if not previous_project.is_absolute() or '..' in previous_project.parts:
-            raise ValueError('Previous project must be an explicit absolute path')
-        roots.append(previous_project)
+    roots = [project] if previous_project is None else [project, previous_project]
     prefixes = '|'.join(re.escape(str(root)) for root in roots)
     path_pattern = re.compile(r'(?<![\w/.-])(?:(?:' + prefixes
                               + r')/)?\.local-data/[^\s"\'<>;,}\]]+')
-
-    def local_path(path):
-        if previous_project is not None and path.is_relative_to(previous_project / '.local-data'):
-            path = path.relative_to(previous_project)
-        return project / path
 
     def reference(value, kind, origin):
         for text in strings(value):
@@ -89,18 +132,10 @@ def audit(project, platform, *, previous_project=None):
                     if path == unit or path.is_relative_to(unit):
                         references[unit].append({'kind': kind, 'origin': origin, 'path': str(path.relative_to(project))})
 
-    gate_path = project / 'config/generation/capability-gate.json'
-    gate = json.loads(gate_path.read_text())
-    report_checks = []
-    for recipe, entry in gate['recipes'].items():
+    recipes, summary = _gate(project, local_path)
+    for recipe, entry in recipes.items():
         kind = 'current_gate_passed' if entry.get('status') == 'passed' else 'current_gate_pending_or_failed'
         reference(entry, kind, recipe)
-        report, expected = entry.get('report'), entry.get('report_sha256')
-        if report and expected:
-            path = local_path(Path(report))
-            actual = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
-            report_checks.append({'recipe': recipe, 'path': report, 'expected_sha256': expected,
-                                  'status': 'matched' if actual == expected else 'missing' if actual is None else 'changed'})
     for path in sorted(platform.rglob('*.sqlite3')):
         db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)
         try:
@@ -137,26 +172,34 @@ def audit(project, platform, *, previous_project=None):
         rows.append({'path': str(path.relative_to(project)), 'category': category, 'status': status,
                      'delete_authorized': False, 'reason': reason, 'inventory': measure(path), 'references': refs})
     return {'schema_version': 'data-retention-catalog.v1', 'canonical_platform': str(platform.relative_to(project)),
-            'gate_sha256': hashlib.sha256(gate_path.read_bytes()).hexdigest(),
             'read_only': True, 'rule': 'Reference-based protection is conservative; retention status is not a new qualification or deletion plan.',
             'units': rows, 'status_counts': dict(collections.Counter(x['status'] for x in rows)),
-            'gate_report_checks': report_checks,
-            'gate_report_check_counts': dict(collections.Counter(x['status'] for x in report_checks))}
+            **summary}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--project', type=Path, required=True)
-    parser.add_argument('--previous-project', type=Path, help='Original project root of retained evidence after a move')
-    parser.add_argument('--platform', type=Path, required=True)
+    parser.add_argument('--previous-project', type=Path,
+                        help='Map original .local-data report paths into this project. External paths stay unmapped.')
+    scope = parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument('--platform', type=Path)
+    scope.add_argument('--gate-only', action='store_true', help='Check pinned reports only, skipping databases and unit scans.')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    result = audit(args.project, args.platform, previous_project=args.previous_project)
+    if args.gate_only:
+        result = audit_reports(args.project, previous_project=args.previous_project)
+    else:
+        result = audit(args.project, args.platform, previous_project=args.previous_project)
     with args.output.open('x') as handle:
         json.dump(result, handle, indent=2, ensure_ascii=False)
         handle.write('\n')
-    print(json.dumps({'units': len(result['units']), 'status_counts': result['status_counts'],
-                      'gate_report_checks': result['gate_report_check_counts']}))
+    summary = {'gate_report_checks': result['gate_report_check_counts']}
+    if args.gate_only:
+        summary['recipes_without_pinned_report'] = result['recipes_without_pinned_report']
+    else:
+        summary.update(units=len(result['units']), status_counts=result['status_counts'])
+    print(json.dumps(summary))
 
 
 if __name__ == '__main__':
