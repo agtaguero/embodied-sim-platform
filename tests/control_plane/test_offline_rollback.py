@@ -225,8 +225,8 @@ def frozen_database(source, vault, live, monkeypatch):
             CREATE TABLE tasks(id); CREATE TABLE remote_attempts(id);
             CREATE TABLE business_work(id, state); CREATE TABLE business_events(work_id, state);
             CREATE TABLE artifact_uploads(project_id,artifact_id,artifact_revision);
-            CREATE TABLE historical_artifact_refs(source_id,legacy_path,project_id,artifact_id,revision);
-            CREATE TABLE retained_domain_files(project_id,path,sha256,size_bytes);
+            CREATE TABLE historical_artifact_refs(source_id,legacy_path,project_id,artifact_id,revision,sha256,file_path);
+            CREATE TABLE retained_domain_files(project_id,path,sha256,size_bytes,artifact_id,revision,file_path);
             CREATE TABLE domain_documents(namespace,name,contents,sha256);
         """)
         db.execute("INSERT INTO domain_authority VALUES(1,'FROZEN',?,?,?)",
@@ -400,6 +400,62 @@ def test_reverse_failure_never_publishes_incomplete_files(tmp_path, monkeypatch,
         assert not (out / "runs/log").samefile(member)
 
 
+def bind_historical_file(db, source_id, row, *, visible=True, checksum=None):
+    path = row["path"]
+    db.execute("INSERT INTO artifact_uploads VALUES('default',?,1)", (path,))
+    db.execute("INSERT INTO historical_artifact_refs VALUES(?,?,'default',?,1,?,'content')",
+               (source_id, path, path, row["sha256"]))
+    if visible:
+        db.execute("INSERT INTO retained_domain_files VALUES('default',?,?,?,?,1,'content')",
+                   (path, checksum or row["sha256"], row["bytes"], path))
+
+
+@pytest.mark.parametrize("fault", ["missing", "changed", "before-upload", "no-binding", "rebound", "revision"])
+def test_reverse_retains_immutable_native_records_and_current_index(tmp_path, monkeypatch, fault):
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    records = Path("generation/native-validation-records")
+    record = records / "old.json"
+    index = Path("generation/native-validations/recipe.json")
+    gap = index.with_name("other.json")
+    old = b'{"job_id":"old","score":1}'
+    for name, payload in ((record, old), (index, b'{"job_id":"old"}'), (gap, b'{"job_id":"absent"}')):
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        (source / name).write_bytes(payload)
+    with frozen_database(source, vault, live, monkeypatch) as (db, manifest):
+        if fault != "before-upload":
+            for row in manifest["files"]:
+                bind_historical_file(db, manifest["source_id"], row)
+        # A later job advances the recipe pointer, keeping the first job's record intact.
+        (live / index).write_bytes(b'{"job_id":"new"}')
+        (live / records / "new.json").write_bytes(b'{"job_id":"new","score":2}')
+        (live / "runs").mkdir()
+        (live / "runs/log").write_bytes(b"after cutover")
+        db.execute("SAVEPOINT fault")
+        if fault == "missing":
+            (live / record).unlink()
+        elif fault == "no-binding":
+            db.execute("DELETE FROM retained_domain_files WHERE path=?", (str(record),))
+        elif fault == "revision":
+            db.execute("UPDATE retained_domain_files SET revision=2 WHERE path=?", (str(record),))
+        else:
+            changed = old.replace(b'1', b'0')
+            (live / record).write_bytes(changed)
+            if fault == "rebound":
+                db.execute("UPDATE retained_domain_files SET sha256=? WHERE path=?",
+                           (sha256(changed).hexdigest(), str(record)))
+        with pytest.raises(ValueError, match="retained"):
+            reverse.reverse(None, vault, live, out)
+        assert not out.exists() and not list(tmp_path.glob(".domain-restore-*"))
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+        db.execute("ROLLBACK TO fault")
+        (live / record).write_bytes(old)
+        reverse.reverse(None, vault, live, out)
+    assert (out / record).read_bytes() == old
+    for name in (index, gap, records / "new.json", "runs/log"):
+        assert (out / name).read_bytes() == (live / name).read_bytes()
+    assert not (out / records / "absent.json").exists()
+
+
 @pytest.mark.parametrize("change", ["missing", "content", "index", "dataset", "deleted", "override", "unpublished"])
 def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_path, monkeypatch, change):
     from local_platform.data_assets.dataset import DATASET_SCHEMA, read_manifest
@@ -425,12 +481,9 @@ def test_legacy_readback_respects_current_published_datasets_and_exports(tmp_pat
                        (receipt, sha256(receipt).hexdigest()))
         for row in manifest["files"] if change != "unpublished" else []:
             path = row["path"]
-            db.execute("INSERT INTO artifact_uploads VALUES('default',?,1)", (path,))
-            db.execute("INSERT INTO historical_artifact_refs VALUES(?,?,'default',?,1)",
-                       (manifest["source_id"], path, path))
-            if path != data or change != "deleted":
-                checksum = sha256(b"new").hexdigest() if change == "override" and path == archive else row["sha256"]
-                db.execute("INSERT INTO retained_domain_files VALUES('default',?,?,?)", (path, checksum, row["bytes"]))
+            checksum = sha256(b"new").hexdigest() if change == "override" and path == archive else row["sha256"]
+            bind_historical_file(db, manifest["source_id"], row, visible=path != data or change != "deleted",
+                                 checksum=checksum)
         if change in {"missing", "index", "dataset"}:
             (live / {"missing": archive, "index": index, "dataset": data}[change]).unlink()
         elif change in {"content", "override", "unpublished"}:

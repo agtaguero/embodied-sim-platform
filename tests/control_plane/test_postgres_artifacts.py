@@ -736,6 +736,48 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
             verify_snapshot(store, vault, versions_only=light_only)
 
 
+def test_reverse_checks_the_original_native_receipt_after_object_import(
+    objects, postgres_credentials, controllers, tmp_path
+):
+    from local_platform.migration import artifacts, importer
+    from local_platform.migration.materialize import materialize as hydrate
+    from local_platform.migration.reverse import freeze_target, reverse
+    from local_platform.migration.snapshot import capture
+    from local_platform.runs.repository import Store
+
+    db = postgres_credentials[0]
+    source, vault, files, restored = (tmp_path / name for name in ("prior", "vault", "active", "reversed"))
+    Store(source).db.close()
+    record = Path("generation/native-validation-records/first.json")
+    pointer = Path("generation/native-validations/recipe.json")
+    original = b'{"job_id":"first","accepted_episodes":1}'
+    for path, payload in ((record, original), (pointer, b'{"job_id":"first"}')):
+        (source / path).parent.mkdir(parents=True)
+        (source / path).write_bytes(payload)
+    saved = capture(source, vault)
+    importer.import_snapshot(db, vault)
+    hydrate(vault, files)
+    importer.activate(db, source_id=saved["source_id"], source=source, vault=vault, current_files=files)
+    store = ArtifactStore(controllers[0].store, objects[1])
+    artifacts.import_snapshot(store, vault)
+    selected = artifacts.historical_reference(store, "default", saved["source_id"], str(record))
+    assert selected["sha256"] == hashlib.sha256(original).hexdigest()
+    # Latest recipe pointers can advance without replacing a per-job proof.
+    later = record.with_name("second.json")
+    (files / later).write_bytes(b'{"job_id":"second","accepted_episodes":2}')
+    (files / pointer).write_bytes(b'{"job_id":"second"}')
+    freeze_target(db, files)
+    (files / record).write_bytes(original.replace(b":1", b":9"))
+    with pytest.raises(ValueError, match="retained"):
+        reverse(db, vault, files, restored)
+    assert not restored.exists() and not list(tmp_path.glob(".domain-restore-*"))
+    (files / record).write_bytes(original)
+    reverse(db, vault, files, restored)
+    assert (restored / record).read_bytes() == (source / record).read_bytes() == original
+    for path in (pointer, later):
+        assert (restored / path).read_bytes() == (files / path).read_bytes()
+
+
 def test_cold_replica_reads_exact_model_proof_and_requires_live_qualification(
         objects, postgres_credentials, tmp_path, controllers):
     from types import SimpleNamespace

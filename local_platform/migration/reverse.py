@@ -128,26 +128,33 @@ def require_template_tables(db, domain, represented):
             raise ValueError(f"A new populated domain table has no verified legacy template: {domain}.{name}")
 
 
-def _retained_paths(db, source, deletions):
+def _retained_paths(db, manifest, deletions):
     """Resolve publication and deletion evidence before copying any controller files."""
-    retained, withdrawn = {}, set()
-    # Use the visible binding, including later publications. Mutable local files
-    # (e.g. per-run output and regenerated download caches) follow the file root.
-    for path, digest, size in db.execute(
-        """SELECT h.legacy_path, r.sha256, r.size_bytes
+    # Each original job receipt is immutable even before object import. Recipe
+    # indexes and records from later jobs still follow the current file root.
+    records = "generation/native-validation-records/"
+    retained = {row["path"]: (row["sha256"], row["bytes"]) for row in manifest["files"]
+                if row["path"].startswith(records) and row["path"].endswith(".json")}
+    withdrawn = set()
+    for path, digest, size, original in db.execute(
+        """SELECT h.legacy_path, r.sha256, r.size_bytes,
+                  (r.artifact_id,r.revision,r.file_path,r.sha256)=(h.artifact_id,h.revision,h.file_path,h.sha256)
            FROM historical_artifact_refs h
            LEFT JOIN retained_domain_files r ON r.project_id=h.project_id AND r.path=h.legacy_path
            WHERE h.source_id=%s AND (starts_with(h.legacy_path,'datasets/')
-              OR starts_with(h.legacy_path,'generation/exports/export-'))""",
-        (source,),
+              OR starts_with(h.legacy_path,'generation/exports/export-') OR h.legacy_path LIKE %s)""",
+        (manifest["source_id"], records + "%.json"),
     ):
+        if path.startswith(records) and (not original or path not in retained):
+            raise ValueError("Invalid retained native validation binding: " + path)
+        # For datasets and training exports, use the current published binding.
         dataset = path.split("/", 2)[1] if path.startswith("datasets/") else None
         if digest is None and dataset in deletions:
             # Published deletion withdraws the reference but leaves cached bytes behind.
             withdrawn.add(dataset)
             continue
         if digest is None or retained.setdefault(path, (digest, size)) != (digest, size):
-            raise ValueError("Invalid retained dataset or training export: " + path)
+            raise ValueError("Invalid retained artifact: " + path)
     return retained, withdrawn
 
 
@@ -172,14 +179,14 @@ def _stage_artifacts(current, scratch, retained, withdrawn):
         with os.fdopen(fd, "wb") as output:
             identity = transfer.stream_digest(source, output)
             if key in retained and retained.pop(key) != identity:
-                raise ValueError("Controller files differ from a retained dataset or training export: " + key)
+                raise ValueError("Controller files differ from a retained artifact: " + key)
             output.flush()
             os.fsync(fd)
             written = file_stamp(os.fstat(fd))
         copies[key] = written
         expected[key] = identity
     if retained:
-        raise ValueError("Missing retained dataset or training export: " + min(retained))
+        raise ValueError("Missing retained artifact: " + min(retained))
     return originals, copies, expected
 
 
@@ -269,7 +276,7 @@ def reverse(credential, vault, current_files, destination):
                 path = tmp / key
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
-            retained_paths, withdrawn = _retained_paths(db, source, deletions)
+            retained_paths, withdrawn = _retained_paths(db, manifest, deletions)
             originals, copies, expected = _stage_artifacts(current_files, tmp, retained_paths, withdrawn)
             historical = preserve(vault, tmp, manifest)
             # Read each copy once, after the last writer. A same-tick rewrite may leave
