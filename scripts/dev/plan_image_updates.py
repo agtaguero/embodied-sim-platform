@@ -205,7 +205,8 @@ def compare(root, base, target, catalog, roles):
         if path in {ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py", "scripts/dev/robodojo_candidate.py",
                     IMAGES + "native_robodojo.py", SPECS + "robodojo/image-inputs/candidate.json"}:
             return ROBODOJO_ROLES
-        if path == SPECS + "robodojo/image-inputs/evaluation-products.lock.json":
+        if path in {SPECS + "robodojo/image-inputs/evaluation-products.lock.json",
+                    SPECS + "robodojo/image-inputs/kit-extensions.lock.json", "scripts/dev/prepare_robodojo_kit.py"}:
             return {"bench-robodojo"}
         if path == SPECS + "policy-robodojo-pi05/image-inputs/policy-products.lock.json":
             return {"policy-pi05-robodojo"}
