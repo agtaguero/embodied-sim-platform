@@ -10,7 +10,7 @@ from scripts.dev import build_image_batch as runner, build_staged_image as singl
 from . import test_cpu_pilot_review as initial, test_local_build_budget as budget
 
 
-batch, stage, pilot = initial.batch, initial.stage, initial.pilot
+batch, stage = initial.batch, initial.stage
 request_case, site = budget.request_case, initial.completed.site
 
 
@@ -172,6 +172,13 @@ def simulate_cache(monkeypatch, tmp_path, *, engine_fd=55):
     # All ordinary candidates already exist, with no room for another tag or copy.
     limits = budget.write(tmp_path / "full", dict(budget.LIMITS, max_tags=3, max_ids=3, max_logical_bytes=30))
     return commands, failures, limits
+
+
+@pytest.fixture
+def pilot(stage, monkeypatch, tmp_path, capsys, isolated_engine_lock):
+    # Even an occupied engine must not affect synthetic cache solves. Never take the workstation lock.
+    with single.docker.engine_lock():
+        yield initial.build_pilot(stage, monkeypatch, tmp_path, capsys, engine_patch=monkeypatch)
 
 
 @pytest.fixture

@@ -36,7 +36,13 @@ def test_pilot_rejects_noncanonical_staging_before_a_result_tag_is_reserved(pilo
 
 @pytest.fixture
 def pilot(stage, monkeypatch, tmp_path, capsys):
-    """Use local inputs and the normal builder, publication and OCI layout formats."""
+    # Review and Chart consumers run real offline tools after the simulated build.
+    with monkeypatch.context() as engine_patch:
+        return build_pilot(stage, monkeypatch, tmp_path, capsys, engine_patch=engine_patch)
+
+
+def build_pilot(stage, monkeypatch, tmp_path, capsys, *, engine_patch):
+    """Keep the same synthetic engine available for the full build and any subsequent solves."""
     repo, updates = stage.repo, completed.single.updates
     monkeypatch.setattr(ledger, "ROOT", repo)
     parent = materials.layout(stage.root, streams=[(b"compressed", sha256(b"shared layer").hexdigest())])
@@ -83,15 +89,13 @@ def pilot(stage, monkeypatch, tmp_path, capsys):
     output, archive = tmp_path / "built", tmp_path / "oci"
     output.mkdir()
     archive.mkdir()
-    # Only mock subprocess.run for build and seal. Consumers invoke real offline tools such as Helm.
-    with monkeypatch.context() as engine_patch:
-        _, objects = completed.synthetic_engine(engine_patch, commit, parent, b"shared layer")
-        assert completed.runner.main([*args, "--build-directory", str(output)]) == 0
-        report = json.loads(capsys.readouterr().out)
-        receipts = []
-        for role in reversed(ROLES):
-            local = output / (role + ".json")
-            receipts.append((role, stage.dest / local.name, local, *completed.seal(archive, local, objects)))
+    _, objects = completed.synthetic_engine(engine_patch, commit, parent, b"shared layer")
+    assert completed.runner.main([*args, "--build-directory", str(output)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    receipts = []
+    for role in reversed(ROLES):
+        local = output / (role + ".json")
+        receipts.append((role, stage.dest / local.name, local, *completed.seal(archive, local, objects)))
     capsys.readouterr()
     return dict(root=repo, commit=commit, store=archive, receipts=receipts, inputs=inputs, limits=limits,
                 batch=engine.write(tmp_path / "batch", report), max_tar_bytes=12,
