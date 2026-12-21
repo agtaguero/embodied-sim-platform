@@ -282,6 +282,39 @@ def test_postgres_paired_candidate_cannot_publish_after_peer_failure(pairs, post
         assert store.prepare_queued(pairs.config.namespace)["task_id"] == queued["id"]
 
 
+@pytest.mark.parametrize("observed", [
+    None,
+    [{"name": "debug", "state": {"running": {}}}],
+    [{"name": "debug", "state": {"waiting": {}}}],
+    [{"name": "debug", "state": {"terminated": {"exitCode": 137, "reason": "ContainerStatusUnknown"}}}],
+    [{"name": "debug", "state": {"terminated": {"exitCode": False}}}],
+    [{"name": "debug", "state": {"terminated": None}}],
+    [{"name": "debug", "state": None}],
+    [{"name": "debug", "state": {"terminated": {"exitCode": 0}, "running": {}}}],
+    [{"name": "other", "state": {"terminated": {"exitCode": 0}}}],
+    [{"name": "debug", "state": {"terminated": {"exitCode": 0}}}] * 2,
+], ids=["missing", "running", "waiting", "unknown", "bad-exit", "null-exit", "null-state", "conflict",
+        "wrong-name", "duplicate"])
+def test_cancelled_pair_needs_confirmed_debug_container_exit(pairs, monkeypatch, observed):
+    monkeypatch.setattr(pairs.store, "invalidate_absent_pods", Mock(), raising=False)
+    executor = ClusterExecutor(pairs.store, pairs.client, pairs.config)
+    key, job, pod, _, _ = _candidate(pairs, executor)
+    # A debugger can be attached after the worker passed admission.
+    pod["spec"]["ephemeralContainers"] = [{"name": "debug"}]
+    assert executor.cancel(key)["state"] == "cancelling"
+    job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    _exit(pod, 143, 0)
+    if observed is not None:
+        pod["status"]["ephemeralContainerStatuses"] = observed
+    assert not executor.reconcile(key)["cleanup_complete"]
+    assert POD_FINALIZER in pod["metadata"]["finalizers"]
+    with pytest.raises(AttemptConflict, match="termination"):
+        pairs.store.mark_reclaimed(key)
+    pod["status"]["ephemeralContainerStatuses"] = [{"name": "debug", "state": {"terminated": {"exitCode": 143}}}]
+    stopped = executor.reconcile(key)
+    assert stopped["state"] == "cancelled" and stopped["cleanup_complete"]
+
+
 def test_cpu_policy_exit_and_foreground_cleanup_fence_the_card_across_restart(pairs, monkeypatch, tmp_path):
     # SQLite checks placement synchronously. Capture split-callback invalidations here;
     # the PostgreSQL test below exercises the actual observation lease and queue.
@@ -382,6 +415,7 @@ def test_postgres_split_api_same_card_conflicts_until_both_processes_are_reclaim
             {"attempt_id": owner.key, "state": "ACTIVE"}
         ]
         assert store.get(other.key)["pod_uid"] is store.get(other.key)["bootstrap"] is None
+        owner.pod["spec"]["ephemeralContainers"] = [{"name": "debug"}]
         first.cancel(owner.key)
         assert store.pending_stops() == [owner.key]
         assert executor.cancel(owner.key)["state"] == "cancelling"
@@ -404,6 +438,12 @@ def test_postgres_split_api_same_card_conflicts_until_both_processes_are_reclaim
         pod["status"]["containerStatuses"].pop()
         assert not executor.reconcile(owner.key)["cleanup_complete"] and not race(client, other)
         _exit(pod, 143, 0)
+        pod["status"]["ephemeralContainerStatuses"] = [{"name": "debug", "state": {"running": {}}}]
+        assert not executor.reconcile(owner.key)["cleanup_complete"] and not race(client, other)
+        assert not store.db.execute("SELECT 1 FROM reclamation_evidence WHERE attempt_id=%s", (owner.key,)).fetchone()
+        pod["status"]["ephemeralContainerStatuses"][0]["state"] = {
+            "terminated": {"exitCode": 143, "reason": "Error", "message": "private detail"}
+        }
         assert not executor.reconcile(owner.key)["cleanup_complete"] and not race(client, other)
         assert store.get(other.key)["pod_uid"] is None
         owner.job["metadata"]["finalizers"].remove("foregroundDeletion")
@@ -412,6 +452,7 @@ def test_postgres_split_api_same_card_conflicts_until_both_processes_are_reclaim
         proof = store.db.execute("SELECT evidence FROM reclamation_evidence WHERE attempt_id=%s", (owner.key,)).fetchone()[0]
         assert (proof["job_uid"], proof["pod_uid"]) == (owner.job["metadata"]["uid"], owner.auth["pod_uid"])
         assert {row["name"]: row["exit"] for row in proof["containerStatuses"]} == {"worker": 143, "policy": 0}
+        assert proof["ephemeralContainerStatuses"] == [{"name": "debug", "exit": 143, "reason": "Error"}]
         assert store.db.execute("SELECT reclaimed FROM task_attempts WHERE attempt_id=%s", (owner.key,)).fetchone()[0] is True
         assert not store.db.execute("SELECT 1 FROM publications").fetchone()
         # Explicitly exercise a fresh call, not an implicit worker retry on a rejected callback.

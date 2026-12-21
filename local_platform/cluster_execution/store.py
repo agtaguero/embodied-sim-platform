@@ -378,6 +378,26 @@ class AttemptStore:
         containers = status.get("containerStatuses", [])
         initializers = status.get("initContainerStatuses", [])
         unknown = {"ContainerStatusUnknown", "NodeLost"}
+        # Debug containers can be appended to the Pod after admission. Require
+        # their own exit records even when the application never started.
+        debug = spec.get("ephemeralContainers", [])
+        observed = status.get("ephemeralContainerStatuses", [])
+        if debug or observed:
+            if (not isinstance(debug, list) or not isinstance(observed, list)
+                    or any(not isinstance(c, dict) or not isinstance(c.get("name"), str) or not c["name"]
+                           for c in (*debug, *observed))):
+                return False
+            names = {c["name"] for c in debug}
+            if len(names) != len(debug) or len(observed) != len(names) or {c["name"] for c in observed} != names:
+                return False
+            for item in observed:
+                state = item.get("state")
+                if not isinstance(state, dict) or set(state) != {"terminated"}:
+                    return False
+                exit_state = state["terminated"]
+                if (not isinstance(exit_state, dict) or type(exit_state.get("exitCode")) is not int
+                        or exit_state.get("reason") in unknown):
+                    return False
         reason = status.get("reason", "")
         if reason in unknown or any(item.get("state", {}).get("terminated", {}).get("reason") in unknown
                                     or "running" in item.get("state", {}) for item in (*initializers, *containers)):

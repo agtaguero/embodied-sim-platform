@@ -408,7 +408,10 @@ class PostgresAttemptStore(AttemptStore):
                     "node_name": spec.get("nodeName"),
                     "phase": status["phase"],
                 }
-                for group in ("initContainerStatuses", "containerStatuses"):
+                groups = ["initContainerStatuses", "containerStatuses"]
+                if status.get("ephemeralContainerStatuses"):
+                    groups.append("ephemeralContainerStatuses")
+                for group in groups:
                     evidence[group] = [
                         {
                             "name": c.get("name"),
