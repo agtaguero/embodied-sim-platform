@@ -5,6 +5,7 @@ from pathlib import Path
 
 from local_platform.native.runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
+from . import kit
 from .artifacts import verify_installation
 from .asset_config import robot_configurations
 from .contracts import ASSET_REVISION, digest, integer, read_json, regular_bytes, sealed, task_record
@@ -50,7 +51,7 @@ def implementation_sources():
               "config/runtime-specs/policy-robodojo-pi05/source.json",
               "config/runtime-specs/policy-robodojo-pi05/runtime.py",
               "config/evaluation-protocols/robodojo-simulation42.v1.json", "config/evaluation-protocols/robodojo-simulation42.v2.json"]
-    return execution_sources(names)
+    return execution_sources([*names, kit.LOCK])
 
 
 def _implementation(project):
@@ -108,6 +109,7 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets", mod
     for name, expected in policy_spec["files_sha256"].items():
         if _sha(source / name) != expected:
             raise ValueError(f"Fixed policy source bytes differ: {name}")
+    extensions = kit.verify_extensions(project, code_root) if peer is not None else None
     remote = peer.rpc.call("inspect", model_id) if peer is not None else None
     if remote is None:
         runtimes = inspect_runtimes(project)
@@ -141,6 +143,7 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets", mod
         selected = checkpoints[str(training_seeds[0])]
         checkpoints = {str(seed): selected for seed in seeds}
     return sealed({**({"model_id": model_id} if model_id is not None else {}), "schema_version": "robodojo-preflight.v2", "project_root": str(project),
+                   **({"kit": extensions} if extensions is not None else {}),
                    "source": source_identity, "runtimes": runtimes, "implementation": _implementation(code_root),
                    "policy_source_sha256": digest(policy_spec), "tokenizer_sha256": policy_spec["tokenizer"]["sha256"],
                    "checkpoints": checkpoints, "checkpoint_sha256": digest(checkpoints),

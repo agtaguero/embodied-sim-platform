@@ -121,3 +121,22 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
     assert verified == ["assets", "pi05-seed2"]
     assert set(selected["checkpoints"]) == {str(seed) for seed in seeds}
     assert all(c["train_config_name"] == "native-seed-2" for c in selected["checkpoints"].values())
+    assert "kit" not in selected
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    peer = SimpleNamespace(rpc=Mock())
+    peer.rpc.call.return_value = {"runtimes": {"policy": True}, "tokenizer_sha256": policy["tokenizer"]["sha256"],
+                                  "checkpoint": selected["checkpoints"][str(seeds[0])]}
+    monkeypatch.setattr(preflight, "inspect_runtimes", lambda *args, **kwargs: {"native": True})
+    check = Mock(return_value={"lock_sha256": "1" * 64})
+    monkeypatch.setattr(preflight.kit, "verify_extensions", check)
+    args = dict(configurations=["stack_bowls"], seeds=seeds, model_id="robodojo-pi05-seed2", peer=peer)
+    paired = preflight.freeze(tmp_path, **args)
+    verify_seal(paired)
+    assert paired["kit"] == check.return_value
+    check.assert_called_once_with(tmp_path, tmp_path)
+    peer.rpc.call.assert_called_once_with("inspect", "robodojo-pi05-seed2")
+    check.side_effect = ValueError("Kit changed")
+    with pytest.raises(ValueError, match="Kit changed"):
+        preflight.freeze(tmp_path, **args)
+    assert peer.rpc.call.call_count == 1

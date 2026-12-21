@@ -492,6 +492,26 @@ def test_robodojo_uses_one_policy_image_and_mounts_only_the_selected_checkpoint(
     paths = [m["mountPath"] for m in policy["volumeMounts"] if m.get("readOnly") and m.get("subPath") == "model"]
     assert any(path.endswith(f"/.models/{checkpoint}/{ASSET_REVISION}") for path in paths)
     assert not any(m.get("subPath", "").startswith("source/") for m in policy["volumeMounts"])
+    assert not any("isaacsim/kit" in m["mountPath"] for m in worker["volumeMounts"])
+    # Reuse the source claim for an independently locked sibling of the scene, never for the policy.
+    cfg = rig.executor.configuration
+    rig.executor.configuration = replace(cfg, model_input_claims={checkpoint: "weights"},
+        evaluation_input_replicas={checkpoint: {"claim": "assets", "model": "2" * 64, "source": "3" * 64}})
+    envelope["payload"].update(source_inputs=doc["source_artifact"], model_inputs=ref)
+    with patch.object(rig.store, "manifest", return_value=None):
+        pod = rig.executor._manifest(attempt)["spec"]["template"]
+        rig.executor._validate_pod_spec(attempt, pod)
+        worker, policy = pod["spec"]["containers"]
+        mount, = [m for m in worker["volumeMounts"] if "isaacsim/kit" in m["mountPath"]]
+        from local_platform.robodojo import kit
+        from local_platform.robodojo.contracts import ROOT
+        assert mount == {"name": "published-source", "readOnly": True, "subPath": kit.subpath(ROOT),
+                         "mountPath": str(kit.extension_directory(cfg.runtime_root))}
+        for other in [policy, *pod["spec"]["initContainers"]]:
+            assert not any(m.get("subPath", "").startswith("robodojo-kit/") for m in other["volumeMounts"])
+        mount["readOnly"] = False
+        with pytest.raises(AttemptFenced, match="storage"):
+            rig.executor._validate_pod_spec(attempt, pod)
     with pytest.raises(ValueError, match="fixed RoboDojo training checkpoint"):
         ClusterProfile.from_dict({**doc, "topology": {**topology, "checkpoint_id": "unknown"}})
 

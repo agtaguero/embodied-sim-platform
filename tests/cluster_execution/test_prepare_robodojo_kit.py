@@ -92,6 +92,38 @@ def releases(tmp_path, monkeypatch):
     return root, document, entries
 
 
+@pytest.mark.parametrize("change", ["valid", "tamper", "extra", "missing", "writable", "link"])
+def test_pod_checks_the_materialized_kit_inventory(releases, tmp_path, monkeypatch, change):
+    from types import SimpleNamespace
+    from local_platform.robodojo import kit as runtime
+
+    inputs, locked, _ = releases
+    lock = tmp_path / runtime.LOCK
+    lock.parent.mkdir(parents=True)
+    lock.write_bytes(kit.LOCK.read_bytes())
+    folder = runtime.extension_directory(tmp_path)
+    folder.parent.mkdir(parents=True)
+    receipt = kit.prepare(inputs, output=folder)
+    expected = {name: row["output"] for name, row in locked["extensions"].items()}
+    monkeypatch.setattr(os, "statvfs", lambda _: SimpleNamespace(f_flag=0 if change == "writable" else os.ST_RDONLY))
+    target = folder / kit.URDF / "config/extension.toml"
+    if change == "tamper":
+        target.write_bytes(b"x" * target.stat().st_size)
+    elif change == "extra":
+        (folder / "unlisted").mkdir()
+    elif change in {"missing", "link"}:
+        target.rename(tmp_path / "old")
+        if change == "link":
+            target.symlink_to(tmp_path / "old")
+    if change != "valid":
+        with pytest.raises(ValueError, match="Kit"):
+            runtime.verify_extensions(tmp_path, tmp_path)
+        return
+    assert runtime.verify_extensions(tmp_path, tmp_path) == {
+        "lock_sha256": receipt["lock_sha256"], "extensions": expected}
+    assert runtime.subpath(tmp_path) == "robodojo-kit/" + receipt["lock_sha256"] + "/3"
+
+
 def test_offline_check_stage_and_compare(releases, tmp_path, capsys):
     root, lock, _ = releases
     (root / "unrelated.txt").write_bytes(b"ignored")

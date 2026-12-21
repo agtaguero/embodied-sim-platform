@@ -318,6 +318,21 @@ python -m local_platform.migration.evaluation_inputs \
 源输入使用 `--area source` 并指向源 PVC。已登记只读副本时，临时存储预算覆盖作业小文件及输出。
 上传时只有经过账本校验的冻结 Job 同时证明任务、请求和固定卷匹配，才从临时盘计量中扣除已挂载的固定输入。
 这适用于完整的评测副本和独立的生成缓存。仅声明权重 PVC、旧 Job 无卷标记或副本不完整时仍按全量计费。
+
+**RoboDojo 的外置 Kit 扩展。** 给 `pi05-robodojo` 登记完整的场景和模型副本，以及对应的
+`model_input_claims`。在源 PVC 的根下单独准备 `robodojo-kit/<lock_sha256>/3`，
+与场景对象目录平级。`lock_sha256` 取自[构件库读回回执](release-images.md#离线还原评测源码)中的
+[扩展锁](../../config/runtime-specs/robodojo/image-inputs/kit-extensions.lock.json)原文摘要。
+先确认有复制权，用 `scripts.dev.robodojo_kit_store --output` 还原到全新目录并以
+`--verify` 复核。确保仿真进程的运行 UID 能逐级访问，保留清单内原有权限。无需按任务、
+种子或镜像版本另存一份。更新锁时保留旧目录，直到所有引用和回退点解除。
+
+有完整副本时，编排器仅在仿真容器的 Isaac Sim 扩展位置只读挂载这个子目录。
+初始化容器和策略容器都不挂载 Kit。其他布局须在同一位置提供相同的只读内容。
+[运行时检查](../../local_platform/robodojo/kit.py)在模型检查前核对两组扩展的实际文件、模式和摘要，
+在新 Pod 执行前再核一次，防止换卷或扩展发生变化。它不在列表查询时读盘，也不需要解压原包。
+通过只读检查后仍需单独核对许可证、原生启动和三个检查点的实际表现。
+
 控制器和导出 worker 的执行摘要有联动，切换前排空旧任务并配套验证，不能追改旧 Job 的计量依据。
 使用 `input_storage_classes` 时选择回收策略为 `Delete` 的存储类。执行器为暂存卷预留文件系统空间，
 等 Pod、PVC 及关联 PV 回收后才释放该尝试的容量。采用外部 `clusterConfigMap` 时先安装包含

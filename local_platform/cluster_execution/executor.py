@@ -405,6 +405,11 @@ class ClusterExecutor(AttemptProtocol):
             if "source" in seals:
                 source = envelope["payload"]["source_inputs"]
                 _mount_published_input(pod_spec, replica["claim"], "source", source["sha256"] + "/source", config.input_root)
+                if topology and topology["adapter"] == "pi05-robodojo":
+                    from local_platform.robodojo import kit
+                    from local_platform.robodojo.contracts import ROOT
+                    mounts.append({"name": "published-source", "subPath": kit.subpath(ROOT), "readOnly": True,
+                                   "mountPath": str(kit.extension_directory(config.runtime_root))})
             checked = {"name": "SIM_PLATFORM_EVALUATION_INPUT_SEALS", "value": json.dumps(seals, sort_keys=True)}
             pod_spec["initContainers"][0]["env"].append(checked)
             environment.append(checked)
