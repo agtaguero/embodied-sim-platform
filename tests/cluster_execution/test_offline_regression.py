@@ -1,0 +1,163 @@
+"""Use real tiny offline materials, a detached source snapshot and a synthetic Docker engine."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+
+import pytest
+
+from scripts.dev import offline_regression as runner
+from . import test_regression_materials as tiny
+
+batch, materials = tiny.batch, tiny.materials
+IMAGE = "sha256:" + "a" * 64
+LAYERS = ["sha256:" + sha256(b"layer").hexdigest()]
+
+
+@pytest.fixture
+def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
+    m = materials
+    m.output = tmp_path / "private"
+    m.args = ["--inputs", str(m.order), m.pin, "--output", str(m.output), "--commit", m.commit,
+              "--panda-repository", str(tmp_path / "panda"), "--maniskill-wheel", str(m.path),
+              "--reserve-bytes", "0", "--peak-bytes", "1024", "--cache-limit-bytes", "4096"]
+    m.tag, m.fault, m.commands, m.count = None, None, [], 0
+    original = subprocess.run
+    monkeypatch.setattr(runner.single.build, "ROOT", m.repo)
+    monkeypatch.setattr(runner.os, "getuid", lambda: 1234)
+    monkeypatch.setattr(runner.os, "getgid", lambda: 321)
+
+    def assets(repo, wheel, output):
+        (output / "fixtures").mkdir(parents=True)
+        return dict(source_commit=m.commit if m.fault != "fixture" else "f" * 40)
+
+    def snapshot(work):
+        m.count += 1
+        changed = m.fault == "drift" and m.count == 2 or m.fault == "concurrent" and m.count == 4
+        return dict(builder="other" if m.fault == "builder" and m.count == 3 else "local",
+                    cache_upper_bytes=4000 if m.fault == "cache" else 3000,
+                    engine_free_bytes=2000 if m.fault == "free" else 8192, scratch_free_bytes=8192,
+                    image_rows=1 + int(bool(m.tag)), same_filesystem=True, image_rows_sha256="b" if changed else "a")
+
+    def inspect(name):
+        if name.startswith(runner.REPOSITORY):
+            if not m.tag:
+                return None
+            if m.fault == "replaced" and m.tested:
+                return "sha256:" + "c" * 64, "linux/amd64", LAYERS
+            return IMAGE, "linux/amd64", [] if m.fault == "parent" else LAYERS
+        return m.image.config, "linux/amd64", LAYERS
+
+    def docker(*args):
+        if args[:2] == ("image", "ls"):
+            assert args[-1] == runner.REPOSITORY
+            return ["prior"] if m.fault == "previous" else []
+        if args[:2] == ("image", "inspect"):
+            assert args[-1] == IMAGE
+            if "RepoTags" in args[3]:
+                return [json.dumps([m.tag, "another:name"] if m.fault == "alias" else [m.tag])]
+            return ["unexpected" if m.fault == "owner" else m.marker]
+        if args[:2] == ("container", "ls"):
+            assert args[-1] == "ancestor=" + IMAGE
+            return ["running"] if m.fault == "in-use" else []
+        assert args == ("image", "rm", "--no-prune", "--", m.tag)
+        if m.fault != "stuck":
+            m.tag = None
+        return []
+
+    def simulate(cmd, **kwargs):
+        if cmd[0] != "docker":
+            return original(cmd, **kwargs)
+        m.commands.append(cmd)
+        if cmd[1] == "buildx":
+            assert "--network=none" in cmd and "--pull=false" in cmd and "--build-context" in cmd
+            assert (Path(cmd[-1]) / "wheels/foo-1-py3-none-any.whl").read_bytes() == b"wheel"
+            m.tag = cmd[cmd.index("--tag") + 1]
+            m.marker = cmd[cmd.index("--label") + 1].split("=")[1]
+            Path(cmd[cmd.index("--iidfile") + 1]).write_text(IMAGE)
+            return subprocess.CompletedProcess(cmd, 0)
+        assert cmd[1] == "run" and "--init" in cmd[:cmd.index(IMAGE)]
+        assert {"--network=none", "--pull=never", "--read-only", "--cap-drop=ALL", "--rm",
+                "--security-opt=no-new-privileges", "1234:321", "--entrypoint=/usr/bin/timeout"} <= set(cmd)
+        assert cmd[cmd.index(IMAGE) + 1:cmd.index(IMAGE) + 3] == ["--kill-after=30s", "5400"]
+        volumes = [cmd[i + 1] for i, opt in enumerate(cmd) if opt == "--mount"]
+        assert [v.split(",dst=")[1] for v in volumes] == ["/project,readonly", "/fixtures,readonly", "/results"]
+        source = Path(volumes[0].split(",")[1][4:])
+        assert runner.suite._tree(source, m.commit, checkout=True)
+        m.tested = True
+        if m.fault == "timeout":
+            raise subprocess.CalledProcessError(124, cmd)
+        out = m.output / "results/suite"
+        out.mkdir()
+        (out / "pytest.log").write_text("1 passed")
+        (out / "pytest.xml").write_text(
+            '<testsuites><testsuite tests="1" skipped="0" failures="0" errors="0"><testcase/></testsuite></testsuites>')
+        record = runner.suite._evidence(out, m.commit, runner.suite._tree(source, m.commit))
+        pin = runner._write(out / runner.suite.RECEIPT, record)
+        if m.fault == "tamper":
+            (out / "pytest.xml").write_text("changed")
+        if m.fault == "checkout":
+            (m.repo / "modified").touch()
+        if m.fault == "counts":
+            record["passed"] = True
+        if m.fault != "missing":
+            record["receipt_sha256"] = "0" * 64 if m.fault == "pin" else pin
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(record).encode())
+
+    m.tested = False
+    monkeypatch.setattr(runner.regression_fixtures, "prepare", assets)
+    monkeypatch.setattr(runner.inventory, "cache_snapshot", snapshot)
+    monkeypatch.setattr(runner.inventory, "docker", docker)
+    monkeypatch.setattr(runner.docker, "inspect_local", inspect)
+    monkeypatch.setattr(runner.single.build, "offline_builder", lambda images, builder: None)
+    monkeypatch.setattr(subprocess, "run", simulate)
+    return m
+
+
+def test_software_gate_binds_outputs_and_retires_the_image(scenario, capsys):
+    m = scenario
+    runner.main(m.args)
+    result = json.loads(capsys.readouterr().out)
+    path = Path(result.pop("receipt"))
+    assert path == m.output / "results/suite/regression.json"
+    assert result == json.loads((m.output / "runner.json").read_bytes())
+    assert result["image_retired"] and not result["deployed"] and not result["qualified"]
+    assert result["inputs_sha256"] == runner.suite._digest(m.output / "inputs.json")
+    assert runner.suite.verify(m.repo, m.commit, path, result["receipt_sha256"])["passed"] == 1
+    assert len(m.commands) == 2 and m.tag is None
+    assert not Path(m.commands[0][-1]).exists()
+    with pytest.raises(SystemExit, match="2"):
+        runner.main(m.args)
+    assert len(m.commands) == 2
+
+
+@pytest.mark.parametrize("fault", ["cache", "free", "previous", "fixture", "drift", "root", "link", "store", "mount"])
+def test_blockers_before_build(scenario, fault, tmp_path, monkeypatch):
+    m = scenario
+    m.fault = fault
+    if fault == "root":
+        monkeypatch.setattr(runner.os, "getuid", lambda: 0)
+    if fault == "link":
+        (tmp_path / "link").symlink_to(tmp_path, target_is_directory=True)
+        m.args.extend(["--output", str(tmp_path / "link" / "out")])
+    if fault == "store":
+        m.args.extend(["--output", str(m.root / "out")])
+    if fault == "mount":
+        m.args.extend(["--output", str(tmp_path / "out,readonly")])
+    with pytest.raises(SystemExit, match="2"):
+        runner.main(m.args)
+    assert not m.commands and not (m.output / "runner.json").exists()
+    assert not (m.root / "out").exists()
+
+
+@pytest.mark.parametrize("fault", ["builder", "parent", "checkout", "timeout", "concurrent", "missing",
+                                   "pin", "counts", "tamper", "stuck", "alias", "owner", "in-use", "replaced"])
+def test_no_gate_after_failure_or_ambiguous_retirement(scenario, fault):
+    m = scenario
+    m.fault = fault
+    with pytest.raises(SystemExit, match="2"):
+        runner.main(m.args)
+    assert (m.output / "build.json").is_file() and not (m.output / "runner.json").exists()
+    assert bool(m.tag) == (fault in ("stuck", "alias", "owner", "in-use", "replaced"))
+    assert m.tested == (fault not in ("parent", "builder"))

@@ -592,7 +592,29 @@ python -B -m scripts.dev.check_oft_inputs \
 
 ### 生成本地软件回归回执
 
-用已核验的开发解释器在干净工作树运行，输出路径取仓库外尚不存在的私有目录。
+没有工程虚拟环境时，优先在准备好本地 Docker 基础镜像的 Linux 构建机运行[断网回归](../../scripts/dev/offline_regression.py)。
+用系统 Python 3.10+ 从干净的目标提交启动。构件目录链需覆盖本地、PostgreSQL 和对象存储三份开发锁及测试系统包。
+Panda 取本地 Menagerie Git 库的固定提交，ManiSkill 只从锁定 wheel 提取任务校验所需的源码。两者均无需安装原生环境。
+为本轮指定新的私有输出目录，按站点预算设置各字节上限。
+
+```bash
+python3 -B -S -m scripts.dev.offline_regression \
+  --commit "$MAIN_COMMIT" --inputs "$INPUTS" "$INPUTS_SHA256" \
+  --catalog-chain "$CHAIN" "$CHAIN_SHA256" \
+  --panda-repository "$MENAGERIE_GIT" --maniskill-wheel "$MANISKILL_WHEEL" \
+  --output "$RUN_DIR" --reserve-bytes "$FREE_MIN" --peak-bytes "$TEST_PEAK" \
+  --cache-limit-bytes "$CACHE_MAX"
+```
+
+测试镜像只含工具链，构建步骤禁网，基础镜像从已核对的本地别名解析。
+容器用调用者的非特权身份，挂载只读的[单提交检出](../../scripts/dev/regression_source.py)和[固定测试素材](../../scripts/dev/regression_fixtures.py)，
+使用独立临时文件系统与回环网络，不挂载 Docker 套接字、原仓库或实例目录。默认 8 核、16 GiB、5400 秒。
+仅在镜像标识和本轮标签仍匹配、无其他标签和容器使用时回收。失败时先看私有日志，若遗留标签按
+`build.json` 和本机镜像身份核对，不批量清理。
+仅在命令成功、生成 `runner.json` 且测试前后镜像清单一致时使用其标准输出的 `receipt` 和 `receipt_sha256`。
+其中 `receipt` 位于 `$RUN_DIR/results/suite/regression.json`。跳过项另验，专用服务与站点验收均独立记录。
+
+已有开发环境时也可直接用已核验的开发解释器在干净工作树运行，输出路径取仓库外尚不存在的私有目录。
 测试使用独立临时数据根。与 CI 软件任务相同，设置已固定的 Panda 素材路径。
 
 ```bash
