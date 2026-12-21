@@ -198,10 +198,34 @@ def _controls(app, values, endpoints, namespace, release):
     return worker.sha256
 
 
-def _servers(data, endpoints, namespace, replicas):
+def _postgres(data, namespace, server, files, example, hba, bootstrap):
+    volumes, mounts, _ = files
+    expected, = example["containers"]
+    sources, expected_mounts, _ = _files(example, expected)
+    env = _index(expected["env"], "name")
+    if not bootstrap:
+        del sources["bootstrap"], expected_mounts["bootstrap"]
+        del env["POSTGRES_PASSWORD_FILE"], env["POSTGRES_INITDB_ARGS"]
+    _expect(volumes.keys() == sources.keys() and mounts == expected_mounts
+            and not server.get("envFrom") and _index(server["env"], "name") == env,
+            "PostgreSQL bootstrap phase")
+    _expect(not server.get("command") and server["args"] == expected["args"], "PostgreSQL options")
+    projections = ("tls", "bootstrap") if bootstrap else ("tls",)
+    for key in projections:
+        secret = volumes[key]["secret"]
+        _expect(secret == dict(sources[key]["secret"], secretName=dns_label(secret["secretName"])),
+                "PostgreSQL file projection")
+    config = volumes["hba"]["configMap"]
+    rules = data["ConfigMap", namespace, config["name"]]
+    _expect(set(config) == {"name"} and rules.get("immutable") is True and rules["data"] == hba["data"],
+            "PostgreSQL authentication rules")
+
+
+def _servers(data, endpoints, namespace, replicas, bootstrap):
     claims = set()
-    examples = {d["metadata"]["name"]: d for d in yaml.safe_load_all((KUBE / "workstation-data.example.yaml").read_text())
-                if d["kind"] == "StatefulSet"}
+    docs = list(yaml.safe_load_all((KUBE / "workstation-data.example.yaml").read_text()))
+    examples = {d["metadata"]["name"]: d for d in docs if d["kind"] == "StatefulSet"}
+    hba, = (d for d in docs if d["kind"] == "ConfigMap")
     for name, (target, port, volume) in DATA.items():
         server = data["StatefulSet", namespace, name]
         spec = server["spec"]
@@ -220,14 +244,17 @@ def _servers(data, endpoints, namespace, replicas):
                 == baseline["metadata"]["annotations"]["execution.sim-platform.io/upstream-index"], name + " image")
         _service(data, namespace, name, template, port, target, port)
         _service(data, namespace, spec["serviceName"], template, port, target, port, headless=True)
-        volumes, mounts, persistent = _files(pod, container)
-        required = "bootstrap" if name == "postgresql" else "identities"
+        files = _files(pod, container)
+        volumes, mounts, persistent = files
         example = baseline["spec"]["template"]["spec"]
-        paths = _index(example["containers"][0]["volumeMounts"], "name")
-        _expect(set(persistent) == {volume} and not mounts[volume].get("readOnly")
-                and all(volumes[k]["secret"]["secretName"] for k in ("tls", required))
-                and all(mounts[k]["mountPath"] == paths[k]["mountPath"] for k in (volume, "tls", required)),
-                name + " storage or TLS")
+        _expect(set(persistent) == {volume} and not mounts[volume].get("readOnly"), name + " storage")
+        if name == "postgresql":
+            _postgres(data, namespace, container, files, example, hba, bootstrap)
+        else:
+            paths = _index(example["containers"][0]["volumeMounts"], "name")
+            _expect(all(volumes[k]["secret"]["secretName"] for k in ("tls", "identities"))
+                    and all(mounts[k]["mountPath"] == paths[k]["mountPath"] for k in (volume, "tls", "identities")),
+                    name + " storage or TLS")
         claims.add(dns_label(persistent[volume]))
     _expect(len(claims) == 2, "shared database and object PVC")
 
@@ -237,7 +264,8 @@ def inspect(values, rendered, servers, *, phase, release="sim-local", namespace=
     dns_label(release)
     dns_label(namespace)
     workspace(values)
-    replicas = {"prepare": 0, "running": 1}[phase]
+    replicas = {"prepare": 0, "initialize": 1, "running": 1}[phase]
+    bootstrap = phase != "running"
     app = _inventory(rendered, namespace)
     data = _inventory(servers, None)
     data_ns, = {ns for _, ns, _ in data}
@@ -246,7 +274,7 @@ def inspect(values, rendered, servers, *, phase, release="sim-local", namespace=
             and sum(k in {"StatefulSet", "Deployment"} for k, _, _ in data) == 2, "workload count")
     endpoints = {}
     profile = _controls(app, values, endpoints, namespace, release)
-    _servers(data, endpoints, data_ns, replicas)
+    _servers(data, endpoints, data_ns, replicas, bootstrap)
     policies = {}
     for name, (ns, _) in endpoints.items():
         owner, key = (data, name) if name in DATA else (app, release + "-" + name)
@@ -259,14 +287,14 @@ def inspect(values, rendered, servers, *, phase, release="sim-local", namespace=
         _route(policies[dst], "ingress", endpoints[src], endpoints[dst], port)
     return dict(schema="sim-platform-cpu-pilot-render.v1", phase=phase, desired_replicas=3 + 2 * replicas,
                 intended_routes=len(routes), worker_profile_sha256=profile, data_replicas_each=replicas,
-                referenced_credentials_opened=False, site_verified=False, deployed=False)
+                postgres_bootstrap=bootstrap, referenced_credentials_opened=False, site_verified=False, deployed=False)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     for key in ("values", "rendered", "data"):
         parser.add_argument("--" + key, required=True, nargs=2, metavar=("FILE", "SHA256"))
-    parser.add_argument("--phase", required=True, choices=("prepare", "running"))
+    parser.add_argument("--phase", required=True, choices=("prepare", "initialize", "running"))
     parser.add_argument("--release", default="sim-local")
     parser.add_argument("--namespace", default="sim-local-system")
     args = parser.parse_args(argv)

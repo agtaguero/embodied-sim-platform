@@ -166,8 +166,17 @@ flowchart LR
 选自管数据服务时，从 [CPU 试点计划](../../scripts/dev/plan_cpu_checks.py) 导出带实际控制卷、资源预算和
 API 地址的 `workstation.values` JSON。将占位仓库替换为本站核对过的引用，保持镜像绑定和摘要一致。
 仅提交引用名称，不给检查器传 Secret 内容。以同一份 values 离线渲染应用，
-数据面单独准备同架构的两份清单，准备态均为零副本，运行态各一副本。
-分别对原文件计算摘要。下面检查运行态，准备态改用 `--phase prepare` 和对应文件、摘要。
+数据面按步骤保存三份清单，分别对原文件计算摘要。每次用相应清单、摘要和阶段参数核对。
+
+| `--phase` | 两个数据服务各自的期望副本 | PostgreSQL 文件和环境 |
+| --- | ---: | --- |
+| `prepare` | 0 | 空卷初始模板，含完整初始化引用 |
+| `initialize` | 1 | 仅首次建库，保持初始化卷、挂载及两项环境变量 |
+| `running` | 1 | 撤下 `bootstrap` 卷与挂载、`POSTGRES_PASSWORD_FILE`、`POSTGRES_INITDB_ARGS`，保留 `PGDATA` |
+
+三个阶段均核对 TLS 文件投影、启动参数与不可变的 HBA 规则。清单采用 `OnDelete`，
+更新模板后仍须在隔离试点核对实际 Pod 已替换、初始化引用已撤下、原数据可读。
+下面以运行态为例。
 
 ```bash
 python -m scripts.dev.check_workstation_pilot --phase running \
@@ -179,7 +188,7 @@ python -m scripts.dev.check_workstation_pilot --phase running \
 [核对工具](../../scripts/dev/check_workstation_pilot.py)检查服务选择器和端口、控制卷、回调地址、
 CA 与凭据文件引用、数据服务镜像和八条预期连接的双向策略。核对失败时修正来源并重新渲染。
 检查聚焦本试点模板，不评估其他策略叠加，也不确认独立物理卷、凭据值、证书有效性、镜像可拉取或实际连通。
-准备态的应用清单仅供核对。先完成数据服务的启动与持久化测试，再开放控制面。
+准备和首次初始化期间的应用清单仅供核对。先完成数据服务的重启与持久化测试，再开放控制面。
 
 ## 计算预算与单卡能力
 

@@ -41,16 +41,32 @@ def _args(tmp_path, phase, values, rendered, data):
             "--rendered", *_pin(tmp_path / "rendered", rendered), "--data", *_pin(tmp_path / "data", data)]
 
 
-@pytest.mark.parametrize("phase,replicas", [("prepare", 0), ("running", 1)])
+def _data_for_phase(raw, phase):
+    data = list(yaml.safe_load_all(raw))
+    for row in data:
+        if row["kind"] != "StatefulSet":
+            continue
+        if phase != "prepare":
+            row["spec"]["replicas"] = 1
+        if phase == "running" and row["metadata"]["name"] == "postgresql":
+            pod = row["spec"]["template"]["spec"]
+            server, = pod["containers"]
+            pod["volumes"] = [v for v in pod["volumes"] if v["name"] != "bootstrap"]
+            server["volumeMounts"] = [m for m in server["volumeMounts"] if m["name"] != "bootstrap"]
+            server["env"] = [e for e in server["env"] if e["name"] == "PGDATA"]
+    return data
+
+
+@pytest.mark.parametrize("phase,replicas", [("prepare", 0), ("initialize", 1), ("running", 1)])
 def test_five_workloads_are_reviewed_offline(sample, tmp_path, phase, replicas, capsys):
     values, rendered, data = sample
-    if replicas:
-        data = data.replace(b"replicas: 0", b"replicas: 1")
+    data = yaml.safe_dump_all(_data_for_phase(data, phase)).encode()
     args = _args(tmp_path, phase, values, rendered, data)
     assert pilot.main(args) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["data_replicas_each"] == replicas and output["desired_replicas"] == 3 + 2 * replicas
     assert output["intended_routes"] == 8
+    assert output["postgres_bootstrap"] is (phase != "running")
     assert output["site_verified"] is output["deployed"] is False
     assert output["input_sha256"] == {k: args[args.index("--" + k) + 2] for k in ("values", "rendered", "data")}
     assert "/tmp" not in json.dumps(output) and "example.test" not in json.dumps(output)
@@ -134,7 +150,70 @@ def test_mismatched_pilot_never_passes(sample, fault):
     else:
         controller["containers"][0]["image"] = values["images"]["web"]
     with pytest.raises((ValueError, KeyError)):
-        pilot.inspect(values, app, data, phase="running")
+        pilot.inspect(values, app, data, phase="initialize")
+
+
+@pytest.mark.parametrize("fault", [
+    "wrong-phase", "volume", "mount", "password-file", "init-args", "env-from", "command",
+    "secret-projection", "hba", "hba-rules", "tls", "options", "tls-mode", "pgdata",
+])
+def test_bootstrap_matches_the_exact_pilot_phase(sample, fault):
+    values, rendered, raw = sample
+    data = _data_for_phase(raw, "initialize")
+    db = next(d for d in data if d["kind"] == "StatefulSet" and d["metadata"]["name"] == "postgresql")
+    pod = db["spec"]["template"]["spec"]
+    server, = pod["containers"]
+    volumes = {v["name"]: v for v in pod["volumes"]}
+    if fault == "volume":
+        pod["volumes"].remove(volumes["bootstrap"])
+    elif fault == "mount":
+        server["volumeMounts"] = [m for m in server["volumeMounts"] if m["name"] != "bootstrap"]
+    elif fault in {"password-file", "init-args"}:
+        key = "POSTGRES_PASSWORD_FILE" if fault == "password-file" else "POSTGRES_INITDB_ARGS"
+        server["env"] = [e for e in server["env"] if e["name"] != key]
+    elif fault == "env-from":
+        server["envFrom"] = [{"secretRef": {"name": "extra"}}]
+    elif fault == "command":
+        server["command"] = ["other"]
+    elif fault == "secret-projection":
+        volumes["bootstrap"]["secret"]["items"][0]["path"] = "elsewhere"
+    elif fault == "hba":
+        volumes["hba"]["configMap"]["name"] = "missing"
+    elif fault == "hba-rules":
+        next(r for r in data if r["kind"] == "ConfigMap")["data"]["pg_hba.conf"] = ""
+    elif fault == "tls":
+        volumes["tls"]["secret"]["items"].pop()
+    elif fault == "options":
+        server["args"].pop()
+    elif fault == "tls-mode":
+        volumes["tls"]["secret"].pop("defaultMode")
+    elif fault == "pgdata":
+        next(e for e in server["env"] if e["name"] == "PGDATA")["value"] = "/tmp"
+    with pytest.raises((ValueError, KeyError)):
+        pilot.inspect(values, list(yaml.safe_load_all(rendered)), data,
+                      phase="running" if fault == "wrong-phase" else "initialize")
+
+
+@pytest.mark.parametrize("remaining", ["volume", "both", "init-args", "password-file"])
+def test_running_rejects_any_bootstrap_remainder(sample, remaining):
+    values, rendered, raw = sample
+    clean = _data_for_phase(raw, "running")
+
+    def postgres(data):
+        db = next(d for d in data if d["kind"] == "StatefulSet" and d["metadata"]["name"] == "postgresql")
+        return db["spec"]["template"]["spec"]
+
+    pod, original = postgres(clean), postgres(_data_for_phase(raw, "initialize"))
+    current, source = pod["containers"][0], original["containers"][0]
+    if remaining in {"volume", "both"}:
+        pod["volumes"].extend(v for v in original["volumes"] if v["name"] == "bootstrap")
+        if remaining == "both":
+            current["volumeMounts"].extend(m for m in source["volumeMounts"] if m["name"] == "bootstrap")
+    else:
+        name = "POSTGRES_PASSWORD_FILE" if remaining == "password-file" else "POSTGRES_INITDB_ARGS"
+        current["env"].extend(e for e in source["env"] if e["name"] == name)
+    with pytest.raises(pilot.PilotMismatch):
+        pilot.inspect(values, list(yaml.safe_load_all(rendered)), clean, phase="running")
 
 
 def test_manifest_reader_rejects_duplicate_fields_and_never_echoes_input(tmp_path, capsys):
