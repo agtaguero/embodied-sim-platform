@@ -109,3 +109,15 @@ def test_reject_ambiguous_tool_pins(bad):
         tool.inputs(line, ("packaging",))
     with pytest.raises(ValueError):
         tool.inputs(line + line + (b"packaging==2 --hash=sha256:" + b"a" * 64), ("packaging", "other"))
+
+
+def test_libero_builder_and_review_are_available_but_the_raw_worker_is_not(tmp_path):
+    launch, scratch = fixture(tmp_path)
+    dev = tmp_path / "project/scripts/dev"
+    for command in ("build_libero_products", "libero_candidate"):
+        shutil.copyfile(dev / "plan_candidate_materials.py", dev / (command + ".py"))
+        run = launch("-I", "-S", "-B", command=command)
+        assert run.returncode == 7 and json.loads(run.stderr)["command"] == command
+    blocked = launch("-I", "-S", "-B", command="libero_wheel_worker")
+    assert blocked.returncode == 2 and "invalid choice" in blocked.stderr
+    assert not list(scratch.iterdir())

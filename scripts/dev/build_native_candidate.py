@@ -5,23 +5,33 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from tarfile import TarError
 import tempfile
 from zipfile import BadZipFile
 
 from . import build_capability_image as build, build_staged_image as single
 from . import check_oft_inputs as oft, check_robocasa_inputs as robocasa, native_candidate_context as shared
-from . import local_build_inventory as inventory, offline_docker as docker, offline_staging, robocasa_recipe
+from . import libero_candidate as libero, local_build_inventory as inventory, offline_docker as docker
+from . import offline_staging, robocasa_recipe
 from .image_materials import MaterialCatalog
 
 
-TARGETS = {robocasa.ROLE: "robocasa-bench", oft.ROLE: "oft-candidate"}
+TARGETS = {robocasa.ROLE: "robocasa-bench", oft.ROLE: "oft-candidate", libero.ROLE: "libero-bench"}
 
 
 def validate_scope(options, reviewed, commit):
     if (reviewed["source_commit"] != commit or reviewed["role"] != options.role
             or build.git(build.ROOT, "status", "--porcelain")):
         raise ValueError("Use a clean checkout of the reviewed role and commit")
-    if options.role == robocasa.ROLE:
+    if options.role == libero.ROLE:
+        products = options.libero_products
+        if (options.source_receipt is not None or products is None or not products.is_dir()
+                or products.resolve() != products or reviewed.get("schema") != libero.SCHEMA
+                or reviewed.get("double_build_checked") is not True or reviewed.get("release_eligible") is not False):
+            raise ValueError("LIBERO requires a reviewed double build and its ordinary product directory")
+    elif options.libero_products is not None:
+        raise ValueError("Only bench-libero accepts --libero-products")
+    elif options.role == robocasa.ROLE:
         if (options.source_receipt is None
                 or reviewed["simulation_context"]["schema"] != "sim-platform-robocasa-simulation-context.v1"):
             raise ValueError("RoboCasa requires a reviewed simulation context and the source receipt")
@@ -46,6 +56,11 @@ def prepare(options, expected, commit, scratch):
         base = options.base_inputs, expected["base_inputs_sha256"]
         report = oft.review(store, read, commit, options.scratch_free_bytes, base, options.max_base_tar_bytes)
         recipe = oft.recipe(read)
+    elif options.role == libero.ROLE:
+        base = options.base_inputs, expected["base_inputs_sha256"]
+        report = libero.review(store, read, commit, options.scratch_free_bytes, base, options.max_base_tar_bytes,
+                               options.libero_products, expected["products_sha256"])
+        recipe = libero.recipe(read)
     else:
         raise ValueError("Unsupported native candidate role")
     if report != expected:
@@ -161,7 +176,9 @@ def main(argv=None):
     parser.add_argument("--review", nargs=2, required=True, metavar=("FILE", "SHA256"))
     parser.add_argument("--limits", nargs=2, required=True, metavar=("FILE", "SHA256"))
     parser.add_argument("--role", choices=sorted(TARGETS), required=True)
-    parser.add_argument("--source-receipt", type=Path, help="Required only for bench-robocasa")
+    external = parser.add_mutually_exclusive_group()
+    external.add_argument("--source-receipt", type=Path, help="Required only for bench-robocasa")
+    external.add_argument("--libero-products", type=Path, help="Required double-build directory for bench-libero")
     for name in ("base-inputs", "material-catalog", "scratch-directory"):
         parser.add_argument("--" + name, required=True, type=Path)
     for name in ("max-base-tar-bytes", "peak-bytes", "scratch-free-bytes"):
@@ -174,7 +191,7 @@ def main(argv=None):
     try:
         with single.serial(options.scratch_directory) as fd, tempfile.TemporaryDirectory(dir=options.scratch_directory) as root:
             result = solve(options, fd, Path(root))
-    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError, BadZipFile) as exc:
+    except (OSError, KeyError, TypeError, ValueError, SyntaxError, subprocess.SubprocessError, BadZipFile, TarError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2))
 

@@ -347,6 +347,9 @@ def test_wheel_stage_rebuilds_supported_python_roles_and_flags_native_proposals(
                                   "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py",
                                   "scripts/dev/libero_abi.py", "scripts/dev/libero_toolchain.py",
                                   updates.SPECS + "libero/image-inputs/egl-toolchain.lock.json",
+                                  updates.SPECS + "libero/image-inputs/evaluation-products.lock.json",
+                                  "scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
+                                  "scripts/dev/libero_candidate.py",
                                   updates.IMAGES + "native_libero.py"])
 def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo, path):
     commit(repo, **{path: "new origin hashes"})
@@ -378,12 +381,12 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/check_candidate_sources.py",
      set(updates.EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}),
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
-    ("scripts/dev/native_candidate_context.py", {"bench-robocasa", "policy-openvla-oft"}),
+    ("scripts/dev/native_candidate_context.py", {"bench-libero", "bench-robocasa", "policy-openvla-oft"}),
     ("scripts/dev/check_oft_inputs.py", {"policy-openvla-oft"}),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa"}),
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
     ("scripts/dev/probe_robocasa_candidate.py", {"bench-robocasa"}),
-    ("scripts/dev/build_native_candidate.py", {"bench-robocasa", "policy-openvla-oft"}),
+    ("scripts/dev/build_native_candidate.py", {"bench-libero", "bench-robocasa", "policy-openvla-oft"}),
     (updates.IMAGES + "native_oft.py", {"policy-openvla-oft"}),
     (updates.IMAGES + "native_robocasa.py", {"bench-robocasa"}),
     (updates.SPECS + "robocasa/image-inputs/evaluation.json", {"bench-robocasa"}),

@@ -201,7 +201,7 @@ def compare(root, base, target, catalog, roles):
                                       and path == definition.removesuffix("sources.lock.json") + "source.json"):
                 return {role} | locks.get(path, set())
         if path in {"scripts/dev/native_candidate_context.py", "scripts/dev/build_native_candidate.py"}:
-            return {"bench-robocasa", "policy-openvla-oft"}
+            return NATIVE_PROPOSALS
         if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json",
                     "scripts/dev/check_oft_inputs.py", IMAGES + "native_oft.py"}:
             return {"policy-openvla-oft"}
@@ -218,7 +218,9 @@ def compare(root, base, target, catalog, roles):
             if path in candidates:
                 return {role} | locks.get(path, set())
         if path in {LIBERO_INPUTS, SPECS + "libero/image-inputs/evaluation.json",
-                    IMAGES + "native_libero.py",
+                    IMAGES + "native_libero.py", SPECS + "libero/image-inputs/evaluation-products.lock.json",
+                    "scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
+                    "scripts/dev/libero_candidate.py",
                     SPECS + "libero/image-inputs/egl-toolchain.lock.json", "scripts/dev/libero_toolchain.py",
                     "scripts/dev/libero_recipe.py", "scripts/dev/check_libero_materials.py", "scripts/dev/libero_abi.py",
                     "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
