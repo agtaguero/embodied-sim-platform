@@ -763,3 +763,71 @@ def test_reject_mutated_journal_even_when_the_plan_digest_matches(trial, when, m
         trial.call("prepare" if when == "last" else "promote")
     assert trial.pending.is_file() and pin(trial.station.path) == original and "sweep" not in trial.actions
     assert trial.revision == (3 if when == "observe" else 2)
+
+
+def test_release_keeps_each_qualification_after_candidate_retirement(trial):
+    trial.ready()
+    original = {role: ledger.read(promotion.proof_path(trial.base, role, digest))
+                for role, digest in trial.plan["images"].items()}
+    trial.call("reserve")
+    frozen = ledger.read(trial.pending)["deliveryQualifications"]
+    assert frozen["revision"] == "r3" and frozen["planSha256"] == trial.token
+    assert frozen["roles"].keys() == trial.receipts.keys()
+    for role, row in frozen["roles"].items():
+        source = original[role]
+        assert row == dict(manifest=source["digest"], jobUID=source["jobUID"],
+                           pods={source["podUID"]: source["imageID"]},
+                           commandSha256=source["qualificationCommandSha256"],
+                           stageSha256=source["stagedRecordSha256"],
+                           proofSha256=release.fingerprint(source), sealedSha256=pin(trial.receipts[role])[1])
+    encoded = json.dumps(frozen)
+    assert all(key not in encoded for key in ("test-jobs", "/app/check", str(trial.base), "receipt", "images.invalid"))
+    trial.call("prepare")
+    assert ledger.read(trial.pending)["deliveryQualifications"] == frozen
+    trial.call("promote")
+    for role, digest in trial.plan["images"].items():
+        promotion.proof_path(trial.base, role, digest).unlink(missing_ok=True)
+    saved = trial.base / "observed-r3.json"
+    accepted = ledger.read(saved)
+    assert accepted["deliveryQualifications"] == frozen
+    trial.call("promote")
+    current = ledger.read(trial.station.path)["current"]
+    earlier = site_chart.baseline(trial.station.repo, trial.base, current)
+    assert earlier["observed_sha256"] == pin(saved)[1]
+    # Another revision can restore the same images without inventing a fresh Job.
+    next_state = dict(current, revision="r5")
+    observed = {k: v for k, v in accepted.items() if k not in {"appliedChart", "deliveryQualifications"}
+                and not k.startswith("delivery")}
+    observed["revision"] = "r5"
+    site_chart.restored(trial.station.repo, trial.base, next_state, observed, current, earlier, executed=True)
+    assert observed["deliveryQualifications"] == frozen
+    assert "deliveryPlanSha256" not in observed
+    accepted["deliveryQualifications"]["roles"][DATA]["manifest"] = "sha256:" + "a" * 64
+    write(saved, accepted)
+    with pytest.raises(ValueError, match="qualification"):
+        site_chart.rollback_target(trial.station.repo, trial.base, current, None)
+
+
+def test_changed_job_after_reservation_does_not_replace_the_frozen_proof(trial):
+    trial.ready()
+    trial.call("reserve")
+    old = pin(trial.pending)
+    path = promotion.proof_path(trial.base, DATA, trial.plan["images"][DATA])
+    proof = ledger.read(path)
+    proof["jobUID"] += "-replaced"
+    write(path, proof)
+    with pytest.raises(ValueError, match="qualification"):
+        trial.call("prepare")
+    assert old == pin(trial.pending) and not trial.actions
+
+
+def test_standalone_confirmation_retains_the_prepared_job_after_interruption(trial):
+    trial.ready()
+    trial.fail_readback = True
+    with pytest.raises(ValueError, match="Interrupted"):
+        trial.call("promote")
+    snapshot = ledger.read(trial.pending)["deliveryQualifications"]
+    trial.fail_readback = False
+    trial.call("confirm")
+    assert ledger.read(trial.base / "observed-r3.json")["deliveryQualifications"] == snapshot
+    assert trial.actions.count("upgrade") == 1

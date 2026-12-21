@@ -19,7 +19,7 @@ if __package__:
     from .build_capability_image import locked_build_inputs
     from .plan_image_updates import native_lock_path
     from . import local_image_store, plan_image_release, release_oci, release_inventory as inventory
-    from . import release_chart, release_helm, release_workloads, site_chart, site_delivery, site_promotion
+    from . import release_chart, release_helm, release_workloads, site_chart, site_delivery, site_promotion, site_qualifications
     from .collect_image_references import collect
     from .release_gc import compact
     from .release_host import sync_host
@@ -45,6 +45,7 @@ else:
     import site_chart
     import site_delivery
     import site_promotion
+    import site_qualifications
     from collect_image_references import collect
     from release_gc import compact
     from release_host import sync_host
@@ -906,6 +907,12 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         pending = inventory.read(pending_file) if pending_file.exists() else None
         if args.command == "confirm":
             recheck = site_promotion.confirmation_guard(directory, pending, state)
+        qualifications = None
+        if pending and site_qualifications.KEY in pending:
+            qualifications = site_qualifications.check(pending, pending["current"])
+            if qualifications["revision"] != pending["current"]["revision"]:
+                raise ValueError("Prepared site qualification belongs to a different release")
+            pending.pop(site_qualifications.KEY)
         pilot_fields = cpu.journal(site, pending)
         delivery_fields = site_promotion.journal(pending, getattr(args, "site", None))
         if pending and (args.command in {"reserve", "prepare"} or request) and (
@@ -1140,6 +1147,12 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("Different image bindings for the same pending release")
             fields = request.fields if request else {}
             journal = dict(proposed_state, **fields, **(pilot.fields if pilot else {}))
+            if request:
+                summary = site_qualifications.capture(request, proofs)
+                if qualifications and summary != qualifications:
+                    raise ValueError("Site qualification changed after reservation")
+                journal[site_qualifications.KEY] = summary
+                site_qualifications.check(journal, proposed_state["current"])
             # Check every destination before reserving a revision or changing prepared
             # bindings. Registry.copy still checks immutability at the time of writing.
             present = _existing_release_tags(formal, proposed_state["current"]["images"])
@@ -1216,6 +1229,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 if recheck:
                     recheck()
                 observed.update(delivery_fields)
+                if qualifications:
+                    observed[site_qualifications.KEY] = qualifications
                 observed.update(pilot_fields)
                 if request:
                     request.check_journal()

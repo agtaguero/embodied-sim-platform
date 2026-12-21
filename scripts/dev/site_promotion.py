@@ -8,7 +8,7 @@ import re
 
 if __package__:
     from . import plan_image_release as release, release_chart, release_helm, release_inventory as inventory
-    from . import release_site, site_build_evidence as evidence, site_delivery, site_release_plan as plans
+    from . import release_site, site_build_evidence as evidence, site_delivery, site_qualifications, site_release_plan as plans
 else:
     import plan_image_release as release
     import release_chart
@@ -17,6 +17,7 @@ else:
     import release_site
     import site_build_evidence as evidence
     import site_delivery
+    import site_qualifications
     import site_release_plan as plans
 
 
@@ -216,6 +217,11 @@ class Request:
                 or observed.get("imageBindingsDigest") != self.binding["bindings_digest"]
                 or any(observed.get(k) != v for k, v in self.fields.items())):
             raise ValueError("A different site plan owns this confirmed revision")
+        summary = site_qualifications.check(observed, state["current"])
+        if summary and (summary["roles"].keys() != self.commands.keys() or any(
+                row["sealedSha256"] != self.build["receipts"][role]["sealed_sha256"]
+                or row["commandSha256"] != self.commands[role] for role, row in summary["roles"].items())):
+            raise ValueError("Confirmed site qualification differs from the selected plan")
         if os.path.lexists(self.ledger.with_name("pending.json")):
             raise ValueError("Complete the interrupted site confirmation before retrying")
         return self.binding["bindings_digest"]

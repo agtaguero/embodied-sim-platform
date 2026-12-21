@@ -6,13 +6,14 @@ import re
 import subprocess
 
 if __package__:
-    from . import plan_image_updates as updates, release_chart, release_inventory, site_delivery
+    from . import plan_image_updates as updates, release_chart, release_inventory, site_delivery, site_qualifications
     from .plan_image_release import fingerprint
 else:
     import plan_image_updates as updates
     import release_chart
     import release_inventory
     import site_delivery
+    import site_qualifications
     from plan_image_release import fingerprint
 
 
@@ -54,6 +55,7 @@ def baseline(root, directory, current):
     body = json.loads(raw, object_pairs_hook=site_delivery.unique)
     if not isinstance(body, dict):
         raise ValueError("Expected a site chart readback object")
+    site_qualifications.check(body, current)
     if "rollbackChartReview" in body:
         target = body["rollbackChartReview"]
         if ("appliedChart" in body or body.get("revision") != revision or not isinstance(target, str)
@@ -89,6 +91,15 @@ def restored(root, directory, current, observed, target, prior, *, executed):
         raise ValueError("Rollback target chart changed during recovery")
     if not prior:
         return
+    # Preserve the original Job identities, not a new qualification at the rollback revision.
+    raw = (directory / ("observed-" + target["revision"] + ".json")).read_bytes()
+    if sha256(raw).hexdigest() != prior["observed_sha256"]:
+        raise ValueError("Rollback target changed during qualification readback")
+    saved = json.loads(raw, object_pairs_hook=site_delivery.unique)
+    key = site_qualifications.KEY
+    if key in saved:
+        observed[key] = saved[key]
+        site_qualifications.check(observed, current)
     if executed and "source_commit" in prior and not observed.get("auxiliaryHelm"):
         observed["appliedChart"] = receipt(
             root, directory, current, observed, prior["source_commit"], prior["chart_sha256"])
