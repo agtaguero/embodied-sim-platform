@@ -204,7 +204,7 @@ class _RequestBalance:
         if state == "unconfirmed":
             self.unknown.add("unconfirmed-pod-exit")
 
-    def report(self, node, profile, occupancy):
+    def report(self, node, profile, occupancy, *, runtime_verified):
         if occupancy["state"] == "not-checked":
             return {"state": "unknown", "admission": False, "unknown": ["pod-inventory"]}
         blocked = set()
@@ -212,7 +212,7 @@ class _RequestBalance:
             blocked.add("bound-device-requests")
         if occupancy["pods"]["unassigned"]:
             self.unknown.add("unassigned-device-requests")
-        if profile.policy["placement"].get("runtimeClassName"):
+        if profile.policy["placement"].get("runtimeClassName") and not runtime_verified:
             self.unknown.add("trial-runtime-overhead")
         if self.live:
             blocked.add("trial-namespace-live-pods")
@@ -316,13 +316,31 @@ def inspect_pods(node, pods, *, balance=None):
             "pod_list_version": revision, "bound_blockers": occupied, "pods": counts}
 
 
-def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None, trial_quota=None):
+def _runtime(profile, pair):
+    """Only measured, placement-neutral runtime classes can be projected without changing the budget."""
+    from scripts.dev.build_staged_image import pinned
+
+    record = pinned(*pair)
+    meta = record.get("metadata") if isinstance(record, dict) else None
+    name = profile.policy["placement"].get("runtimeClassName")
+    if (not name or not isinstance(meta, dict) or meta.get("name") != name
+            or any(not isinstance(meta.get(key), str) or not meta[key].strip() for key in ("uid", "resourceVersion"))
+            or meta.get("namespace") or meta.get("deletionTimestamp")
+            or record.get("apiVersion") != "node.k8s.io/v1" or record.get("kind") != "RuntimeClass"
+            or record.get("overhead") not in (None, {}) or record.get("scheduling") not in (None, {})):
+        raise ValueError("Expected the named RuntimeClass without extra scheduling or overhead")
+    dns_label(record.get("handler"), "RuntimeClass handler")
+
+
+def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None, trial_quota=None, runtime_class=None):
     """Project only dual-GPU profiles. A single GPU consumer would leave a replica free."""
     profile = ClusterProfile.from_dict(document)
     budget = paired_vram(profile, reserve_vram_mib)
     role = peer_role(profile.policy["topology"])
     check_plugin(plugin)
     memory = check_node(node, profile)
+    if runtime_class is not None:
+        _runtime(profile, runtime_class)
     if trial_quota is not None and trial_quota["exclusive_profile_sha256"] != profile.sha256:
         raise ValueError("Trial quota projection belongs to a different profile")
     balance = _RequestBalance(trial_quota)
@@ -330,7 +348,8 @@ def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None
     return {
         "check": "offline-capacity-only" if pod_inventory is None else "offline-capacity-and-pod-requests",
         "occupancy": occupancy,
-        "request_headroom": balance.report(node, profile, occupancy),
+        "request_headroom": balance.report(node, profile, occupancy, runtime_verified=runtime_class is not None),
+        **({"runtime_class_sha256": runtime_class[1]} if runtime_class is not None else {}),
         "admission": False,
         "node_uid": node["metadata"]["uid"],
         "profile": profile.id,
@@ -436,6 +455,7 @@ def main():
     parser.add_argument("--reserve-vram-mib", type=int, required=True)
     parser.add_argument("--pod-inventory", type=Path, help="Optional complete v1 PodList from all namespaces")
     parser.add_argument("--trial-values", type=Path, help="Chart JSON with the isolated namespace and quota maps")
+    parser.add_argument("--runtime-class", nargs=2, metavar=("FILE", "SHA256"))
     parser.add_argument("--priority-class", type=Path, help="Worker PriorityClass JSON for the trial")
     parser.add_argument("--protect-namespace", action="append", help="Existing namespace to exclude, repeat as needed")
     args = parser.parse_args()
@@ -453,7 +473,8 @@ def main():
                 profile, json.loads(args.trial_values.read_bytes()), json.loads(args.priority_class.read_bytes()),
                 args.protect_namespace,
             )
-        report = inspect_pair(node, plugin, profile, args.reserve_vram_mib, pod_inventory=pods, trial_quota=trial)
+        report = inspect_pair(node, plugin, profile, args.reserve_vram_mib, pod_inventory=pods, trial_quota=trial,
+                              runtime_class=args.runtime_class)
         if trial is not None:
             report["trial_quota"] = trial
     except (OSError, ValueError, KeyError, AttributeError, TypeError) as exc:

@@ -151,6 +151,9 @@ def _job(node, profile, report):
                              fsGroup=profile.fs_group, seccompProfile=dict(type="RuntimeDefault")),
         containers=containers, volumes=[*scratch, dict(name="probe-ipc", emptyDir=dict(sizeLimit="1Mi"))],
     )
+    for field in ("tolerations", "runtimeClassName"):
+        if profile.policy["placement"].get(field):
+            pod[field] = profile.policy["placement"][field]
     spec = dict(parallelism=1, completions=1, backoffLimit=0, activeDeadlineSeconds=180,
                 podReplacementPolicy="Failed", template=dict(spec=pod))
     binding = sha256(canonical_json([report, spec])).hexdigest()
@@ -160,7 +163,7 @@ def _job(node, profile, report):
     return dict(apiVersion="batch/v1", kind="Job", metadata=metadata, spec=spec)
 
 
-def _prepare(*, reserve_vram_mib, protect_namespace, **files):
+def _prepare(*, reserve_vram_mib, protect_namespace, runtime_class=None, **files):
     """Only a complete, uncontested request snapshot can yield a draft. It cannot reserve a device."""
     if files.keys() != set(_INPUTS):
         raise ValueError("Supply all six pinned trial documents")
@@ -168,7 +171,10 @@ def _prepare(*, reserve_vram_mib, protect_namespace, **files):
     quota = check.inspect_trial_quota(profile, values, priority, protect_namespace)
     if quota["namespace"] == "default" or quota["namespace"].startswith("kube-"):
         raise ValueError("The diagnostic requires a dedicated non-system namespace")
-    projection = check.inspect_pair(node, plugin, profile, reserve_vram_mib, pod_inventory=pods, trial_quota=quota)
+    projection = check.inspect_pair(node, plugin, profile, reserve_vram_mib, pod_inventory=pods, trial_quota=quota,
+                                    runtime_class=runtime_class)
+    if runtime_class is not None:
+        files["runtime_class"] = runtime_class
     states = {quota["state"], projection["request_headroom"]["state"]}
     status = ("review-required" if states == {"fits-static-quota", "fits-snapshot-requests"}
               else "blocked" if "blocked" in states else "insufficient-evidence")
@@ -192,6 +198,8 @@ def add_inputs(parser):
     for key in _INPUTS:
         parser.add_argument("--" + key.replace("_", "-"), required=True, nargs=2, metavar=("FILE", "SHA256"),
                             help="Absolute JSON file and SHA-256 of the exact file bytes")
+    parser.add_argument("--runtime-class", nargs=2, metavar=("FILE", "SHA256"),
+                        help="Pinned RuntimeClass JSON when the profile explicitly names one")
     parser.add_argument("--reserve-vram-mib", type=int, required=True)
     parser.add_argument("--protect-namespace", action="append", required=True, help="Repeat for all site namespaces")
 

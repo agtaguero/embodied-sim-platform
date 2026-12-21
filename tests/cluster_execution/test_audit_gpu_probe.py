@@ -22,7 +22,9 @@ inputs = samples.inputs
 
 
 @pytest.fixture
-def evidence(inputs, observed, tmp_path, monkeypatch):
+def evidence(inputs, observed, tmp_path, monkeypatch, request):
+    if getattr(request, "param", None) == "runtime":
+        samples.runtime_inputs(inputs)
     inputs["trial_values"]["clusterConfiguration"]["profiles"] = [deepcopy(inputs["profile"])]
     args = samples.pinned(tmp_path, inputs)
     job = probe.draft(**args)["job"]
@@ -85,6 +87,7 @@ def command(opts):
     return argv
 
 
+@pytest.mark.parametrize("evidence", ["default", "runtime"], indirect=True)
 def test_saved_probe_round_trip_is_never_business_clearance(tmp_path, evidence, capsys):
     _, data = evidence
     spec = data["finished"]["pods"]["items"][0]["spec"]
@@ -307,3 +310,35 @@ def test_draft_binding_and_collection_cannot_be_inferred_from_good_logs(tmp_path
             audit.audit(**opts)
     else:
         assert audit.audit(**opts)["state"] != "matches-observations"
+
+
+@pytest.mark.parametrize("field, value", [
+    ("runtimeClassName", "other"), ("tolerations", [{"key": "gpu", "operator": "Exists", "effect": "NoSchedule"}]),
+    ("nodeSelector", {"extra": "unexpected"}), ("affinity", {"podAffinity": {}}),
+])
+def test_reject_placement_injection_in_saved_probe(tmp_path, evidence, field, value):
+    _, records = evidence
+    for obj in (records["active"]["pods"]["items"][0], records["finished"]["job"]["spec"]["template"]):
+        spec = obj["spec"]
+        if field in {"nodeSelector", "affinity"}:
+            spec[field].update(value)
+        else:
+            spec[field] = value
+        with pytest.raises((ValueError, AttemptFenced)):
+            audit.audit(**options(tmp_path, evidence))
+        if field in {"nodeSelector", "affinity"}:
+            spec[field].pop(next(iter(value)))
+        else:
+            spec.pop(field)
+
+
+def test_default_tolerations_are_compatible_with_the_frozen_runtime(tmp_path, inputs):
+    samples.runtime_inputs(inputs)
+    planned = probe.draft(**samples.pinned(tmp_path, inputs))["job"]["spec"]["template"]["spec"]
+    pod = deepcopy(planned)
+    pod["tolerations"].insert(0, {"key": "node.kubernetes.io/not-ready", "operator": "Exists",
+                                  "effect": "NoExecute", "tolerationSeconds": 300})
+    audit._spec(pod, planned, template=False)
+    pod["tolerations"].pop()
+    with pytest.raises(AttemptFenced):
+        audit._spec(pod, planned, template=False)

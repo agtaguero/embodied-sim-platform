@@ -358,3 +358,44 @@ def test_no_success_record_on_mismatch_or_interruption(tmp_path, inputs, pair_ru
     else:
         assert driver.events[-2:] == ["freed", "destroyed"]
     assert not driver.held and not driver.allocated and not (tmp_path / "worker.checked").exists()
+
+
+def runtime_inputs(inputs):
+    inputs["profile"]["placement"].update(runtimeClassName="nvidia", tolerations=[
+        {"key": "workload", "effect": "NoSchedule", "operator": "Equal", "value": "gpu"}])
+    inputs["runtime_class"] = dict(apiVersion="node.k8s.io/v1", kind="RuntimeClass", handler="nvidia",
+                                   metadata=dict(name="nvidia", uid="trial-runtime", resourceVersion="3"))
+
+
+def test_pinned_runtime_and_tolerations_survive_projection(tmp_path, inputs):
+    runtime_inputs(inputs)
+    args = pinned(tmp_path, inputs)
+    report = probe.draft(**args)
+    assert report["status"] == "review-required" and not report["admission"]
+    spec = report["job"]["spec"]["template"]["spec"]
+    assert spec["runtimeClassName"] == "nvidia"
+    assert spec["tolerations"] == inputs["profile"]["placement"]["tolerations"]
+    assert report["input_sha256"]["runtime_class"] == args["runtime_class"][1]
+    inputs["runtime_class"]["metadata"]["uid"] = "replaced"
+    assert probe.draft(**pinned(tmp_path, inputs))["job"]["metadata"]["name"] != report["job"]["metadata"]["name"]
+    with pytest.raises(ValueError, match="changed"):
+        probe.draft(**args)
+
+
+@pytest.mark.parametrize("fault", ["name", "uid", "version", "deletion", "wrong-kind", "handler", "overhead",
+                                   "scheduling", "unrequested"])
+def test_runtime_class_evidence_must_not_change_projected_placement(tmp_path, inputs, fault):
+    runtime_inputs(inputs)
+    runtime = inputs["runtime_class"]
+    if fault == "unrequested":
+        del inputs["profile"]["placement"]["runtimeClassName"]
+    elif fault in {"name", "uid", "version", "deletion"}:
+        runtime["metadata"].update({"name": {"name": "other"}, "uid": {"uid": ""},
+                                    "version": {"resourceVersion": ""},
+                                    "deletion": {"deletionTimestamp": "now"}}[fault])
+    else:
+        runtime.update({"wrong-kind": {"kind": "Node"}, "handler": {"handler": ""},
+                        "overhead": {"overhead": {"podFixed": {"cpu": "1"}}},
+                        "scheduling": {"scheduling": {"nodeSelector": {"zone": "other"}}}}[fault])
+    with pytest.raises(ValueError, match="RuntimeClass"):
+        probe.draft(**pinned(tmp_path, inputs))

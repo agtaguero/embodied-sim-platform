@@ -428,7 +428,7 @@ def _project_queue(tasks, sampled_at, projection, drain, last):
 def audit(node, plugin, document, reserve, witness, active, final_node, finished, *,
           trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None,
           expected_warmup_seconds=None, cancelled=False, drained_node=None, drained_pods=None,
-          queued_tasks=None, queue_at=None):
+          queued_tasks=None, queue_at=None, runtime_class=None):
     """Cross-check operator-supplied records. No file here authenticates its own source."""
     if type(cancelled) is not bool:
         raise ValueError("Specify whether the trial was cancelled")
@@ -442,14 +442,14 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     if any(v is not None for v in evidence) and any(v is None for v in evidence):
         raise ValueError("Supply --trial-values, --priority-class and --protect-namespace together")
     quota = inspect_trial_quota(document, *evidence) if trial_values is not None else None
-    before = inspect_pair(node, plugin, document, reserve)
+    before = inspect_pair(node, plugin, document, reserve, runtime_class=runtime_class)
     if (witness["node_uid"] != before["node_uid"] or before["node_uid"] != final_node["metadata"]["uid"]
             or node["metadata"]["name"] != final_node["metadata"]["name"]
             or witness["exclusive_profile_sha256"] != before["exclusive_profile_sha256"]):
         raise ValueError("Node identity or frozen profile changed during trial")
     # A cordon or unhealthy node after a trial must not erase exit evidence for the same UID.
     try:
-        after = inspect_pair(final_node, plugin, document, reserve)
+        after = inspect_pair(final_node, plugin, document, reserve, runtime_class=runtime_class)
         final_status = "matches" if before["vram_mib"] == after["vram_mib"] else "changed-budget"
     except ValueError as exc:
         final_status = "unavailable: " + str(exc)
@@ -505,7 +505,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     else:
         try:
             projection = inspect_pair(drained_node, plugin, document, reserve, pod_inventory=drained_pods,
-                                      trial_quota=quota)
+                                      trial_quota=quota, runtime_class=runtime_class)
             if (drained_node["metadata"]["name"] != node["metadata"]["name"]
                     or projection["node_uid"] != before["node_uid"] or projection["vram_mib"] != budget):
                 review.blocked.add("drain-node")
@@ -548,6 +548,7 @@ def main():
     parser.add_argument("--queued-task", type=Path, action="append",
                         help="Saved GET /api/v2/tasks/{id} detail, repeat in proposed order")
     parser.add_argument("--queue-at", help="RFC3339 time of the task snapshot after both exits")
+    parser.add_argument("--runtime-class", nargs=2, metavar=("FILE", "SHA256"))
     parser.add_argument("--priority-class", type=Path)
     parser.add_argument("--protect-namespace", action="append")
     args = parser.parse_args()
@@ -570,6 +571,7 @@ def main():
                        queue_at=args.queue_at,
                        active_job=load(args.active_job) if args.active_job else None,
                        finished_job=load(args.finished_job) if args.finished_job else None,
+                       runtime_class=args.runtime_class,
                        priority_class=load(args.priority_class) if args.priority_class else None,
                        protected_namespaces=args.protect_namespace)
     except (OSError, ValueError, KeyError, AttributeError, TypeError, IndexError) as exc:

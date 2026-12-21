@@ -273,6 +273,13 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 用[探针工具](../../scripts/dev/plan_gpu_probe.py)先核对设备和资源申请。六份原件各用一个绝对路径和一个
 独立保存的文件 SHA-256。追加所有受保护的站点命名空间，试验区必须单独准备。
 
+若原 profile 明确指定 `runtimeClassName`，另给预检、草案和读回命令都追加
+`--runtime-class "$RUNTIME_CLASS_JSON" "$RUNTIME_CLASS_SHA"`。仅接受同名、有 UID 和
+资源版本、未删除的 `node.k8s.io/v1` RuntimeClass，且没有额外调度规则或开销。
+缺少该证据时不能估算可用余量。Job 保留已声明的运行时和容忍度。
+读回复核模板与实际 Pod 的放置约束，允许默认的 300 秒未就绪及失联容忍度。
+静态记录不能证明节点已正确安装指定的运行时或已经获得设备。
+
 ```bash
 "$SITE_PY" -m scripts.dev.plan_gpu_probe \
   --node "$NODE_JSON" "$NODE_SHA" --plugin "$PLUGIN_JSON" "$PLUGIN_SHA" \

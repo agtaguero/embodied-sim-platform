@@ -7,6 +7,7 @@ import json
 from local_platform.cluster_execution.configuration import ClusterProfile
 from local_platform.cluster_execution.executor import ClusterExecutor, _contains
 from local_platform.cluster_execution.models import AttemptFenced, resource_quantity
+from local_platform.cluster_execution.profile_v2 import verify_placement
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev import audit_gpu_pair as pair, check_gpu_pair as check, plan_gpu_probe as probe
 from scripts.dev.build_staged_image import _unique, pinned
@@ -20,6 +21,10 @@ def _spec(actual, expected, *, template):
                                  "shareProcessNamespace", "resources", "resourceClaims", "overhead", "schedulingGates"))
             or template and spec.get("nodeName") or spec.get("schedulerName", "default-scheduler") != "default-scheduler"):
         raise ValueError("Unplanned Pod inputs")
+    verify_placement(spec, expected)
+    # Only Kubernetes' standard NoExecute defaults may accompany the declared tolerations.
+    if "tolerations" in expected:
+        spec["tolerations"] = expected["tolerations"]
     for container, plan in zip(spec["containers"], expected["containers"], strict=True):
         ClusterExecutor._validate_launch(container, plan)
         ClusterExecutor._validate_resources(container["resources"], plan["resources"])
@@ -144,7 +149,8 @@ def audit(*, records, **options):
         final = stage == "drained"
         try:
             projection = check.inspect_pair(current, plugin, document, options["reserve_vram_mib"],
-                                            pod_inventory=drained if final else None, trial_quota=quota)
+                                            pod_inventory=drained if final else None, trial_quota=quota,
+                                            runtime_class=options.get("runtime_class"))
             if projection["vram_mib"] != before["vram_mib"]:
                 review.blocked.add(stage + "-budget")
             if final:
