@@ -933,6 +933,9 @@ python3 scripts/dev/manage_release_images.py resume-updates --site "$SITE_CONFIG
 跨过 Octo 和 OpenPI 构建片段退役的提交时，两个已知片段的删除只触发相关策略镜像。片段重新出现、内容变化或其他未知站点文件变化仍触发配置复核。
 MimicGen 兼容性清单和两份包锁按新旧配方选择使用者。构建源码包的公共工具变化还需重验 LIBERO CPU 回放。
 安装与协议目录的 README、本机安装编排入口 `scripts/setup/reproduce.py` 不触发镜像重建。
+单独修改 `scripts/setup/bootstrap_tools.py` 时，当前 22 个角色只需重建 `policy-groot`。
+原生镜像的 GR00T 阶段运行[依赖检查程序](../../config/runtime-specs/policy-groot17/prepare_environment.py)，加载时会导入此模块。
+主机安装与回归夹具仍须复测。未识别的配方保留复核要求，其他未分类的安装脚本仍按共享输入处理。
 分离部署中由应用工厂装配的导入回执、采集控制、计划检查、验收登记和生成发布模块只触发控制面。
 判断依据是执行时的依赖，工作镜像仍可能包含未使用的副本。若工作进程新增了对这些模块的依赖，
 须同步调整变更选择。测试核对工作进程的动态处理器及其传递依赖，生成服务和数据传输处理器仍属于共享输入。

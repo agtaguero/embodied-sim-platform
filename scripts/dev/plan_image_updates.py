@@ -202,6 +202,10 @@ def compare(root, base, target, catalog, roles):
                     locks.setdefault(name, set()).add(role)
 
     def affected(path):
+        if path == "scripts/setup/bootstrap_tools.py":
+            # GR00T imports its environment updater while verifying the native stage.
+            # Other uses belong to local setup and fixture preparation, outside the image.
+            return {"policy-groot"} | {r for r in python if capability(r, catalog[r]) is None}
         if path == "scripts/dev/maniskill_physics.py":
             return {"gen-maniskill", "bench-maniskill", "policy-maniskill-torch"}
         if path == "config/requirements/candidate-sdist-builder.lock.txt":

@@ -607,6 +607,21 @@ def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(rep
     check_native_selection(result, set(updates.WHEEL_INPUTS) | updates.OPENPI_ROLES | {"bench-libero"})
 
 
+def test_bootstrap_tool_change_rebuilds_groot_and_keeps_unclassified_recipes_in_review(repo):
+    path = "scripts/setup/bootstrap_tools.py"
+    commit(repo, **{path: "bootstrap revision"})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    check_native_selection(result, {"policy-groot"})
+    assert result["roles"]["policy-groot"]["paths"] == [path]
+    catalog = inventory.read(repo / updates.CATALOG)
+    catalog["bench-robotwin"].pop("materials")
+    base = commit(repo, **{updates.CATALOG: json.dumps(catalog)})
+    commit(repo, **{path: "another bootstrap revision"})
+    fallback = updates.plan(repo, "HEAD", base=base)
+    assert scope(fallback) == {"policy-groot"}
+    assert scope(fallback, "hold") == {"bench-robotwin"}
+
+
 def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     from local_platform.cluster_pod.handlers import source_files
     from local_platform.native.source_identity import with_execution_dependencies
@@ -621,8 +636,11 @@ def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
         "local_platform/maniskill_execution/paired_policy.py", "local_platform/maniskill_execution/paired_visual_policy.py",
     ]))
     assert not {path for path in worker if updates.control_only(path)}
-    files = {"local_platform/cluster_execution/artifact_store/worker_io.py",
-             "local_platform/cluster_execution/configuration.py", "local_platform/generation_control/service.py",
+    shared = {"local_platform/cluster_execution/artifact_store/domain_files.py",
+              "local_platform/generation_control/download_sources.py", "local_platform/generation_control/service.py"}
+    assert shared <= worker and "scripts/setup/bootstrap_tools.py" not in worker
+    files = shared | {"local_platform/cluster_execution/artifact_store/worker_io.py",
+             "local_platform/cluster_execution/configuration.py",
              "docs/validation/validation-capture-capabilities.json", "scripts/validation/validate_libero_registry.py",
              "contracts/policy.proto", "scripts/lib/runtime_paths.sh", "scripts/setup/new_input.py",
              "local_platform/future.py", "local_platform/data_assets/episode_preview.py"}
