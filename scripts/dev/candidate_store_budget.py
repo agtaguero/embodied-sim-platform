@@ -139,6 +139,19 @@ class Inventory:
                     incomplete=self.incomplete, blockers=blockers, limits=limits, layer_digests_checked=False,
                     external_references_checked=False, deleted=False)
 
+    def check_layout_room(self, role, local_id, limits):
+        """Avoid an export when even a completely deduplicated layout cannot fit."""
+        if limits is None:
+            return
+        owned = [members for (name, _), members in self.layouts.items() if name == role]
+        if any(local_id[7:] in members for members in owned):
+            # Possibly a repeat. Only the full manifest and content checks can confirm it.
+            return
+        if len(self.layouts) >= limits["max_layouts"]:
+            raise ValueError("Candidate store budget exceeded: max_layouts")
+        if len(owned) >= limits["max_role_layouts"]:
+            raise ValueError("Candidate store budget exceeded: max_role_layouts/" + role)
+
     def admit(self, role, selected, files, limits):
         """Only a new layout can increase usage. Existing storage remains readable under lower limits."""
         target = (role, selected["digest"][7:])

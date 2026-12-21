@@ -80,7 +80,7 @@ def check_config(raw, receipt, diff_ids):
         raise ValueError("Configuration does not match the local image ID")
     config = json.loads(raw)
     runtime = config["config"]
-    if (any(config.get(k) != v for k, v in PLATFORM.items()) or config.get("variant")
+    if (not offline_oci._amd64(config)
             or config["rootfs"]["type"] != "layers" or config["rootfs"]["diff_ids"] != list(diff_ids)
             or (runtime.get("Labels") or {}).get("org.opencontainers.image.revision") != receipt["source_commit"]
             or runtime.get("User") != "1000:1000"):
@@ -167,6 +167,44 @@ def _verify_shared(root, files, existing):
                 raise ValueError("Existing candidate object has conflicting content")
 
 
+def _link_layout(blobs, layout, destination, files, existing):
+    """Prepare private aliases first, then publish under the store lock. Never retract an existing object."""
+    local = directory(directory(layout / "blobs", create=True) / "sha256", create=True)
+    pending = []
+    for digest, path in files.items():
+        key = digest[7:]
+        shared = directory(blobs / key[:2], create=True) / key
+        alias = local / key
+        if key in existing:
+            os.link(shared, alias)
+        else:
+            os.link(path, alias)
+            pending.append((path, alias, shared))
+    added = []
+    try:
+        for path, alias, shared in pending:
+            os.link(path, shared)
+            added.append((path, alias, shared, path.lstat()))
+        layout.rename(destination)
+    except (OSError, KeyboardInterrupt):
+        # After a successful rename even a late error must leave the public layout usable.
+        # On uncertainty leave the object visible to inventory for a separate review.
+        for path, alias, shared, stamp in reversed(added):
+            try:
+                if os.path.lexists(destination):
+                    break
+                if any(p.resolve() != p for p in (path, alias, shared)):
+                    continue
+                current = shared.lstat()
+                if (stamp.st_nlink == current.st_nlink == 3 and current.st_size == stamp.st_size
+                        and current.st_ctime_ns == stamp.st_ctime_ns
+                        and all(os.path.samestat(current, row) for row in (stamp, path.lstat(), alias.lstat()))):
+                    shared.unlink()
+            except (OSError, RuntimeError):
+                continue
+        raise
+
+
 def _publish(root, work, receipt, selected, files, before):
     """Keep one inode per compressed digest, with a regular self-contained OCI directory per image."""
     blobs = root / "blobs/sha256"
@@ -191,16 +229,9 @@ def _publish(root, work, receipt, selected, files, before):
         directory(directory(root / "blobs", create=True) / "sha256", create=True)
         directory(directory(root / "manifests", create=True) / receipt["role"], create=True)
         layout = directory(work / "layout", create=True)
-        local = directory(directory(layout / "blobs", create=True) / "sha256", create=True)
         for filename, raw in metadata.items():
             (layout / filename).write_bytes(raw)
-        for digest, path in files.items():
-            key = digest[7:]
-            shared = directory(blobs / key[:2], create=True) / key
-            if key not in before.objects:
-                os.link(path, shared)
-            os.link(shared, local / key)
-        layout.rename(destination)
+        _link_layout(blobs, layout, destination, files, before.objects)
     return dict(receipt, schema="sim-platform-image-receipt.v1", manifest_digest=selected["digest"], local_oci=MARKER)
 
 
@@ -242,6 +273,7 @@ def _seal(root, receipt, limit, reserve, limits):
     issues = before.report()["blockers"]
     if issues:
         raise ValueError("Review candidate inventory before sealing: " + ", ".join(issues))
+    before.check_layout_room(receipt["role"], receipt["local_id"], limits)
     offline_docker.require_local_engine()
     state = offline_docker.inspect_local(receipt["local_tag"])
     if not state or state[:2] != (receipt["local_id"], "linux/amd64"):

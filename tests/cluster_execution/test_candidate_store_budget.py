@@ -46,7 +46,7 @@ def test_whole_store_reuses_layout_and_counts_each_role_separately(image, monkey
     image.receipt.update(role="control", local_tag=image.receipt["local_tag"].replace("/web:", "/control:"))
     with pytest.raises(ValueError, match="max_layouts"):
         seal(image, {**LIMITS, "max_layouts": 1})
-    assert files(root) == snapshot
+    assert files(root) == snapshot and len(image.calls) == 2
     assert seal(image, dict(max_unique_bytes=size, max_layouts=2, max_role_unique_bytes=size,
                             max_role_layouts=1))["manifest_digest"] == first["manifest_digest"]
     monkeypatch.setattr(store, "digest_file", lambda *_: pytest.fail("No bulk hashing during a count"))
@@ -74,6 +74,8 @@ def test_only_new_manifest_and_config_cost_bytes_and_failed_admission_writes_not
     with pytest.raises(ValueError, match=key):
         seal(image, {**allowed, key: allowed[key] - 1})
     assert files(image.root) == before
+    if key.endswith("layouts"):
+        assert len(image.calls) == 1
     assert seal(image, allowed)["manifest_digest"] != original["manifest_digest"]
     report = store.inventory(image.root, allowed)
     assert not report["blockers"] and report["layouts"] == 2
@@ -150,23 +152,96 @@ def test_interrupted_first_export_is_reported_without_initializing_or_following_
     assert not image.calls and files(image.root) == before
 
 
-def test_interrupted_publication_leaves_counted_objects_and_preserves_older_layout(image, monkeypatch):
+@pytest.mark.parametrize("previous", [False, True])
+@pytest.mark.parametrize("stage", ["link", "rename"])
+def test_failed_publication_retracts_only_new_unpublished_links_and_can_retry(image, monkeypatch, previous, stage):
+    old = seal(image) if previous else None
+    if old:
+        version(image)
+    before = store.inventory(image.root)
+    rename, link = Path.rename, store.os.link
+    linked = []
+
+    def fail_link(path, target, *args, **kwargs):
+        if target.parent.parent == image.root / "blobs/sha256":
+            if linked:
+                raise OSError("simulated disk full")
+            linked.append(target)
+        return link(path, target, *args, **kwargs)
+
+    def fail_rename(path, target):
+        if path.name == "layout":
+            raise OSError("simulated disk full")
+        return rename(path, target)
+
+    with monkeypatch.context() as patch:
+        if stage == "link":
+            patch.setattr(store.os, "link", fail_link)
+        else:
+            patch.setattr(Path, "rename", fail_rename)
+        with pytest.raises(OSError, match="simulated disk full"):
+            seal(image)
+    report = store.inventory(image.root)
+    assert not report["blockers"]
+    for field in ("layouts", "unique_objects", "unique_bytes", "manifests"):
+        assert report[field] == before[field]
+    if old:
+        assert store.StoredImage(image.root, old).verify(2**20)["layer_digests_checked"]
+    retry = seal(image)
+    assert store.inventory(image.root)["layouts"] == int(previous) + 1
+    assert store.StoredImage(image.root, retry).verify(2**20)["layer_digests_checked"]
+
+
+@pytest.mark.parametrize("fault", ["acquired", "replaced", "published", "changed"])
+def test_rebound_or_visible_objects_survive_an_interrupted_publish(image, monkeypatch, tmp_path, fault):
     old = seal(image)
     version(image)
+    key = image.receipt["local_id"][7:]
+    shared = image.root / "blobs/sha256" / key[:2] / key
     rename = Path.rename
 
     def stop(path, target):
-        if path.name == "layout":
-            raise OSError("interrupted")
-        return rename(path, target)
+        assert path.name == "layout" and shared.is_file()
+        if fault == "acquired":
+            store.os.link(shared, tmp_path / "external")
+        elif fault == "replaced":
+            shared.unlink()
+            shared.write_bytes(b"preserve")
+        elif fault == "changed":
+            shared.write_bytes(b"preserve")
+        else:
+            rename(path, target)
+        raise OSError("interrupted")
 
-    monkeypatch.setattr(Path, "rename", stop)
-    with pytest.raises(OSError, match="interrupted"):
-        seal(image)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", stop)
+        with pytest.raises(OSError, match="interrupted"):
+            seal(image)
     report = store.inventory(image.root)
-    assert report["layouts"] == 1 and len(report["orphan_objects"]) == 2
-    assert report["blockers"] == ["unreferenced-objects"]
     assert store.StoredImage(image.root, old).verify(2**20)["layer_digests_checked"]
+    if fault == "published":
+        assert not report["blockers"] and report["layouts"] == 2
+        assert store.StoredImage(image.root, seal(image)).verify(2**20)["layer_digests_checked"]
+    else:
+        assert report["layouts"] == 1 and report["orphan_objects"] == [key]
+        assert report["blockers"] == ["unreferenced-objects"]
+        if fault == "acquired":
+            assert shared.samefile(tmp_path / "external")
+        else:
+            assert shared.read_bytes() == b"preserve"
+        with pytest.raises(ValueError, match="inventory"):
+            seal(image)
+
+
+@pytest.mark.parametrize("variant", ["", None, False])
+def test_config_rejected_by_the_oci_reader_cannot_enter_the_store(image, variant):
+    cfg = json.loads(image.objects.pop(image.receipt["local_id"]))
+    raw = store.encode(dict(cfg, variant=variant))
+    image.receipt.update(local_id=sealed.checksum(raw))
+    image.objects[image.receipt["local_id"]] = raw
+    with pytest.raises(ValueError, match="platform"):
+        seal(image)
+    assert not list(image.root.iterdir())
 
 
 @pytest.mark.parametrize("fault", ["concurrent", "reserve"])
@@ -199,7 +274,7 @@ def test_inventory_cli_and_pinned_limits_apply_before_writing_a_receipt(image, t
                                      "--min-free-bytes", "0", "--output", str(dest)])
     with pytest.raises(SystemExit, match="2"):
         store.main()
-    assert not dest.exists() and "max_layouts" in capsys.readouterr().err
+    assert not image.calls and not dest.exists() and "max_layouts" in capsys.readouterr().err
     assert not store.inventory(image.root)["initialized"] and not list(image.root.iterdir())
     seal(image)
     assert audit.main(["--inventory", *args]) == 1
