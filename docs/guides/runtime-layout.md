@@ -32,3 +32,22 @@ LeRobot 使用[独立 CPU 导出环境](../lerobot-export.md)。
 第三方源码的 `.git`、测试和文档可能参与来源核验，不属于本工程可随意清理的历史资料。
 环境、源文件和安装材料的去重必须核对完整内容；正在安装或运行时不迁移它们。
 当前安装使用的隔离与缓存工具仍保留，已经完成的一次性目录搬迁脚本不再维护。
+
+## 切换前的使用方清单
+
+在项目目录用标准库 Python 读取现有安装和两份发布槽。可用 `--installation` 指向旧安装根，用
+`--inventory` 指定已验证的发布清单副本。省略后者时只比较仓库示例，不连接服务。输出可能含本机自定义目录名称，留在本地。
+
+```bash
+python3 -E -s -S -B scripts/dev/review_runtime_consumers.py
+```
+
+[使用方检查](../../scripts/dev/review_runtime_consumers.py)只枚举 `.venv` 及 `.runtimes` 下的 envs、python、tools、overlays。
+`units` 中的 `targets` 是要逐项验证的替代角色，`outside_current` 表示当前槽没有这个角色。
+解释器按最终文件归组，保留版本别名。工具、参考评测及历史安装材料另列。
+`unclassified`、`unresolved`、`unmapped_roles` 分别列出未知环境或工具、无法归属的链接等条目、缺少对应关系的发布角色。
+脚本不打开虚拟环境内的软件包或凭据，不遍历模型、源码与资产，也不判断物理可回收空间。
+
+本表反映仓库约定的默认使用方。切换前另核站点覆盖配置、进程、历史运行入口以及恢复点引用。
+即使清单没有未知项，也要按[工作站交付方案](../design/local-workstation-k3s.md#里程碑和依赖关系)验证独立复建、
+原生读回和可回退性。没有清理操作，也不授予退役资格。
