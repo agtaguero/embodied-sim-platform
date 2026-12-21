@@ -112,8 +112,10 @@ export default function AccessGate({ children }: { children: ReactNode }) {
     setBusy(true)
     setError('')
     try {
-      await api('/auth/login', { method: 'POST', body: JSON.stringify({ token }) })
+      const result = await api<Session>('/auth/login', { method: 'POST', body: JSON.stringify({ token }) })
       setToken('')
+      if (result?.authenticated !== true) throw new Error('未确认登录状态，请重新登录。')
+      setSession(result)
       if (reloadAfterLogin.current) window.location.reload()
       else setAccess('ready')
     } catch (reason) {

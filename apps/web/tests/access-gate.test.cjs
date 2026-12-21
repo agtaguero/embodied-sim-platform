@@ -44,6 +44,19 @@ test('a rejected token keeps the form; the correct token opens the workbench', a
   find(h, '/auth/login')[1].resolve({authenticated: true}); await h.flush()
   assert.equal(shown(h), true)
   assert.equal(control(h, '访问令牌'), undefined)
+  assert.equal(h.tree.props.value.authenticated, true)
+  assert.equal(find(h, '/auth/session').length, 1)
+  h.unmount()
+})
+
+test('a login response without session confirmation leaves the local workbench closed', async () => {
+  const h = start()
+  find(h, '/auth/session')[0].resolve({authenticated: false}); await h.flush()
+  control(h, '访问令牌').props.onChange({target: {value: 'placeholder'}}); await h.flush()
+  control(h, '平台登录').props.onSubmit({preventDefault() {}}); await h.flush()
+  find(h, '/auth/login')[0].resolve({authenticated: false}); await h.flush()
+  assert.equal(shown(h), false)
+  assert.match(text(h.tree), /未确认登录状态/)
   h.unmount()
 })
 
