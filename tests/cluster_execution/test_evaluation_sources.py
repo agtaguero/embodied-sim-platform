@@ -77,6 +77,10 @@ def test_registered_checkouts_cover_the_active_protocol_and_only_the_intended_ro
         assert all(selected(definitions[0], path) for path in REFERENCE_SOURCE_FILES)
         assert selected(definitions[0], "scripts/config_copy.py")
     elif role == "bench-robotwin":
+        assert [s["checkout"] for s in definitions] == [
+            "robotwin-evaluation-source", "robotwin-source/XPolicyLab", "robotwin-curobo-build-source",
+        ]
+        assert selected(definitions[0], "data/decode_image_bit.py")
         assert records["robotwin-source/XPolicyLab"]["component"] == "XPolicyLab"
         assert selected(definitions[1], "client_server/ws/__init__.py")
         assert selected(definitions[2], "src/curobo/content/configs/robot/ur10e.xrdf")
@@ -91,6 +95,32 @@ def test_registered_checkouts_cover_the_active_protocol_and_only_the_intended_ro
     else:
         assert selected(definitions[1], sources.ACTION)
         assert not selected(definitions[1], "simpler_env/main_inference.py")
+
+
+@pytest.mark.parametrize("fault", [
+    "old_pack", "missing", "data", "data/process_stuck.py", "data/episode.json", "assets/objects",
+])
+def test_robotwin_requires_a_separate_projection_with_only_the_imported_codec_under_data(fault):
+    key = plan.EVALUATION_SOURCES["bench-robotwin"]
+    doc = json.loads(read(key))
+    source = doc["sources"][0]
+    if fault == "old_pack":
+        source["checkout"] = "robotwin-source"
+    elif fault == "missing":
+        source["paths"].remove("data/decode_image_bit.py")
+    else:
+        source["paths"] = sorted([*source["paths"], fault])
+    with pytest.raises(ValueError):
+        sources.selection(lambda path: json.dumps(doc) if path == key else read(path), "bench-robotwin")
+
+
+def test_robotwin_rejects_a_changed_codec_before_protocol_checks(tmp_path):
+    records = [build.native_source_record(s, read)[0] for s in sources.selection(read, "bench-robotwin")]
+    codec = tmp_path / "sources/robotwin-source/data/decode_image_bit.py"
+    codec.parent.mkdir(parents=True)
+    codec.write_text("def images_encoding(images): return images")
+    with pytest.raises(ValueError, match="data/decode_image_bit.py"):
+        sources.verify(tmp_path, records, read, "bench-robotwin")
 
 
 @pytest.mark.parametrize("fault", ["wrong", "alias", "component", "protocol", "duplicates", "data", "parent", "traversal"])

@@ -136,6 +136,18 @@ def verify_distributions(spec, contract, inventory):
         raise ValueError("cuRobo was not installed from the reviewed checkout")
 
 
+def verify_codec():
+    # Use the runner's import path without importing envs, which reads external object catalogs.
+    sys.path.insert(0, str(CHECKOUT))
+    try:
+        codec = importlib.import_module("data.decode_image_bit")
+        if (Path(codec.__file__).resolve() != CHECKOUT / "data/decode_image_bit.py"
+                or not all(callable(getattr(codec, name, None)) for name in ("images_encoding", "decode_image_bit"))):
+            raise ValueError("Wrong RoboTwin image codec or missing entry points")
+    finally:
+        sys.path.pop(0)
+
+
 def verify_worker(spec, contract, inventory):
     if TOOLS.exists() or SITE.exists():
         raise ValueError("Builder tools must not reach the final image")
@@ -162,6 +174,7 @@ def verify_worker(spec, contract, inventory):
             raise ValueError("Wrong installed cuRobo extension: " + name)
     for name in ("toppra._CythonUtils", "toppra.solverwrapper.cy_seidel_solverwrapper", "mplib", "open3d", "cv2"):
         importlib.import_module(name)
+    verify_codec()
     for relative in ("vulkan/icd.d/nvidia_icd.json", "glvnd/egl_vendor.d/10_nvidia.json"):
         supplied = Path(sapien.__file__).parent / "vulkan_library" / Path(relative).name
         if json.loads((Path("/usr/share") / relative).read_bytes()) != json.loads(supplied.read_bytes()):

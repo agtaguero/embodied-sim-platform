@@ -26,7 +26,11 @@ CHECKOUTS = {
     ],
     "policy-octo": [("policy-octo-source", "policy-octo", None), ("simpler-source", "simpler", None)],
 }
-ALIASES = {"robocasa-source": "robocasa-evaluation-source", "robotwin-curobo-source": "robotwin-curobo-build-source"}
+ALIASES = {
+    "robocasa-source": "robocasa-evaluation-source",
+    "robotwin-source": "robotwin-evaluation-source",
+    "robotwin-curobo-source": "robotwin-curobo-build-source",
+}
 PROTOCOLS = {
     "bench-libero": "libero-vla-default.v1",
     "bench-robocasa": "robocasa-pretrain-default.v4",
@@ -34,9 +38,10 @@ PROTOCOLS = {
     "policy-octo": "simpler-octo-bridge.v1",
 }
 ACTION = "simpler_env/utils/action/action_ensemble.py"
+ROBOTWIN_CODEC = "data/decode_image_bit.py"
 EXTERNAL = {
     "libero-source": ("libero/libero/assets", "libero/libero/bddl_files", "libero/libero/init_files"),
-    "robotwin-source": ("assets", "data", "XPolicyLab"),
+    "robotwin-source": ("assets", "XPolicyLab"),
     "robotwin-source/XPolicyLab": ("policy",),
     "robotwin-curobo-source": ("src/curobo/content/assets",),
     "robocasa-source": ("robocasa/models/assets",),
@@ -105,6 +110,11 @@ def selection(read, role):
                 or source["paths"] != sorted(set(source["paths"]))):
             raise ValueError("Invalid evaluation source selection")
         build.native_source_record(source, read)
+        if destination == "robotwin-source":
+            # envs.utils imports this module even for clean tasks without recorded episodes.
+            data = [p for p in source["paths"] if p.partition("/")[0] == "data"]
+            if data != [ROBOTWIN_CODEC]:
+                raise ValueError("Select only the required RoboTwin image codec under data")
         for tree in EXTERNAL.get(destination, ()):
             if any((p + "/").startswith(tree + "/") or (tree + "/").startswith(p + "/") for p in source["paths"]):
                 raise ValueError("Source selection intersects a separately managed tree")
@@ -184,6 +194,7 @@ def verify(materials, records, read, role, *, evaluator=None):
         # source_identity reports the editable installation's registered origin.
         _bind_project(root, records, "libero-source")
     elif role == "bench-robotwin":
+        _verify_files(main, {ROBOTWIN_CODEC: "90df99c52d3f127a09f5960680113f17e8b3e25b2e3cb9117abdeb249d7a337e"})
         directory = root / "robotwin-curobo-source"
         if not (directory / "src/curobo/content/configs/robot/ur10e.xrdf").is_file():
             raise ValueError("Missing cuRobo package configuration")

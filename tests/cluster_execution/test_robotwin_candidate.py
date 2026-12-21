@@ -180,6 +180,36 @@ def test_build_is_offline_editable_and_uses_an_explicit_target(tmp_path, monkeyp
         image.extension_files(directory, ".so")
 
 
+@pytest.mark.parametrize("case", ["ok", "missing_function", "shadowed"])
+def test_final_worker_imports_the_checkout_codec_without_assets(tmp_path, monkeypatch, case):
+    checkout = tmp_path / "checkout"
+    # The upstream data directory is a namespace package. An installed regular package can shadow it.
+    codec = checkout / "data/decode_image_bit.py"
+    codec.parent.mkdir(parents=True)
+    code = "def decode_image_bit(bits): return bits\n"
+    if case != "missing_function":
+        code += "def images_encoding(images): return images\n"
+    codec.write_text(code)
+    if case == "shadowed":
+        other = tmp_path / "other/data"
+        other.mkdir(parents=True)
+        (other / "__init__.py").touch()
+        (other / codec.name).write_text(code)
+        monkeypatch.syspath_prepend(str(other.parent))
+    monkeypatch.setattr(image, "CHECKOUT", checkout)
+    for name in ("data", "data.decode_image_bit"):
+        monkeypatch.delitem(image.sys.modules, name, raising=False)
+    try:
+        if case == "ok":
+            image.verify_codec()
+        else:
+            with pytest.raises(ValueError, match="codec"):
+                image.verify_codec()
+    finally:
+        for name in ("data.decode_image_bit", "data"):
+            image.sys.modules.pop(name, None)
+
+
 def test_installed_metadata_must_match_the_full_worker_and_editable(monkeypatch):
     spec = candidate.recipe(read)
     _, _, versions, pins, *_ = candidate.wheels.candidates(candidate.ROLE, Path.read_bytes)

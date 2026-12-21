@@ -3,7 +3,7 @@
   "schema": "sim-platform-evaluation-git.v1",
   "sources": [
     {
-      "checkout": "robotwin-source",
+      "checkout": "robotwin-evaluation-source",
       "destination": "robotwin-source",
       "family": "robotwin",
       "name": "robotwin-source",
@@ -12,6 +12,7 @@
         ".gitmodules",
         "LICENSE",
         "README.md",
+        "data/decode_image_bit.py",
         "description",
         "env_cfg",
         "envs",
