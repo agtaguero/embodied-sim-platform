@@ -205,6 +205,7 @@ def compare(root, base, target, catalog, roles):
         if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
         if path in {"scripts/dev/check_robocasa_inputs.py", "scripts/dev/robocasa_recipe.py",
+                    "scripts/dev/build_robocasa_candidate.py",
                     SPECS + "robocasa/image-inputs/evaluation.json", IMAGES + "native_robocasa.py"}:
             return {"bench-robocasa"}
         if path in {"scripts/dev/check_robotwin_inputs.py", "scripts/setup/cuda_build.py"}:

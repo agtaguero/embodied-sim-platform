@@ -380,6 +380,7 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa"}),
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
+    ("scripts/dev/build_robocasa_candidate.py", {"bench-robocasa"}),
     (updates.IMAGES + "native_robocasa.py", {"bench-robocasa"}),
     (updates.SPECS + "robocasa/image-inputs/evaluation.json", {"bench-robocasa"}),
     ("scripts/dev/check_robotwin_inputs.py", {"bench-robotwin"}),

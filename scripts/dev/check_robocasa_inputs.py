@@ -219,6 +219,17 @@ def review(store, read, reserve, repack, receipt):
                 policy_source=policy, catalog_sha256=store.checksum, installed=False, native_execution=False)
 
 
+def committed_reader(root, revision):
+    @cache
+    def read(path):
+        raw = updates.git(root, "cat-file", "blob", revision + ":" + path)
+        if raw != (root / path).read_bytes():
+            raise ValueError("RoboCasa inputs differ from HEAD")
+        return raw
+
+    return read
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--material-catalog", required=True, type=Path)
@@ -237,12 +248,7 @@ def main(argv=None):
         root = sources.build.ROOT
         revision = updates.revision(root, "HEAD")
 
-        @cache
-        def read(path):
-            raw = updates.git(root, "cat-file", "blob", revision + ":" + path)
-            if raw != (root / path).read_bytes():
-                raise ValueError("RoboCasa inputs differ from HEAD")
-            return raw
+        read = committed_reader(root, revision)
 
         with tempfile.TemporaryDirectory(dir=args.scratch_root) as tmp:
             store = MaterialCatalog(args.material_catalog, args.catalog_sha256, Path(tmp))

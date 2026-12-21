@@ -387,6 +387,26 @@ python -B -m scripts.dev.check_robocasa_inputs \
 只放入选定源码，不带场景资产。临时目录随检查结束清理。成功时返回 0，报告保留上游冲突和
 `simulation_context`。此模式未执行安装、镜像构建或仿真，不改变发布目录。
 
+在获准执行固定离线构建后，把本次上下文检查的 JSON 与独立 SHA-256 一起交给[仿真候选构建器](../../scripts/dev/build_robocasa_candidate.py)。
+它需要干净的同一提交、同库基础镜像索引、构件目录、原始回执和可用的本地 Docker 基础镜像。
+构件库中已验证的原始回执副本也可以作为输入。构建前再次装配并逐项比对，不接收现成上下文。
+
+```bash
+python -B -m scripts.dev.build_robocasa_candidate \
+  --review "$CHECK" "$CHECK_SHA256" --material-catalog "$CATALOG" \
+  --base-inputs "$INPUTS" --source-receipt "$RECEIPT" --max-base-tar-bytes "$LIMIT" \
+  --limits "$LIMITS" "$LIMITS_SHA256" --peak-bytes "$PEAK" --max-cache-bytes "$CACHE_LIMIT" \
+  --scratch-directory "$SCRATCH" --scratch-free-bytes "$RESERVE" --cache-only
+```
+
+`--cache-only` 只使用本地基础镜像和有上限的构建缓存，不产生标签。经确认需要容器验证时，
+将该选项替换为 `--load-candidate "$NEW_RECEIPT_DIR"`，使用全新绝对目录。
+只允许额外载入一份 `bench-robocasa` 候选，已有同角色标签时停止。
+`request.json` 记录意向，核对镜像用户、父层、库存、提交和容量后才写 `verified.json`。
+中断后先按请求核对本地标签，不能仅凭标签认定通过。两个模式均不发布。
+构建期间导入官方评测入口，核对 50 项 Gym 注册和步数上限，保留完整依赖冲突。
+挂载只读资产后的实际执行、策略容器联调和集群资格另验。
+
 `bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
 `editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖
 和运行依赖与外部锁的冲突。源码检查成功只说明选定的文件可以还原。核对这两类冲突后，还要在目标解释器
