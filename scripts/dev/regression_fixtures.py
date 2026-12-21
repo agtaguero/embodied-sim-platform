@@ -36,9 +36,14 @@ def panda_files(repo):
         yield name, updates.git(repo, "cat-file", "blob", oid)
 
 
-def sources(wheel, read):
+def maniskill_requirement(read):
     lines = build.locked_wheel_requirements(read(LOCK))
-    pins, = [line.split()[1:] for line in lines if line.startswith("mani-skill==")]
+    requirement, = [line for line in lines if line.startswith("mani-skill==")]
+    return requirement
+
+
+def sources(wheel, read):
+    pins = maniskill_requirement(read).split()[1:]
     with wheel.open("rb") as stream:
         digest = build.copy_digest(stream)
         if "--hash=sha256:" + digest not in pins:
@@ -56,20 +61,12 @@ def sources(wheel, read):
     return digest, result
 
 
-def evaluator_files(read, store):
-    """Read the unchanged reference programs without installing an evaluator checkout."""
+def evaluator_inputs(read, store):
+    """Resolve committed evaluator inputs without opening archives or creating a checkout."""
     recipe = json.loads(read("config/runtime-specs/robocasa/evaluation-image-build.json"))
     fork = openpi_sources.robocasa_fork_inputs(read, recipe)
-    spec = json.loads(read("config/runtime-specs/policy-pi05-robocasa/source.json"))
     if not all(store.indexes_build_input(row) for row in recipe["build_inputs"]):
         raise ValueError("Unindexed RoboCasa regression input")
-    store.blob(fork["repack_sha256"])
-    openpi_sources.original_receipt(store.blob(fork["receipt_sha256"]), fork["receipt_sha256"], spec)
-    names = {row["path"] for row in spec["files"] if row["path"].startswith("packages/openpi-client/src/")}
-    names.add(openpi_sources.ENTRY)
-    files = openpi_sources.fork_files(store.root, fork["repack_sha256"], spec, include=names)
-    selected = {"openpi-robocasa-source/" + path: files[path] for path in sorted(names)}
-
     path = "scripts/eval_policy_xpolicylab.py"
     pins = set()
     for protocol in ("robotwin-easy-hard.v2", "robotwin-serial-native.v4"):
@@ -79,8 +76,21 @@ def evaluator_files(read, store):
     if len(pins) != 1:
         raise ValueError("RoboTwin evaluator protocols disagree")
     (revision, digest), = pins
-    repo = store.repository("robotwin-evaluation-source", revision)
-    payload = updates.git(repo, "cat-file", "blob", revision + ":" + path)
+    return fork, ("robotwin-evaluation-source", revision), path, digest
+
+
+def evaluator_files(read, store):
+    """Read the unchanged reference programs without installing an evaluator checkout."""
+    fork, twin, path, digest = evaluator_inputs(read, store)
+    spec = json.loads(read("config/runtime-specs/policy-pi05-robocasa/source.json"))
+    store.blob(fork["repack_sha256"])
+    openpi_sources.original_receipt(store.blob(fork["receipt_sha256"]), fork["receipt_sha256"], spec)
+    names = {row["path"] for row in spec["files"] if row["path"].startswith("packages/openpi-client/src/")}
+    names.add(openpi_sources.ENTRY)
+    files = openpi_sources.fork_files(store.root, fork["repack_sha256"], spec, include=names)
+    selected = {"openpi-robocasa-source/" + name: files[name] for name in sorted(names)}
+    repo = store.repository(*twin)
+    payload = updates.git(repo, "cat-file", "blob", twin[1] + ":" + path)
     if sha256(payload).hexdigest() != digest:
         raise ValueError("RoboTwin regression evaluator differs from the protocol lock")
     selected["robotwin-source/" + path] = payload

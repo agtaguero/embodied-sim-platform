@@ -699,6 +699,24 @@ transfer=(python3 -B -m scripts.dev.transfer_build_inputs --commit "$COMMIT"
 - 新库保留选定索引的原字节。索引里的其他对象可能未复制，不能用来做全库恢复或删除依据。
   Git 仓库、构建器、模型、资产、运行结果及站点凭据须另行准备。清单和索引留在私有存储。
 
+需要在新构建机执行[断网回归](release-images.md#生成本地软件回归回执)时，在预览前把测试材料也加入同一次转存。
+业务与测试共用一份原始 `inputs`，允许各自追加不同批次。以下命令沿用上面的 Bash 数组，预览后按新摘要执行复制。
+
+```bash
+transfer+=(--include-regression --test-catalog-chain "$TEST_CHAIN" "$TEST_CHAIN_SHA256"
+  --include-tools --include-services all)
+"${transfer[@]}"
+```
+
+- 测试与业务批次完全相同时可省略 `--test-catalog-chain`。只测软件可省略服务材料，
+  只补测数据库和版本桶用 `--include-services persistence`，只补测临时镜像仓库用 `--include-services registry`。
+  `--include-tools` 带入离线 Helm、Node 与 Nginx 测试材料。转存不启动程序或服务。
+- 在新库读取 `transfer.json` 的 `regression` 部分。测试链有追加批次时，从新库取
+  `test-catalog-chain.json`，使用 `regression.chain_file_sha256` 校验。将新库下的
+  `regression.maniskill_wheel` 相对路径拼为绝对路径。业务构建仍用原业务链。
+- 另按 `regression.required_git` 核对平台提交、Panda 固定子树和镜像仓库测试使用的历史 Dockerfile。
+  稀疏源码库需含测试所访问的所有对象，离线时不能依赖缺件自动抓取。用新路径重新执行构件检查和回归。
+
 不指定基线时按首次检查处理。省略角色则取工作站登记的现役自研角色。含导出时另传 `--export-python-image`。
 初次引导本站时显式选择已具备配方的角色。日常检查在上述命令中按需选择一个基线。
 

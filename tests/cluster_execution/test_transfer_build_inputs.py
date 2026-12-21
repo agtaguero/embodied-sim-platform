@@ -1,16 +1,24 @@
 """Transfer locked build inputs into an empty disposable store, without accessing a daemon or a site."""
 
 from hashlib import sha256
+import io
 import json
 from pathlib import Path
+import subprocess
+import tarfile
+from zipfile import ZipFile
 
 import pytest
 
-from scripts.dev import transfer_build_inputs as transfer
-from . import test_check_offline_build as checks
+from scripts.dev import regression_fixtures as fixtures, regression_service_inputs as services
+from scripts.dev import regression_tools as tools, transfer_build_inputs as transfer
+from . import test_check_offline_build as checks, test_regression_materials as regression
+from .test_plan_image_updates import commit
+from .test_regression_tools import archive
 
 
 batch, stage = checks.batch, checks.stage
+materials = regression.materials
 
 
 def arguments(batch):
@@ -26,6 +34,258 @@ def run(capsys, args):
 def copy(destination, preview, reserve=0):
     return ["--destination", str(destination), "--min-free-bytes", str(reserve),
             "--selection-sha256", preview["selection_sha256"]]
+
+
+def test_regression_transfer_is_explicit_and_never_uses_a_build_only_catalog(materials, capsys):
+    m = materials
+    lock = "".join(f"{key}==1 --hash=sha256:{m.path.name}\n" for key in ("foo", "extra", "tests"))
+    commit(m.repo, **{"config/requirements/local.lock.txt": lock})
+    preview = run(capsys, arguments(m))["selection"]
+    assert "regression" not in preview and m.tool.name not in preview["object_bytes"]
+    with pytest.raises(SystemExit, match="2"):
+        transfer.main([*arguments(m), "--include-regression"])
+    assert "locked CPython 3.10 wheel" in capsys.readouterr().err
+
+
+def add_evaluators(tmp_path, files, add):
+    # Real tiny packs and protocol registrations let the target open the two
+    # evaluators with the original fixture reader, without a source checkout.
+    twin = tmp_path / "twin"
+    twin.mkdir()
+    checks.build.git(twin, "init", "--quiet", "--template=")
+    path = "scripts/eval_policy_xpolicylab.py"
+    revision = commit(twin, **{path: "pinned"})
+    pack = subprocess.check_output(["git", "-C", twin, "pack-objects", "--revs", "--stdout"],
+                                   input=(revision + "\n").encode(), env=checks.build.local_git_env())
+    add(pack, kind="git-pack", name="robotwin-evaluation-source", version=revision,
+        root_tree=checks.build.git(twin, "rev-parse", "HEAD^{tree}"), format="git-pack-v2-sparse")
+    twin_source = dict(id="robotwin", revision=revision, files=[dict(path=path, sha256=sha256(b"pinned").hexdigest())])
+
+    fork = fixtures.openpi_sources
+    data, inventory = io.BytesIO(), []
+    with tarfile.open(fileobj=data, mode="w:gz") as tar:
+        for name in sorted(fork.PROJECT_FILES | {fork.ENTRY, "packages/openpi-client/src/entry.py"}):
+            entry = tarfile.TarInfo(name)
+            entry.size = len(name)
+            tar.addfile(entry, io.BytesIO(name.encode()))
+            inventory.append(dict(path=name, size=len(name), sha256=sha256(name.encode()).hexdigest()))
+    pins = dict(revision="a" * 40, archive_sha256="b" * 64,
+                content_sha256=sha256(json.dumps(inventory, sort_keys=True, separators=(",", ":")).encode()).hexdigest())
+    spec = dict(pins, schema="robocasa-pi05-source.v1", repo="https://github.com/robocasa-benchmark/openpi",
+                files=inventory)
+    files["config/runtime-specs/policy-pi05-robocasa/source.json"] = json.dumps(spec)
+    original = checks.raw(dict(pins, schema="robocasa-pi05-source-installation.v1", status="source_verified",
+                               model_ready=False))
+    inputs, lock = [], {"schema": "sim-platform-robocasa-fork.v1"}
+    for key, filename, body in (("repack", "openpi-robocasa-repack.tar.gz", data.getvalue()),
+                                ("receipt", "openpi-robocasa-installation.json", original)):
+        lock[key] = dict(sha256=add(body, kind="build-input", filename=filename), bytes=len(body))
+        inputs.append(dict(filename=filename, **lock[key]))
+    files["config/runtime-specs/" + fork.FORK_LOCK] = json.dumps(lock)
+    files["config/runtime-specs/robocasa/evaluation-image-build.json"] = json.dumps(dict(
+        build_inputs=inputs, openpi_fork=dict(lock="../" + fork.FORK_LOCK, lock_sha256=sha256(checks.raw(lock)).hexdigest())))
+    casa = dict(id="robocasa-openpi", revision=pins["revision"], repository=spec["repo"], files=inventory)
+    protocols = []
+    for source, names in ((casa, (fork.LOADER_PROTOCOL, fork.SIMULATION_PROTOCOL)),
+                          (twin_source, ("robotwin-easy-hard.v2", "robotwin-serial-native.v4"))):
+        for name in names:
+            raw = json.dumps(dict(id=name, sources=[source]))
+            files["config/evaluation-protocols/" + name + ".json"] = raw
+            protocols.append(dict(id=name, file=name + ".json", sha256=sha256(raw.encode()).hexdigest()))
+    files["config/evaluation-protocols/index.json"] = json.dumps(dict(protocols=protocols))
+
+
+@pytest.fixture
+def portable(materials, tmp_path, monkeypatch):
+    m = materials
+    parent = json.loads(m.catalog.read_bytes())
+    index = json.loads(m.order.read_bytes())
+    files = {}
+
+    def add(body, **metadata):
+        pin = sha256(body).hexdigest()
+        path = "blobs/sha256/" + pin[:2] + "/" + pin
+        checks.save(m.root / path, body)
+        if metadata:
+            parent["objects"][pin] = dict(path=path, bytes=len(body))
+            parent["items"][pin] = dict(metadata, state="cached", blob_sha256=pin, expected_sha256=pin)
+        return pin
+
+    m.panda = tmp_path / "panda"
+    m.panda.mkdir()
+    checks.build.git(m.panda, "init", "--quiet", "--template=")
+    monkeypatch.setattr(fixtures, "PANDA_REVISION", commit(m.panda, **{fixtures.PANDA + "/panda.xml": "xml"}))
+    lines = ["foo==1 --hash=sha256:" + m.path.name]
+    for name in ("extra", "tests"):
+        pin = add(name.encode(), kind="wheel", filename=name + "-1-py3-none-any.whl")
+        lines.append(name + "==1 --hash=sha256:" + pin)
+    files["config/requirements/local.lock.txt"] = "\n".join(lines)
+    wheel = io.BytesIO()
+    hashes = {name: sha256(name.encode()).hexdigest() for paths in fixtures.SOURCES.values() for name in paths}
+    with ZipFile(wheel, "w") as package:
+        for name in hashes:
+            package.writestr("mani_skill/" + name, name)
+    m.wheel = add(wheel.getvalue(), kind="wheel", filename="mani_skill-1-py3-none-any.whl")
+    files[fixtures.LOCK] = "mani-skill==1 --hash=sha256:" + m.wheel
+    for name in fixtures.SOURCES:
+        files["config/generation/maniskill-ppo-profiles/native_ppo_" + name + ".json"] = json.dumps(
+            dict(native_sha256=hashes))
+    add_evaluators(tmp_path, files, add)
+
+    helm, entries, _ = archive(["helm"])
+    m.helm = add(helm)
+    lock = dict(schema="sim-platform-software-tools.v1", platform="linux/amd64",
+                helm=dict(entries["helm"], archive=m.helm, size=len(helm), member="bin/helm"))
+    for name, wanted in (("node", {"node"}), ("nginx", tools.NGINX)):
+        content, members, diff = archive(wanted)
+        image = checks.layout(tmp_path / name, streams=[(content, diff[7:])])
+        image.folder.rename(m.image.folder.with_name(name))
+        add(image.upstream.read_bytes())
+        index["known_bases"][image.ref] = dict(image.record, location="images/" + name)
+        lock[name] = dict(source=image.ref, manifest=image.record["manifest"], members=members)
+    files[tools.LOCK] = json.dumps(lock)
+    service_files = {}
+    for role in services.MODES["all"]:
+        row = service_files[role] = {}
+        for field in (["archive"] if role == "distribution" else ["index", "archive"]):
+            content = (role + field).encode()
+            row[field + "_sha256"], row[field + "_bytes"] = add(content), len(content)
+    m.service = service_files["distribution"]["archive_sha256"]
+    files[services.LOCK] = json.dumps(dict(schema="sim-platform-regression-services.v1", platform="linux/amd64",
+                                           services=service_files))
+    dockerfile = "config/kubernetes/images/Dockerfile.archived"
+    history = commit(m.repo, **{dockerfile: "historical"})
+    catalog = json.loads((m.repo / checks.updates.CATALOG).read_bytes())
+    catalog["oidc-recovery"] = dict(dockerfile=dockerfile, archive=True, recipeRevision=history,
+                                     dockerfileSha256=sha256(b"historical").hexdigest())
+    files[checks.updates.CATALOG] = json.dumps(catalog)
+    m.commit = commit(m.repo, **files)
+    m.pin = checks.save(m.order, checks.raw(index))
+    # The build branch alone gained PhysX. Regression gained three other
+    # batches from the same base, with no parentage between the two branches.
+    base = json.loads(m.catalog.read_bytes())
+    physics = b"build-only"
+    digest = add(physics)
+    item = dict(kind="build-input", state="cached", filename="physx.tar.gz", expected_sha256=digest, blob_sha256=digest)
+    blob = dict(path="blobs/sha256/" + digest[:2] + "/" + digest, bytes=len(physics))
+    m.build = checks.extend(m.catalog, "physx", items={**base["items"], digest: item},
+                            objects={**base["objects"], digest: blob})
+    m.extensions = []
+    previous = m.catalog
+    for name, kind in (("test-wheels", "wheel"), ("test-fork", "build-input"), ("tests", "git-pack")):
+        for key, row in parent["items"].items():
+            if row["kind"] == kind:
+                base["items"][key] = row
+                pin = row["blob_sha256"]
+                base["objects"][pin] = parent["objects"][pin]
+        previous, pin = checks.extend(previous, name, items=base["items"], objects=base["objects"])
+        m.extensions.append((previous, pin))
+    chain = tmp_path / "test-chain.json"
+    m.chain = str(chain), checks.save(chain, transfer.catalog_chain.encode(m.pin, m.extensions))
+    m.cli = [*arguments(m), "--extend-catalog", str(m.build[0]), m.build[1], "--include-regression",
+             "--test-catalog-chain", *m.chain]
+    return m
+
+
+def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable, tmp_path, capsys):
+    m = portable
+    extras = ["--include-tools", "--include-services", "all"]
+    preview = run(capsys, m.cli + extras)
+    selection = preview["selection"]
+    tests = selection["regression"]
+    assert selection["catalog_chain"][1:] == [m.build[1]]
+    assert tests["catalog_chain"][1:] == [pin for _, pin in m.extensions]
+    assert selection["base_count"] == 3 and str(tmp_path) not in json.dumps(preview)
+    assert tests["required_git"]["panda_revision"] == fixtures.PANDA_REVISION
+    assert tests["required_git"]["panda_subtree"] == fixtures.PANDA
+    dest = tmp_path / "offline"
+    assert run(capsys, m.cli + extras + copy(dest, preview)) == dict(preview, copied=True)
+    m.root.rename(tmp_path / "original-unavailable")
+    root = dest / "materials"
+    m.order = root / selection["inputs"]
+    flags = ["--catalog-chain", str(root / "catalog-chain.json"), selection["chain_file_sha256"],
+             "--include-regression", "--test-catalog-chain", str(root / "test-catalog-chain.json"),
+             tests["chain_file_sha256"]]
+    assert run(capsys, arguments(m) + flags + extras) == preview
+    inputs = str(m.order), m.pin
+    moved = [(root / path.relative_to(m.root), pin) for path, pin in m.extensions]
+    kit = regression.kit.stage(m.repo, m.commit, tmp_path / "kit", 0, inputs, moved)
+    assert kit["debs"] == [m.deb.name, m.tool.name] and len(kit["wheels"]) == 3
+    result = fixtures.prepare(m.panda, root / tests["maniskill_wheel"], tmp_path / "assets", catalog=moved[-1])
+    assert result["maniskill_wheel"] == m.wheel and len(result["evaluator_materials"]["objects"]) == 3
+    commands = tools.stage(m.repo, m.commit, inputs, tmp_path / "tools", 0)
+    assert commands["lock_sha256"] == tests["tools_lock_sha256"]
+    staged = services.stage(m.repo, root, tmp_path / "services", "all")
+    assert staged["lock_sha256"] == tests["services_lock_sha256"] and len(staged["files"]) == 5
+    assert staged["archive_recipe"]["commit"] == tests["required_git"]["archive_recipe"]["recipeRevision"]
+
+
+@pytest.mark.parametrize("mode", [None, "persistence", "registry"])
+def test_regression_uses_the_build_chain_by_default_and_limits_optional_files(portable, capsys, mode):
+    m = portable
+    args = [*arguments(m), "--catalog-chain", *m.chain, "--include-regression"]
+    if mode:
+        args.extend(["--include-services", mode])
+    selection = run(capsys, args)["selection"]
+    test = selection["regression"]
+    assert test["catalog_chain"] == selection["catalog_chain"]
+    assert test["chain_file_sha256"] == selection["chain_file_sha256"] == m.chain[1]
+    assert selection["base_count"] == 1 and m.helm not in selection["object_bytes"]
+    assert ("archive_recipe" in test["required_git"]) == (mode == "registry")
+    assert (m.service in selection["object_bytes"]) == (mode == "registry")
+    pg = json.loads((m.repo / services.LOCK).read_bytes())["services"]["postgres"]
+    assert (pg["archive_sha256"] in selection["object_bytes"]) == (mode == "persistence")
+    assert m.wheel in selection["object_bytes"] and m.tool.name in selection["object_bytes"]
+
+
+@pytest.mark.parametrize("input_name", ["wheel", "helm", "service", "tool"])
+@pytest.mark.parametrize("missing", [True, False])
+def test_bad_regression_material_is_never_published(portable, tmp_path, capsys, monkeypatch, input_name, missing):
+    m = portable
+    args = m.cli + ["--include-tools", "--include-services", "all"]
+    pin = m.tool.name if input_name == "tool" else getattr(m, input_name)
+    source = m.root / "blobs/sha256" / pin[:2] / pin
+    original = Path.open
+
+    def metadata_only(file, *a, **kw):
+        assert file != source
+        return original(file, *a, **kw)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", metadata_only)
+        preview = run(capsys, args)
+    if missing:
+        source.unlink()
+    else:
+        source.write_bytes(b"x" * source.stat().st_size)
+    dest = tmp_path / "offline"
+    with pytest.raises(SystemExit, match="2"):
+        transfer.main(args + copy(dest, preview))
+    assert not (dest / "materials").exists()
+    if not missing:
+        assert "digest mismatch" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("fault", ["no-selector", "bad-pin", "repeat", "wrong-chain", "changed-scope"])
+def test_invalid_regression_selection_cannot_create_a_destination(portable, tmp_path, capsys, fault):
+    m = portable
+    preview = run(capsys, m.cli)
+    args = m.cli[:]
+    if fault == "no-selector":
+        args.remove("--include-regression")
+    elif fault == "bad-pin":
+        args[-1] = "0" * 64
+    elif fault == "repeat":
+        args.extend(["--test-catalog-chain", *m.chain])
+    elif fault == "wrong-chain":
+        # The build catalog cannot supply the test-only fixtures.
+        args = args[:-3]
+    else:
+        args.append("--include-tools")
+    target = tmp_path / "offline"
+    with pytest.raises(SystemExit, match="2"):
+        transfer.main(args + copy(target, preview))
+    assert not target.exists()
 
 
 def test_restage_without_source_or_unselected_blobs(stage, tmp_path, monkeypatch, capsys):
