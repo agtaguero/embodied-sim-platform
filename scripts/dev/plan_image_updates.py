@@ -73,7 +73,10 @@ MIMICGEN_LOCKS = {
 STANDARD = {role: name for name, role in build.STANDARD_ROLES.items()}
 # These local proposals consume the native stages and the shared Debian lock.
 # Their registered Dockerfiles still select the preserved implementations.
-NATIVE_PROPOSALS = {"bench-libero", "bench-robocasa", "policy-openvla-oft", "policy-openpi", "policy-openpi-robocasa"}
+OPENPI_ROLES = {"policy-openpi", "policy-openpi-robocasa"}
+ROBODOJO_ROLES = {"bench-robodojo", "policy-pi05-robodojo"}
+SDIST_ROLES = ROBODOJO_ROLES | OPENPI_ROLES | {"bench-robotwin", "policy-octo"}
+NATIVE_PROPOSALS = SDIST_ROLES | {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
 CONTROL_ONLY = (
     "local_platform/app/", "local_platform/migration/", "local_platform/persistence/migrations/",
     "local_platform/persistence/identity_migrations/", "local_platform/cluster_execution/ledger/",
@@ -194,10 +197,21 @@ def compare(root, base, target, catalog, roles):
             return {"bench-robotwin"}
         if path in {"scripts/dev/build_candidate_sdists.py", "scripts/dev/sdist_products.py",
                     "scripts/dev/sdist_worker.py"}:
-            return {"bench-robotwin", "policy-octo", "bench-robodojo", "policy-pi05-robodojo",
-                    "policy-openpi", "policy-openpi-robocasa"}
-        if path in {ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py"}:
-            return {"bench-robodojo", "policy-pi05-robodojo"}
+            return SDIST_ROLES
+        # These scripts are pinned together in build_candidate_sdists.SCRIPTS, including the shared driver.
+        if path in {"scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
+                    "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
+            return SDIST_ROLES | {"bench-libero"}
+        if path in {ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py", "scripts/dev/robodojo_candidate.py",
+                    IMAGES + "native_robodojo.py", SPECS + "robodojo/image-inputs/candidate.json"}:
+            return ROBODOJO_ROLES
+        if path == SPECS + "robodojo/image-inputs/evaluation-products.lock.json":
+            return {"bench-robodojo"}
+        if path == SPECS + "policy-robodojo-pi05/image-inputs/policy-products.lock.json":
+            return {"policy-pi05-robodojo"}
+        if path in {"scripts/dev/octo_candidate.py", IMAGES + "octo.dockerfile.inc", IMAGES + "native_octo.py",
+                    SPECS + "policy-octo/image-inputs/candidate.json"}:
+            return {"policy-octo"}
         if path in {build.REPLAY_WHEELS, "scripts/dev/check_robocasa_replay_inputs.py"}:
             return {"replay-robocasa"}
         if path == "scripts/dev/check_candidate_sources.py":
@@ -222,19 +236,20 @@ def compare(root, base, target, catalog, roles):
                     "scripts/dev/probe_robocasa_candidate.py",
                     SPECS + "robocasa/image-inputs/evaluation.json", IMAGES + "native_robocasa.py"}:
             return {"bench-robocasa"}
-        if path in {"scripts/dev/check_robotwin_inputs.py", "scripts/setup/cuda_build.py"}:
+        if path in {"scripts/dev/check_robotwin_inputs.py", "scripts/setup/cuda_build.py", "scripts/dev/robotwin_candidate.py",
+                    "scripts/dev/robotwin_toolchain.py", IMAGES + "native_robotwin.py",
+                    SPECS + "robotwin/image-inputs/evaluation.json", SPECS + "robotwin/image-inputs/curobo-v0.7.8.ref"}:
             return {"bench-robotwin"}
         for role, candidates in WHEEL_INPUTS.items():
             if path in candidates:
                 return {role} | locks.get(path, set())
         if path in {LIBERO_INPUTS, SPECS + "libero/image-inputs/evaluation.json",
                     IMAGES + "native_libero.py", SPECS + "libero/image-inputs/evaluation-products.lock.json",
-                    "scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
-                    "scripts/dev/libero_candidate.py",
-                    SPECS + "libero/image-inputs/egl-toolchain.lock.json", "scripts/dev/libero_toolchain.py",
-                    "scripts/dev/libero_recipe.py", "scripts/dev/check_libero_materials.py", "scripts/dev/libero_abi.py",
-                    "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
+                    "scripts/dev/libero_candidate.py", "scripts/dev/libero_recipe.py",
+                    "scripts/dev/check_libero_materials.py", "scripts/dev/libero_abi.py"}:
             return {"bench-libero"}
+        if path in {SPECS + "libero/image-inputs/egl-toolchain.lock.json", "scripts/dev/libero_toolchain.py"}:
+            return {"bench-libero", "bench-robotwin", *OPENPI_ROLES}
         # The evaluator reviews the replay source products, their runtime lock and the shared Debian set.
         if path == SPECS + "maniskill/debian-bookworm-amd64.lock.json":
             return locks.get(path, set()) | NATIVE_PROPOSALS
@@ -244,13 +259,16 @@ def compare(root, base, target, catalog, roles):
             return {"bench-robocasa", "policy-openpi", "policy-openpi-robocasa"}
         if path == "scripts/dev/openpi_workspace.py":
             return {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo"}
-        if path in {OPENPI_INPUTS, OPENPI_BUILD_TOOLS, OPENPI_LEROBOT, "scripts/dev/check_openpi_materials.py",
+        if path in {OPENPI_BUILD_TOOLS, "scripts/dev/check_openpi_materials.py"}:
+            # Only the RoboDojo policy stages Hatchling. The simulator never reads these tools.
+            return OPENPI_ROLES | {"policy-pi05-robodojo"}
+        if path in {OPENPI_INPUTS, OPENPI_LEROBOT,
                     "scripts/dev/openpi_lerobot.py", "scripts/dev/ingest_openpi_source.py",
                     "scripts/dev/ingest_openpi_tools.py", "scripts/dev/build_openpi_lerobot.py",
                     "scripts/dev/openpi_wheel_worker.py", SPECS + "policy-pi05/openpi-native.json",
                     SPECS + "policy-pi05/openpi-products.lock.json", IMAGES + "openpi.dockerfile.inc",
                     IMAGES + "native_openpi.py", "scripts/dev/openpi_candidate.py", "scripts/dev/openpi_products.py"}:
-            return {"policy-openpi", "policy-openpi-robocasa"}
+            return OPENPI_ROLES
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}
         if path in {".dockerignore", ".gitattributes", "scripts/dev/build_capability_image.py",
@@ -273,7 +291,8 @@ def compare(root, base, target, catalog, roles):
         if path == IMAGES + "native_graphics.py":
             return native | NATIVE_PROPOSALS
         if path in {"scripts/dev/prepare_mimicgen_sdists.py", LOCKS + "native-builder.lock.txt"}:
-            return {role for role, _ in SOURCE_BUILDS.values()} | {"bench-libero"}
+            extras = SDIST_ROLES if path == LOCKS + "native-builder.lock.txt" else set()
+            return {role for role, _ in SOURCE_BUILDS.values()} | {"bench-libero"} | extras
         if path in {"scripts/dev/prepare_worker_wheels.py", "scripts/dev/wheel_inputs.py"}:
             return native | (python & STANDARD.keys()) | NATIVE_PROPOSALS
         if path in build.HOST_LOCK_SOURCES:

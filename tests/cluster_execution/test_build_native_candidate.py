@@ -36,7 +36,8 @@ def inputs():
 
 
 @pytest.mark.parametrize("role,target", [(RC, "robocasa-bench"), (OFT, "oft-candidate"), (LIBERO, "libero-bench"),
-                                         *candidate.openpi.TARGETS.items()])
+                                         *candidate.openpi.TARGETS.items(), *candidate.robodojo.TARGETS.items(),
+                                         ("policy-octo", "octo-candidate"), ("bench-robotwin", "robotwin-bench")])
 @pytest.mark.parametrize("tag", [None, TAG])
 def test_build_command_never_routes_to_a_remote_or_creates_unrequested_tags(tmp_path, tag, role, target):
     if tag:
@@ -299,3 +300,61 @@ def test_openpi_roles_require_the_correct_worker_and_shared_source_receipt(monke
     options.libero_products = None
     with pytest.raises(ValueError):
         candidate.validate_scope(options, dict(review, role=OFT, schema=candidate.oft.SCHEMA), SHA)
+
+
+@pytest.mark.parametrize("role,adapter,field", [
+    ("bench-robotwin", candidate.robotwin, "sdist_products"),
+    ("policy-octo", candidate.octo, "octo_products"),
+    ("bench-robodojo", candidate.robodojo, "robodojo_products"),
+    ("policy-pi05-robodojo", candidate.robodojo, "robodojo_products"),
+])
+def test_offline_role_cannot_mix_products_or_reuse_a_different_review(monkeypatch, tmp_path, role, adapter, field):
+    monkeypatch.setattr(candidate.build, "git", lambda *a: "")
+    directory = tmp_path / "products"
+    directory.mkdir()
+    alias = tmp_path / "other"
+    alias.symlink_to(directory)
+    review = dict(source_commit=SHA, role=role, schema=adapter.SCHEMA, enrolled=False, built=False,
+                  release_eligible=False, catalog_sha256="c" * 64, base_inputs_sha256="d" * 64)
+    options = Namespace(role=role, source_receipt=None, base_inputs=tmp_path / "base", max_base_tar_bytes=10,
+                        material_catalog=tmp_path / "catalog", scratch_free_bytes=37, **{field: directory})
+    errors = [{field: None}, {field: alias}, {"source_receipt": alias}, {"openpi_products": directory}]
+    faults = [dict(built=True), dict(release_eligible=True), dict(schema="other"), dict(enrolled=True)]
+    if role == "bench-robotwin":
+        options.compiler_archive = tmp_path / "gcc"
+        options.compiler_archive.touch()
+        options.cuda_directory = tmp_path / "cuda"
+        options.cuda_directory.mkdir()
+        review.update(double_build_checked=True, products_sha256="e" * 64, torch_cuda_arch_list="8.9", compiled=False)
+        tail = (directory, "e" * 64, options.compiler_archive, options.cuda_directory, "8.9")
+        errors.extend([{"compiler_archive": None}, {"cuda_directory": alias}, {"cuda_directory": None}])
+        faults.extend([dict(double_build_checked=False), dict(compiled=True)])
+    else:
+        errors.extend([{"compiler_archive": alias}, {"cuda_directory": directory}])
+        if role == "policy-octo":
+            tail = (directory,)
+        else:
+            tail = (role, directory)
+            review["upstream_dependencies_satisfied"] = False
+            faults.append(dict(upstream_dependencies_satisfied=True))
+    candidate.validate_scope(options, review, SHA)
+    for fault in faults:
+        with pytest.raises(ValueError):
+            candidate.validate_scope(options, {**review, **fault}, SHA)
+    for change in errors:
+        with pytest.raises(ValueError):
+            candidate.validate_scope(Namespace(**{**vars(options), **change}), review, SHA)
+
+    def recheck(store, read, commit, reserve, base, limit, *args):
+        assert (commit, reserve, base, limit) == (SHA, 37, (options.base_inputs, "d" * 64), 10)
+        assert args == tail
+        return review.copy()
+
+    monkeypatch.setattr(candidate, "MaterialCatalog", lambda *args: Namespace(root=tmp_path))
+    monkeypatch.setattr(adapter, "recipe", lambda read: dict(base_image="a", runtime_python_image="b"))
+    monkeypatch.setattr(adapter, "review", recheck)
+    monkeypatch.setattr(candidate.docker, "resolve_bindings", lambda *a: a)
+    bindings, arguments = candidate.prepare(options, review, SHA, tmp_path)
+    assert bindings == (options.base_inputs, "d" * 64, arguments, tmp_path)
+    with pytest.raises(ValueError, match="Reassembled"):
+        candidate.prepare(options, dict(review, extra=True), SHA, tmp_path)

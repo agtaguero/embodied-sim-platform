@@ -22,7 +22,9 @@ def commit(repo, **files):
     return build.git(repo, "rev-parse", "HEAD")
 
 
-HELD_NATIVE = {"bench-libero", "bench-robocasa", "policy-openvla-oft", "policy-openpi", "policy-openpi-robocasa"}
+SDIST_USERS = {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo",
+               "bench-robodojo", "bench-robotwin", "policy-octo"}
+HELD_NATIVE = SDIST_USERS | {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
 
 
 @pytest.fixture
@@ -357,7 +359,13 @@ def test_wheel_stage_rebuilds_supported_python_roles_and_flags_native_proposals(
 def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo, path):
     commit(repo, **{path: "new origin hashes"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(result, "hold") == {"bench-libero"} and not scope(result)
+    held = {"bench-libero"}
+    if path in {"scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
+                "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
+        held |= SDIST_USERS
+    if path.endswith(("egl-toolchain.lock.json", "libero_toolchain.py")):
+        held |= {"bench-robotwin", "policy-openpi", "policy-openpi-robocasa"}
+    assert scope(result, "hold") == held and not scope(result)
 
 
 @pytest.mark.parametrize("path", [updates.OPENPI_INPUTS, updates.OPENPI_BUILD_TOOLS, updates.OPENPI_LEROBOT,
@@ -368,11 +376,14 @@ def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo
                                   "config/runtime-specs/policy-pi05/openpi-products.lock.json",
                                   "scripts/dev/openpi_candidate.py", "scripts/dev/openpi_products.py",
                                   updates.IMAGES + "native_openpi.py", updates.IMAGES + "openpi.dockerfile.inc"])
-def test_openpi_raw_selection_targets_just_the_two_affected_policy_roles(repo, path):
+def test_openpi_selection_includes_robodojo_only_for_its_build_tools(repo, path):
     commit(repo, **{path: "shared"})
     plan = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(plan, "hold") == {"policy-openpi", "policy-openpi-robocasa"}
-    assert len(scope(plan, "unchanged")) == 20 and not scope(plan)
+    held = {"policy-openpi", "policy-openpi-robocasa"}
+    if path in {updates.OPENPI_BUILD_TOOLS, "scripts/dev/check_openpi_materials.py"}:
+        held.add("policy-pi05-robodojo")
+    assert scope(plan, "hold") == held
+    assert len(scope(plan, "unchanged")) == 22 - len(held) and not scope(plan)
 
 
 @pytest.mark.parametrize("file", ["scripts/dev/build_candidate_sdists.py", "scripts/dev/sdist_products.py",
@@ -387,7 +398,9 @@ def test_source_tool_review_only_reaches_consumers(repo, file):
     assert len(scope(plan, "unchanged")) == 22 - len(targets) and not scope(plan)
 
 
-@pytest.mark.parametrize("file", [updates.ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py"])
+@pytest.mark.parametrize("file", [updates.ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py",
+                                  "scripts/dev/robodojo_candidate.py", updates.IMAGES + "native_robodojo.py",
+                                  updates.SPECS + "robodojo/image-inputs/candidate.json"])
 def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, file):
     commit(repo, **{file: "revised projection"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
@@ -411,6 +424,17 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     (updates.IMAGES + "native_robocasa.py", {"bench-robocasa"}),
     (updates.SPECS + "robocasa/image-inputs/evaluation.json", {"bench-robocasa"}),
     ("scripts/dev/check_robotwin_inputs.py", {"bench-robotwin"}),
+    ("scripts/dev/robotwin_candidate.py", {"bench-robotwin"}),
+    ("scripts/dev/robotwin_toolchain.py", {"bench-robotwin"}),
+    (updates.IMAGES + "native_robotwin.py", {"bench-robotwin"}),
+    (updates.SPECS + "robotwin/image-inputs/evaluation.json", {"bench-robotwin"}),
+    (updates.SPECS + "robotwin/image-inputs/curobo-v0.7.8.ref", {"bench-robotwin"}),
+    (updates.SPECS + "robodojo/image-inputs/evaluation-products.lock.json", {"bench-robodojo"}),
+    (updates.SPECS + "policy-robodojo-pi05/image-inputs/policy-products.lock.json", {"policy-pi05-robodojo"}),
+    ("scripts/dev/octo_candidate.py", {"policy-octo"}),
+    (updates.IMAGES + "native_octo.py", {"policy-octo"}),
+    (updates.IMAGES + "octo.dockerfile.inc", {"policy-octo"}),
+    (updates.SPECS + "policy-octo/image-inputs/candidate.json", {"policy-octo"}),
     ("scripts/setup/cuda_build.py", {"bench-robotwin"}),
     (updates.IMAGES + "Dockerfile.vla", {"policy-openvla-oft"}),
     (updates.SPECS + "robotwin/image-inputs/source.json", {"bench-robotwin"}),
@@ -651,7 +675,10 @@ def test_source_build_changes_only_select_the_consuming_native_roles(repo, path,
     commit(repo, **{path: "changed"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result) == roles
-    assert scope(result, "hold") == ({"bench-libero"} if "replay-libero-cpu" in roles else set())
+    held = {"bench-libero"} if "replay-libero-cpu" in roles else set()
+    if path == "config/requirements/native-builder.lock.txt":
+        held |= SDIST_USERS
+    assert scope(result, "hold") == held
 
 
 def test_mimicgen_lock_consumers_follow_real_recipe_reads_but_task_stays_shared(repo):

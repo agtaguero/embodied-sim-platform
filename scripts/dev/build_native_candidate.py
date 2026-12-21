@@ -13,31 +13,55 @@ from . import build_capability_image as build, build_staged_image as single
 from . import check_oft_inputs as oft, check_robocasa_inputs as robocasa, native_candidate_context as shared
 from . import libero_candidate as libero, local_build_inventory as inventory, offline_docker as docker
 from . import offline_staging, openpi_candidate as openpi, robocasa_recipe
+from . import octo_candidate as octo, robodojo_candidate as robodojo, robotwin_candidate as robotwin
 from .image_materials import MaterialCatalog
 
 
 TARGETS = {robocasa.ROLE: "robocasa-bench", oft.ROLE: "oft-candidate", libero.ROLE: "libero-bench",
-           **openpi.TARGETS}
+           **openpi.TARGETS, octo.ROLE: octo.TARGET, robotwin.ROLE: "robotwin-bench", **robodojo.TARGETS}
+PRODUCT_ARGUMENTS = {
+    libero.ROLE: "libero_products", octo.ROLE: "octo_products", robotwin.ROLE: "sdist_products",
+    **dict.fromkeys(openpi.TARGETS, "openpi_products"), **dict.fromkeys(robodojo.TARGETS, "robodojo_products"),
+}
 
 
 def validate_scope(options, reviewed, commit):
     if (reviewed["source_commit"] != commit or reviewed["role"] != options.role
             or build.git(build.ROOT, "status", "--porcelain")):
         raise ValueError("Use a clean checkout of the reviewed role and commit")
+    product = PRODUCT_ARGUMENTS.get(options.role)
+    supplied = {key for key in set(PRODUCT_ARGUMENTS.values()) if getattr(options, key, None) is not None}
+    if supplied != ({product} if product else set()):
+        raise ValueError("Supply only the product directory for the reviewed role")
+    if product:
+        directory = getattr(options, product)
+        if not directory.is_dir() or directory.resolve() != directory:
+            raise ValueError("Use an ordinary absolute product directory")
+    compiler = getattr(options, "compiler_archive", None)
+    cuda = getattr(options, "cuda_directory", None)
+    if options.role == robotwin.ROLE:
+        if (compiler is None or cuda is None or not compiler.is_file() or compiler.resolve() != compiler
+                or not cuda.is_dir() or cuda.resolve() != cuda or reviewed.get("schema") != robotwin.SCHEMA
+                or reviewed.get("compiled") is not False or reviewed.get("double_build_checked") is not True):
+            raise ValueError("RoboTwin requires its reviewed compiler, CUDA and double-built toppra inputs")
+    elif compiler is not None or cuda is not None:
+        raise ValueError("Only RoboTwin accepts compiler inputs")
+    if options.role in {*robodojo.TARGETS, robotwin.ROLE, octo.ROLE}:
+        if (options.source_receipt is not None or reviewed.get("release_eligible") is not False
+                or reviewed.get("enrolled") is not False or reviewed.get("built") is not False):
+            raise ValueError("Use an unbuilt candidate review and catalog sources")
+        if options.role == octo.ROLE:
+            octo.validate_scope(options, reviewed)
+        if options.role in robodojo.TARGETS and (
+                reviewed.get("schema") != robodojo.SCHEMA or reviewed.get("upstream_dependencies_satisfied") is not False):
+            raise ValueError("RoboDojo requires a reviewed dependency profile with its recorded exceptions")
+        return
     if options.role in openpi.TARGETS:
-        if options.libero_products is not None:
-            raise ValueError("An OpenPI build cannot reuse the LIBERO product directory")
         return openpi.validate_scope(options, reviewed)
-    if options.openpi_products is not None:
-        raise ValueError("Only OpenPI roles accept --openpi-products")
     if options.role == libero.ROLE:
-        products = options.libero_products
-        if (options.source_receipt is not None or products is None or not products.is_dir()
-                or products.resolve() != products or reviewed.get("schema") != libero.SCHEMA
+        if (options.source_receipt is not None or reviewed.get("schema") != libero.SCHEMA
                 or reviewed.get("double_build_checked") is not True or reviewed.get("release_eligible") is not False):
             raise ValueError("LIBERO requires a reviewed double build and its ordinary product directory")
-    elif options.libero_products is not None:
-        raise ValueError("Only bench-libero accepts --libero-products")
     elif options.role == robocasa.ROLE:
         if (options.source_receipt is None
                 or reviewed["simulation_context"]["schema"] != "sim-platform-robocasa-simulation-context.v1"):
@@ -72,6 +96,21 @@ def prepare(options, expected, commit, scratch):
         base = options.base_inputs, expected["base_inputs_sha256"]
         report = openpi.reassemble(store, read, options, expected, commit, base)
         recipe = openpi.recipe(read)
+    elif options.role == octo.ROLE:
+        base = options.base_inputs, expected["base_inputs_sha256"]
+        report = octo.reassemble(store, read, options, expected, commit, base)
+        recipe = octo.recipe(read)
+    elif options.role == robotwin.ROLE:
+        base = options.base_inputs, expected["base_inputs_sha256"]
+        report = robotwin.review(store, read, commit, options.scratch_free_bytes, base, options.max_base_tar_bytes,
+                                 options.sdist_products, expected["products_sha256"], options.compiler_archive,
+                                 options.cuda_directory, expected["torch_cuda_arch_list"])
+        recipe = robotwin.recipe(read)
+    elif options.role in robodojo.TARGETS:
+        base = options.base_inputs, expected["base_inputs_sha256"]
+        report = robodojo.review(store, read, commit, options.scratch_free_bytes, base, options.max_base_tar_bytes,
+                                 options.role, options.robodojo_products)
+        recipe = robodojo.recipe(read)
     else:
         raise ValueError("Unsupported native candidate role")
     if report != expected:
@@ -185,14 +224,17 @@ def solve(options, engine_fd, scratch):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--review", nargs=2, required=True, metavar=("FILE", "SHA256"))
     parser.add_argument("--limits", nargs=2, required=True, metavar=("FILE", "SHA256"))
     parser.add_argument("--role", choices=sorted(TARGETS), required=True)
     parser.add_argument("--source-receipt", type=Path, help="Required for the RoboCasa simulator and OpenPI fork")
     external = parser.add_mutually_exclusive_group()
-    external.add_argument("--openpi-products", type=Path, help="Reviewed product wheels for the two OpenPI workers")
-    external.add_argument("--libero-products", type=Path, help="Required double-build directory for bench-libero")
+    for name in sorted(set(PRODUCT_ARGUMENTS.values())):
+        roles = sorted(role for role, arg in PRODUCT_ARGUMENTS.items() if arg == name)
+        external.add_argument("--" + name.replace("_", "-"), type=Path, help="Reviewed wheels for " + ", ".join(roles))
+    parser.add_argument("--compiler-archive", type=Path, help="RoboTwin compiler input")
+    parser.add_argument("--cuda-directory", type=Path, help="RoboTwin CUDA redistributables")
     for name in ("base-inputs", "material-catalog", "scratch-directory"):
         parser.add_argument("--" + name, required=True, type=Path)
     for name in ("max-base-tar-bytes", "peak-bytes", "scratch-free-bytes"):

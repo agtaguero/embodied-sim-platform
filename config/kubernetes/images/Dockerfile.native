@@ -227,3 +227,23 @@ RUN --network=none python -B /opt/native-build/native_robodojo.py --verify polic
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_execution.robodojo_peer"]
+
+# Build the pinned CUDA extensions offline. Keep both compilers in this intermediate stage.
+FROM native-runtime AS robotwin-curobo-build
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl NUMBA_CACHE_DIR=/tmp/numba
+COPY --chown=1000:1000 native-materials/robotwin-tools/ /opt/robotwin-tools/
+COPY --chmod=0444 native-materials/robotwin-build.json /opt/native-build/robotwin-build.json
+RUN --network=none --mount=type=tmpfs,target=/tmp,size=8589934592 \
+    /app/.runtimes/envs/robotwin/bin/python -I -B config/kubernetes/images/native_robotwin.py --build
+
+FROM native-runtime AS robotwin-bench
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl NUMBA_CACHE_DIR=/tmp/numba
+ENV PATH=/app/.runtimes/tools/bin:$PATH SIM_PLATFORM_ROBOTWIN_CACHE=/tmp/robotwin NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display
+COPY --chmod=0444 native-materials/robotwin-build.json /opt/native-build/robotwin-build.json
+COPY --from=robotwin-curobo-build /app/.runtimes/sources/robotwin-site/ /app/.runtimes/envs/robotwin/lib/python3.11/site-packages/
+COPY --from=robotwin-curobo-build /app/.runtimes/sources/robotwin-curobo-source/src/curobo/curobolib/*.so /app/.runtimes/sources/robotwin-curobo-source/src/curobo/curobolib/
+RUN --network=none --mount=type=tmpfs,target=/tmp \
+    /app/.runtimes/envs/robotwin/bin/python -I -B config/kubernetes/images/native_robotwin.py --verify
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
