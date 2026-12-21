@@ -17,13 +17,18 @@ MODEL_RECEIPT = "verified-evaluation-model.json"
 def validate_replicas(config):
     if not isinstance(config.evaluation_input_replicas, dict):
         raise ValueError("Evaluation replicas must be indexed by execution profile")
+    environments = None
     for name, replica in config.evaluation_input_replicas.items():
         profile = config.profiles.get(name)
         if config.artifact_backend != "s3" or profile is None or not isinstance(replica, dict):
             raise ValueError("Evaluation replicas require a registered object-backed profile")
         if not set(profile.handlers) <= {"service.native", "service.native_preflight",
                                          "service.model_qualification", "service.native_catalog"}:
-            raise ValueError("Evaluation input replicas require a native evaluation profile")
+            if environments is None:
+                from ..environment_routes import source_replica_profiles
+                environments = source_replica_profiles(config)
+            if name not in environments:
+                raise ValueError("Evaluation replicas require a native evaluation or scoped environment profile")
         areas = {area for area in ("source", "model") if getattr(profile, area + "_artifact")}
         fields = areas | ({"claim"} if "source" in areas else set())
         if not areas or set(replica) != fields or any(

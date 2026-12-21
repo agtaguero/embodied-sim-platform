@@ -1326,6 +1326,78 @@ def test_object_input_volume_class_and_capacity_are_frozen(rig, monkeypatch):
         rig.executor._validate_pod_spec(attempt, pod)
 
 
+def environment_source(rig):
+    gpu = GPUClass("render", "fixture", 8192, {"nvidia.com/gpu.product": "fixture",
+                   "execution.sim-platform.io/gpu-sharing": "exclusive"})
+    ref = "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@"
+    binding = {"ref": ref + "3", "sha256": "c" * 64, "file_count": 3,
+               "expanded_bytes": 128 * 1024**2, "layout": "libero-native/libero-vla-default.v1"}
+    profile = replace(rig.profile, id="libero", resources=Resources(1, 512, 4096, 1024),
+                      gpu_class=gpu, source_artifact=binding,
+                      handlers=("runtime.probe", "service.evaluation_preflight", "service.evaluation"))
+    config = replace(rig.config, artifact_backend="s3", volumes=(), profiles={profile.id: profile},
+                     callback_url="https://api/internal/v1", routes={"generic_run.libero": profile.id},
+                     evaluation_input_replicas={profile.id: {"claim": "assets", "source": "d" * 64}})
+    return config, profile, ref
+
+
+@pytest.mark.parametrize("handler", ["runtime.probe", "service.evaluation_preflight", "service.evaluation"])
+def test_environment_job_reuses_the_same_sealed_source_at_registered_mounts(rig, handler):
+    from local_platform.cluster_execution.artifacts import MANIFEST_FILE, OBJECT_SCHEMA, digest
+
+    config, profile, ref = environment_source(rig)
+    descriptor = {"path": MANIFEST_FILE, "size_bytes": 329, "sha256": "f" * 64}
+    revisions = {
+        ref + "1": {"sha256": "b" * 64, "files": [descriptor]},
+        ref + "3": {"sha256": "c" * 64, "files": [
+            {"path": "runtime-data.zip", "size_bytes": 64 * 1024**2, "sha256": "8" * 64}]},
+    }
+    rig.executor.artifacts = SimpleNamespace(resolve=lambda project, name: revisions[name])
+    rig.executor.configuration = config
+    payload = {"schema": OBJECT_SCHEMA, "artifact_ref": ref + "1", "artifact_manifest_sha256": "b" * 64,
+               "invocation": {}, "input_subdirectory": "bundle", "input_manifest_sha256": digest([]),
+               "inputs": descriptor}
+    request = rig.executor.frozen_request(handler=handler, profile_id=profile.id, payload=payload)
+    assert request["payload"]["source_inputs"]["ref"] == ref + "3"
+    attempt = rig.store.create(scope="tests", run_id="env", namespace=config.namespace, request=request)
+    job = rig.executor._manifest(attempt)
+    pod = job["spec"]["template"]["spec"]
+    assert job["metadata"]["annotations"]["execution.sim-platform.io/volume-inputs"] == attempt["request_sha256"]
+    assert [v["persistentVolumeClaim"] for v in pod["volumes"] if v["name"] == "published-source"] == [
+        {"claimName": "assets", "readOnly": True}]
+    source = "c" * 64 + "/source"
+    for container in (*pod["initContainers"], *pod["containers"]):
+        env = {v["name"]: v.get("value") for v in container["env"]}
+        assert json.loads(env["SIM_PLATFORM_EVALUATION_INPUT_SEALS"]) == {"source": "d" * 64}
+        mounts = [m for m in container["volumeMounts"] if m["name"] == "published-source"]
+        assert mounts and all(m["readOnly"] for m in mounts)
+        paths = {m["mountPath"]: m["subPath"] for m in mounts}
+        assert paths[config.input_root + "/source"] == source
+        if container in pod["containers"]:
+            for name in ("assets", "bddl_files", "init_files"):
+                root = config.runtime_root + "/.runtimes/sources/libero-source/libero/libero/"
+                assert paths[root + name] == source + "/" + name
+
+
+def test_environment_replicas_require_a_scoped_standalone_source_only_profile(rig):
+    config, profile, ref = environment_source(rig)
+    for routes in ({}, {"generic_run": profile.id}, {"generic_run.unknown": profile.id},
+                   {"generic_run.robotwin": profile.id}, {"generic_run.libero": "missing"}):
+        with pytest.raises(ValueError):
+            replace(config, routes=routes)
+    for changes in ({"handlers": (*profile.handlers, "service.native")},
+                    {"handlers": profile.handlers[:-1]}, {"source_artifact": None},
+                    {"resources": Resources(1, 512, 0, 1024), "gpu_class": None}):
+        with pytest.raises(ValueError):
+            replace(config, profiles={profile.id: replace(profile, **changes)})
+    model = {"ref": ref + "2", "sha256": "a" * 64}
+    with pytest.raises(ValueError, match="profile"):
+        replace(config, profiles={profile.id: replace(profile, model_artifact=model)},
+                model_input_claims={profile.id: "model"},
+                evaluation_input_replicas={profile.id: {"claim": "assets", "source": "d" * 64,
+                                                         "model": "e" * 64}})
+
+
 def _input_job(rig, mode, areas, model_bytes=640 * 1024**2):
     from local_platform.cluster_execution.artifact_store.bundles import validate_bundle
     from local_platform.cluster_execution.artifact_store.storage import MIB

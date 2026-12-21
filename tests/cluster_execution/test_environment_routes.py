@@ -60,6 +60,24 @@ def test_configuration_rejects_unknown_scope_missing_handler_and_cpu():
         service(libero=replace(target, resources=Resources(2, 4096, 0, 2048), gpu_class=None))
 
 
+@pytest.mark.parametrize("benchmark, layout", [
+    ("libero", "libero-native/libero-vla-default.v1"),
+    ("libero", "libero-suite/libero-suite-goal-stove"),
+    ("robocasa", "robocasa-native/pretrain-v4"),
+    ("robocasa", "robocasa-mimicgen/OpenFridgeDrawer"),
+    ("robotwin", "robotwin-native/serial-easy-v4-bundle"),
+    ("simpler", "simpler-native/visual-matching-v1"),
+])
+def test_environment_rejects_another_benchmarks_registered_source(benchmark, layout):
+    binding = {"ref": "artifact://default/7919afa8-7045-4d4c-b22a-5a14b4d23bed@3",
+               "sha256": "c" * 64, "file_count": 3, "expanded_bytes": 128 * 1024**2, "layout": layout}
+    target = replace(profile("env", "a"), source_artifact=binding)
+    cluster = service(**{benchmark: target})
+    assert environment_profile(cluster, benchmark)[1] == target
+    with pytest.raises(ValueError, match="registered source"):
+        service(maniskill=target)
+
+
 def test_one_eligible_profile_and_legacy_mapping_cannot_capture_an_unconfigured_benchmark(tmp_path):
     target = profile("env", "a")
     cluster = service(maniskill=target)

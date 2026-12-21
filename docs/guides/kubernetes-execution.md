@@ -83,6 +83,13 @@ profile 的 `routes` 为可信业务
 `service.evaluation`，不能带策略容器或外部模型宿主。使用 CPU 物理仍需满足
 原生执行的设备要求。示例映射不提供可直接发布的镜像或显存验收证明。
 
+对象存储模式下，环境镜像可以复用同一基准已登记的 `source_artifact`。
+例如 LIBERO 的 `libero-native/libero-vla-default.v1` 可提供资源、BDDL 和初始状态。
+为 `generic_run.libero` 指向的 profile 配置 `evaluation_input_replicas` 的 `claim` 和
+`source` 后，检查、预检和运行共享已封存的只读目录。该 profile 只能包含上述三个入口，
+不能绑定模型。缺少封存配置时，按原有流程逐任务准备已绑定的输入。无需外部输入的镜像
+可以不绑定 source。登记回放轨迹不保证场景资源齐全，仍需实际运行检查。
+
 一旦配置其中一条，只有明确列出的基准才能发起环境检查和通用运行。未列出的
 基准仍可浏览，不会回退到唯一候选或通用镜像。未启用分基准路由的站点保留
 原有 `runtime_inspection` 和 `generic_run` 行为。模型评测仍使用已登记的
@@ -810,7 +817,7 @@ LIBERO 官方示范回放镜像使用 `config/runtime-specs/libero/generation-im
 文件数和展开大小配置 profile 的 `source_artifact`，布局选 `libero-suite/<登记来源 ID>`。
 Worker 读回固定版本并在私有输入卷校验各树摘要。原生回放使用来源动作及复位条件，软件渲染器须通过 llvmpipe 身份核验。
 
-ManiSkill 公开回放的 `gen-maniskill` 镜像固定了 [PhysX 库](release-images.md#maniskill-生成镜像的-physx-库)。
+ManiSkill 公开回放的 `gen-maniskill` 镜像固定了 [PhysX 库](release-images.md#maniskill-仿真镜像的-physx-库)。
 从 `config/generation/maniskill-public-replays.json` 选择来源 ID，在安装根外的空目录打包。
 
 ```bash
