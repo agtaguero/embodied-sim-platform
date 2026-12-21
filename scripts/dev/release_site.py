@@ -375,7 +375,7 @@ def settings_digest(values, *expected):
 
 
 def live_readback(site, state, registry, legacy=None, *, require_bindings=False, values_fingerprint=None,
-                  baseline_fingerprint=None):
+                  baseline_fingerprint=None, cpu_settings=None):
     release = site["release"]
     helm = [*site["helm"], "-n", site["namespace"]]
     kubectl = [*site["kubectl"], "-n", site["namespace"]]
@@ -386,6 +386,13 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
     status()
     values = command_json([*helm, "get", "values", release, "--all", "-o", "json"])
     settings = settings_digest(values, values_fingerprint)
+    if cpu_settings is not None:
+        # The initial --values file omits chart defaults. Compare the exact submitted
+        # overrides to that revision and bind the effective worker configuration too.
+        version = state["current"]["revision"][1:]
+        supplied = command_json([*helm, "get", "values", release, "--revision", version, "-o", "json"])
+        settings_digest(supplied, cpu_settings[0])
+        settings_digest(values["clusterConfiguration"], cpu_settings[1])
     if not require_bindings:
         site = site_for_revision(site, values)
     remaining = check_values(site, state, values, legacy)

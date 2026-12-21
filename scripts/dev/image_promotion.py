@@ -822,7 +822,7 @@ def run(args, catalog):
         elif records(inventory.read(state_path)) != plan["images"]:
             raise ValueError("Confirmed revision differs from the supplied plan")
         elif getattr(args, "cpu_plan", None):
-            cpu.confirmed(site, args, plan, directory)
+            cpu.confirmed(site, args, plan, directory, values)
         args.command, args.revision = "confirm", rev
         operate(args, catalog, site, requested_bindings=bindings, request=request, applied_chart=applied)
         return _cleanup_after_commit(args, catalog, site, completed, "promote", rev)
@@ -1117,13 +1117,15 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             plan = request.plan if request else manual_plan(args.plan)
             proposed_state = proposed(state, plan, args.expected, catalog, proof)
             pilot = cpu.check_publication(site, args, catalog, state, plan, proofs)
-            if pending and (pilot.fields if pilot else {}) != pilot_fields:
-                raise ValueError("The pending release belongs to another CPU qualification")
             if pending and pending != proposed_state:
                 raise ValueError("Finish or withdraw the pending release first")
             values = request.derived() if request else inventory.read(args.values)
             values["releaseImageBindings"] = image_bindings(values)
             check_values(site, proposed_state, values, legacy)
+            if pilot:
+                pilot.fields.update(cpu.settings(values))
+            if pending and (pilot.fields if pilot else {}) != pilot_fields:
+                raise ValueError("The pending release belongs to another CPU qualification or settings")
             external = release_workloads.selected(site, proposed_state, values)
             auxiliaries = release_helm.selected(site, values)
             overlay = image_overlay(values)
@@ -1227,6 +1229,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("Resume the pending rollback to confirm its original enrollment")
                 overlay = _prepared_overlay(prepared_path, args.revision, prepared_digest)
                 match = {"values_fingerprint": delivery_fields["deliveryValuesSha256"]} if delivery_fields else {}
+                if pilot_fields:
+                    match["cpu_settings"] = pilot_fields[cpu.VALUES], pilot_fields[cpu.CONFIG]
                 if pending["rollback"]:
                     revision = pending["rollback"]["revision"]
                     accepted = observed_settings(_observation(directory, revision))

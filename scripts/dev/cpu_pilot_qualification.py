@@ -20,6 +20,8 @@ else:
 GROUP = "cpuPilotQualificationSha256"
 SITE = "cpuPilotSiteSha256"
 INPUTS = "cpuPilotInputsSha256"
+VALUES = "cpuPilotValuesSha256"
+CONFIG = "cpuPilotConfigurationSha256"
 STAGE = "cpuPilotStage"
 
 
@@ -47,11 +49,20 @@ def marked(site, receipt):
     return path.exists() and STAGE in inventory.read(path)
 
 
-def journal(site, pending):
+def settings(values):
+    config = values["clusterConfiguration"]
+    checks.pilot_worker(config)
+    return {VALUES: release.fingerprint(values), CONFIG: release.fingerprint(config)}
+
+
+def journal(site, pending, *, accepted=False):
     """Keep the live site and accepted input identity across an interrupted first upgrade."""
-    keys = (GROUP, SITE, INPUTS)
+    keys = (GROUP, SITE, INPUTS, VALUES, CONFIG)
     if not pending or not set(keys).intersection(pending):
         return {}
+    # A completed historical observation may predate both pins. Never infer them for an open journal.
+    if accepted and not {VALUES, CONFIG}.intersection(pending):
+        keys = (GROUP, SITE, INPUTS)
     fields = {key: pending.pop(key, None) for key in keys}
     if (any(not isinstance(v, str) or not checks.SHA.fullmatch(v) for v in fields.values())
             or fields[SITE] != release.fingerprint(site)):
@@ -63,13 +74,17 @@ def _inputs(args, plan):
     return release.fingerprint([args.cpu_review[1], args.cpu_plan[1], plan])
 
 
-def confirmed(site, args, plan, directory):
+def confirmed(site, args, plan, directory, values):
     """A retry after commit may no longer have the staged receipts. Never requalify at this point."""
     evidence._read(*args.cpu_plan)
     evidence._read(*args.cpu_review)
-    fields = journal(site, inventory.read(directory / ("observed-" + plan["revision"] + ".json")))
+    fields = journal(site, inventory.read(directory / ("observed-" + plan["revision"] + ".json")), accepted=True)
     if fields.get(INPUTS) != _inputs(args, plan):
         raise ValueError("A different CPU pilot owns this confirmed release")
+    if VALUES in fields:
+        submitted = dict(values, releaseImageBindings=release_site.image_bindings(values))
+        if any(fields[k] != v for k, v in settings(submitted).items()):
+            raise ValueError("Confirmed CPU pilot settings differ from the requested release")
 
 
 class Trial:

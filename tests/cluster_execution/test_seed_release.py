@@ -55,7 +55,11 @@ class Seed:
             self.receipts[role] = Path(source)
             pins[role] = flow.pin("formal.invalid", role, digest)
         worker = pins.pop("worker-data")
-        self.desired = dict(images=pins, clusterConfiguration={"profiles": [dict(id="cpu", image=worker)]})
+        source = Path(__file__).resolve().parents[2] / "config/kubernetes/workstation-cpu.example.json"
+        config = json.loads(source.read_bytes())["clusterConfiguration"]
+        config["profiles"][0]["image"] = worker
+        self.desired = dict(images=pins, clusterConfiguration=config)
+        self.explicit = None
         ledger.write(self.values, self.desired)
         self.live = None
 
@@ -133,6 +137,10 @@ class Seed:
         assert revision == "r" + str(self.version)
         assert not flow.check_values(site, state, self.live, legacy)
         assert self.live["releaseImageBindings"] == flow.image_bindings(self.live)
+        if "cpu_settings" in options:
+            given, effective = options["cpu_settings"]
+            flow.cpu.release_site.settings_digest(self.explicit or self.live, given)
+            flow.cpu.release_site.settings_digest(self.live["clusterConfiguration"], effective)
         return dict(legacyBindings={}, imageBindingsDigest=flow.bindings_digest(revision, flow.image_overlay(self.live)))
 
 
@@ -424,6 +432,118 @@ def test_failed_before_upgrade_can_retry_the_same_plan_from_an_unchanged_seed(se
     assert accepted["current"]["revision"] == "r2" and accepted["rollback"] is None
     assert flow.records(accepted) == seed.reviewed["images"] and not seed.pending.exists()
     assert seed.upgrades == 2 and seed.sweeps == 1
+
+
+def test_first_release_requires_the_cpu_import_handler(seed):
+    config = seed.desired["clusterConfiguration"]
+    config["profiles"][0]["handlers"].remove("cli.dataset_transfer")
+    ledger.write(seed.values, seed.desired)
+    with pytest.raises(ValueError, match="handler"):
+        seed.call("reserve")
+    assert not seed.pending.exists() and not seed.formal.copies and not seed.upgrades
+
+
+@pytest.mark.parametrize("first", ["reserve", "prepare"])
+def test_initial_retry_cannot_silently_change_execution_settings(seed, first):
+    seed.call(first)
+    original = seed.pending.read_bytes()
+    copies = deepcopy(seed.formal.copies)
+    alternate = deepcopy(seed.desired)
+    alternate["clusterConfiguration"]["dispatch_workers"] += 1
+    ledger.write(seed.values, alternate)
+    with pytest.raises(ValueError, match="CPU"):
+        seed.call("prepare")
+    assert seed.pending.read_bytes() == original and not seed.state.exists()
+    assert seed.formal.copies == copies and not seed.upgrades
+    ledger.write(seed.values, seed.desired)
+    seed.call()
+    assert not seed.pending.exists() and seed.upgrades == 1
+
+
+@pytest.mark.parametrize("change", ["settings", "effective-config", "input-only"])
+def test_initial_confirmation_binds_the_formal_cpu_values(seed, change):
+    seed.fail = "after"
+    with pytest.raises(subprocess.CalledProcessError):
+        seed.call()
+    journal = seed.pending.read_bytes()
+    correct = deepcopy(seed.live)
+    if change == "settings":
+        seed.live["clusterConfiguration"]["dispatch_workers"] += 1
+    elif change == "effective-config":
+        seed.live["clusterConfiguration"]["profiles"][0]["handlers"].remove("cli.dataset_transfer")
+        seed.explicit = correct
+    else:
+        seed.live["namespaceQuota"] = {"pods": "10"}
+    with pytest.raises(ValueError, match="settings|configuration"):
+        seed.call("confirm")
+    assert seed.pending.read_bytes() == journal and not seed.state.exists()
+    assert not (seed.state.parent / "observed-r2.json").exists()
+    assert seed.upgrades == 1 and not seed.sweeps
+    seed.explicit = correct
+    seed.live = dict(correct, defaultedByChart=True)
+    seed.call("confirm")
+    assert not seed.pending.exists() and ledger.read(seed.state)["current"]["revision"] == "r2"
+
+
+def test_seed_journal_never_guesses_settings_for_an_interrupted_upgrade(seed):
+    seed.fail = "after"
+    with pytest.raises(subprocess.CalledProcessError):
+        seed.call()
+    original = ledger.read(seed.pending)
+    for missing in ((flow.cpu.VALUES,), (flow.cpu.CONFIG,), (flow.cpu.VALUES, flow.cpu.CONFIG)):
+        old = {k: v for k, v in original.items() if k not in missing}
+        ledger.write(seed.pending, old)
+        with pytest.raises(ValueError, match="Incomplete CPU"):
+            seed.call("confirm")
+        assert ledger.read(seed.pending) == old and not seed.state.exists()
+    ledger.write(seed.pending, original)
+    seed.call("confirm")
+    observed = seed.state.parent / "observed-r2.json"
+    current = ledger.read(observed)
+    assert current[flow.cpu.VALUES] == original[flow.cpu.VALUES]
+    assert current[flow.cpu.CONFIG] == original[flow.cpu.CONFIG]
+    ledger.write(seed.values, dict(seed.desired, changed=True))
+    with pytest.raises(ValueError, match="CPU pilot settings"):
+        seed.call()
+    ledger.write(seed.values, seed.desired)
+    # Compatibility applies only to historical observations, never to pending work.
+    ledger.write(observed, {k: v for k, v in current.items() if k not in missing})
+    seed.call()
+    assert seed.upgrades == 1 and not seed.pending.exists()
+
+
+@pytest.mark.parametrize("drift", ["explicit", "effective", "none"])
+def test_formal_readback_compares_overrides_and_effective_config_separately(monkeypatch, drift):
+    site = dict(helm=["helm"], kubectl=["kubectl"], release="station", namespace="short")
+    config = {"dispatch_workers": 1}
+    values = dict(clusterConfiguration=config)
+    pins = tuple(map(flow.cpu.release.fingerprint, (values, config)))
+    commands = []
+
+    def observe(command):
+        commands.append(command[3:])
+        assert command[:3] == ["helm", "-n", "short"]
+        if command[3] == "status":
+            return dict(version=12, info=dict(status="deployed"))
+        if "--all" in command:
+            effective = dict(dispatch_workers=2) if drift == "effective" else config
+            return dict(clusterConfiguration=effective, defaultedByChart=True)
+        assert command[3:] == ["get", "values", "station", "--revision", "12", "-o", "json"]
+        return dict(values, unexpected=True) if drift == "explicit" else values
+
+    class Matched(Exception):
+        pass
+
+    def stop(*args):
+        assert drift == "none"
+        raise Matched
+
+    api = flow.cpu.release_site
+    monkeypatch.setattr(api, "command_json", observe)
+    monkeypatch.setattr(api, "check_values", stop)
+    with pytest.raises(Matched if drift == "none" else ValueError):
+        api.live_readback(site, {"current": {"revision": "r12"}}, None, require_bindings=True, cpu_settings=pins)
+    assert len(commands) == 3
 
 
 def test_interrupted_after_upgrade_requires_explicit_confirmation(seed):

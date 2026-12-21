@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 if __package__:
     from . import image_promotion, pilot_image_checks, plan_image_release as release
@@ -188,6 +189,10 @@ def _api_targets(endpoints):
 
 def pilot_worker(config):
     """Verify every operation used by the first CPU dataset on the actual worker."""
+    if not __package__:
+        root = str(Path(__file__).resolve().parents[2])
+        if root not in sys.path:
+            sys.path.insert(0, root)
     from local_platform.cluster_execution.configuration import ClusterConfiguration
     from local_platform.cluster_execution.protocol import AttemptProtocol
 
