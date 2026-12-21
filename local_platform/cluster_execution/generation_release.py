@@ -14,7 +14,7 @@ SHA = re.compile(r"[0-9a-f]{64}")
 def validate_publication(value, configuration):
     if value is None:
         return
-    if (not isinstance(value, dict) or set(value) != {"claim", "recipes"}
+    if (not isinstance(value, dict) or set(value) - {"routes"} != {"claim", "recipes"}
             or configuration.artifact_backend != "s3" or configuration.volumes):
         raise ValueError("Generation publication requires fixed image and S3 inputs and a dedicated cache PVC")
     dns_label(value["claim"], "generation input PVC")
@@ -24,6 +24,15 @@ def validate_publication(value, configuration):
                    or not isinstance(v, str) or not re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", v)
                    for k, v in recipes.items())):
         raise ValueError("Generation publications must identify specific recipe versions")
+    routes = value.get("routes", {})
+    if (not isinstance(routes, dict) or any(key not in recipes or not isinstance(route, str)
+                                            or route not in configuration.routes for key, route in routes.items())):
+        raise ValueError("Publication routes must bind a published recipe to an existing execution route")
+
+
+def publication_route(config, recipe):
+    overrides = config.generation_publication.get("routes", {})
+    return overrides.get(recipe["id"], "generation." + recipe["provider"])
 
 
 def binding(config, profile, recipe):
@@ -31,15 +40,23 @@ def binding(config, profile, recipe):
     version = publication["recipes"].get(recipe["id"])
     if version is None:
         raise ValueError("此配方版本尚未发布")
-    route = "generation." + recipe["provider"]
+    route = publication_route(config, recipe)
     if (config.routes.get(route) != profile.id or profile.external_host is not None
             or not {"generation.freeze", "cli.generation"} <= set(profile.handlers)):
         raise ValueError("配方发布的固定镜像、执行配置或路由不匹配")
     # Several recipes can share a provider. The source archive belongs to
     # exactly one task even when the publication route and image are identical.
-    from .artifact_store import source_layout
+    from .artifact_store import libero_inputs, source_layout
     layout = (profile.source_artifact or {}).get("layout", "")
-    if layout.startswith(source_layout.PREFIX):
+    suite = recipe["provider"] == "libero_suite_source_replay"
+    if layout.startswith(libero_inputs.PREFIX) != suite:
+        raise ValueError("LIBERO 套件回放需要专用的示范来源")
+    if suite:
+        source, _ = source_layout.registration(layout)
+        if (recipe.get("benchmark_id") != source["benchmark_id"] or recipe.get("task_id") != source["task_id"]
+                or recipe.get("official_source_id") != source["id"]):
+            raise ValueError("LIBERO 配方与固定来源的任务或源数据不匹配")
+    elif layout.startswith(source_layout.PREFIX):
         definition, _ = source_layout.registration(layout)
         if (recipe.get("benchmark_id") != "robocasa" or recipe.get("task_id") != source_layout.task_id(layout)
                 or recipe.get("official_source_id") != definition["source"]["id"]):
@@ -124,7 +141,7 @@ def retire_cache(store, config, key, *, lookup_recipe):
         raise ValueError("A generation publication and exact cache key are required")
     for recipe_id in config.generation_publication["recipes"]:
         recipe = lookup_recipe(recipe_id)
-        profile = config.profiles[config.routes["generation." + recipe["provider"]]]
+        profile = config.profiles[config.routes[publication_route(config, recipe)]]
         if binding(config, profile, recipe)["key"] == key:
             raise ValueError("当前发布版本仍引用此输入")
     with store.unit_of_work(read_only=True):

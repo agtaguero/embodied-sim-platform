@@ -273,6 +273,34 @@ PostgreSQL 采用 READ COMMITTED 和按固定顺序取得的事务锁，SQLite �
 }
 ```
 
+对于共用 provider 但需要不同来源的配方，在 `generation_publication.routes` 中按配方 ID 指定已存在的执行路由。
+例如把这两段映射并入同一份 S3 配置，两个 profile 可使用同一镜像，各自登记对应的固定 `source_artifact`。
+
+```json
+{
+  "routes": {
+    "generation.stove": "replay-stove",
+    "generation.drawer": "replay-drawer"
+  },
+  "generation_publication": {
+    "claim": "generation-inputs",
+    "recipes": {
+      "libero.libero_goal.turn_on_the_stove.source_replay.v1": "r1",
+      "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1": "r1"
+    },
+    "routes": {
+      "libero.libero_goal.turn_on_the_stove.source_replay.v1": "generation.stove",
+      "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1": "generation.drawer"
+    }
+  }
+}
+```
+
+上述示例的布局分别是 `libero-suite/libero-suite-goal-stove` 和 `libero-suite/libero-suite-90-close-top-drawer`。
+发布前核对 LIBERO 的 provider、基准、任务和登记来源。已显式指定的路由缺失或来源不符时停止，
+没有单独指定的配方仍使用 `generation.<provider>`。修改或撤下映射后重新核对发布目标，旧目标不能授权新路由。
+若仅路由名改变，固定输入与配置不变，已封存的输入可以复用。缓存回收按同一规则检查每份现行发布及在途任务。
+
 自定义数据或权重先发布到本项目的对象库，再把带修订号的引用和清单摘要登记到 profile 的
 `source_artifact` 或 `model_artifact`。源包须符合所选原生配方的布局与内容合同。发布新配置后，
 编排器在后台用作业镜像下载、逐文件校验、解包并检查原生依赖。目录显示准备状态和失败原因。

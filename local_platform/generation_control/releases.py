@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from local_platform.execution_errors import AttemptFenced
 from local_platform.cluster_execution.artifacts import digest as artifact_digest
 from local_platform.cluster_execution.artifact_store.generation_cache import pin
-from local_platform.cluster_execution.generation_release import CACHE_MOUNT, binding
+from local_platform.cluster_execution.generation_release import CACHE_MOUNT, binding, publication_route
 from local_platform.cluster_execution.recipe_freeze import target_lock
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
 from local_platform.generation.catalog import recipe_definitions
@@ -47,7 +47,7 @@ class GenerationReleases:
             row = declared_recipe(recipe_id)
         except ValueError as error:
             raise HTTPException(404, str(error)) from error
-        route = "generation." + row["provider"]
+        route = publication_route(self.config, row)
         try:
             profile = self.runner.executor.resolve_profile(route, "cli.generation")
             selected = binding(self.config, profile, row)
