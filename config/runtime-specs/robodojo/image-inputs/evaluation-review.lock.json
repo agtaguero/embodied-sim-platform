@@ -1,0 +1,39 @@
+{
+  "schema": "sim-platform-robodojo-software.v1",
+  "role": "bench-robodojo",
+  "selection_sha256": {
+    "worker": "1c8db3c167b08224add3f30ca73c33909f9ad22cbb03fd35af3a08590dc45528",
+    "backend": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "sources": "88699f529736d30e5ad40b9a4c8506e5f0da81010e0dd1a92ab8d87531e39022",
+    "editable_sources": "7423c606706776e47e9bb36d801e4c1d50116e681c67182d7f669ecd6d41c841"
+  },
+  "package_lock_sha256": "39db9e04c581f912fdee614b563602b3d6cb9919ab75e7377b364f4d0d5f0657",
+  "policy_files": 112,
+  "proposal_sha256": "3eedd80cd3fdde1fb4895c98ac9e44d59ba046194ccb6ef91024a1ec407cc0dd",
+  "products_lock_sha256": "f488e837c9f71af1d38342cf7a1bb7e3294ecea685c21664b69c3c419f45bbcc",
+  "wheel_lock_sha256": "090b8e92acf5729ccb1b6e8490ec0df039685bc57d14d93044bf0a4a27be136a",
+  "profile_review": {
+    "exceptions": [
+      {
+        "package": "isaacsim-kernel",
+        "requirement": "fastapi==0.115.7",
+        "selected": "0.121.3",
+        "status": "recorded-conflict",
+        "version": "5.1.0.0"
+      }
+    ],
+    "profile": "robodojo",
+    "sha256": "825cfacbb9540ed237fa5ca190abf4e04127dc36f57dd85387bedefe5108d023"
+  },
+  "selected_extras": {
+    "aiobotocore": [
+      "boto3"
+    ],
+    "pyjwt": [
+      "crypto"
+    ],
+    "trimesh": [
+      "easy"
+    ]
+  }
+}

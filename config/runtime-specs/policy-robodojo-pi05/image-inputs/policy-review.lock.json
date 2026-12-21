@@ -1,0 +1,51 @@
+{
+  "schema": "sim-platform-robodojo-software.v1",
+  "role": "policy-pi05-robodojo",
+  "selection_sha256": {
+    "worker": "1f71fd695c2c2d96458b8286a5c4e8d62e26e7fd9a95f4f2645b0650addff38c",
+    "backend": "2efd642fdac1f6e6bea36aad7f3eb4031e0f6f6e1012fc0028af871ed845bb1f",
+    "sources": "dd88d463b7bb6eeaace37100b8f5a672fcd2e5aacab44968d0677a5e074f54c5",
+    "editable_sources": "0771f953cb9e0e33242e93a4e23df62bd75b74b443b1973cc782bd62b3a08a03"
+  },
+  "package_lock_sha256": "ae5ec29cf5fef5e8ae419088b6bb9b6731a8945790f0988058361d6c6e0f2f9a",
+  "policy_files": 112,
+  "proposal_sha256": "3eedd80cd3fdde1fb4895c98ac9e44d59ba046194ccb6ef91024a1ec407cc0dd",
+  "products_lock_sha256": "dff3c72c0a28fb64bff7cb0a6e56639b498cee8e544b49f89921964dbd6cae3e",
+  "wheel_lock_sha256": "fa8ff4f956bd2b034de60d5cfdf9f76c07a1d86f1a6dfa9bbfa09398b48f1f41",
+  "profile_review": {
+    "exceptions": [
+      {
+        "package": "lerobot",
+        "requirement": "rerun-sdk<0.27.0,>=0.24.0",
+        "selected": "0.22.1",
+        "status": "recorded-conflict",
+        "version": "0.4.4"
+      }
+    ],
+    "profile": "policy-robodojo-pi05",
+    "sha256": "825cfacbb9540ed237fa5ca190abf4e04127dc36f57dd85387bedefe5108d023"
+  },
+  "selected_extras": {
+    "etils": [
+      "epath",
+      "epy"
+    ],
+    "fsspec": [
+      "gcs",
+      "http"
+    ],
+    "huggingface-hub": [
+      "cli",
+      "hf-transfer"
+    ],
+    "imageio": [
+      "ffmpeg"
+    ],
+    "jax": [
+      "cuda12"
+    ],
+    "jax-cuda12-plugin": [
+      "with-cuda"
+    ]
+  }
+}

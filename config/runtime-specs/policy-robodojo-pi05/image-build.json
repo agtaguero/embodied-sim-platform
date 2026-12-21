@@ -1,0 +1,100 @@
+{
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:4b4c524dc3dce996864e030c7bd9c6b0e517597189fee48f48e05b499442444b",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "backend_wheels": {
+    "lock": "../policy-pi05/editable-backend.lock.txt",
+    "lock_sha256": "fa4979d03a77b539da60f7f2fd07f26d4b78a494a64cbb241ecdaee31036e603"
+  },
+  "schema": "sim-platform-runtime-build.v1",
+  "runtimes": [
+    {
+      "name": "policy-robodojo-pi05",
+      "python": "/app/.runtimes/python/worker/bin/python3.11",
+      "version": "3.11",
+      "lock": "policy-linux-amd64-cp311.lock.txt",
+      "lock_sha256": "fa8ff4f956bd2b034de60d5cfdf9f76c07a1d86f1a6dfa9bbfa09398b48f1f41",
+      "imports": [
+        "torch",
+        "openpi",
+        "openpi_client"
+      ],
+      "editable_sources": [
+        {
+          "checkout": "robodojo-source/XPolicyLab",
+          "directory": "robodojo-source/XPolicyLab/policy/Pi_05/openpi/packages/openpi-client",
+          "distribution": "openpi-client",
+          "version": "0.1.0"
+        },
+        {
+          "checkout": "robodojo-source/XPolicyLab",
+          "directory": "robodojo-source/XPolicyLab/policy/Pi_05/openpi",
+          "distribution": "openpi",
+          "version": "0.1.0"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "checkout": "robodojo-source",
+      "destination": "robodojo-source",
+      "family": "robodojo",
+      "name": "robodojo-source",
+      "paths": [
+        ".gitignore",
+        ".gitmodules",
+        "LICENSE",
+        "env_cfg"
+      ]
+    },
+    {
+      "checkout": "robodojo-source/XPolicyLab",
+      "component": "XPolicyLab",
+      "destination": "robodojo-source/XPolicyLab",
+      "family": "robodojo",
+      "name": "robodojo-xpolicy",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "XPolicyLab.py",
+        "__init__.py",
+        "client_server",
+        "model_template.py",
+        "policy/Pi_05/__init__.py",
+        "policy/Pi_05/deploy.py",
+        "policy/Pi_05/deploy.yml",
+        "policy/Pi_05/model.py",
+        "policy/Pi_05/openpi/LICENSE",
+        "policy/Pi_05/openpi/LICENSE_GEMMA.txt",
+        "policy/Pi_05/openpi/README.md",
+        "policy/Pi_05/openpi/packages",
+        "policy/Pi_05/openpi/pyproject.toml",
+        "policy/Pi_05/openpi/scripts/__init__.py",
+        "policy/Pi_05/openpi/scripts/compute_norm_stats.py",
+        "policy/Pi_05/openpi/scripts/process_data.py",
+        "policy/Pi_05/openpi/scripts/serve_policy.py",
+        "policy/Pi_05/openpi/scripts/train.py",
+        "policy/Pi_05/openpi/scripts/train_pytorch.py",
+        "policy/Pi_05/openpi/scripts/train_test.py",
+        "policy/Pi_05/openpi/src",
+        "policy/Pi_05/openpi/uv.lock",
+        "policy/__init__.py",
+        "pyproject.toml",
+        "setup_policy_server.py",
+        "utils/checkpoint_resolver.py",
+        "utils/data_loader.py",
+        "utils/debug_env_client.py",
+        "utils/live_frames.py",
+        "utils/load_file.py",
+        "utils/openai_responses.py",
+        "utils/process_data.py",
+        "utils/robot"
+      ]
+    }
+  ]
+}

@@ -12,17 +12,12 @@ import subprocess
 import tempfile
 from zipfile import BadZipFile, ZipFile
 
-from packaging.requirements import Requirement
-from packaging.utils import canonicalize_name
-
-from . import build_capability_image as build, check_candidate_sources as sources, check_candidate_wheels as wheels
-from . import evaluation_sources, plan_image_updates as updates
-from .image_materials import MaterialCatalog
-
-try:
-    import tomllib
-except ImportError:
-    import tomli as tomllib
+if __package__:
+    from . import build_capability_image as build
+    from .image_materials import MaterialCatalog
+else:
+    import build_capability_image as build
+    from image_materials import MaterialCatalog
 
 
 ROLE = "bench-robotwin"
@@ -103,6 +98,15 @@ def extensions(repo):
 
 
 def requirements(repo, versions, present):
+    # Only the candidate review resolves dependency metadata. Standard staging
+    # replays the reviewed declarations against the same source and wheel bytes.
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+    try:
+        import tomllib
+    except ImportError:
+        import tomli as tomllib
+
     project = tomllib.loads((repo / "pyproject.toml").read_text())
     cfg = configparser.ConfigParser(interpolation=None)
     cfg.read_string((repo / "setup.cfg").read_text())
@@ -150,9 +154,16 @@ def target(version_file, cpp_extension, versions, arch_list):
 
 
 def torch_target(store, pin, filename, versions, arch_list):
+    from . import check_candidate_wheels as wheels
+
     if not filename or not wheels.inspect(store, filename, pin, True):
         raise ValueError("A verified target Torch wheel is required for architecture checks")
-    with ZipFile(store.blob(pin)) as wheel:
+    return staged_torch_target(store.blob(pin), versions, arch_list)
+
+
+def staged_torch_target(path, versions, arch_list):
+    """Inspect the already hash-checked wheel without loading Torch or a device."""
+    with ZipFile(path) as wheel:
         def module(path):
             matches = [entry for entry in wheel.infolist() if entry.filename == path]
             if len(matches) != 1 or not 0 < matches[0].file_size <= 1024**2:
@@ -175,6 +186,9 @@ def cuda_inputs(script):
 
 
 def review(store, read, reserve, tag_ref, arch_list):
+    from . import check_candidate_sources as sources, check_candidate_wheels as wheels
+    from . import evaluation_sources, plan_image_updates as updates
+
     selected = evaluation_sources.selection(read, ROLE)
     source, _ = sources.stage(selected, ROLE, read, store, store.scratch, reserve)
     repo = store.scratch / "sources/robotwin-curobo-source"
@@ -201,6 +215,8 @@ def review(store, read, reserve, tag_ref, arch_list):
 
 
 def main(argv=None):
+    from . import plan_image_updates as updates
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--material-catalog", required=True, type=Path)
     parser.add_argument("--catalog-sha256", required=True)

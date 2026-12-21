@@ -31,7 +31,14 @@ def test_registered_products_fill_exactly_the_remaining_slots(role, count):
     if role == BENCH:
         antlr = json.loads(read("config/runtime-specs/libero/image-inputs/evaluation-products.lock.json"))
         assert pins["antlr4-python3-runtime"] == antlr["wheels"]["antlr4-python3-runtime"]["sha256"]
-    assert json.loads(read(candidate.updates.CATALOG))[role]["dockerfile"].endswith("Dockerfile.robodojo")
+    entry = json.loads(read(candidate.updates.CATALOG))[role]
+    assert entry["dockerfile"] == candidate.updates.IMAGES + "Dockerfile.native"
+    assert entry["target"] == candidate.TARGETS[role]
+    recipe = json.loads(read(entry["materials"]))
+    runtime, = recipe["runtimes"]
+    assert recipe["sources"] == candidate.dojo.selection(read, role)
+    assert runtime["name"] == candidate.wheels.PROFILES[role]
+    assert read(candidate.updates.native_lock_path(entry["materials"], runtime)) == candidate.locked_lines(versions, pins)
 
 
 @pytest.mark.parametrize("key", ["system_packages", "base_image", "sources_sha256", "dependency_profile_sha256"])
@@ -165,9 +172,11 @@ def test_raw_pip_check_and_installed_profile_must_agree(tmp_path, role, fault):
 
 
 @pytest.mark.parametrize("role", [BENCH, POLICY])
-def test_private_candidate_targets_run_separate_unprivileged_checks(role):
+def test_registered_targets_run_separate_unprivileged_checks(role):
     text = read("config/kubernetes/images/Dockerfile.native").decode().split("FROM native-with-python AS robodojo-tools")[1]
+    text = text.split("FROM native-dependencies AS robotwin-curobo-build")[0]
     assert "OMNI_KIT_ACCEPT_EULA" not in text
+    assert "prepare_robodojo_kit" not in text and "materialize_robodojo_kit" not in text
     assert all(line.startswith("RUN --network=none ") for line in text.splitlines() if line.startswith("RUN "))
     assert text.index("USER 1000:1000") < text.index("native_robodojo.py --sources")
     target = text.split("FROM robodojo-software AS " + candidate.TARGETS[role])[1].split("\nFROM ")[0]

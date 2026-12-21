@@ -1,0 +1,45 @@
+{
+  "schema": "sim-platform-robotwin-products.v1",
+  "role": "bench-robotwin",
+  "sdist_review_sha256": "11ebce62471832fc541b342e826c69b1e2c386138e077650d297247d1155e263",
+  "proposal_sha256": "4adb10fe38f3f47d6a43edb9dab9b307c7ffdb56ae687840c1fe08cb775a4d85",
+  "source_lock_sha256": "14de8ea6bf274c4f8b96cc3978d78e7c63cff966c19c80602fce120d59d390ae",
+  "wheel_lock_sha256": "5b505ec635cd4e5a1266a873bfef406d4b70695d7efe814c103bb5720a1898e7",
+  "staged_wheels_sha256": "dfb218fb8fbee7be4771f7a7bfaf608160795a29569941fcacc5b802fdf29807",
+  "sources_sha256": "e68419563224eb48e2b1ee3c7102491dad538463a621ae3d68879589e07210fc",
+  "protocol": {
+    "id": "robotwin-serial-native.v4",
+    "matched": 703,
+    "other_role_files": 0,
+    "sha256": "c2a275def491f8238e9a95134312dab7c42009178881628b187658dd2412248c"
+  },
+  "torch_cuda_arch_list": "8.9",
+  "curobo_requirements": {
+    "backend": [
+      "setuptools>=45",
+      "setuptools_scm>=6.2",
+      "wheel",
+      "torch"
+    ],
+    "runtime": [
+      "pybind11",
+      "networkx",
+      "numpy",
+      "numpy-quaternion",
+      "pyyaml",
+      "setuptools_scm>=6.2",
+      "torch>=1.10",
+      "trimesh",
+      "yourdfpy>=0.0.53",
+      "warp-lang>=0.9.0",
+      "scipy>=1.7.0",
+      "tqdm",
+      "wheel",
+      "importlib_resources",
+      "scikit-image"
+    ],
+    "missing_declared_packages": []
+  },
+  "compiler_inputs_sha256": "4662db1acd70536fe83aa67396472dfeb50d1ccee7e91746e415170af53c07e3",
+  "codec_sha256": "90df99c52d3f127a09f5960680113f17e8b3e25b2e3cb9117abdeb249d7a337e"
+}

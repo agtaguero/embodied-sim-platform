@@ -203,12 +203,15 @@ def compare(root, base, target, catalog, roles):
                     "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
             return SDIST_ROLES | {"bench-libero"}
         if path in {ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py", "scripts/dev/robodojo_candidate.py",
-                    IMAGES + "native_robodojo.py", SPECS + "robodojo/image-inputs/candidate.json"}:
+                    "scripts/dev/robodojo_recipe.py", IMAGES + "native_robodojo.py",
+                    SPECS + "robodojo/image-inputs/candidate.json"}:
             return ROBODOJO_ROLES
         if path in {SPECS + "robodojo/image-inputs/evaluation-products.lock.json",
+                    SPECS + "robodojo/image-inputs/evaluation-review.lock.json",
                     SPECS + "robodojo/image-inputs/kit-extensions.lock.json", "scripts/dev/prepare_robodojo_kit.py"}:
             return {"bench-robodojo"}
-        if path == SPECS + "policy-robodojo-pi05/image-inputs/policy-products.lock.json":
+        if path in {SPECS + "policy-robodojo-pi05/image-inputs/policy-products.lock.json",
+                    SPECS + "policy-robodojo-pi05/image-inputs/policy-review.lock.json"}:
             return {"policy-pi05-robodojo"}
         if path == IMAGES + "native_worker.sh":
             return {"policy-octo", "policy-pi05-robodojo"}
@@ -243,6 +246,7 @@ def compare(root, base, target, catalog, roles):
             return {"bench-robocasa"}
         if path in {"scripts/dev/check_robotwin_inputs.py", "scripts/setup/cuda_build.py", "scripts/dev/robotwin_candidate.py",
                     "scripts/dev/robotwin_toolchain.py", IMAGES + "native_robotwin.py",
+                    "scripts/dev/stage_robotwin.py", SPECS + "robotwin/image-inputs/evaluation-products.lock.json",
                     SPECS + "robotwin/image-inputs/evaluation.json", SPECS + "robotwin/image-inputs/curobo-v0.7.8.ref"}:
             return {"bench-robotwin"}
         for role, candidates in WHEEL_INPUTS.items():

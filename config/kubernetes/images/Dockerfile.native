@@ -208,7 +208,7 @@ ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
-# The two held RoboDojo roles share the platform and CPython layers only.
+# RoboDojo installs two separate software environments. Kit extensions and task assets stay external.
 FROM native-with-python AS robodojo-tools
 COPY --chown=1000:1000 native-materials/backend /opt/dojo-backend
 
@@ -235,7 +235,8 @@ RUN --network=none python /opt/native-build/install_native.py --verify-sources
 
 FROM robodojo-software AS robodojo-bench
 ENV VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
-RUN --network=none python -B -m local_platform.robodojo.runtime_tools --project-root /app --initialize \
+RUN --network=none python -B -c 'import local_platform.cluster_pod.handlers, local_platform.robodojo.service' \
+ && python -B -m local_platform.robodojo.runtime_tools --project-root /app --initialize \
  && python -B /opt/native-build/native_robodojo.py --verify robodojo
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
@@ -245,7 +246,8 @@ FROM robodojo-software AS robodojo-policy
 USER root
 RUN --network=none sh config/kubernetes/images/native_worker.sh
 USER 1000:1000
-RUN --network=none python -B /opt/native-build/native_robodojo.py --verify policy-robodojo-pi05
+RUN --network=none python -B -c 'import local_platform.cluster_execution.robodojo_peer' \
+ && python -B /opt/native-build/native_robodojo.py --verify policy-robodojo-pi05
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 ENTRYPOINT ["python","-m","local_platform.cluster_execution.robodojo_peer"]

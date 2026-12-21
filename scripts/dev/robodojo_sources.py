@@ -13,7 +13,7 @@ except ModuleNotFoundError:
 
 from local_platform.robodojo import sources as native
 from . import build_capability_image as build, check_candidate_wheels as wheels
-from . import openpi_workspace as workspace, plan_image_updates as updates
+from . import openpi_workspace as workspace, plan_image_updates as updates, robodojo_recipe
 
 
 BENCH = "bench-robodojo"
@@ -39,11 +39,7 @@ def selection(read, role):
                 or source["paths"] != sorted(set(source["paths"]))):
             raise ValueError("Invalid RoboDojo checkout or source selection")
         build.native_source_record(source, read)
-    if role == POLICY:
-        # Native evaluation checks the policy sources even with a remote peer.
-        # The policy process itself needs no simulator checkout.
-        return [{**sources[0], "paths": [".gitignore", ".gitmodules", "LICENSE", "env_cfg"]}, sources[1]]
-    return sources
+    return robodojo_recipe.projection(role, sources)
 
 
 def policy_workspace(sources, records, registered, raw_lock):

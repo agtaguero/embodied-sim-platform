@@ -51,12 +51,16 @@ def expected_materials(store, requirements):
 def builder(root, commit, *, local_bases=False):
     # Execute only the known local tool, never a script extracted from the requested revision.
     if __package__:
-        from . import openpi_recipe, openpi_sources, robocasa_image
+        from . import openpi_recipe, openpi_sources, robocasa_image, robodojo_recipe, stage_robotwin
     else:
         import openpi_recipe
         import openpi_sources
         import robocasa_image
-    modules = [build, image_materials, wheel_inputs, openpi_recipe, openpi_sources, robocasa_image]
+        import robodojo_recipe
+        import stage_robotwin
+    modules = [build, image_materials, wheel_inputs, openpi_recipe, openpi_sources, robocasa_image,
+               robodojo_recipe, stage_robotwin, stage_robotwin.inputs, stage_robotwin.tools,
+               stage_robotwin.tools.libero_toolchain]
     if local_bases:
         if __package__:
             from . import offline_docker, offline_oci, release_inventory, release_oci, release_registry

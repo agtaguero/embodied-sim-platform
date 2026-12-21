@@ -1,4 +1,4 @@
-"""Prepare one held RoboDojo software image offline, without starting Kit or a policy."""
+"""Review one RoboDojo software image offline, without starting Kit or a policy."""
 
 import argparse
 from hashlib import sha256
@@ -20,6 +20,7 @@ from . import build_candidate_sdists as sdists, check_libero_products, libero_pr
 from . import plan_image_updates as updates, robodojo_sources as dojo
 from .image_materials import MaterialCatalog
 from .material_targets import target_tags
+from .robodojo_recipe import EXCEPTIONS
 
 
 BENCH, POLICY = dojo.BENCH, dojo.POLICY
@@ -28,10 +29,6 @@ SCHEMA = "sim-platform-robodojo-context.v1"
 SPEC = updates.SPECS + "robodojo/image-inputs/candidate.json"
 PRODUCTS = {role: updates.WHEEL_INPUTS[role][1].replace("-sources.", "-products.") for role in TARGETS}
 PROFILES = updates.SPECS + "dependency-profiles.json"
-EXCEPTIONS = {
-    BENCH: ["isaacsim-kernel", "fastapi", "==0.115.7", "0.121.3"],
-    POLICY: ["lerobot", "rerun-sdk", "<0.27.0,>=0.24.0", "0.22.1"],
-}
 
 
 def recipe(read):

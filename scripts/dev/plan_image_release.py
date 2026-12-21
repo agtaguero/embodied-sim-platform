@@ -34,6 +34,7 @@ def verify_wheels(lines, wheels, version):
     if used != wheels.keys():
         raise ValueError("Unregistered staged wheel")
 
+
 def verify_backend(spec, native, role, descriptor, read):
     """Use the same committed backend tool identities for staging and publication."""
     if "backend_wheels" in spec or role in {"policy-openpi", "policy-openpi-robocasa"}:
@@ -53,6 +54,24 @@ def verify_backend(spec, native, role, descriptor, read):
                 raise ValueError("OpenPI role or inference declarations differ from the reviewed recipe")
     elif "backend_wheels" in native or "openpi_declaration_conflicts" in native:
         raise ValueError("Undeclared editable backend or OpenPI inference records")
+    if role in updates.ROBODOJO_ROLES:
+        if __package__:
+            from . import robodojo_recipe
+        else:
+            import robodojo_recipe
+        if native.get("robodojo") != robodojo_recipe.proof(role, spec, native, read):
+            raise ValueError("RoboDojo receipt differs from the reviewed software")
+    elif "robodojo" in native:
+        raise ValueError("Unexpected RoboDojo software receipt")
+    if role == "bench-robotwin":
+        if __package__:
+            from . import stage_robotwin
+        else:
+            import stage_robotwin
+        if native.get("robotwin") != stage_robotwin.compile_receipt(read, spec, native):
+            raise ValueError("RoboTwin compiler input receipt differs from the build commit")
+    elif "robotwin" in native:
+        raise ValueError("Unexpected RoboTwin compiler receipt")
 
 
 def verify_packages(root, inputs, role, recipe):

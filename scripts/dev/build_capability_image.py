@@ -1136,6 +1136,27 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             import openpi_recipe
         inventory["openpi_declaration_conflicts"] = openpi_recipe.policy_inputs(
             spec, inventory, lambda path: (context / path).read_bytes(), sources=materials / "sources")
+    # The separate candidate audit discovers the editable list after staging the raw wheels.
+    # Enrolled recipes already declare those sources and must match the audited selection.
+    if any(r["name"] in {"robodojo", "policy-robodojo-pi05"} and "editable_sources" in r for r in spec["runtimes"]):
+        if __package__:
+            from . import robodojo_recipe
+        else:
+            import robodojo_recipe
+        runtime, = spec["runtimes"]
+        role = robodojo_recipe.BENCH if runtime["name"] == "robodojo" else robodojo_recipe.POLICY
+        inventory["robodojo"] = robodojo_recipe.proof(role, spec, inventory, lambda path: (context / path).read_bytes())
+        if role == robodojo_recipe.BENCH:
+            (materials / "backend").mkdir()
+            (materials / "backend/requirements.txt").write_bytes(b"")
+    if descriptor == context / "config/runtime-specs/robotwin/evaluation-image-build.json":
+        if not offline or store is None or wheelhouse is not None or source_directory is not None:
+            raise ValueError("RoboTwin requires sealed offline materials")
+        if __package__:
+            from . import stage_robotwin
+        else:
+            import stage_robotwin
+        stage_robotwin.stage(context, spec, inventory, store, reserve=min_free_bytes or 0)
     dependencies = {"runtimes": environments, "catalog_bindings": inventory["catalog_bindings"]}
     (materials / "dependencies.json").write_text(json.dumps(dependencies, sort_keys=True) + "\n")
     (materials / "inventory.json").write_text(json.dumps(inventory, sort_keys=True) + "\n")
@@ -1152,6 +1173,7 @@ def release_role(args, materials):
              "generation-libero": "replay-libero-cpu", "libero": "bench-libero", "capture-mujoco": "worker-mujoco",
              "policy-oft": "policy-openvla-oft", "robocasa": "bench-robocasa", "policy-octo": "policy-octo",
              "policy-pi05": "policy-openpi", "policy-pi05-robocasa": "policy-openpi-robocasa",
+             "robodojo": "bench-robodojo", "policy-robodojo-pi05": "policy-pi05-robodojo", "robotwin": "bench-robotwin",
              "generation-robocasa-mimicgen": "gen-robocasa-mimicgen"}
     names = sorted(row["name"] for row in materials["runtimes"])
     if args.role:
@@ -1184,6 +1206,11 @@ def native_recipe(args, context):
     if not isinstance(spec, dict) or spec.get("schema") != "sim-platform-runtime-build.v1" or not spec.get("runtimes"):
         raise ValueError("Unsupported native runtime build")
     role = release_role(args, spec)
+    if role in {"bench-robodojo", "policy-pi05-robodojo"}:
+        runtime, = spec["runtimes"]
+        if (runtime["name"] not in {"robodojo", "policy-robodojo-pi05"} or not runtime.get("editable_sources")
+                or ("backend_wheels" in spec) != (role == "policy-pi05-robodojo")):
+            raise ValueError("RoboDojo requires its registered editable sources and role-specific backend")
     if role in {"policy-openpi", "policy-openpi-robocasa"} and "backend_wheels" not in spec:
         raise ValueError("The registered OpenPI policy requires its editable build tools")
     if role in {"bench-robocasa", "policy-openpi-robocasa"} or {"openpi_fork", "robocasa_simulation"} & spec.keys():

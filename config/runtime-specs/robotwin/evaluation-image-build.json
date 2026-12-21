@@ -1,0 +1,116 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:4b4c524dc3dce996864e030c7bd9c6b0e517597189fee48f48e05b499442444b",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "runtimes": [
+    {
+      "name": "robotwin",
+      "python": "/app/.runtimes/python/worker/bin/python3.11",
+      "version": "3.11",
+      "imports": [
+        "torch",
+        "numpy",
+        "scipy",
+        "toppra",
+        "imageio_ffmpeg",
+        "grpc",
+        "google.protobuf"
+      ],
+      "install_ffmpeg_tool": true,
+      "lock": "bench-robotwin.wheels.lock.txt",
+      "lock_sha256": "97d4b963d8383d85ef1dcaea96db25a09480810b091c2e2e03aa31c7c5ed1be5"
+    }
+  ],
+  "sources": [
+    {
+      "checkout": "robotwin-evaluation-source",
+      "destination": "robotwin-source",
+      "family": "robotwin",
+      "name": "robotwin-source",
+      "paths": [
+        ".gitignore",
+        ".gitmodules",
+        "LICENSE",
+        "README.md",
+        "data/decode_image_bit.py",
+        "description",
+        "env_cfg",
+        "envs",
+        "scripts/__init__.py",
+        "scripts/eval_policy_xpolicylab.py",
+        "scripts/update_embodiment_config_path.py"
+      ]
+    },
+    {
+      "checkout": "robotwin-source/XPolicyLab",
+      "component": "XPolicyLab",
+      "destination": "robotwin-source/XPolicyLab",
+      "family": "robotwin/image-inputs",
+      "name": "xpolicylab",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "__init__.py",
+        "client_server",
+        "pyproject.toml"
+      ]
+    },
+    {
+      "checkout": "robotwin-curobo-build-source",
+      "component": "curobo",
+      "destination": "robotwin-curobo-source",
+      "family": "robotwin",
+      "name": "robotwin-curobo-source",
+      "paths": [
+        ".gitignore",
+        "LICENSE",
+        "LICENSE_ASSETS",
+        "MANIFEST.in",
+        "README.md",
+        "pyproject.toml",
+        "setup.cfg",
+        "setup.py",
+        "src/curobo/__init__.py",
+        "src/curobo/content/configs",
+        "src/curobo/cuda_robot_model",
+        "src/curobo/curobolib",
+        "src/curobo/geom",
+        "src/curobo/graph",
+        "src/curobo/opt",
+        "src/curobo/py.typed",
+        "src/curobo/rollout",
+        "src/curobo/types",
+        "src/curobo/util",
+        "src/curobo/util_file.py",
+        "src/curobo/wrap"
+      ]
+    }
+  ],
+  "build_inputs": [
+    {
+      "filename": "gcc-11.4.0-x86_64-linux-gnu.tar",
+      "bytes": 102502400,
+      "sha256": "34f937fa7568917718c25e020d55b3942fdeefb540de72b86c9d6f33063a6a1c"
+    },
+    {
+      "filename": "cuda_cccl-linux-x86_64-12.8.90-archive.tar.xz",
+      "bytes": 928524,
+      "sha256": "0740e9e01e4f15e17c5ab8d68bba4f8ec0eb6b84edccba4ac45112d2d2174e4b"
+    },
+    {
+      "filename": "cuda_cudart-linux-x86_64-12.8.90-archive.tar.xz",
+      "bytes": 1354240,
+      "sha256": "8d566b5fe745c46842dc16945cf36686227536decd2302c372be86da37faca68"
+    },
+    {
+      "filename": "cuda_nvcc-linux-x86_64-12.8.93-archive.tar.xz",
+      "bytes": 79015464,
+      "sha256": "9961b3484b6b71314063709a4f9529654f96782ad39e72bf1e00f070db8210d3"
+    }
+  ]
+}

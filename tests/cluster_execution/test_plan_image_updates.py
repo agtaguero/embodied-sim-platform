@@ -24,22 +24,24 @@ def commit(repo, **files):
 
 SDIST_USERS = {"policy-openpi", "policy-openpi-robocasa", "policy-pi05-robodojo",
                "bench-robodojo", "bench-robotwin", "policy-octo"}
-ENROLLED = {"bench-libero", "policy-openvla-oft", "policy-octo", "bench-robocasa",
-            "policy-openpi", "policy-openpi-robocasa"}
-HELD_NATIVE = (SDIST_USERS | {"bench-robocasa"}) - ENROLLED
+ENROLLED = SDIST_USERS | {"bench-libero", "policy-openvla-oft", "bench-robocasa"}
 
 
 def check_native_selection(result, consumers):
-    assert scope(result, "hold") == consumers - ENROLLED
-    assert scope(result) == consumers & ENROLLED
+    assert not scope(result, "hold")
+    assert scope(result) == consumers
     assert len(scope(result, "unchanged")) == 22 - len(consumers)
 
 
-def test_native_batch_uses_actual_held_roles_and_only_rechecks_changed_inputs(repo, monkeypatch):
+def test_native_batch_only_rechecks_roles_without_a_registered_recipe(repo, monkeypatch):
     monkeypatch.setattr(build, "ROOT", repo)
-    initial = updates.revision(repo, "HEAD")
+    assert not build_native_batch.candidate_roles(updates.revision(repo, "HEAD"))
+    catalog = inventory.read(repo / updates.CATALOG)
+    for role in ("bench-robotwin", "bench-robodojo"):
+        catalog[role].pop("materials")
+    initial = commit(repo, **{updates.CATALOG: json.dumps(catalog)})
     roles = build_native_batch.candidate_roles(initial)
-    assert set(roles) == HELD_NATIVE
+    assert set(roles) == {"bench-robotwin", "bench-robodojo"}
     assert set(build_native_batch.selection(initial, roles, None).values()) == {"review"}
     assert set(build_native_batch.selection(initial, roles, initial).values()) == {"reuse"}
     revision = commit(repo, **{updates.IMAGES + "native_robotwin.py": "new image stage"})
@@ -70,7 +72,7 @@ def scope(result, action="build"):
 def test_initial_does_not_turn_vendor_or_overlay_images_into_automatic_builds(repo, capsys, monkeypatch):
     job = updates.plan(repo, "HEAD", initial=True)
     assert len(job["roles"]) == 22
-    assert len(scope(job)) == 22 - len(HELD_NATIVE) and scope(job, "hold") == HELD_NATIVE
+    assert len(scope(job)) == 22 and not scope(job, "hold")
     assert not scope(job, "unchanged")
     assert {"control", "web", "worker-data", "bench-maniskill", "policy-maniskill-torch", "policy-groot"} <= scope(job)
     assert "bench-simpler" in scope(job)
@@ -99,7 +101,7 @@ def test_historical_export_alias_and_multiple_digests_require_review(repo):
 
 @pytest.mark.parametrize("path", [updates.IMAGES + "native_graphics.py", updates.IMAGES + "Dockerfile.native",
                                   updates.IMAGES + "install_native.py"])
-def test_shared_native_inputs_select_registered_targets_and_review_proposals(repo, path):
+def test_shared_native_inputs_select_registered_targets(repo, path):
     commit(repo, **{path: "changed"})
     expected = {name for name, recipe in inventory.read(repo / updates.CATALOG).items()
                 if recipe.get("dockerfile") == updates.IMAGES + "Dockerfile.native"}
@@ -107,7 +109,7 @@ def test_shared_native_inputs_select_registered_targets_and_review_proposals(rep
         expected.add("worker-resource")
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result) == expected
-    assert scope(result, "hold") == HELD_NATIVE
+    assert not scope(result, "hold")
 
 
 def test_scope_uses_committed_blobs_and_both_sides_of_a_rename(repo):
@@ -178,7 +180,7 @@ def test_split_import_and_controller_changes_keep_worker_digests(repo):
     assert len(scope(result, "unchanged")) == 20 and not scope(result, "hold")
     commit(repo, **{folder + "service.py": "shared", "local_platform/cluster_pod/dataset_transfer.py": "handler"})
     shared = updates.plan(repo, "HEAD", base=first)
-    assert len(scope(shared)) == 22 - len(HELD_NATIVE) and scope(shared, "hold") == HELD_NATIVE
+    assert len(scope(shared)) == 22 and not scope(shared, "hold")
 
 
 def test_freeze_is_control_only_but_shared_domain_access_remains_a_worker_input(repo):
@@ -319,13 +321,12 @@ def test_catalog_only_changes_one_role_and_removing_a_native_lock_is_tracked(rep
                  "replay-libero-cpu", "gen-robocasa-mimicgen", "policy-groot", "bench-simpler"} | ENROLLED
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan) == consumers
-    proposals = HELD_NATIVE
-    assert scope(plan, "hold") == proposals
+    assert not scope(plan, "hold")
     (repo / shared).unlink()
     commit(repo)
     plan = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(plan) == consumers
-    assert scope(plan, "hold") == proposals
+    assert not scope(plan, "hold")
     descriptor = inventory.read(repo / updates.CAPTURE)
     for key, expected in [
         ("system_packages", {"worker-mujoco", "worker-resource"}),
@@ -346,7 +347,7 @@ def test_compare_effective_requirement_groups_instead_of_installing_them(repo):
         result = updates.plan(repo, "HEAD", base="HEAD^")
         native = {role for role, row in inventory.read(repo / updates.CATALOG).items() if "materials" in row}
         assert scope(result) == (extra | native if name in {"mujoco", "h5py"} else set())
-        assert scope(result, "hold") == HELD_NATIVE
+        assert not scope(result, "hold")
     export = updates.LOCKS + "lerobot-export.lock.txt"
     content = (repo / export).read_text()
     commit(repo, **{export: content.replace("==", "==0.", 1)})
@@ -362,11 +363,11 @@ def test_material_reader_change_rechecks_all_supported_builds(repo, module):
 
 
 @pytest.mark.parametrize("module", ["prepare_worker_wheels", "wheel_inputs"])
-def test_wheel_stage_rebuilds_supported_python_roles_and_flags_native_proposals(repo, module):
+def test_wheel_stage_rebuilds_all_python_roles(repo, module):
     commit(repo, **{f"scripts/dev/{module}.py": "changed wheel handling"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
     assert scope(result) == scope(updates.plan(repo, "HEAD", initial=True)) - {"web"}
-    assert scope(result, "hold") == HELD_NATIVE
+    assert not scope(result, "hold")
 
 
 @pytest.mark.parametrize("path", [updates.LIBERO_INPUTS, "scripts/dev/check_libero_materials.py",
@@ -378,16 +379,16 @@ def test_wheel_stage_rebuilds_supported_python_roles_and_flags_native_proposals(
                                   "scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
                                   "scripts/dev/libero_candidate.py",
                                   updates.IMAGES + "native_libero.py"])
-def test_evaluation_raw_lock_requires_libero_review_without_touching_replay(repo, path):
+def test_evaluation_raw_lock_rebuilds_consumers_without_touching_replay(repo, path):
     commit(repo, **{path: "new origin hashes"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    held = set()
+    shared = set()
     if path in {"scripts/dev/build_libero_products.py", "scripts/dev/libero_wheel_worker.py",
                 "scripts/dev/check_libero_products.py", "scripts/dev/libero_products.py"}:
-        held |= SDIST_USERS
+        shared |= SDIST_USERS
     if path.endswith(("egl-toolchain.lock.json", "libero_toolchain.py")):
-        held |= {"bench-robotwin", "policy-openpi", "policy-openpi-robocasa"}
-    check_native_selection(result, held | {"bench-libero"})
+        shared |= {"bench-robotwin", "policy-openpi", "policy-openpi-robocasa"}
+    check_native_selection(result, shared | {"bench-libero"})
 
 
 @pytest.mark.parametrize("path", [updates.OPENPI_INPUTS, updates.OPENPI_BUILD_TOOLS, updates.OPENPI_LEROBOT,
@@ -421,13 +422,13 @@ def test_source_tool_review_only_reaches_consumers(repo, file):
 
 
 @pytest.mark.parametrize("file", [updates.ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py",
-                                  "scripts/dev/robodojo_candidate.py", updates.IMAGES + "native_robodojo.py",
+                                  "scripts/dev/robodojo_candidate.py", "scripts/dev/robodojo_recipe.py",
+                                  updates.IMAGES + "native_robodojo.py",
                                   updates.SPECS + "robodojo/image-inputs/candidate.json"])
 def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, file):
     commit(repo, **{file: "revised projection"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
-    assert scope(result, "hold") == {"bench-robodojo", "policy-pi05-robodojo"}
-    assert len(scope(result, "unchanged")) == 20 and not scope(result)
+    check_native_selection(result, {"bench-robodojo", "policy-pi05-robodojo"})
 
 
 @pytest.mark.parametrize("file,roles", [
@@ -436,20 +437,24 @@ def test_robodojo_source_locks_review_both_consumers_and_no_other_roles(repo, fi
     ("scripts/dev/check_candidate_sources.py",
      set(updates.EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}),
     ("scripts/dev/evaluation_sources.py", set(updates.EVALUATION_SOURCES)),
-    ("scripts/dev/native_candidate_context.py", HELD_NATIVE),
+    ("scripts/dev/native_candidate_context.py", set()),
     ("scripts/dev/check_oft_inputs.py", {"policy-openvla-oft"}),
     ("scripts/dev/check_robocasa_inputs.py", {"bench-robocasa", "policy-openpi-robocasa"}),
     ("scripts/dev/robocasa_image.py", {"bench-robocasa", "policy-openpi-robocasa"}),
     (updates.SPECS + "policy-pi05-robocasa/image-fork.lock.json", {"bench-robocasa", "policy-openpi-robocasa"}),
     ("scripts/dev/robocasa_recipe.py", {"bench-robocasa"}),
     ("scripts/dev/probe_robocasa_candidate.py", {"bench-robocasa"}),
-    ("scripts/dev/build_native_candidate.py", HELD_NATIVE),
-    ("scripts/dev/build_native_batch.py", HELD_NATIVE),
-    ("scripts/dev/store_candidate_products.py", HELD_NATIVE),
+    ("scripts/dev/build_native_candidate.py", set()),
+    ("scripts/dev/build_native_batch.py", set()),
+    ("scripts/dev/store_candidate_products.py", set()),
     (updates.IMAGES + "native_oft.py", {"policy-openvla-oft"}),
     (updates.IMAGES + "native_robocasa.py", {"bench-robocasa"}),
     (updates.SPECS + "robocasa/image-inputs/evaluation.json", {"bench-robocasa"}),
     ("scripts/dev/check_robotwin_inputs.py", {"bench-robotwin"}),
+    ("scripts/dev/stage_robotwin.py", {"bench-robotwin"}),
+    (updates.SPECS + "robotwin/image-inputs/evaluation-products.lock.json", {"bench-robotwin"}),
+    (updates.SPECS + "robodojo/image-inputs/evaluation-review.lock.json", {"bench-robodojo"}),
+    (updates.SPECS + "policy-robodojo-pi05/image-inputs/policy-review.lock.json", {"policy-pi05-robodojo"}),
     ("scripts/dev/robotwin_candidate.py", {"bench-robotwin"}),
     ("scripts/dev/robotwin_toolchain.py", {"bench-robotwin"}),
     (updates.IMAGES + "native_robotwin.py", {"bench-robotwin"}),
@@ -707,8 +712,7 @@ def test_source_build_changes_only_select_the_consuming_native_roles(repo, path,
     if "replay-libero-cpu" in roles:
         roles = roles | {"bench-libero"}
     consumers = SDIST_USERS if path == "config/requirements/native-builder.lock.txt" else set()
-    assert scope(result) == roles | (consumers & ENROLLED)
-    assert scope(result, "hold") == consumers - ENROLLED
+    check_native_selection(result, roles | consumers)
 
 
 def test_mimicgen_lock_consumers_follow_real_recipe_reads_but_task_stays_shared(repo):

@@ -2,13 +2,17 @@
 
 from hashlib import sha256
 from io import BytesIO
+import os
 from pathlib import Path
 import re
 import shutil
 import tarfile
 
-from . import check_robotwin_inputs as inputs, libero_toolchain
-from .build_libero_products import _write
+if __package__:
+    from . import check_robotwin_inputs as inputs, libero_toolchain
+else:
+    import check_robotwin_inputs as inputs
+    import libero_toolchain
 
 
 SPACE = 640 * 1024**2
@@ -23,6 +27,16 @@ REQUIRED = {
     "include/cuda.h", "include/cuda_runtime.h", "include/cuda/std/version", "include/thrust/version.h",
     "lib/libcudart.so.12.8.90", "lib/libcudart_static.a", "nvvm/lib64/libnvvm.so.4.0.0",
 }
+
+
+def _write(path, content, *, executable=False):
+    # Use exclusive creation and set the mode at creation time, as for the GCC archive.
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mode = 0o500 if executable else 0o600
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), "wb") as stream:
+        stream.write(content)
+    if path.read_bytes() != content or (executable and not os.access(path, os.X_OK)):
+        raise ValueError("Compiler input readback failed")
 
 
 def _unpack(filename, data, output, files, links, budget):
@@ -58,14 +72,14 @@ def _unpack(filename, data, output, files, links, budget):
     return budget
 
 
-def cuda(directory, pins, output):
-    if (directory.resolve() != directory or not directory.is_dir()
-            or output.resolve() != output or output.exists()):
-        raise ValueError("Expected an ordinary CUDA input directory and a new target")
+def cuda(directory, pins, output, *, store=None):
+    if ((directory is None) == (store is None) or output.resolve() != output or output.exists()
+            or (directory is not None and (directory.resolve() != directory or not directory.is_dir()))):
+        raise ValueError("Choose one ordinary CUDA input directory or catalog and a new target")
     sizes, files, links = {}, set(), {}
     budget = LIMIT
     for filename, checksum in sorted(pins.items()):
-        path = directory / filename
+        path = store.blob(checksum) if store is not None else directory / filename
         if path.resolve() != path or not path.is_file() or not 0 < path.stat().st_size <= COMPRESSED:
             raise ValueError("Missing, oversized or indirect CUDA input: " + filename)
         with path.open("rb") as stream:
@@ -83,7 +97,7 @@ def cuda(directory, pins, output):
     return dict(archives=sizes, files=len(files), expanded_bytes=LIMIT - budget)
 
 
-def stage(read, archive, directory, output, reserve):
+def stage(read, archive, directory, output, reserve, *, store=None):
     if (output != output.resolve() or output.exists() or reserve < 0
             or shutil.disk_usage(output.parent).free < reserve + SPACE):
         raise ValueError("Use a new private tool directory with sufficient space")
@@ -91,7 +105,7 @@ def stage(read, archive, directory, output, reserve):
     compiler = libero_toolchain.locked(lambda path: read(path.relative_to(inputs.build.ROOT).as_posix()))
     libero_toolchain.prepare(compiler, archive=archive, stage=output / "gcc", reserve=reserve)
     pins = inputs.cuda_inputs(read("scripts/setup/cuda_build.py"))
-    toolkit = cuda(directory, pins, output / "cuda")
+    toolkit = cuda(directory, pins, output / "cuda", store=store)
     # NVCC and torch's linker both invoke the host compiler by its ordinary command name.
     for cmd in ("gcc", "g++"):
         script = ("#!/bin/sh\nexport LD_LIBRARY_PATH=/opt/robotwin-tools/gcc/support\n"

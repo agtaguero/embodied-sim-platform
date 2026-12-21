@@ -551,6 +551,17 @@ python -B -m scripts.dev.check_oft_inputs \
 可先用 `--cache-only` 验证完整流程。只有 `--load-candidate` 会额外写本机镜像。
 该目标和文件名沿用已验证的输入路径。`policy-openvla-oft` 已接入普通构建，候选命令仅用于复核历史输入。不得用候选回执代替发布验收。
 
+`bench-robodojo` 和 `policy-pi05-robodojo` 使用普通离线构建。
+[仿真配方](../../config/runtime-specs/robodojo/evaluation-image-build.json)固定 295 个 wheel 和 6 个可编辑项目，
+[策略配方](../../config/runtime-specs/policy-robodojo-pi05/image-build.json)固定 184 个 wheel 和 2 个可编辑项目。
+策略构建另挂载 6 个 Hatchling 工具。两边分别核对候选审查过的 wheel 文件名与摘要、Git 提交、
+可编辑安装顺序和依赖配置。更新材料后须重新运行 `robodojo_candidate` 并通过
+[`review_lock`](../../scripts/dev/robodojo_recipe.py) 提取对应的 `image-inputs/*-review.lock.json`。
+镜像内仍核对实际安装版本及 `pip check` 的唯一冲突。仿真侧 IsaacSim kernel 要求 FastAPI 0.115.7，
+实际固定 0.121.3。策略侧 LeRobot 要求 rerun-sdk 0.24 至 0.27（不含），实际固定 0.22.1。
+[Kit 两个扩展的六份原件](../../config/runtime-specs/robodojo/image-inputs/kit-extensions.lock.json)由站点在镜像外管理。
+软件构建不启动 Kit，不接受许可，也不证明资产加载、策略前向或集群评测已通过。
+
 `bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
 `editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖
 和运行依赖与外部锁的冲突。源码检查成功只说明选定的文件可以还原。核对这两类冲突后，还要在目标解释器
