@@ -595,6 +595,17 @@ python -B -m scripts.dev.check_oft_inputs \
 没有工程虚拟环境时，优先在准备好本地 Docker 基础镜像的 Linux 构建机运行[断网回归](../../scripts/dev/offline_regression.py)。
 用系统 Python 3.10+ 从干净的目标提交启动。构件目录链需覆盖本地、PostgreSQL 和对象存储三份开发锁及测试系统包。
 Panda 取本地 Menagerie Git 库的固定提交，ManiSkill 只从锁定 wheel 提取任务校验所需的源码。两者均无需安装原生环境。
+测试工具缺包时，在已核对的构建目录链末端单独追加一批。输入目录只放官方发行文件。
+`software-regression` 是测试工具材料的选择器，不增加业务镜像或常驻服务。命令只接受该提交的 CPython 3.10
+锁及 Bookworm 锁中的文件。多个锁涉及同一包时取共同允许的摘要。禁止和业务角色混用或替换旧包。
+按返回的批次和目录摘要更新本机测试用目录链，保留原有构建目录链。
+
+```bash
+python3 -B -S -m scripts.dev.ingest_image_materials --commit "$MAIN_COMMIT" \
+  --role software-regression --material-catalog "$PARENT_CATALOG" --catalog-sha256 "$PARENT_SHA256" \
+  --incoming "$TEST_RELEASES" --min-free-bytes "$STORE_RESERVE"
+```
+
 为本轮指定新的私有输出目录，按站点预算设置各字节上限。
 
 ```bash

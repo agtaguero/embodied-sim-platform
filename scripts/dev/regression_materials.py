@@ -9,9 +9,14 @@ import shutil
 import subprocess
 import tempfile
 
-from . import build_capability_image as build
-from . import check_offline_build as offline
-from . import offline_docker, plan_image_updates as updates
+if __package__:
+    from . import build_capability_image as build, check_offline_build as offline
+    from . import offline_docker, plan_image_updates as updates
+else:
+    import build_capability_image as build
+    import check_offline_build as offline
+    import offline_docker
+    import plan_image_updates as updates
 
 
 # Reuse the Python 3.10 bookworm base plus the Git and software rendering libraries tested with it.
@@ -22,24 +27,37 @@ LOCKS = ("local", "postgres", "artifacts")
 TOOL_LOCK = "scripts/dev/regression-bookworm-amd64.lock.json"
 
 
-def requirements(read, store):
-    """Resolve the union by package. Each selected wheel must satisfy every lock that names it."""
-    packages = {}
+def wheel_constraints(read, filenames):
+    """Resolve every active wheel lock before considering any local intake or build."""
+    constraints = {}
     for group in LOCKS:
         lines = build.locked_wheel_requirements(read("config/requirements/" + group + ".lock.txt"))
-        for spec, hashes, names in build.wheel_matches(lines, store.wheels, "3.10"):
+        for spec, hashes, names in build.wheel_matches(lines, filenames, "3.10"):
             name = re.sub("[-_.]+", "-", spec.split("==")[0].partition("[")[0]).lower()
-            found = [f for f in names if store.wheels[f] in hashes]
-            if len(found) != 1:
-                raise ValueError("Expected exactly one locked CPython 3.10 wheel for " + spec)
-            line = spec + " --hash=sha256:" + store.wheels[found[0]]
-            if packages.setdefault(name, line) != line:
+            previous, allowed, _ = constraints.setdefault(name, (spec, hashes, names))
+            allowed.intersection_update(hashes)
+            if spec != previous or not allowed:
                 raise ValueError("Conflicting regression package declarations for " + name)
-    return [packages[name] for name in sorted(packages)]
+    return [constraints[name] for name in sorted(constraints)]
 
 
-def system_lock(locked, tools):
+def requirements(read, store):
+    packages = []
+    for spec, hashes, names in wheel_constraints(read, store.wheels):
+        found = [f for f in names if store.wheels[f] in hashes]
+        if len(found) != 1:
+            raise ValueError("Expected exactly one locked CPython 3.10 wheel for " + spec)
+        packages.append(spec + " --hash=sha256:" + store.wheels[found[0]])
+    return packages
+
+
+def system_lock(read, recipe):
     """Add software-test utilities without adding them to the runtime images."""
+    lock = recipe["system_packages"]
+    locked = read(updates.native_lock_path(DESCRIPTOR, lock))
+    if sha256(locked).hexdigest() != lock["lock_sha256"]:
+        raise ValueError("Debian dependencies differ from the recipe")
+    tools = read(TOOL_LOCK)
     base, extra = json.loads(locked), json.loads(tools)
     target = {"distribution": "debian", "codename": "bookworm", "architecture": "amd64"}
     if any(doc.get(key) != value for doc in (base, extra) for key, value in target.items()):
@@ -73,11 +91,7 @@ def stage(root, commit, output, reserve, inputs, extensions):
     contexts, routed = offline_docker.build_contexts(bindings, {"PYTHON_IMAGE": ref})
     materials = {Path(name).name: read(name) for name in TOOLS}
     materials["Dockerfile"] = materials.pop("Dockerfile.regression")
-    lock = recipe["system_packages"]
-    system = read(updates.native_lock_path(DESCRIPTOR, lock))
-    if sha256(system).hexdigest() != lock["lock_sha256"]:
-        raise ValueError("Debian dependencies differ from the recipe")
-    combined = system_lock(system, read(TOOL_LOCK))
+    combined = system_lock(read, recipe)
     materials["system.json"] = (json.dumps(combined, sort_keys=True) + "\n").encode()
     debs = combined["packages"]
     lines = requirements(read, store)

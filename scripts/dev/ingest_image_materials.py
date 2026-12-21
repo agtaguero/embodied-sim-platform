@@ -28,6 +28,24 @@ else:
 
 def locked_inputs(root, commit, roles, catalog, filenames):
     """Use a single Git revision. Do not execute any code from the submitted archives or commit."""
+    if set(roles) == {"software-regression"}:
+        if __package__:
+            from . import regression_materials as kit
+        else:
+            import regression_materials as kit
+        revision = updates.revision(root, commit)
+
+        def read(path):
+            return updates.git(root, "cat-file", "blob", revision + ":" + path)
+
+        pins = {}
+        for package in kit.system_lock(read, json.loads(read(kit.DESCRIPTOR)))["packages"]:
+            pins["deb", package["sha256"]] = (None, package["size"])
+        for _, hashes, names in kit.wheel_constraints(read, filenames):
+            for digest in hashes:
+                pins.setdefault(("wheel", digest), (set(), None))[0].update(names)
+        return revision, pins
+
     result = updates.plan(root, commit, initial=True, roles=roles)
     blocked = [key for key, row in result["roles"].items() if row["action"] != "build"]
     if blocked:
@@ -245,8 +263,17 @@ def ingest(root, commit, roles, manifest, checksum, incoming, min_free_bytes, *,
     before = sum(info.st_size for info in files.values())
     if shutil.disk_usage(catalog.root).free < min_free_bytes + before:
         raise ValueError("Insufficient capacity to stage the whole input batch")
+    if "software-regression" in roles and (supersede or len(roles) != 1):
+        raise ValueError("Test tools require their own additive catalog batch")
     revision, pins = locked_inputs(root, commit, roles, catalog, {f.name for f in files if f.suffix == ".whl"})
     items, objects = prior_inputs(catalog)
+    if "software-regression" in roles:
+        raw = Path(manifest).read_bytes()
+        if sha256(raw).hexdigest() != catalog.checksum:
+            raise ValueError("Test material parent changed during intake")
+        parent = json.loads(raw)
+        if encode(items) != encode(parent["items"]) or encode(objects) != encode(parent["objects"]):
+            raise ValueError("Start test tool intake from an additive build catalog")
     replaced = set()
     with tempfile.TemporaryDirectory(dir=catalog.root, prefix=".incoming-") as scratch:
         temp = Path(scratch)

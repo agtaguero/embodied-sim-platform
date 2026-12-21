@@ -31,6 +31,8 @@ def materials(batch):
     checks.save(batch.tool, b"test-tool")
     catalog["objects"][tool] = {"path": extra, "bytes": 9}
     catalog["items"]["xz"] = dict(state="cached", kind="deb", blob_sha256=tool, expected_sha256=tool)
+    # Build-only parents use digest keys. An additive extension must preserve them verbatim.
+    catalog["items"] = {r["kind"] + ":sha256:" + r["blob_sha256"]: r for r in catalog["items"].values()}
     index = json.loads(batch.order.read_bytes())
     index["catalog_sha256"] = checks.save(batch.catalog, checks.raw(catalog))
     index["known_bases"] = {image.ref: image.record}
@@ -113,3 +115,48 @@ def test_incomplete_inputs_cannot_leave_a_build_context(materials, tmp_path, fau
         kit.main(args(m, target, 2**62 if fault == "reserve" else 0))
     assert not (target / "context").exists()
     assert not target.exists() or not list(target.iterdir())
+
+
+@pytest.mark.parametrize("fault", ["valid", "wheel", "deb", "hashes", "version", "mixed", "override", "legacy"])
+def test_locked_tool_intake_before_staging(materials, tmp_path, fault):
+    from scripts.dev import ingest_image_materials as intake
+    from .test_ingest_image_materials import WHEEL, wheel_bytes
+
+    m = materials
+    folder = tmp_path / "incoming"
+    folder.mkdir()
+    data = wheel_bytes()
+    digest = sha256(data).hexdigest()
+    other = sha256(b"other").hexdigest()
+    line = "demo==1.0 --hash=sha256:" + digest
+    files = {"config/requirements/" + name + ".lock.txt": line for name in kit.LOCKS}
+    files["config/requirements/local.lock.txt"] = line + " --hash=sha256:" + other
+    if fault == "hashes":
+        files["config/requirements/postgres.lock.txt"] = line.replace(digest, other)
+    if fault == "version":
+        files["config/requirements/artifacts.lock.txt"] = line.replace("1.0", "1.2")
+    m.commit = commit(m.repo, **files)
+    (folder / WHEEL).write_bytes(b"wrong" if fault == "wheel" else data)
+    (folder / "xz.deb").write_bytes(b"test-t00l" if fault == "deb" else m.tool.read_bytes())
+    roles = ["software-regression"]
+    if fault == "mixed":
+        roles.append("control")
+    if fault == "legacy":
+        doc = json.loads(m.catalog.read_bytes())
+        doc["items"]["legacy"] = {"state": "pending"}
+        m.catalog.write_text(json.dumps(doc))
+    args = (m.repo, m.commit, roles, m.catalog, sha256(m.catalog.read_bytes()).hexdigest(), folder, 0)
+    original = set((m.root / "manifests").iterdir())
+    if fault != "valid":
+        with pytest.raises(ValueError):
+            intake.ingest(*args, supersede=[other] if fault == "override" else ())
+        assert set((m.root / "manifests").iterdir()) == original
+        assert not (m.root / "blobs/sha256" / digest[:2] / digest).exists()
+        return
+    receipt = intake.ingest(*args)
+    assert receipt["new_blob_bytes"] == len(data) and not receipt["superseded"]
+    manifest = m.root / "manifests" / receipt["batch"] / "catalog.json"
+    assert json.loads(manifest.read_bytes())["roles"] == roles
+    result = kit.stage(m.repo, m.commit, tmp_path / "build", 0, (m.order, m.pin),
+                       [(str(manifest), receipt["catalog_sha256"])])
+    assert result["wheels"] == {WHEEL: digest} and m.tool.name in result["debs"]
