@@ -848,8 +848,9 @@ class ClusterExecutor(AttemptProtocol):
                 self.store.invalidate_absent_pods(attempt_id, live)
             pending, termination_errors = [], []
             for pod in pods:
-                for item in (*pod.get("status", {}).get("initContainerStatuses", []),
-                             *pod.get("status", {}).get("containerStatuses", [])):
+                # Stray Pods still require reclamation. Their exit codes cannot diagnose the owner.
+                current = pod.get("status", {}) if attempt["pod_uid"] in {None, pod["metadata"]["uid"]} else {}
+                for item in (*current.get("initContainerStatuses", []), *current.get("containerStatuses", [])):
                     exited = item.get("state", {}).get("terminated", {})
                     if exited.get("exitCode") not in {None, 0}:
                         message = str(exited.get("message", ""))[:4096]

@@ -113,6 +113,131 @@ def assert_no_publication(rig, executor, key, auth):
     assert executor.store.get(key)["result_sha256"] is None
 
 
+def _candidate(pairs, executor):
+    attempt = executor.submit("native", "lift", handler="service.native", profile_id="maniskill-ppo", payload=pairs.payload)
+    key = attempt["attempt_id"]
+    job, pod, auth = assigned(pairs, executor, attempt)
+    assert executor.start_worker(key, evidence=pairs.bootstrap, **auth)["accepted"]
+    result = {"status": "succeeded", "bootstrap": pairs.bootstrap, "cleanup_complete": True}
+    return key, job, pod, auth, result
+
+
+def _exit(pod, worker, policy):
+    pod["status"] = {
+        "phase": "Failed" if worker or policy else "Succeeded",
+        "containerStatuses": [
+            {"name": name, "state": {"terminated": {"exitCode": status}}}
+            for name, status in (("worker", worker), ("policy", policy))
+        ],
+    }
+
+
+@pytest.mark.parametrize("worker, policy", [(0, 137), (1, 0), (0, 0)])
+def test_paired_candidate_uses_only_own_exit_after_pod_gc(pairs, monkeypatch, tmp_path, worker, policy):
+    def controller(store):
+        monkeypatch.setattr(store, "invalidate_absent_pods", Mock(), raising=False)
+        return ClusterExecutor(store, pairs.client, pairs.config)
+
+    executor = controller(pairs.store)
+    key, job, owner, auth, result = _candidate(pairs, executor)
+    receipt = executor.publish(key, result=result, **auth)
+    duplicate = pairs.kube.pod(job, name="other")
+    assert duplicate["metadata"]["uid"] != auth["pod_uid"]
+    _exit(duplicate, 1, 137)
+    _exit(owner, worker, policy)
+    # An incomplete observation cannot prove cleanup, even if the candidate exists.
+    peer = owner["status"]["containerStatuses"].pop()
+    assert not executor.reconcile(key)["cleanup_complete"]
+    assert POD_FINALIZER in owner["metadata"]["finalizers"]
+    owner["status"]["containerStatuses"].append(peer)
+    assert not executor.reconcile(key)["cleanup_complete"]
+    assert all(p["terminal"] for p in pairs.store.pods(key))
+    pairs.store.close()
+    pairs.kube.objects["pods"].clear()
+    job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    with closing(AttemptStore(tmp_path)) as store:
+        restored = controller(store).reconcile(key)
+        assert restored["cleanup_complete"]
+        assert restored["result_sha256"] == receipt["result_sha256"] and restored["result"] == result
+        assert restored["state"] == ("failed" if worker or policy else "succeeded")
+        if not (worker or policy):
+            assert not restored["last_error"]
+
+
+def test_recovery_uses_the_failed_owner_phase_saved_by_an_older_controller(pairs, monkeypatch):
+    monkeypatch.setattr(pairs.store, "invalidate_absent_pods", Mock(), raising=False)
+    executor = ClusterExecutor(pairs.store, pairs.client, pairs.config)
+    key, job, _, auth, result = _candidate(pairs, executor)
+    executor.publish(key, result=result, **auth)
+    # Old ledgers retained the terminal phase but did not reject an earlier successful result.
+    with pairs.store.transaction(attempt_id=key):
+        pairs.store.database.execute(
+            "UPDATE remote_pods SET terminal=1,phase='Failed' WHERE attempt_id=? AND uid=?",
+            (key, auth["pod_uid"]),
+        )
+    pairs.kube.objects["pods"].clear()
+    job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    recovered = executor.reconcile(key)
+    assert recovered["cleanup_complete"] and recovered["state"] == "failed"
+
+
+def test_owner_exit_failure_blocks_late_candidate(pairs, monkeypatch):
+    monkeypatch.setattr(pairs.store, "invalidate_absent_pods", Mock(), raising=False)
+    executor = ClusterExecutor(pairs.store, pairs.client, pairs.config)
+    key, _, pod, auth, result = _candidate(pairs, executor)
+    _exit(pod, 0, 137)
+    assert not executor.reconcile(key)["cleanup_complete"]
+    with pytest.raises(AttemptFenced):
+        executor.publish(key, result=result, **auth)
+
+
+def test_postgres_paired_candidate_cannot_publish_after_peer_failure(pairs, postgres_credentials, tmp_path, monkeypatch):
+    from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+
+    with closing(AttemptStore.from_environment(tmp_path)) as store:
+        store.db.execute(
+            "UPDATE execution_pools SET active_capacity=1,gpu_profile_digests=%s WHERE id='gpu'",
+            ([p.sha256 for p in pairs.config.profiles.values()],),
+        )
+        executor = ClusterExecutor(store, pairs.client, pairs.config)
+        key, job, pod, auth, result = _candidate(pairs, executor)
+        worker = dict(auth, attempt_id=key)
+        objects = ArtifactStore(store, None)
+        # Use a real sealed, empty output revision. Only the frozen input is a fixture.
+        inputs = {"sha256": pairs.payload["artifact_manifest_sha256"], "files": [pairs.payload["inputs"]]}
+        with monkeypatch.context() as frozen:
+            frozen.setattr(objects, "resolve", lambda *_: inputs)
+            upload = objects.open_upload("default", "worker", "finished", [], worker=worker, provenance_kind="ATTEMPT")
+        sealed = objects.seal(upload["upload_id"], "default", "worker", worker=worker)
+        manifest = {"size_bytes": 0, "files": []}
+        revision = objects.resolve("default", sealed["ref"], candidate=key)
+        result.update(artifact_ref=sealed["ref"], artifact_manifest_sha256=revision["sha256"],
+                      artifacts={"sha256": digest(manifest)})
+        accepted = executor.publish(key, result=result, **auth)
+        task = accepted["candidate_receipt"]["task_id"]
+        assert store.task_detail(task, project="default")["status"] == "FINALIZING"
+        _exit(pod, 0, 137)
+        assert not executor.reconcile(key)["cleanup_complete"]
+        next_request = executor.frozen_request(handler="service.native", profile_id="maniskill-rgb-sac", payload=pairs.payload)
+        queued = store.accept_task("native", "cube", "cube", next_request)
+        assert store.prepare_queued(pairs.config.namespace) is None
+
+    pairs.kube.objects["pods"].clear()
+    job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    with closing(AttemptStore.from_environment(tmp_path)) as store:
+        executor = ClusterExecutor(store, pairs.client, pairs.config)
+        stopped = executor.reconcile(key)
+        with pytest.raises(AttemptFenced):
+            store.commit_verified_output(key, manifest, digest(manifest))
+        assert stopped["cleanup_complete"] and stopped["state"] == "failed"
+        assert store.task_detail(task, project="default")["status"] == "FAILED"
+        assert stopped["result_sha256"] == accepted["result_sha256"]
+        assert store.db.execute("SELECT outcome FROM result_candidates WHERE attempt_id=%s", (key,)).fetchone()[0] == "succeeded"
+        assert not store.db.execute("SELECT 1 FROM publications").fetchone()
+        assert store.db.execute("SELECT state FROM artifact_uploads WHERE id=%s", (upload["upload_id"],)).fetchone()[0] == "SEALED"
+        assert store.prepare_queued(pairs.config.namespace)["task_id"] == queued["id"]
+
+
 def test_cpu_policy_exit_and_foreground_cleanup_fence_the_card_across_restart(pairs, monkeypatch, tmp_path):
     # SQLite checks placement synchronously. Capture split-callback invalidations here;
     # the PostgreSQL test below exercises the actual observation lease and queue.

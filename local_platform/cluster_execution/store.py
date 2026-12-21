@@ -410,6 +410,14 @@ class AttemptStore:
                     and any(c.get("type") == "PodScheduled" and c.get("status") == "False"
                             and c.get("reason") == "Unschedulable" for c in status.get("conditions", [])))
 
+    @staticmethod
+    def _paired_owner(row, uid):
+        from .profile_v2 import paired_topology
+
+        return (uid is not None and uid == row["pod_uid"] and not row["cleanup_complete"]
+                and row["state"] in {"running", "succeeded"}
+                and paired_topology(json.loads(row["envelope"])) is not None)
+
     def observe_pod(self, attempt_id, pod, *, eligible=False):
         metadata, status = pod["metadata"], pod.get("status", {})
         uid, name, phase = metadata["uid"], metadata["name"], status.get("phase", "Unknown")
@@ -421,6 +429,16 @@ class AttemptStore:
             terminal = self._confirmed_exit(row, requires_exit, pod)
             if previous and previous["terminal"] and not terminal:
                 raise AttemptConflict("Observed terminal Pod regressed to a live phase")
+            if terminal and self._paired_owner(row, uid):
+                # Persist the veto before dropping the Pod finalizer. A successful candidate stays
+                # immutable for diagnosis, but neither a late callback nor Pod GC can promote it.
+                exits = status["containerStatuses"]
+                if phase != "Succeeded" or any(c["state"]["terminated"]["exitCode"] != 0 for c in exits):
+                    self.database.execute(
+                        """UPDATE remote_attempts SET state='failed',last_error=?,finished_at=COALESCE(finished_at,?)
+                           WHERE attempt_id=?""",
+                        ("Owning paired Pod did not finish successfully", self.database.now(), attempt_id),
+                    )
             self.database.execute("""INSERT INTO remote_pods(attempt_id,uid,name,node,phase,terminal,requires_exit,last_seen)
                 VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(attempt_id,uid) DO UPDATE SET
                 node=excluded.node,phase=excluded.phase,terminal=excluded.terminal,
@@ -442,11 +460,17 @@ class AttemptStore:
             row = self._row(attempt_id)
             if self.database.execute("SELECT 1 FROM remote_pods WHERE attempt_id=? AND terminal=0", (attempt_id,)).fetchone():
                 raise AttemptConflict("A remote Pod lacks confirmed termination")
-            if row["pod_uid"] is not None and not self.database.execute(
-                    "SELECT 1 FROM remote_pods WHERE attempt_id=? AND uid=? AND terminal=1",
-                    (attempt_id, row["pod_uid"])).fetchone():
-                raise AttemptConflict("Owning worker Pod lacks confirmed termination")
             state = row["state"]
+            if row["pod_uid"] is not None:
+                owner = self.database.execute(
+                    "SELECT phase FROM remote_pods WHERE attempt_id=? AND uid=? AND terminal=1",
+                    (attempt_id, row["pod_uid"])).fetchone()
+                if not owner:
+                    raise AttemptConflict("Owning worker Pod lacks confirmed termination")
+                # An older controller may have persisted the terminal phase and already released the Pod.
+                if self._paired_owner(row, row["pod_uid"]) and owner[0] != "Succeeded":
+                    state = "failed"
+                    failed_reason = failed_reason or row["last_error"] or "Owning paired Pod did not finish successfully"
             if state == "cancelling":
                 state = "cancelled"
             elif state not in {"succeeded", "failed", "cancelled", "interrupted"}:
