@@ -1,0 +1,29 @@
+{
+  "schema": "sim-platform-openpi-products.v1",
+  "input_lock_sha256": "1a99e8d2b98659712aa15fafc7164a36254eab57305c1e7909e279d992a0c9d4",
+  "tool_lock_sha256": "b8fe427b6289bcffa03daf26b9e6a9139bc03fd5d97661fb44132dd67eaa0237",
+  "runtime_lock_sha256": {
+    "policy-pi05": "cef1da6e67282eb6a4d03405fb6cdc1c02cadf45ae8eb4024389fee01e3aec5b",
+    "policy-pi05-robocasa": "5b27e5f111f63121b53410a272d355b95066fc8717013b1a7b35be995972a67a"
+  },
+  "wheels": {
+    "antlr4-python3-runtime": {
+      "source_sha256": "f224469b4168294902bb1efa80a8bf7855f24c99aef99cbefc1bcd3cce77881b",
+      "filename": "antlr4_python3_runtime-4.9.3-py3-none-any.whl",
+      "bytes": 486979,
+      "sha256": "79e6f1bf07b58ab1eccdd76788f02205bb124fa85d74357e3b5d3a11ce53581e"
+    },
+    "evdev": {
+      "source_sha256": "5d3278892ce1f92a74d6bf888cc8525d9f68af85dbe336c95d1c87fb8f423069",
+      "filename": "evdev-1.9.2-cp311-cp311-linux_x86_64.whl",
+      "bytes": 58843,
+      "sha256": "bd798eb062e3e04f10ff60a63fe9b69ebf384dbb5487fc194ba473dc39f99aca"
+    },
+    "lerobot": {
+      "source_sha256": "c30464f668b7b176481bbb072870976474f69872089a4569d048203241c06413",
+      "filename": "lerobot-0.1.0-py3-none-any.whl",
+      "bytes": 373060,
+      "sha256": "9129f8fccf5f0920cccb69977c7fce873aa3920d38cef959a8abf317d4fe246a"
+    }
+  }
+}
