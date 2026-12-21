@@ -1,0 +1,68 @@
+{
+  "platform": "linux/amd64",
+  "schema": "sim-platform-regression-services.v1",
+  "services": {
+    "distribution": {
+      "archive_bytes": 12821438,
+      "archive_sha256": "e8bca42afb26203cab3c82dff2fafdc043d8d7e58e01171fa1726162a4f7d24e",
+      "selection_sha256": "e845842197f953e724d24b4daff0d7ad79ae06682f1e5aea7451830483f9036c",
+      "url": "https://github.com/distribution/distribution/releases/download/v3.1.4/registry_3.1.4_linux_amd64.tar.gz"
+    },
+    "postgres": {
+      "archive_bytes": 161413120,
+      "archive_sha256": "226188e14ed68c4680f39856a4375d0772ac0187c1502fc01732a2b11d234683",
+      "index_bytes": 6496,
+      "index_sha256": "cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37",
+      "libraries": {
+        "libaudit.so.1": "usr/lib/x86_64-linux-gnu/libaudit.so.1.0.0",
+        "libcap-ng.so.0": "usr/lib/x86_64-linux-gnu/libcap-ng.so.0.0.0",
+        "libcap.so.2": "usr/lib/x86_64-linux-gnu/libcap.so.2.66",
+        "libcom_err.so.2": "usr/lib/x86_64-linux-gnu/libcom_err.so.2.1",
+        "libcrypto.so.3": "usr/lib/x86_64-linux-gnu/libcrypto.so.3",
+        "libffi.so.8": "usr/lib/x86_64-linux-gnu/libffi.so.8.1.2",
+        "libgcrypt.so.20": "usr/lib/x86_64-linux-gnu/libgcrypt.so.20.4.1",
+        "libgmp.so.10": "usr/lib/x86_64-linux-gnu/libgmp.so.10.4.1",
+        "libgnutls.so.30": "usr/lib/x86_64-linux-gnu/libgnutls.so.30.34.3",
+        "libgpg-error.so.0": "usr/lib/x86_64-linux-gnu/libgpg-error.so.0.33.1",
+        "libgssapi_krb5.so.2": "usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2",
+        "libhogweed.so.6": "usr/lib/x86_64-linux-gnu/libhogweed.so.6.6",
+        "libicudata.so.72": "usr/lib/x86_64-linux-gnu/libicudata.so.72.1",
+        "libicui18n.so.72": "usr/lib/x86_64-linux-gnu/libicui18n.so.72.1",
+        "libicuuc.so.72": "usr/lib/x86_64-linux-gnu/libicuuc.so.72.1",
+        "libidn2.so.0": "usr/lib/x86_64-linux-gnu/libidn2.so.0.3.8",
+        "libk5crypto.so.3": "usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1",
+        "libkeyutils.so.1": "usr/lib/x86_64-linux-gnu/libkeyutils.so.1.10",
+        "libkrb5.so.3": "usr/lib/x86_64-linux-gnu/libkrb5.so.3.3",
+        "libkrb5support.so.0": "usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1",
+        "liblber-2.5.so.0": "usr/lib/x86_64-linux-gnu/liblber-2.5.so.0.1.8",
+        "libldap-2.5.so.0": "usr/lib/x86_64-linux-gnu/libldap-2.5.so.0.1.8",
+        "liblz4.so.1": "usr/lib/x86_64-linux-gnu/liblz4.so.1.9.4",
+        "liblzma.so.5": "usr/lib/x86_64-linux-gnu/liblzma.so.5.4.1",
+        "libnettle.so.8": "usr/lib/x86_64-linux-gnu/libnettle.so.8.6",
+        "libp11-kit.so.0": "usr/lib/x86_64-linux-gnu/libp11-kit.so.0.3.0",
+        "libpam.so.0": "usr/lib/x86_64-linux-gnu/libpam.so.0.85.1",
+        "libpq.so.5": "usr/lib/x86_64-linux-gnu/libpq.so.5.19",
+        "libreadline.so.8": "usr/lib/x86_64-linux-gnu/libreadline.so.8.2",
+        "libsasl2.so.2": "usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25",
+        "libssl.so.3": "usr/lib/x86_64-linux-gnu/libssl.so.3",
+        "libsystemd.so.0": "usr/lib/x86_64-linux-gnu/libsystemd.so.0.35.0",
+        "libtasn1.so.6": "usr/lib/x86_64-linux-gnu/libtasn1.so.6.6.3",
+        "libtinfo.so.6": "usr/lib/x86_64-linux-gnu/libtinfo.so.6.4",
+        "libunistring.so.2": "usr/lib/x86_64-linux-gnu/libunistring.so.2.2.0",
+        "libxml2.so.2": "usr/lib/x86_64-linux-gnu/libxml2.so.2.9.14",
+        "libz.so.1": "usr/lib/x86_64-linux-gnu/libz.so.1.2.13",
+        "libzstd.so.1": "usr/lib/x86_64-linux-gnu/libzstd.so.1.5.4"
+      },
+      "manifest": "sha256:d755a91aff87574a57060f86ecc0d55f83ccb51ceec6ec6f904c1210d018d998",
+      "selection_sha256": "684dc04b51fdaff30c417ae3935921e26e286716a553b4d83b6f81321877624e"
+    },
+    "seaweedfs": {
+      "archive_bytes": 281733120,
+      "archive_sha256": "3292c2e3d24b821c41664b4fdc133ff46daef25cc24dad806b3e883ec1d53735",
+      "index_bytes": 4650,
+      "index_sha256": "ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0",
+      "manifest": "sha256:972ba30c529dfc72a6a12ed427e94d99c7b6a6e59d97bfa52be0a849f43e2cc9",
+      "selection_sha256": "386701344ca7710293f21f1f45ad838e31e1c37b7ee4b50f2ec000d159d4676c"
+    }
+  }
+}

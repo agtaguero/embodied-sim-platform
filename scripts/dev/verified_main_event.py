@@ -26,7 +26,7 @@ def _test_request(root, args, tree):
                               extend_catalog=[], panda_repository=args.panda_repository,
                               maniskill_wheel=args.maniskill_wheel, reserve_bytes=args.scratch_free_bytes,
                               peak_bytes=args.test_peak_bytes, cache_limit_bytes=args.test_cache_limit_bytes,
-                              cpus=8, memory_mib=16384, timeout_seconds=5400)
+                              cpus=8, memory_mib=16384, timeout_seconds=5400, services_only=None)
     extensions = single.offline.catalog_extensions(test, *args.inputs)
     spec, store = single.offline.open_inputs(Path(args.inputs[0]), args.inputs[1])
     _, _, chain = single.offline.extended_catalog(store.root / spec["material_catalog"], store, extensions)

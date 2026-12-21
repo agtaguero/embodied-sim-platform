@@ -15,6 +15,7 @@ import tempfile
 from . import build_staged_image as single
 from . import local_regression as suite
 from . import regression_fixtures, regression_materials, regression_source
+from . import regression_service_inputs, regression_services
 
 docker = single.docker
 inventory = single.inventory
@@ -97,9 +98,13 @@ def _command(work, results, args, image):
     for path, target, mode in ((work / "source", "/project", ",readonly"),
                                (work / "assets/fixtures", "/fixtures", ",readonly"), (results, "/results", "")):
         cmd.extend(["--mount", f"type=bind,src={path},dst={target}{mode}"])
+    if args.services_only:
+        cmd.extend(["--mount", f"type=bind,src={work / 'services'},dst=/service-inputs,readonly"])
+        target = ["scripts.dev.regression_services", "--commit", args.commit, "--mode", args.services_only]
+    else:
+        target = ["scripts.dev.local_regression", "--commit", args.commit, "--output", "/results/suite", "--reports-only"]
     return [*cmd, "--entrypoint=/usr/bin/timeout", image, "--kill-after=30s", str(args.timeout_seconds),
-            "/opt/test-tools/venv/bin/python", "-B", "-m", "scripts.dev.local_regression",
-            "--commit", args.commit, "--output", "/results/suite", "--reports-only"]
+            "/opt/test-tools/venv/bin/python", "-B", "-m", *target]
 
 
 def check_location(root, args, store):
@@ -114,6 +119,8 @@ def _check_output(root, args):
                                                     args.peak_bytes, args.cache_limit_bytes) <= 0
             or args.reserve_bytes < 0):
         raise ValueError("Use a non-root user and positive run limits with a nonnegative reserve")
+    if args.services_only and (args.cpus > 8 or args.memory_mib > 16384):
+        raise ValueError("Use at most 8 CPUs and 16384 MiB for the disposable service checks")
     path = args.output
     if (path != path.resolve() or path.exists() or not path.parent.is_dir()
             or any(c in str(path) for c in ',\r\n"')):
@@ -145,13 +152,18 @@ def run(root, args):
             if (source["tree"] != tree or source["commit"] != args.commit or kit["source_commit"] != args.commit
                     or assets["source_commit"] != args.commit):
                 raise ValueError("Regression inputs differ from the requested checkout")
-            inputs = _write(output / "inputs.json", dict(materials=kit, source=source, fixtures=assets))
+            prepared = dict(materials=kit, source=source, fixtures=assets)
+            if args.services_only:
+                prepared["services"] = regression_service_inputs.stage(
+                    root, Path(args.inputs[0]).absolute().parents[2], work / "services", args.services_only)
+            inputs = _write(output / "inputs.json", prepared)
             staged = _budget(work, args, args.peak_bytes)
             if single._cache_drift(before, staged):
                 raise ValueError("The local builder or image inventory changed before the test build")
             print("Building the temporary regression image", file=sys.stderr, flush=True)
             with _tool_image(work, args, kit, before["builder"], engine_fd) as identity:
-                print("Running the offline software suite", file=sys.stderr, flush=True)
+                scope = "service checks" if args.services_only else "software suite"
+                print("Running the offline " + scope, file=sys.stderr, flush=True)
                 with (output / "test.log").open("xb") as log:
                     completed = subprocess.run(_command(work, results, args, identity), check=True,
                                                stdout=subprocess.PIPE, stderr=log, pass_fds=(engine_fd,))
@@ -164,6 +176,17 @@ def run(root, args):
     if receipt.resolve() != receipt or os.path.lexists(receipt):
         raise ValueError("Only the outer runner can publish a regression receipt")
     claim = json.loads(completed.stdout, object_pairs_hook=single._unique)
+    limits = dict(cpus=args.cpus, memory_mib=args.memory_mib, timeout_seconds=args.timeout_seconds)
+    if args.services_only:
+        report = regression_services.evidence(results / "services", args.services_only, args.commit, tree)
+        if single.release.fingerprint(claim) != single.release.fingerprint(report):
+            raise ValueError("Runner output differs from the verified service reports")
+        outcome = dict(report, inputs_sha256=inputs, local_id=identity, builder=before["builder"],
+                       image_retired=True, images_before=before, images_after=after,
+                       test_network="none", run_limits=limits)
+        # A supplemental run never issues the software regression gate.
+        checksum = _write(output / "service-checks.json", outcome)
+        return dict(outcome, service_checks_sha256=checksum)
     if not isinstance(claim, dict) or "receipt_sha256" not in claim:
         raise ValueError("Missing the regression runner's independent receipt digest")
     pin = claim.pop("receipt_sha256")
@@ -175,8 +198,7 @@ def run(root, args):
                    inputs_sha256=inputs, local_id=identity, builder=before["builder"],
                    image_retired=True, images_before=before, images_after=after,
                    passed=report["passed"], skipped=report["skipped"], receipt_sha256=pin,
-                   test_network="none", run_limits=dict(cpus=args.cpus, memory_mib=args.memory_mib,
-                                                       timeout_seconds=args.timeout_seconds),
+                   test_network="none", run_limits=limits,
                    qualified=False, deployed=False)
     runner_pin = _write(output / "runner.json", outcome)
     # Publish the only consumable gate after cleanup and independent report verification.
@@ -192,6 +214,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--inputs", required=True, nargs=2, metavar=("FILE", "SHA256"))
+    parser.add_argument("--services-only", choices=regression_service_inputs.MODES,
+                        help="Run only temporary, isolated service tests. Does not issue a software gate.")
     single.offline.catalog_arguments(parser)
     parser.add_argument("--panda-repository", type=Path, required=True)
     parser.add_argument("--maniskill-wheel", type=Path, required=True)

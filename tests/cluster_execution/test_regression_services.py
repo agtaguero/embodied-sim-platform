@@ -1,0 +1,103 @@
+"""Exercise service input isolation and private evidence without running any external binary."""
+
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+import tarfile
+
+import pytest
+
+from scripts.dev import regression_service_inputs as inputs, regression_services as services
+
+
+def test_select_pinned_service_blobs_only(tmp_path):
+    root = tmp_path / "project"
+    lock = root / inputs.LOCK
+    lock.parent.mkdir(parents=True)
+    data = b"unit-test archive"
+    digest = sha256(data).hexdigest()
+    path = tmp_path / "blobs/sha256" / digest[:2] / digest
+    path.parent.mkdir(parents=True)
+    spec = dict(archive_sha256=digest, archive_bytes=len(data))
+    lock.write_text(json.dumps(dict(schema="sim-platform-regression-services.v1", platform="linux/amd64",
+                                    services=dict(distribution=spec))))
+    with pytest.raises(ValueError, match="Missing"):
+        inputs.stage(root, tmp_path, tmp_path / "missing", "registry")
+    path.write_bytes(data.upper())
+    with pytest.raises(ValueError, match="Digest mismatch"):
+        inputs.stage(root, tmp_path, tmp_path / "changed", "registry")
+    path.write_bytes(data)
+    stage = tmp_path / "staged"
+    record = inputs.stage(root, tmp_path, stage, "registry")
+    assert record["files"] == {"distribution.archive": digest}
+    assert [p.read_bytes() for p in stage.iterdir()] == [data]
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path)
+    with pytest.raises(ValueError, match="Missing or invalid"):
+        inputs.stage(root, link, tmp_path / "linked", "registry")
+
+
+def test_selected_assets_follow_image_catalog():
+    root = Path(__file__).resolve().parents[2]
+    _, roles = inputs._pins(root, "all")
+    catalog = json.loads((root / "config/kubernetes/images/catalog.json").read_bytes())
+    assert set(roles) == {"postgres", "seaweedfs", "distribution"}
+    for name in ("postgres", "seaweedfs"):
+        assert "sha256:" + roles[name]["index_sha256"] == catalog[name]["digest"]
+    assert inputs._target("postgres", "usr/share/postgresql/postgresql.conf.sample", {}) == (
+        inputs.PG_SHARE + "postgresql.conf.sample")
+    assert inputs._target("postgres", inputs.PG_SHARE + "postgresql.conf.sample", {}) is None
+    assert inputs._target("postgres", inputs.PG_BIN + "pg_ctl", {})
+    assert inputs._target("postgres", inputs.PG_BIN + "unreviewed", {}) is None
+
+
+def test_service_allowlist_never_extracts_links_paths_or_duplicates(tmp_path):
+    buf = BytesIO()
+    with tarfile.open(mode="w", fileobj=buf) as files:
+        for name in ["../registry", "/registry", "registry", "registry"]:
+            files.addfile(tarfile.TarInfo(name))
+        link = tarfile.TarInfo("usr/bin/weed")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "/live"
+        files.addfile(link)
+        files.addfile(tarfile.TarInfo(inputs.PG_SHARE + "../other"))
+    buf.seek(0)
+    with tarfile.open(mode="r:", fileobj=buf) as files:
+        selected = {}
+        inputs._select(files, "seaweedfs", {}, selected)
+        assert not selected
+        for role in ("postgres", "distribution"):
+            with pytest.raises(ValueError, match="Unsafe or duplicate"):
+                inputs._select(files, role, {}, {})
+    with pytest.raises(ValueError, match="selection"):
+        inputs._write_selection(tmp_path, {"registry": b"changed"}, "a" * 64)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("fault", ["missing", "skipped", "counts", "restart", "failure"])
+def test_partial_supplements_are_rejected(tmp_path, fault):
+    for name in services.groups("all"):
+        count = 4 if name == "registry" and fault != "counts" else 2
+        skipped = int(fault == "skipped")
+        case = "<testcase><skipped/></testcase>" if skipped else "<testcase/>"
+        failed = int(fault == "failure")
+        xml = (f'<testsuites><testsuite tests="{count}" skipped="{skipped}" failures="{failed}" errors="0">'
+               + "<testcase/>" * (count - 1) + case + "</testsuite></testsuites>")
+        (tmp_path / f"{name}.xml").write_text(xml)
+        if name != "s3" or fault != "missing":
+            (tmp_path / f"{name}.log").write_text("test")
+    restart = dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=int(fault == "restart"))
+    (tmp_path / "restart.json").write_text(json.dumps(restart))
+    with pytest.raises(ValueError):
+        services.evidence(tmp_path, "all", "c" * 40, "d" * 40)
+
+
+def test_service_runner_ignores_live_connection_settings(monkeypatch):
+    for name in ("PGHOST", "DATABASE_URL", "AWS_REGION", "DOCKER_HOST", "SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE",
+                 "SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE", "KUBECONFIG"):
+        monkeypatch.setenv(name, "must-not-propagate")
+    for name in ("SIM_PLATFORM_TEST_PANDA_ASSETS", "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT",
+                 "SIM_PLATFORM_TEST_EVALUATOR_ROOT", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+        monkeypatch.setenv(name, "test")
+    assert "must-not-propagate" not in services._environment().values()

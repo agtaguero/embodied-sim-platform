@@ -632,6 +632,22 @@ python3 -B -S -m scripts.dev.offline_regression \
 仅在命令成功、生成 `runner.json` 且测试前后镜像清单一致时使用其标准输出的 `receipt` 和 `receipt_sha256`。
 其中 `receipt` 位于 `$RUN_DIR/results/suite/regression.json`。跳过项另验，专用服务与站点验收均独立记录。
 
+单独补验证数据库、版本桶或镜像仓库时，给上面的命令换一个全新输出目录，再加一个选项。
+
+| 选项 | 临时环境和检查 |
+| --- | --- |
+| `--services-only persistence` | PostgreSQL 16.16 的私有 Unix 套接字与 SeaweedFS 4.53 的回环端点。在空库和版本桶写入探针，重启两个进程后读回数据库标记、同一键的两版字节和不存在键的 404。随后运行存储用例，复核原始字节和临时库回收 |
+| `--services-only registry` | Distribution 3.1.4 的本地回环测试，使用合成镜像核对版本轮换、跨库读回和回退 |
+| `--services-only all` | 在同一临时容器内依次完成以上两组，先验证仓库 |
+
+[独立服务锁](../../scripts/dev/regression-services-amd64.lock.json)固定两个上游 OCI 索引、对应 linux/amd64 单平台归档和 Distribution 发行归档。按锁将所需原件放入同一构件库的
+`blobs/sha256/<摘要前两位>/<完整摘要>`。构建机只复制和核对选中的归档与索引。
+容器在临时内存盘中提取指定文件，复核内容后再执行。数据库需要容器内有与调用者 UID 对应的用户记录。
+单次最多 8 核、16 GiB 内存，默认其中 10 GiB 分配给临时文件系统上限。连接文件和服务数据随容器退出销毁。
+保留私有目录中的 `inputs.json`、`results/services/`、`service-checks.json` 与标准输出的 `service_checks_sha256`。
+缺材料、用例跳过、重启读回异常或镜像清理失败均不签发补测结果。
+补测不会生成通用软件回归凭据，无法核实站点网络、持久卷可靠性、节点重启恢复或正式发布资格。
+
 已有开发环境时也可直接用已核验的开发解释器在干净工作树运行，输出路径取仓库外尚不存在的私有目录。
 测试使用独立临时数据根。与 CI 软件任务相同，设置已固定的 Panda 素材路径。
 

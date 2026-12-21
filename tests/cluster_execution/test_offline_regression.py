@@ -83,6 +83,23 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
             Path(cmd[cmd.index("--iidfile") + 1]).write_text(IMAGE)
             return subprocess.CompletedProcess(cmd, 0)
         assert cmd[1] == "run" and "--init" in cmd[:cmd.index(IMAGE)]
+        if "scripts.dev.regression_services" in cmd:
+            assert cmd[-2:] == ["--mode", "registry"] and "--reports-only" not in cmd
+            assert "--network=none" in cmd and "--read-only" in cmd and "--cap-drop=ALL" in cmd
+            volumes = [cmd[i + 1] for i, opt in enumerate(cmd) if opt == "--mount"]
+            assert volumes[-1].endswith("/services,dst=/service-inputs,readonly")
+            source = Path(volumes[0].split(",")[1][4:])
+            out = m.output / "results/services"
+            out.mkdir()
+            (out / "registry.log").write_text("4 passed")
+            (out / "registry.xml").write_text(
+                '<testsuites><testsuite tests="4" skipped="0" failures="0" errors="0">'
+                + "<testcase/>" * 4 + "</testsuite></testsuites>")
+            record = runner.regression_services.evidence(out, "registry", m.commit, runner.suite._tree(source, m.commit))
+            m.tested = True
+            if m.fault == "tamper":
+                (out / "registry.log").write_text("replaced report")
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(record).encode())
         assert "--reports-only" in cmd[cmd.index(IMAGE):]
         assert "SIM_PLATFORM_TEST_EVALUATOR_ROOT=/fixtures/evaluators" in cmd
         assert {"--network=none", "--pull=never", "--read-only", "--cap-drop=ALL", "--rm",
@@ -120,6 +137,41 @@ def scenario(materials, tmp_path, monkeypatch, isolated_engine_lock):
     monkeypatch.setattr(runner.single.build, "offline_builder", lambda images, builder: None)
     monkeypatch.setattr(subprocess, "run", simulate)
     return m
+
+
+@pytest.mark.parametrize("fault", [None, "tamper", "in-use", "concurrent"])
+def test_explicit_service_checks_never_issue_an_ordinary_gate(scenario, capsys, monkeypatch, fault):
+    m = scenario
+    m.fault = fault
+
+    def stage(root, store, path, mode):
+        assert mode == "registry"
+        path.mkdir()
+        return dict(mode=mode, files={"distribution.archive": "f" * 64})
+
+    monkeypatch.setattr(runner.regression_service_inputs, "stage", stage)
+    args = [*m.args, "--services-only", "registry"]
+    if fault:
+        with pytest.raises(SystemExit, match="2"):
+            runner.main(args)
+        assert m.tested and not (m.output / "service-checks.json").exists()
+        assert not list(m.output.rglob("regression.json"))
+        return
+    runner.main(args)
+    result = json.loads(capsys.readouterr().out)
+    assert result["mode"] == "registry" and result["passed"] == 4 and result["skipped"] == 0
+    assert result["image_retired"] and not m.tag and result["test_network"] == "none"
+    assert result.pop("service_checks_sha256") == runner.suite._digest(m.output / "service-checks.json")
+    assert result == json.loads((m.output / "service-checks.json").read_bytes())
+    assert not list(m.output.rglob("regression.json")) and not (m.output / "runner.json").exists()
+
+
+@pytest.mark.parametrize("options", [["--memory-mib", "16385"], ["--cpus", "9"], []])
+def test_service_kit_and_limits_are_required_before_build(scenario, options):
+    m = scenario
+    with pytest.raises(SystemExit, match="2"):
+        runner.main([*m.args, "--services-only", "all", *options])
+    assert not m.commands and not (m.output / "service-checks.json").exists()
 
 
 def test_software_gate_binds_outputs_and_retires_the_image(scenario, capsys):
