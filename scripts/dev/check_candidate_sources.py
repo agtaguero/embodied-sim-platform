@@ -26,11 +26,10 @@ def contract(role):
     raise ValueError("Unknown candidate role")
 
 
-def stage(sources, role, read, store, scratch, reserve, recover_from=None, *, repack_sha256=None):
+def registered_checkouts(sources, role, read, store, scratch, reserve, recover_from=None):
+    """Validate the pinned Git packs and stage selected trees before any role-specific checks."""
     if reserve < 0:
         raise ValueError("Set a nonnegative free space reserve")
-    if (role == "bench-robocasa") != (repack_sha256 is not None):
-        raise ValueError("Supply the independent OpenPI repack pin only for bench-robocasa")
     if recover_from is not None and (
         role not in {dojo.BENCH, "bench-robotwin", "bench-robocasa"}
         or recover_from != recover_from.resolve() or not recover_from.is_dir()
@@ -58,6 +57,19 @@ def stage(sources, role, read, store, scratch, reserve, recover_from=None, *, re
     reader = copy(store)
     reader.packs = {k: v for k, v in store.packs.items() if k[0] not in pending}
     records = build.stage_registered_sources(selected, read, recover_from, scratch, store=reader, min_free_bytes=reserve)
+    commits = {record["destination"]: record["commit"] for record in records}
+    for name in pending:
+        commit = commits[name]
+        repo = scratch / "sources" / name
+        if build.git(repo, "rev-parse", "HEAD^{tree}") != store.packs[name, commit][1]:
+            raise ValueError("Recovered Git tree differs from the archived commitment")
+    return records, pending
+
+
+def stage(sources, role, read, store, scratch, reserve, recover_from=None, *, repack_sha256=None):
+    if (role == "bench-robocasa") != (repack_sha256 is not None):
+        raise ValueError("Supply the independent OpenPI repack pin only for bench-robocasa")
+    records, pending = registered_checkouts(sources, role, read, store, scratch, reserve, recover_from)
     if role == "bench-robocasa":
         if shutil.disk_usage(scratch).free < reserve + 16 * 1024**2:
             raise ValueError("Insufficient capacity for RoboCasa evaluator files")
@@ -65,12 +77,6 @@ def stage(sources, role, read, store, scratch, reserve, recover_from=None, *, re
         result = evaluation_sources.verify(scratch, records, read, role, evaluator=evaluator)
     else:
         result = contract(role).verify(scratch, records, read, role)
-    commits = {record["destination"]: record["commit"] for record in records}
-    for name in pending:
-        commit = commits[name]
-        repo = scratch / "sources" / name
-        if build.git(repo, "rev-parse", "HEAD^{tree}") != store.packs[name, commit][1]:
-            raise ValueError("Recovered Git tree differs from the archived commitment")
     return result, pending
 
 

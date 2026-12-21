@@ -39,6 +39,8 @@ HOST_VALIDATORS = (
     "scripts/validation/validate_robocasa_replay_groups.py",
     "scripts/validation/README.md",
 )
+# Candidate inventories are read by the host before selecting a recipe.
+REPLAY_WHEELS = "config/runtime-specs/robocasa/image-inputs/replay-linux-amd64-cp311.wheels.lock.txt"
 # Inputs to manual setup or draft generation only. Keep the list exact.
 SITE_TEMPLATES = (
     "config/kubernetes/cluster.example.json",
@@ -70,7 +72,7 @@ def git(root, *args):
 
 def archive(root, commit, paths, target):
     target.mkdir(parents=True, exist_ok=True)
-    omitted = list(SITE_TEMPLATES) if "config" in paths else []
+    omitted = [*SITE_TEMPLATES, REPLAY_WHEELS] if "config" in paths else []
     if "scripts" in paths:
         # Use the requested tree, including paths no longer in the checkout.
         tools = git(root, "ls-tree", "-rz", "--name-only", commit, "--", "scripts/dev")

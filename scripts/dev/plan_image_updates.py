@@ -187,6 +187,8 @@ def compare(root, base, target, catalog, roles):
     def affected(path):
         if path in {ROBODOJO_SOURCES, "scripts/dev/robodojo_sources.py"}:
             return {"bench-robodojo", "policy-pi05-robodojo"}
+        if path in {build.REPLAY_WHEELS, "scripts/dev/check_robocasa_replay_inputs.py"}:
+            return {"replay-robocasa"}
         if path == "scripts/dev/check_candidate_sources.py":
             return set(EVALUATION_SOURCES) | {"bench-robodojo", "policy-pi05-robodojo"}
         if path == "scripts/dev/evaluation_sources.py":

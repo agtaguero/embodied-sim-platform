@@ -199,6 +199,24 @@ def test_host_builder_still_invalidates_its_roles_when_absent_from_image(repo, t
     assert not scope(updates.plan(repo, changed, base=root), "unchanged")
 
 
+def test_replay_candidate_lock_is_host_only_and_does_not_enable_a_role(repo, tmp_path_factory):
+    lock = "config/runtime-specs/robocasa/image-inputs/replay-linux-amd64-cp311.wheels.lock.txt"
+    neighbor = lock.replace("replay-linux", "other-linux")
+    base = commit(repo, **{neighbor: "retained", "scripts/lib/runtime_paths.sh": "runtime"})
+    head = commit(repo, **{lock: "pinned", "scripts/dev/check_robocasa_replay_inputs.py": "review"})
+    plan = updates.plan(repo, head, base=base)
+    assert not plan["deployment_paths"] and len(scope(plan, "unchanged")) == 22
+    for revision in (base, head):
+        context = tmp_path_factory.mktemp("build-context")
+        build.archive(repo, revision, ["config", "scripts"], context)
+        assert not (context / lock).exists()
+        assert (context / neighbor).read_text() == "retained"
+        assert (context / "scripts/lib/runtime_paths.sh").read_text() == "runtime"
+        assert not (context / "scripts/dev/check_robocasa_replay_inputs.py").exists()
+    changed = commit(repo, **{neighbor: "unexpected"})
+    assert scope(updates.plan(repo, changed, base=head), "unchanged") == {"web"}
+
+
 def test_fresh_site_samples_are_absent_from_the_build_context_and_update_plan(repo, tmp_path_factory):
     prefix = "config/kubernetes/"
     examples = {prefix + x: "{}" for x in (
