@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform.cluster_pod.catalog_worker import image_runtimes
-from scripts.dev import build_capability_image
+from scripts.dev import build_capability_image, octo_candidate, openpi_candidate
 
 ROOT = Path(__file__).resolve().parents[2]
 build = vars(build_capability_image)
@@ -21,12 +21,35 @@ build = vars(build_capability_image)
 @pytest.mark.parametrize("family, targets", [
     ("platform", {"control", "cpu-resource", "cpu-data", "cpu-export"}),
     ("native", {"native", "maniskill-bench", "maniskill-policy", "groot-policy", "libero-bench",
-                "robocasa-bench", "oft-candidate", "simpler-bench"}),
+                "robocasa-bench", "oft-candidate", "simpler-bench", "robotwin-bench",
+                "robodojo-bench", "robodojo-policy"}),
     ("web", {"${WEB_IMAGE}"}),
 ])
 def test_image_revision_does_not_change_the_environment_of_shared_build_steps(family, targets):
+    path = ROOT / "config/kubernetes/images" / f"Dockerfile.{family}"
+    assert_revision_boundary(path, targets, web=family == "web")
+
+
+@pytest.mark.parametrize("candidate, targets", [
+    (octo_candidate, {"octo-candidate"}),
+    (openpi_candidate, {"openpi-candidate", "openpi-robocasa-candidate"}),
+])
+def test_generated_targets_keep_revision_out_of_shared_layers(tmp_path, candidate, targets):
+    def read(name):
+        return (ROOT / name).read_bytes()
+
+    for name in (candidate.DOCKERFILE, candidate.FRAGMENT, candidate.PROBE):
+        item = tmp_path / name
+        item.parent.mkdir(parents=True, exist_ok=True)
+        item.write_bytes(read(name))
+    (tmp_path / "native-materials").mkdir()
+    candidate.dockerfile(tmp_path, read)
+    assert_revision_boundary(tmp_path / candidate.DOCKERFILE, targets)
+
+
+def assert_revision_boundary(path, targets, *, web=False):
     stages = {}
-    for line in (ROOT / "config/kubernetes/images" / f"Dockerfile.{family}").read_text().splitlines():
+    for line in path.read_text().splitlines():
         if line.startswith("FROM "):
             parent, key = line.split()[1], line.split()[-1]
             if parent in stages:
@@ -41,7 +64,7 @@ def test_image_revision_does_not_change_the_environment_of_shared_build_steps(fa
         marker = instructions.index("ARG SOURCE_COMMIT")
         assert instructions.count(label) == 1 and instructions.index(label) > marker
         tail = [line for line in instructions[marker:] if line.startswith(("RUN ", "COPY ", "ADD "))]
-        if family == "web":
+        if web:
             check, = tail
             assert check.startswith("RUN --network=none ") and "SOURCE_COMMIT" in check
         else:
