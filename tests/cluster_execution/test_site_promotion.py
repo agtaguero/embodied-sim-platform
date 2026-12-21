@@ -654,7 +654,8 @@ def test_standalone_confirm_rechecks_the_original_prepared_delivery(trial, monke
     assert not observed.exists() and trial.actions.count("upgrade") == 1
 
 
-def test_confirm_resumes_after_ledger_write_without_a_second_rollout(trial, monkeypatch):
+@pytest.mark.parametrize("fault", [None, "missing", "tamper", "stripped", "changed", "pods"])
+def test_confirm_resumes_after_ledger_write_without_a_second_rollout(trial, monkeypatch, fault):
     trial.ready()
     write_record = ledger.write
     seal = trial.base / "prepared-site-journal.json"
@@ -671,7 +672,37 @@ def test_confirm_resumes_after_ledger_write_without_a_second_rollout(trial, monk
     committed = pin(trial.station.path)
     assert ledger.read(trial.station.path)["current"]["revision"] == "r3"
     assert trial.pending.is_file() and seal.is_file()
+    observed = trial.base / "observed-r3.json"
+    saved = ledger.read(observed)
+    original = pin(observed)
+    assert saved["appliedChart"]["source_commit"] == trial.plan["rebuild"]["delivery"]["evidence"]["source_commit"]
+    if fault == "missing":
+        observed.unlink()
+    elif fault == "tamper":
+        saved["appliedChart"]["readback_sha256"] = "1" * 64
+        ledger.write(observed, saved)
+    elif fault == "stripped":
+        saved.pop("appliedChart")
+        ledger.write(observed, saved)
+    elif fault in {"changed", "pods"}:
+        def changed(*args, **kwargs):
+            value = trial.readback(*args, **kwargs)
+            if fault == "changed":
+                value["configMapUID"] += "-replaced"
+            else:
+                value["readyPods"]["api"] = ["replacement-pod"]
+            return value
+        monkeypatch.setattr(promotion, "live_readback", changed)
+    if fault in {"missing", "tamper", "stripped", "changed"}:
+        before = pin(observed) if observed.exists() else None
+        with pytest.raises(ValueError, match="chart|readback"):
+            trial.call("confirm")
+        assert trial.pending.is_file() and seal.is_file()
+        assert pin(trial.station.path) == committed and trial.actions.count("upgrade") == 1
+        assert (pin(observed) if observed.exists() else None) == before
+        return
     trial.call("confirm")
+    assert pin(observed) == original
     assert pin(trial.station.path) == committed and trial.actions.count("upgrade") == 1
     assert not trial.pending.exists() and not seal.exists()
 

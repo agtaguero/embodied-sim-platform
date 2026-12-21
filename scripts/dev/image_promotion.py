@@ -830,6 +830,28 @@ def _observation(directory, revision):
     return inventory.read(saved) if saved.is_file() else {}
 
 
+def _check_committed_confirmation(directory, current, live):
+    """Preserve the observed release while rechecking stable facts after a lost response."""
+    chart = site_chart.baseline(inventory.ROOT, directory, current)
+    saved = _observation(directory, current["revision"])
+    if not saved or (chart and "rollback_target" in chart):
+        raise ValueError("Missing or conflicting committed release readback")
+
+    def stable(row):
+        # live_readback has already checked readiness and image identity. A
+        # restarted Pod need not keep the old name, including in auxiliary Helm.
+        result = {k: v for k, v in row.items() if k not in {"readyPods", "appliedChart"}}
+        if "auxiliaryHelm" in result:
+            result["auxiliaryHelm"] = {
+                key: {k: v for k, v in entry.items() if k != "readyPods"}
+                for key, entry in result["auxiliaryHelm"].items()
+            }
+        return plan_image_release.fingerprint(result)
+
+    if stable(saved) != stable(live):
+        raise ValueError("Live site differs from the committed release readback")
+
+
 def _prepared_overlay(path, revision, expected):
     if not expected or not path.is_file():
         raise ValueError("Missing prepared image bindings. Repeat prepare with the same values before confirmation")
@@ -1198,26 +1220,35 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 if (observed.get("imageBindingsDigest") != prepared_digest
                         or requested_bindings and requested_bindings != prepared_digest):
                     raise ValueError("Deployed image bindings differ from the prepared release")
-                external = overlay.get("releaseWorkloadImages", {})
-                if external:
-                    release_workloads.confirmed(site, directory, args.revision, external)
-                auxiliaries = overlay.get("releaseHelmValues", {})
-                if auxiliaries:
-                    facts = observed["auxiliaryHelm"]
-                    if facts.keys() != auxiliaries.keys():
-                        raise ValueError("The deployed auxiliary Helm set differs from the prepared release")
-                    release_helm.snapshot(site, directory, args.revision, auxiliaries, auxiliaries)
-                if applied_chart:
-                    # A standalone confirm can reconcile an interruption. Only
-                    # this process's successful upgrade identifies its chart.
-                    observed["appliedChart"] = site_chart.receipt(
-                        inventory.ROOT, directory, pending["current"], observed, *applied_chart)
-                if recheck:
-                    recheck()
-                inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
-                # Only a confirmed release plan can supersede scheduled builds.
-                inventory.write(directory / "last-promoted.json", args.revision)
-                inventory.write(state_file, pending)
+                if state == pending:
+                    # The original confirmation already committed its exact chart and
+                    # snapshots. A new live observation may contain replacement Pods.
+                    _check_committed_confirmation(directory, pending["current"], observed)
+                    if recheck:
+                        recheck()
+                else:
+                    external = overlay.get("releaseWorkloadImages", {})
+                    if external:
+                        release_workloads.confirmed(site, directory, args.revision, external)
+                    auxiliaries = overlay.get("releaseHelmValues", {})
+                    if auxiliaries:
+                        facts = observed["auxiliaryHelm"]
+                        if facts.keys() != auxiliaries.keys():
+                            raise ValueError("The deployed auxiliary Helm set differs from the prepared release")
+                        release_helm.snapshot(site, directory, args.revision, auxiliaries, auxiliaries)
+                    if applied_chart:
+                        # A standalone confirm can reconcile an interruption. Only
+                        # this process's successful upgrade identifies its chart.
+                        observed["appliedChart"] = site_chart.receipt(
+                            inventory.ROOT, directory, pending["current"], observed, *applied_chart)
+                    if recheck:
+                        recheck()
+                    inventory.write(directory / ("observed-" + args.revision + ".json"), observed)
+                    if recheck:
+                        recheck(record=observed)
+                    # Only a confirmed release plan can supersede scheduled builds.
+                    inventory.write(directory / "last-promoted.json", args.revision)
+                    inventory.write(state_file, pending)
                 inventory.write(legacy_path, observed["legacyBindings"])
                 inventory.write(directory / ("bindings-" + args.revision + ".json"), observed["legacyBindings"])
             elif not state:
