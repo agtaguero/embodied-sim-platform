@@ -87,7 +87,8 @@ CONTROL_ONLY = (
 CONTROL_MODULES = {
     "local_platform/cluster_execution/" + name + ".py"
     for name in ("executor", "service", "gpu_placement", "watch", "protocol", "store", "api", "display_probes",
-                 "native_adapter")
+                 "native_adapter", "native_checks", "artifact_store/api", "artifact_store/worker_api",
+                 "artifact_store/garbage")
 } | {
     # Only the split app factory assembles these queues and controllers.
     # GenerationService, records and the worker registry remain shared.
@@ -290,7 +291,10 @@ def compare(root, base, target, catalog, roles):
             return OPENPI_ROLES
         if path == CATALOG:
             return {k for k in roles if before.get(k) != catalog[k]}
-        if path in {".dockerignore", ".gitattributes", "scripts/dev/build_capability_image.py",
+        if path == ".dockerignore":
+            # Independent contexts contain selected Git paths. Root attributes still affect git archive.
+            return {role for role in roles if capability(role, catalog[role]) is None}
+        if path in {".gitattributes", "scripts/dev/build_capability_image.py",
                     "scripts/dev/image_materials.py", "scripts/dev/offline_oci.py", "scripts/dev/offline_docker.py"}:
             return roles
         if path == "config/version.json":

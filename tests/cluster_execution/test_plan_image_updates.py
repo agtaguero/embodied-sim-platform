@@ -154,6 +154,26 @@ def test_build_probe_changes_select_only_consuming_targets(repo, path, expected)
     assert not scope(result, "hold")
 
 
+@pytest.mark.parametrize("module", ["native_checks", "artifact_store/api", "artifact_store/worker_api",
+                                   "artifact_store/garbage"])
+def test_control_only_native_checks_and_object_endpoints(repo, module):
+    path = "local_platform/cluster_execution/" + module + ".py"
+    commit(repo, **{path: "server implementation"})
+    change = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(change) == {"control"} and not scope(change, "hold")
+    assert change["roles"]["control"]["paths"] == [path]
+
+
+def test_checkout_dockerignore_does_not_enter_the_archived_context(repo):
+    commit(repo, **{".dockerignore": "local_platform/\napps/web/\n"})
+    change = updates.plan(repo, "HEAD", base="HEAD^")
+    assert len(scope(change, "unchanged")) == 22
+    legacy = updates.plan(repo, "HEAD", base="HEAD^", roles=["policy-external-host"])
+    assert scope(legacy, "hold") == {"policy-external-host"}
+    commit(repo, **{".gitattributes": "local_platform/** export-ignore\n"})
+    assert len(scope(updates.plan(repo, "HEAD", base="HEAD^"))) == 22
+
+
 def test_cluster_admission_wiring_changes_only_controller(repo):
     wiring = {"local_platform/app/native_routing.py", "local_platform/cluster_execution/native_adapter.py",
               "local_platform/maniskill_execution/cluster.py"}
@@ -574,9 +594,19 @@ def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(rep
 
 def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     from local_platform.cluster_pod.handlers import source_files
+    from local_platform.native.source_identity import with_execution_dependencies
+
     worker = set(source_files(build.ROOT))
+    # The input sidecar, paired peers and prewarming can start outside the dynamic registry.
+    worker.update(with_execution_dependencies(build.ROOT, [
+        "local_platform/cluster_execution/artifact_store/worker_io.py", "local_platform/cluster_execution/worker.py",
+        "local_platform/cluster_execution/paired_peer.py", "local_platform/cluster_execution/robodojo_peer.py",
+        "local_platform/cluster_pod/prewarm_policy.py", "local_platform/robocasa_execution/paired.py",
+        "local_platform/maniskill_execution/paired.py",
+    ]))
     assert not {path for path in worker if updates.control_only(path)}
-    files = {"local_platform/cluster_execution/configuration.py", "local_platform/generation_control/service.py",
+    files = {"local_platform/cluster_execution/artifact_store/worker_io.py",
+             "local_platform/cluster_execution/configuration.py", "local_platform/generation_control/service.py",
              "docs/validation/validation-capture-capabilities.json", "scripts/validation/validate_libero_registry.py",
              "contracts/policy.proto", "scripts/lib/runtime_paths.sh", "scripts/setup/new_input.py",
              "local_platform/future.py", "local_platform/data_assets/episode_preview.py"}

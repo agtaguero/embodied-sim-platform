@@ -84,6 +84,10 @@ python3 scripts/dev/plan_image_updates.py --state "$SITE/releases.json" --values
   只改 Octo 的 `requirements.in` 时复核该角色的直接版本与 JAX CUDA 扩展。其余五份要在对应的解析结果
   变化后才触发镜像更新。保留运行时读取的版本锁、源码声明和 GR00T 安装入口直接使用的 `requirements.in`。
   未登记的新文件沿用保守的影响范围。
+- 独立构建从指定提交归档选中的目录，不读取根目录的 `.dockerignore`。单改它时，独立角色不重建。
+  仍使用工作目录的旧配方保留复核。`.gitattributes` 能改变归档内容，仍按所有角色检查。
+- 控制面的原生检查协调、对象 API 和回收程序只影响 `control`。任务容器的对象读写入口
+  `artifact_store/worker_io.py` 仍属共享依赖。调整边界时核对注册处理器、输入容器、配对及预热入口。
 - 宿主机上的 HTTP 媒体检查、基准检查以及验收脚本的 README 不参与 Python 镜像更新。构建归档按提交排除
   这三项和 `docs/validation` 内的 Markdown，保留采集及生成验收所用 JSON、执行脚本和其他未分类的验收程序。
   `scripts/dev` 仅打包 [IMAGE_TOOLS](../../scripts/dev/build_capability_image.py) 中的离线 wheel 工具、
