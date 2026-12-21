@@ -9,11 +9,13 @@ from zipfile import ZipFile
 import pytest
 
 from scripts.dev import libero_candidate as candidate
-from .test_build_libero_products import encoded, inspected
+from .test_build_libero_products import encoded, sample_inspection
 
 
 @pytest.fixture
-def outputs(tmp_path, inspected):
+def outputs(tmp_path):
+    inspected = sample_inspection()
+
     def read(name):
         return (candidate.build.ROOT / name).read_bytes()
 

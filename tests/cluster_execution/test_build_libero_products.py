@@ -14,8 +14,7 @@ from scripts.dev import build_libero_products as driver, libero_wheel_worker as 
 from .test_libero_products import EPOCH, SHARED, VERSIONS, lib, sample, source
 
 
-@pytest.fixture
-def inspected():
+def sample_inspection():
     profiles = {name: sample(name)[1] for name in lib.TAGS}
     rows = {name: dict(wheel=profile["wheel"]) for name, profile in profiles.items()}
     return dict(inputs=dict(payloads_checked=True, missing=[], wheels={"numpy==1.26.0": {"sha256": "8" * 64}},
@@ -23,6 +22,11 @@ def inspected():
                 profiles=profiles, settings=SHARED, versions=VERSIONS,
                 image={"spec": json.loads(driver.libero_recipe.LOCK.read_bytes()), "sources": []},
                 plan=dict(config={"sources": rows}, image={"config": "sha256:" + "3" * 64}))
+
+
+@pytest.fixture
+def inspected():
+    return sample_inspection()
 
 
 def encoded(index=0):
