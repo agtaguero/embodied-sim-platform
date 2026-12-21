@@ -348,6 +348,7 @@ python -m scripts.dev.plan_workstation_storage --vault "$MIGRATION_VAULT" \
 
 比较常驻、作业、排空后滚动升级和作业与升级重叠四种状态。按一次升级中所有旧副本仍在退出、所有新副本已启动估算。试算假定升级串行，已结束作业的残留、系统组件和数据服务临时写入另计入节点预算。相同文件系统只登记一次。备份与权威数据共用物理盘、任一分区低于估算下限或峰值侵入告警线时返回 1，参数和挂载核验失败返回 2。通过只代表当前假设下的静态预算，不授予派发资格或更改生产水位。
 
+空库试点的 `SITE_VALUES_JSON` 取[指定独立控制卷后的试点草案](../guides/release-images.md#评审空站的首批三个镜像)中的 `workstation.values`。确认只有编排器挂载该卷的 `platform` 子目录。
 选择对应场景执行一条命令。`--empty` 完全跳过业务快照，仍扣除站点布局里的卷和备份预算。
 按卷查看 `required_free_to_warning_bytes` 和 `shortfall_to_warning_bytes`，前者为每个场景的总空闲要求，后者为当前缺口。
 `within_budget_if_drained` 要求作业与升级分开时各自达到告警余量，分区容量和备份隔离也须通过。

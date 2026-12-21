@@ -56,8 +56,10 @@ def reviewed(pilot, tmp_path, monkeypatch):
     return report, args
 
 
-def cli(capsys, review, plan, candidate_pull, namespace, replay=(), *, reject=False, endpoints=()):
+def cli(capsys, review, plan, candidate_pull, namespace, replay=(), *, reject=False, endpoints=(), claim=None):
     args = ["--review", *review, "--plan", *plan, "--candidate-pull", candidate_pull, "--namespace", namespace]
+    if claim is not None:
+        args.extend(["--controller-data-claim", claim])
     for row in endpoints:
         args.extend(["--workstation-api", *row])
     for row in replay:
@@ -142,6 +144,27 @@ def test_workstation_example_matches_pilot_jobs_data_services_and_pool(reviewed,
     assert capacity_plan([node], profiles, 4, 8192, values=values)["active_capacity"]["cpu"] == 0
 
 
+def test_storage_ready_draft_binds_claim_and_chart_defaults_without_granting_admission(reviewed, capsys):
+    from scripts.dev.plan_workstation_storage import workspace
+
+    _, args = reviewed
+    endpoints = [("192.0.2.1", "6443")]
+    result = cli(capsys, **args, endpoints=endpoints, claim="pilot-controller")
+    seed = result["workstation"]
+    values = seed["values"]
+    defaults = (KUBE / "chart/values.yaml").read_bytes()
+    assert seed["chart_defaults_sha256"] == sha256(defaults).hexdigest()
+    assert values["resources"] == yaml.safe_load(defaults)["resources"]
+    assert values["controllerDataClaim"] == "pilot-controller"
+    assert seed["ephemeral_bytes"] == workspace(values)
+    assert seed["ephemeral_bytes"]["worker_budget"] == 8 * 2**30
+    assert not seed["site_verified"] and not result["approved"] and not result["submitted"]
+    assert "secrets" not in values and "ingress" not in values
+    cli(capsys, **args, claim="pilot-controller", reject=True)
+    for claim in ("", "/volumes/active", "wrong namespace", "a" * 64):
+        cli(capsys, **args, endpoints=endpoints, claim=claim, reject=True)
+
+
 def test_workstation_rejects_ambiguous_api_targets_and_shared_namespaces(reviewed, capsys):
     _, args = reviewed
     first = ("192.0.2.1", "443")
@@ -156,9 +179,11 @@ def test_workstation_rejects_ambiguous_api_targets_and_shared_namespaces(reviewe
 
 
 @pytest.mark.skipif(not shutil.which("helm"), reason="Rendering the exact workstation values requires Helm")
-def test_workstation_seed_renders_the_pinned_configuration(pilot, tmp_path):
+@pytest.mark.parametrize("claim", [None, "pilot-controller"])
+def test_workstation_seed_renders_the_pinned_configuration(pilot, tmp_path, claim):
     _, args = _inputs(pilot, tmp_path)
-    seed = checks.draft(pilot["root"], **args, workstation_api=[("192.0.2.1", "6443")])["workstation"]
+    seed = checks.draft(pilot["root"], **args, workstation_api=[("192.0.2.1", "6443")],
+                        controller_data_claim=claim)["workstation"]
     path, _ = save(tmp_path / "seed.json", seed["values"])
     result = subprocess.run(["helm", "template", seed["release"], str(KUBE / "chart"), "-n", seed["namespace"],
                              "-f", path], text=True, capture_output=True, check=True)
@@ -168,6 +193,18 @@ def test_workstation_seed_renders_the_pinned_configuration(pilot, tmp_path):
     )
     assert items["ResourceQuota", "sim-local-namespace"]["metadata"]["namespace"] == "sim-local-jobs"
     assert all(kind != "Ingress" for kind, name in items)
+    for role in ("api", "web", "orchestrator"):
+        pod = items["Deployment", "sim-local-" + role]["spec"]["template"]["spec"]
+        volumes = {v["name"]: v["persistentVolumeClaim"]["claimName"] for v in pod["volumes"]
+                   if "persistentVolumeClaim" in v}
+        expected = {"controller-data": claim} if claim and role == "orchestrator" else {}
+        assert volumes == expected
+        if claim:
+            assert pod["containers"][0]["resources"] == seed["values"]["resources"][role]
+        if expected:
+            assert {"name": "controller-data", "mountPath": "/var/lib/sim-platform", "subPath": "platform"} in (
+                pod["containers"][0]["volumeMounts"]
+            )
 
 
 def test_only_three_unsubmitted_nonroot_jobs_from_reviewed_initial_release(reviewed, tmp_path, capsys):

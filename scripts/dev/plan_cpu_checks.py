@@ -199,7 +199,7 @@ def _dedicated(namespace, system):
         raise ValueError("Use a dedicated qualification namespace")
 
 
-def _workstation(jobs, endpoints, namespace):
+def _workstation(jobs, endpoints, namespace, controller_data_claim):
     """Bind the local seed example to these exact checks, without using live or private settings."""
     from local_platform.cluster_execution.configuration import ClusterConfiguration
     from local_platform.cluster_execution.protocol import AttemptProtocol
@@ -224,13 +224,34 @@ def _workstation(jobs, endpoints, namespace):
                            ("dataset_download", "cli.dataset_transfer"), ("dataset_inspection", "dataset.inspect"),
                            ("dataset_preview", "dataset.preview")):
         protocol.resolve_profile(route, handler)
-    return dict(release="sim-local", namespace="sim-local-system", template_sha256=hashlib.sha256(raw).hexdigest(),
+    seed = dict(release="sim-local", namespace="sim-local-system", template_sha256=hashlib.sha256(raw).hexdigest(),
                 worker_profile_sha256=worker.sha256, values=values, rendered=False, site_verified=False)
+    if controller_data_claim is not None:
+        import yaml
+        from local_platform.cluster_execution.models import dns_label
+        from scripts.dev.plan_workstation_storage import workspace
+
+        # The storage planner reads JSON before Helm merges defaults. Carry exactly the budgets
+        # used by this chart and never infer the name of a persistent business volume.
+        defaults = path.parent / "chart/values.yaml"
+        if defaults.resolve() != defaults or not defaults.is_file():
+            raise ValueError("Expected ordinary workstation chart defaults")
+        raw_defaults = defaults.read_bytes()
+        try:
+            values["resources"] = yaml.safe_load(raw_defaults)["resources"]
+        except yaml.YAMLError as exc:
+            raise ValueError("Invalid workstation chart defaults") from exc
+        values["controllerDataClaim"] = dns_label(controller_data_claim, "controller volume claim")
+        seed["chart_defaults_sha256"] = hashlib.sha256(raw_defaults).hexdigest()
+        seed["ephemeral_bytes"] = workspace(values)
+    return seed
 
 
-def draft(root, *, review, plan, candidate_pull, namespace, replay=(), workstation_api=()):
+def draft(root, *, review, plan, candidate_pull, namespace, replay=(), workstation_api=(), controller_data_claim=None):
     """Return plain Job drafts. Saved JSON comparisons can never authorize qualification or submission."""
     _target(candidate_pull, namespace)
+    if controller_data_claim is not None and not workstation_api:
+        raise ValueError("A controller volume requires workstation values")
     if replay and sorted(r[0] for r in replay) != sorted(pilot.ROLES):
         raise ValueError("Supply observations for all three roles exactly once or none")
     report, proposal = evidence._read(*review), evidence._read(*plan)
@@ -245,7 +266,7 @@ def draft(root, *, review, plan, candidate_pull, namespace, replay=(), workstati
                   plan_sha256=plan[1], review_sha256=review[1], replayed=sorted(row[0] for row in replay),
                   network_isolation_verified=False, qualified=False, approved=False, submitted=False, deployed=False)
     if workstation_api:
-        result["workstation"] = _workstation(jobs, workstation_api, namespace)
+        result["workstation"] = _workstation(jobs, workstation_api, namespace, controller_data_claim)
     return result
 
 
@@ -258,6 +279,8 @@ def main(argv=None):
     parser.add_argument("--namespace", required=True)
     parser.add_argument("--workstation-api", nargs=2, action="append", default=[], metavar=("IP", "PORT"),
                         help="Also draft sim-local seed values. Supply each CNI-visible API IP and the same port.")
+    parser.add_argument("--controller-data-claim",
+                        help="With --workstation-api, bind a proposed control PVC and include chart resource budgets.")
     parser.add_argument("--replay", nargs=5, action="append", default=[],
                         metavar=("ROLE", "JOB", "JOB_SHA256", "PODS", "PODS_SHA256"),
                         help="Saved Job and Pod list JSON, once for each role. Does not issue a proof.")

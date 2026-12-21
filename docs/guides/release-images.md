@@ -913,7 +913,7 @@ python3 -B scripts/dev/plan_cpu_checks.py \
 python3 -B -m scripts.dev.plan_cpu_checks \
   --review "$REVIEW" "$REVIEW_SHA256" --plan "$PLAN" "$PLAN_SHA256" \
   --candidate-pull "$CANDIDATE_PULL" --namespace sim-local-qual \
-  --workstation-api "$API_IP" "$API_PORT"
+  --workstation-api "$API_IP" "$API_PORT" --controller-data-claim "$PILOT_CONTROLLER_PVC"
 ```
 
 输出 `workstation.values` 供私有目录中单独保存和评审。它把[单人试点模板](../../config/kubernetes/workstation-cpu.example.json)
@@ -921,7 +921,11 @@ python3 -B -m scripts.dev.plan_cpu_checks \
 仅适用 `sim-local`、`sim-local-system`、`sim-local-jobs`、`sim-local-data` 及
 [配套的数据服务](../design/local-workstation-k3s.md#隔离空库的数据服务)。按实际 CNI 确认 API 转换前后的地址、
 端口及 DNS、回调和对象连接，核对节点标签、配额、PriorityClass、TLS 与已有 Secret 引用。
-正式库地址和首次正式计划须另行绑定。生成时不执行 Helm、提交 Job、启用入口或记录部署。
+选择独立试点控制卷时，`--controller-data-claim` 填入控制命名空间内的 PVC 名称。
+输出包含 Chart 默认资源预算、默认值文件摘要和临时盘试算。将 `workstation.values` 单独保存后，
+可直接用于[空库容量检查](../design/local-workstation-k3s.md#磁盘持久化和容量门槛)及离线渲染。
+不传卷名仍可预览镜像和网络，编排器状态不持久化，不能据此判定可重启恢复。
+生成草案不创建或验证卷。正式库地址和首次正式计划须另行绑定。生成时不执行 Helm、提交 Job、启用入口或记录部署。
 
 #### 首站三个 CPU 角色的现场验收
 
