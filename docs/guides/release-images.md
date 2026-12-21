@@ -363,6 +363,22 @@ RoboCasa 仿真端本身会载入评测入口及客户端。另给已留存的�
 按原始内容清单核验全部文件。保留该分支原件引用，不能用重打包摘要签发官方归档收据。
 共享 GPU 的两个容器也要各自核对源码。Octo 只核对策略所用的协议文件，模拟器文件由 `bench-simpler` 核对。
 
+要核对 RoboCasa 仿真端，需同时给出重打包件和**原始**固定源码安装回执。下面的检查在临时目录还原源码，
+读取已锁定 wheel 的元数据，不执行下载包或安装脚本。
+
+```bash
+python -B -m scripts.dev.check_robocasa_inputs \
+  --material-catalog "$CATALOG" --catalog-sha256 "$CATALOG_SHA256" \
+  --fork-repack-sha256 "$REPACK_SHA256" --source-receipt "$RECEIPT" "$RECEIPT_SHA256" \
+  --scratch-root "$SCRATCH" --min-free-bytes "$RESERVE"
+```
+
+`editable_conflicts` 保留上游完整要求，未满足时命令仍返回 1。
+`simulation_profile` 另用[现有仿真配置](../../config/runtime-specs/dependency-profiles.json)核对五个固定版本、
+两个源码项目和锁内全部发行包的基础声明。只接受 RoboCasa 自身登记的两项精确例外。缺少已核验元数据、
+声明变化或额外冲突都会阻止相应检查通过。可选依赖、求解器、真实安装和原生任务另验。
+此配置不覆盖数据转换、回放、训练和独立策略容器。
+
 `bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
 `editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖
 和运行依赖与外部锁的冲突。源码检查成功只说明选定的文件可以还原。核对这两类冲突后，还要在目标解释器

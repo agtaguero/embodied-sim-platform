@@ -10,6 +10,53 @@ import pytest
 from scripts.dev import check_robocasa_inputs as audit
 
 
+@pytest.mark.parametrize("fault", [None, "unseen", "changed", "added", "incomplete", "metadata",
+                                   "target", "extra", "different-issuer", "wrong-version", "pin", "disabled"])
+def test_simulator_profile_requires_exact_declarations_and_all_pins(fault):
+    from email.message import Message
+
+    raw = (audit.sources.build.ROOT / "config/runtime-specs/dependency-profiles.json").read_bytes()
+    profile = json.loads(raw)
+    versions = {"numpy": "2.2.5", "mujoco": "3.3.1", "numba": "0.61.2"}
+    requirements = {"robocasa": ["lerobot==0.3.3", "tianshou==0.4.10"], "robosuite": []}
+    if fault == "unseen":
+        requirements["robocasa"].pop()
+    if fault == "changed":
+        requirements["robocasa"][0] = "lerobot>=0.3.3"
+    if fault == "added":
+        requirements["robosuite"].append("extra-training-package")
+    if fault == "different-issuer":
+        requirements["robosuite"].append(requirements["robocasa"].pop())
+    if fault == "target":
+        versions["lerobot"] = "0.3.3"
+    if fault == "wrong-version":
+        versions["numba"] = "0.61.1"
+    if fault == "pin":
+        profile["profiles"]["robocasa"]["require"].pop()
+    if fault == "extra":
+        profile["profiles"]["robocasa"]["upstream_compatibility_exceptions"]["robocasa"].append("missing==1")
+        requirements["robocasa"].append("missing==1")
+    if fault == "disabled":
+        profile["profiles"]["robocasa"]["upstream_compatibility_exceptions"] = {}
+    metadata = {}
+    for name, version in versions.items():
+        info = metadata[name] = Message()
+        info["Name"], info["Version"] = name, version
+    if fault == "incomplete":
+        metadata.pop("numba")
+    if fault == "metadata":
+        metadata["numba"]["Requires-Dist"] = "other; python_version=='3.11'"
+    sources = {p: {"version": v, "requirements": requirements[p]}
+               for p, v in (("robocasa", "1.0.1"), ("robosuite", "1.5.2"))}
+    result = audit.simulation_profile(json.dumps(profile).encode(), "3.11", versions, metadata, sources)
+    assert result["passed"] is (fault is None)
+    assert result["profile"] == "robocasa"
+    if not fault:
+        assert len(result["upstream_compatibility_exceptions"]) == 2
+        assert result["verified_wheel_metadata"] == 3
+        assert not result["installed"] and not result["native_execution"]
+
+
 def test_editables_are_read_as_data():
     source = b"""
 raise RuntimeError('must not run')

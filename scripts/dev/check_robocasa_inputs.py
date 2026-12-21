@@ -67,7 +67,42 @@ def reference_conflicts(store, missing, versions, python):
     return report
 
 
-def dependencies(store, read, casa, suite):
+def simulation_profile(raw, python, versions, metadata, projects):
+    """Check only the frozen simulator scope. Preserve the upstream installation diagnostics."""
+    from scripts.setup.check_runtime_dependencies import evaluate
+
+    spec = json.loads(raw)
+    if spec["schema_version"] != "runtime-dependency-profiles.v1":
+        raise ValueError("Unknown runtime dependency profile format")
+    profile = spec["profiles"]["robocasa"]
+    pins = {**versions, **{name: project["version"] for name, project in projects.items()}}
+    required = {"robocasa", "robosuite", "numpy", "numba", "mujoco"}
+    expected = {"tianshou==0.4.10", "lerobot==0.3.3"}
+    exceptions = profile["upstream_compatibility_exceptions"]
+    failures = []
+    if (set(projects) != {"robocasa", "robosuite"} or set(versions) & projects.keys()
+            or set(profile["require"]) != {f"{name}=={pins.get(name)}" for name in required}
+            or len(profile["require"]) != len(required) or profile["install"]):
+        failures.append({"error": "RoboCasa simulation profile differs from the five required pins"})
+    if (set(exceptions) != {"robocasa"} or len(exceptions["robocasa"]) != 2
+            or set(exceptions["robocasa"]) != expected or versions.keys() & {"tianshou", "lerobot"}):
+        failures.append({"error": "Only the two recorded training and conversion requirements may be absent"})
+    if metadata.keys() != versions.keys():
+        failures.append({"error": "Incomplete simulator wheel metadata"})
+    distributions = []
+    for name, info in sorted(metadata.items()):
+        if canonicalize_name(info["Name"]) != name or info["Version"] != versions.get(name):
+            failures.append({"error": "Wheel metadata differs from the selected simulator pin", "package": name})
+        distributions.append(dict(name=name, version=info["Version"], requires=info.get_all("Requires-Dist", [])))
+    for name, source in projects.items():
+        distributions.append(dict(name=name, version=source["version"], requires=source["requirements"]))
+    result = evaluate(dict(marker_environment=target_environment(python), distributions=distributions), profile)
+    result["failures"].extend(failures)
+    return dict(result, passed=not result["failures"], profile="robocasa", sha256=sha256(raw).hexdigest(),
+                verified_wheel_metadata=len(metadata), installed=False, native_execution=False)
+
+
+def dependencies(store, read, casa, suite, *, projects=None):
     python, _, versions, *_ = wheels.candidates(ROLE, read)
     solver = suite["qpsolvers"]
     if solver.extras != {"quadprog"} or "quadprog" not in versions:
@@ -76,8 +111,8 @@ def dependencies(store, read, casa, suite):
 
     def inspect(*args):
         info = wheels.inspect(*args)
-        if info and canonicalize_name(info["Name"]) == "qpsolvers":
-            metadata["solver"] = info
+        if info:
+            metadata[canonicalize_name(info["Name"])] = info
         return info
 
     result = wheels.check(store, ROLE, read=read, verify=True, inspect_object=inspect)
@@ -91,8 +126,8 @@ def dependencies(store, read, casa, suite):
                 conflicts.append([package, key, str(requirement.specifier), found])
                 if found is None:
                     missing[key] = requirement
-    if "solver" in metadata:
-        info = metadata["solver"]
+    if "qpsolvers" in metadata:
+        info = metadata["qpsolvers"]
         if "quadprog" not in info.get_all("Provides-Extra", []):
             raise ValueError("Solver no longer provides the pinned extra")
         env = dict(target_environment(python), extra="quadprog")
@@ -101,7 +136,10 @@ def dependencies(store, read, casa, suite):
             raise ValueError("Solver no longer declares the quadprog backend")
         conflicts.extend(row for row in wheels.base_conflicts("qpsolvers", info, versions, env)
                          if row not in result["base_dependency_conflicts"])
-    return dict(result, editable_conflicts=conflicts, solver_extra_checked="solver" in metadata,
+    if projects is not None:
+        raw = read(sources.build.ROOT / "config/runtime-specs/dependency-profiles.json")
+        result["simulation_profile"] = simulation_profile(raw, python, versions, metadata, projects)
+    return dict(result, editable_conflicts=conflicts, solver_extra_checked="qpsolvers" in metadata,
                 diagnostic_only=reference_conflicts(store, missing, versions, python))
 
 
@@ -175,7 +213,7 @@ def review(store, read, reserve, repack, receipt):
         raise ValueError("Expected the native PandaOmron controller")
     policy = policy_source(store, read, repack, receipt)
     report = dependencies(store, lambda p: read(p.relative_to(sources.build.ROOT).as_posix()),
-                          declarations["robocasa"], declarations["robosuite"])
+                          declarations["robocasa"], declarations["robosuite"], projects=identities)
     return dict(report, schema="sim-platform-robocasa-input-check.v1", source_checkouts_checked=True,
                 source=proof, editable=identities, controller_sha256=sha256(raw).hexdigest(),
                 policy_source=policy, catalog_sha256=store.checksum, installed=False, native_execution=False)
