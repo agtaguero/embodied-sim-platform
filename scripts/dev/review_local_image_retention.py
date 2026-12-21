@@ -139,7 +139,67 @@ def _protection(objects, index, images, manifests, joined, keep):
     return holds, unresolved
 
 
-def review(state, report, *, limits=None, keep=(), inspect_layers=False):
+def _check_pairs(receipts, checks, matched, images, objects, index):
+    """Join every local check and its matching archive by the full input fingerprint."""
+    staged = candidates.staged
+    expected = {}
+    for (role, name, normal), tags in checks.items():
+        for mode, tag in tags.items():
+            expected[tag] = (role, normal, name, mode)
+        if normal in matched:
+            expected[normal] = (role, normal, None, None)
+    pins, fingerprints, epochs = {}, {}, {}
+    legacy = set()
+    for path, pin in receipts:
+        record = staged.pinned(path, pin)
+        tag = record["local_tag"]
+        if tag in pins or tag not in expected:
+            raise ValueError("Duplicate or unrelated pair receipt")
+        role, normal, name, mode = expected[tag]
+        commit = record["source_commit"]
+        ident = index[tag]
+        if (record["local_id"] != ident or record["role"] != role
+                or not re.fullmatch(r"[a-f0-9]{40}", commit) or objects[ident]["revision"] != commit
+                or record.get("offline_materials") != {"platform": "linux/amd64", "run_network": "none"}
+                or "base_images_checked" in record or "target_interpreter_checked" in record):
+            raise ValueError("Pair receipt differs from the offline build or local inventory")
+        if name is None:
+            image = images[tag]
+            if (pin != image["receipt_sha256"] or image["config"] != ident or image["source_commit"] != commit
+                    or record["schema"] != "sim-platform-image-receipt.v1" or "build_check" in record
+                    or record.get("manifest_digest") != image["manifest"]
+                    or record.get("local_oci") != candidates.store.MARKER):
+                raise ValueError("Build receipt differs from sealed coverage")
+        else:
+            check = record["build_check"]
+            if commit not in epochs:
+                epochs[commit] = int(staged.build.git(staged.build.ROOT, "show", "-s", "--format=%ct", commit))
+            seconds = check.get("build_seconds")
+            if (check.keys() != {"source_date_epoch", "layers_disabled", "namespace", "build_seconds"}
+                    or check["namespace"] != name or check["layers_disabled"] is not (mode == "cold")
+                    or type(check["source_date_epoch"]) is not int or check["source_date_epoch"] != epochs[commit]
+                    or type(seconds) not in (int, float) or not 0 <= seconds < float("inf") or "local_oci" in record):
+                raise ValueError("Check receipt does not match its namespace, mode or source")
+            if record["schema"] == "sim-platform-image-receipt.v1" and record.get("manifest_digest") == ident:
+                # Historical checks sometimes recorded the local config in this field. Never promote that ID.
+                legacy.add(tag)
+            elif record["schema"] != "sim-platform-local-image.v1" or "manifest_digest" in record:
+                raise ValueError("Expected a local cache check, without a distribution identity")
+        inputs = {k: v for k, v in record.items() if k not in staged.OUTPUTS | {"manifest_digest", "local_oci"}}
+        if staged.expected_tag(staged.build.ROOT, inputs, name, mode == "cold") != tag:
+            raise ValueError("Receipt inputs do not reproduce the local tag")
+        fingerprint = staged.release.fingerprint(inputs)
+        if fingerprints.setdefault(normal, fingerprint) != fingerprint:
+            raise ValueError("Test and build receipts have different full input hashes")
+        pins[tag] = pin
+    if expected.keys() != pins.keys():
+        raise ValueError("Supply all local checks and their matched sealed build receipts")
+    builds = sum(k in matched for k in pins)
+    return dict(checks=len(pins) - builds, matching_builds=builds, digests=pins,
+                legacy_config_only=len(legacy), input_sha256=fingerprints), legacy
+
+
+def review(state, report, *, limits=None, keep=(), inspect_layers=False, receipts=()):
     """Retain every ordinary tag. Source dates do not establish build or publication order."""
     if limits is not None and (not isinstance(limits, dict) or limits.keys() != LIMITS
                                or any(type(n) is not int or n < 0 for n in limits.values())):
@@ -185,12 +245,17 @@ def review(state, report, *, limits=None, keep=(), inspect_layers=False):
         row["verified_sealed_configs"] = len(sealed) if verified else 0
         row["minimum_gap"] = max(0, 2 - row["verified_sealed_configs"])
 
+    evidence, legacy = None, set()
+    if receipts:
+        evidence, legacy = _check_pairs(receipts, checks, set(joined["matched"]), images, objects, index)
     omit = set()
     for (role, name, normal), tags in sorted(checks.items()):
         ids = {index[tag] for tag in tags.values()}
         reasons = set(blockers).union(*(holds[key] for key in ids))
         if not inventory.ROLE.fullmatch(name) or any(len(tag.partition(":")[2]) > 128 for tag in tags.values()):
             reasons.add("unexpected-check-name")
+        if legacy.intersection(tags.values()):
+            reasons.add("legacy-config-only")
         if len(tags) != 2:
             reasons.add("incomplete-pair")
         if len(ids) != 1:
@@ -214,7 +279,8 @@ def review(state, report, *, limits=None, keep=(), inspect_layers=False):
         schema="sim-platform-local-image-retention-review.v1", read_only=True, deletion_authorized=False,
         external_references_checked=False, external_checks_required=["clusters", "rollback", "backups", "offline-users"],
         all_ordinary_tags_retained=True, minimum_ordinary_configs=2, unresolved_keep=unresolved,
-        check_receipts_verified=False, docker_snapshot_compared=report["docker"] is not None,
+        check_receipts_verified=evidence is not None, pair_receipts=evidence,
+        docker_snapshot_compared=report["docker"] is not None,
         coverage=joined, verification="layers-and-diff-ids" if verified else "metadata-only",
         holds={k: sorted(v) for k, v in holds.items() if v}, blockers=blockers, roles=roles, before=before, limits=limits,
         docker_free_bytes=state["docker_free_bytes"],
@@ -227,12 +293,14 @@ def main(argv=None):
     for option in ("inventory", "coverage", "limits"):
         parser.add_argument("--" + option, metavar=("FILE", "SHA256"), nargs=2, required=option != "limits")
     parser.add_argument("--keep", action="append", default=[], help="Protect a full local tag, configuration or manifest digest")
+    parser.add_argument("--pair-receipt", action="append", nargs=2, metavar=("FILE", "SHA256"),
+                        help="Verify all cold/warm checks and their matching sealed builds, one pin per file")
     parser.add_argument("--inspect-layers", action="store_true", help="Read local layer chains and numeric history sizes")
     args = parser.parse_args(argv)
     try:
         read = candidates.staged.pinned
         result = review(read(*args.inventory), read(*args.coverage), keep=args.keep, inspect_layers=args.inspect_layers,
-                        limits=read(*args.limits) if args.limits else None)
+                        limits=read(*args.limits) if args.limits else None, receipts=args.pair_receipt)
         result.update(inventory_sha256=args.inventory[1], coverage_sha256=args.coverage[1],
                       limits_sha256=args.limits[1] if args.limits else None)
     except (KeyError, TypeError, AttributeError, ValueError, OSError, subprocess.SubprocessError) as exc:
