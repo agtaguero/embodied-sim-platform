@@ -344,6 +344,33 @@ PickPlace 保留来源目录本身或已登记的子目录。四项柜门和冰�
 水槽保留 bootstrap-v2 示范，两个抽屉分别绑定原登记。两者共用提供程序，一条固定来源路由一次只对应一个抽屉任务。
 可选公开源池使用独立配方与执行身份，不能继承十条固定示范的验收。
 
+### RoboTwin 独立镜像的场景包
+
+新站点从已核验的官方安装根制作场景包。Easy 使用 `robotwin-native/serial-easy-v4-bundle`，
+包含 Hard 的任务使用 `robotwin-native/serial-easy-hard-v4-bundle`。两者都执行原来的
+`robotwin-serial-native.v4` 协议。准备阶段核对安装回执和版本标记，再按固定清单读取资产。
+Easy 原样保留安装回执和机器人、物体两份标记，即使来源已装背景也不打包背景。
+完整包另含背景和对应标记。只打包登记的子树，不复制官方 ZIP、本机缓存、下载脚本或模型。
+
+```bash
+python3 -m scripts.dev.prepare_robotwin_source \
+  --runtime-root "$SIM_RUNTIME_ROOT" --layout robotwin-native/serial-easy-v4-bundle \
+  --output "$SIM_SOURCE_PACKAGE_DIR/runtime-data.zip"
+```
+
+输出目录须已存在且位于安装根外，已有文件不覆盖。保存输出摘要、`layout`、`file_count`
+与 `expanded_bytes`。通过站点的对象发布与读回后，把新对象版本、摘要及展开预算登记到
+`source_artifact`。仿真容器将 `source/assets` 整体只读挂到
+`.runtimes/sources/robotwin-source/assets`，策略容器不挂场景。
+解包时用目标运行根生成两侧 cuRobo 路径。可用
+[场景核对脚本](../../scripts/validation/verify_evaluation_scene_coverage.py)
+核对展开目录，异地验证时传 `--runtime-root` 指定解包使用的运行根。
+它只复核清单、长度、场景依赖和两组配置，不重复读取全部网格。
+正式验收还需目标镜像探针、真实前向与回合。
+
+原有 `serial-easy-v4` 与 `serial-easy-hard-v4` 仍按原目录解包，依赖原站点单独提供的
+安装回执与标记。保留旧对象和旧 profile 的绑定。切换使用新版本，失败时按整组引用回退。
+
 ## 目标镜像的模型资格
 
 VLA、RoboTwin、RoboCasa 的注册和完整资格流水线在同一 Pod 中执行；包括安装身份检查、
@@ -358,24 +385,26 @@ VLA、RoboTwin、RoboCasa 的注册和完整资格流水线在同一 Pod 中执�
 .venv/bin/python -c 'from local_platform.cluster_execution.paired_peer_source import transport_sha256; print(transport_sha256())'
 ```
 
-为包含 `service.model_qualification` 的 GPU profile 配置可信 `qualification`，例如：
+下面给出双容器 `pi05-robotwin` 的 `qualification` 片段，profile 同时声明 `service.model_qualification`。
 
 ```json
 {
   "qualification": {
     "robotwin": {
-      "binding_path": ".local-data/model-bindings/robotwin-pi05.json",
+      "binding_path": "$model/binding.json",
       "model_python": ".runtimes/envs/policy-pi05/bin/python",
       "native_python": ".runtimes/envs/robotwin/bin/python",
       "native_source": ".runtimes/sources/robotwin-source",
       "validation_timeout": 1800
-    },
-    "vla": {"algorithms": ["pi05-libero"]}
+    }
   }
 }
 ```
 
-这些是格式示例，路径必须对应实际镜像及其固定绑定。客户端不能覆盖 settings。
+模型包根目录内放 `binding.json`，检查点和 tokenizer 各在自己的路径下。
+绑定中的解释器和官方源码相对镜像根解析，模型文件位于冻结的只读模型挂载内。
+RoboCasa 使用独立的 `robocasa` 设置和专用解释器。VLA 在另一个 profile 配置
+`{"vla":{"algorithms":["pi05-libero"]}}`。客户端不能覆盖这些设置。
 用于资格、preflight 和执行的 profile/image 必须一致；资源预算也包含同时存在的模拟器与
 策略。新证明采用 `cluster-model-qualification.v1`，绑定 image/profile、输入内容摘要及完整
 真实前向结果。inode/stat 只在资格 Pod 内检测读取竞争，不作为其他节点的资格身份。

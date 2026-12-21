@@ -569,14 +569,15 @@ def test_public_options_keep_plans_and_capacity_when_image_catalog_fails(tmp_pat
         rig.manager.store.db.close()
 
 
-def test_source_coverage_checks_every_stream_before_gpu_admission():
+@pytest.mark.parametrize("suffix", ["", "-bundle"])
+def test_source_coverage_checks_every_stream_before_gpu_admission(suffix):
     from local_platform.cluster_execution.artifact_store import robotwin_inputs
     from local_platform.cluster_execution.native_adapter import check_scene_inputs
 
     streams = [{"configuration_id": "click_bell:easy", "difficulty": "easy"},
                {"configuration_id": "click_alarmclock:hard", "difficulty": "hard"}]
-    easy = SimpleNamespace(source_artifact={"layout": robotwin_inputs.LAYOUT})
-    full = SimpleNamespace(source_artifact={"layout": robotwin_inputs.FULL_LAYOUT})
+    easy = SimpleNamespace(source_artifact={"layout": robotwin_inputs.LAYOUT + suffix})
+    full = SimpleNamespace(source_artifact={"layout": robotwin_inputs.FULL_LAYOUT + suffix})
     check_scene_inputs("robotwin_serial_native", easy, streams[:1], {})
     with pytest.raises(ValueError, match="click_alarmclock:hard.*assets/background_texture"):
         check_scene_inputs("robotwin_serial_native", easy, streams, {})

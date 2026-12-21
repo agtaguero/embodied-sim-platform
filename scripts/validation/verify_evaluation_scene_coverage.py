@@ -16,7 +16,7 @@ from local_platform.robodojo.layouts import freeze_layout_inventory
 from local_platform.simpler_execution import matching
 
 
-def verify(layout, directory):
+def verify(layout, directory, *, runtime_root=None):
     directory = Path(directory).resolve(strict=True)
     definition, runtime = source_layout.registration(layout)
 
@@ -27,13 +27,19 @@ def verify(layout, directory):
         return path.read_bytes()
 
     files = native_package._records(definition, runtime, read)
+    benchmark = definition["benchmark_id"]
+    relocated = {}
+    if benchmark == "robotwin":
+        root = runtime_root or os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", "/app")
+        relocated = robotwin_inputs.relocated_configs(files, read, root, materialized=True)
     for name, (size, _) in files.items():
+        if name in relocated:
+            continue
         path = ordinary(directory, name)
         if not path.is_file() or path.stat().st_size != size:
             raise ValueError("Missing or truncated evaluation input: " + name)
 
     rows = definition["configurations"]
-    benchmark = definition["benchmark_id"]
     result = {"benchmark": benchmark, "layout": layout, "files": len(files), "configurations": len(rows)}
     if benchmark == "libero":
         for row in rows:
@@ -45,19 +51,20 @@ def verify(layout, directory):
         result["task_and_state_pairs"] = len(rows)
     elif benchmark == "robotwin":
         difficulties = {"easy"}
-        if layout == robotwin_inputs.FULL_LAYOUT:
+        if robotwin_inputs.includes_hard(layout):
+            prefix = "assets/" if layout in robotwin_inputs.BUNDLES else ""
             for split, count in (("seen", 10000), ("unseen", 1000)):
                 for idx in range(count):
-                    name = f"background_texture/{split}/{idx}.png"
+                    name = f"{prefix}background_texture/{split}/{idx}.png"
                     if name not in files:
                         raise ValueError("Missing randomized RoboTwin background: " + name)
-            clutter = json.loads(read("objects/objaverse/list.json", 8 * 1024**2))
+            clutter = json.loads(read(prefix + "objects/objaverse/list.json", 8 * 1024**2))
             for group in clutter["item_names"]:
                 for item in clutter["list_of_items"][group]:
-                    path = f"objects/objaverse/{group}/{item}/textured.obj"
+                    path = f"{prefix}objects/objaverse/{group}/{item}/textured.obj"
                     if path not in files:
                         raise ValueError("Missing randomized clutter mesh: " + path)
-            json.loads(read("objects/same.json", 1024**2))
+            json.loads(read(prefix + "objects/same.json", 1024**2))
             difficulties.add("hard")
             result.update(backgrounds=11000, clutter_variants=sum(map(len, clutter["list_of_items"].values())))
         result["configurations"] = sum(row["groups"]["difficulty"] in difficulties for row in rows)
@@ -106,7 +113,7 @@ def verify_robotwin_simulator(layout, directory, source):
     protocol, _ = source_layout.registration(layout)
     configs = [{"task_id": row["task_id"], "difficulty": row["groups"]["difficulty"]}
                for row in protocol["configurations"]
-               if row["groups"]["difficulty"] == "easy" or layout == robotwin_inputs.FULL_LAYOUT]
+               if row["groups"]["difficulty"] == "easy" or robotwin_inputs.includes_hard(layout)]
     identities = batch_identity(str(source), configs, protocol_id=protocol["id"])["items"]
     if len(identities) != len(configs):
         raise ValueError("Incomplete RoboTwin runtime identities")
@@ -119,8 +126,9 @@ if __name__ == "__main__":
     parser.add_argument("source_directory", type=Path)
     parser.add_argument("--robotwin-simulator", type=Path,
                         help="Also probe the simulator source tree mounted in this image, using its native Python")
+    parser.add_argument("--runtime-root", type=Path, help="Runtime root used while unpacking relocated RoboTwin YAML")
     args = parser.parse_args()
-    report = verify(args.layout, args.source_directory)
+    report = verify(args.layout, args.source_directory, runtime_root=args.runtime_root)
     if args.robotwin_simulator is not None:
         report["simulator"] = verify_robotwin_simulator(args.layout, args.source_directory, args.robotwin_simulator)
     print(json.dumps(report, ensure_ascii=False))

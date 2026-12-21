@@ -218,6 +218,8 @@ def test_reclamation_waits_for_both_named_exits(rig):
 @pytest.mark.parametrize(("family", "layout"), [
     ("robotwin", "robotwin-native/serial-easy-v4"),
     ("robotwin", "robotwin-native/serial-easy-hard-v4"),
+    ("robotwin", "robotwin-native/serial-easy-v4-bundle"),
+    ("robotwin", "robotwin-native/serial-easy-hard-v4-bundle"),
     ("robocasa", "robocasa-native/pretrain-v4"),
 ])
 def test_native_policy_scopes_each_card_and_mounts_only_the_model(rig, family, layout):
@@ -254,6 +256,11 @@ def test_native_policy_scopes_each_card_and_mounts_only_the_model(rig, family, l
     if family == "robotwin":
         scene = [m for m in sim["volumeMounts"] if m["mountPath"].endswith("/assets/background_texture")]
         assert bool(scene) == (layout == "robotwin-native/serial-easy-hard-v4")
+        if layout.endswith("-bundle"):
+            assets = [m for m in sim["volumeMounts"] if "/robotwin-source/assets" in m["mountPath"]]
+            assert len(assets) == 1 and assets[0]["mountPath"].endswith("/robotwin-source/assets")
+            assert assets[0]["readOnly"] and assets[0]["subPath"] == "source/assets"
+            assert not any("/robotwin-source/assets" in m["mountPath"] for m in policy["volumeMounts"])
         if scene:
             assert scene[0]["readOnly"] and scene[0]["subPath"] == "source/background_texture"
     assert sim["resources"]["requests"]["nvidia.com/gpu"] == policy["resources"]["requests"]["nvidia.com/gpu"] == "1"

@@ -53,7 +53,7 @@ def check_scene_inputs(source, profile, streams, request):
     if not binding:
         return  # Image-owned installations are checked by the native preflight.
     layout = binding["layout"]
-    if source == "robotwin_serial_native" and layout == robotwin_inputs.LAYOUT:
+    if source == "robotwin_serial_native" and layout in (robotwin_inputs.LAYOUT, robotwin_inputs.BUNDLE):
         hard = next((row for row in streams if row["difficulty"] == "hard"), None)
         if hard:
             raise ValueError(f'{hard["configuration_id"]} 需要 assets/background_texture。'
