@@ -28,8 +28,7 @@ def _encode(data):
 
 def _write(path, data):
     raw = _encode(data)
-    single._write_new(path, raw)
-    batch.build_batch_progress._sync(path.parent)
+    main_release.write_new(path, raw)
     return sha256(raw).hexdigest()
 
 

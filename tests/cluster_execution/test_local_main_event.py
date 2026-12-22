@@ -614,6 +614,45 @@ def test_resume_cannot_replace_the_original_selection_or_evidence(update, capsys
     assert update.calls == ["stage", "stage", "build"]
 
 
+@pytest.mark.parametrize("name", ["batch.json", "verified-batch.json"])
+def test_receipt_sync_failure_never_strands_a_partial_report(update, capsys, monkeypatch, name):
+    write = events._write
+    outputs = []
+
+    def interrupt(path, value):
+        if path.name != name:
+            return write(path, value)
+        outputs.append(path)
+
+        def fail(fd):
+            events.os.ftruncate(fd, 7)
+            raise OSError("interrupted receipt sync")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(events.os, "fsync", fail)
+            return write(path, value)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(events, "_write", interrupt)
+        with pytest.raises(SystemExit):
+            invoke(update, capsys)
+    errors = capsys.readouterr().err
+    assert "interrupted receipt sync" in errors
+    assert len(outputs) == 1 and not outputs[0].exists()
+    result = invoke(update, capsys, "--resume", *last_progress(errors))
+    assert result["decision"] == "reuse" and result["main_completion"]
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
+def test_event_receipt_is_exclusive_even_for_identical_data(tmp_path):
+    path = tmp_path / "batch.json"
+    data = {"x": 1}
+    events._write(path, data)
+    with pytest.raises(FileExistsError):
+        events._write(path, data)
+    assert json.loads(path.read_bytes()) == data and list(tmp_path.iterdir()) == [path]
+
+
 def interrupt_before_verification(update, capsys, monkeypatch, *, continuation=False):
     extra = []
     if continuation:

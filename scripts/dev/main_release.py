@@ -45,6 +45,16 @@ def validate(args):
     store.budget.read_limits(args.store_limits)
 
 
+def write_new(path, raw):
+    """Make a fully synced receipt visible once. A concurrent winner is never replaced."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=single.inventory.PENDING) as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+        os.link(stream.name, path)
+    build_batch_progress._sync(path.parent)
+
+
 def _install(path, value):
     """Publish complete receipts once. Never repair or replace an earlier output on a retry."""
     raw = (json.dumps(value, sort_keys=True, indent=2, allow_nan=False) + "\n").encode()
@@ -52,12 +62,7 @@ def _install(path, value):
         if single._read(path) != raw:
             raise ValueError("Conflicting prepared main release output")
     else:
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=single.inventory.PENDING) as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
-            os.link(stream.name, path)
-        build_batch_progress._sync(path.parent)
+        write_new(path, raw)
     return sha256(raw).hexdigest()
 
 
