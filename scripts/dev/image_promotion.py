@@ -1581,9 +1581,15 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 if unknown:
                     raise ValueError(f"Unexpected repositories in formal storage: {sorted(unknown)}")
                 inventory.retire_versions(formal, state, catalog, holds, True)
-            elif pending:
-                for key, row in pending["current"]["images"].items():
-                    holds.add(("sim-platform-build/" + key.split("/")[0], split_ref(row["source"])[1]))
+            else:
+                if pending:
+                    for key, row in pending["current"]["images"].items():
+                        holds.add(("sim-platform-build/" + key.split("/")[0], split_ref(row["source"])[1]))
+                # Even after switching to formal images, a queued seed task can still need the candidate.
+                # Do not require a primary API before first install or when nothing can be retired.
+                if (state or pending) and any(("sim-platform-build/" + role, sha) not in holds
+                                              for role, sha in abandoned):
+                    holds.update(frozen_task_holds(site, catalog, None, legacy))
             if args.command == "sweep":
                 ledger.mkdir(mode=0o700, parents=True, exist_ok=True)
                 keep_days = site["candidateRetentionDays"]

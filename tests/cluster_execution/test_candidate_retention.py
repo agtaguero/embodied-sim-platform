@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts.dev import image_promotion as flow, release_host, release_inventory as inv
+from scripts.dev import image_promotion as flow, release_host, release_inventory as inv, release_site
 from .test_release_images import RegistryFixture
 
 
@@ -141,11 +141,14 @@ def discard(tmp_path, site, monkeypatch):
     candidate.tags_by_name = {tag: SHA}
     candidate.tags = lambda repo: set(candidate.tags_by_name)
     site.site["candidate"]["pull"] = "reader.invalid"
-    site.site.update(consumers=[["kubectl"]], previousDockerAuthority="old.invalid")
+    site.site.update(consumers=[["kubectl"]], previousDockerAuthority="old.invalid",
+                     kubectl=["kubectl"], namespace="main", release="app")
     inv.write(site.path, site.site)
     live = []
     monkeypatch.setattr(flow, "client", lambda settings: candidate if settings["url"] == candidate.url else formal)
     monkeypatch.setattr(flow, "collect", lambda *_: live)
+    query = Mock(return_value=b"[]")
+    monkeypatch.setattr(subprocess, "check_output", query)
     state = tmp_path / "state"
     proof = flow.proof_path(state, "web", SHA)
     proof.parent.mkdir(parents=True)
@@ -179,14 +182,14 @@ def discard(tmp_path, site, monkeypatch):
         args = Namespace(command="discard", site=site.path, completed_build=[tmp_path / "receipt"], in_use=in_use)
         flow.run(args, {**CATALOG, "control": {}})
     return Namespace(run=run, images=images, named=named, live=live, candidate=candidate, tag=tag, proof=proof,
-                     entry=site.entry, changed=changed)
+                     entry=site.entry, changed=changed, query=query)
 
 
 @pytest.fixture
 def sweeping(site, discard, tmp_path, monkeypatch):
     # Two accepted versions, one older tag and one expired staged build.
     old = "sha256:" + "2" * 64
-    site.site.update(candidateRetentionDays=1, kubectl=["kubectl"], namespace="main", release="app")
+    site.site.update(candidateRetentionDays=1)
     inv.write(site.path, site.site)
     (tmp_path / "state/pending.json").rename(tmp_path / "unused")
     inv.write(site.entry, {"staged": 1, "receipt": FIRST})
@@ -197,13 +200,11 @@ def sweeping(site, discard, tmp_path, monkeypatch):
     discard.candidate.repositories = lambda: {"sim-platform-build/web"}
     observed = {"legacyBindings": {}, "auxiliaryHelm": {}}
     monkeypatch.setattr(flow, "live_readback", lambda *args: observed)
-    query = Mock(return_value=b"[]")
-    monkeypatch.setattr(subprocess, "check_output", query)
 
     def sweep(extra=None):
         flow.run(Namespace(command="sweep", site=site.path, completed_build=[], in_use=extra), CATALOG)
 
-    return Namespace(sweep=sweep, query=query, observed=observed, formal=formal, old=old)
+    return Namespace(sweep=sweep, query=discard.query, observed=observed, formal=formal, old=old)
 
 
 def test_scheduled_sweep_rereads_offline_recovery_and_temporary_holds(site, discard, sweeping, tmp_path):
@@ -229,6 +230,97 @@ def auxiliary(site, **extra):
     site.site["consumers"].append(["docker", "exec", "node", "kubectl"])
     site.site["releaseHelm"] = [dict(cluster=1, namespace="second", release="aux", helm=["helm"], chart="chart", **extra)]
     inv.write(site.path, site.site)
+
+
+@pytest.mark.parametrize("phase", ["accepted", "pending", "first-upgrade"])
+def test_discard_respects_queued_candidate_until_only_formal_tasks_remain(discard, tmp_path, phase):
+    if phase == "accepted":
+        (tmp_path / "state/pending.json").unlink()
+    elif phase == "first-upgrade":
+        (tmp_path / "state/releases.json").unlink()
+        path = tmp_path / "state/pending.json"
+        inv.write(path, dict(inv.read(path), rollback=None))
+    discard.query.side_effect = [
+        json.dumps(["reader.invalid/sim-platform-build/web@" + SHA]),
+        json.dumps(["formal.invalid/sim-platform/web@" + SHA]),
+    ]
+    before = discard.entry.read_bytes(), discard.proof.read_bytes()
+    discard.run()
+    assert not discard.candidate.removed and not discard.changed
+    assert before == (discard.entry.read_bytes(), discard.proof.read_bytes())
+    discard.run()
+    assert discard.candidate.removed == [SHA] and set(discard.changed) == discard.named
+    assert not discard.entry.exists() and not discard.proof.exists()
+
+
+def test_discard_before_first_release_needs_no_api(discard, tmp_path):
+    for name in ("pending.json", "releases.json"):
+        (tmp_path / "state" / name).unlink()
+    discard.run()
+    discard.query.assert_not_called()
+    assert discard.candidate.removed == [SHA] and set(discard.changed) == discard.named
+
+
+def test_discard_preserves_the_frozen_pull_address_even_for_an_enrolled_alias(discard, tmp_path):
+    state = tmp_path / "state"
+    ledger = inv.read(state / "releases.json")
+    source = "sim-platform-build/web@" + SHA
+    ledger["current"]["images"]["web"]["source"] = source
+    inv.write(state / "releases.json", ledger)
+    canonical = "formal.invalid/sim-platform/web@" + SHA
+    old = "reader.invalid/" + source
+    inv.write(state / "legacy-bindings.json", {"profile/test": dict(key="web", legacy=old, canonical=canonical)})
+    discard.query.return_value = json.dumps([old])
+    discard.run()
+    assert not discard.candidate.removed and not discard.changed
+    assert discard.entry.is_file() and discard.proof.is_file()
+
+
+def test_discard_checks_auxiliary_even_during_a_pending_release(discard, site):
+    auxiliary(site)
+    discard.query.side_effect = [b"[]", json.dumps(["candidate.invalid/sim-platform-build/web@" + SHA]),
+                                 b"[]", subprocess.TimeoutExpired("private", 60)]
+    discard.run()
+    assert not discard.candidate.removed and not discard.changed
+    with pytest.raises(ValueError, match="task images for 1/second/aux"):
+        discard.run()
+    assert not discard.candidate.removed and not discard.changed
+    assert discard.entry.is_file() and discard.proof.is_file()
+
+
+def test_discard_requires_live_suspension_and_durable_pins(site, discard, tmp_path, monkeypatch):
+    auxiliary(site, suspended=True)
+    with pytest.raises(ValueError, match="retainedImagesFile"):
+        discard.run()
+    retained = tmp_path / "offline"
+    inv.write(retained, [])
+    inv.write(site.path, dict(site.site, retainedImagesFile=str(retained)))
+    image = "formal.invalid/sim-platform/control@" + SHA
+    values = {"images": {"control": image}, "replicas": {"api": 0, "orchestrator": 0},
+              "clusterConfigMap": "cluster", "clusterConfiguration": {"profiles": []}}
+    monkeypatch.setattr(flow.release_helm, "read", lambda target: (3, values))
+    active = {"orchestrator"}
+
+    def read(command):
+        kind, name = command[command.index("get") + 1:][:2]
+        if kind == "configmap":
+            return {"data": {"cluster.json": json.dumps(values["clusterConfiguration"])}, "metadata": {"uid": "cm"}}
+        if kind in {"pods", "replicasets"}:
+            return {"items": []}
+        assert kind == "deployment" and name in {"aux-api", "aux-orchestrator"}
+        component = name.removeprefix("aux-")
+        return {"metadata": {"uid": component, "generation": 2}, "status": {"observedGeneration": 2},
+                "spec": {"replicas": int(component in active), "selector": {"matchLabels": {"app": component}},
+                         "template": {"spec": {"containers": [{"name": component, "image": image}]}}}}
+
+    monkeypatch.setattr(release_site, "command_json", read)
+    with pytest.raises(ValueError, match="aux-orchestrator"):
+        discard.run()
+    assert not discard.candidate.removed and not discard.changed
+    active.clear()
+    discard.run()
+    assert discard.candidate.removed == [SHA] and set(discard.changed) == discard.named
+    assert all("deployment/app-api" in call.args[0] for call in discard.query.call_args_list)
 
 
 def test_sweep_keeps_database_only_images_until_every_api_releases_them(site, discard, sweeping):
@@ -345,6 +437,8 @@ def test_discard_needs_exclusive_ownership_before_touching_host_or_receipts(disc
     before = discard.entry.read_bytes(), discard.proof.read_bytes()
     monkeypatch.setattr(release_host, "docker", lambda *_: pytest.fail("no completed local candidate"))
     discard.run(in_use)
+    if held in {"consumer", "offline", "pending"}:
+        discard.query.assert_not_called()
     assert not discard.candidate.removed
     assert before == (discard.entry.read_bytes(), discard.proof.read_bytes())
 

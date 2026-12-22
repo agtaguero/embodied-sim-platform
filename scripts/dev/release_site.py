@@ -393,23 +393,39 @@ def auxiliary_site(site, target):
     return {**site, "kubectl": client, "namespace": target["namespace"], "release": target["release"]}
 
 
-def frozen_task_holds(site, catalog, observed):
-    """Check every enrolled API before sweeping either registry, including queues without a Pod."""
+def _check_discard_suspension(site, target):
+    """A pending rollout may preclude a full release readback. Check the two stopped workloads directly."""
+    version, live = release_helm.read(target)
+    auxiliary_models(site, target, live, live)
+    kubectl = [*site["consumers"][target["cluster"]], "-n", target["namespace"]]
+    for component in ("api", "orchestrator"):
+        deployed_workload(kubectl, "deployment", target["release"] + "-" + component,
+                          live["images"]["control"], (), container=component, suspended=True)
+    if release_helm.read(target)[0] != version:
+        raise ValueError(f"Auxiliary Helm release changed during suspension check: {target['release']}")
+
+
+def frozen_task_holds(site, catalog, observed, legacy=None):
+    """Check enrolled APIs before either cleanup, including queues without a Pod."""
+    if observed is not None:
+        legacy = observed["legacyBindings"]
     targets = {"primary": site}
     for key, target in release_helm.targets(site).items():
         if target.get("suspended"):
             # There is no API to query. Only an observed suspension and the
             # operator-maintained offline pins already read by site_holds suffice.
-            if (observed["auxiliaryHelm"].get(key, {}).get("models") != {"suspended": True}
-                    or not site.get("retainedImagesFile")):
+            if (not site.get("retainedImagesFile") or observed is not None
+                    and observed["auxiliaryHelm"].get(key, {}).get("models") != {"suspended": True}):
                 raise ValueError(f"Verify suspension and register offline task pins in retainedImagesFile for {key}")
+            if observed is None:
+                _check_discard_suspension(site, target)
             continue
         targets[key] = auxiliary_site(site, target)
 
     authorities = {}
     for prefix, cfg in (("sim-platform", site["formal"]), ("sim-platform-build", site["candidate"])):
         authorities[prefix] = {cfg["pull"], urlsplit(cfg["url"]).netloc, cfg.get("dockerPull")}
-    aliases = {row["legacy"]: row["canonical"] for row in observed["legacyBindings"].values()}
+    aliases = {row["legacy"]: row["canonical"] for row in legacy.values()}
     script = Path(__file__).with_name("check_release_task_images.py").read_text()
     holds = set()
     for key, target in targets.items():
@@ -422,7 +438,13 @@ def frozen_task_holds(site, catalog, observed):
             if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
                 raise ValueError
             for ref in refs:
-                host, _, relative = (aliases.get(ref, ref) if key == "primary" else ref).partition("/")
+                if key == "primary" and ref in aliases:
+                    # Enrollment also protects the formal copy. It cannot rewrite an already queued pull.
+                    host, _, relative = ref.partition("/")
+                    if host in authorities["sim-platform-build"] and relative.startswith("sim-platform-build/"):
+                        holds.add(split_ref(relative))
+                    ref = aliases[ref]
+                host, _, relative = ref.partition("/")
                 repo, digest = split_ref(relative)
                 prefix, _, role = repo.partition("/")
                 if not host or host not in authorities.get(prefix, ()) or role not in catalog:
