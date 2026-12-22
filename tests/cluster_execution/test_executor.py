@@ -596,10 +596,38 @@ def test_gpu_replication_and_insufficient_actual_vram_are_rejected(rig):
     assert all(entry["name"] != "SIM_PLATFORM_CONTAINER_GPU_COUNT" for entry in pod["initContainers"][0]["env"])
     evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
         "memory_limit_mib": 512, "image_digest": profile.image,
-        "gpu_devices": [{"uuid": "GPU-real", "memory_total_mib": 24576, "memory_free_mib": 24000}],
-        "cuda_visible_uuids": ["GPU-real"]}
+        "gpu_devices": [{"uuid": "GPU-10203040-abcd-4567-8000-0123456789ab", "memory_total_mib": 24576, "memory_free_mib": 24000}],
+        "cuda_visible_uuids": ["GPU-10203040-abcd-4567-8000-0123456789ab"]}
     with pytest.raises(AttemptFenced, match="insufficient VRAM"):
         start(rig, attempt, evidence=evidence)
+
+
+@pytest.mark.parametrize("change", ["removed", "changed"])
+def test_split_protocol_cannot_grant_an_unpinned_gpu_pool(rig, change):
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+
+    attempt, _, pod, data = gpu_submission(rig, split=True)
+    key = attempt["attempt_id"]
+    profile_id = attempt["envelope"]["profile_id"]
+    profile = rig.config.profiles.pop(profile_id)
+    if change == "changed":
+        rig.config.profiles[profile_id] = replace(profile, gpu_class=replace(profile.gpu_class, memory_mib=4096))
+    with pytest.raises(AttemptFenced, match="Frozen GPU"):
+        AttemptProtocol(rig.store, rig.config).start_worker(
+            key, fencing_token=attempt["fencing_token"], pod_uid=pod["metadata"]["uid"],
+            token=rig.store.worker_token(key), evidence=data)
+    assert rig.store.get(key)["bootstrap"] is None
+
+
+def test_exclusive_single_measures_the_frozen_pool_size_before_grant(rig):
+    attempt, _, pod, data = gpu_submission(rig)
+    device = data["gpu_devices"][0]
+    device["memory_total_mib"] = device["memory_free_mib"] = 8191
+    with pytest.raises(AttemptFenced, match="GPU"):
+        start(rig, attempt, pod, data)
+    assert rig.store.get(attempt["attempt_id"])["bootstrap"] is None
+    device["memory_total_mib"] = 8192
+    assert start(rig, attempt, pod, data)[0]["accepted"]
 
 
 def gpu_submission(rig, split=False):
@@ -618,8 +646,8 @@ def gpu_submission(rig, split=False):
     job = rig.kube.objects["jobs"][attempt["job_name"]]
     pod = rig.kube.pod(job)
     evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
-                "memory_limit_mib": 512, "image_digest": profile.image, "cuda_visible_uuids": ["GPU-test"],
-                "gpu_devices": [{"uuid": "GPU-test", "memory_total_mib": 8192, "memory_free_mib": 8192}]}
+                "memory_limit_mib": 512, "image_digest": profile.image, "cuda_visible_uuids": ["GPU-10203040-abcd-4567-8000-0123456789ab"],
+                "gpu_devices": [{"uuid": "GPU-10203040-abcd-4567-8000-0123456789ab", "memory_total_mib": 8192, "memory_free_mib": 8192}]}
     return attempt, job, pod, evidence
 
 

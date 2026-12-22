@@ -1,8 +1,17 @@
 """Keep physical-card reservations distinct from the device requests of each container."""
 
+import re
+
 from local_platform.execution_capacity.resources import Resources
-from .models import resource_quantity
+from .models import AttemptFenced, resource_quantity
 from .profile_v2 import container_resources, peer_role
+
+
+def physical_gpu_id(value):
+    """Use a complete device identity for every grant, including exclusive GPUs."""
+    if not isinstance(value, str) or not re.fullmatch(r"GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", value):
+        raise AttemptFenced("Expected a complete physical GPU UUID")
+    return value.lower()
 
 
 def _gpu_consumers(profile):

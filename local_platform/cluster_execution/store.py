@@ -14,6 +14,7 @@ from pathlib import Path
 import secrets
 import uuid
 
+from .gpu_placement import physical_gpu_id
 from .models import (SCHEMA, AttemptConflict, AttemptFenced, ClusterUnavailable, ResultConflict, canonical_json,
                      document_digest, identifier, validate_envelope)
 
@@ -278,11 +279,7 @@ class AttemptStore:
             visible = part.get("cuda_visible_uuids") if isinstance(part, dict) else None
             if not isinstance(visible, list):
                 raise AttemptFenced("Invalid GPU bootstrap")
-            for device in visible:
-                if (not isinstance(device, str) or not device.startswith("GPU-") or len(device) <= 4
-                        or not device.isascii() or not device.isprintable() or " " in device):
-                    raise AttemptFenced("Invalid GPU identity")
-                devices.add(device.lower())
+            devices.update(physical_gpu_id(device) for device in visible)
         return devices
 
     def _reserve_devices(self, row, evidence):

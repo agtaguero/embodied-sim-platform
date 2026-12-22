@@ -85,6 +85,65 @@ def test_same_gpu_concurrent_postgres_connections_have_one_owner(postgres_creden
         race(stores)
 
 
+@pytest.mark.parametrize("device", [CARD[:12], "GPU-" + CARD[4:].replace("-", ""), "GPU-" + "x" * 36])
+def test_abbreviated_or_noncanonical_id_cannot_bypass_an_existing_owner(tmp_path, device):
+    with closing(AttemptStore(tmp_path)) as store:
+        grant(store, prepared(store, "first"), evidence())
+        next_task = prepared(store, "next")
+        with pytest.raises(AttemptFenced, match="GPU"):
+            grant(store, next_task, evidence(device))
+        key, auth = next_task
+        with pytest.raises(AttemptFenced, match="GPU"):
+            store.start_worker(key, evidence=evidence(device), **auth)
+        assert store.get(key)["bootstrap"] is None
+        assert grant(store, next_task, evidence(OTHER))["accepted"]
+
+
+@pytest.mark.parametrize("side", ["worker", "simulator"])
+@pytest.mark.parametrize("fault", ["alias", "free-above-total", "undersized-card"])
+def test_exclusive_pair_checks_the_actual_device_on_both_sides(rig, side, fault):
+    pair = ClusterProfile.from_dict(simpler_profile_document(rig, "octo-small"))
+    data = evidence(OTHER, image=pair.image, cpu=4, ram=16384)
+    data["simulator"] = evidence(CARD, image=pair.snapshot()["topology"]["simulator_image"], cpu=2, ram=8192)
+    part = data if side == "worker" else data[side]
+    device = part["gpu_devices"][0]
+    if fault == "alias":
+        device["uuid"] = part["cuda_visible_uuids"][0] = (CARD if side == "worker" else OTHER)[:12]
+    elif fault == "free-above-total":
+        device["memory_free_mib"] = device["memory_total_mib"] + 1
+    else:
+        device["memory_total_mib"] = pair.gpu_class.memory_mib - 1
+    attempt = prepared(rig.store, "pair", pair)
+    with pytest.raises(AttemptFenced, match="GPU"):
+        grant(rig.store, attempt, data)
+    assert rig.store.get(attempt[0])["bootstrap"] is None
+    assert grant(rig.store, prepared(rig.store, "retry"), evidence(CARD))["accepted"]
+
+
+def test_incomplete_legacy_identity_keeps_the_gpu_pool_fenced_until_cleanup(tmp_path):
+    from local_platform.cluster_execution.models import canonical_json
+
+    with closing(AttemptStore(tmp_path)) as store:
+        key, auth = first = prepared(store, "old")
+        grant(store, first, evidence())
+        old = evidence(CARD[:12])
+        # Simulate an unreclaimed grant from an earlier writer in this test database.
+        with store.transaction(attempt_id=key):
+            store.database.execute("UPDATE remote_attempts SET bootstrap=? WHERE attempt_id=?",
+                                   (canonical_json(old).decode(), key))
+        later = prepared(store, "later")
+        with pytest.raises(AttemptFenced, match="GPU"):
+            grant(store, later, evidence(CARD))
+        assert grant(store, prepared(store, "cpu", gpu=False), evidence(None))["accepted"]
+        assert store.get(key)["bootstrap"] == old
+        store.cancel(key)
+        pod = {"metadata": {"name": "old", "uid": auth["pod_uid"]},
+               "status": {"phase": "Failed", "containerStatuses": [{"state": {"terminated": {"exitCode": 143}}}]}}
+        assert store.observe_pod(key, pod)
+        store.mark_reclaimed(key)
+        assert grant(store, later, evidence())["accepted"]
+
+
 def test_aborted_grant_does_not_bind_or_reserve_any_device(tmp_path):
     with closing(AttemptStore(tmp_path)) as store:
         attempt = prepared(store, "aborted")

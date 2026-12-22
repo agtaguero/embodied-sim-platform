@@ -183,7 +183,7 @@ def test_paired_profile_reserves_and_fences_each_container(rig, adapter):
         companion["resources"]["limits"]["nvidia.com/gpu"] = "1"
         with pytest.raises(AttemptFenced, match="resources"):
             rig.executor._validate_pod_spec(attempt, pod)
-    gpu = {"uuid": "GPU-fixture", "memory_total_mib": 24000, "memory_free_mib": 23000}
+    gpu = {"uuid": "GPU-10203040-abcd-4567-8000-0123456789ab", "memory_total_mib": 24000, "memory_free_mib": 23000}
     evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 4, "cpu_quota_slots": 4,
                 "memory_limit_mib": 24576, "gpu_devices": [gpu], "cuda_visible_uuids": [gpu["uuid"]],
                 "image_digest": profile.image}
@@ -286,10 +286,11 @@ def test_native_policy_scopes_each_card_and_mounts_only_the_model(rig, family, l
         device = {"uuid": uuid, "memory_total_mib": 24564, "memory_free_mib": 22500}
         return {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 4, "cpu_quota_slots": 4,
                 "memory_limit_mib": ram, "gpu_devices": [device], "cuda_visible_uuids": [uuid], "image_digest": image}
-    sim_evidence = evidence("GPU-sim", profile.image, 14336)
-    sim_evidence["policy"] = evidence("GPU-policy", topology["policy_image"], 24576)
+    card, other = "GPU-10203040-abcd-4567-8000-0123456789ab", "GPU-66778899-1234-abcd-8001-102030405060"
+    sim_evidence = evidence(card, profile.image, 14336)
+    sim_evidence["policy"] = evidence(other, topology["policy_image"], 24576)
     AttemptProtocol._validate_evidence(attempt, sim_evidence)
-    sim_evidence["policy"] = evidence("GPU-sim", topology["policy_image"], 24576)
+    sim_evidence["policy"] = evidence(card, topology["policy_image"], 24576)
     with pytest.raises(AttemptFenced, match="disjoint"):
         AttemptProtocol._validate_evidence(attempt, sim_evidence)
     with pytest.raises(ValueError):

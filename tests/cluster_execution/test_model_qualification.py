@@ -157,7 +157,7 @@ def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fix
     store.bind_job(value["attempt_id"], "job-uid")
     auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
     gpu = value["envelope"]["requirements"]["gpu_memory_mib"]
-    evidence = {"cuda_visible_uuids": ["GPU-abc1"] if gpu else []}
+    evidence = {"cuda_visible_uuids": ["GPU-10203040-abcd-4567-8000-0123456789ab"] if gpu else []}
     store.start_worker(value["attempt_id"], evidence=evidence, **auth)
     if callable(result):
         result = result(store.get(value["attempt_id"]))

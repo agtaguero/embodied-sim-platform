@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import json
-import re
 
 from local_platform.execution_capacity.resources import Resources
+from .gpu_placement import physical_gpu_id
 from .models import AttemptFenced, canonical_json
 
 
@@ -112,21 +112,23 @@ class AttemptProtocol:
                    "callback_url": self.configuration.callback_url.rstrip("/"), "deadline_seconds": profile.wall_seconds}
 
     @staticmethod
-    def _validate_evidence(attempt, evidence):
+    def _validate_evidence(attempt, evidence, *, pool_mib=0):
         from .profile_v2 import container_resources, paired_topology, peer_role
 
         envelope = attempt["envelope"]
         topology = paired_topology(envelope)
         primary = container_resources(envelope["requirements"], topology)
-        AttemptProtocol._validate_container(primary, envelope["image_digest"], evidence)
+        gpu_class = (envelope.get("profile_snapshot") or {}).get("gpu_class") or {}
+        pool_mib = gpu_class.get("memory_mib", pool_mib)
+        AttemptProtocol._validate_container(primary, envelope["image_digest"], evidence, pool_mib=pool_mib)
         role = peer_role(topology) if topology else None
         if set(evidence) & {"policy", "simulator"} != ({role} if role else set()):
             raise AttemptFenced("Worker bootstrap differs from the paired topology")
         if role:
             peer = evidence.get(role)
-            AttemptProtocol._validate_container(topology[role + "_resources"], topology[role + "_image"], peer)
-            snapshot = envelope["profile_snapshot"]
-            if (snapshot.get("gpu_class") or {}).get("sharing") == "paired-time-slicing":
+            AttemptProtocol._validate_container(topology[role + "_resources"], topology[role + "_image"], peer,
+                                                pool_mib=pool_mib)
+            if gpu_class.get("sharing") == "paired-time-slicing":
                 AttemptProtocol._validate_shared_gpu(envelope, evidence, peer)
             elif {x.lower() for x in evidence["cuda_visible_uuids"]} & {x.lower() for x in peer["cuda_visible_uuids"]}:
                 raise AttemptFenced("Paired containers must receive disjoint exclusive GPUs")
@@ -145,8 +147,7 @@ class AttemptProtocol:
                 or profile.image != envelope["image_digest"]):
             raise AttemptFenced("Shared GPU reservation differs from the frozen profile")
         first, second = primary["gpu_devices"][0], peer["gpu_devices"][0]
-        if (not re.fullmatch(r"GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", first["uuid"])
-                or first["uuid"].lower() != second["uuid"].lower()):
+        if first["uuid"].lower() != second["uuid"].lower():
             raise AttemptFenced("Paired time-slicing requires the same complete physical GPU UUID")
         required = profile.resources.gpu_memory_mib + profile.gpu_class.reserve_mib
         total = first["memory_total_mib"]
@@ -155,8 +156,10 @@ class AttemptProtocol:
             raise AttemptFenced("Shared GPU VRAM does not cover both consumers and the reserve")
 
     @staticmethod
-    def _validate_container(resources, image, evidence):
+    def _validate_container(resources, image, evidence, *, pool_mib=0):
         AttemptProtocol._validate_allocation(resources, evidence)
+        if any(device["memory_total_mib"] < pool_mib for device in evidence["gpu_devices"]):
+            raise AttemptFenced("Assigned GPU is smaller than the frozen GPU class")
         if evidence.get("image_digest") != image:
             raise AttemptFenced("Worker image identity differs from the frozen execution profile")
 
@@ -183,15 +186,27 @@ class AttemptProtocol:
                 raise AttemptFenced("CPU worker unexpectedly exposes CUDA devices")
         else:
             device = devices[0]
-            if (not isinstance(device, dict) or not isinstance(device.get("uuid"), str)
-                    or not device["uuid"].startswith("GPU-") or visible != [device["uuid"]]
-                    or any(type(device.get(key)) is not int or device[key] < requirements.gpu_memory_mib
-                           for key in ("memory_total_mib", "memory_free_mib"))):
+            if (not isinstance(device, dict) or visible != [device.get("uuid")]
+                    or type(device.get("memory_total_mib")) is not int or type(device.get("memory_free_mib")) is not int
+                    or not requirements.gpu_memory_mib <= device["memory_free_mib"] <= device["memory_total_mib"]):
                 raise AttemptFenced("Assigned GPU has insufficient VRAM or inconsistent visible identity")
+            physical_gpu_id(device.get("uuid"))
 
     def start_worker(self, attempt_id, *, fencing_token, pod_uid, token, evidence):
         attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, token=token)
-        self._validate_evidence(attempt, evidence)
+        envelope = attempt["envelope"]
+        pool_mib = 0
+        if (self.configuration is not None and not envelope.get("profile_snapshot")
+                and envelope["requirements"].get("gpu_memory_mib")):
+            # Requests without a snapshot bind their pool by profile digest only.
+            try:
+                profile = self._profile(envelope["profile_id"])
+            except ValueError as exc:
+                raise AttemptFenced("Frozen GPU profile is no longer configured") from exc
+            if profile.sha256 != envelope["profile_sha256"] or profile.gpu_class is None:
+                raise AttemptFenced("Frozen GPU profile changed before worker start")
+            pool_mib = profile.gpu_class.memory_mib
+        self._validate_evidence(attempt, evidence, pool_mib=pool_mib)
         value = self.store.start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
                                         token=token, evidence=evidence)
         return {**value, "accepted": True}
