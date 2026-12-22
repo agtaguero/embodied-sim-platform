@@ -94,6 +94,9 @@ CONTROL_MODULES = {
     "local_platform/models/serial_catalog.py", "local_platform/robotwin_serial/api.py",
     "local_platform/robocasa_serial/api.py",
 } | {
+    # Resource retention operates on the controller's index. Inspection and unknown backends stay shared.
+    "local_platform/resource_files/" + name + ".py" for name in ("gc", "gc_api", "object_cache")
+} | {
     # Only the split app factory assembles these queues and controllers.
     # GenerationService, records and the worker registry remain shared.
     "local_platform/generation_control/" + name + ".py"

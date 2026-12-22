@@ -164,6 +164,23 @@ def test_control_only_native_checks_and_object_endpoints(repo, module):
     assert change["roles"]["control"]["paths"] == [path]
 
 
+def test_resource_gc_changes_rebuild_control_but_keep_worker_inspection_inputs(repo):
+    collection = {"local_platform/resource_files/" + stem + ".py" for stem in ("gc", "gc_api", "object_cache")}
+    commit(repo, **{path: "collector" for path in collection})
+    change = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(change) == {"control"} and len(scope(change, "unchanged")) == 21
+    assert set(change["roles"]["control"]["paths"]) == collection
+
+    shared = {"local_platform/resource_files/inspect.py", "local_platform/resource_files/new_backend.py"}
+    commit(repo, **{path: "shared" for path in shared})
+    mixed = updates.plan(repo, "HEAD", base="HEAD^^")
+    assert scope(mixed, "unchanged") == {"web"}
+    assert len(scope(mixed)) == 21
+    for role in scope(mixed):
+        expected = shared | collection if role == "control" else shared
+        assert set(mixed["roles"][role]["paths"]) == expected
+
+
 def test_checkout_dockerignore_does_not_enter_the_archived_context(repo):
     commit(repo, **{".dockerignore": "local_platform/\napps/web/\n"})
     change = updates.plan(repo, "HEAD", base="HEAD^")
@@ -649,6 +666,7 @@ def test_shared_and_dynamic_worker_sources_are_not_control_only(repo):
     worker = set(source_files(build.ROOT))
     # The input sidecar, paired peers and prewarming can start outside the dynamic registry.
     worker.update(with_execution_dependencies(build.ROOT, [
+        "local_platform/asset_inspection/service.py",  # Imported by the resource image smoke check.
         "local_platform/cluster_execution/artifact_store/worker_io.py", "local_platform/cluster_execution/worker.py",
         "local_platform/cluster_execution/paired_peer.py", "local_platform/cluster_execution/robodojo_peer.py",
         "local_platform/cluster_pod/prewarm_policy.py", "local_platform/robocasa_execution/paired.py",
