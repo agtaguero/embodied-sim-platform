@@ -74,14 +74,15 @@ class SchedulingRepository:
                 return "GPU_PROFILE_NOT_SIZED"
             if pool["demand"] > pool["active_capacity"] or (limit is not None and pool["demand"] > limit):
                 return "POOL_CAPACITY_INSUFFICIENT"
-        total, shared = self.db.execute(
-            """SELECT coalesce(sum(execution_pool_slots(t.spec)),0),
+        used = self.db.execute(
+            """SELECT coalesce(sum(execution_pool_slots(t.spec)),0) AS total_slots,
                       count(*) FILTER (WHERE t.spec::jsonb #>> '{profile_snapshot,gpu_class,sharing}'
-                                           = 'paired-time-slicing')
+                                           = 'paired-time-slicing') AS paired_slots
             FROM task_attempts a JOIN tasks t ON t.id=a.task_id
             WHERE NOT a.reclaimed AND t.pool_id=%s""",
             (task["pool_id"],),
         ).fetchone()
+        total, shared = used["total_slots"], used["paired_slots"]
         occupied = shared if paired else total - shared
         if (total + pool["demand"] > pool["active_capacity"]
                 or (limit is not None and occupied + pool["demand"] > limit)):

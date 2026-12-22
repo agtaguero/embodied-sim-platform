@@ -389,6 +389,7 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
     (None, 2, 0, None),
 ])
 def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, capacity, active, expected):
+    from local_platform.cluster_execution.ledger.postgres_attempts import LedgerRow
     from local_platform.cluster_execution.ledger.scheduling import SchedulingRepository, ActivePoolFull
 
     spec = json.dumps({"profile_snapshot": {"gpu_class": {"sharing": "exclusive"}}})
@@ -405,7 +406,7 @@ def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, 
             cursor.fetchone.return_value = pool
         else:
             assert params == ("gpu",)
-            cursor.fetchone.return_value = (active, 0)
+            cursor.fetchone.return_value = LedgerRow(total_slots=active, paired_slots=0)
         return cursor
 
     db.execute.side_effect = execute
@@ -421,6 +422,7 @@ def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, 
 
 
 def test_uncalibrated_pool_distinguishes_legacy_and_dedicated_time_slicing():
+    from local_platform.cluster_execution.ledger.postgres_attempts import LedgerRow
     from local_platform.cluster_execution.ledger.scheduling import SchedulingRepository
 
     db = Mock()
@@ -430,7 +432,7 @@ def test_uncalibrated_pool_distinguishes_legacy_and_dedicated_time_slicing():
             cursor.fetchone.return_value = dict(demand=1, active_capacity=1, gpu_profile_digests=None, storage_ok=True,
                                                exclusive_gpu_capacity=None, paired_gpu_capacity=None)
         else:
-            cursor.fetchone.return_value = (0, 0)
+            cursor.fetchone.return_value = LedgerRow(total_slots=0, paired_slots=0)
         return cursor
     db.execute.side_effect = execute
     scheduler = SchedulingRepository(db)
