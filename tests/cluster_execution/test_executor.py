@@ -12,7 +12,7 @@ import pytest
 
 from local_platform.cluster_execution import (AttemptStore, ClusterConfiguration, ClusterExecutor,
                                               ClusterProfile, GPUClass, KubernetesClient, Volume)
-from local_platform.cluster_execution.kubernetes import KubernetesError
+from local_platform.cluster_execution.kubernetes import KubernetesError, KubernetesTransportUnavailable
 from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced, ClusterUnavailable, POD_FINALIZER
 from local_platform.execution_capacity.resources import Resources
 
@@ -288,9 +288,12 @@ def test_cancel_after_partial_input_creation_can_release_before_object_gc(rig, m
         if failure == "lost_config_reply":
             patch.setattr(rig.client, "create_config_map", lambda manifest: unavailable(create(manifest)))
         else:
-            patch.setattr(rig.client, "create_config_map", unavailable)
+            def refused(_):
+                raise KubernetesError("POST", "configmaps", 403)
+
+            patch.setattr(rig.client, "create_config_map", refused)
         patch.setattr(rig.client, "create_job", lambda _: pytest.fail("Job was never authorized"))
-        with pytest.raises(ClusterUnavailable, match="input preparation interrupted"):
+        with pytest.raises(ClusterUnavailable, match="403" if failure == "create_config_map" else "input preparation interrupted"):
             submit(rig)
     attempt, = rig.store.list()
     key = attempt["attempt_id"]
@@ -313,6 +316,86 @@ def test_cancel_after_partial_input_creation_can_release_before_object_gc(rig, m
     assert deletes == {item["metadata"]["uid"] for item in inputs}
     assert list(rig.kube.objects["jobs"]) == [retried["job_name"]]
     assert [a["attempt_id"] for a in rig.store.list(unreclaimed_only=True)] == [retried["attempt_id"]]
+
+
+@pytest.mark.parametrize(("operation", "kind"), [("create_secret", "Secret"), ("create_config_map", "ConfigMap")])
+def test_input_outcome_unknown_at_restart_keeps_gc_pending_after_404(rig, monkeypatch, operation, kind):
+    delayed = []
+    post = getattr(rig.client, operation)
+
+    def lose_reply(manifest):
+        delayed.append(manifest)
+        raise KubernetesTransportUnavailable("POST outcome unknown")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.client, operation, lose_reply)
+        with pytest.raises(KubernetesTransportUnavailable):
+            submit(rig)
+    attempt, = rig.store.list()
+    key = attempt["attempt_id"]
+    assert not rig.kube.objects["jobs"]
+    rig.store.close()
+    reopened = AttemptStore(rig.store.directory)
+    try:
+        executor = ClusterExecutor(reopened, rig.client, rig.config)
+        assert executor.cancel(key)["cleanup_complete"]
+        for _ in range(2):
+            observed = executor.reconcile(key)
+            assert not observed["objects_cleaned"]
+            assert kind in observed["pending_reason"]
+            assert not any(req.method == "POST" and req.url.path.endswith("/jobs") for req in rig.kube.calls)
+        assert len(delayed) == 1
+        late = post(delayed[0])
+        assert executor.reconcile(key)["objects_cleaned"]
+        assert any(req.method == "DELETE" and json.loads(req.content)["preconditions"]["uid"] == late["metadata"]["uid"]
+                   for req in rig.kube.calls)
+        assert not reopened.list(unreclaimed_only=True)
+    finally:
+        reopened.close()
+
+
+@pytest.mark.parametrize("fault", ["disconnected", "refused", "timeout", "server", "invalid"])
+def test_only_definitive_failures_allow_reissuing_an_input(rig, monkeypatch, fault):
+    calls = []
+
+    def fail(manifest):
+        calls.append(manifest)
+        if fault == "disconnected":
+            raise KubernetesTransportUnavailable("not connected") from httpx.ConnectTimeout("connect")
+        if fault == "invalid":
+            raise ClusterUnavailable("invalid reply")
+        raise KubernetesError("POST", "secrets", {"refused": 403, "timeout": 408, "server": 503}[fault])
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.client, "create_secret", fail)
+        with pytest.raises(ClusterUnavailable):
+            submit(rig)
+    attempt, = rig.store.list()
+    key = attempt["attempt_id"]
+    if fault in {"disconnected", "refused"}:
+        assert rig.executor.dispatch_attempt(key)["job_uid"]
+    else:
+        with pytest.raises(ClusterUnavailable, match="previous Secret"):
+            rig.executor.dispatch_attempt(key)
+        assert not rig.kube.objects["secrets"] and not rig.kube.objects["jobs"]
+        late = rig.client.create_secret(calls[0])
+        assert rig.executor.dispatch_attempt(key)["job_uid"]
+        assert rig.client.get_secret(late["metadata"]["name"])["metadata"]["uid"] == late["metadata"]["uid"]
+    assert len(rig.kube.objects["jobs"]) == len(rig.kube.objects["secrets"]) == 1
+
+
+def test_legacy_sqlite_input_tracking_upgrades_without_authorizing_a_job(rig):
+    attempt = submit(rig)
+    rig.store.db.execute("ALTER TABLE remote_attempts DROP COLUMN pending_input")
+    rig.store.close()
+    upgraded = AttemptStore(rig.store.directory)
+    try:
+        observed = upgraded.get(attempt["attempt_id"])
+        assert observed == attempt
+        assert upgraded.db.execute("SELECT pending_input FROM remote_attempts").fetchone()[0] is None
+        assert "pending_input" not in observed
+    finally:
+        upgraded.close()
 
 
 def test_cancelled_input_cleanup_refuses_a_foreign_object(rig, monkeypatch):

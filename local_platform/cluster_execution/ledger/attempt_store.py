@@ -366,8 +366,10 @@ class PostgresAttemptStore(AttemptStore):
 
     def mark_objects_cleaned(self, attempt_id):
         with self.unit_of_work(attempt_id=attempt_id) as work:
-            super().mark_objects_cleaned(attempt_id)
+            if not super().mark_objects_cleaned(attempt_id):
+                return False
             work.intents.collected(self.get(attempt_id))
+            return True
 
     def request_retry(self, task_id, **command):
         with self.unit_of_work() as work:

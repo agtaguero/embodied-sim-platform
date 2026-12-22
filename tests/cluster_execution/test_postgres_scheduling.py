@@ -132,6 +132,45 @@ def test_startup_expiry_releases_capacity_after_partial_input_creation(controlle
            ("DELETE_OBJECT", "DONE", secret["metadata"]["uid"])}
 
 
+@pytest.mark.parametrize("kind", ["Secret", "ConfigMap"])
+def test_cancel_releases_slot_but_late_object_keeps_collection_open(controllers, monkeypatch, kind):
+    first, second = controllers
+    db = second.store.db
+    db.execute("UPDATE execution_pools SET active_capacity=1 WHERE id='cpu'")
+    task = create(first, "late-write").json()
+    key = first.store.prepare_queued(first.config.namespace)["attempt_id"]
+    next_task = create(second, "next-task").json()
+    pending = []
+    method = "create_secret" if kind == "Secret" else "create_config_map"
+    post = getattr(first.executor.client, method)
+
+    def lost(manifest):
+        assert first.store.db.info.transaction_status.name == "IDLE"
+        assert db.execute("SELECT pending_input FROM remote_attempts WHERE attempt_id=%s", (key,)).fetchone()[0] == kind
+        pending.append(manifest)
+        raise KubernetesTransportUnavailable("POST outcome unknown")
+
+    monkeypatch.setattr(first.executor.client, method, lost)
+    with pytest.raises(KubernetesTransportUnavailable):
+        first.executor.dispatch_attempt(key)
+    assert second.executor.cancel(key)["cleanup_complete"]
+    assert first.api.get(task["status_url"]).json()["status"] == "CANCELLED"
+    assert second.store.prepare_queued(first.config.namespace)["task_id"] == next_task["id"]
+    for actor in (second, first):
+        attempt = actor.executor.reconcile(key)
+        assert not attempt["objects_cleaned"] and kind in attempt["pending_reason"]
+        assert db.execute("SELECT state FROM execution_intents WHERE attempt_id=%s AND operation='GC_OBJECTS'",
+                          (key,)).fetchone()[0] == "PENDING"
+    original = post(pending[0])
+    assert second.executor.reconcile(key)["objects_cleaned"]
+    assert db.execute("SELECT pending_input FROM remote_attempts WHERE attempt_id=%s", (key,)).fetchone()[0] is None
+    assert db.execute("SELECT state FROM execution_intents WHERE attempt_id=%s AND operation='GC_OBJECTS'",
+                      (key,)).fetchone()[0] == "DONE"
+    assert db.execute("SELECT target_uid FROM execution_intents WHERE attempt_id=%s AND operation='DELETE_OBJECT'"
+                      " AND target_kind=%s", (key, kind)).fetchone()[0] == original["metadata"]["uid"]
+    assert not first.kube.objects["jobs"]
+
+
 @pytest.mark.parametrize("stop", ["cancel", "requested", "expired"])
 def test_two_controllers_recheck_submission_after_input_write(controllers, monkeypatch, stop):
     first, second = controllers

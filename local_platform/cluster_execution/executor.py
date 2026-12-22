@@ -10,7 +10,7 @@ import time
 
 from local_platform.execution_capacity.resources import Resources
 from .gpu_placement import allocatable_gpus, node_ready, physical_gpu_slots
-from .kubernetes import KubernetesClient, KubernetesTransportUnavailable, temporary_api_failure
+from .kubernetes import KubernetesClient, KubernetesError, KubernetesTransportUnavailable, temporary_api_failure
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
                      ClusterUnavailable, canonical_json, dns_label, internal_callbacks, resource_quantity)
 from .store import AttemptStore
@@ -57,6 +57,15 @@ def _mount_published_input(pod, claim, area, subpath, input_root):
             path = PurePosixPath(mount.get("subPath", "."))
             if mount["name"] == "execution-inputs" and path.is_relative_to(area):
                 mount.update(name=volume, subPath=str(PurePosixPath(subpath) / path.relative_to(area)), readOnly=True)
+
+
+def _input_not_accepted(error):
+    if isinstance(error, KubernetesError):
+        return 400 <= error.status_code < 500 and error.status_code not in (408, 409)
+    if isinstance(error, KubernetesTransportUnavailable):
+        import httpx
+        return isinstance(error.__cause__, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+    return False
 
 
 class ClusterExecutor(AttemptProtocol):
@@ -464,16 +473,25 @@ class ClusterExecutor(AttemptProtocol):
                 stored = None if existing is None else {k: v for k, v in existing.get("data", {}).items()
                                                          if k != "envelope.json"}
                 request["data"].update(peer_sources(topology["transport_sha256"], stored))
+            kind = manifest["kind"]
             if existing is None:
+                self.store.begin_input_write(attempt["attempt_id"], kind)
                 try:
                     existing = create(manifest)
                 except AttemptConflict:
                     existing = get(manifest["metadata"]["name"])
+                except ClusterUnavailable as exc:
+                    # Rejection or failure to connect proves that no late object can
+                    # arrive from this request. An ambiguous POST must survive restart.
+                    if _input_not_accepted(exc):
+                        self.store.resolve_input_write(attempt["attempt_id"], kind)
+                    raise
             if existing is None:
                 raise ClusterUnavailable("Kubernetes execution input creation could not be confirmed")
             self._verify_object(attempt, existing, manifest["metadata"]["name"])
             if existing.get("immutable") is not True or existing.get("data") != manifest["data"]:
                 raise AttemptFenced("Kubernetes immutable request or worker credential changed")
+            self.store.resolve_input_write(attempt["attempt_id"], kind)
 
     def _validate_placement(self, profile, *, assigned_node=None):
         self._validate_gpu_nodes(profile, assigned_node=assigned_node)
@@ -843,6 +861,8 @@ class ClusterExecutor(AttemptProtocol):
             document = get(name)
             if document is not None:
                 self._verify_object(attempt, document, name)
+                # A verified UID settles the POST even if the DELETE reply is lost.
+                self.store.resolve_input_write(attempt["attempt_id"], kind)
                 self._delete_object(attempt, kind, name, document["metadata"]["uid"], delete)
         self.store.mark_objects_cleaned(attempt["attempt_id"])
 

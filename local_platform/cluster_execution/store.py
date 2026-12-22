@@ -14,7 +14,7 @@ from pathlib import Path
 import secrets
 import uuid
 
-from .models import (SCHEMA, AttemptConflict, AttemptFenced, ResultConflict, canonical_json,
+from .models import (SCHEMA, AttemptConflict, AttemptFenced, ClusterUnavailable, ResultConflict, canonical_json,
                      document_digest, identifier, validate_envelope)
 
 
@@ -66,7 +66,7 @@ class AttemptStore:
     @staticmethod
     def _public(row):
         result = {key: row[key] for key in row.keys()
-                  if key not in {"worker_token", "worker_token_sha256", "job_manifest"}}
+                  if key not in {"worker_token", "worker_token_sha256", "job_manifest", "pending_input"}}
         for key in ("envelope", "result", "bootstrap", "progress"):
             result[key] = json.loads(result[key]) if result[key] is not None else None
         result["cleanup_complete"] = bool(result["cleanup_complete"])
@@ -148,6 +148,8 @@ class AttemptStore:
     def submission_started(self, attempt_id):
         with self.transaction(attempt_id=attempt_id):
             row = self._row(attempt_id)
+            if row["pending_input"] is not None:
+                raise AttemptFenced("Cannot authorize a Job with an unresolved input write")
             if row["state"] == "prepared":
                 self.database.execute("UPDATE remote_attempts SET state='submitting',submitted_at=? WHERE attempt_id=?",
                                 (self.database.now(), attempt_id))
@@ -173,6 +175,24 @@ class AttemptStore:
             if acquired:
                 with self.lock:
                     self._input_operations.remove(attempt_id)
+
+    def begin_input_write(self, attempt_id, kind):
+        """Record the one outstanding POST before issuing it, even across process loss."""
+        if kind not in {"Secret", "ConfigMap"}:
+            raise ValueError("Unexpected execution input kind")
+        with self.transaction(attempt_id=attempt_id):
+            row = self._row(attempt_id)
+            if (row["job_manifest_sha256"] is None or row["cancelled_at"] or row["cleanup_complete"]
+                    or row["state"] not in {"prepared", "submitting", "submitted", "running"}):
+                raise AttemptFenced("A stopped or unfrozen attempt cannot create execution inputs")
+            if row["pending_input"] is not None:
+                raise ClusterUnavailable(f"Waiting for the previous {row['pending_input']} creation to resolve")
+            self.database.execute("UPDATE remote_attempts SET pending_input=? WHERE attempt_id=?", (kind, attempt_id))
+
+    def resolve_input_write(self, attempt_id, kind):
+        with self.transaction(attempt_id=attempt_id):
+            self.database.execute("UPDATE remote_attempts SET pending_input=NULL WHERE attempt_id=? AND pending_input=?",
+                                  (attempt_id, kind))
 
     def freeze_manifest(self, attempt_id, manifest):
         encoded, digest = canonical_json(manifest).decode(), document_digest(manifest)
@@ -574,10 +594,17 @@ class AttemptStore:
 
     def mark_objects_cleaned(self, attempt_id):
         with self.transaction(attempt_id=attempt_id):
-            if not self._row(attempt_id)["cleanup_complete"]:
+            row = self._row(attempt_id)
+            if not row["cleanup_complete"]:
                 raise AttemptConflict("Live Pod resources cannot be marked cleaned")
+            if row["pending_input"] is not None:
+                reason = f"Object cleanup pending: {row['pending_input']} creation outcome unknown"
+                self.database.execute("UPDATE remote_attempts SET pending_reason=? WHERE attempt_id=?",
+                                      (reason, attempt_id))
+                return False
             self.database.execute("UPDATE remote_attempts SET objects_cleaned=1,pending_reason=NULL WHERE attempt_id=?",
-                            (attempt_id,))
+                                  (attempt_id,))
+            return True
 
     def verify_qualification(self, model_id, qualification_sha256, *, profile_sha256, image_digest):
         with self.lock:
