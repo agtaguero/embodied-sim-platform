@@ -13,8 +13,8 @@ def observation(step):
                                "values": [step / 1000, 0.2, 0.3, 0., 0., 0., 1.]}}}
 
 
-def evidence(tmp_path, steps=3):
-    run_id, case_id = "a" * 16, "case-saved-state"
+def evidence(tmp_path, steps=3, *, run_id="a" * 16):
+    case_id = "case-saved-state"
     directory = tmp_path / run_id
     directory.mkdir()
     rows = [{"case_id": case_id, "step": step, "observation_summary": observation(step - 1)}

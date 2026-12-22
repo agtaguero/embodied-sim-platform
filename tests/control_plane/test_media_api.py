@@ -1,12 +1,78 @@
 import json
 import hashlib
+from contextlib import closing
+from io import BytesIO
+import subprocess
 
+import imageio_ffmpeg
+import numpy as np
+from PIL import Image
 import pytest
 
+from local_platform.native.media import MediaRecorder
 from local_platform.runs.media_api import read_manifest
 from local_platform.runs.models import RunCreate
+from local_platform.runs.repository import Store
 from local_platform.app.factory import create_app
 from tests.control_plane.authenticated import authenticated_client
+from tests.control_plane.test_protocol_run_presentation import evidence, observation
+
+
+COLORS = [(220, 24, 15), (18, 230, 44), (22, 34, 218)]
+
+
+def recorded_case(root):
+    """One synthetic saved run with an observation trace, JPEG preview and real H.264 clip."""
+    store = Store(root)
+    with closing(store.db):
+        spec = RunCreate(benchmark_id="libero", task_id="synthetic", backend_id="cpu",
+                         episodes=1, capture_mode="video").model_dump()
+        run, _ = store.create(spec, {}, None)
+        (root / "runs").mkdir(exist_ok=True)
+        saved, trace, _ = evidence(root / "runs", steps=len(COLORS) - 1, run_id=run["id"])
+        with closing(MediaRecorder(trace.parent, "video", fps=4, width=64, height=48,
+                                   ffmpeg_path=imageio_ffmpeg.get_ffmpeg_exe())) as recorder:
+            recorder.start_episode(1)
+            for step, color in enumerate(COLORS):
+                recorder.capture(np.full((48, 64, 3), color, dtype=np.uint8), step=step, simulation_time=step / 4)
+        store.update(run["id"], **saved, completed_episodes=1)
+    return run["id"], (trace.parent / "episode-0001.mp4").read_bytes(), (trace.parent / "preview.jpg").read_bytes()
+
+
+def check_recorded_case(api, run_id, video, preview):
+    base = f"/api/runs/{run_id}"
+    detail = api.get(base)
+    assert detail.status_code == 200 and detail.json()["status"] == "succeeded"
+    assert detail.json()["result"]["trajectory"] == [
+        {"step": step, "values": observation(step)["state"]["arm"]["values"]} for step in range(len(COLORS))]
+    manifest = api.get(base + "/media").json()
+    assert manifest["status"] == "complete" and manifest["frame_count"] == len(COLORS)
+    clip, = manifest["clips"]
+    assert (clip["file"], clip["frames"], clip["width"], clip["height"]) == ("episode-0001.mp4", len(COLORS), 64, 48)
+    url = base + "/artifacts/" + clip["file"]
+    part = api.get(url, headers={"Range": "bytes=17-63"})
+    assert part.status_code == 206 and part.content == video[17:64]
+    assert part.headers["content-range"] == f"bytes 17-63/{len(video)}"
+    response = api.get(url)
+    assert response.status_code == 200 and response.headers["content-type"] == "video/mp4"
+    assert response.content == video
+    decoded = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", "pipe:0",
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
+                             input=response.content, capture_output=True, timeout=15, check=True)
+    frames = np.frombuffer(decoded.stdout, np.uint8).reshape(len(COLORS), 48, 64, 3)
+    np.testing.assert_allclose(frames.mean(axis=(1, 2)), COLORS, atol=6)
+    image = api.get(base + "/artifacts/" + manifest["latest_frame"]["file"])
+    assert image.status_code == 200 and image.content == preview
+    with Image.open(BytesIO(image.content)) as frame:
+        assert frame.format == "JPEG" and frame.size == (64, 48)
+        np.testing.assert_allclose(frame.getpixel((32, 24)), COLORS[-1], atol=6)
+
+
+def test_reopened_run_serves_decodable_trace_preview_and_video(tmp_path):
+    root = tmp_path / "saved"
+    recording = recorded_case(root)
+    with authenticated_client(create_app(root)) as api:
+        check_recorded_case(api, *recording)
 
 
 @pytest.fixture

@@ -238,11 +238,13 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
     from local_platform.migration.reverse import freeze_target, reverse
     from local_platform.migration.snapshot import capture
     from local_platform.persistence.postgres import connect
+    from tests.control_plane.test_media_api import check_recorded_case, recorded_case
     from tests.control_plane import test_postgres_public_domains as public, test_postgres_split as split
 
     source, offline, files = (tmp_path / p for p in ("original", "offline", "controller"))
     with monkeypatch.context() as local:
         original = _offline_export(source, local)
+        recording = recorded_case(source)
     retained = _historical_validation(source)
     db = postgres_credentials[0]
     snapshot = capture(source, offline)
@@ -254,6 +256,13 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
     store = ArtifactStore(ctl.store, storage)
     history.import_snapshot(store, offline)
     history.verify_snapshot(store, offline)
+    # A new version at the same key must never substitute for the imported clip.
+    run_id, clip, _ = recording
+    reference = history.historical_reference(store, "default", snapshot["source_id"], f"runs/{run_id}/episode-0001.mp4")
+    member, = store.resolve("default", reference["ref"])["files"]
+    assert member["sha256"] == sha256(clip).hexdigest()
+    later = storage.client.put_object(Bucket=storage.bucket, Key=member["object_key"], Body=b"x" * len(clip))
+    assert later["VersionId"] != member["version_id"]
     payload = freeze_inputs(store, {"dataset/case.json": b'{"i":7}'},
                             {"case": {"$input": "dataset/case.json"}}, storage_mib=1024)
     task = dict(scope="test", run_id="pre-backup", handler="cpu.probe", payload=payload)
@@ -300,7 +309,10 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
         monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(path))
         _cold_validation(tmp_path / "validation-api", retained, headers, monkeypatch)
         assert not cache.exists()
-        with public.live_replica(tmp_path / "new-api", headers) as api:
+        reader = tmp_path / "new-api"
+        assert not reader.exists()
+        with public.live_replica(reader, headers) as api:
+            check_recorded_case(api, *recording)
             _cold_read(api, *original)
             replay = api.post("/api/v2/tasks", headers=key, json=task)
             assert replay.status_code == 202 and replay.json() == accepted
