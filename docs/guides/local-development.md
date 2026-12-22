@@ -213,7 +213,9 @@ py=.venv/bin/python
 "$py" -m local_platform.migration restore-legacy --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERED_SQLITE_ROOT"
 ```
 
-已导入对象存储的运行结果、录像与资源原件在回迁时要与原快照和对象绑定一致。
+已导入对象存储的运行结果、录像、生成日志、候选回合及索引、资源原件在回迁时要与原快照和对象绑定一致。
+切换后新增且有完整性通过记录的资源也要按当前数据库声明核对。使用独立资源卷时，先将对应原件备齐至
+冻结副本的 `resources/blobs/`。只声明、尚未上传且没有通过记录的文件不能据此判定丢失。
 回迁复制时核验内容，文件缺失或被替换则不发布新根。已在目标端删除的运行不会从旧缓存恢复。
 未导入对象存储的旧格式文件仍按当前冻结文件根处理。两种存储的[回收预览](resources.md#删除与回收)不可交叉执行。
 

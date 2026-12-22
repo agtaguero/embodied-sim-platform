@@ -750,8 +750,10 @@ def test_reverse_checks_the_original_native_receipt_after_object_import(
     Store(source).db.close()
     record = Path("generation/native-validation-records/first.json")
     pointer = Path("generation/native-validations/recipe.json")
+    ledger = Path("generation/outputs/first/candidates.json")
     original = b'{"job_id":"first","accepted_episodes":1}'
-    for path, payload in ((record, original), (pointer, b'{"job_id":"first"}')):
+    candidates = b'[{"index":0,"status":"accepted","candidate_id":"candidate-000000"}]'
+    for path, payload in ((record, original), (pointer, b'{"job_id":"first"}'), (ledger, candidates)):
         (source / path).parent.mkdir(parents=True)
         (source / path).write_bytes(payload)
     saved = capture(source, vault)
@@ -772,7 +774,13 @@ def test_reverse_checks_the_original_native_receipt_after_object_import(
         reverse(db, vault, files, restored)
     assert not restored.exists() and not list(tmp_path.glob(".domain-restore-*"))
     (files / record).write_bytes(original)
+    (files / ledger).write_bytes(b"[]")
+    with pytest.raises(ValueError, match="retained artifact.*candidates.json"):
+        reverse(db, vault, files, restored)
+    assert not restored.exists()
+    (files / ledger).write_bytes(candidates)
     reverse(db, vault, files, restored)
+    assert (restored / ledger).read_bytes() == candidates
     assert (restored / record).read_bytes() == (source / record).read_bytes() == original
     for path in (pointer, later):
         assert (restored / path).read_bytes() == (files / path).read_bytes()

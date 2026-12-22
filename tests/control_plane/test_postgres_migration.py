@@ -113,6 +113,7 @@ def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres
     from local_platform.migration.snapshot import capture
     from tests.models.test_model_registry import descriptor, deployment, passed
     from tests.data_assets.test_dataset_assets_bridge import published
+    from tests.resources import test_resource_files as resource_files
     from tests.resources.test_resource_registry import asset, scene
     from local_platform.resources.service import reference
 
@@ -165,6 +166,8 @@ def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
     with pytest.raises(RuntimeError, match="Hydrate"):
         create_app(tmp_path / "unbound")
+    volume = tmp_path / "external-blobs"
+    monkeypatch.setenv("SIM_PLATFORM_RESOURCE_BLOBS", str(volume))
     with TestClient(create_app(files), headers=headers) as active:
         assert active.get(resource_url).json() == resource_before
         current_asset = active.get(asset_url)
@@ -175,6 +178,10 @@ def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres
         assert active.app.state.model_registry.latest_validation(version_id)["id"] == validation["id"]
         updated = active.post("/api/resources", json=asset("Published on PostgreSQL"))
         assert updated.status_code == 201, updated.text
+        upload = resource_files.create(active)
+        assert resource_files.put(active, upload).is_success
+        route = resource_files.base(upload)
+        assert active.post(route + "/checks").json()["integrity"] == "passed"
         saved = active.get(f"/api/model-registry/versions/{version_id}")
         assert saved.is_success and saved.json()["content_sha256"] == version.json()["content_sha256"]
         added = active.post(families, json={"name": "after cutover"})
@@ -194,13 +201,25 @@ def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres
     with pytest.raises(ValueError, match="another database authority"):
         reverse(credential, vault, unused, recovered)
     assert not recovered.exists()
+    # The external upload postdates the vault. Its successful check in the
+    # frozen database requires the bytes at the restored storage path.
+    with pytest.raises(ValueError, match="resources/blobs"):
+        reverse(credential, vault, files, recovered)
+    assert not recovered.exists()
+    checksum = upload["data"]["files"][0]["sha256"]
+    blob = files / "resources/blobs" / checksum
+    blob.parent.mkdir(parents=True, exist_ok=True)
+    blob.write_bytes((volume / checksum).read_bytes())
     report = reverse(credential, vault, files, recovered)
     assert report["verified_tables"] == result["verified_tables"]
     assert report["retained_empty_tables"] == result["retained_empty_tables"]
     with closing(sqlite3.connect(recovered / "platform.sqlite3")) as db:
         assert db.execute("SELECT * FROM robocasa_execution_keys").fetchall() == []
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "sqlite")
+    monkeypatch.delenv("SIM_PLATFORM_RESOURCE_BLOBS")
     with TestClient(create_app(recovered), headers=headers) as restored:
+        assert restored.get(route + "/content", params={"path": "scene.xml"}).content == resource_files.XML
+        assert restored.get(route + "/checks").json()["items"][0]["integrity"] == "passed"
         assert (
             restored.get(f"/api/model-registry/versions/{version_id}").json()["content_sha256"]
             == version.json()["content_sha256"]

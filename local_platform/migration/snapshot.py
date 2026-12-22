@@ -104,12 +104,19 @@ def database_snapshot(root, vault, domain, relative):
 
 
 def _verify_resource_files(vault, manifest):
-    """Bind the SQLite evidence to the measured paths without rereading the payloads."""
     resources = manifest["databases"].get("resources")
     if resources is None:
         return
+    # The backup contains the committed WAL rows. Never open sidecars in the vault.
+    path = ordinary_path(vault / resources["snapshot"], strict=True)
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        verify_resource_files(db, manifest["files"])
+
+
+def verify_resource_files(db, files):
+    """Bind the SQLite evidence to the measured paths without rereading the payloads."""
     blobs = {}
-    for row in manifest["files"]:
+    for row in files:
         match = re.fullmatch(r"resources/blobs/([0-9a-f]{64})", row["path"])
         if not match:
             continue
@@ -118,29 +125,26 @@ def _verify_resource_files(vault, manifest):
             raise ValueError("Resource content differs from its storage identity: " + row["path"])
         blobs[digest] = row["bytes"]
 
-    # The backup contains the committed WAL rows. Never open sidecars in the vault.
-    path = ordinary_path(vault / resources["snapshot"], strict=True)
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
-        if not has_table(db, "resource_file_checks"):
-            return
-        # Declarations can predate upload and GC reservations predate publication.
-        # Any successful integrity check proves all files existed for this fixed
-        # version, even when format inspection or a later check failed.
-        for version, document in db.execute(
-            """SELECT id,document FROM versions v WHERE EXISTS (
-                SELECT 1 FROM resource_file_checks c WHERE c.version_id=v.id
-                AND json_extract(c.document,'$.integrity')='passed')"""
-        ):
-            declarations = json.loads(document)["data"].get("files")
-            if not declarations:
-                raise ValueError("Missing checked resource declarations for " + version)
-            for item in declarations:
-                digest, size = item["sha256"], item["size_bytes"]
-                if type(size) is not int or blobs.get(digest) != size:
-                    raise ValueError(
-                        f"Missing or resized upload for {version}: resources/blobs/{digest}. "
-                        "Include the original resource volume at resources/blobs before capture."
-                    )
+    if not has_table(db, "resource_file_checks"):
+        return
+    # Declarations can predate upload and GC reservations predate publication.
+    # Any successful integrity check proves all files existed for this fixed
+    # version, even when format inspection or a later check failed.
+    for version, document in db.execute(
+        """SELECT id,document FROM versions v WHERE EXISTS (
+            SELECT 1 FROM resource_file_checks c WHERE c.version_id=v.id
+            AND json_extract(c.document,'$.integrity')='passed')"""
+    ):
+        declarations = json.loads(document)["data"].get("files")
+        if not declarations:
+            raise ValueError("Missing checked resource declarations for " + version)
+        for item in declarations:
+            digest, size = item["sha256"], item["size_bytes"]
+            if type(size) is not int or blobs.get(digest) != size:
+                raise ValueError(
+                    f"Missing or resized upload for {version}: resources/blobs/{digest}. "
+                    "Include the original resource volume at resources/blobs before retrying."
+                )
 
 
 def _history_lines(db):

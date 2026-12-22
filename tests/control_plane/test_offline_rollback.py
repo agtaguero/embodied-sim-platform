@@ -231,7 +231,8 @@ def frozen_database(source, vault, live, monkeypatch):
             CREATE TABLE artifact_uploads(project_id,artifact_id,artifact_revision);
             CREATE TABLE historical_artifact_refs(source_id,legacy_path,project_id,artifact_id,revision,sha256,file_path);
             CREATE TABLE retained_domain_files(project_id,path,sha256,size_bytes,artifact_id,revision,file_path);
-            CREATE TABLE domain_documents(namespace,name,contents,sha256);
+            CREATE TABLE historical_files(source_id,path,digest,bytes,kind,PRIMARY KEY(source_id,path));
+            CREATE TABLE domain_documents(namespace,name,contents,sha256,PRIMARY KEY(namespace,name));
         """)
         db.execute("INSERT INTO domain_authority VALUES(1,'FROZEN',?,?,?)",
                    (instance, manifest["source_id"], manifest["sha256"]))
@@ -414,9 +415,9 @@ def bind_historical_file(db, source_id, row, *, visible=True, checksum=None):
                    (path, checksum or row["sha256"], row["bytes"], path))
 
 
-@pytest.mark.parametrize("member", ["result", "recording", "resource"])
+@pytest.mark.parametrize("member", ["result", "recording", "resource", "log", "candidates", "episode"])
 @pytest.mark.parametrize("fault", ["missing", "content", "binding", "revision"])
-def test_reverse_checks_imported_run_and_resource_files(tmp_path, monkeypatch, member, fault):
+def test_reverse_checks_imported_run_resource_and_generation_files(tmp_path, monkeypatch, member, fault):
     from local_platform.migration import files
 
     source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
@@ -425,6 +426,9 @@ def test_reverse_checks_imported_run_and_resource_files(tmp_path, monkeypatch, m
         "result": ("runs/kept/result.json", b'{"score":1}'),
         "recording": ("runs/kept/native/case/clip.mp4", b"video"),
         "resource": ("resources/blobs/" + sha256(blob).hexdigest(), blob),
+        "log": ("generation/outputs/gen-old/logs.jsonl", b'{"cursor":1,"message":"old"}\n'),
+        "candidates": ("generation/outputs/gen-old/candidates.json", b'[{"index":0,"status":"accepted"}]'),
+        "episode": ("generation/outputs/gen-old/episodes/candidate-000000.npz", b"array"),
     }
     for path, content in members.values():
         (source / path).parent.mkdir(parents=True, exist_ok=True)
@@ -456,9 +460,100 @@ def test_reverse_checks_imported_run_and_resource_files(tmp_path, monkeypatch, m
         assert sum(call.args[0] == live / name for call in measured.call_args_list) == 1
 
 
-def test_reverse_skips_stale_files_only_for_deleted_runs(tmp_path, monkeypatch):
+def test_reverse_restores_log_cursor_and_completed_candidates_for_retry(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from local_platform.data_assets.dataset import read_episode, write_episode
+    from local_platform.generation_control.service import GenerationService
+    from tests.generation.test_generation_dataset import episode
+
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    recipe = {"id": "unit-script", "method": "SCRIPT_PLANNER", "available": True,
+              "identity_sha256": "unit", "execution": {"python": sys.executable}}
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "sqlite")
+    # Keep dispatch stopped. A cancelled job has one complete candidate to inherit.
+    with closing(GenerationService(SimpleNamespace(directory=source), lambda: [recipe])) as generation:
+        plan = generation.create_plan({"recipe_id": recipe["id"], "target_episodes": 2})
+        job = generation.submit(plan["id"])["id"]
+        path = write_episode(generation._job_dir(job), "candidate-000000", *episode())
+        report = generation._candidate(job, {"candidate_id": "candidate-000000", "index": 0,
+                                             "seed": 42, "status": "accepted", "episode_path": path})
+        generation.cancel(job)
+        logs = generation.logs(job, cursor=1)
+        assert logs["cursor"] == 2
+    with frozen_database(source, vault, live, monkeypatch) as (db, manifest):
+        importer.copy_files(db, vault, manifest)
+        for row in manifest["files"]:
+            bind_historical_file(db, manifest["source_id"], row)
+        reverse.reverse(None, vault, live, out)
+    with closing(GenerationService(SimpleNamespace(directory=out), lambda: [recipe])) as reader:
+        assert reader.logs(job, cursor=1) == logs
+        retry = reader.retry(job)
+        assert retry["accepted_episodes"] == 1 and reader._candidates(retry["id"]) == [report]
+        metadata, _ = read_episode(reader._job_dir(retry["id"]), path)
+        assert metadata["candidate_id"] == report["candidate_id"]
+
+
+def mirror_tables(monkeypatch, schema, *tables):
+    """Supply frozen rows through the same cursors used to copy and verify them."""
     from local_platform.migration.tables import DomainTable
 
+    class Mirror(DomainTable):
+        def target_query(self):
+            return self.source_query()
+
+    definitions = [Mirror(schema, name, tuple((column, "text") for column in columns), ("id",), False)
+                   for name, columns in tables]
+    monkeypatch.setattr(reverse, "domain_tables",
+                        lambda source, target, domain, **kwargs: (definitions if domain == schema else [], []))
+
+
+@pytest.mark.parametrize("fault", ["missing", "content", "unchecked-content"])
+def test_reverse_checks_uploads_added_after_cutover(tmp_path, monkeypatch, fault):
+    from local_platform.migration import files
+
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    database = Path("resources/resources.sqlite3")
+    (source / database.parent).mkdir(parents=True)
+    schema = """
+        CREATE TABLE versions(id TEXT PRIMARY KEY, document TEXT);
+        CREATE TABLE resource_file_checks(id TEXT PRIMARY KEY, version_id TEXT REFERENCES versions(id), document TEXT);
+    """
+    with closing(sqlite3.connect(source / database)) as before:
+        before.executescript(schema)
+    mirror_tables(monkeypatch, "sim_resources", ("versions", ("id", "document")),
+                  ("resource_file_checks", ("id", "version_id", "document")))
+    content = b"<mujoco/>"
+    digest = sha256(content).hexdigest()
+    blob = Path("resources/blobs") / digest
+    with frozen_database(source, vault, live, monkeypatch) as (db, _):
+        db.executescript(schema)
+        for version, checksum in (("uploaded", digest), ("pending", "a" * 64)):
+            declaration = {"data": {"files": [{"sha256": checksum, "size_bytes": len(content)}]}}
+            db.execute("INSERT INTO versions VALUES(?,?)", (version, json.dumps(declaration)))
+        if fault != "unchecked-content":
+            # A later failure does not erase the evidence of an earlier upload.
+            for check in ("passed", "failed"):
+                db.execute("INSERT INTO resource_file_checks VALUES(?, 'uploaded', ?)",
+                           (check, json.dumps({"integrity": check})))
+        (live / blob.parent).mkdir(parents=True)
+        if fault != "missing":
+            (live / blob).write_bytes(b"x" * len(content))
+        with pytest.raises(ValueError, match="resources/blobs"):
+            reverse.reverse(None, vault, live, out)
+        assert not out.exists() and not list(tmp_path.glob(".domain-restore-*"))
+        (live / blob).write_bytes(content)
+        measured = Mock(wraps=files.stream_digest)
+        monkeypatch.setattr(files, "stream_digest", measured)
+        reverse.reverse(None, vault, live, out)
+    assert (out / blob).read_bytes() == content
+    assert sum(call.args[0] == live / blob for call in measured.call_args_list) == 1
+    with closing(sqlite3.connect(out / database)) as recovered:
+        assert recovered.execute("SELECT id FROM versions ORDER BY id").fetchall() == [("pending",), ("uploaded",)]
+
+
+def test_reverse_skips_stale_files_only_for_deleted_runs(tmp_path, monkeypatch):
     source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
     for run in ("old", "older"):
         folder = source / "runs" / run
@@ -468,16 +563,10 @@ def test_reverse_skips_stale_files_only_for_deleted_runs(tmp_path, monkeypatch):
         before.execute("CREATE TABLE runs(id TEXT PRIMARY KEY, status TEXT)")
         before.execute("INSERT INTO runs VALUES('old','failed'),('older','succeeded')")
 
-    # Supply a single frozen table through the same cursors used to copy and verify it.
-    class Runs(DomainTable):
-        def target_query(self):
-            return self.source_query()
-
-    table = Runs("sim_runs", "runs", (("id", "text"), ("status", "text")), ("id",), False)
+    mirror_tables(monkeypatch, "sim_runs", ("runs", ("id", "status")))
     with frozen_database(source, vault, live, monkeypatch) as (db, manifest):
         db.execute("CREATE TABLE runs(id TEXT PRIMARY KEY, status TEXT)")
         db.execute("INSERT INTO runs VALUES('older','succeeded')")
-        monkeypatch.setattr(reverse, "domain_tables", lambda *args, **kwargs: ([table], []))
         for row in manifest["files"]:
             bind_historical_file(db, manifest["source_id"], row)
         (live / "runs/old/other").write_bytes(b"stale")

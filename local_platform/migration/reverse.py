@@ -21,7 +21,7 @@ from .files import file_stamp, generation_document
 from .history import preserve
 from .materialize import check_file_root, require_files
 from .object_recovery import require_recoverable_inventory
-from .snapshot import read_manifest, verify_snapshot
+from .snapshot import read_manifest, verify_resource_files, verify_snapshot
 from .tables import domain_tables, measure, measure_target, quote, verify_retained_tables
 
 
@@ -139,10 +139,11 @@ def _retained_paths(db, manifest, deletions, deleted_runs):
     records = "generation/native-validation-records/"
     retained = {row["path"]: (row["sha256"], row["bytes"]) for row in manifest["files"]
                 if row["path"].startswith(records) and row["path"].endswith(".json")}
-    # Run outputs and resource blobs become immutable at import. A legacy
-    # file-only authority can still change or remove files on its own volume.
+    # After object import, run results, generation logs, retry inputs and
+    # resource blobs must retain their exact original bindings.
+    immutable = ("runs/", "generation/outputs/", "resources/blobs/")
     originals = {row["path"]: (row["sha256"], row["bytes"]) for row in manifest["files"]
-                 if row["path"].startswith(("runs/", "resources/blobs/"))}
+                 if row["path"].startswith(immutable)}
     withdrawn = set()
     for path, digest, size, original in db.execute(
         """SELECT h.legacy_path, r.sha256, r.size_bytes,
@@ -151,10 +152,10 @@ def _retained_paths(db, manifest, deletions, deleted_runs):
            LEFT JOIN retained_domain_files r ON r.project_id=h.project_id AND r.path=h.legacy_path
            WHERE h.source_id=%s AND (starts_with(h.legacy_path,'datasets/')
               OR starts_with(h.legacy_path,'generation/exports/export-') OR h.legacy_path LIKE %s
-              OR h.legacy_path LIKE %s OR starts_with(h.legacy_path,'resources/blobs/'))""",
-        (manifest["source_id"], records + "%.json", "runs/%/%"),
+              OR h.legacy_path LIKE %s OR h.legacy_path LIKE %s OR starts_with(h.legacy_path,'resources/blobs/'))""",
+        (manifest["source_id"], records + "%.json", "runs/%/%", "generation/outputs/%/%"),
     ):
-        if path.startswith(("runs/", "resources/blobs/")):
+        if path.startswith(immutable):
             if path.startswith("runs/") and (run := path.split("/", 2)[1]) in deleted_runs:
                 withdrawn.add(("runs", run))
                 continue
@@ -294,6 +295,14 @@ def reverse(credential, vault, current_files, destination):
                 path.write_bytes(data)
             retained_paths, withdrawn = _retained_paths(db, manifest, deletions, deleted_runs)
             originals, copies, expected = _stage_artifacts(current_files, tmp, retained_paths, withdrawn)
+            if "resources" in manifest["databases"]:
+                # The frozen target may have checked uploads acquired after the snapshot.
+                # Match its restored rows to the bytes already measured during staging.
+                with closing(snapshot_connection(tmp / DOMAIN_FILES["resources"])) as resources:
+                    verify_resource_files(resources, (
+                        {"path": key, "sha256": digest, "bytes": size, "kind": "artifact"}
+                        for key, (digest, size) in expected.items() if key.startswith("resources/blobs/")
+                    ))
             historical = preserve(vault, tmp, manifest)
             # Read each copy once, after the last writer. A same-tick rewrite may leave
             # both its length and timestamps unchanged even if its contents differ.
