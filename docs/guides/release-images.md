@@ -1480,6 +1480,11 @@ python -m scripts.dev.manage_release_images qualify-site-checks "${batch[@]}" \
 已验证镜像和就绪状态的 Pod 可以被替换，原 Chart 证明和读回文件保持不变。若读回缺失、被改动，
 或现场的配置、镜像绑定和模型信息不再匹配，保留待办和原镜像，
 核对上次准备时的独立记录与现场状态。不可根据当前待办自行补签。升级发布工具前应先处理上一版的在途发布。
+
+自动交付确认或撤回时，先将本次完成证明写入准备回执，绑定账本、现场读回和待清理的镜像值文件，
+再依次移除待办、镜像值文件和回执。收尾中断后，若 `pending.json` 仍在，重试原确认或撤回。
+若只剩回执及可选的镜像值文件，按账本中当前已接受的修订运行 `confirm`，核实现场和完成证明后再收尾。
+旧回执没有完成证明且待办已消失时，保留目录并人工核对，不能开始下一次发布。
 这些本地摘要用于识别误用或变化，无法防止整个站点目录被一同替换。
 
 每次现场确认都把 `helm get values --all` 的完整配置摘要记入 `observed-rN.json` 的 `helmValuesSha256`。
@@ -1604,6 +1609,8 @@ python3 -B -m scripts.dev.plan_site_model \
 
 分步部署可用 `prepare` 生成 `stateDirectory/prepared-image-values.json`，将它作为最后一份 Helm values 部署，再用 `confirm` 读回线上修订、`sweep` 清理。放弃已准备的发布时，`withdraw` 会先核对线上仍运行上一套已验镜像。若 Helm 已原子回退并产生新修订号，发布器逐项比较原修订和新修订的 Helm 值，验证运行副本后同步修订号，并保留原回退组合。主动执行 `rollback` 成功后，切换前的现役组合进入唯一回退槽。
 
+回退及其重试均从最初的 `--from` 修订读取模型配置，核对已接受的配置摘要及已有镜像绑定。
+在写入账本前还要复查切换期间新增的模型依赖，防止目标配置无法承接已登记的模型。
 回退中断且仍有待办日志时，使用最初的 `rollback --from` 修订重试。主发布失败后，日志将失败修订与下次目标修订一起保留。若重试先在辅助服务处中断，发布器会重新核对 Helm 状态和完整的目标值，再继续相邻修订。若主发布已经进入目标修订，须有明确的回退目标且 Helm 值与该目标一致。若发布账本已写完且日志尚未移除，重试只核实目标和当前修订各自的镜像绑定、现场与回读记录，然后结束待办。遇到未知修订、缺少必要的记录或现场不一致时，保留日志和受保护的镜像，先按修订核对实际发布历史。
 
 [发布器配置模板](../../config/kubernetes/images/workstation/publisher.json)记录正式端点、候选端点、凭据文件路径和消费者集群。本站运行时读取 data2 的 `site/conf/image-release.json`。已迁移的站点和新部署可省略 `previousDockerAuthority`。现有站点清理旧标签时，保留这个字段到宿主引用复核结束。集群节点使用读账号。宿主标签可用 `host` 核对。每日 04:15 起，[用户定时器](../../config/kubernetes/images/workstation/sim-platform-image-retention.timer)调用同一条清理命令，最多错开五分钟。`~/.config/sim-platform/image-release.env` 指定发布程序 `RELEASE_TOOL`、站点配置 `RELEASE_SITE`、Distribution 程序 `REGISTRY_BINARY` 和配置目录 `REGISTRY_CONFIG_DIR` 的绝对路径。工作站服务使用 data2 的 `registry-formal` 与 `registry-candidate` 两个私有目录和独立的用户级 systemd 单元。

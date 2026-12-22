@@ -1,7 +1,7 @@
 """Offline promotion rehearsal with real Git and OCI bytes, simulated registry, Jobs and Helm."""
 
 import argparse
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from copy import deepcopy
 from io import StringIO
 import json
@@ -132,7 +132,9 @@ class Trial:
     def readback(self, site, state, formal, legacy, *, require_bindings=False, values_fingerprint=None,
                  baseline_fingerprint=None):
         if baseline_fingerprint:
-            assert baseline_fingerprint == self.plan["rebuild"]["delivery"]["accepted_values_fingerprint"]
+            expected = (self.plan["rebuild"]["delivery"]["accepted_values_fingerprint"] if self.revision == 3
+                        else release.fingerprint(self.values))
+            assert baseline_fingerprint == expected
         self.actions.append("readback")
         if self.fail_readback:
             raise ValueError("Interrupted readback")
@@ -719,6 +721,114 @@ def test_confirm_preserves_sealed_readback_across_ledger_write(trial, monkeypatc
         assert pin(trial.station.path) == interrupted
     assert trial.actions.count("upgrade") == 1
     assert not trial.pending.exists() and not seal.exists()
+
+
+@contextmanager
+def interrupted_cleanup(trial, monkeypatch, interruption):
+    seal = trial.base / "prepared-site-journal.json"
+    unlink = Path.unlink
+
+    def interrupt(path, *args, **kwargs):
+        if (path == trial.pending and interruption == "before-pending"
+                or path == seal and interruption == "before-receipt"):
+            raise OSError("interrupted cleanup")
+        unlink(path, *args, **kwargs)
+        if path == trial.pending and interruption == "after-pending":
+            raise OSError("interrupted cleanup")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", interrupt)
+        with pytest.raises(OSError, match="interrupted cleanup"):
+            yield
+    assert seal.is_file()
+    assert trial.pending.exists() == (interruption == "before-pending")
+
+
+@pytest.mark.parametrize("interruption", ["before-pending", "after-pending", "before-receipt"])
+def test_confirm_finishes_cleanup_before_the_next_manual_promotion(trial, monkeypatch, interruption):
+    trial.ready()
+    seal = trial.base / "prepared-site-journal.json"
+    with interrupted_cleanup(trial, monkeypatch, interruption):
+        trial.call("promote")
+    assert trial.revision == 3
+    saved = pin(trial.base / "observed-r3.json"), pin(trial.station.path)
+    trial.call("confirm")
+    assert saved == (pin(trial.base / "observed-r3.json"), pin(trial.station.path))
+    assert not trial.pending.exists() and not seal.exists()
+    assert not (trial.base / "prepared-image-values.json").exists()
+
+    # A subsequent manual upgrade must not inherit the prior automatic receipt.
+    site = trial.station
+    plan = trial.base / "manual.json"
+    values = trial.base / "manual-values.json"
+    write(plan, dict(revision="r4", images=trial.plan["images"]))
+    write(values, trial.values)
+
+    def upgrade(command):
+        assert "upgrade" in command and trial.pending.is_file()
+        trial.actions.append("upgrade")
+        trial.revision = 4
+
+    monkeypatch.setattr(trial, "upgrade", upgrade)
+    args = trial.commands.parse_args(["promote", "--site", str(site.settings), str(plan), "--from", "r3",
+                                     "--values", str(values)])
+    promotion.run(args, site.catalog)
+    assert ledger.read(site.path)["current"]["revision"] == "r4"
+    assert trial.actions.count("upgrade") == 2 and not trial.pending.exists()
+
+
+@pytest.mark.parametrize("interruption", ["before-pending", "after-pending"])
+def test_withdraw_cleanup_preserves_accepted_revision_and_pause(trial, monkeypatch, interruption):
+    trial.ready()
+    trial.call("prepare")
+    accepted = pin(trial.station.path)
+    with interrupted_cleanup(trial, monkeypatch, interruption):
+        trial.call("withdraw")
+    if trial.pending.exists():
+        trial.call("withdraw")
+    else:
+        args = trial.commands.parse_args(["confirm", "--site", str(trial.station.settings), "r2"])
+        promotion.run(args, trial.station.catalog)
+    assert not trial.pending.exists() and pin(trial.station.path) == accepted
+    assert not (trial.base / "prepared-site-journal.json").exists()
+    assert ledger.read(trial.base / "delivery.json")["action"] == "withdraw"
+
+
+@pytest.mark.parametrize("command", ["reserve", "prepare", "promote"])
+def test_orphaned_receipt_blocks_publication_before_copy_or_upgrade(trial, command):
+    trial.ready()
+    seal = trial.base / "prepared-site-journal.json"
+    ledger.write(seal, dict(pending="a" * 64, before="b" * 64, observed="c" * 64))
+    saved = pin(seal), pin(trial.station.path)
+    with pytest.raises(ValueError, match="journal|receipt"):
+        trial.call(command)
+    assert saved == (pin(seal), pin(trial.station.path))
+    assert not trial.pending.exists() and not trial.formal.copies and not trial.actions
+    assert not (trial.base / "prepared-image-values.json").exists()
+
+
+@pytest.mark.parametrize("fault", ["receipt", "overlay", "readback", "ledger", "legacy"])
+def test_cleanup_retry_keeps_unrecognized_evidence(trial, monkeypatch, fault):
+    trial.ready()
+    seal = trial.base / "prepared-site-journal.json"
+    overlay = trial.base / "prepared-image-values.json"
+    observed = trial.base / "observed-r3.json"
+    with interrupted_cleanup(trial, monkeypatch, "after-pending"):
+        trial.call("promote")
+    if fault == "receipt":
+        ledger.write(seal, dict(ledger.read(seal), before="a" * 64))
+    elif fault == "legacy":
+        prior = ledger.read(seal)
+        ledger.write(seal, {k: prior[k] for k in ("before", "pending", "observed")})
+    else:
+        path = {"overlay": overlay, "readback": observed, "ledger": trial.station.path}[fault]
+        path.write_bytes(path.read_bytes() + b" ")
+    files = (seal, overlay, observed, trial.station.path)
+    before = list(map(pin, files))
+    with pytest.raises(ValueError, match="journal|receipt"):
+        trial.call("confirm")
+    assert list(map(pin, files)) == before and not trial.pending.exists()
+    assert trial.actions.count("upgrade") == 1 and "sweep" not in trial.actions
 
 
 def test_reconcile_after_live_success_and_lost_response_does_not_roll_the_same_images_twice(trial):

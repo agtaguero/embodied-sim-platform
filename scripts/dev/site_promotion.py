@@ -30,6 +30,82 @@ BASELINE = "deliveryBaselineValuesSha256"
 DELIVERY_FIELDS = {*JOURNAL, MODEL_RECEIPTS, BASELINE}
 
 
+def _digest(path):
+    return sha256(evidence.single._read(path)).hexdigest()
+
+
+def _completion(directory, state, receipt):
+    # The old ledger is no longer available after commit. Bind the original
+    # receipt and remaining overlay to the exact ledger that retired them.
+    raw = evidence.single._read(directory / "releases.json")
+    if not state or json.loads(raw, object_pairs_hook=site_delivery.unique) != state:
+        raise ValueError("The site ledger changed during journal cleanup")
+    observed = directory / ("observed-" + state["current"]["revision"] + ".json")
+    return release.fingerprint({"receipt": receipt, "ledger": sha256(raw).hexdigest(),
+                                "readback": _digest(observed) if os.path.lexists(observed) else None})
+
+
+def _receipt(directory, state):
+    raw = evidence.single._read(directory / PREPARED)
+    receipt = json.loads(raw, object_pairs_hook=site_delivery.unique)
+    if (not isinstance(receipt, dict)
+            or not all(isinstance(h, str) and re.fullmatch("[0-9a-f]{64}", h) for h in receipt.values())):
+        raise ValueError("Invalid prepared site journal receipt")
+    completed = receipt.pop("completed", None)
+    if completed:
+        if completed != _completion(directory, state, receipt):
+            raise ValueError("The completed site journal receipt or ledger changed")
+        overlay = directory / "prepared-image-values.json"
+        saved = receipt.pop("overlay", None)
+        if not saved or os.path.lexists(overlay) and _digest(overlay) != saved:
+            raise ValueError("The completed site journal overlay changed")
+    if receipt.keys() not in ({"pending", "before"}, {"pending", "before", "observed"}):
+        raise ValueError("Invalid prepared site journal receipt")
+    return raw, receipt, completed
+
+
+def check_available(directory, pending, state):
+    """Never overwrite an unowned receipt or upgrade before noticing a conflict."""
+    if not os.path.lexists(directory / PREPARED):
+        return
+    if not pending or pending.get("qualificationOnly") or pending.get("rollbackTarget"):
+        raise ValueError("Reconcile the previous site journal receipt before preparing another release")
+    confirmation_guard(directory, pending, state)
+
+
+def finish_journal(directory, state, *, command=None):
+    """Seal cleanup before removing pending. A retry without a pending command only verifies and finishes it."""
+    seal = directory / PREPARED
+    if not os.path.lexists(seal):
+        if command == "confirm":
+            raise ValueError("Missing prepared site journal receipt at commit")
+        return False
+    journal = directory / "pending.json"
+    overlay = directory / "prepared-image-values.json"
+    _, receipt, completed = _receipt(directory, state)
+    if command:
+        original = evidence._read(journal, receipt["pending"])
+        revision = original["current"]["revision"]
+        if state["current"] == original["rollback"]:
+            evidence._read(directory / "releases.json", receipt["before"])
+        if "observed" in receipt:
+            evidence._read(directory / ("observed-" + revision + ".json"), receipt["observed"])
+        if not completed:
+            raw = evidence.single._read(overlay)
+            values = json.loads(raw, object_pairs_hook=site_delivery.unique)
+            if release_site.bindings_digest(revision, values) != original.get("preparedBindingsDigest"):
+                raise ValueError("The prepared site journal overlay changed before cleanup")
+            receipt["overlay"] = sha256(raw).hexdigest()
+            receipt["completed"] = _completion(directory, state, receipt)
+            inventory.write(seal, receipt)
+        journal.unlink()
+    elif not completed or os.path.lexists(journal):
+        raise ValueError("Unrecognized site journal receipt after confirmation")
+    overlay.unlink(missing_ok=True)
+    seal.unlink()
+    return True
+
+
 def confirmation_guard(directory, pending, state):
     """Reopen a prepared delivery without relying on the promoting process or today's main."""
     seal = directory / PREPARED
@@ -39,11 +115,7 @@ def confirmation_guard(directory, pending, state):
         return None  # Manual and initial CPU releases use their own checks.
     if not set(JOURNAL) <= pending.keys() or not seal.is_file():
         raise ValueError("Missing prepared site journal receipt")
-    raw = evidence.single._read(seal)
-    receipt = json.loads(raw, object_pairs_hook=site_delivery.unique)
-    if (not isinstance(receipt, dict) or receipt.keys() not in ({"pending", "before"}, {"pending", "before", "observed"})
-            or not all(isinstance(h, str) and re.fullmatch("[0-9a-f]{64}", h) for h in receipt.values())):
-        raise ValueError("Invalid prepared site journal receipt")
+    raw, receipt, _ = _receipt(directory, state)
     selected = {key: pending[key] for key in ("current", "rollback")}
     # Confirmation can have committed the new ledger and then lost its response.
     if state != selected and (not state or state["current"] != selected["rollback"]):
@@ -204,8 +276,13 @@ class Request:
         """Pin the current command and retain a separate receipt for standalone confirmation."""
         self._pin_journal(record)
         if "preparedBindingsDigest" in record:
-            inventory.write(self.ledger.with_name(PREPARED),
-                            {"pending": self.journal_hash, "before": self.build["state_sha256"]})
+            seal = self.ledger.with_name(PREPARED)
+            expected = {"pending": self.journal_hash, "before": self.build["state_sha256"]}
+            if os.path.lexists(seal):
+                if json.loads(evidence.single._read(seal), object_pairs_hook=site_delivery.unique) != expected:
+                    raise ValueError("The prepared site journal receipt changed before publication")
+            else:
+                inventory.write(seal, expected)
 
     def _observed(self, state):
         observed = plans.observation(state, self.ledger.parent, self.binding["observed_sha256"])

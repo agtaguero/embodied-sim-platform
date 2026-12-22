@@ -1094,9 +1094,11 @@ def test_helm_recovery_preserves_the_two_accepted_releases(tmp_path, monkeypatch
             return {"version": current_rev[0], "info": {"status": "deployed"}}
         return saved[command[command.index("--revision") + 1]]
     monkeypatch.setattr(flow, "command_json", helm)
-    def readback(site, state, *args, values_fingerprint=None):
+    def readback(site, state, *args, values_fingerprint=None, rollback_baseline=None):
         revision = state["current"]["revision"]
         config = saved[revision[1:]]
+        if revision == "r5":
+            assert rollback_baseline == saved["4"]["clusterConfiguration"]
         if values_fingerprint is not None:
             assert values_fingerprint == flow.plan_image_release.fingerprint(config)
         return {"legacyBindings": {}, "imageBindingsDigest": flow.bindings_digest(revision, flow.image_overlay(config))}

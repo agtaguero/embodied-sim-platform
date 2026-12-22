@@ -484,8 +484,17 @@ def settings_digest(values, *expected):
     return digest
 
 
+def model_baseline(previous, fingerprint):
+    """Keep the outgoing profiles available when the API already mounts the new ones."""
+    settings_digest(previous, fingerprint)
+    before = previous.get("clusterConfiguration")
+    if not isinstance(before, dict) or not before:
+        raise ValueError("Missing worker configuration in the previous Helm revision")
+    return before
+
+
 def live_readback(site, state, registry, legacy=None, *, require_bindings=False, values_fingerprint=None,
-                  baseline_fingerprint=None, cpu_settings=None):
+                  baseline_fingerprint=None, cpu_settings=None, rollback_baseline=None):
     release = site["release"]
     helm = [*site["helm"], "-n", site["namespace"]]
     kubectl = [*site["kubectl"], "-n", site["namespace"]]
@@ -550,16 +559,13 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
         observed[key] = deployed_workload(client, target["kind"], target["name"], ref, ids,
                                           container=target["container"], group=target["group"], suspended=target.get("suspended", False),
                                           allow_preloaded=preloaded)
-    before = None
+    before = rollback_baseline
     if require_bindings and state.get("rollback"):
         # After Helm upgrades the API, its mounted config is already the target. A
         # registration made since prepare can still depend on the previous profile.
         revision = state["rollback"]["revision"]
         previous = command_json([*helm, "get", "values", release, "--revision", revision[1:], "--all", "-o", "json"])
-        settings_digest(previous, baseline_fingerprint)
-        before = previous["clusterConfiguration"]
-        if not isinstance(before, dict) or not before:
-            raise ValueError("Missing worker configuration in the previous Helm revision")
+        before = model_baseline(previous, baseline_fingerprint)
     elif baseline_fingerprint:
         raise ValueError("Missing previous Helm revision for this site delivery")
     models = verify_models(site, values, before)

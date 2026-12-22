@@ -183,6 +183,57 @@ def applied_rollback(rollback):
     return case
 
 
+@pytest.mark.parametrize("status", ["READY", "VALIDATING"])
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_rollback_rechecks_models_registered_since_preflight(rollback, monkeypatch, status, interrupted):
+    from scripts.dev.check_release_model_bindings import check
+
+    case = rollback
+    initial = case.state.read_bytes()
+
+    def config(raw):
+        profile, = raw["profiles"]
+        worker = SimpleNamespace(id=profile["id"], image=profile["image"], sha256=flow.plan_image_release.fingerprint(profile))
+        return SimpleNamespace(profiles={worker.id: worker}, routes={})
+
+    old = config(case.history[2]["clusterConfiguration"]).profiles["pair"]
+    late = [("b" * 16, status, old.id, old.sha256, old.image)]
+
+    def verify(site, values, before=None):
+        # The API Pod is already running the rolled-back profile at readback.
+        assert case.version == 3
+        target = config(values["clusterConfiguration"])
+        source = config(before) if before is not None else target
+        return {"protectedModels": check(source, target, late)}
+
+    monkeypatch.setattr(release_site, "verify_models", verify)
+    if interrupted:
+        case.interrupt_primary = True
+        with pytest.raises(KeyboardInterrupt):
+            case.resume()
+    with pytest.raises(ValueError, match="still depends"):
+        case.resume()
+    assert case.pending.is_file() and case.state.read_bytes() == initial
+    assert not case.state.with_name("observed-r3.json").exists()
+    late.clear()
+    case.resume()
+    assert case.actions.count(("primary", 3)) == 1
+    assert not case.pending.exists() and inventory.read(case.state)["current"]["revision"] == "r3"
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_rollback_checks_the_recorded_source_before_moving_consumers(rollback, legacy):
+    case = rollback
+    path = case.state.with_name("observed-r2.json")
+    if not legacy:
+        settings = flow.plan_image_release.fingerprint(case.history[2])
+        inventory.write(path, dict(inventory.read(path), helmValuesSha256=settings))
+    case.history[2]["clusterConfiguration"]["profiles"][0]["image"] = "different"
+    with pytest.raises(ValueError, match="source image bindings" if legacy else "Helm settings differ"):
+        case.resume()
+    assert not case.actions and not case.pending.exists()
+
+
 @pytest.mark.parametrize("fault", ["untracked", "unmarked", "different-values"])
 def test_deployed_revision_needs_a_rollback_target_and_exact_values(applied_rollback, fault):
     case = applied_rollback
