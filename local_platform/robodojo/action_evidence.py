@@ -97,6 +97,20 @@ def main():
         directory.mkdir(parents=True, exist_ok=True)
     os.environ.update(OMNICLIENT_HUB_CACHE_DIR=str(hub_cache), HUB__CACHE__PATH=str(hub_cache),
                       HUB__LOGGING__PATH=str(hub_logs))
+    from isaacsim import SimulationApp
+
+    # Kit 5.1 opens its datastore before it applies individual cache tokens.
+    # Keep it off the read-only installation and out of published results.
+    # The crash reporter attempts to open the data root before it is bound.
+    private = Path(os.environ["XDG_CACHE_HOME"]) / "ov/kit"
+    for name in ("cache", "data", "documents", "logs"):
+        (private / name).mkdir(parents=True, exist_ok=True)
+    defaults = SimulationApp.DEFAULT_LAUNCHER_CONFIG
+    SimulationApp.DEFAULT_LAUNCHER_CONFIG = {
+        **defaults, "enable_crashreporter": False,
+        "extra_args": [*defaults["extra_args"], "--portable-root", str(private),
+                       "--/app/extensions/registryEnabled=false"],
+    }
     deploy = importlib.import_module("XPolicyLab.policy.Pi_05.deploy")
     evaluate = deploy.eval_one_episode_batch
     destination = Path(os.environ["SIM_PLATFORM_ROBODOJO_ACTION_EVIDENCE"])
