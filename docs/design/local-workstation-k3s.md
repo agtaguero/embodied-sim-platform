@@ -201,6 +201,39 @@ python -m scripts.dev.check_workstation_pilot --phase running \
 检查聚焦本试点模板，不评估其他策略叠加，也不确认独立物理卷、凭据值、证书有效性、镜像可拉取或实际连通。
 准备和首次初始化期间的应用清单仅供核对。先完成数据服务的重启与持久化测试，再开放控制面。
 
+#### 预留三个本机卷并核对绑定
+
+空库试点在上面同一条命令中加 `--volume-layout "$EMPTY_STORAGE_JSON" "$LAYOUT_SHA256"`。
+在[容量计划](#磁盘持久化和容量门槛)已通过的私有 JSON 顶层增加 `local_pilot`。示例值仅用于离线渲染。
+
+```json
+{
+  "local_pilot": {
+    "root": "/srv/sim-local/pilot",
+    "hostname": "example-node",
+    "storage_class": "pilot-local"
+  }
+}
+```
+
+`root` 是已核实的主盘下的独立新目录。按节点的 `kubernetes.io/hostname` 标签填写 `hostname`。
+输出 `local_volumes.manifest` 是待核对的 Kubernetes List，仅保存在本站。
+工具从实际渲染读出三份 PVC 名称和命名空间，按 `growth` 中 `controller`、`postgres`、
+`objects` 的预算逐一生成独立子目录、同名卷区对应的 PV 和 PVC。使用独立静态存储类、
+单节点亲和、`ReadWriteOnce` 和 `Retain`，两个方向同时指定绑定。修改类名、节点或目录都需重审。
+预绑定时不能依靠调度器代为检查节点可用性。
+[本地卷存储类](https://kubernetes.io/docs/concepts/storage/storage-classes/#local) ·
+[指定和预留持久卷](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#reserving-a-persistentvolume)
+
+- 操作前分别核对真实目录、挂载标识、属主、配额和空卷状态。目录应互不包含，不能通过符号链接或绑定挂载指向同一位置。
+  在目标节点按相应写入用户用[挂载检查](../../scripts/dev/check_workstation_disk.py)逐一读回。生成清单不创建目录、不访问集群。
+- 三组绑定完成后，将唯一的 StorageClass、三个 PV、三个 PVC 保存为一份 v1 List 或七份文档组成的 YAML，
+  加 `--bound-volumes "$BOUND_VOLUMES" "$BOUND_SHA256"`。核对两侧绑定、UID、路径、容量、
+  访问模式、节点和保留策略，记录 `local_volumes.binding_sha256`。缺任一绑定均不能签发该摘要。
+- 重启、首次正式升级和回退演练后，用新采样重复运行并加 `--expected-binding-sha256 "$FIRST_BINDING"`。
+  只变资源版本不影响摘要。同名重建、换目录或换设备需核查恢复来源。通过后仍须读回库表、对象历史版本和控制卷文件。
+  省略卷参数只验证原先的工作负载和网络模板。
+
 ## 计算预算与单卡能力
 
 以下是首轮**试配值**。以 `kubectl describe node` 的 Allocatable、已请求量及实际峰值校准，CPU 数以 Kubernetes CPU 为单位。容量变化只改站点配置和已验证的 profile。

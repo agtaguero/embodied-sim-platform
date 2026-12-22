@@ -110,6 +110,36 @@ def _data_for_phase(raw, phase):
     return data
 
 
+def test_pilot_local_volume_inputs_are_bound_to_the_render(sample, tmp_path, capsys):
+    values, rendered, raw = sample
+    docs = _data_for_phase(raw, "running")
+    for row in docs:
+        if row["kind"] == "StatefulSet" and row["metadata"]["name"] == "postgresql":
+            mounts = row["spec"]["template"]["spec"]["volumes"]
+            next(m for m in mounts if m["name"] == "db")["persistentVolumeClaim"]["claimName"] = "site-pg"
+    args = _args(tmp_path, "running", values, rendered, yaml.safe_dump_all(docs).encode())
+    layout = json.loads((pilot.KUBE / "workstation-storage.example.json").read_text())
+    layout["local_pilot"] = dict(root="/srv/empty/volumes", hostname="node", storage_class="pilot-local")
+    for i, zone in enumerate(("fast", "cold"), 1):
+        layout["volumes"][zone]["uuid"] = f"00000000-0000-0000-0000-{i:012d}"
+    layout["growth"]["objects"]["budget"] = layout["growth"]["controller"]["budget"] = "8Gi"
+    args.extend(["--volume-layout", *_pin(tmp_path / "layout", json.dumps(layout).encode())])
+    assert pilot.main(args) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["input_sha256"]["volume_layout"] == args[-1]
+    volume_plan = out["local_volumes"]
+    assert volume_plan["binding_sha256"] is None and volume_plan["directories_checked"] is False
+    assert {d["metadata"]["name"] for d in volume_plan["manifest"]["items"]
+            if d["kind"] == "PersistentVolumeClaim"} == {"controller-pilot", "site-pg", "sim-s3"}
+    # A generated manifest has no UIDs or bound status and cannot authenticate a readback.
+    with pytest.raises(SystemExit) as err:
+        pilot.main(args + ["--bound-volumes", *_pin(tmp_path / "pv", json.dumps(volume_plan["manifest"]).encode())])
+    assert err.value.code == 2
+    with pytest.raises(SystemExit) as err:
+        pilot.main(args + ["--expected-binding-sha256", "1" * 64])
+    assert err.value.code == 2
+
+
 @pytest.mark.parametrize("phase,replicas", [("prepare", 0), ("initialize", 1), ("running", 1)])
 def test_five_workloads_are_reviewed_offline(sample, tmp_path, phase, replicas, capsys):
     values, rendered, data = sample

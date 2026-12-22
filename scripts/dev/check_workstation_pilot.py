@@ -9,7 +9,7 @@ import yaml
 
 from local_platform.cluster_execution.models import dns_label
 from scripts.dev import build_staged_image as inputs, image_promotion, release_inventory
-from scripts.dev import plan_workstation_storage as storage
+from scripts.dev import plan_workstation_storage as storage, workstation_volumes
 from scripts.dev.plan_cpu_checks import pilot_worker
 
 KUBE = storage.KUBE
@@ -293,7 +293,7 @@ def _postgres(data, namespace, server, files, example, hba, bootstrap):
 
 
 def _servers(data, endpoints, namespace, replicas, bootstrap):
-    claims = set()
+    claims = {}
     examples, hba = storage.pilot_data_templates()
     for name, (target, port, volume) in DATA.items():
         server = data["StatefulSet", namespace, name]
@@ -330,11 +330,14 @@ def _servers(data, endpoints, namespace, replicas, bootstrap):
                     and sources.keys() == volumes.keys() and mounts == expected_mounts,
                     "SeaweedFS options or mounts")
             _secret_files(volumes, sources, ("tls", "identities"))
-        claims.add(dns_label(persistent[volume]))
-    _expect(len(claims) == 2, "shared database and object PVC")
+        zone = "postgres" if name == "postgresql" else "objects"
+        claims[zone] = (namespace, dns_label(persistent[volume]))
+    _expect(len(set(claims.values())) == 2, "shared database and object PVC")
+    return claims
 
 
-def inspect(values, rendered, servers, *, phase, release="sim-local", namespace="sim-local-system"):
+def inspect(values, rendered, servers, *, phase, release="sim-local", namespace="sim-local-system",
+            volume_layout=None, bound_volumes=None, expected_binding_sha256=None):
     """Check intended routes for the standalone pilot. This is not a general NetworkPolicy evaluator."""
     dns_label(release)
     dns_label(namespace)
@@ -349,7 +352,7 @@ def inspect(values, rendered, servers, *, phase, release="sim-local", namespace=
             and sum(k in {"StatefulSet", "Deployment"} for k, _, _ in data) == 2, "workload count")
     endpoints = {}
     profile = _controls(app, values, endpoints, namespace, release)
-    _servers(data, endpoints, data_ns, replicas, bootstrap)
+    claims = _servers(data, endpoints, data_ns, replicas, bootstrap)
     policies = {}
     for name, (ns, _) in endpoints.items():
         owner, key = (data, name) if name in DATA else (app, release + "-" + name)
@@ -360,28 +363,46 @@ def inspect(values, rendered, servers, *, phase, release="sim-local", namespace=
     for src, dst, port in routes:
         _route(policies[src], "egress", endpoints[src], endpoints[dst], port)
         _route(policies[dst], "ingress", endpoints[src], endpoints[dst], port)
-    return dict(schema="sim-platform-cpu-pilot-render.v1", phase=phase, desired_replicas=3 + 2 * replicas,
-                intended_routes=len(routes), worker_profile_sha256=profile, data_replicas_each=replicas,
-                postgres_bootstrap=bootstrap, referenced_credentials_opened=False, site_verified=False, deployed=False)
+    result = dict(schema="sim-platform-cpu-pilot-render.v1", phase=phase, desired_replicas=3 + 2 * replicas,
+                  intended_routes=len(routes), worker_profile_sha256=profile, data_replicas_each=replicas,
+                  postgres_bootstrap=bootstrap, referenced_credentials_opened=False, site_verified=False, deployed=False)
+    if volume_layout is not None:
+        claims["controller"] = (namespace, values["controllerDataClaim"])
+        result["local_volumes"] = workstation_volumes.review(
+            volume_layout, claims, bound_volumes, expected_binding_sha256)
+    else:
+        _expect(bound_volumes is None and expected_binding_sha256 is None, "unplanned volume readback")
+    return result
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     for key in ("values", "rendered", "data"):
         parser.add_argument("--" + key, required=True, nargs=2, metavar=("FILE", "SHA256"))
+    parser.add_argument("--volume-layout", nargs=2, metavar=("FILE", "SHA256"),
+                        help="Empty storage layout with a local_pilot root, hostname and storage_class")
+    parser.add_argument("--bound-volumes", nargs=2, metavar=("FILE", "SHA256"),
+                        help="Pinned snapshots of the StorageClass, three PVs and three bound PVCs")
+    parser.add_argument("--expected-binding-sha256", help="Require the same seven objects as a reviewed readback")
     parser.add_argument("--phase", required=True, choices=("prepare", "initialize", "running"))
     parser.add_argument("--release", default="sim-local")
     parser.add_argument("--namespace", default="sim-local-system")
     args = parser.parse_args(argv)
     try:
         result = inspect(inputs.pinned(*args.values), _documents(*args.rendered), _documents(*args.data),
-                         phase=args.phase, release=args.release, namespace=args.namespace)
+                         phase=args.phase, release=args.release, namespace=args.namespace,
+                         volume_layout=inputs.pinned(*args.volume_layout) if args.volume_layout else None,
+                         bound_volumes=_documents(*args.bound_volumes) if args.bound_volumes else None,
+                         expected_binding_sha256=args.expected_binding_sha256)
     except PilotMismatch as exc:
         parser.error(str(exc))
     except (KeyError, IndexError, AttributeError, TypeError, ValueError, OSError, RecursionError, yaml.YAMLError):
         # Avoid repeating credentials or arbitrary content from malformed documents.
         parser.error("Check pilot file pins, workload identities, images, mounts, services and peer policies")
     result["input_sha256"] = {key: getattr(args, key)[1] for key in ("values", "rendered", "data")}
+    for key in ("volume_layout", "bound_volumes"):
+        if source := getattr(args, key):
+            result["input_sha256"][key] = source[1]
     print(json.dumps(result, sort_keys=True))
     return 0
 
