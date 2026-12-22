@@ -1,12 +1,16 @@
 """Use actual offline pilot evidence and synthetic Kubernetes observations. Nothing is submitted."""
 
+from contextlib import closing
 from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
+import sys
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import pytest
 import yaml
@@ -163,6 +167,56 @@ def test_storage_ready_draft_binds_claim_and_chart_defaults_without_granting_adm
     cli(capsys, **args, claim="pilot-controller", reject=True)
     for claim in ("", "/volumes/active", "wrong namespace", "a" * 64):
         cli(capsys, **args, endpoints=endpoints, claim=claim, reject=True)
+
+
+def test_pilot_and_restore_plans_need_only_yaml_without_postgres(pilot, tmp_path):
+    """Run the offline CLIs with only the project and PyYAML visible outside the standard library."""
+    _, args = _inputs(pilot, tmp_path)
+    (tmp_path / "yaml").symlink_to(Path(yaml.__file__).parent, target_is_directory=True)
+
+    def run(code, *options):
+        setup = "import sys\nfrom pathlib import Path\nsys.path.extend([sys.argv.pop(1), str(Path.cwd())])\n"
+        result = subprocess.run([sys.executable, "-ISB", "-c", setup + code, KUBE.parents[1], *options],
+                                cwd=tmp_path, text=True, capture_output=True, timeout=20)
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)
+
+    draft = run("""
+from scripts.dev import plan_cpu_checks as checks
+checks.release.build.ROOT = Path(sys.argv.pop(1))
+raise SystemExit(checks.main())
+""", pilot["root"], "--review", *args["review"], "--plan", *args["plan"], "--candidate-pull", PULL,
+                "--namespace", NAMESPACE, "--workstation-api", "192.0.2.1", "6443", "--controller-data-claim", "trial")
+    save(tmp_path / "values", draft["workstation"]["values"])
+    layout = json.loads((KUBE / "workstation-storage.example.json").read_bytes())
+    for volume in layout["volumes"].values():
+        volume["uuid"] = str(uuid4())
+    save(tmp_path / "layout", layout)
+    capacity = """
+from scripts.dev import plan_workstation_storage as plan
+plan.inspect_mount = lambda path, uuid, stop, warn: dict(uuid=uuid, device=uuid, source=uuid, available_bytes=2**42)
+plan.physical_disks = lambda device: {device}
+raise SystemExit(plan.main())
+"""
+    options = ["--values", "values", "--layout", "layout"]
+    empty = run(capacity, *options, "--empty")
+    assert empty["within_budget"] and empty["ephemeral_bytes"] == draft["workstation"]["ephemeral_bytes"]
+
+    source, vault = tmp_path / "source", tmp_path / "vault"
+    (source / "runs").mkdir(parents=True)
+    (source / "runs" / "sample").write_bytes(b"abc")
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as db, db:
+        db.execute("CREATE TABLE sample(id INTEGER PRIMARY KEY)")
+        db.execute("INSERT INTO sample VALUES(1)")
+    snapshot = run("from local_platform.migration.__main__ import main\nmain()", "snapshot", "--source", source,
+                   "--vault", vault)
+    restore = run(capacity, *options, "--vault", vault)
+    assert restore["within_budget"] and restore["snapshot_sha256"] == snapshot["snapshot_sha256"]
+    assert restore["files"]["controller_bytes"] == restore["files"]["object_bytes"] == 3
+    pin = snapshot["snapshot_sha256"]
+    comparison = run("from scripts.dev.compare_migration_snapshots import main\nraise SystemExit(main())",
+                     "--before", vault, "--before-digest", pin, "--after", vault, "--after-digest", pin)
+    assert comparison["same_snapshot"] and comparison["before"]["rows"] == 1
 
 
 def test_workstation_rejects_ambiguous_api_targets_and_shared_namespaces(reviewed, capsys):

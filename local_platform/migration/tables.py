@@ -6,8 +6,6 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 
-from psycopg import sql
-
 
 # GLOB treats the underscore in SQLite's reserved prefix literally.
 SQLITE_TABLES = "SELECT name,sql FROM sqlite_master WHERE type='table' AND lower(name) NOT GLOB 'sqlite_*'"
@@ -31,6 +29,9 @@ class DomainTable:
 
     @property
     def target(self):
+        # SQLite snapshots and offline workstation plans use this module without a PostgreSQL driver.
+        from psycopg import sql
+
         return sql.Identifier(self.schema, self.name)
 
     @property
@@ -45,6 +46,8 @@ class DomainTable:
         return "SELECT " + ",".join(fields) + " FROM " + quote(self.name) + " ORDER BY " + ",".join(order)
 
     def target_query(self):
+        from psycopg import sql
+
         types = dict(self.columns)
         order = [
             sql.Identifier(k) + (sql.SQL(' COLLATE "C"') if types[k] == "text" else sql.SQL(""))
@@ -174,6 +177,8 @@ def measure_target(db, table):
 
 
 def import_table(db, source, table, source_id, expected):
+    from psycopg import sql
+
     with db.transaction():
         previous = db.execute(
             """SELECT row_count,sha256 FROM sim_platform.migration_progress
