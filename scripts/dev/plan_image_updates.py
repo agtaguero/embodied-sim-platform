@@ -276,14 +276,16 @@ def compare(root, base, target, catalog, roles):
             if path == definition or (role in {"bench-robocasa", "bench-robotwin"}
                                       and path == definition.removesuffix("sources.lock.json") + "source.json"):
                 return {role} | locks.get(path, set())
+        # The offline launcher and candidate-only build commands stay outside normal
+        # image contexts. Independently registered recipes use the staging builder.
         if path in {"scripts/dev/native_candidate_context.py", "scripts/dev/build_native_candidate.py",
-                    "scripts/dev/build_native_batch.py", "scripts/dev/store_candidate_products.py"}:
+                    "scripts/dev/build_native_batch.py", "scripts/dev/store_candidate_products.py",
+                    "scripts/dev/run_candidate_tool.py"}:
             return NATIVE_PROPOSALS - native
         if path in {SPECS + "policy-oft/candidate-image-build.json", SPECS + "policy-oft/image-inputs/source.json",
                     "scripts/dev/check_oft_inputs.py", IMAGES + "native_oft.py"}:
             return {"policy-openvla-oft"}
-        if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py",
-                    "scripts/dev/run_candidate_tool.py"}:
+        if path in {"scripts/dev/material_targets.py", "scripts/dev/check_candidate_wheels.py"}:
             return set(WHEEL_INPUTS) | {"policy-openpi", "policy-openpi-robocasa", "bench-libero"}
         if path in {"scripts/dev/check_robocasa_inputs.py", "scripts/dev/robocasa_image.py",
                     SPECS + "policy-pi05-robocasa/image-fork.lock.json"}:

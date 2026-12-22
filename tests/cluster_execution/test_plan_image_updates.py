@@ -601,7 +601,26 @@ def test_registered_recipe_changes_rebuild_only_the_changed_role(repo, role):
     assert result["roles"][role]["paths"] == [name]
 
 
-@pytest.mark.parametrize("checker", ["material_targets", "check_candidate_wheels", "run_candidate_tool"])
+def test_offline_launcher_change_only_rechecks_unregistered_candidates(repo):
+    launcher = "scripts/dev/run_candidate_tool.py"
+    included = "scripts/dev/wheel_inputs.py"
+    commit(repo, **{included: "image helper"})
+    commit(repo, **{launcher: "host only"})
+    check_native_selection(updates.plan(repo, "HEAD", base="HEAD^"), set())
+
+    catalog = inventory.read(repo / updates.CATALOG)
+    catalog["bench-robotwin"].pop("materials")
+    initial = commit(repo, **{updates.CATALOG: json.dumps(catalog)})
+    commit(repo, **{launcher: "host tool changed", updates.IMAGES + "native_octo.py": "new runtime"})
+    result = updates.plan(repo, "HEAD", base=initial)
+    assert scope(result, "hold") == {"bench-robotwin"}
+    assert scope(result) == {"policy-octo"}
+    build.archive(repo, "HEAD", ["scripts"], repo / "image")
+    assert (repo / "image" / included).read_text() == "image helper"
+    assert not (repo / "image" / launcher).exists()
+
+
+@pytest.mark.parametrize("checker", ["material_targets", "check_candidate_wheels"])
 def test_common_python_target_review_covers_both_openpi_and_candidate_inputs(repo, checker):
     commit(repo, **{"scripts/dev/" + checker + ".py": "marker change"})
     result = updates.plan(repo, "HEAD", base="HEAD^")
