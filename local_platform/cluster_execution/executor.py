@@ -604,8 +604,6 @@ class ClusterExecutor(AttemptProtocol):
             if "persistentVolumeClaim" in volume:
                 volume["persistentVolumeClaim"].setdefault("readOnly", False)
         for container in (*actual.get("containers", []), *actual.get("initContainers", [])):
-            for mount in container.get("volumeMounts", []):
-                mount.setdefault("readOnly", False)
             for variable in container.get("env", []):
                 if "valueFrom" not in variable:
                     variable.setdefault("value", "")
@@ -625,6 +623,14 @@ class ClusterExecutor(AttemptProtocol):
                                    strict=True):
             self._validate_resources(container.pop("resources", {}), plan.pop("resources"))
             self._validate_launch(container, plan, desired.get("securityContext", {}))
+            # _contains accepts added fields. A subpath on just one side would split the IPC
+            # directory or redirect staged inputs. Compare effective settings even when omitted.
+            for part in (container, plan):
+                for mount in part.get("volumeMounts", []):
+                    mount.setdefault("readOnly", False)
+                    mount.setdefault("subPath", "")
+                    mount.setdefault("subPathExpr", "")
+                    mount.setdefault("mountPropagation", "None")
         # Kubernetes may normalize a requested capacity (for example Mi to Gi).
         for volumes in (actual.get("volumes", []), desired["volumes"]):
             for volume in volumes:

@@ -121,9 +121,44 @@ def pair_evidence(profile, role, card=grants.CARD):
     return proof
 
 
+def shared_attempt(profile, requirements):
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+
+    payload = {"schema": OBJECT_SCHEMA, "source_inputs": {"layout": profile.source_artifact["layout"]}}
+    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256, "image_digest": profile.image,
+                "requirements": requirements, "callback_url": "https://api/internal/v1", "payload": payload}
+    return {"envelope": envelope, "attempt_id": "attempt-shared", "job_name": "sim-pair", "request_sha256": "f"*64}
+
+
+@pytest.mark.parametrize("group, index, name, change", [
+    ("containers", 0, "execution-ipc", {"subPath": "other"}),
+    ("containers", 1, "execution-ipc", {"subPathExpr": "$(POD_NAME)"}),
+    ("containers", 1, "execution-ipc", {"mountPropagation": "HostToContainer"}),
+    ("containers", 0, "execution-ipc", {"readOnly": True}),
+    ("initContainers", 0, "execution-inputs", {"subPathExpr": "$(POD_NAME)"}),
+])
+def test_reject_redirected_worker_peer_and_staging_mounts(rig, candidate, monkeypatch, group, index, name, change):
+    profile = profile_for(candidate[2], "policy")
+    rig.executor.configuration = replace(rig.config, profiles={profile.id: profile}, volumes=(), artifact_backend="s3",
+                                         callback_url="https://api/internal/v1")
+    attempt = shared_attempt(profile, candidate[2]["resources"])
+    monkeypatch.setattr(rig.store, "manifest", lambda key: None)
+    submitted = rig.executor._manifest(attempt)
+    monkeypatch.setattr(rig.store, "manifest", lambda key: submitted)
+    pod = deepcopy(submitted["spec"]["template"])
+    mounts = pod["spec"][group][index]["volumeMounts"]
+    mount, = (m for m in mounts if m["name"] == name)
+    mount.pop("readOnly", None)
+    rig.executor._validate_pod_spec(attempt, pod)
+    mount.update(subPath="", subPathExpr="", readOnly=False, mountPropagation="None")
+    rig.executor._validate_pod_spec(attempt, pod)
+    mount.update(change)
+    with pytest.raises(AttemptFenced, match="storage"):
+        rig.executor._validate_pod_spec(attempt, pod)
+
+
 @pytest.mark.parametrize("role", ["policy", "simulator"])
 def test_render_and_readback_freeze_two_shared_units_but_no_initializer_device(rig, candidate, role, monkeypatch):
-    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
     from local_platform.cluster_execution.service import ClusterService
 
     node, _, doc = candidate
@@ -141,10 +176,7 @@ def test_render_and_readback_freeze_two_shared_units_but_no_initializer_device(r
     node["status"]["allocatable"][check.SHARED] = "1"
     with pytest.raises(ClusterUnavailable, match="both replicas"):
         rig.executor._validate_gpu_nodes(profile, assigned_node="one")
-    payload = {"schema": OBJECT_SCHEMA, "source_inputs": {"layout": profile.source_artifact["layout"]}}
-    envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256, "image_digest": profile.image,
-                "requirements": doc["resources"], "callback_url": "https://api/internal/v1", "payload": payload}
-    attempt = {"envelope": envelope, "attempt_id": "attempt-shared", "job_name": "sim-pair", "request_sha256": "f"*64}
+    attempt = shared_attempt(profile, doc["resources"])
     pod = rig.executor._manifest(attempt)["spec"]["template"]
     spec = pod["spec"]
     assert spec["nodeSelector"][check.MODE] == MODE
