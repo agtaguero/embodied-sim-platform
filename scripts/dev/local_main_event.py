@@ -104,7 +104,8 @@ def _same_materials(root, args, event, count):
     return not any(current.wheels[name] in used for name in current.wheels.keys() - previous.wheels.keys())
 
 
-def _claim(root, args, event, request, directory, prior):
+def _claim(root, args, event, request, directory, prior, blocked):
+    """Return whether this delivery owns the event and any preflight hold."""
     # This anchor is per site, not per scratch directory. Do not hold the site
     # publication lock during staging, engine locking or long-running builds.
     with site.writer(args.state.parent):
@@ -114,15 +115,20 @@ def _claim(root, args, event, request, directory, prior):
         if os.path.lexists(directory):
             if not directory.is_dir():
                 raise ValueError("Invalid prior main update")
-            return False
+            return False, None
         if _prior_catalog(directory.parent, event) != prior:
             raise ValueError("Another main event claimed a catalog prefix during review")
+        # A concurrent claim takes precedence over this delivery's free-space sample.
+        # Only space shortages before staging may leave a new event unclaimed.
+        held = dict(decision="hold", blockers=sorted(blocked), blocked={}) if blocked else None
+        if blocked and set(blocked) <= {"reserve_bytes", "shared-reserve", "scratch-reserve"}:
+            return False, held
         directory.mkdir(parents=True, mode=0o700)
         batch.build_batch_progress._sync(directory.parent)
         batch.build_batch_progress._sync(args.state.parent)
         _write(directory / "request.json", dict(request=request, regression_sha256=args.regression[1]))
         _write(directory / "handoff.json", event)
-        return True
+        return True, held
 
 
 def _read(path):
@@ -196,8 +202,7 @@ def _cache_check(root, args, event, bases):
             return dict(decision=result["decision"], blockers=result["blockers"], cache_batch=result)
 
 
-def _build(root, args, event, request, directory, work, engine_fd):
-    state = _guard(root, args.state, event)
+def _preflight(args, request):
     limits = single.pinned(*args.limits)
     current = single.inventory.snapshot()
     peaks = request["peak_bytes"]
@@ -206,8 +211,11 @@ def _build(root, args, event, request, directory, work, engine_fd):
     if any(current["roles"].get(role, {}).get("build", 0) >= limits["max_role_builds"] for role in new):
         blocked.append("max_role_builds")
     blocked.extend(single.inventory.workspace_blockers(current, limits, args, new.values(), staging=max(peaks.values())))
-    if blocked:
-        return dict(decision="hold", blockers=sorted(blocked), blocked={})
+    return current, limits, blocked
+
+
+def _build(root, args, event, request, directory, work, engine_fd, current, limits):
+    state = _guard(root, args.state, event)
     staged, held = _stage(root, args, event, request, work, engine_fd, state, current, limits)
     if held:
         return held
@@ -430,12 +438,18 @@ def run(root, args, *, expected_event_id=None):
     claimed = False
     if resume or not replay_prior and not os.path.lexists(directory):
         with single.serial(args.scratch_directory) as engine_fd:
-            claimed = bool(resume) or _claim(root, args, event, request, directory, prior)
+            if resume:
+                claimed = True
+                result, recovered = _resume(root, args, event, request, directory, work, engine_fd)
+            elif not os.path.lexists(directory):
+                current, limits, blocked = _preflight(args, request)
+                claimed, result = _claim(root, args, event, request, directory, prior, blocked)
+                if not claimed and result is not None:
+                    return dict(response, **result, claimed=False)
+                if claimed and result is None:
+                    result = _build(root, args, event, request, directory, work, engine_fd, current, limits)
+                recovered = False
             if claimed:
-                if resume:
-                    result, recovered = _resume(root, args, event, request, directory, work, engine_fd)
-                else:
-                    result, recovered = _build(root, args, event, request, directory, work, engine_fd), False
                 claim = dict(request=request, regression_sha256=args.regression[1])
                 result["claim_sha256"] = sha256(_encode(claim)).hexdigest()
                 if result["decision"] in {"built", "reuse"}:

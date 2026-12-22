@@ -160,13 +160,71 @@ def test_full_project_stops_before_material_expansion(update, capsys, tmp_path, 
     assert not list(update.scratch.iterdir()) and not update.tags
 
 
-def test_shared_volume_reserves_expansion_on_top_of_new_configs(update, capsys, monkeypatch):
-    original = events.single.inventory.snapshot
-    monkeypatch.setattr(events.single.inventory, "snapshot",
-                        lambda: dict(original(), docker_device=update.scratch.stat().st_dev))
-    # 30 bytes would exactly cover 2 x 10 plus the Docker reserve, but the second checkout coexists.
+@pytest.mark.parametrize("reason,shortage", [("scratch-reserve", 9), ("shared-reserve", 30), ("reserve_bytes", 29)])
+def test_initial_space_hold_allows_one_build_after_recovery(update, capsys, monkeypatch, reason, shortage):
+    inventory = events.single.inventory
+    free = shortage
+    # On a shared volume 30 bytes cover two configs and the reserve, but not the concurrent checkout.
+    if reason == "scratch-reserve":
+        usage = inventory.shutil.disk_usage
+        monkeypatch.setattr(inventory.shutil, "disk_usage",
+                            lambda path: usage(path)._replace(free=free) if path == update.scratch else usage(path))
+    else:
+        snapshot = inventory.snapshot
+        device = update.scratch.stat().st_dev if reason == "shared-reserve" else None
+        monkeypatch.setattr(inventory, "snapshot", lambda: dict(snapshot(), docker_device=device, docker_free_bytes=free))
+    held = invoke(update, capsys, expected=1)
+    assert held["decision"] == "hold" and held["blockers"] == [reason] and not held["duplicate"]
+    assert not held["claimed"] and "claim_sha256" not in held and "main_completion" not in held
+    assert not update.anchor.exists() and not list(update.scratch.iterdir()) and not update.calls and not update.tags
+    free = 40
+    built = invoke(update, capsys)
+    assert built["decision"] == "built" and built["event_id"] == held["event_id"] and not built["duplicate"]
+    free = shortage
+    assert invoke(update, capsys) == dict(built, decision="reuse", duplicate=True)
+    assert update.calls == ["stage", "stage", "build", "build"] and len(update.tags) == 2
+
+
+def test_concurrent_claim_takes_precedence_over_a_space_hold(update, capsys, monkeypatch):
+    preview = invoke(update, capsys, preview=True)
+    directory = update.anchor / preview["event_id"]
+    snapshot = events.single.inventory.snapshot
+
+    def race():
+        with pytest.raises(BlockingIOError):
+            with events.single.serial(update.scratch):
+                pytest.fail("Capacity checked outside the build reservation")
+        with events.site.writer(update.path.parent):
+            directory.mkdir(parents=True)
+        return dict(snapshot(), docker_free_bytes=0)
+
+    monkeypatch.setattr(events.single.inventory, "snapshot", race)
     result = invoke(update, capsys, expected=1)
-    assert "shared-reserve" in result["blockers"] and not update.calls and not update.tags
+    assert result["duplicate"] and result["blockers"] == ["in-progress-or-interrupted"]
+    assert not list(directory.iterdir()) and not list(update.scratch.iterdir()) and not update.calls
+
+
+def test_space_recovery_does_not_clear_a_policy_hold(update, capsys, monkeypatch, tmp_path):
+    limited = cases.engine.write(tmp_path / "tight", dict(cases.engine.LIMITS, max_tags=1))
+    snapshot = events.single.inventory.snapshot
+    with monkeypatch.context() as patch:
+        patch.setattr(events.single.inventory, "snapshot", lambda: dict(snapshot(), docker_free_bytes=0))
+        held = invoke(update, capsys, "--limits", *limited, expected=1)
+    assert held["blockers"] == ["max_tags", "reserve_bytes"]
+    assert invoke(update, capsys, "--limits", *limited, expected=1) == dict(held, duplicate=True)
+    assert not update.calls and not update.tags
+
+
+def test_space_hold_after_staging_preserves_the_original_batch(update, capsys, monkeypatch):
+    snapshot = events.single.inventory.snapshot
+    device = update.scratch.stat().st_dev
+    with monkeypatch.context() as patch:
+        patch.setattr(events.single.inventory, "snapshot",
+                      lambda: dict(snapshot(), docker_device=device, docker_free_bytes=30 if update.calls else 40))
+        held = invoke(update, capsys, expected=1)
+    assert held["blockers"] == ["shared-reserve"] and "batch_sha256" in held
+    assert invoke(update, capsys, expected=1) == dict(held, duplicate=True)
+    assert update.calls == ["stage", "stage"] and not update.tags
 
 
 def test_each_staging_child_checks_the_role_peak_even_when_objects_are_small(update, capsys, monkeypatch):
@@ -182,6 +240,9 @@ def test_each_staging_child_checks_the_role_peak_even_when_objects_are_small(upd
     result = invoke(update, capsys, expected=1)
     assert result["blockers"] == ["material-check"] and update.calls == ["stage"]
     assert list(result["blocked"].values()) == [["staging-failed"]] and not update.tags
+    monkeypatch.setattr(disk, "disk_usage", original)
+    assert invoke(update, capsys, expected=1) == dict(result, duplicate=True)
+    assert update.calls == ["stage"]
 
 
 def test_verified_update_runs_real_staging_then_rechecks_all_tags_without_rebuilding(update, capsys):
