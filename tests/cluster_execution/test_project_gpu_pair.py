@@ -41,7 +41,7 @@ def revision(root, number, files):
     return dict(ref=artifact_ref("default", uid, 1), sha256=doc["sha256"]), pin(root, f"revision-{number}", doc)
 
 
-def prepare(tmp_path, observed, inputs, adapter="octo-simpler", warmup=0):
+def prepare(tmp_path, observed, inputs, adapter="octo-simpler", warmup=0, *, replica=False):
     records.select_pair(observed, adapter)
     document = inputs["profile"]
     model, ref1 = revision(tmp_path, 1, {"model/checkpoint": b"model"})
@@ -52,6 +52,9 @@ def prepare(tmp_path, observed, inputs, adapter="octo-simpler", warmup=0):
     values = inputs["trial_values"]
     values["workloadNamespace"] = "validation"
     values["objectCAConfigMap"] = "test-object-ca"
+    if replica:
+        document["source_artifact"]["expanded_bytes"] = 24_662_037_938
+        records.samples.replica_site(values, document)
     raw = values["clusterConfiguration"]
     raw.update(schema="sim-platform-cluster.v1", callback_url="https://controller.example/internal/v1",
                namespace="validation", profiles=[document], volumes=[], artifact_backend="s3",
@@ -134,6 +137,74 @@ def test_two_consumers_share_only_in_the_offline_projection(tmp_path, observed, 
     assert all(name not in text for name in ("private-", "trial-job", "spec", observed[4]["gpu_uuid"]))
     with pytest.raises(AttemptFenced, match="disjoint"):
         AttemptProtocol._validate_evidence(attempt, observed[4]["evidence"])
+
+
+@pytest.mark.parametrize("warmup", [0, 30])
+def test_large_sources_require_the_pinned_read_only_replica_through_trial_readback(tmp_path, observed, inputs, warmup):
+    opts, envelope, revisions = prepare(tmp_path, observed, inputs, "pi05-robocasa", warmup, replica=True)
+    args = arguments(opts, envelope, revisions)
+    report, job, _, _ = projection._project(envelope, revisions, opts)
+    spec = job["spec"]["template"]["spec"]
+    source, = [v for v in spec["volumes"] if v["name"] == "published-source"]
+    assert source["persistentVolumeClaim"] == {"claimName": "scenes", "readOnly": True}
+    result = recheck(tmp_path, args, report, capture(observed, job))
+    assert result["observations"] == "matches-frozen-request" and not result["admission"]
+    # Consistent Job and Pod snapshots cannot substitute a different enrolled seal.
+    for container in (spec["initContainers"][0], spec["containers"][0]):
+        seal = next(e for e in container["env"] if e["name"] == "SIM_PLATFORM_EVALUATION_INPUT_SEALS")
+        seal["value"] = json.dumps({"model": "2" * 64, "source": "4" * 64}, sort_keys=True)
+    with pytest.raises(ValueError, match="Incomplete or inconsistent trial evidence"):
+        recheck(tmp_path, args, report, capture(observed, job))
+    del inputs["trial_values"]["clusterConfiguration"]["evaluation_input_replicas"]
+    with pytest.raises(ValueError, match="source.*storage"):
+        projection.check(**arguments(probe.pinned(tmp_path, inputs), envelope, revisions))
+
+
+@pytest.mark.parametrize("target,fault", [
+    ("pod", "mount"), ("pod", "seal"), ("pod", "subpath"), ("pod", "shadow"), ("pod", "runtime"),
+    ("job", "claim"), ("job", "writable"), ("job", "ephemeral"), ("job", "defaults"),
+])
+def test_standalone_trial_audit_checks_actual_replica_bindings(tmp_path, observed, inputs, target, fault):
+    opts, envelope, revisions = prepare(tmp_path, observed, inputs, "pi05-robotwin", replica=True)
+    _, job, _, _ = projection._project(envelope, revisions, opts)
+    captured = capture(observed, job)
+    template = captured["finished"]["job"]["spec"]["template"]
+    spec = observed[5]["items"][0]["spec"] if target == "pod" else template["spec"]
+    volumes = {v["name"]: v for v in spec["volumes"]}
+    init, = spec["initContainers"]
+    peer = spec["containers"][1]
+    mount, = [m for m in peer["volumeMounts"] if m["name"] == "published-model"]
+    if fault == "mount":
+        peer["volumeMounts"].remove(mount)
+    elif fault == "seal":
+        next(e for e in init["env"] if e["name"] == "SIM_PLATFORM_EVALUATION_INPUT_SEALS")["value"] = "{}"
+    elif fault == "subpath":
+        mount["subPath"] = "other"
+    elif fault == "shadow":
+        peer["volumeMounts"].append({"name": "policy-scratch", "mountPath": mount["mountPath"] + "/model"})
+    elif fault == "runtime":
+        next(e for e in init["env"] if e["name"] == "SIM_PLATFORM_RUNTIME_ROOT")["value"] = "/other"
+    elif fault == "claim":
+        volumes["published-source"]["persistentVolumeClaim"]["claimName"] = "other"
+    elif fault == "writable":
+        mount.pop("readOnly")
+    elif fault == "ephemeral":
+        del volumes["execution-inputs"]["emptyDir"]
+        volumes["execution-inputs"]["ephemeral"] = {"volumeClaimTemplate": {}}
+    else:
+        mount.update(mountPropagation="None", subPathExpr="")
+        next(m for m in init["volumeMounts"] if m["name"] == "execution-inputs").pop("readOnly")
+        volumes["execution-inputs"]["emptyDir"]["sizeLimit"] = "8Gi"
+    result = records.audit.audit(*observed, trial_values=inputs["trial_values"], priority_class=inputs["priority_class"],
+                                 protected_namespaces=opts["protect_namespace"], expected_warmup_seconds=0,
+                                 active_job=captured["active"]["job"], finished_job=captured["finished"]["job"],
+                                 require_node_binding=True)
+    contract = result["trial_contract" if target == "pod" else "job_contract"]
+    if fault == "defaults":
+        assert contract["state"] == "matches-observations"
+    else:
+        assert "evaluation-replica" in contract["blocked_by"]
+    assert result["exit_codes"] == {"worker": 0, "policy": 0} and not result["admission"]
 
 
 @pytest.mark.parametrize("fault", ["request", "attempt", "mount", "stage", "node", "uid", "placement", "incomplete"])

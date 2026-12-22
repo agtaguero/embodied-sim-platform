@@ -66,11 +66,10 @@ def _request(config, profile, envelope, revisions):
 
 
 def _project(envelope, revision, options):
-    draft, (node, plugin, document, _) = plan_gpu_probe._prepare(**options)
+    draft, (node, plugin, document, _, values, site) = plan_gpu_probe._prepare(**options)
     if draft["status"] != "review-required":
         raise ValueError("Require an uncontested diagnostic projection with complete capacity evidence")
-    values = pinned(*options["trial_values"])
-    config = ClusterConfiguration.from_dict(values["clusterConfiguration"])
+    config = site or ClusterConfiguration.from_dict(values["clusterConfiguration"])
     profile = config.profiles[document["id"]]
     attempt = _request(config, profile, pinned(*envelope), revision)
     renderer = OfflineRenderer(config, object_ca=values.get("objectCAConfigMap") or None)

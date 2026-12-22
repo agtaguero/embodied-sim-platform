@@ -16,7 +16,7 @@ from local_platform.cluster_execution.profile_v2 import (
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev.check_gpu_pair import (
     METRICS, MODE, SHARED, _pod_requests, claims_devices, has_device,
-    inspect_pair, inspect_pods, inspect_trial_quota, pod_exit_evidence, pod_state,
+    inspect_pair, inspect_pods, pod_exit_evidence, pod_state, trial_quota_and_site,
 )
 from scripts.dev.gpu_pair_records import PeerLaunch, Review, inspect_bindings, inspect_jobs
 
@@ -441,7 +441,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     evidence = trial_values, priority_class, protected_namespaces
     if any(v is not None for v in evidence) and any(v is None for v in evidence):
         raise ValueError("Supply --trial-values, --priority-class and --protect-namespace together")
-    quota = inspect_trial_quota(document, *evidence) if trial_values is not None else None
+    quota, site = trial_quota_and_site(document, *evidence) if trial_values is not None else (None, None)
     before = inspect_pair(node, plugin, document, reserve, runtime_class=runtime_class)
     if (witness["node_uid"] != before["node_uid"] or before["node_uid"] != final_node["metadata"]["uid"]
             or node["metadata"]["name"] != final_node["metadata"]["name"]
@@ -472,7 +472,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
         raise ValueError("Expected two snapshots of the same Pod and container instances")
     # The measurements may be asynchronous. Do not sum free memory or charge the reserve twice.
     requested = sum(resources["gpu_memory_mib"] for _, resources in plans.values())
-    launch = PeerLaunch(profile, trial_values, expected_warmup_seconds)
+    launch = PeerLaunch(profile, trial_values, expected_warmup_seconds, site=site)
     result = {"check": "offline-paired-observations", "admission": False, "reuse_authorized": False,
               "profile_sha256": before["exclusive_profile_sha256"], "same_physical_uuid_reported": True,
               "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,

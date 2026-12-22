@@ -59,9 +59,9 @@ def _capture(observed, job, index):
     return data
 
 
-def example(root, observed, inputs, *, adapter="octo-simpler", middle="service.native", reuse=None):
+def example(root, observed, inputs, *, adapter="octo-simpler", middle="service.native", reuse=None, replica=False):
     """Build a complete CLI example with synthetic data, including the shared drain samples."""
-    opts, base, revisions = samples.prepare(root, observed, inputs, adapter)
+    opts, base, revisions = samples.prepare(root, observed, inputs, adapter, replica=replica)
     site = {k: v for k, v in opts.items() if k not in {"profile", "pod_inventory", "node"}}
     plan = dict(schema="sim-platform-gpu-handoff.v1", gpu_uuid=observed[4]["gpu_uuid"], site=site, runs=[])
     for index in range(3):
@@ -95,9 +95,12 @@ def plan(tmp_path, observed, inputs):
     return example(tmp_path, observed, inputs)
 
 
-@pytest.mark.parametrize("adapter,middle", [("octo-simpler", "service.native"), ("pi05-robotwin", "service.native_preflight")])
-def test_handoff_keeps_all_permissions_closed(tmp_path, observed, inputs, capsys, adapter, middle):
-    data = example(tmp_path, observed, inputs, adapter=adapter, middle=middle)
+@pytest.mark.parametrize("adapter,middle,replica", [
+    ("octo-simpler", "service.native", False), ("pi05-robotwin", "service.native_preflight", False),
+    ("pi05-robocasa", "service.native", True),
+])
+def test_handoff_keeps_all_permissions_closed(tmp_path, observed, inputs, capsys, adapter, middle, replica):
+    data = example(tmp_path, observed, inputs, adapter=adapter, middle=middle, replica=replica)
     source = pin(tmp_path, "handoff.json", data)
     assert handoff.main(["--handoff", *source]) == 0
     output = capsys.readouterr()

@@ -11,7 +11,7 @@ from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exc
 from local_platform.cluster_execution.models import resource_quantity
 from local_platform.cluster_execution.profile_v2 import REQUIRED
 from local_platform.persistence.postgres import connect, require_schema
-from scripts.dev.cluster_quota import node_pod_capacity, pod_demand, quota_limit
+from scripts.dev.cluster_quota import input_storage, node_pod_capacity, pod_demand, quota_limit
 
 
 def selector_matches(term, labels):
@@ -62,7 +62,7 @@ def eligible_for(node, profile):
     return True
 
 
-def quota_bounds(values, profiles, *, gpu_ids=None, serial_gpu=False):
+def quota_bounds(values, profiles, storage, *, gpu_ids=None, serial_gpu=False):
     """Bound the worst set of runnable profiles in each quota, once across all nodes."""
     worker = values.get("workerQuota", {})
     if not isinstance(worker, dict) or set(worker) - {"hard", "priorityClasses"}:
@@ -71,7 +71,6 @@ def quota_bounds(values, profiles, *, gpu_ids=None, serial_gpu=False):
     if (not isinstance(classes, list) or not all(isinstance(v, str) and v for v in classes)
             or (worker.get("hard") and not classes)):
         raise ValueError("Set workerQuota.priorityClasses before using a scoped quota")
-    storage = values.get("clusterConfiguration", values).get("input_storage_classes", {})
     matched = [p for p in profiles if (p.policy or {}).get("placement", {}).get("priorityClassName") in classes]
     if worker.get("hard") and not matched:
         raise ValueError("No worker profile belongs to the configured quota PriorityClasses")
@@ -127,7 +126,7 @@ def node_budget(node, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib, re
     )
 
 
-def gpu_candidates(nodes, profiles, values, max_gpu_slots, keep_cpu):
+def gpu_candidates(nodes, profiles, values, storage, max_gpu_slots, keep_cpu):
     """Check whole jobs on one node before pooling device slots across profiles."""
     eligible = set()
     results = {}
@@ -136,7 +135,7 @@ def gpu_candidates(nodes, profiles, values, max_gpu_slots, keep_cpu):
             continue
         slots = physical_gpu_slots(profile)
         name = profile.id
-        limit = bounded(max_gpu_slots, quota_bounds(values, profiles, gpu_ids={name}), "gpu", keep_cpu)
+        limit = bounded(max_gpu_slots, quota_bounds(values, profiles, storage, gpu_ids={name}), "gpu", keep_cpu)
         result = results[name] = {
             "profile_sha256": profile.sha256, "required_slots": slots, "fitting_nodes": [], "blocked_by": None,
         }
@@ -250,7 +249,8 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     if len({p.id for p in profiles}) != len(profiles):
         raise ValueError("Duplicate profile in pool configuration")
     values = values or {}
-    cpu_limit = bounded(max_cpu_jobs, quota_bounds(values, profiles), "cpu", 0)
+    storage, _ = input_storage(values.get("clusterConfiguration", values), profiles)
+    cpu_limit = bounded(max_cpu_jobs, quota_bounds(values, profiles, storage), "cpu", 0)
     eligible = []
     seen = set()
     uids = set()
@@ -279,10 +279,10 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
                 cpu_profiles, cost = [], (0,) * len(free)
             eligible.append((node, cpu_profiles, gpu_profiles, free, cost))
     keep_cpu = int(any(entry[1] for entry in eligible))
-    gpu_profile_status, viable = gpu_candidates(eligible, profiles, values, max_gpu_slots, keep_cpu)
+    gpu_profile_status, viable = gpu_candidates(eligible, profiles, values, storage, max_gpu_slots, keep_cpu)
     # A profile that cannot run on a single node cannot consume the shared quota
     # or crowd out cheaper, independently runnable profiles in the same pool.
-    bounds = quota_bounds(values, profiles, gpu_ids=viable)
+    bounds = quota_bounds(values, profiles, storage, gpu_ids=viable)
     # CPU, RAM, storage and Pod quotas apply across both kinds of GPU node.
     # A device quota only bounds Pods using that exact extended resource.
     device_keys = {"exclusive": "requests.nvidia.com/gpu", "paired-time-slicing": "requests.nvidia.com/gpu.shared"}
@@ -305,7 +305,7 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     # Use this mode only after checking the whole job against site, quota and node limits.
     serial_gpu = counts["gpu"] == 1 and any(gpu_profile_status[key]["required_slots"] == 2 for key in viable)
     if serial_gpu:
-        bounds = quota_bounds(values, profiles, gpu_ids=viable, serial_gpu=True)
+        bounds = quota_bounds(values, profiles, storage, gpu_ids=viable, serial_gpu=True)
         counts, details, modes = size_nodes(sized, 1, mode_limits, serial_gpu=True)
     available = counts.copy()
     cpu_limit = bounded(cpu_limit, bounds, "cpu", counts["gpu"])

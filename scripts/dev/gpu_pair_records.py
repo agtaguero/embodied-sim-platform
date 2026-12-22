@@ -7,7 +7,7 @@ from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
 from local_platform.cluster_execution.configuration import ClusterConfiguration
 from local_platform.cluster_execution.executor import ClusterExecutor, _resources
 from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
-from local_platform.cluster_execution.models import AttemptFenced, resource_quantity
+from local_platform.cluster_execution.models import AttemptFenced, canonical_json, resource_quantity
 from local_platform.cluster_execution.profile_v2 import peer_role
 from local_platform.native.evaluation_warmup import ADAPTERS
 
@@ -21,29 +21,36 @@ class OfflineRenderer(ClusterExecutor):
         self.object_ca_config_map = object_ca
 
 
-def _pod_specification(profile, *, warmup=None):
-    """Render from a frozen profile only. No client, stored manifest or observed container is consulted."""
-    config = ClusterConfiguration("offline", "https://controller.invalid/internal/v1", {profile.id: profile}, (),
-                                  artifact_backend="s3", token_path=None, ca_path=None,
-                                  evaluation_warmup_seconds=warmup or {})
+def _pod_specification(profile, *, warmup=None, site=None):
+    """Use only the frozen profile and verified configuration, never the observed Pod."""
+    config = site or ClusterConfiguration("offline", "https://controller.invalid/internal/v1", {profile.id: profile}, (),
+                                         artifact_backend="s3", token_path=None, ca_path=None,
+                                         evaluation_warmup_seconds=warmup or {})
 
     # _manifest selects the peer command by presence of the warmup key.
     # With no site evidence we can check this shape without inventing a timeout.
     invocation = {}
     if warmup is not None:
         invocation["warmup"] = {"idle_seconds": warmup[profile.id]} if warmup else {}
+    # The renderer enables a published replica only for fixed areas present in the request.
+    # Use the registered references only. The separate frozen-request check verifies object inventories.
+    payload = {"schema": OBJECT_SCHEMA, "invocation": invocation}
+    for area in ("source", "model"):
+        binding = getattr(profile, area + "_artifact")
+        if binding:
+            payload[area + "_inputs"] = binding
     envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256,
                 "requirements": profile.resources.to_dict(), "callback_url": config.callback_url,
-                "image_digest": profile.image, "payload": {"schema": OBJECT_SCHEMA, "invocation": invocation}}
+                "image_digest": profile.image, "payload": payload}
     job = OfflineRenderer(config)._manifest({"attempt_id": "offline", "job_name": "offline", "request_sha256": "0" * 64,
                                 "envelope": envelope})
     return job["spec"]["template"]["spec"]
 
 
-def projected_devices(profile, probe, plans, *, business=None):
+def projected_devices(profile, probe, plans, *, business=None, site=None):
     """Compare the actual exclusive S3 Pod renderer to a two-unit probe. Return counts only."""
     if business is None:
-        business = _pod_specification(profile)
+        business = _pod_specification(profile, site=site)
     mode = "execution.sim-platform.io/gpu-sharing"
     if (business["nodeSelector"].get(mode) != "exclusive"
             or probe["nodeSelector"].get(mode) != "paired-time-slicing" or probe.get("initContainers")):
@@ -69,8 +76,36 @@ def projected_devices(profile, probe, plans, *, business=None):
                 trial_shared_units={name: 1 for name in plans}, init_gpu_units=0)
 
 
-def _peer_vector(profile, role, *, warmup=None):
-    spec = _pod_specification(profile, warmup=warmup)
+def _overlaps(path, root):
+    return path == root or path.startswith(root + "/") or root.startswith(path.rstrip("/") + "/")
+
+
+def _replica_bindings(spec):
+    """Compare only the registered input volume contract in a standalone trial observation."""
+    names = {"execution-inputs", "published-source", "published-model"}
+    controls = {"SIM_PLATFORM_INPUT_ROOT", "SIM_PLATFORM_RUNTIME_ROOT",
+                "SIM_PLATFORM_EVALUATION_INPUT_SEALS", "SIM_PLATFORM_VERIFY_MOUNTED_MODEL"}
+    volumes, containers = [], {}
+    for volume in spec.get("volumes", []):
+        if volume["name"] not in names:
+            continue
+        if volume["name"] == "execution-inputs" and "emptyDir" in volume:
+            scratch = volume["emptyDir"]
+            volume = dict(volume, emptyDir={"medium": "", **scratch,
+                                            "sizeLimit": str(resource_quantity(scratch["sizeLimit"]))})
+        volumes.append(volume)
+    for container in (*spec["initContainers"], *spec["containers"]):
+        entries = container.get("volumeMounts", [])
+        roots = [m["mountPath"] for m in entries if m["name"] in names]
+        # The API can omit false readOnly and materialize default propagation.
+        mounts = [{"readOnly": False, "mountPropagation": "None", "subPathExpr": "", "subPath": "", **m}
+                  for m in entries if m["name"] in names or any(_overlaps(m["mountPath"], root) for root in roots)]
+        env = [e for e in container.get("env", []) if e["name"] in controls]
+        containers[container["name"]] = (mounts, env)
+    return canonical_json((volumes, containers))
+
+
+def _peer_vector(spec, role):
     peer, = [row for row in spec["containers"] if row["name"] == role]
     return peer["command"], peer.get("args", [])
 
@@ -78,12 +113,14 @@ def _peer_vector(profile, role, *, warmup=None):
 class PeerLaunch:
     """Independent allowed commands and, where known, the intended invocation."""
 
-    def __init__(self, profile, values, expected):
+    def __init__(self, profile, values, expected, *, site=None):
         if expected is not None and (type(expected) is not int or not 0 <= expected <= 3600):
             raise ValueError("Use zero for an ordinary trial or 1..3600 frozen warmup idle seconds")
         topology = profile.policy["topology"]
         self.role = peer_role(topology)
-        self.vectors = {False: _peer_vector(profile, self.role)}
+        spec = _pod_specification(profile, site=site)
+        self.vectors = {False: _peer_vector(spec, self.role)}
+        self.replica = (_replica_bindings(spec) if site and profile.id in site.evaluation_input_replicas else None)
         self.expected = None if expected is None else bool(expected)
         self.unknown_site = values is None and topology["adapter"] in ADAPTERS and "service.native" in profile.handlers
         settings = values["clusterConfiguration"].get("evaluation_warmup_seconds", {}) if values is not None else {}
@@ -91,18 +128,22 @@ class PeerLaunch:
         if self.invalid:
             return
         if self.unknown_site:
-            self.vectors[True] = _peer_vector(profile, self.role, warmup={profile.id: expected} if expected else {})
+            warmup = _pod_specification(profile, warmup={profile.id: expected} if expected else {})
+            self.vectors[True] = _peer_vector(warmup, self.role)
             return
         if profile.id in settings:
             try:
                 # Let the site's normal configuration validator enforce adapter, handler and timeout limits.
-                self.vectors[True] = _peer_vector(profile, self.role, warmup={profile.id: settings[profile.id]})
+                warmup = _pod_specification(profile, warmup={profile.id: settings[profile.id]}, site=site)
+                self.vectors[True] = _peer_vector(warmup, self.role)
             except ValueError:
                 self.invalid = True
         if expected and expected != settings.get(profile.id):
             self.invalid = True
 
     def check(self, review, spec):
+        if self.replica is not None and _replica_bindings(spec) != self.replica:
+            review.blocked.add("evaluation-replica")
         if self.invalid:
             review.blocked.add("warmup")
         if self.unknown_site and self.expected is not False:
@@ -193,8 +234,7 @@ def _mount(review, container, name, root, read_only, reason):
     for other in entries:
         path = other.get("mountPath", "")
         # A second mount could mask the socket or the envelope within an otherwise correct mount.
-        if other is not mount and path and (path == root or path.startswith(root + "/")
-                                            or root.startswith(path.rstrip("/") + "/")):
+        if other is not mount and path and _overlaps(path, root):
             review.blocked.add(reason)
     if mount is None:
         return

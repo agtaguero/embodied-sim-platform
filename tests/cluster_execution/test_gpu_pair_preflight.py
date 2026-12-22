@@ -519,6 +519,64 @@ def test_trial_charges_only_the_effective_input_storage_class_with_headroom(tria
     assert check.inspect_trial_quota(*trial)["state"] == "fits-static-quota"
 
 
+def replica_site(values, profile):
+    key = profile["id"]
+    config = values["clusterConfiguration"]
+    config.update(schema="sim-platform-cluster.v1", callback_url="https://controller.example/internal/v1",
+                  profiles=[profile], volumes=[], artifact_backend="s3", model_input_claims={key: "weights"},
+                  evaluation_input_replicas={key: {"claim": "scenes", "model": "2" * 64, "source": "3" * 64}})
+    return config
+
+
+@pytest.mark.parametrize("fault", ["partial-site", "wrong-profile", "missing-weights"])
+def test_trial_replica_requires_the_matching_site_and_claims(trial, fault):
+    document, values, _, _ = trial
+    config = replica_site(values, deepcopy(document))
+    if fault == "partial-site":
+        del config["volumes"]
+    elif fault == "wrong-profile":
+        config["profiles"][0]["budgets"]["wall_seconds"] += 1
+    else:
+        del config["model_input_claims"]
+    with pytest.raises(ValueError, match="complete cluster|selected profile|read-only model claim"):
+        check.inspect_trial_quota(*trial)
+
+
+def test_only_complete_replicas_remove_the_ephemeral_claim_from_both_quota_checks(trial, candidate):
+    from scripts.dev.configure_cluster_pools import capacity_plan
+    from tests.cluster_execution.test_paired_gpu_dispatch import shared
+
+    document, values, _, _ = trial
+    config = replica_site(values, document)
+    key = document["id"]
+    config["input_storage_classes"] = {key: "fast"}
+    values["namespaceQuota"].update({"fast.storageclass.storage.k8s.io/requests.storage": "0",
+                                     "persistentvolumeclaims": 0})
+    node, _, _ = candidate
+    node["metadata"]["name"] = "one"
+
+    def size():
+        site = deepcopy(values)
+        pair = shared(document)
+        site["clusterConfiguration"]["profiles"] = [pair]
+        return capacity_plan([node], [ClusterProfile.from_dict(pair)], 0, 0, values=site)
+
+    assert check.inspect_trial_quota(*trial)["state"] == "fits-static-quota"
+    report = size()
+    assert report["active_capacity"]["gpu"] == 1
+    assert all(row["per_gpu_slot"] == "0" for row in report["quotas"] if "storageclass" in row["key"])
+    assert config["input_storage_classes"] == {key: "fast"}
+    del config["evaluation_input_replicas"][key]["source"]
+    with pytest.raises(ValueError, match="seal every"):
+        check.inspect_trial_quota(*trial)
+    with pytest.raises(ValueError, match="seal every"):
+        size()
+    # A model-only PVC still requires per-attempt staging for the other inputs.
+    del config["evaluation_input_replicas"]
+    assert check.inspect_trial_quota(*trial)["state"] == "blocked"
+    assert size()["active_capacity"]["gpu"] == 0
+
+
 def test_trial_cli_requires_all_evidence_together(candidate, trial, tmp_path, monkeypatch, capsys):
     candidate[0]["metadata"]["name"] = "workstation"
     argv = ["trial", "--reserve-vram-mib", "4096"]

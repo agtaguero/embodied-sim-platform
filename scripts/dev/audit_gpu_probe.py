@@ -105,9 +105,9 @@ def _readings(review, pod, witness, plans, before):
     return free
 
 
-def _business_projection(profile, probe_spec, plans, budget, readings, review):
+def _business_projection(profile, probe_spec, plans, budget, readings, review, site):
     """A probe only holds test bytes. Use its smaller reading once for the entire card."""
-    devices = projected_devices(profile, probe_spec, plans)
+    devices = projected_devices(profile, probe_spec, plans, site=site)
     required = profile.resources.gpu_memory_mib + budget["reserve"]
     observed = margin = None
     state = "unknown"
@@ -121,7 +121,7 @@ def _business_projection(profile, probe_spec, plans, budget, readings, review):
 
 def audit(*, records, **options):
     """Snapshots describe observations only. Their hashes cannot authenticate their origin or ordering."""
-    draft, (node, plugin, document, initial) = probe._prepare(**options)
+    draft, (node, plugin, document, initial, _, site) = probe._prepare(**options)
     expected, quota, before = draft["job"], draft["trial_quota"], draft["preflight"]
     if expected is None:
         raise ValueError("Preflight did not produce a draft")
@@ -202,7 +202,7 @@ def audit(*, records, **options):
         terminal_phase=last["status"]["phase"], device_windows=windows, original_pod_absent=absent,
         byte_roundtrip_reported=len(readings) == 2, observed_free_mib=readings,
         business_projection=_business_projection(profile, expected["spec"]["template"]["spec"], plans,
-                                                 before["vram_mib"], readings, review),
+                                                 before["vram_mib"], readings, review, site),
         admission=False, approved=False, qualified=False, reuse_authorized=False, submitted=False,
         deployed=False, physical_release_verified=False, network_isolation_verified=False,
     )

@@ -170,7 +170,7 @@ def _prepare(*, reserve_vram_mib, protect_namespace, runtime_class=None, **files
     if files.keys() != set(_INPUTS):
         raise ValueError("Supply all six pinned trial documents")
     node, plugin, profile, values, priority, pods = (pinned(*files[name]) for name in _INPUTS)
-    quota = check.inspect_trial_quota(profile, values, priority, protect_namespace)
+    quota, site = check.trial_quota_and_site(profile, values, priority, protect_namespace)
     if quota["namespace"] == "default" or quota["namespace"].startswith("kube-"):
         raise ValueError("The diagnostic requires a dedicated non-system namespace")
     projection = check.inspect_pair(node, plugin, profile, reserve_vram_mib, pod_inventory=pods, trial_quota=quota,
@@ -189,7 +189,7 @@ def _prepare(*, reserve_vram_mib, protect_namespace, runtime_class=None, **files
         qualified=False, approved=False, submitted=False, deployed=False,
     )
     report["job"] = _job(node, ClusterProfile.from_dict(profile), report) if status == "review-required" else None
-    return report, (node, plugin, profile, pods)
+    return report, (node, plugin, profile, pods, values, site)
 
 
 def draft(**options):

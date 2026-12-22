@@ -10,7 +10,7 @@ from local_platform.cluster_execution.configuration import ClusterProfile
 from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
 from local_platform.cluster_execution.models import dns_label, resource_quantity
 from local_platform.cluster_execution.profile_v2 import peer_role
-from scripts.dev.cluster_quota import node_pod_capacity, pod_demand, quota_limit
+from scripts.dev.cluster_quota import input_storage, node_pod_capacity, pod_demand, quota_limit
 
 
 GPU = "nvidia.com/gpu"
@@ -364,6 +364,11 @@ def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None
 
 def inspect_trial_quota(document, values, priority_class, protected_namespaces):
     """Compare one projected Pod with trial quotas without admitting or modifying a profile."""
+    return trial_quota_and_site(document, values, priority_class, protected_namespaces)[0]
+
+
+def trial_quota_and_site(document, values, priority_class, protected_namespaces):
+    """Keep the validated replica configuration private to the offline business renderer."""
     profile = ClusterProfile.from_dict(document)
     if exclusive_gpu_slots(profile) != 2:
         raise ValueError("Only paired v2 profiles with two GPU consumers can be projected")
@@ -378,7 +383,8 @@ def inspect_trial_quota(document, values, priority_class, protected_namespaces):
     config = values.get("clusterConfiguration")
     if not isinstance(config, dict) or config.get("namespace") != namespace:
         raise ValueError("The Chart and cluster configuration must name the same explicit namespace")
-    if "profiles" in config:
+    storage, site = input_storage(config, (profile,))
+    if site is None and "profiles" in config:
         configured = config["profiles"]
         if not isinstance(configured, list):
             raise ValueError("Expected a list of trial profiles")
@@ -386,9 +392,6 @@ def inspect_trial_quota(document, values, priority_class, protected_namespaces):
         by_id = {row.id: row.sha256 for row in profiles}
         if len(profiles) != len(by_id) or by_id.get(profile.id) != profile.sha256:
             raise ValueError("Trial configuration does not uniquely identify the frozen pair")
-    storage = config.get("input_storage_classes", {})
-    if not isinstance(storage, dict):
-        raise ValueError("Expected a mapping of input storage classes")
     if profile.id in storage:
         if not isinstance(storage[profile.id], str) or len(storage[profile.id]) > 253:
             raise ValueError("Invalid storage class")
@@ -446,7 +449,7 @@ def inspect_trial_quota(document, values, priority_class, protected_namespaces):
         "profile": profile.id, "exclusive_profile_sha256": profile.sha256,
         "namespace": namespace, "priority_class": priority,
         "pods": 1, "shared_resource": SHARED, "replicas_per_container": {"primary": 1, role: 1},
-    }
+    }, site
 
 
 def main():

@@ -25,6 +25,9 @@ inputs = samples.inputs
 def evidence(inputs, observed, tmp_path, monkeypatch, request):
     if getattr(request, "param", None) == "runtime":
         samples.runtime_inputs(inputs)
+    if getattr(request, "param", None) == "replica":
+        inputs["profile"]["source_artifact"]["expanded_bytes"] = 10 * 1024**3
+        history.samples.replica_site(inputs["trial_values"], inputs["profile"])
     inputs["trial_values"]["clusterConfiguration"]["profiles"] = [deepcopy(inputs["profile"])]
     args = samples.pinned(tmp_path, inputs)
     job = probe.draft(**args)["job"]
@@ -87,7 +90,7 @@ def command(opts):
     return argv
 
 
-@pytest.mark.parametrize("evidence", ["default", "runtime"], indirect=True)
+@pytest.mark.parametrize("evidence", ["default", "runtime", "replica"], indirect=True)
 def test_saved_probe_round_trip_is_never_business_clearance(tmp_path, evidence, capsys):
     _, data = evidence
     spec = data["finished"]["pods"]["items"][0]["spec"]
@@ -155,8 +158,8 @@ def test_actual_renderer_must_match_the_original_exclusive_reservations(tmp_path
 
     original = gpu_pair_records._pod_specification
 
-    def changed(profile):
-        pod = original(profile)
+    def changed(profile, **options):
+        pod = original(profile, **options)
         if fault == "init":
             pod["initContainers"][0]["resources"]["requests"]["nvidia.com/gpu"] = "1"
         elif fault == "claim":

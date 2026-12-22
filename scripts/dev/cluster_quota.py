@@ -1,6 +1,25 @@
 """Read a Chart quota and charge one worker Pod. No database writes or cluster calls."""
 
+from local_platform.cluster_execution.configuration import ClusterConfiguration
 from local_platform.cluster_execution.models import resource_quantity
+
+
+def input_storage(document, profiles):
+    """Return per-attempt storage classes and the validated site behind any replica exemptions."""
+    classes = document.get("input_storage_classes", {})
+    if not isinstance(classes, dict):
+        raise ValueError("Expected a mapping of input storage classes")
+    if document.get("evaluation_input_replicas", {}) == {}:
+        return classes, None
+    # A profile-only estimate cannot attest to the site's source and model claims.
+    # Validate the complete registration once, before charging any quota or device class.
+    if not isinstance(document.get("profiles"), list) or not isinstance(document.get("volumes"), list):
+        raise ValueError("Input replicas require a complete cluster configuration")
+    site = ClusterConfiguration.from_dict(document)
+    for profile in profiles:
+        if profile.id not in site.profiles or site.profiles[profile.id].sha256 != profile.sha256:
+            raise ValueError("Input replica configuration differs from the selected profile")
+    return {key: name for key, name in classes.items() if key not in site.evaluation_input_replicas}, site
 
 
 def node_pod_capacity(allocatable):
