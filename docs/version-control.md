@@ -24,6 +24,7 @@ git log --oneline --left-right main...origin/main
 ```
 
 - 在干净且无人占用的 `main` 上执行 `git merge --ff-only origin/main`。独立任务从同步基点创建 `codex/<主题>`，接续任务按下文的线性规则同步原分支，不用普通 `git pull` 产生合并提交。依赖未合入功能时记录实际基点和依赖。
+- 主线推送中断时，交接未推提交范围和阻塞原因。续接先刷新远端，禁止继续往已分叉的本地 `main` 叠加提交。已有重放分支时，逐项核对提交顺序、补丁和最终文件树，验证远端独有改动仍在。保留原提交和其他任务的引用，不要重复应用补丁。
 - 有在途修改时隔离 worktree，不切换其他对话的 HEAD。worktree 不携带未提交修改、被忽略的环境、模型和数据库。
 - 同步失败先定位网络、认证或历史问题，验证修复后再开始修改。不得以旧的 `origin/main` 冒充最新状态。遇到损坏引用先检查 `git fsck`、实际引用和并发 Git 操作，只修复已确认的损坏项，不批量删除内部引用。临时备份在 fetch 和引用完整性检查通过且无用途后删除。
 - 不用 `reset --hard`、`clean -fd/-fdx`、整树 `restore/checkout` 或整体 stash 清理其他任务。已提交变更优先用 `git revert` 回退。
@@ -89,5 +90,14 @@ git ls-remote origin refs/heads/main
 远程 SHA 必须等于推送前记录的值。已获授权的云端会话分支同样核对目标、待推提交和对应分支 SHA。
 网络、认证、保护规则或历史冲突阻塞时保留提交并报告，不绕过保护或验证。
 
-用 `git merge-base --is-ancestor "$topic" main` 确认任务分支已合入。检查 `git worktree list` 和各相关工作区，无未保存工作或活跃对话后移除已完成的任务 worktree。
+## 工作树退出与失效登记
+
+用 `git merge-base --is-ancestor "$topic" main` 确认任务分支已合入。检查 `git worktree list --porcelain` 和各相关工作区，
+确认无未保存工作或活跃对话。将 `path` 设为本任务工作树的实际路径，在其他工作树中执行 `git worktree remove "$path"`，
+再清理临时父目录。需要跨重启续办的工作树放在持久目录。
 无工作树引用时用 `git branch -d "$topic"` 删除本地分支，禁用 `-D`。未合入、验证失败、仍在使用或不能安全 rebase 的分支保留并说明原因。
+
+重启、异常退出或临时路径消失后，用 `git worktree prune --dry-run --verbose --expire now` 检查失效登记。
+逐项排除临时卸载、锁定、活跃会话及未完成的 Git 操作，核实登记中没有待保存的暂存差异，提交已由保留的分支或标签引用。
+`prune` 作用于整个仓库，无法指定单个路径。仅当预览中的全部对象都已确认且无并发增删时，才可用相同过期条件去掉 `--dry-run` 执行。
+随后复查工作树、分支和预览。清除失效登记不代表分支已合入，不能据此删分支。
