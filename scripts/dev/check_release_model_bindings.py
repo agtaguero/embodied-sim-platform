@@ -35,8 +35,11 @@ def check_pool(after, pool, tasks):
             raise ValueError(f"Stale GPU pool digest {digest}. Pause dispatch or resize for the target profiles")
         # This script also runs inside whole-device API releases (030–032),
         # where physical_gpu_slots is unavailable and all GPUs are exclusive.
-        slots = 1 if profile.gpu_class.sharing == "paired-time-slicing" else exclusive_gpu_slots(profile)
-        if not pool.get("serial_gpu", False) and slots > pool["active_capacity"]:
+        paired = profile.gpu_class.sharing == "paired-time-slicing"
+        slots = 1 if paired or pool.get("serial_gpu", False) else exclusive_gpu_slots(profile)
+        capacity = pool.get("paired_gpu_capacity" if paired else "exclusive_gpu_capacity")
+        if ((paired and capacity is None) or slots > pool["active_capacity"]
+                or (capacity is not None and slots > capacity)):
             raise ValueError(f"GPU pool capacity cannot dispatch {profile.id}. Resize for the target profiles")
 
 

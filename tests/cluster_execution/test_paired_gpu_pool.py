@@ -15,7 +15,7 @@ from tests.cluster_execution import test_gpu_grants as grants
 from tests.cluster_execution import test_paired_gpu_dispatch as pair
 
 
-candidate, controllers = pair.candidate, pair.profiles.controllers
+candidate, controllers, base_rig = pair.candidate, pair.profiles.controllers, pair.profiles.base_rig
 
 
 def test_charge_one_card_two_replicas_one_pod_and_sum_of_cpu_memory(candidate):
@@ -42,7 +42,7 @@ def test_charge_one_card_two_replicas_one_pod_and_sum_of_cpu_memory(candidate):
     assert refused["gpu_profiles"][profile.id]["blocked_by"] == "site-or-quota-limit"
 
 
-def test_shared_and_exclusive_nodes_cannot_substitute_for_each_other(candidate):
+def mixed_inventory(candidate):
     node, _, document = candidate
     node["metadata"]["name"] = "shared"
     shared = pair.profile_for(document, "simulator")
@@ -54,11 +54,25 @@ def test_shared_and_exclusive_nodes_cannot_substitute_for_each_other(candidate):
     for key in ("capacity", "allocatable"):
         resources = dual["status"][key]
         resources[check.GPU] = resources.pop(check.SHARED)
-    report = capacity_plan([node, dual], [shared, exclusive], 0, 0)
+    return node, dual, shared, exclusive
+
+
+def test_shared_and_exclusive_nodes_cannot_substitute_for_each_other(candidate):
+    node, dual, shared, exclusive = mixed_inventory(candidate)
+    values = {"namespaceQuota": {"requests.nvidia.com/gpu": "2", "requests.nvidia.com/gpu.shared": "2"}}
+    report = capacity_plan([node, dual], [shared, exclusive], 0, 0, values=values)
+    assert report["gpu_mode_capacity"] == {"exclusive": 2, pair.MODE: 1}
     assert report["active_capacity"]["gpu"] == 3
     assert report["gpu_profiles"][exclusive.id]["fitting_nodes"] == ["dual"]
     assert report["gpu_profiles"][shared.id]["fitting_nodes"] == ["shared"]
     assert report["gpu_profiles"][exclusive.id]["required_slots"] == 2
+    for cap in ("pods", "count/pods"):
+        values["namespaceQuota"][cap] = "1"
+        serialized = capacity_plan([node, dual], [shared, exclusive], 0, 0, values=values)
+        assert serialized["serial_gpu"] and serialized["active_capacity"]["gpu"] == 1
+        assert serialized["gpu_mode_capacity"] == {"exclusive": 1, pair.MODE: 1}
+        assert all(not row["blocked_by"] for row in serialized["gpu_profiles"].values())
+        del values["namespaceQuota"][cap]
     dual["status"]["allocatable"][check.GPU] = "1"
     report = capacity_plan([node, dual], [shared, exclusive], 0, 0)
     assert report["active_capacity"]["gpu"] == 1 and not report["serial_gpu"]
@@ -87,6 +101,10 @@ def test_only_explicit_calibration_allows_a_paired_task_until_reclaimed(controll
         with store.unit_of_work() as work, pytest.raises(ActivePoolFull, match="GPU_PROFILE_NOT_SIZED"):
             work.scheduler.reserve_active(work.tasks.get(early["id"]))
     store.db.execute(update, ([profile.sha256],))
+    # An aggregate calibration predating per-mode limits cannot start shared work.
+    assert not store.prepare_queued(first.config.namespace)
+    assert store.task_detail(early["id"], project="default")["dispatch_blocker"] == "GPU_PROFILE_NOT_SIZED"
+    store.db.execute("UPDATE execution_pools SET exclusive_gpu_capacity=0, paired_gpu_capacity=1 WHERE id='gpu'")
     attempt = store.prepare_queued(first.config.namespace)
     assert attempt["task_id"] == early["id"]
     assert not second.store.prepare_queued(first.config.namespace)
@@ -125,3 +143,55 @@ def test_postgres_competing_controllers_cannot_grant_two_tasks_the_same_pair(pos
         assert stores[0].get(loser[0])["bootstrap"] is None
         other = pair.pair_evidence(profile, "policy", grants.OTHER)
         assert grants.grant(stores[0], loser, other)["accepted"]
+
+
+@pytest.mark.parametrize("same_card_first", [True, False])
+def test_a_full_device_mode_does_not_block_the_next_task_for_other_nodes(
+    controllers, candidate, same_card_first, postgres_credentials, monkeypatch, tmp_path, capsys,
+):
+    import json
+    import sys
+    from local_platform.cluster_execution.ledger.scheduling import ActivePoolFull
+    from scripts.dev import configure_cluster_pools as pools
+
+    first, second = controllers
+    store = first.store
+    node, dual, shared, exclusive = mixed_inventory(candidate)
+    path = tmp_path / "sizing.json"
+    values = {"namespaceQuota": {"requests.nvidia.com/gpu": "2", "requests.nvidia.com/gpu.shared": "2"},
+              "clusterConfiguration": {"schema": "sim-platform-cluster.v1", "namespace": "tests",
+                  "callback_url": "https://controller.tests.svc/internal/v1", "volumes": [], "artifact_backend": "s3",
+                  "profiles": [shared.snapshot(), exclusive.snapshot()]}}
+    path.write_text(json.dumps(values))
+    monkeypatch.setattr(pools.subprocess, "check_output", lambda cmd: json.dumps({"items": [node, dual]}))
+    monkeypatch.setattr(sys, "argv", ["sizing", "--kubeconfig", "unused", "--config", str(path),
+                        "--node-selector", "pool=test", "--reserve-cpu", "0", "--reserve-memory-mib", "0",
+                        "--apply-to", str(postgres_credentials[0])])
+    pools.main()
+    report = json.loads(capsys.readouterr().out)
+    assert report["gpu_mode_capacity"] == {"exclusive": 2, pair.MODE: 1}
+    current = store.db.execute("""SELECT active_capacity, exclusive_gpu_capacity, paired_gpu_capacity
+                                  FROM execution_pools WHERE id='gpu'""").fetchone()
+    assert [current[i] for i in range(3)] == [3, 2, 1]
+    base = first.executor.frozen_request(handler="cpu.probe", payload={}, profile_id=first.profile.id)
+    same, other = (shared, exclusive) if same_card_first else (exclusive, shared)
+    queue = []
+    with store.unit_of_work() as work:
+        for key, profile in (("first", same), ("blocked", same), ("independent", other)):
+            request = {**base, "requirements": profile.resources.to_dict(), "profile_id": profile.id,
+                       "profile_sha256": profile.sha256, "handler": "service.native", "image_digest": profile.image,
+                       "deadline_seconds": profile.wall_seconds, "profile_snapshot": profile.snapshot()}
+            queue.append(work.tasks.accept("default", "team", key, "test", key, request))
+    early, blocked, independent = queue
+    active = store.prepare_queued(first.config.namespace)
+    assert active["task_id"] == early["id"]
+    store.submission_started(active["attempt_id"])
+    assert store.task_detail(blocked["id"], project="default")["dispatch_blocker"] == "ACTIVE_POOL_FULL"
+    assert "dispatch_blocker" not in store.task_detail(independent["id"], project="default")
+    with store.unit_of_work() as work, pytest.raises(ActivePoolFull, match="ACTIVE_POOL_FULL"):
+        work.scheduler.reserve_active(work.tasks.get(blocked["id"]))
+    assert second.store.prepare_queued(first.config.namespace)["task_id"] == independent["id"]
+    store.cancel(active["attempt_id"])
+    assert store.prepare_queued(first.config.namespace) is None
+    store.mark_reclaimed(active["attempt_id"])
+    assert second.store.prepare_queued(first.config.namespace)["task_id"] == blocked["id"]

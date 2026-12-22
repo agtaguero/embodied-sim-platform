@@ -65,6 +65,8 @@ def test_only_enabled_profiles_need_to_fit_and_serial_counts_jobs(pairs):
     bindings.check_pool(config, dict(active_capacity=1, gpu_profile_digests=[single.sha256]), [])
     bindings.check_pool(config, sized(one), [task(two)])
     bindings.check_pool(config, sized(one, two, capacity=2), [])
+    with pytest.raises(ValueError, match="capacity"):
+        bindings.check_pool(config, dict(sized(one, two, capacity=3), exclusive_gpu_capacity=1, paired_gpu_capacity=2), [])
     bindings.check_pool(config, sized(one, two, serial=True), [])
     with pytest.raises(ValueError, match="capacity"):
         bindings.check_pool(config, sized(one, two), [])
@@ -90,7 +92,12 @@ def test_same_card_queue_still_needs_calibration_on_a_legacy_pool(pairs):
 
     pair = ClusterProfile.from_dict(shared(profiles.simpler_profile_document(pairs, "octo-small")))
     config = ClusterConfiguration.from_dict(configuration(pair))
-    bindings.check_pool(config, sized(pair), [task(pair)])
+    with pytest.raises(ValueError, match="capacity"):
+        bindings.check_pool(config, sized(pair), [task(pair)])
+    with pytest.raises(ValueError, match="capacity"):
+        bindings.check_pool(config, dict(sized(pair), paired_gpu_capacity=0, exclusive_gpu_capacity=1), [])
+    paired_pool = dict(sized(pair), paired_gpu_capacity=1, exclusive_gpu_capacity=0)
+    bindings.check_pool(config, paired_pool, [task(pair)])
     target = ClusterConfiguration.from_dict(configuration(replace(pair, image=IMAGE)))
     with pytest.raises(ValueError, match="queued GPU"):
         bindings.check_pool(target, dict(active_capacity=1, gpu_profile_digests=None), [task(pair)])

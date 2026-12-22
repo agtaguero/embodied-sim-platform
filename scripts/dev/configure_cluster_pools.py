@@ -192,13 +192,17 @@ def node_gpu_reservation(profiles, devices, available):
     return slots, peak(slots)
 
 
-def size_nodes(sized, gpu_limit, *, serial_gpu=False):
+def size_nodes(sized, gpu_limit, mode_limits, *, serial_gpu=False):
     """Reserve enough for the largest allowed mix on each potential destination."""
     counts = {"cpu": 0, "gpu": 0}
+    modes = dict.fromkeys(mode_limits, 0)
     details = []
     for _, name, node, cpu_profiles, gpu_profiles, free, cost in sized:
         allocated = node["status"]["allocatable"]
         gpu_slots = 0
+        if gpu_profiles:
+            # The verified selector places a node in exactly one of the two pools.
+            mode, = {p.gpu_class.sharing for p in gpu_profiles}
         if gpu_profiles and serial_gpu:
             # Only one Pod runs in the whole pool. Any matching node can be its destination.
             gpu_slots = 1
@@ -206,13 +210,15 @@ def size_nodes(sized, gpu_limit, *, serial_gpu=False):
             free = tuple(total - used for total, used in zip(free, peak))
         elif gpu_profiles:
             devices = min(allocatable_gpus(node, p.gpu_class) for p in gpu_profiles)
-            if gpu_limit is not None:
-                devices = min(devices, gpu_limit - counts["gpu"])
+            limit = mode_limits[mode]
+            if limit is not None:
+                devices = min(devices, limit - modes[mode])
             available = tuple(total - reserved for total, reserved in zip(free, cost))
             gpu_slots, gpu_cost = node_gpu_reservation(gpu_profiles, devices, available)
             free = tuple(total - used for total, used in zip(free, gpu_cost))
         cpu_slots = min(int(total // used) for total, used in zip(free, cost)) if cpu_profiles else 0
-        counts["gpu"] += gpu_slots
+        if gpu_profiles:
+            modes[mode] += gpu_slots
         counts["cpu"] += cpu_slots
         details.append(
             {
@@ -227,8 +233,11 @@ def size_nodes(sized, gpu_limit, *, serial_gpu=False):
             }
         )
     if serial_gpu:
-        counts["gpu"] = min(1, counts["gpu"])
-    return counts, details
+        modes = {mode: min(1, n) for mode, n in modes.items()}
+    counts["gpu"] = sum(modes.values())
+    if gpu_limit is not None:
+        counts["gpu"] = min(counts["gpu"], gpu_limit)
+    return counts, details, modes
 
 
 def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephemeral_mib=0, *,
@@ -274,34 +283,44 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     # A profile that cannot run on a single node cannot consume the shared quota
     # or crowd out cheaper, independently runnable profiles in the same pool.
     bounds = quota_bounds(values, profiles, gpu_ids=viable)
-    gpu_limit = bounded(max_gpu_slots, bounds, "gpu", keep_cpu)
+    # CPU, RAM, storage and Pod quotas apply across both kinds of GPU node.
+    # A device quota only bounds Pods using that exact extended resource.
+    device_keys = {"exclusive": "requests.nvidia.com/gpu", "paired-time-slicing": "requests.nvidia.com/gpu.shared"}
+    common = [b for b in bounds if b[1] not in device_keys.values()]
+    gpu_limit = bounded(max_gpu_slots, common, "gpu", keep_cpu)
+    mode_limits = {mode: bounded(gpu_limit, [b for b in bounds if b[1] == key], "gpu", keep_cpu)
+                   for mode, key in device_keys.items()}
     sized = []
     for node, cpus, candidates, free, cost in eligible:
         name = node["metadata"]["name"]
         gpus = [p for key, p in candidates.items() if name in gpu_profile_status[key]["fitting_nodes"]]
         step = min((physical_gpu_slots(p) for p in gpus), default=0)
         sized.append((step, name, node, cpus, gpus, free, cost))
-    if gpu_limit is not None:
+    if any(limit is not None for limit in mode_limits.values()):
         # Assign even-only nodes first. Leave a possible last odd slot to a
         # node that can run a single, regardless of inventory order or labels.
         sized.sort(key=lambda entry: (-entry[0], entry[1]))
-    counts, details = size_nodes(sized, gpu_limit)
+    counts, details, modes = size_nodes(sized, gpu_limit, mode_limits)
     # A two-device Pod can still fit when only one single-device Pod fits.
     # Use this mode only after checking the whole job against site, quota and node limits.
     serial_gpu = counts["gpu"] == 1 and any(gpu_profile_status[key]["required_slots"] == 2 for key in viable)
     if serial_gpu:
         bounds = quota_bounds(values, profiles, gpu_ids=viable, serial_gpu=True)
-        counts, details = size_nodes(sized, gpu_limit, serial_gpu=True)
+        counts, details, modes = size_nodes(sized, 1, mode_limits, serial_gpu=True)
     available = counts.copy()
     cpu_limit = bounded(cpu_limit, bounds, "cpu", counts["gpu"])
     if cpu_limit is not None:
         counts["cpu"] = min(cpu_limit, counts["cpu"])
-    for status in gpu_profile_status.values():
-        if not serial_gpu and not status["blocked_by"] and counts["gpu"] < status["required_slots"]:
-            status["blocked_by"] = "shared-pool-limit"
+    for profile in profiles:
+        if profile.id in viable:
+            status = gpu_profile_status[profile.id]
+            demand = 1 if serial_gpu else status["required_slots"]
+            if min(counts["gpu"], modes[profile.gpu_class.sharing]) < demand:
+                status["blocked_by"] = "shared-pool-limit"
     return {
         "active_capacity": counts,
         "gpu_profiles": gpu_profile_status,
+        "gpu_mode_capacity": modes,
         "serial_gpu": serial_gpu,
         "site_limits": {"cpu_jobs": max_cpu_jobs, "gpu_slots": max_gpu_slots},
         "node_capacity_after_gpu_reserve": available,
@@ -390,21 +409,26 @@ def main():
     if args.apply_to:
         with connect(args.apply_to) as db, db.transaction():
             before = {
-                name: (size, digests, serial) for name, size, digests, serial in db.execute(
-                    "SELECT id,active_capacity,gpu_profile_digests,serial_gpu FROM execution_pools ORDER BY id FOR UPDATE"
+                name: (size, digests, serial, exclusive, paired) for name, size, digests, serial, exclusive, paired in db.execute(
+                    "SELECT id,active_capacity,gpu_profile_digests,serial_gpu,exclusive_gpu_capacity,paired_gpu_capacity "
+                    "FROM execution_pools ORDER BY id FOR UPDATE"
                 ).fetchall()
             }
             allowed = sorted(p["profile_sha256"] for p in report["gpu_profiles"].values() if not p["blocked_by"])
             for lane, value in report["active_capacity"].items():
                 if lane not in before:
                     raise ValueError(f"Missing configured dispatch lane {lane}")
+                modes = report["gpu_mode_capacity"] if lane == "gpu" else {}
                 db.execute(
-                    "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s,serial_gpu=%s WHERE id=%s",
-                    (value, allowed if lane == "gpu" else None, lane == "gpu" and report["serial_gpu"], lane),
+                    "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s,serial_gpu=%s,"
+                    "exclusive_gpu_capacity=%s,paired_gpu_capacity=%s WHERE id=%s",
+                    (value, allowed if lane == "gpu" else None, lane == "gpu" and report["serial_gpu"],
+                     modes.get("exclusive"), modes.get("paired-time-slicing"), lane),
                 )
             report["previous_capacity"] = {k: v[0] for k, v in before.items()}
             report["previous_gpu_profile_digests"] = before["gpu"][1]
             report["previous_serial_gpu"] = before["gpu"][2]
+            report["previous_gpu_mode_capacity"] = {"exclusive": before["gpu"][3], "paired-time-slicing": before["gpu"][4]}
     print(json.dumps(report, indent=2))
 
 

@@ -346,7 +346,7 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
     monkeypatch.setattr(sys, "argv", args)
     db = Mock(transaction=nullcontext)
     old = ["f" * 64]
-    db.execute.return_value.fetchall.return_value = [("cpu", 1, None, False), ("gpu", 1, old, True)]
+    db.execute.return_value.fetchall.return_value = [("cpu", 1, None, False, None, None), ("gpu", 1, old, True, 1, 0)]
     monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
     inventory = {"kind": "NodeList", "items": [pool_node("one", 1)]}
     kube = Mock()
@@ -376,7 +376,8 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
     assert result["previous_gpu_profile_digests"] == old
     assert result["reserve_per_node"]["pods"] == 1
     assert result["previous_serial_gpu"] and not result["serial_gpu"]
-    assert db.execute.call_args.args[1] == (1, [first.sha256], False, "gpu")
+    assert result["previous_gpu_mode_capacity"] == {"exclusive": 1, "paired-time-slicing": 0}
+    assert db.execute.call_args.args[1] == (1, [first.sha256], False, 1, 0, "gpu")
 
 
 @pytest.mark.parametrize("allowed,capacity,active,expected", [
@@ -392,7 +393,8 @@ def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, 
 
     spec = json.dumps({"profile_snapshot": {"gpu_class": {"sharing": "exclusive"}}})
     request = {"pool_id": "gpu", "spec": spec, "profile_digest": "frozen"}
-    pool = {"demand": 2, "active_capacity": capacity, "gpu_profile_digests": allowed, "storage_ok": True}
+    pool = {"demand": 2, "active_capacity": capacity, "gpu_profile_digests": allowed, "storage_ok": True,
+            "exclusive_gpu_capacity": None, "paired_gpu_capacity": None}
     db = Mock()
     scheduler = SchedulingRepository(db)
 
@@ -403,7 +405,7 @@ def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, 
             cursor.fetchone.return_value = pool
         else:
             assert params == ("gpu",)
-            cursor.fetchone.return_value = (active,)
+            cursor.fetchone.return_value = (active, 0)
         return cursor
 
     db.execute.side_effect = execute
@@ -425,9 +427,10 @@ def test_uncalibrated_pool_distinguishes_legacy_and_dedicated_time_slicing():
     def execute(sql, params):
         cursor = Mock()
         if "execution_pools" in sql:
-            cursor.fetchone.return_value = dict(demand=1, active_capacity=1, gpu_profile_digests=None, storage_ok=True)
+            cursor.fetchone.return_value = dict(demand=1, active_capacity=1, gpu_profile_digests=None, storage_ok=True,
+                                               exclusive_gpu_capacity=None, paired_gpu_capacity=None)
         else:
-            cursor.fetchone.return_value = (0,)
+            cursor.fetchone.return_value = (0, 0)
         return cursor
     db.execute.side_effect = execute
     scheduler = SchedulingRepository(db)
@@ -449,7 +452,7 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     kube = Mock(return_value=json.dumps({"items": [pool_node("one"), pool_node("two")]}))
     monkeypatch.setattr(tool.subprocess, "check_output", kube)
     db = Mock(transaction=nullcontext)
-    db.execute.return_value.fetchall.return_value = [("cpu", 16, None, False), ("gpu", 8, None, False)]
+    db.execute.return_value.fetchall.return_value = [("cpu", 16, None, False, None, None), ("gpu", 8, None, False, None, None)]
     monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
     args = ["sizing", "--kubeconfig", "test-only", "--config", str(config), "--max-cpu-jobs", "1",
             "--reserve-cpu", "2", "--reserve-memory-mib", "2048", "--apply-to", "no-such-credential"]
@@ -467,5 +470,7 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     assert report["active_capacity"] == {"cpu": 1, "gpu": 0}
     assert report["previous_gpu_profile_digests"] is None
     assert report["previous_serial_gpu"] is report["serial_gpu"] is False
-    update = "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s,serial_gpu=%s WHERE id=%s"
-    assert db.execute.call_args_list[1:] == [call(update, (1, None, False, "cpu")), call(update, (0, [], False, "gpu"))]
+    update = ("UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s,serial_gpu=%s,"
+              "exclusive_gpu_capacity=%s,paired_gpu_capacity=%s WHERE id=%s")
+    assert db.execute.call_args_list[1:] == [call(update, (1, None, False, None, None, "cpu")),
+                                           call(update, (0, [], False, 0, 0, "gpu"))]
