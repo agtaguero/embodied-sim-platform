@@ -337,6 +337,10 @@ def resume(credential, vault, files, *, clients=(), configurations=(), object_cr
             recheck_inventory(files, checked)
             verify_ownership()
             check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
+            # The source's last heartbeat is part of the frozen evidence, but cannot
+            # attest this mount. Require the monitor to report after ACTIVE commits.
+            db.execute("""UPDATE workstation_storage_guard
+                          SET observed_uuid=NULL, available_bytes=NULL, observed_at=NULL WHERE singleton""")
             db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
     return {"state": "ACTIVE", "instance_id": instance, "recovery_sha256": expected, "object_revisions": len(revisions)}
 

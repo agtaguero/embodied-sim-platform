@@ -157,6 +157,60 @@ def test_optional_guard_is_not_enrollment_evidence(postgres_credentials, pilot_l
         review(credential, instance, Guard.from_layout(pilot_layout, 30))
 
 
+def test_joint_restore_requires_a_new_storage_observation(
+    postgres_credentials, empty_postgres_target, pilot_layout, tmp_path, monkeypatch
+):
+    import psycopg
+    from local_platform.migration.importer import activate
+    from local_platform.migration.postgres_backup import backup, restore, resume
+    from local_platform.migration.reverse import freeze_target
+    from local_platform.migration.workstation_guard import Guard, review
+    from local_platform.persistence.freeze import claim_application_root
+    from local_platform.persistence.postgres import connect
+
+    credential, _ = postgres_credentials
+    files, vault, target = [tmp_path / name for name in ("files", "vault", "recovered")]
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    monkeypatch.delenv("SIM_PLATFORM_CLUSTER_CONFIG", raising=False)
+    monkeypatch.delenv("SIM_PLATFORM_EXECUTION_BACKEND", raising=False)
+    guard = Guard.from_layout(pilot_layout, 3600)
+    observation = "SELECT observed_uuid,available_bytes,observed_at FROM workstation_storage_guard"
+    with connect(credential) as source:
+        instance, = source.execute("SELECT instance_id FROM domain_authority").fetchone()
+        review(credential, instance, guard, enroll_empty=True)
+        activate(credential, empty=True)
+        claim_application_root(files).close()
+        source.execute("SELECT report_workstation_storage(%s,%s)", (guard.volume, guard.warning))
+        assert review(credential, instance, guard)["storage_admission_open"]
+        frozen = source.execute(observation).fetchone()
+        freeze_target(credential, files)
+        digest = backup(credential, files, vault)["sha256"]
+    restore(empty_postgres_target, vault, target, recovery_sha256=digest)
+    with connect(empty_postgres_target) as db:
+        # The frozen copy must still match the exact backup, even when its heartbeat has not expired.
+        assert db.execute(observation).fetchone() == frozen
+        resume(empty_postgres_target, vault, target, recovery_sha256=digest)
+        assert db.execute(observation).fetchone() == (None, None, None)
+        stage = "SELECT stage_public_input('task:dataset_import','restored')"
+        for sample in (None, (uuid4(), guard.warning), (guard.volume, guard.stop - 1)):
+            if sample:
+                db.execute("SELECT report_workstation_storage(%s,%s)", sample)
+            with pytest.raises(ValueError, match="fresh"):
+                review(empty_postgres_target, instance, guard)
+            with pytest.raises(psycopg.Error) as paused:
+                db.execute(stage)
+            assert paused.value.sqlstate == "P0503"
+        db.execute("SELECT report_workstation_storage(%s,%s)", (guard.volume, guard.stop))
+        with pytest.raises(RuntimeError, match="frozen recovery point"):
+            resume(empty_postgres_target, vault, target, recovery_sha256=digest)
+        assert review(empty_postgres_target, instance, guard)["storage_admission_open"]
+        ticket, = db.execute(stage).fetchone()
+        db.execute("SELECT release_public_input(%s)", (ticket,))
+    with connect(credential) as source:
+        assert source.execute(observation).fetchone() == frozen
+        assert source.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+
+
 def test_empty_authority_with_prior_task_is_not_an_unused_pilot(postgres_credentials, controllers, pilot_layout):
     from local_platform.persistence.postgres import connect
     from local_platform.migration.workstation_guard import Guard, review

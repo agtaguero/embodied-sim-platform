@@ -1,9 +1,10 @@
 """Offline fault injection for the frozen PostgreSQL handoff and real controller locks."""
 
-from contextlib import nullcontext
+from contextlib import closing, nullcontext
 from hashlib import sha256
 import os
 from shutil import copytree
+import sqlite3
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -16,14 +17,21 @@ from local_platform.persistence import postgres
 from local_platform.persistence.freeze import MARKER, OWNER, claim_application_root, ownership
 
 
+@pytest.fixture
+def storage_guard():
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute("CREATE TABLE workstation_storage_guard(singleton, observed_uuid, available_bytes, observed_at)")
+        yield db
+
+
 @pytest.mark.parametrize("failure", [
     "valid", "missing", "wrong-source", "wrong-digest", "symlink", "legacy-freeze", "empty",
     "empty-with-binding", "empty-with-sqlite", "wrong-instance", "db-digest", "changed-on-check",
     "domain-mismatch", "replaced-instance",
     "added", "missing-file", "resized", "rewritten", "replaced", "aliased", "swapped-volume",
-    "replaced-lock", "stale-document", "duplicate-record", "wrong-bytes",
+    "replaced-lock", "stale-document", "duplicate-record", "wrong-bytes", "activation-error",
 ])
-def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, failure):
+def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, failure, storage_guard):
     vault = tmp_path / "vault"
     files = tmp_path / "files"
     files.mkdir()
@@ -74,9 +82,13 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
         "state": "FROZEN", "instance_id": instance, "source_id": source,
         "snapshot_sha256": "e" * 64 if failure == "db-digest" else digest,
     }
+    observation = [(1, str(uuid4()), 300, 123)] if migrated else []
+    with storage_guard:
+        storage_guard.executemany("INSERT INTO workstation_storage_guard VALUES(?,?,?,?)", observation)
 
     class Database:
-        transaction = nullcontext
+        def transaction(self):
+            return storage_guard
 
         def execute(self, sql):
             if sql.startswith("SELECT state,"):
@@ -85,11 +97,14 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
             if sql.startswith("UPDATE domain_authority SET state='ACTIVE'"):
                 with pytest.raises(BlockingIOError):
                     ownership(files, exclusive=False).close()
+                if failure == "activation-error":
+                    raise RuntimeError("Activation failed")
                 authority["state"] = "ACTIVE"
                 return
             if sql.startswith("SELECT namespace"):
                 return []
-            assert sql.startswith("SET TRANSACTION")
+            if not sql.startswith("SET TRANSACTION"):
+                return storage_guard.execute(sql)
 
     for module in (postgres, recovery):
         monkeypatch.setattr(module, "connect", lambda _: nullcontext(Database()))
@@ -140,6 +155,9 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
     client = Mock(namespace="jobs", list_jobs=jobs, list_pods=lambda: [])
     if failure in {"valid", "empty"}:
         assert recovery.resume(None, vault, files, clients=[client])["state"] == "ACTIVE"
+        assert storage_guard.execute("SELECT * FROM workstation_storage_guard").fetchall() == (
+            [(1, None, None, None)] if migrated else []
+        )
         assert measured.call_count == int(migrated)
         with claim_application_root(files):
             assert authority["state"] == "ACTIVE"
@@ -147,6 +165,7 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
         with pytest.raises((ValueError, RuntimeError)):
             recovery.resume(None, vault, files, clients=[client])
         assert authority["state"] == "FROZEN"
+        assert storage_guard.execute("SELECT * FROM workstation_storage_guard").fetchall() == observation
         if failure in {"added", "missing-file", "resized", "rewritten", "replaced", "aliased", "wrong-bytes"}:
             measured.assert_called_once_with(member)
     with ownership(files, exclusive=True):

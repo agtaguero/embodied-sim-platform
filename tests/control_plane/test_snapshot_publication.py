@@ -6,6 +6,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+from shutil import copytree
 import sqlite3
 import subprocess
 import sys
@@ -347,7 +348,7 @@ def test_lost_marker_publication_never_adopts_the_stale_vault(source, tmp_path, 
     link = os.link
 
     def fail(src, dst, **kwargs):
-        if dst == source / freeze.MARKER:
+        if Path(dst).name == freeze.MARKER:
             snapshot.verify_snapshot(vault, snapshot.read_manifest(vault))
             with pytest.raises(BlockingIOError):
                 freeze.claim_application_root(source)
@@ -368,6 +369,91 @@ def test_lost_marker_publication_never_adopts_the_stale_vault(source, tmp_path, 
     assert orphan["source_id"] != fresh["source_id"]
     assert orphan["files"] != fresh["files"]
     snapshot.verify_snapshot(vault, orphan)
+
+
+@pytest.mark.parametrize("fault", ["root", "lock", "binding", "during-link"])
+def test_freeze_cannot_mark_a_different_source_after_vault_publication(source, tmp_path, monkeypatch, fault):
+    vault, prior = tmp_path / "vault", tmp_path / "prior"
+    publish, link = snapshot._publish_snapshot, os.link
+
+    def exchange():
+        source.rename(prior)
+        copytree(prior, source)
+
+    def published(*args):
+        result = publish(*args)
+        if fault == "root":
+            exchange()
+        elif fault == "lock":
+            (source / freeze.OWNER).rename(prior)
+            (source / freeze.OWNER).touch()
+        elif fault == "binding":
+            (source / "database-authority.json").write_text("{}")
+        return result
+
+    def linking(src, dst, **kwargs):
+        if fault == "during-link" and Path(dst).name == freeze.MARKER:
+            exchange()
+        link(src, dst, **kwargs)
+
+    monkeypatch.setattr(snapshot, "_publish_snapshot", published)
+    monkeypatch.setattr(os, "link", linking)
+    with pytest.raises(ValueError, match="ownership lock|PostgreSQL"):
+        snapshot.capture(source, vault)
+    assert not (source / freeze.MARKER).exists()
+    manifest = snapshot.read_manifest(vault)
+    snapshot.verify_snapshot(vault, manifest)
+    if fault == "during-link":
+        assert json.loads((prior / freeze.MARKER).read_bytes())["source_id"] == manifest["source_id"]
+    elif fault == "root":
+        writable(prior)
+
+
+@pytest.mark.parametrize("fault", ["marker", "lock"])
+def test_snapshot_retry_detects_a_changed_freeze_during_verification(source, tmp_path, monkeypatch, fault):
+    vault = tmp_path / "vault"
+    original = snapshot.capture(source, vault)
+    marker = source / freeze.MARKER
+    expected = json.loads(marker.read_bytes())
+    verify = snapshot.verify_frozen_state
+
+    def replace(root, manifest):
+        result = verify(root, manifest)
+        if fault == "marker":
+            expected["source_id"] = str(uuid4())
+            marker.write_text(json.dumps(expected))
+        else:
+            (root / freeze.OWNER).rename(tmp_path / "prior-lock")
+            (root / freeze.OWNER).touch()
+        return result
+
+    monkeypatch.setattr(snapshot, "verify_frozen_state", replace)
+    with pytest.raises(ValueError, match="changed"):
+        snapshot.capture(source, vault)
+    assert json.loads(marker.read_bytes()) == expected
+    assert snapshot.read_manifest(vault) == original
+
+
+def test_freeze_cannot_use_a_directory_exchanged_only_while_opening(source, tmp_path, monkeypatch):
+    original, replacement = tmp_path / "prior", tmp_path / "replacement"
+    open_file = os.open
+
+    def swapped(path, flags, *args, **kwargs):
+        if path == source and flags & os.O_DIRECTORY:
+            source.rename(original)
+            source.mkdir()
+            try:
+                return open_file(path, flags, *args, **kwargs)
+            finally:
+                source.rename(replacement)
+                original.rename(source)
+        return open_file(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", swapped)
+    with pytest.raises(ValueError, match="ownership lock"):
+        snapshot.capture(source, tmp_path / "vault")
+    assert not list(replacement.iterdir())
+    writable(source)
 
 
 def test_process_exit_during_copy_leaves_source_open_and_keeps_partial_vault(source, tmp_path):

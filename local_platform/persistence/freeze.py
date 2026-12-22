@@ -45,7 +45,9 @@ def legacy_ownership(root):
     root = ordinary_path(root)
     with ExitStack() as stack:
         owner = stack.enter_context(ownership(root, exclusive=True))
-        identity = root.lstat()
+        directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        stack.callback(os.close, directory)
+        identity = os.fstat(directory)
         handles = {root / OWNER: owner}
         for name in (
             "execution-capacity.owner.lock",
@@ -64,13 +66,13 @@ def legacy_ownership(root):
             handles[path] = handle
 
         def verify_ownership():
-            """A renamed directory or replaced lock can leave the process locking another volume."""
+            """Return the borrowed root descriptor only while the path and all locks still match."""
             try:
                 if os.path.samestat(identity, ordinary_path(root).lstat()) and all(
                     os.path.samestat(os.fstat(handle.fileno()), ordinary_path(path).lstat())
                     for path, handle in handles.items()
                 ):
-                    return
+                    return directory
             except (FileNotFoundError, NotADirectoryError):
                 pass
             raise ValueError("Migration root or ownership lock changed while held")
@@ -200,11 +202,34 @@ def require_legacy_source(root):
         raise ValueError("Cannot freeze a PostgreSQL file root as a legacy source")
 
 
+def _publish_freeze(value, verify_source):
+    # Link and clean up relative to the locked directory even if its name is
+    # exchanged during publication. The link must never replace another freeze.
+    directory = verify_source()
+    temporary = f".{MARKER}.{uuid4()}"
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(value, stream)
+            stream.flush()
+            os.fsync(fd)
+        verify_source()
+        os.link(temporary, MARKER, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
+    finally:
+        os.unlink(temporary, dir_fd=directory)
+    os.fsync(directory)
+
+
 @contextmanager
 def freeze_for_snapshot(root):
     """Exclude writers during capture, then persist the freeze only after vault publication."""
     require_legacy_source(root)
-    with legacy_ownership(root):
+    with legacy_ownership(root) as verify_ownership:
+        def verify_source():
+            directory = verify_ownership()
+            require_legacy_source(root)
+            return directory
+
         require_legacy_source(root)
         if pending := unclosed_work(root):
             raise RuntimeError("Legacy work has not drained: " + json.dumps(pending, sort_keys=True))
@@ -212,7 +237,8 @@ def freeze_for_snapshot(root):
         if os.path.lexists(marker):
             if marker.is_symlink() or not marker.is_file():
                 raise ValueError("Expected an ordinary freeze marker")
-            previous = json.loads(marker.read_bytes())
+            raw = marker.read_bytes()
+            previous = json.loads(raw)
             if (
                 not isinstance(previous, dict) or previous.get("schema") != FROZEN_SCHEMA
                 or set(previous) - {"schema", "source_id", "target"}
@@ -220,18 +246,17 @@ def freeze_for_snapshot(root):
             ):
                 raise ValueError("Unrecognized or legacy freeze marker requires offline authority reconciliation")
             yield previous
+            verify_source()
+            if marker.is_symlink() or not marker.is_file() or marker.read_bytes() != raw:
+                raise ValueError("Frozen source marker changed during snapshot verification")
             return
 
         value = {"schema": FROZEN_SCHEMA, "source_id": str(uuid4())}
         yield value
-        # A crash before this link can leave a sealed vault, but never a partial
-        # source marker. A later capture uses a fresh identity and cannot adopt it.
-        with tempfile.NamedTemporaryFile(dir=root, mode="w") as stream:
-            json.dump(value, stream)
-            stream.flush()
-            os.fsync(stream.fileno())
-            os.link(stream.name, marker)
-            sync_directory(root)
+        # The vault is durable now. If ownership changed during the copy,
+        # leave it unselected instead of freezing a replacement source.
+        _publish_freeze(value, verify_source)
+        verify_source()
 
 
 def claim_application_root(root):
