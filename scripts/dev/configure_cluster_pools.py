@@ -10,7 +10,7 @@ from local_platform.cluster_execution.configuration import ClusterConfiguration,
 from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready, physical_gpu_slots
 from local_platform.cluster_execution.models import resource_quantity
 from local_platform.cluster_execution.profile_v2 import REQUIRED
-from local_platform.persistence.postgres import connect
+from local_platform.persistence.postgres import connect, require_schema
 from scripts.dev.cluster_quota import node_pod_capacity, pod_demand, quota_limit
 
 
@@ -408,6 +408,7 @@ def main():
     report["configuration_check"] = check
     if args.apply_to:
         with connect(args.apply_to) as db, db.transaction():
+            require_schema(db)
             before = {
                 name: (size, digests, serial, exclusive, paired) for name, size, digests, serial, exclusive, paired in db.execute(
                     "SELECT id,active_capacity,gpu_profile_digests,serial_gpu,exclusive_gpu_capacity,paired_gpu_capacity "

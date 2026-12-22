@@ -135,11 +135,26 @@ sys.modules["boto3"] = types.SimpleNamespace(client=unavailable)
 
 def test_control_checks_the_two_real_entry_points_without_starting_either(tmp_path):
     result = python_probe(tmp_path, "control")
-    assert check_output(result, "control") == ["simulation-excluded", "control-entry-points", "postgres-s3-imports"]
+    assert check_output(result, "control") == [
+        "simulation-excluded", "control-entry-points", "postgres-s3-imports", "storage-guard", "business-schema",
+    ]
+
+
+@pytest.mark.parametrize("change", ["missing", "edited"])
+def test_control_rejects_an_image_from_another_migration_sequence(tmp_path, change):
+    before = f"""
+sys.path.insert(0, {str(ROOT)!r})
+from local_platform.persistence import postgres
+rows = postgres._versions()
+postgres._versions = lambda: rows[:-1] if {change!r} == "missing" else [(1, "0" * 64, "")] + rows[1:]
+"""
+    result = python_probe(tmp_path, "control", before)
+    assert result.returncode and "business migrations" in result.stderr and '"checks"' not in result.stdout
 
 
 @pytest.mark.parametrize("fault", [
     'sys.modules["boto3"] = None',
+    'sys.modules["local_platform.migration.workstation_guard"] = None',
     'sys.modules["mujoco"] = sys.modules["sys"]',
     'sys.modules["local_platform.app.split_api"] = types.SimpleNamespace(create_api=lambda required: None)',
     'sys.modules["local_platform.app.orchestrator"] = types.SimpleNamespace(main=None)',

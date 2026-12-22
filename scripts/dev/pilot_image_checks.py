@@ -1,10 +1,11 @@
 """Fixed, offline CPU smoke checks for the first three workstation images.
 
-These snippets also run in images built before this helper existed. They do
-not start a service, read site settings or produce release qualifications.
+A reviewed job also checks the candidate control image against the source
+of the maintenance tools. No service is started or release qualified.
 """
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -31,11 +32,16 @@ from psycopg import connect
 from uvicorn import run
 from local_platform.app.orchestrator import main
 from local_platform.app.split_api import create_api
+from local_platform.migration.workstation_guard import review
+from local_platform.persistence.postgres import _versions
 
 if not all(callable(entry) for entry in (client, connect, run, main, create_api)):
     raise RuntimeError("Missing control entry point")
 signature(main).bind()
 signature(create_api).bind()
+signature(review).bind(None, None, None, enroll_empty=True)
+if [digest for _, digest, _ in _versions()] != expected_migrations:
+    raise RuntimeError("Control image and pilot tools have different business migrations")
 """
 
 _DATA = """\
@@ -97,8 +103,15 @@ def command(role: str) -> list[str]:
     if type(role) is not str or role not in {"control", "worker-data", "web"}:
         raise ValueError("Expected control, web or worker-data")
     if role == "control":
-        checks = ["simulation-excluded", "control-entry-points", "postgres-s3-imports"]
-        script = _CONTROL
+        checks = ["simulation-excluded", "control-entry-points", "postgres-s3-imports", "storage-guard", "business-schema"]
+        # Bind the Job to the reviewing tools, not to whatever SQL an older
+        # candidate reports about itself. No Python dependencies on the host.
+        directory = Path(__file__).resolve().parents[2] / "local_platform/persistence/migrations"
+        paths = sorted(directory.glob("[0-9][0-9][0-9]_*.sql"))
+        if not paths or any(int(p.name[:3]) != n for n, p in enumerate(paths, 1)):
+            raise ValueError("Incomplete pilot business migrations")
+        digests = [sha256(p.read_bytes()).hexdigest() for p in paths]
+        script = f"expected_migrations = {digests!r}\n" + _CONTROL
     elif role == "worker-data":
         checks = ["dataset-handlers", "episode-roundtrip", "alignment-rejection", "checksum-rejection"]
         script = _DATA

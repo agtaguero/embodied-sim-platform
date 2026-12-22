@@ -444,6 +444,14 @@ def test_calibrated_gpu_lane_dispatches_a_whole_job_until_actual_reclamation(
         tool.main()
         return json.loads(capsys.readouterr().out)
 
+    from local_platform.persistence import postgres
+    versions = postgres._versions()
+    mismatch = versions[:-1] if pair_first else [(1, "0" * 64, "")] + versions[1:]
+    with monkeypatch.context() as patch:
+        patch.setattr(postgres, "_versions", lambda scope: mismatch)
+        with pytest.raises(RuntimeError, match="schema version or migration digest"):
+            size(1)
+    # The rejected write must not have enabled serial dispatch.
     plan = size(1)
     assert plan["serial_gpu"] and not plan["previous_serial_gpu"]
     assert plan["active_capacity"]["gpu"] == 1

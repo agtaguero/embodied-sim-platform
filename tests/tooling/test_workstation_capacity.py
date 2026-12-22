@@ -345,6 +345,7 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
             "--reserve-cpu", "1", "--reserve-memory-mib", "1024", "--apply-to", "no-such-credential"]
     monkeypatch.setattr(sys, "argv", args)
     db = Mock(transaction=nullcontext)
+    monkeypatch.setattr(tool, "require_schema", Mock())
     old = ["f" * 64]
     db.execute.return_value.fetchall.return_value = [("cpu", 1, None, False, None, None), ("gpu", 1, old, True, 1, 0)]
     monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
@@ -464,6 +465,14 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     kube.assert_not_called()
     db.execute.assert_not_called()
     monkeypatch.setattr(sys, "argv", [*args, "--node-selector", "pool=batch"])
+    schema = Mock(side_effect=RuntimeError("incompatible schema"))
+    monkeypatch.setattr(tool, "require_schema", schema)
+    with pytest.raises(RuntimeError, match="incompatible schema"):
+        tool.main()
+    schema.assert_called_once_with(db)
+    db.execute.assert_not_called()
+    kube.reset_mock()
+    schema.side_effect = None
     tool.main()
     kube.assert_called_once_with(["kubectl", "--kubeconfig", "test-only", "get", "nodes", "-l", "pool=batch", "-o", "json"])
     report = json.loads(capsys.readouterr().out)
