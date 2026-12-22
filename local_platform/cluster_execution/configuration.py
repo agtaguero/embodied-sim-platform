@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 import re
 from urllib.parse import urlsplit
 
-from local_platform.execution_capacity.resources import Resources
+from local_platform.execution_capacity.resources import MAX_QUANTITY, Resources
 from .models import dns_label, document_digest, handler_name, identifier
 
 
@@ -184,7 +184,7 @@ class ClusterProfile:
                     or not re.fullmatch(r"[0-9a-f]{64}", str(binding["sha256"]))
                     or type(binding["file_count"]) is not int or not 0 < binding["file_count"] <= 250_000
                     or type(binding["expanded_bytes"]) is not int
-                    or not 0 < binding["expanded_bytes"] < self.resources.ephemeral_storage_mib * 1024**2):
+                    or not 0 < binding["expanded_bytes"] <= MAX_QUANTITY):
                 raise ValueError("A native source requires an immutable revision and bounded registered layout")
             parse_ref(binding["ref"], "default")
             layout(binding["layout"])
@@ -324,6 +324,11 @@ class ClusterProfile:
             fields.update(policy)
         return fields
 
+    def check_source_scratch(self):
+        """Check the lower bound for per-job staging. Admission adds the archive, model and task files."""
+        if self.source_artifact and self.source_artifact["expanded_bytes"] >= self.resources.ephemeral_storage_mib * 1024**2:
+            raise ValueError("Expanded native source exceeds job storage without a fixed input volume")
+
     def paired_vram(self, reserve_mib):
         """The container requests are additive. The physical device has one reserve."""
         from .profile_v2 import peer_role
@@ -432,6 +437,15 @@ class ClusterConfiguration:
             raise ValueError("The published-model volume name is reserved for model input claims")
         from .artifact_store.evaluation_inputs import validate_replicas
         validate_replicas(self)
+        # Only the site knows which immutable inputs are staged outside the Pod's scratch space.
+        for key, profile in self.profiles.items():
+            cached_generation = (
+                self.generation_publication and self.generation_publication["recipes"]
+                and key in self.routes.values() and profile.external_host is None
+                and set(profile.handlers) == {"generation.freeze", "cli.generation"}
+            )
+            if key not in self.evaluation_input_replicas and not cached_generation:
+                profile.check_source_scratch()
         from local_platform.native.evaluation_warmup import ADAPTERS
         for profile_id, seconds in self.evaluation_warmup_seconds.items():
             profile = self.profiles.get(profile_id)

@@ -67,6 +67,27 @@ def test_all_public_recipes_share_inputs_only_within_each_demonstration(releases
     assert len(set(keys.values())) == 20 and len(targets) == 31
 
 
+def test_only_a_dedicated_publication_can_use_the_generation_volume_for_large_sources(releases):
+    config, rows = releases
+    recipe = max(rows, key=lambda r: select(config, r).source_artifact["expanded_bytes"])
+    old = select(config, recipe)
+    assert old.source_artifact["expanded_bytes"] > 1024**2
+    profile = replace(old, resources=replace(old.resources, ephemeral_storage_mib=1))
+    profiles = {**config.profiles, profile.id: profile}
+    small = replace(config, profiles=profiles)
+    published = binding(small, profile, recipe)
+    invocation = {"generation_release": published, "recipe_id": recipe["id"]}
+    accepted = worker_binding(small, profile, "generation.freeze", invocation, lookup_recipe={recipe["id"]: recipe}.get)
+    assert accepted["claim"] == small.generation_publication["claim"]
+    with pytest.raises(ValueError):
+        worker_binding(small, profile, "generation.freeze", {}, lookup_recipe={recipe["id"]: recipe}.get)
+    for change in ({"generation_publication": None},
+                   {"generation_publication": {"claim": "unbound", "recipes": {}}},
+                   {"profiles": {**profiles, profile.id: replace(profile, handlers=(*profile.handlers, "service.native"))}}):
+        with pytest.raises(ValueError, match="source.*storage"):
+            replace(small, **change)
+
+
 def test_reject_cross_source_preset_and_unallocated_device_before_freezing(releases):
     config, rows = releases
     recipe = next(r for r in rows if r["task_id"] == "PickCube-v1" and "teleop" in r["id"])

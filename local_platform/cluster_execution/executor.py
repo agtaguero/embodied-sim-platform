@@ -146,6 +146,9 @@ class ClusterExecutor(AttemptProtocol):
         replica = config.evaluation_input_replicas.get(profile.id) if objects and not prepared else None
         if replica and not any(envelope["payload"].get(area + "_inputs") for area in ("source", "model")):
             replica = None
+        # A queued snapshot can outlive the site's replica. Recheck before creating a new Job.
+        if not prepared and not replica:
+            profile.check_source_scratch()
         if objects:
             bound = {"sizeLimit":f"{requirements.ephemeral_storage_mib}Mi"}
             if prepared:
