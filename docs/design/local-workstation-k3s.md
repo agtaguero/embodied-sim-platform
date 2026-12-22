@@ -650,6 +650,8 @@ PostgreSQL、SeaweedFS 的归档及相应检查材料和五个 Python 依赖。
 仅需模板时三步统一使用 `--include-device-chart`，共 18 件。已有插件且无需模板时省略两种选项。
 上例的 `--include-device-image` 同时携带模板、Chart 索引、NVIDIA 官方镜像索引和单平台 OCI 归档，
 共 20 件。不含自研镜像、模型、现场配置或凭据。传输不导入镜像，也不绑定标签。
+接收端 `--verify` 在核对归档摘要后还会对照上游索引，检查 PostgreSQL、SeaweedFS 和可选设备插件
+的单平台布局、子清单、配置及每个镜像层的摘要。仅预览或复制不执行这项读回。
 
 插件归档按[官方标签](https://github.com/NVIDIA/k8s-device-plugin/tree/v0.20.2)对应的源码提交、
 镜像索引和 linux/amd64 子清单固定。使用前核对 `nvidia-device-plugin.index` 和

@@ -9,6 +9,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 from zipfile import ZipFile
 
 import pytest
@@ -37,6 +38,43 @@ def blob(store, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     return dict(sha256=digest, bytes=len(data))
+
+
+def service_image(store, role, fault=None):
+    platform = dict(os="linux", architecture="amd64")
+    files = {"oci-layout": b'{"imageLayoutVersion":"1.0.0"}'}
+
+    def entry(data, media):
+        value = json.dumps(data).encode() if isinstance(data, dict) else data
+        identity = sha256(value).hexdigest()
+        files["blobs/sha256/" + identity] = value
+        return dict(mediaType=media, digest="sha256:" + identity, size=len(value))
+
+    config = entry(dict(platform, architecture="arm64") if fault == "configuration" else platform,
+                   "application/vnd.oci.image.config.v1+json")
+    layer = entry(role.encode(), "application/vnd.oci.image.layer.v1.tar")
+    image = kit.oci.MANIFEST[0]
+    manifest = entry(dict(schemaVersion=2, mediaType=image, config=config, layers=[layer]), image)
+    manifest["platform"] = platform
+    layout = dict(schemaVersion=2, mediaType=kit.oci.INDEX[0], manifests=[manifest])
+    index = blob(store, json.dumps(layout).encode())
+    if fault == "manifest":
+        layout["manifests"] = [dict(manifest, digest="sha256:" + "f" * 64)]
+    files["index.json"] = json.dumps(layout).encode()
+    member = "blobs/sha256/" + layer["digest"][7:]
+    if fault == "missing":
+        del files[member]
+    elif fault == "layer":
+        files[member] = b"x" * len(files[member])
+    buffer = BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as bundle:
+        for name, data in files.items():
+            item = tarfile.TarInfo(name)
+            item.size = len(data)
+            bundle.addfile(item, BytesIO(data))
+    archive = blob(store, b"not an archive" if fault == "tar" else buffer.getvalue())
+    return dict(manifest=manifest["digest"], index_sha256=index["sha256"], index_bytes=index["bytes"],
+                archive_sha256=archive["sha256"], archive_bytes=archive["bytes"])
 
 
 @pytest.fixture
@@ -74,17 +112,12 @@ def store(tmp_path, monkeypatch):
                            files=files, device_chart=chart, wheels=wheels))
 
     services, images = {}, {}
-    for role in ("postgres", "seaweedfs", "distribution"):
-        archive = blob(source, role.encode())
-        row = services[role] = dict(archive_sha256=archive["sha256"], archive_bytes=archive["bytes"])
-        if role == "distribution":
-            row["url"] = "https://example.org/registry.tar.gz"
-            continue
-        manifest = "sha256:" + sha256((role + " manifest").encode()).hexdigest()
-        entry = dict(digest=manifest, mediaType=kit.oci.MANIFEST[0], platform=dict(os="linux", architecture="amd64"))
-        index = blob(source, json.dumps(dict(schemaVersion=2, mediaType=kit.oci.INDEX[0], manifests=[entry])).encode())
-        row.update(index_sha256=index["sha256"], index_bytes=index["bytes"], manifest=manifest)
-        images[role] = dict(digest="sha256:" + index["sha256"], upstream="example.invalid/" + role)
+    archive = blob(source, b"distribution")
+    services["distribution"] = dict(archive_sha256=archive["sha256"], archive_bytes=archive["bytes"],
+                                    url="https://example.org/registry.tar.gz")
+    for role in ("postgres", "seaweedfs"):
+        row = services[role] = service_image(source, role)
+        images[role] = dict(digest="sha256:" + row["index_sha256"], upstream="example.invalid/" + role)
     save(root / SERVICES, dict(platform=platform, schema="sim-platform-regression-services.v1", services=services))
     save(root / IMAGES, images)
     return source
@@ -193,18 +226,38 @@ def test_chart_is_opt_in_and_bound_to_the_reviewed_selection(store, tmp_path, ca
     assert run(capsys, moved, option, *verify)["verified"]
 
 
-def add_device_image(store):
+def add_device_image(store, fault=None):
     source = kit.ROOT / BOOT
     boot = json.loads(source.read_bytes())
-    digest = "sha256:" + "d" * 64
-    entry = dict(digest=digest, mediaType=kit.oci.MANIFEST[0], platform=dict(os="linux", architecture="amd64"))
-    index = blob(store, json.dumps(dict(schemaVersion=2, mediaType=kit.oci.INDEX[0], manifests=[entry])).encode())
-    archive = blob(store, b"device OCI transfer")
     boot["device_image"] = dict(repository="nvcr.io/nvidia/k8s-device-plugin", tag="v1.2.3", source_commit="a" * 40,
-                                manifest=digest, index_sha256=index["sha256"], index_bytes=index["bytes"],
-                                archive_sha256=archive["sha256"], archive_bytes=archive["bytes"])
+                                **service_image(store, "nvidia-device-plugin", fault))
     save(source, boot)
     return boot
+
+
+@pytest.mark.parametrize("role,fault", [
+    ("postgres", "manifest"), ("seaweedfs", "configuration"), ("nvidia-device-plugin", "layer"),
+    ("nvidia-device-plugin", "missing"), ("nvidia-device-plugin", "tar"),
+])
+def test_matching_outer_checksums_do_not_certify_invalid_image_contents(store, tmp_path, capsys, role, fault):
+    # Lock the exact bytes of an invalid archive. The transfer itself should still succeed.
+    flags = []
+    if role == "nvidia-device-plugin":
+        add_device_image(store, fault)
+        flags.append("--include-device-image")
+    else:
+        services = json.loads((kit.ROOT / SERVICES).read_bytes())
+        row = services["services"][role] = service_image(store, role, fault)
+        images = json.loads((kit.ROOT / IMAGES).read_bytes())
+        images[role]["digest"] = "sha256:" + row["index_sha256"]
+        save(kit.ROOT / IMAGES, images)
+        save(kit.ROOT / SERVICES, services)
+    preview = run(capsys, store, *flags)
+    target = tmp_path / "invalid"
+    run(capsys, store, *flags, *copy(target, preview))
+    store.rename(tmp_path / "offline")
+    error = reject(capsys, target / "materials", *flags, "--verify", "--selection-sha256", preview["selection_sha256"])
+    assert "OCI" in error and role in error
 
 
 def test_device_image_carries_its_chart_and_can_be_verified_after_disconnect(store, tmp_path, capsys):

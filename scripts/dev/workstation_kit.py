@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import tarfile
 
 from . import release_oci as oci, run_candidate_tool, transfer_build_inputs
 from .build_capability_image import linux_wheel_candidate
@@ -171,7 +172,7 @@ def _read(path, info):
 
 def _metadata(store, selection, observed):
     """Use the same pinned small byte strings for release checks and transfer."""
-    snapshots = {}
+    snapshots, images = {}, {}
     files, artifacts = selection["files"], selection["artifacts"]
 
     def read(name):
@@ -193,9 +194,11 @@ def _metadata(store, selection, observed):
             raise ValueError("Release checksum mismatch: " + checksum)
     for role, expected in selection["manifests"].items():
         data, pin = read(role + ".index")
-        if oci.descriptor(data.decode(), {"digest": "sha256:" + pin}, PLATFORM)["digest"] != expected:
+        selected = oci.descriptor(data.decode(), {"digest": "sha256:" + pin}, PLATFORM)
+        if selected["digest"] != expected:
             raise ValueError("Unexpected linux/amd64 manifest: " + role)
-    return snapshots
+        images.setdefault(artifacts[role + ".archive"], []).append((role, selected))
+    return snapshots, images
 
 
 def _verify(store, selection, raw, catalog, observed):
@@ -204,13 +207,22 @@ def _verify(store, selection, raw, catalog, observed):
         observed[path] = _status(store / path, len(expected))
         if _read(store / path, observed[path]) != expected:
             raise ValueError("Workstation metadata differs from selection: " + path)
-    snapshots = _metadata(store, selection, observed)
+    snapshots, images = _metadata(store, selection, observed)
     for path, digest in selection["files"].items():
         if path == TOOLS or path in snapshots:
             continue
         with _opened(store / path, observed[path]) as stream:
             if copy_digest(stream) != digest:
                 raise ValueError("Workstation digest mismatch: " + digest)
+            # The outer digest alone cannot prove that the archive contains the
+            # selected child. Use the same open file without extracting any members.
+            for role, selected in images.get(path, ()):
+                stream.seek(0)
+                try:
+                    with tarfile.open(fileobj=stream, mode="r:") as archive:
+                        oci.Archive(archive, selected, role).verify()
+                except (AttributeError, KeyError, tarfile.TarError, TypeError, ValueError) as exc:
+                    raise ValueError(f"Invalid OCI archive for {role}: {exc}") from exc
     # A long hash pass must not certify a directory whose earlier files have since been replaced.
     for path, before in observed.items():
         current = _status(store / path, before.st_size)
@@ -250,7 +262,8 @@ def main(argv=None):
         if missing and (copy or args.verify):
             raise ValueError("Missing workstation files: " + ", ".join(missing))
         if copy:
-            generated = {TOOLS: catalog, **_metadata(store, selection, observed)}
+            snapshots, _ = _metadata(store, selection, observed)
+            generated = {TOOLS: catalog, **snapshots}
             transfer_build_inputs._transfer(ROOT, store, selection, None, raw, args.destination, args.min_free_bytes,
                                             generated=generated)
         elif args.verify:
