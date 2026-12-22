@@ -1,4 +1,4 @@
-"""Enroll a new, empty pilot database or verify its active storage guard. No role changes."""
+"""Enroll, recover or verify single-volume workstation storage admission. No role changes."""
 
 import argparse
 from dataclasses import dataclass
@@ -63,6 +63,22 @@ class Guard:
             if not quantity(spec["stop"]) <= quantity(spec["warning"]) < 2**63:
                 raise ValueError("Expected ordered storage thresholds within PostgreSQL bigint")
         return cls(primary, quantity(volume["stop"]), quantity(volume["warning"]), heartbeat)
+
+
+def replacement_for_restore(db, previous_uuid, layout, digest):
+    """Check a pinned disk replacement inside the final, locked recovery transaction."""
+    row = db.execute(
+        """SELECT expected_uuid,stop_bytes,warn_bytes,heartbeat_seconds
+             FROM workstation_storage_guard WHERE singleton FOR UPDATE"""
+    ).fetchone()
+    if not row or row[0] != UUID(previous_uuid):
+        raise ValueError("Expected the enrolled frozen volume before replacing storage")
+    target = Guard.from_layout(_layout(layout, digest), row[3])
+    if target.volume == row[0]:
+        raise ValueError("Omit the replacement option when restoring to the same volume")
+    if (target.stop, target.warning) != row[1:3]:
+        raise ValueError("Volume replacement cannot change the frozen storage thresholds")
+    return {"previous_uuid": str(row[0]), "expected_uuid": str(target.volume), "layout_sha256": digest}
 
 
 def review(credential, instance, guard, *, enroll_empty=False):

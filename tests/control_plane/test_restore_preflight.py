@@ -71,6 +71,16 @@ def test_recovery_command_rejects_an_unselected_valid_vault_before_io(tmp_path, 
         assert not list(files.iterdir())
 
 
+def test_replacing_a_restored_disk_needs_an_independent_recovery_pin(tmp_path, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Unpinned replacement reached recovery")
+
+    monkeypatch.setattr(backup, "read_recovery", unexpected)
+    replacement = (str(uuid4()), str(tmp_path / "replacement.json"), "a" * 64)
+    with pytest.raises(ValueError, match="recovery digest"):
+        backup.resume(None, tmp_path, tmp_path, replace_storage_volume=replacement)
+
+
 def test_empty_check_excludes_only_system_prefixes():
     with closing(sqlite3.connect(":memory:")) as db:
         db.executescript("""

@@ -294,8 +294,11 @@ def restore(credential, vault, destination, *, object_credential=None, recovery_
             "object_revisions": len(revisions)}
 
 
-def resume(credential, vault, files, *, clients=(), configurations=(), object_credential=None, recovery_sha256=None):
+def resume(credential, vault, files, *, clients=(), configurations=(), object_credential=None,
+           recovery_sha256=None, replace_storage_volume=None):
     """Resume only a verified joint restore after checking affected Kubernetes namespaces."""
+    if replace_storage_volume is not None and not recovery_sha256:
+        raise ValueError("Replacing storage requires a separately retained recovery digest")
     vault = ordinary_path(vault, strict=True)
     files = ordinary_path(files, strict=True)
     report, expected = read_recovery(vault, recovery_sha256=recovery_sha256)
@@ -339,10 +342,19 @@ def resume(credential, vault, files, *, clients=(), configurations=(), object_cr
             check_file_root(files, instance, report["source_id"], report["snapshot_sha256"])
             # The source's last heartbeat is part of the frozen evidence, but cannot
             # attest this mount. Require the monitor to report after ACTIVE commits.
+            result = {"state": "ACTIVE", "instance_id": instance, "recovery_sha256": expected,
+                      "object_revisions": len(revisions)}
+            if replace_storage_volume is not None:
+                from .workstation_guard import replacement_for_restore
+
+                change = replacement_for_restore(db, *replace_storage_volume)
+                db.execute("UPDATE workstation_storage_guard SET expected_uuid=%s WHERE singleton",
+                           (change["expected_uuid"],))
+                result["storage_replacement"] = change
             db.execute("""UPDATE workstation_storage_guard
                           SET observed_uuid=NULL, available_bytes=NULL, observed_at=NULL WHERE singleton""")
             db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
-    return {"state": "ACTIVE", "instance_id": instance, "recovery_sha256": expected, "object_revisions": len(revisions)}
+    return result
 
 
 def check_remote_reclamation(client):

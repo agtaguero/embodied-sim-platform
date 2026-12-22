@@ -157,8 +157,41 @@ def test_optional_guard_is_not_enrollment_evidence(postgres_credentials, pilot_l
         review(credential, instance, Guard.from_layout(pilot_layout, 30))
 
 
+@pytest.mark.parametrize("scenario", ["valid", "not-enrolled", "same", "stop", "warn", "changed"])
+def test_restore_selects_a_distinct_guard_without_changing_policy(pilot_layout, tmp_path, scenario):
+    from hashlib import sha256
+    import json
+    from unittest.mock import Mock
+    from local_platform.migration.workstation_guard import Guard, replacement_for_restore
+
+    db = Mock()
+    guard = Guard.from_layout(pilot_layout, 45)
+    stored = (guard.volume, guard.stop, guard.warning, guard.heartbeat)
+    db.execute.return_value.fetchone.return_value = None if scenario == "not-enrolled" else stored
+    target = pilot_layout["volumes"]["fast"]
+    if scenario != "same":
+        target["uuid"] = str(uuid4())
+    if scenario == "stop":
+        target["stop"] = guard.stop - 1
+    if scenario == "warn":
+        target["warning"] = guard.warning + 1
+    layout = tmp_path / "volumes.json"
+    raw = json.dumps(pilot_layout).encode()
+    digest = sha256(raw).hexdigest()
+    layout.write_bytes(raw + (b" " if scenario == "changed" else b""))
+    args = (db, str(guard.volume), layout, digest)
+    if scenario == "valid":
+        assert replacement_for_restore(*args) == {
+            "previous_uuid": str(guard.volume), "expected_uuid": target["uuid"], "layout_sha256": digest,
+        }
+    else:
+        with pytest.raises(ValueError):
+            replacement_for_restore(*args)
+
+
+@pytest.mark.parametrize("replace_volume", [False, True], ids=["same", "replacement"])
 def test_joint_restore_requires_a_new_storage_observation(
-    postgres_credentials, empty_postgres_target, pilot_layout, tmp_path, monkeypatch
+    postgres_credentials, empty_postgres_target, pilot_layout, tmp_path, monkeypatch, capsys, replace_volume
 ):
     import psycopg
     from local_platform.migration.importer import activate
@@ -189,10 +222,42 @@ def test_joint_restore_requires_a_new_storage_observation(
     with connect(empty_postgres_target) as db:
         # The frozen copy must still match the exact backup, even when its heartbeat has not expired.
         assert db.execute(observation).fetchone() == frozen
-        resume(empty_postgres_target, vault, target, recovery_sha256=digest)
+        if replace_volume:
+            from hashlib import sha256
+            import json
+            from local_platform.migration.__main__ import main
+
+            layout = tmp_path / "replacement.json"
+            frozen_uuid = str(guard.volume)
+            pilot_layout["volumes"]["fast"]["uuid"] = str(uuid4())
+            destination = Guard.from_layout(pilot_layout, guard.heartbeat)
+
+            raw = json.dumps(pilot_layout).encode()
+            layout.write_bytes(raw)
+            options = (frozen_uuid, str(layout), sha256(raw).hexdigest())
+            with pytest.raises(ValueError, match="frozen volume"):
+                resume(empty_postgres_target, vault, target, recovery_sha256=digest,
+                       replace_storage_volume=(str(uuid4()), *options[1:]))
+            assert db.execute(observation).fetchone() == frozen
+            assert db.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+            assert db.execute("SELECT expected_uuid FROM workstation_storage_guard").fetchone() == (guard.volume,)
+            capsys.readouterr()
+            main(["resume-postgres", "--credential-file", str(empty_postgres_target), "--vault", str(vault),
+                  "--current-files", str(target), "--recovery-sha256", digest, "--replace-storage-volume", *options])
+            receipt = json.loads(capsys.readouterr().out)
+            assert receipt["state"] == "ACTIVE" and receipt["recovery_sha256"] == digest
+            assert receipt["storage_replacement"] == {
+                "previous_uuid": frozen_uuid, "expected_uuid": str(destination.volume), "layout_sha256": options[2],
+            }
+            foreign = guard.volume
+            guard = destination
+        else:
+            foreign = uuid4()
+            result = resume(empty_postgres_target, vault, target, recovery_sha256=digest)
+            assert "storage_replacement" not in result
         assert db.execute(observation).fetchone() == (None, None, None)
         stage = "SELECT stage_public_input('task:dataset_import','restored')"
-        for sample in (None, (uuid4(), guard.warning), (guard.volume, guard.stop - 1)):
+        for sample in (None, (foreign, guard.warning), (guard.volume, guard.stop - 1)):
             if sample:
                 db.execute("SELECT report_workstation_storage(%s,%s)", sample)
             with pytest.raises(ValueError, match="fresh"):

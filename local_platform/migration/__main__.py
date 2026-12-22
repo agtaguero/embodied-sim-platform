@@ -52,11 +52,14 @@ def main(argv=None):
         else:
             sub.add_argument("--recovery-sha256", help="Expected sha256 from the separately retained backup receipt")
     resume = commands.add_parser(
-        "resume-postgres", help="Verify restored rows, files and affected namespaces before admission"
+        "resume-postgres", help="Verify restored rows, files and affected namespaces before admission", allow_abbrev=False
     )
     resume.add_argument("--credential-file", required=True, type=Path)
     resume.add_argument("--vault", required=True, type=Path)
     resume.add_argument("--recovery-sha256", help="Expected sha256 from the separately retained backup receipt")
+    resume.add_argument("--replace-storage-volume", nargs=3, metavar=("FROZEN_UUID", "LAYOUT", "LAYOUT_SHA256"),
+                        help="Recover a guarded workstation on another volume with the same thresholds. "
+                             "Requires --recovery-sha256 and a fresh heartbeat after activation.")
     resume.add_argument("--current-files", required=True, type=Path)
     resume.add_argument("--cluster-config", action="append", default=[], type=Path)
     resume.add_argument("--object-credential-file", type=Path)
@@ -115,7 +118,8 @@ def main(argv=None):
         from .postgres_backup import resume
 
         report = resume(args.credential_file, args.vault, args.current_files, configurations=args.cluster_config,
-                        object_credential=args.object_credential_file, recovery_sha256=args.recovery_sha256)
+                        object_credential=args.object_credential_file, recovery_sha256=args.recovery_sha256,
+                        replace_storage_volume=args.replace_storage_volume)
     elif args.operation == "backup-postgres":
         from .postgres_backup import backup
 
