@@ -69,18 +69,45 @@ def snapshot(site, version):
     return supplied, effective, manifest
 
 
-def seed_digest(site, plan, status):
-    """Bind only the existing first-site candidate. Never persist the live Helm settings."""
+def checked_seed(site, plan, status, values):
+    """Compare the formal values to the same effective seed snapshot that we pin."""
     if __package__:
         from . import seed_recovery
     else:
         import seed_recovery
 
-    binding = seed_recovery.seed_fingerprint(site, plan, status, *snapshot(site, status["version"]))
+    previous = snapshot(site, status["version"])
+    binding = seed_recovery.seed_fingerprint(site, plan, status, *previous)
+    claim = seed_recovery.seed_claim(site, *previous[1:])
+    release_site.check_controller_claim(claim, values)
     # A superseded revision is still readable by number. Check the head after all three reads.
     current = flow.command_json([*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"])
     flow._check_seed(site, plan["revision"], current)
-    return binding
+    return binding, claim
+
+
+def confirmation_settings(site, revision, fields, verified_seed):
+    """A standalone confirm must reopen the pinned predecessor, not today's Helm head."""
+    if SEED not in fields:
+        raise ValueError("Missing original CPU seed fingerprint")
+    if verified_seed is None:
+        if __package__:
+            from . import seed_recovery
+        else:
+            import seed_recovery
+
+        version = flow.revision_number(revision) - 1
+        if version < 1:
+            raise ValueError("Missing CPU seed revision")
+        previous = snapshot(site, version)
+        if seed_recovery._seed_digest(site, version, *previous) != fields[SEED]:
+            raise ValueError("The CPU seed differs from the prepared release")
+        claim = seed_recovery.seed_claim(site, *previous[1:])
+    elif verified_seed[0] != fields[SEED]:
+        raise ValueError("The CPU seed differs from the prepared release")
+    else:
+        claim = verified_seed[1]
+    return fields[VALUES], fields[CONFIG], claim
 
 
 def journal(site, pending, *, accepted=False):

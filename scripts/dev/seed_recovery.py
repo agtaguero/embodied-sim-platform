@@ -96,6 +96,15 @@ def seed_fingerprint(site, plan, status, supplied, effective, manifest):
         return _seed_digest(site, status["version"], supplied, effective, manifest)
 
 
+def seed_claim(site, effective, manifest):
+    """A claim in Helm values must back the controller's data path in the pinned manifest."""
+    with _checking("the CPU seed controller PVC"):
+        claim = release_site.controller_claim(effective)
+        if claim:
+            _manifest(site, effective, manifest)
+        return claim
+
+
 def _prepared(site, pending, prepared):
     state = dict(pending)
     fields = cpu.journal(site, state)
@@ -149,6 +158,7 @@ def _manifest(site, effective, raw):
     except pilot.yaml.YAMLError:
         raise ValueError from None
     cluster = effective["clusterConfigMap"]
+    claim = release_site.controller_claim(effective)
     config = resources["ConfigMap", namespace, cluster]["data"]["cluster.json"]
     evidence._same(json.loads(config, object_pairs_hook=evidence.single._unique), effective["clusterConfiguration"],
                    "rendered CPU configuration")
@@ -170,7 +180,7 @@ def _manifest(site, effective, raw):
         checksum = template["metadata"]["annotations"]["checksum/web-config" if web else "checksum/cluster-config"]
         if not checks.SHA.fullmatch(checksum):
             raise ValueError
-        release_site._verify_configuration(template, component, (checksum, proxy if web else cluster))
+        release_site._verify_configuration(template, component, (checksum, proxy if web else cluster, claim))
 
 
 def diagnose(site, pending, prepared, history, status, snapshots):
@@ -193,6 +203,7 @@ def diagnose(site, pending, prepared, history, status, snapshots):
     with _checking("the failed revision against the prepared CPU settings"):
         supplied, effective, manifest = snapshots[revisions[1]]
         _values(site, images, supplied, effective, candidate=False)
+        release_site.check_controller_claim(release_site.controller_claim(before[1]), supplied, effective)
         release_site.check_values(site, pending, effective)
         if release_helm.selected(site, effective) or release_workloads.selected(site, pending, effective):
             raise ValueError

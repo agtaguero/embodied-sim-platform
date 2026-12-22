@@ -828,6 +828,7 @@ def run(args, catalog):
             if release_chart.identity(inventory.ROOT, reviewed[0], site) != reviewed[1]:
                 raise ValueError("The manual chart review does not match the committed tree")
         applied = None
+        verified_seed = None
         helm = [*site["helm"], "-n", site["namespace"]]
         state_path = Path(site["stateDirectory"]) / "releases.json"
         recorded = inventory.read(state_path)["current"]["revision"] if state_path.exists() else None
@@ -858,8 +859,10 @@ def run(args, catalog):
                 if recorded is None:
                     # Preparation can take time. A concurrent transition is never evidence of our own upgrade.
                     _check_seed(site, rev, current)
-                    if pilot and cpu.seed_digest(site, plan, current) != pilot.fields[cpu.SEED]:
-                        raise ValueError("The deployed CPU seed changed during preparation")
+                    if pilot:
+                        verified_seed = cpu.checked_seed(site, plan, current, values)
+                        if verified_seed[0] != pilot.fields[cpu.SEED]:
+                            raise ValueError("The deployed CPU seed changed during preparation")
                 elif current["info"]["status"] != "deployed":
                     raise ValueError("Another rollout or recovery is active")
                 external = values.get("releaseWorkloadImages", {})
@@ -899,7 +902,8 @@ def run(args, catalog):
         elif getattr(args, "cpu_plan", None):
             cpu.confirmed(site, args, plan, directory, values)
         args.command, args.revision = "confirm", rev
-        operate(args, catalog, site, requested_bindings=bindings, request=request, applied_chart=applied)
+        operate(args, catalog, site, requested_bindings=bindings, request=request, applied_chart=applied,
+                verified_seed=verified_seed)
         return _cleanup_after_commit(args, catalog, site, completed, "promote", rev)
 
 
@@ -980,7 +984,7 @@ def _check_committed_rollback(site, directory, state, formal, legacy, target, ta
 
 
 def operate(args, catalog, site, *, requested_bindings=None, completed=None, request=None, applied_chart=None,
-            promoting=False):
+            promoting=False, verified_seed=None):
     if (site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
             or site["formal"]["pull"] == site["candidate"]["pull"]):
         raise ValueError("Candidates and formal releases require separate registries")
@@ -1262,7 +1266,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 current = command_json([*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"])
                 _check_seed(site, revision, current)
                 if pilot:
-                    pilot.fields[cpu.SEED] = cpu.seed_digest(site, plan, current)
+                    pilot.fields[cpu.SEED], _ = cpu.checked_seed(site, plan, current, values)
                     if recovery:
                         pilot.fields[cpu.RECOVERY] = pilot_fields[cpu.RECOVERY]
                         pilot.files.update(recovery_files)
@@ -1373,8 +1377,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("Resume the pending rollback to confirm its original enrollment")
                 overlay = _prepared_overlay(prepared_path, args.revision, prepared_digest)
                 match = {"values_fingerprint": delivery_fields["deliveryValuesSha256"]} if delivery_fields else {}
-                if pilot_fields:
-                    match["cpu_settings"] = pilot_fields[cpu.VALUES], pilot_fields[cpu.CONFIG]
+                if pilot_fields or verified_seed is not None:
+                    match["cpu_settings"] = cpu.confirmation_settings(site, args.revision, pilot_fields, verified_seed)
                 if pending["rollback"]:
                     revision = pending["rollback"]["revision"]
                     accepted = observed_settings(_observation(directory, revision))

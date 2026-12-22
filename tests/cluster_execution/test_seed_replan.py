@@ -108,6 +108,55 @@ def _workloads(manifest, namespace="test-system"):
     return result
 
 
+@pytest.mark.parametrize("fault", [None, "manifest", "deployment", "pod", "subpath", "root", "readonly"])
+def test_first_formal_readback_keeps_the_actual_controller_mount(monkeypatch, fault):
+    from types import SimpleNamespace
+
+    data = offline._inputs()
+    site = dict(data["site"], release="test", helm=["helm"], kubectl=["kubectl"])
+    supplied, effective, _ = data["snapshots"]["r2"]
+    supplied["controllerDataClaim"] = effective["controllerDataClaim"] = "pilot-data"
+    manifest = _render(effective)
+    objects = _workloads(manifest)
+    pod = objects["pods", "component=orchestrator"]["items"][0]["spec"]
+    volume = next(v for v in pod["volumes"] if v["name"] == "controller-data")
+    process, = pod["containers"]
+    if fault == "manifest":
+        manifest = manifest.replace("pilot-data", "another-claim")
+    elif fault == "deployment":
+        deployment = objects["deployment", "test-orchestrator"]["spec"]["template"]["spec"]
+        deployment["volumes"][-1]["persistentVolumeClaim"]["claimName"] = "another-claim"
+    elif fault == "pod":
+        volume["persistentVolumeClaim"]["claimName"] = "another-claim"
+    elif fault == "subpath":
+        next(m for m in process["volumeMounts"] if m["name"] == "controller-data")["subPath"] = "other"
+    elif fault == "root":
+        next(e for e in process["env"] if e["name"] == "SIM_PLATFORM_DATA")["value"] = "/state/platform"
+    elif fault == "readonly":
+        volume["persistentVolumeClaim"]["readOnly"] = True
+
+    def read(command):
+        if command[0] == "kubectl":
+            return objects[command[4], command[-3]]
+        if "status" in command:
+            return dict(version=2, info=dict(status="deployed"))
+        return effective if "--all" in command else supplied
+
+    images = release_site.records(data["pending"])
+    registry = SimpleNamespace(closure=lambda repo, digest: [digest],
+                               manifest=lambda repo, tag: (images[repo.split("/")[-1]], None, b"{}"))
+    monkeypatch.setattr(release_site, "command_json", read)
+    monkeypatch.setattr(release_site, "verify_models", lambda *_: dict(protectedModels=0))
+    monkeypatch.setattr(release_site.release_helm, "recovery_inputs", lambda *_: {"manifest": manifest})
+    settings = offline.fingerprint(supplied), offline.fingerprint(supplied["clusterConfiguration"]), "pilot-data"
+    if fault:
+        with pytest.raises(ValueError, match="controller"):
+            release_site.live_readback(site, data["pending"], registry, require_bindings=True, cpu_settings=settings)
+    else:
+        result = release_site.live_readback(site, data["pending"], registry, require_bindings=True, cpu_settings=settings)
+        assert result["revision"] == "r2" and len(result["readyPods"]["orchestrator"]) == 1
+
+
 def test_restored_runtime_matches_candidate_chart_before_accepting_live_defaults(tmp_path, monkeypatch):
     from functools import partial
     from types import SimpleNamespace

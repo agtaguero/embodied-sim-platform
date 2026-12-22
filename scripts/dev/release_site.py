@@ -219,7 +219,7 @@ def verify_models(site, values, before=None):
 
 def _verify_configuration(template, component, configuration):
     """A controller can keep the same image across a worker-only rollout."""
-    checksum, config_map = configuration
+    checksum, config_map, pilot_claim = configuration
     web = component == "web"
     annotation = "checksum/web-config" if web else "checksum/cluster-config"
     spec = template["spec"]
@@ -240,6 +240,17 @@ def _verify_configuration(template, component, configuration):
         paths = [e.get("value") for e in container.get("env", []) if e["name"] == "SIM_PLATFORM_CLUSTER_CONFIG"]
         if paths != [directory + "/cluster.json"]:
             raise ValueError(f"Unexpected configuration path for {component}")
+    if component == "orchestrator" and pilot_claim:
+        root = "/var/lib/sim-platform"
+        paths = [e.get("value") for e in container["env"] if e["name"] == "SIM_PLATFORM_DATA"]
+        sources = [v.get("persistentVolumeClaim", {}) for v in spec["volumes"] if v["name"] == "controller-data"]
+        mounts = [m for m in container["volumeMounts"] if m["name"] == "controller-data"
+                  or m["mountPath"] == root or m["mountPath"].startswith(root + "/")]
+        if (paths != [root] or len(sources) != 1 or sources[0].get("claimName") != pilot_claim
+                or sources[0].get("readOnly") or len(mounts) != 1 or mounts[0]["name"] != "controller-data"
+                or mounts[0]["mountPath"] != root or mounts[0].get("subPath") != "platform"
+                or mounts[0].get("subPathExpr") or mounts[0].get("readOnly")):
+            raise ValueError("The CPU pilot controller must use the verified writable data mount")
 
 
 def chart_reader():
@@ -254,7 +265,7 @@ def chart_reader():
     return yaml
 
 
-def _chart_workloads(target, version, values, kubectl, registry, digests, *, candidate_check=None):
+def _chart_workloads(target, version, values, kubectl, registry, digests, pilot_claim=None, *, candidate_check=None):
     """Pin each template and live Pod to the Helm revision, even when both have drifted."""
     yaml = chart_reader()
 
@@ -301,7 +312,7 @@ def _chart_workloads(target, version, values, kubectl, registry, digests, *, can
         if (type(count) is not int or count < 0 or spec.get("replicas") != count
                 or not isinstance(checksum, str) or not re.fullmatch("[a-f0-9]{64}", checksum)):
             raise ValueError(f"Invalid Helm configuration for {name}")
-        configuration = (checksum, proxy if component == "web" else values["clusterConfigMap"])
+        configuration = (checksum, proxy if component == "web" else values["clusterConfigMap"], pilot_claim)
         _verify_configuration(template, component, configuration)
         repo = ("sim-platform-build/" if candidate_check else "sim-platform/") + role
         ids = runtime_ids(registry, repo, registry.closure(repo, digests[role]))
@@ -493,6 +504,19 @@ def model_baseline(previous, fingerprint):
     return before
 
 
+def controller_claim(values):
+    """An omitted claim and the Chart's empty default both use temporary storage."""
+    claim = values.get("controllerDataClaim", "")
+    if not isinstance(claim, str) or claim and not LABEL.fullmatch(claim):
+        raise ValueError("Invalid CPU pilot controller PVC")
+    return claim
+
+
+def check_controller_claim(expected, *values):
+    if any(controller_claim(settings) != expected for settings in values):
+        raise ValueError("The first formal release must retain the CPU seed's controller PVC")
+
+
 def live_readback(site, state, registry, legacy=None, *, require_bindings=False, values_fingerprint=None,
                   baseline_fingerprint=None, cpu_settings=None, rollback_baseline=None):
     release = site["release"]
@@ -505,13 +529,16 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
     status()
     values = command_json([*helm, "get", "values", release, "--all", "-o", "json"])
     settings = settings_digest(values, values_fingerprint)
+    claim = None
     if cpu_settings is not None:
         # The initial --values file omits chart defaults. Compare the exact submitted
         # overrides to that revision and bind the effective worker configuration too.
         version = state["current"]["revision"][1:]
         supplied = command_json([*helm, "get", "values", release, "--revision", version, "-o", "json"])
-        settings_digest(supplied, cpu_settings[0])
-        settings_digest(values["clusterConfiguration"], cpu_settings[1])
+        submitted_pin, config_pin, claim = cpu_settings
+        settings_digest(supplied, submitted_pin)
+        settings_digest(values["clusterConfiguration"], config_pin)
+        check_controller_claim(claim, supplied, values)
     if not require_bindings:
         site = site_for_revision(site, values)
     remaining = check_values(site, state, values, legacy)
@@ -529,7 +556,7 @@ def live_readback(site, state, registry, legacy=None, *, require_bindings=False,
         if registry.manifest(repo, row["tag"])[0] != roles[key]:
             raise ValueError(f"Formal image is unavailable: {key}")
     version = int(state["current"]["revision"][1:])
-    observed, recovery = _chart_workloads(site, version, values, kubectl, registry, roles)
+    observed, recovery = _chart_workloads(site, version, values, kubectl, registry, roles, claim)
     for role, target in site.get("externalWorkloads", {}).items():
         if role in roles:
             repo = "sim-platform/" + role

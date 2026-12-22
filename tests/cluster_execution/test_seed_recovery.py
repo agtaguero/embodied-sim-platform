@@ -29,6 +29,12 @@ def _render(values):
         if not web:
             container["env"] = [dict(name="SIM_PLATFORM_CLUSTER_CONFIG", value=directory + "/cluster.json")]
         pod = dict(containers=[container], volumes=[dict(name=volume, configMap=dict(name=source))])
+        if name == "orchestrator" and values.get("controllerDataClaim"):
+            pod["volumes"].append(dict(name="controller-data", persistentVolumeClaim=dict(
+                claimName=values["controllerDataClaim"])))
+            container["volumeMounts"].append(dict(name="controller-data", mountPath="/var/lib/sim-platform",
+                                                  subPath="platform"))
+            container["env"].append(dict(name="SIM_PLATFORM_DATA", value="/var/lib/sim-platform"))
         key = "checksum/web-config" if web else "checksum/cluster-config"
         template = dict(metadata=dict(annotations={key: "a" * 64}), spec=pod)
         spec = dict(template=template, replicas=values["replicas"][name])
@@ -115,6 +121,26 @@ def test_offline_diagnosis_never_grants_authority_or_writes(tmp_path, monkeypatc
     for field in ("site_verified", "deployed", "approved", "can_replan", "can_migrate", "can_delete"):
         assert report[field] is False
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == originals
+
+
+@pytest.mark.parametrize("claim", [None, "", "other-data", "pilot-data"])
+def test_offline_recovery_compares_seed_and_formal_controller_claims(claim):
+    data = _inputs()
+    before, attempt, after = data["snapshots"].values()
+    for seed in (before, after):
+        seed[1]["controllerDataClaim"] = "pilot-data"
+    if claim is not None:
+        for settings in attempt[:2]:
+            settings["controllerDataClaim"] = claim
+    for revision, (supplied, effective, _) in data["snapshots"].items():
+        data["snapshots"][revision] = supplied, effective, _render(effective)
+    data["pending"][cpu.SEED] = recovery._seed_digest(data["site"], 1, *data["snapshots"]["r1"])
+    data["pending"][cpu.VALUES] = fingerprint(attempt[0])
+    if claim == "pilot-data":
+        assert recovery.diagnose(**data)["seed_pin_verified"]
+    else:
+        with pytest.raises(recovery.SnapshotError, match="failed revision"):
+            recovery.diagnose(**data)
 
 
 def _chart_snapshots(tmp_path):

@@ -146,9 +146,10 @@ class Seed:
         assert not flow.check_values(site, state, self.live, legacy)
         assert self.live["releaseImageBindings"] == flow.image_bindings(self.live)
         if "cpu_settings" in options:
-            given, effective = options["cpu_settings"]
+            given, effective, claim = options["cpu_settings"]
             flow.cpu.release_site.settings_digest(self.explicit or self.live, given)
             flow.cpu.release_site.settings_digest(self.live["clusterConfiguration"], effective)
+            flow.cpu.release_site.check_controller_claim(claim, self.explicit or self.live, self.live)
         return dict(legacyBindings={}, imageBindingsDigest=flow.bindings_digest(revision, flow.image_overlay(self.live)))
 
 
@@ -548,12 +549,12 @@ def test_seed_journal_never_guesses_settings_for_an_interrupted_upgrade(seed):
     assert seed.upgrades == 1 and not seed.pending.exists()
 
 
-@pytest.mark.parametrize("drift", ["explicit", "effective", "none"])
+@pytest.mark.parametrize("drift", ["explicit", "effective", "controller-claim", "none"])
 def test_formal_readback_compares_overrides_and_effective_config_separately(monkeypatch, drift):
     site = dict(helm=["helm"], kubectl=["kubectl"], release="station", namespace="short")
     config = {"dispatch_workers": 1}
-    values = dict(clusterConfiguration=config)
-    pins = tuple(map(flow.cpu.release.fingerprint, (values, config)))
+    values = dict(clusterConfiguration=config, controllerDataClaim="pilot-data")
+    pins = (flow.cpu.release.fingerprint(values), flow.cpu.release.fingerprint(config), "pilot-data")
     commands = []
 
     def observe(command):
@@ -563,7 +564,8 @@ def test_formal_readback_compares_overrides_and_effective_config_separately(monk
             return dict(version=12, info=dict(status="deployed"))
         if "--all" in command:
             effective = dict(dispatch_workers=2) if drift == "effective" else config
-            return dict(clusterConfiguration=effective, defaultedByChart=True)
+            claim = "" if drift == "controller-claim" else "pilot-data"
+            return dict(clusterConfiguration=effective, defaultedByChart=True, controllerDataClaim=claim)
         assert command[3:] == ["get", "values", "station", "--revision", "12", "-o", "json"]
         return dict(values, unexpected=True) if drift == "explicit" else values
 
@@ -705,6 +707,95 @@ def test_no_seed_pin_is_inferred_for_an_old_reservation(seed):
     with pytest.raises(ValueError, match="settings|seed"):
         seed.call("prepare")
     assert ledger.read(seed.pending) == legacy and not seed.prepared.exists() and seed.formal.copies == copies
+
+
+def _persistent_seed(seed, *, inherited=False):
+    from .test_seed_recovery import _render
+
+    seed.defaults.update(clusterConfigMap="cpu-config", replicas=dict(api=1, orchestrator=1, web=1))
+    source = seed.defaults if inherited else seed.candidate_values
+    source["controllerDataClaim"] = "pilot-data"
+    seed.manifest = _render(seed.defaults | seed.candidate_values).replace(b"station-", b"test-")
+
+
+@pytest.mark.parametrize("command,formal", [("reserve", None), ("prepare", ""), ("promote", "another-claim")])
+def test_formal_controller_claim_must_match_the_effective_seed_before_copy(seed, command, formal):
+    # A seed can inherit a claim from the Chart. Its overrides alone are not authoritative.
+    _persistent_seed(seed, inherited=True)
+    if formal is not None:
+        ledger.write(seed.values, dict(seed.desired, controllerDataClaim=formal))
+    with pytest.raises(ValueError, match="controller|PVC"):
+        seed.call(command)
+    assert not seed.pending.exists() and not seed.prepared.exists() and not seed.state.exists()
+    assert not seed.formal.copies and not seed.upgrades and not seed.checks
+
+
+def test_seed_controller_claim_must_actually_be_mounted_before_preparation(seed):
+    _persistent_seed(seed)
+    ledger.write(seed.values, dict(seed.desired, controllerDataClaim="pilot-data"))
+    seed.manifest = seed.manifest.replace(b"pilot-data", b"different-data")
+    with pytest.raises(ValueError, match="seed|controller|PVC"):
+        seed.call("prepare")
+    assert not seed.pending.exists() and not seed.prepared.exists() and not seed.formal.copies
+
+
+def test_temporary_seed_accepts_omitted_claim_but_not_an_unverified_volume(seed):
+    seed.defaults["controllerDataClaim"] = ""
+    ledger.write(seed.values, dict(seed.desired, controllerDataClaim="new-data"))
+    with pytest.raises(ValueError, match="controller"):
+        seed.call("reserve")
+    assert not seed.pending.exists() and not seed.formal.copies
+    ledger.write(seed.values, seed.desired)
+    seed.call()
+    assert seed.upgrades == 1 and not seed.pending.exists()
+
+
+def test_matching_controller_claim_reuses_the_verified_seed_until_confirmation(seed, monkeypatch):
+    _persistent_seed(seed)
+    ledger.write(seed.values, dict(seed.desired, controllerDataClaim="pilot-data"))
+    snapshots = []
+    snapshot = flow.cpu.snapshot
+
+    def record(site, version):
+        snapshots.append(version)
+        return snapshot(site, version)
+
+    monkeypatch.setattr(flow.cpu, "snapshot", record)
+    seed.call()
+    assert snapshots == [1, 1]  # Prepare and the pre-upgrade check already proved the same seed.
+    assert seed.live["controllerDataClaim"] == "pilot-data" and seed.upgrades == 1
+    assert not seed.pending.exists() and ledger.read(seed.state)["current"]["revision"] == "r2"
+
+
+@pytest.mark.parametrize("drift", ["different-seed", "missing-pin", "different-claim"])
+def test_controller_claim_confirmation_reopens_only_the_pinned_seed(seed, drift):
+    from scripts.dev import seed_recovery
+
+    _persistent_seed(seed)
+    ledger.write(seed.values, dict(seed.desired, controllerDataClaim="pilot-data"))
+    seed.fail = "after"
+    with pytest.raises(subprocess.CalledProcessError):
+        seed.call()
+    journal = ledger.read(seed.pending)
+    if drift == "different-seed":
+        seed.defaults["serverDefault"] += 1
+    elif drift == "missing-pin":
+        ledger.write(seed.pending, {key: value for key, value in journal.items() if key != flow.cpu.SEED})
+    else:
+        # A legacy preparation can have two valid pins but a different volume on each side.
+        seed.candidate_values["controllerDataClaim"] = "prior-claim"
+        seed.manifest = seed.manifest.replace(b"pilot-data", b"prior-claim")
+        old = seed_recovery._seed_digest(seed.site, 1, *flow.cpu.snapshot(seed.site, 1))
+        ledger.write(seed.pending, {**journal, flow.cpu.SEED: old})
+    before = seed.pending.read_bytes()
+    with pytest.raises(ValueError, match="seed|controller|PVC"):
+        seed.call("confirm")
+    assert seed.pending.read_bytes() == before and not seed.state.exists() and not seed.sweeps
+    seed.defaults["serverDefault"] = 1
+    _persistent_seed(seed)
+    ledger.write(seed.pending, journal)
+    seed.call("confirm")
+    assert not seed.pending.exists() and seed.upgrades == 1
 
 
 def test_wrong_initial_candidate_never_reserves_a_formal_slot(seed):
