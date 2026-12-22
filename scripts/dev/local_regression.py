@@ -20,6 +20,7 @@ else:
 SCHEMA = "sim-platform-local-regression.v1"
 SELECTION = "not native and not gpu and not egl"
 RECEIPT = "regression.json"
+COLLECTION = "collection.json"
 
 
 def _tree(root, commit, *, checkout=False):
@@ -59,6 +60,8 @@ def _counts(xml):
 
 def _evidence(directory, commit, tree):
     names = ("pytest.log", "pytest.xml")
+    if os.path.lexists(directory / COLLECTION):
+        names += (COLLECTION,)
     reports = {name: _digest(directory / name) for name in names}
     return dict(schema=SCHEMA, source_commit=commit, source_tree=tree, selection=SELECTION,
                 reports=reports, **_counts(directory / "pytest.xml"))
@@ -113,10 +116,15 @@ def run(root, commit, directory, *, reports_only=False):
                    NPM_CONFIG_OFFLINE="true", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONDONTWRITEBYTECODE="1")
         args = [sys.executable, "-B", "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider", "-m", SELECTION,
                 "tests", "--basetemp", str(work / "tests"), "--junitxml", str(directory / "pytest.xml")]
+        if reports_only:
+            args.extend(["-p", "scripts.dev.regression_collection",
+                         "--regression-collection", str(directory / COLLECTION)])
         with (directory / "pytest.log").open("xb") as log:
             subprocess.run(args, cwd=root, env=env, check=True, stdout=log, stderr=subprocess.STDOUT)
             os.fsync(log.fileno())
     payload = _evidence(directory, commit, tree)
+    if reports_only and COLLECTION not in payload["reports"]:
+        raise ValueError("Missing offline pytest collection")
     _tree(root, commit, checkout=True)
     raw = encode(payload)
     if not reports_only:

@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import json
+from pathlib import Path
 import subprocess
 
 import pytest
@@ -37,7 +38,8 @@ def test_skipped():
 def test_unselected():
     assert False
 """
-    head = commit(root, **{"tests/test_sample.py": source})
+    plugin = Path(gate.__file__).with_name("regression_collection.py")
+    head = commit(root, **{"tests/test_sample.py": source, "scripts/dev/regression_collection.py": plugin.read_text()})
     monkeypatch.setattr(gate.single.build, "ROOT", root)
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", "not-for-tests")
     monkeypatch.setenv("SIM_PLATFORM_TEST_POSTGRES_DSN", "not-for-tests")
@@ -59,6 +61,10 @@ def test_container_reports_are_not_yet_a_gate(project, capsys):
     assert not (output / gate.RECEIPT).exists()
     assert claim == gate._evidence(output, head, gate._tree(root, head))
     assert pin == sha256(gate.encode(claim)).hexdigest()
+    collection = gate.single.pinned(output / gate.COLLECTION, claim["reports"][gate.COLLECTION])
+    assert collection == dict(selection=gate.SELECTION, selected=["tests/test_sample.py::test_isolated",
+                                                                  "tests/test_sample.py::test_skipped"],
+                              deselected=["tests/test_sample.py::test_unselected"])
 
 
 def test_success_counts_selected_cases_and_binds_private_outputs(project, capsys):
