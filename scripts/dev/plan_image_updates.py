@@ -160,9 +160,8 @@ def native_inputs(read, recipe, role):
     spec = json.loads(read(descriptor))
     entries = [] if role == "worker-resource" else list(spec["runtimes"])
     entries += [runtime["vendor_wheels"] for runtime in entries if "vendor_wheels" in runtime]
-    if "system_packages" in spec:
-        entries.append(spec["system_packages"])
-    entries.extend(spec[name] for name in ("openpi_fork", "backend_wheels") if name in spec)
+    entries.extend(spec[name] for name in ("system_packages", "renderer_packages", "openpi_fork", "backend_wheels")
+                   if name in spec)
     paths = {descriptor, *(native_lock_path(descriptor, entry) for entry in entries)}
     if role != "worker-resource" and any("compatibility" in runtime for runtime in spec["runtimes"]):
         paths.update(MIMICGEN_LOCKS)
@@ -626,8 +625,10 @@ def material_review(root, result, store):
             continue
         descriptor = CAPTURE if capability == "cpu-resource" else row["recipe"]["materials"]
         spec = json.loads(read(descriptor))
-        if "system_packages" in spec:
-            entry = spec["system_packages"]
+        for field in ("system_packages", "renderer_packages"):
+            if field not in spec:
+                continue
+            entry = spec[field]
             packages = build.system_requirements(locked(descriptor, entry))
             for pkg in packages:
                 add(role, "deb", pkg["name"], pkg["sha256"] in store.debs,

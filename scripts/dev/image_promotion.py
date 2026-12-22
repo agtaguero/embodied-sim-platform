@@ -94,6 +94,8 @@ def check_native_inputs(receipt, recipe):
             or receipt.get("platform_lock_sha256") != digests
             or native.get("runtime_python_image") != spec.get("runtime_python_image")
             or native.get("system_sha256") != spec.get("system_packages", {}).get("lock_sha256")
+            or native.get("renderer_sha256") != spec.get("renderer_packages", {}).get("lock_sha256")
+            or ("renderer_packages" in spec and role != "bench-robodojo")
             or native.get("catalog_bindings") != bindings or not isinstance(native.get("runtimes"), list)
             or len(native["runtimes"]) != len(spec["runtimes"])):
         raise ValueError("Native bases, runtime bindings or locks differ from the build commit")
@@ -102,8 +104,9 @@ def check_native_inputs(receipt, recipe):
         if (not items or locked_build_inputs(native) != items
                 or not {row["sha256"] for row in items} <= set(receipt.get("material_catalog", {}).get("objects", []))):
             raise ValueError("Build input receipt differs from the build commit")
-    if "system_packages" in spec:
-        locked(spec["system_packages"])
+    for field in ("system_packages", "renderer_packages"):
+        if field in spec:
+            locked(spec[field])
     if (role in {"bench-robocasa", "policy-openpi-robocasa"}
             or {"openpi_fork", "robocasa_simulation"} & (spec.keys() | native.keys())):
         if __package__:

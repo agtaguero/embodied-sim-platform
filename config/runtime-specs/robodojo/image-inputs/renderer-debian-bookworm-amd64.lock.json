@@ -1,0 +1,32 @@
+{
+  "schema": "sim-platform-debian-packages.v1",
+  "distribution": "debian",
+  "codename": "bookworm",
+  "architecture": "amd64",
+  "packages": [
+    {
+      "name": "libglu1-mesa",
+      "version": "9.0.2-1.1",
+      "size": 178084,
+      "sha256": "8f81a5fd51c1c35719757f05968b205b0c93ecc80c091781d8bfb5326eb95142",
+      "url": "https://deb.debian.org/debian/pool/main/libg/libglu/libglu1-mesa_9.0.2-1.1_amd64.deb",
+      "architecture": "amd64"
+    },
+    {
+      "name": "libopengl0",
+      "version": "1.6.0-1",
+      "size": 30644,
+      "sha256": "dc71cb5aaddeb8b09b3d63b8426fd651d8c79ad55b23dbe640c1abbc94c85013",
+      "url": "https://deb.debian.org/debian/pool/main/libg/libglvnd/libopengl0_1.6.0-1_amd64.deb",
+      "architecture": "amd64"
+    },
+    {
+      "name": "libxt6",
+      "version": "1:1.2.1-1.1",
+      "size": 186140,
+      "sha256": "f736fe003286af34935460662f52d32267703d6a1931580ca01641aedf00e8dd",
+      "url": "https://deb.debian.org/debian/pool/main/libx/libxt/libxt6_1.2.1-1.1_amd64.deb",
+      "architecture": "amd64"
+    }
+  ]
+}

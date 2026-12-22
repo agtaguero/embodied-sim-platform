@@ -247,6 +247,14 @@ COPY local_platform /app/local_platform
 RUN --network=none python /opt/native-build/install_native.py --verify-sources
 
 FROM robodojo-software AS robodojo-bench
+# MaterialX and Iray are only loaded by the Isaac Sim renderer.
+USER root
+RUN --network=none --mount=type=bind,source=native-materials/renderer/system.json,target=/opt/native-build/system.json,ro \
+    --mount=type=bind,source=native-materials/renderer/debs,target=/opt/locked-debs,ro \
+    --mount=type=tmpfs,target=/var/cache/sim-packages \
+    python /opt/native-build/install_native.py --system
+USER 1000:1000
+RUN --network=none python -I -c 'import ctypes; ctypes.CDLL("libXt.so.6"); ctypes.CDLL("libGLU.so.1")'
 ENV VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
 RUN --network=none python -B -c 'import local_platform.cluster_pod.handlers, local_platform.robodojo.service' \
  && python -B -m local_platform.robodojo.runtime_tools --project-root /app --initialize \

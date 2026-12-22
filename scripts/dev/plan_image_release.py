@@ -136,14 +136,18 @@ def verify_packages(root, inputs, role, recipe):
                     if sha256(raw).hexdigest() != runtime["lock_sha256"]:
                         raise ValueError("Runtime lock differs from the selected commit for " + role)
                     verify_wheels(build.locked_wheel_requirements(raw), row["staged_wheels"], runtime["version"])
-            system = spec.get("system_packages")
             checksums = []
-            if system:
+            for field in ("system_packages", "renderer_packages"):
+                if field not in spec:
+                    continue
+                system = spec[field]
                 raw = read(updates.native_lock_path(descriptor, system))
                 if sha256(raw).hexdigest() != system["lock_sha256"]:
                     raise ValueError("System lock differs from the selected commit for " + role)
-                checksums = sorted(item["sha256"] for item in build.system_requirements(raw))
-            releases["debian_sha256"] = checksums
+                checksums.extend(item["sha256"] for item in build.system_requirements(raw))
+            if len(checksums) != len(set(checksums)):
+                raise ValueError("Duplicate Debian package across image layers")
+            releases["debian_sha256"] = sorted(checksums)
     if inputs.get("local_releases", {}) != releases:
         raise ValueError("Offline package digests differ from the selected commit for " + role)
 

@@ -5,6 +5,10 @@
     "lock": "../maniskill/debian-bookworm-amd64.lock.json",
     "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
   },
+  "renderer_packages": {
+    "lock": "image-inputs/renderer-debian-bookworm-amd64.lock.json",
+    "lock_sha256": "e64535fb8cd78dfb090a0bdd3a194f28474abdd523c98b30379bc464098bbc32"
+  },
   "schema": "sim-platform-runtime-build.v1",
   "runtimes": [
     {

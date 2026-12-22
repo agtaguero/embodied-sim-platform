@@ -93,6 +93,62 @@ def staged(request, tmp_path, monkeypatch):
     return entry, spec, receipt, versions, review
 
 
+def test_renderer_is_separate_from_shared_system_and_covered_at_publication(staged, tmp_path):
+    entry, spec, receipt, *_ = staged
+    role = receipt["role"]
+    materials = tmp_path / "native-materials"
+    renderer = materials / "renderer"
+    assert sha256((materials / "system.json").read_bytes()).hexdigest() == spec["system_packages"]["lock_sha256"]
+    if role == recipe.POLICY:
+        assert "renderer_packages" not in spec and not renderer.exists()
+        receipt["native"]["renderer_sha256"] = "0" * 64
+        with pytest.raises(ValueError):
+            promotion.check_native_inputs(receipt, entry)
+        return
+    stamp = spec["renderer_packages"]
+    path = updates.native_lock_path(entry["materials"], stamp)
+    assert path in updates.native_inputs(read, entry, role)
+    assert (renderer / "system.json").read_bytes() == read(path)
+    assert sha256(read(path)).hexdigest() == receipt["native"]["renderer_sha256"] == stamp["lock_sha256"]
+    packages = build.system_requirements(read(path))
+    assert {pkg["name"] for pkg in packages} == {"libglu1-mesa", "libopengl0", "libxt6"}
+    assert not {pkg["name"] for pkg in packages} & {
+        pkg["name"] for pkg in build.system_requirements((materials / "system.json").read_bytes())
+    }
+    promotion.check_native_inputs(receipt, entry)
+    (tmp_path / path).write_bytes(read(path) + b" ")
+    with pytest.raises(ValueError, match="locks differ"):
+        promotion.check_native_inputs(receipt, entry)
+
+
+def test_renderer_must_survive_offline_replay_and_duplicate_debs_are_rejected(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    hashes = []
+    for name, folder in [("shared", tmp_path), ("graphics", tmp_path / "renderer")]:
+        folder.mkdir(exist_ok=True)
+        digest = sha256(name.encode()).hexdigest()
+        hashes.append(digest)
+        (cache / (digest + ".deb")).write_bytes(name.encode())
+        package = dict(url="https://deb.debian.org/debian/" + name + ".deb", size=len(name), sha256=digest)
+        (folder / "system.json").write_text(json.dumps({"packages": [package]}))
+    assert build.debian_packages(tmp_path, cache, offline=True) == sorted(hashes)
+    for name, folder, digest in zip(["shared", "graphics"], [tmp_path, tmp_path / "renderer"], hashes, strict=True):
+        assert (folder / "debs" / (digest + ".deb")).read_bytes() == name.encode()
+    other = tmp_path / "duplicate"
+    (other / "renderer").mkdir(parents=True)
+    for folder in [other, other / "renderer"]:
+        (folder / "system.json").write_bytes((tmp_path / "system.json").read_bytes())
+    with pytest.raises(ValueError, match="Duplicate"):
+        build.debian_packages(other, cache, offline=True)
+    missing = tmp_path / "missing"
+    (missing / "renderer").mkdir(parents=True)
+    (missing / "system.json").write_text("{}")
+    (missing / "renderer/system.json").write_bytes((tmp_path / "renderer/system.json").read_bytes())
+    with pytest.raises(ValueError, match="Missing hash-verified"):
+        build.debian_packages(missing, None, offline=True, store=SimpleNamespace(debs={}))
+
+
 def test_standard_inventory_and_private_backend_are_readable_without_site_packages(staged, tmp_path):
     entry, spec, receipt, versions, review = staged
     role, native = receipt["role"], receipt["native"]

@@ -540,6 +540,17 @@ def web_packages(context, cache, *, offline=False, store=None):
 
 
 def debian_packages(materials, cache, *, offline=False, store=None):
+    """Keep simulator-only libraries out of the common Python and driver layers."""
+    checksums = _debian_layer(materials, cache, offline=offline, store=store)
+    renderer = materials / "renderer"
+    if renderer.is_dir():
+        checksums.extend(_debian_layer(renderer, cache, offline=True, store=store))
+    if len(checksums) != len(set(checksums)):
+        raise ValueError("Duplicate Debian package across image layers")
+    return sorted(checksums)
+
+
+def _debian_layer(materials, cache, *, offline, store):
     destination = materials / "debs"
     destination.mkdir()
     system = json.loads((materials / "system.json").read_bytes())
@@ -566,7 +577,7 @@ def debian_packages(materials, cache, *, offline=False, store=None):
         else:
             if offline:
                 raise ValueError("Missing hash-verified Debian package: " + name)
-    return sorted(kept)
+    return kept
 
 
 def mimicgen_contract(context, runtime, locked):
@@ -1022,7 +1033,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         not {"schema", "base_image", "runtimes", "sources"}
         <= set(spec)
         <= {"schema", "base_image", "runtimes", "sources", "system_packages", "runtime_python_image",
-            "build_inputs", "backend_wheels", "openpi_fork", "robocasa_simulation"}
+            "build_inputs", "backend_wheels", "openpi_fork", "robocasa_simulation", "renderer_packages"}
         or spec["schema"] != "sim-platform-runtime-build.v1"
         or not isinstance(spec["runtimes"], list)
         or not spec["runtimes"]
@@ -1049,6 +1060,12 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         inventory["system_sha256"] = system_lock(descriptor, spec["system_packages"], materials)
     else:
         (materials / "system.json").write_text("{}\n")
+    if "renderer_packages" in spec:
+        if descriptor != context / "config/runtime-specs/robodojo/evaluation-image-build.json":
+            raise ValueError("Only the RoboDojo simulator builds a renderer layer")
+        renderer = materials / "renderer"
+        renderer.mkdir()
+        inventory["renderer_sha256"] = system_lock(descriptor, spec["renderer_packages"], renderer)
     if "backend_wheels" in spec:
         inventory["backend_wheels"] = stage_backend(descriptor, spec, context, wheelhouse, store)
     for runtime in spec["runtimes"]:
