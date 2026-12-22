@@ -469,6 +469,93 @@ def test_preview_owner_protection_ends_only_after_terminal_failure(storage):
     assert resources.repository.db.execute('SELECT 1 FROM resource_byte_objects WHERE name=?', (name,)).fetchone() is None
 
 
+def imported_object_plan(gc, status="preview", **extra):
+    from local_platform.native.content import digest
+    from uuid import uuid4
+
+    plan = dict(id="rgc-" + uuid4().hex, schema="resource-object-bindings.v1", created_at=gc_module.now(),
+                status=status, storage="versioned_object", candidates=[], **extra)
+    plan["sha256"] = digest(plan)
+    with gc.repo.transaction():
+        gc.repo.db.execute("INSERT INTO resource_byte_gc VALUES(?,?,?)", (plan["id"], plan["created_at"], json.dumps(plan)))
+    return plan
+
+
+@pytest.mark.parametrize("status", ["preview", "completed"])
+def test_recovered_object_gc_is_readable_but_cannot_execute_against_files(storage, status):
+    resources, files, gc = storage
+    name = orphan(resources, files)["data"]["files"][0]["sha256"]
+    previous = imported_object_plan(gc, status)
+    assert previous in gc.history()['items']
+    with pytest.raises(HTTPException) as error:
+        execute(gc, previous)
+    assert error.value.status_code == 409
+    assert gc.get(previous["id"]) == previous
+    assert (files.root / name).read_bytes() == DATA
+    current = gc.preview()
+    assert any(row["name"] == name for row in current["objects"])
+    assert execute(gc, current)["status"] == "completed"
+    assert gc.get(previous["id"]) == previous
+
+
+def test_recovered_object_gc_does_not_consume_the_local_pending_limit(storage, monkeypatch):
+    _, _, gc = storage
+    for _ in range(2):
+        imported_object_plan(gc)
+    monkeypatch.setattr(gc_module, "MAX_VERSIONS", 1)
+    assert gc.preview()["status"] == "preview"
+
+
+@pytest.mark.parametrize("extra", [{"objects": []}, {"root": "old-local-root"}])
+def test_mixed_storage_gc_cannot_be_silently_discarded(storage, extra):
+    _, _, gc = storage
+    imported_object_plan(gc, **extra)
+    with pytest.raises(HTTPException) as error:
+        gc.preview()
+    assert error.value.status_code == 409
+
+
+def test_recovered_file_gc_cannot_execute_against_versioned_objects(storage):
+    from local_platform.resource_files.object_cache import ResourceObjectCache
+
+    _, files, gc = storage
+    local = gc.preview()
+    remote = ResourceObjectCache(files)
+    with pytest.raises(HTTPException) as error:
+        execute(remote, local)
+    assert error.value.status_code == 409
+    assert remote.get(local["id"]) == local
+
+
+@pytest.mark.parametrize("change", ["status", "empty", "candidate", "mixed", "identity"])
+def test_versioned_gc_rechecks_persisted_preview_before_removing_bindings(storage, change):
+    from local_platform.resource_files.object_cache import ResourceObjectCache
+
+    _, files, gc = storage
+    remote = ResourceObjectCache(files)
+    plan = imported_object_plan(gc)
+    if change == "empty":
+        # The empty plan requires no object operations and can be replayed.
+        result = execute(remote, plan)
+        assert result["removed_bindings"] == 0 and result["removed_object_versions"] == 0
+        assert result["status"] == "completed" and execute(remote, plan) == result
+        return
+    altered = dict(plan)
+    if change == "status":
+        altered["status"] = "blocked"
+    elif change == "candidate":
+        altered["candidates"] = [{"sha256": "a" * 64, "artifact_id": "unreviewed", "revision": 1}]
+    elif change == "mixed":
+        altered["objects"] = []
+    else:
+        altered["id"] = "different"
+    with gc.repo.transaction():
+        gc.repo.db.execute("UPDATE resource_byte_gc SET document=? WHERE id=?", (json.dumps(altered), plan["id"]))
+    with pytest.raises(HTTPException) as error:
+        execute(remote, plan)
+    assert error.value.status_code == 409 and gc.get(plan["id"]) == altered
+
+
 def test_terminal_history_does_not_consume_pending_plan_scan_budget(storage, monkeypatch):
     _, _, gc = storage
     execute(gc, gc.preview())

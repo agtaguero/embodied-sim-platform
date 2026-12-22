@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from local_platform.native.content import digest
-from .gc import ResourceByteGC, now
+from .gc import OBJECT_GC_SCHEMA, ResourceByteGC, now
 
 
 class ResourceObjectCache:
@@ -43,7 +43,7 @@ class ResourceObjectCache:
                 ORDER BY d.path LIMIT 1001""").fetchall()
             if len(rows) > 1000:
                 raise HTTPException(413, "单次回收预览超过 1000 个资源文件引用")
-            plan = {"id": "rgc-" + uuid4().hex, "schema": "resource-object-bindings.v1", "created_at": now(),
+            plan = {"id": "rgc-" + uuid4().hex, "schema": OBJECT_GC_SCHEMA, "created_at": now(),
                     "status": "preview", "candidates": [dict(row) for row in rows], "storage": "versioned_object"}
             plan["sha256"] = digest(plan)
             self.repo.db.execute("INSERT INTO resource_byte_gc VALUES(?,?,?)", (plan["id"], plan["created_at"], json.dumps(plan)))
@@ -52,10 +52,15 @@ class ResourceObjectCache:
     def execute(self, identifier, expected_sha):
         with self.repo.transaction():
             plan = self.get(identifier)
-            if plan.get("schema") != "resource-object-bindings.v1" or plan.get("sha256") != expected_sha:
+            if (not isinstance(plan, dict) or plan.get("id") != identifier
+                    or plan.get("schema") != OBJECT_GC_SCHEMA or plan.get("storage") != "versioned_object"
+                    or "root" in plan or "objects" in plan or plan.get("sha256") != expected_sha):
                 raise HTTPException(409, "回收计划的范围或摘要已改变")
-            if plan["status"] == "completed":
+            if plan.get("status") == "completed":
                 return plan
+            if (plan.get("status") != "preview" or not isinstance(plan.get("candidates"), list)
+                    or digest({k: v for k, v in plan.items() if k != "sha256"}) != expected_sha):
+                raise HTTPException(409, "对象回收预览已改变，请重新预览")
             for file in plan["candidates"]:
                 removed = self.repo.db.execute("SELECT sim_platform.retire_resource_blob('default',?,?,?)",
                                                (file["sha256"], file["artifact_id"], file["revision"])).fetchone()[0]

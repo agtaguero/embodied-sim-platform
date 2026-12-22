@@ -17,6 +17,7 @@ MAX_ENTRIES = 4096
 MAX_BYTES = 2 * 1024**3
 MAX_VERSIONS = 10000
 TERMINAL_GC_STATUSES = frozenset({'completed', 'blocked'})
+OBJECT_GC_SCHEMA = "resource-object-bindings.v1"
 
 
 def encoded(value):
@@ -242,17 +243,34 @@ class ResourceByteGC:
             with self.repo.transaction():
                 return self._preview()
 
+    @staticmethod
+    def _require_local_plan(plan):
+        if (not isinstance(plan, dict) or 'schema' in plan or 'storage' in plan
+                or 'root' not in plan or not isinstance(plan.get('objects'), list)):
+            raise HTTPException(409, '此记录不是本地文件回收计划，请在当前存储重新预览')
+
     def _pending_object_names(self):
         # Preview can still execute; executing must retain owners needed by recovery.
         # Completed and blocked are terminal (blocked requires a new preview).
         # Unknown future states fail closed by retaining their object reservations.
         names, size = set(), 0
-        rows = self.repo.db.execute("SELECT document FROM resource_byte_gc WHERE coalesce(json_extract(document,'$.status'),'') NOT IN ('completed','blocked') ORDER BY created_at DESC LIMIT ?", (MAX_VERSIONS + 1,))
+        # A rollback retains object-only previews for history. They never own a
+        # local path. Filter them before LIMIT so they cannot starve local plans.
+        rows = self.repo.db.execute("""
+            SELECT document FROM resource_byte_gc
+            WHERE coalesce(json_extract(document,'$.status'),'') NOT IN ('completed','blocked')
+              AND NOT coalesce(json_extract(document,'$.schema')=?
+                   AND json_extract(document,'$.storage')='versioned_object'
+                   AND json_extract(document,'$.status')='preview'
+                   AND json_type(document,'$.candidates')='array'
+                   AND json_type(document,'$.objects') IS NULL AND json_type(document,'$.root') IS NULL, false)
+            ORDER BY created_at DESC LIMIT ?""", (OBJECT_GC_SCHEMA, MAX_VERSIONS + 1))
         for index, row in enumerate(rows):
             size += len(row[0].encode('utf-8'))
             if index >= MAX_VERSIONS or size > 64 * 1024**2:
                 raise HTTPException(413, '回收计划保护扫描超过10000记录或64 MiB预算，保留预约')
             plan = json.loads(row[0])
+            self._require_local_plan(plan)
             if plan.get('status') not in TERMINAL_GC_STATUSES:
                 names.update(item['name'] for item in plan['objects'])
                 if len(names) > MAX_ENTRIES:
@@ -380,6 +398,7 @@ class ResourceByteGC:
     def execute(self, identifier, expected_sha):
         with self.repo.lock, self.lease(exclusive=True):
             plan = self.get(identifier)
+            self._require_local_plan(plan)
             fixed = {key: plan[key] for key in ('id', 'created_at', 'root', 'objects', 'retained',
                 'unknown_retained', 'file_count', 'byte_count', 'limits')}
             if plan['sha256'] != expected_sha or hashlib.sha256(encoded(fixed)).hexdigest() != expected_sha:

@@ -257,7 +257,14 @@ def test_resource_upload_readback_and_gc_follow_the_declared_version(public_repl
     assert reply.headers["etag"] == '"' + resource.declaration("scene.xml", resource.XML)["sha256"] + '"'
     assert b.post(route + "/checks").json()["status"] == "passed"
     assert b.get(route + "/content", params={"path": "absent.xml"}).status_code == 404
-    assert a.post("/api/resource-byte-gc/preview").json()["candidates"] == []
+    plan = a.post("/api/resource-byte-gc/preview").json()
+    assert plan["candidates"] == []
+    execute = "/api/resource-byte-gc/" + plan["id"] + "/execute"
+    assert b.post(execute, json={"sha256": "0" * 64}).status_code == 409
+    result = b.post(execute, json={"sha256": plan["sha256"]}).json()
+    assert result["status"] == "completed" and result["removed_bindings"] == 0
+    assert a.post(execute, json={"sha256": plan["sha256"]}).json() == result
+    assert a.get(route + "/content", params={"path": "scene.xml"}).content == resource.XML
     assert a.app.state.protocol.store.db.execute("SELECT count(*) FROM domain_artifact_paths").fetchone()[0] == 1
 
 
