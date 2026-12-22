@@ -415,7 +415,10 @@ def bind_historical_file(db, source_id, row, *, visible=True, checksum=None):
                    (path, checksum or row["sha256"], row["bytes"], path))
 
 
-@pytest.mark.parametrize("member", ["result", "recording", "resource", "log", "candidates", "episode"])
+@pytest.mark.parametrize("member", [
+    "result", "recording", "resource", "log", "candidates", "episode",
+    "model", "model-manifest", "attempt", "attempt-manifest",
+])
 @pytest.mark.parametrize("fault", ["missing", "content", "binding", "revision"])
 def test_reverse_checks_imported_run_resource_and_generation_files(tmp_path, monkeypatch, member, fault):
     from local_platform.migration import files
@@ -423,6 +426,10 @@ def test_reverse_checks_imported_run_resource_and_generation_files(tmp_path, mon
     source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
     blob = b"<mujoco/>"
     members = {
+        "model": ("models/stable/cluster-qualification.json", b'{"proof":1}'),
+        "model-manifest": ("models/stable/manifest.json", b'{"model":1}'),
+        "attempt": ("models/stable/qualifications/retry/cluster-qualification.json", b'{"proof":2}'),
+        "attempt-manifest": ("models/stable/qualifications/retry/manifest.json", b'{"model":2}'),
         "result": ("runs/kept/result.json", b'{"score":1}'),
         "recording": ("runs/kept/native/case/clip.mp4", b"video"),
         "resource": ("resources/blobs/" + sha256(blob).hexdigest(), blob),
@@ -458,6 +465,24 @@ def test_reverse_checks_imported_run_resource_and_generation_files(tmp_path, mon
     for name, expected in members.values():
         assert (out / name).read_bytes() == expected
         assert sum(call.args[0] == live / name for call in measured.call_args_list) == 1
+
+
+def test_reverse_keeps_unbound_model_files_and_unrelated_manifests_current(tmp_path, monkeypatch):
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    proof = "models/legacy/cluster-qualification.json"
+    other = "models/unqualified/manifest.json"
+    later = "models/legacy/qualifications/new/cluster-qualification.json"
+    for name in (proof, other):
+        (source / name).parent.mkdir(parents=True)
+        (source / name).write_bytes(b"prior")
+    with frozen_database(source, vault, live, monkeypatch) as (db, manifest):
+        bind_historical_file(db, manifest["source_id"], next(r for r in manifest["files"] if r["path"] == other))
+        (live / later).parent.mkdir(parents=True)
+        for name in (proof, other, later):
+            (live / name).write_bytes(b"later")
+        reverse.reverse(None, vault, live, out)
+    for name in (proof, other, later):
+        assert (out / name).read_bytes() == b"later"
 
 
 def test_reverse_restores_log_cursor_and_completed_candidates_for_retry(tmp_path, monkeypatch):

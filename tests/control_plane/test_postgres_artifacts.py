@@ -844,7 +844,7 @@ def test_reverse_checks_retained_run_and_blob_without_reviving_a_deleted_run(
 
 
 def test_cold_replica_reads_exact_model_proof_and_requires_live_qualification(
-        objects, postgres_credentials, tmp_path, controllers):
+        objects, postgres_credentials, tmp_path, controllers, monkeypatch):
     from types import SimpleNamespace
     from local_platform.cluster_execution.models import AttemptFenced
     from local_platform.migration import artifacts, importer
@@ -882,6 +882,20 @@ def test_cold_replica_reads_exact_model_proof_and_requires_live_qualification(
     with pytest.raises(AttemptFenced, match="no registered real qualification"):
         facade.binding(proof["model_id"], profile)
     assert local.read_bytes() == encoded
+
+    from local_platform.migration.reverse import freeze_target, reverse
+    from local_platform.persistence.freeze import claim_application_root
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    claim_application_root(files).close()
+    freeze_target(postgres_credentials[0], files)
+    out = tmp_path / "recovered"
+    (files / name).write_bytes(b"x" * len(encoded))
+    with pytest.raises(ValueError, match="retained artifact"):
+        reverse(postgres_credentials[0], snapshot, files, out)
+    assert not out.exists()
+    (files / name).write_bytes(local.read_bytes())
+    reverse(postgres_credentials[0], snapshot, files, out)
+    assert (out / name).read_bytes() == encoded
 
 
 def test_historical_native_manifest_rechecks_only_its_exact_member(objects, controllers, tmp_path, monkeypatch, request):

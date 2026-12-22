@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -139,11 +140,14 @@ def _retained_paths(db, manifest, deletions, deleted_runs):
     records = "generation/native-validation-records/"
     retained = {row["path"]: (row["sha256"], row["bytes"]) for row in manifest["files"]
                 if row["path"].startswith(records) and row["path"].endswith(".json")}
-    # After object import, run results, generation logs, retry inputs and
-    # resource blobs must retain their exact original bindings.
+    # A model manifest is evidence only when captured beside an actual proof.
+    # A later qualification has its own attempt directory, not a new revision of the original.
+    folders = {row["path"].rsplit("/", 1)[0] for row in manifest["files"]
+               if re.fullmatch(r"models/[^/]+/(?:qualifications/[^/]+/)?cluster-qualification\.json", row["path"])}
+    proofs = {folder + "/" + name for folder in folders for name in ("manifest.json", "cluster-qualification.json")}
     immutable = ("runs/", "generation/outputs/", "resources/blobs/")
     originals = {row["path"]: (row["sha256"], row["bytes"]) for row in manifest["files"]
-                 if row["path"].startswith(immutable)}
+                 if row["path"].startswith(immutable) or row["path"] in proofs}
     withdrawn = set()
     for path, digest, size, original in db.execute(
         """SELECT h.legacy_path, r.sha256, r.size_bytes,
@@ -152,10 +156,13 @@ def _retained_paths(db, manifest, deletions, deleted_runs):
            LEFT JOIN retained_domain_files r ON r.project_id=h.project_id AND r.path=h.legacy_path
            WHERE h.source_id=%s AND (starts_with(h.legacy_path,'datasets/')
               OR starts_with(h.legacy_path,'generation/exports/export-') OR h.legacy_path LIKE %s
-              OR h.legacy_path LIKE %s OR h.legacy_path LIKE %s OR starts_with(h.legacy_path,'resources/blobs/'))""",
+              OR h.legacy_path LIKE %s OR h.legacy_path LIKE %s OR starts_with(h.legacy_path,'resources/blobs/')
+              OR starts_with(h.legacy_path,'models/'))""",
         (manifest["source_id"], records + "%.json", "runs/%/%", "generation/outputs/%/%"),
     ):
-        if path.startswith(immutable):
+        if path.startswith("models/") and path not in proofs:
+            continue
+        if path.startswith(immutable) or path in proofs:
             if path.startswith("runs/") and (run := path.split("/", 2)[1]) in deleted_runs:
                 withdrawn.add(("runs", run))
                 continue
