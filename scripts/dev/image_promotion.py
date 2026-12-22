@@ -1126,7 +1126,7 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             values["releaseImageBindings"] = image_bindings(values)
             check_values(site, proposed_state, values, legacy)
             if pilot:
-                pilot.fields.update(cpu.settings(values))
+                pilot.fields.update(cpu.settings(site, plan, values))
             if pending and (pilot.fields if pilot else {}) != pilot_fields:
                 raise ValueError("The pending release belongs to another CPU qualification or settings")
             external = release_workloads.selected(site, proposed_state, values)

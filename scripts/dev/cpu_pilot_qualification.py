@@ -49,9 +49,12 @@ def marked(site, receipt):
     return path.exists() and STAGE in inventory.read(path)
 
 
-def settings(values):
+def settings(site, plan, values):
     config = values["clusterConfiguration"]
-    checks.pilot_worker(config)
+    worker = checks.pilot_worker(config)
+    expected = release_site.pin(site["formal"]["pull"], "worker-data", plan["images"]["worker-data"])
+    if worker.image != expected:
+        raise ValueError("The CPU pilot worker must use the reviewed worker-data image")
     return {VALUES: release.fingerprint(values), CONFIG: release.fingerprint(config)}
 
 
@@ -83,7 +86,7 @@ def confirmed(site, args, plan, directory, values):
         raise ValueError("A different CPU pilot owns this confirmed release")
     if VALUES in fields:
         submitted = dict(values, releaseImageBindings=release_site.image_bindings(values))
-        if any(fields[k] != v for k, v in settings(submitted).items()):
+        if any(fields[k] != v for k, v in settings(site, plan, submitted).items()):
             raise ValueError("Confirmed CPU pilot settings differ from the requested release")
 
 

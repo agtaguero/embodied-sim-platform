@@ -321,6 +321,20 @@ def test_final_values_and_render_cannot_omit_supported_worker_operations(sample,
         pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
 
 
+def test_worker_role_cannot_be_replaced_even_if_bindings_and_render_agree(sample):
+    values, raw, servers = deepcopy(sample)
+    config = values["clusterConfiguration"]
+    profile, = config["profiles"]
+    config["input_staging_images"] = {profile["id"]: profile["image"]}
+    profile["image"] = values["images"]["web"]
+    values["releaseImageBindings"] = pilot.image_promotion.image_bindings(values)
+    rendered = list(yaml.safe_load_all(raw))
+    resource, = (d for d in rendered if d["kind"] == "ConfigMap" and "cluster.json" in d["data"])
+    resource["data"]["cluster.json"] = json.dumps(config)
+    with pytest.raises(ValueError, match="worker-data"):
+        pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
+
+
 def test_site_data_identifiers_can_be_supplied_without_changing_projections(sample):
     values, raw, servers = sample
     data = _data_for_phase(servers, "running")

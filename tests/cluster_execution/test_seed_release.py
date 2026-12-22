@@ -434,6 +434,30 @@ def test_failed_before_upgrade_can_retry_the_same_plan_from_an_unchanged_seed(se
     assert seed.upgrades == 2 and seed.sweeps == 1
 
 
+@pytest.mark.parametrize("phase", ["reserve", "prepare", "promote"])
+def test_first_worker_must_use_the_reviewed_data_image_not_just_reference_it(seed, phase):
+    # S3 staging is a separate consumer. A complete set of image digests does not
+    # prove that the process serving the dataset routes is running the worker.
+    config = seed.desired["clusterConfiguration"]
+    profile, = config["profiles"]
+    config["input_staging_images"] = {profile["id"]: profile["image"]}
+    profile["image"] = seed.desired["images"]["web"]
+    ledger.write(seed.values, seed.desired)
+    with pytest.raises(ValueError, match="worker-data"):
+        seed.call(phase)
+    assert not seed.pending.exists() and not seed.prepared.exists() and not seed.state.exists()
+    assert not seed.formal.copies and not seed.checks and not seed.upgrades and not seed.sweeps
+
+
+def test_first_worker_allows_explicit_matching_s3_transfer_image(seed):
+    config = seed.desired["clusterConfiguration"]
+    profile, = config["profiles"]
+    config["input_staging_images"] = {profile["id"]: profile["image"]}
+    ledger.write(seed.values, seed.desired)
+    seed.call("reserve")
+    assert seed.pending.exists() and len(seed.formal.copies) == 3 and not seed.upgrades
+
+
 def test_first_release_requires_the_cpu_import_handler(seed):
     config = seed.desired["clusterConfiguration"]
     config["profiles"][0]["handlers"].remove("cli.dataset_transfer")

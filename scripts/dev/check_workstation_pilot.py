@@ -164,7 +164,7 @@ def _controls(app, values, endpoints, namespace, release):
             and worker.service_account == values["workerServiceAccount"], "worker location")
     _expect(not worker.resources.gpu_count and config["callback_ca_config_map"]
             and values["releaseImageBindings"] == image_promotion.image_bindings(values), "worker bindings or CA")
-    _image(worker.image)
+    _expect(_image(worker.image)[0].rsplit("/", 1)[-1] == "worker-data", "worker-data image")
     callback = f"{release}-callbacks.{namespace}.svc"
     _expect(config["callback_url"] == f"https://{callback}/internal/v1"
             and callback in values["allowedHosts"].split(","), "callback address")
