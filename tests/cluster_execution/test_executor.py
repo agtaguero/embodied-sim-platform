@@ -278,6 +278,100 @@ def test_lost_create_response_attaches_to_the_matching_accepted_job(rig, monkeyp
     assert len(created) == len(rig.store.list()) == 1
 
 
+@pytest.mark.parametrize("failure", ["create_config_map", "lost_config_reply"])
+def test_cancel_after_partial_input_creation_can_release_before_object_gc(rig, monkeypatch, failure):
+    def unavailable(*_, **kwargs):
+        raise ClusterUnavailable("input preparation interrupted")
+
+    with monkeypatch.context() as patch:
+        create = rig.client.create_config_map
+        if failure == "lost_config_reply":
+            patch.setattr(rig.client, "create_config_map", lambda manifest: unavailable(create(manifest)))
+        else:
+            patch.setattr(rig.client, "create_config_map", unavailable)
+        patch.setattr(rig.client, "create_job", lambda _: pytest.fail("Job was never authorized"))
+        with pytest.raises(ClusterUnavailable, match="input preparation interrupted"):
+            submit(rig)
+    attempt, = rig.store.list()
+    key = attempt["attempt_id"]
+    inputs = [*rig.kube.objects["secrets"].values(), *rig.kube.objects["configmaps"].values()]
+    assert len(inputs) == (1 if failure == "create_config_map" else 2)
+    cancelled = rig.executor.cancel(key)
+    assert cancelled["state"] == "cancelled" and cancelled["cleanup_complete"]
+    assert cancelled["submitted_at"] is None and not cancelled["objects_cleaned"]
+    assert [a["attempt_id"] for a in rig.store.list(unreclaimed_only=True)] == [key]
+    assert not rig.kube.objects["jobs"]
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.client, "delete_secret", unavailable)
+        with pytest.raises(ClusterUnavailable, match="input preparation interrupted"):
+            rig.executor.reconcile(key)
+    assert not rig.store.get(key)["objects_cleaned"]
+    retried = submit(rig, retry=True)
+    assert retried["state"] == "submitted" and retried["attempt_id"] != key
+    assert rig.executor.reconcile(key)["objects_cleaned"]
+    deletes = {json.loads(req.content)["preconditions"]["uid"] for req in rig.kube.calls if req.method == "DELETE"}
+    assert deletes == {item["metadata"]["uid"] for item in inputs}
+    assert list(rig.kube.objects["jobs"]) == [retried["job_name"]]
+    assert [a["attempt_id"] for a in rig.store.list(unreclaimed_only=True)] == [retried["attempt_id"]]
+
+
+def test_cancelled_input_cleanup_refuses_a_foreign_object(rig, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.client, "create_config_map", lambda _: None)
+        with pytest.raises(ClusterUnavailable, match="input creation"):
+            submit(rig)
+    attempt, = rig.store.list()
+    key = attempt["attempt_id"]
+    rig.executor.cancel(key)
+    secret, = rig.kube.objects["secrets"].values()
+    secret["metadata"]["labels"]["execution.sim-platform.io/attempt"] = "another-attempt"
+    with pytest.raises(AttemptFenced, match="durable attempt identity"):
+        rig.executor.reconcile(key)
+    assert not rig.store.get(key)["objects_cleaned"]
+    assert not any(req.method == "DELETE" for req in rig.kube.calls)
+
+
+@pytest.mark.parametrize("path", ["dispatch", "reconcile", "grant"])
+def test_job_not_issued_by_controller_cannot_acquire_attempt(rig, path):
+    request = rig.executor.frozen_request(handler="cpu.probe", payload={}, profile_id=rig.profile.id)
+    attempt = rig.store.create(scope="tests", run_id="unissued", namespace="tests", request=request)
+    key = attempt["attempt_id"]
+    job = rig.kube.save("jobs", rig.executor._manifest(attempt))
+    pod = rig.kube.pod(job)
+    with pytest.raises(AttemptFenced, match="not authorized"):
+        if path == "dispatch":
+            rig.executor.dispatch_attempt(key)
+        elif path == "reconcile":
+            rig.executor.reconcile(key)
+        else:
+            start(rig, attempt, pod)
+    current = rig.store.get(key)
+    assert current["submitted_at"] is None and current["job_uid"] is None and current["pod_uid"] is None
+    assert not any(req.method == "POST" for req in rig.kube.calls)
+
+
+def test_cancel_in_flight_input_defers_gc_and_blocks_job(rig, monkeypatch):
+    original = rig.client.create_config_map
+
+    def cancel_then_create(manifest):
+        attempt, = rig.store.list()
+        key = attempt["attempt_id"]
+        assert rig.executor.cancel(key)["cleanup_complete"]
+        assert not rig.executor.reconcile(key)["objects_cleaned"]
+        assert not any(req.method == "DELETE" for req in rig.kube.calls)
+        return original(manifest)
+
+    monkeypatch.setattr(rig.client, "create_config_map", cancel_then_create)
+    with pytest.raises(AttemptFenced):
+        submit(rig)
+    assert not rig.kube.objects["jobs"]
+    attempt, = rig.store.list(unreclaimed_only=True)
+    assert rig.executor.reconcile(attempt["attempt_id"])["objects_cleaned"]
+    for kind in ("secrets", "configmaps"):
+        obj, = rig.kube.objects[kind].values()
+        assert obj["metadata"]["deletionTimestamp"]
+
+
 def test_cancel_after_uncertain_create_still_requires_remote_termination(rig, monkeypatch):
     def uncertain_create(_manifest):
         raise ClusterUnavailable("CREATE response lost")

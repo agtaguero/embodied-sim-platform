@@ -30,6 +30,7 @@ class AttemptStore:
         self.path = self.database.path
         self.directory = Path(directory).resolve()
         self._active_runs_key, self._active_runs = None, frozenset()
+        self._input_operations = set()
 
     @classmethod
     def from_environment(cls, directory, *, startup_seconds=300, lease_seconds=60, exit_seconds=60, finalize_seconds=600):
@@ -159,10 +160,27 @@ class AttemptStore:
         with self.lock:
             return self.database.recover_token(self._row(attempt_id))
 
+    @contextmanager
+    def input_guard(self, attempt_id):
+        """Do not let object GC read an empty name while its creation is in flight."""
+        with self.lock:
+            acquired = attempt_id not in self._input_operations
+            if acquired:
+                self._input_operations.add(attempt_id)
+        try:
+            yield acquired
+        finally:
+            if acquired:
+                with self.lock:
+                    self._input_operations.remove(attempt_id)
+
     def freeze_manifest(self, attempt_id, manifest):
         encoded, digest = canonical_json(manifest).decode(), document_digest(manifest)
         with self.transaction(attempt_id=attempt_id):
             row = self._row(attempt_id)
+            if (row["state"] not in {"prepared", "submitting", "submitted", "running"}
+                    or row["cancelled_at"] or row["cleanup_complete"]):
+                raise AttemptFenced("A stopped attempt cannot prepare execution inputs")
             if row["job_manifest_sha256"] not in {None, digest}:
                 raise AttemptConflict("Submitted Kubernetes manifest cannot change")
             self.database.execute("UPDATE remote_attempts SET job_manifest=?,job_manifest_sha256=? WHERE attempt_id=?",
@@ -188,11 +206,17 @@ class AttemptStore:
             raise AttemptFenced("Persisted Kubernetes manifest digest changed")
         return value
 
+    @staticmethod
+    def require_job_submission(attempt):
+        if attempt["job_uid"] is None and attempt["submitted_at"] is None:
+            raise AttemptFenced("Job creation was not authorized for this attempt")
+
     def bind_job(self, attempt_id, uid):
         if not isinstance(uid, str) or not uid:
             raise ValueError("Kubernetes Job UID is required")
         with self.transaction(attempt_id=attempt_id):
             row = self._row(attempt_id)
+            self.require_job_submission(row)
             if row["job_uid"] not in {None, uid}:
                 raise AttemptFenced("Deterministic Job name was reused with a different UID")
             if row["cleanup_complete"]:
@@ -323,20 +347,24 @@ class AttemptStore:
                 WHERE attempt_id=?""", (state, encoded, digest, self.database.now(), attempt_id))
             return self._public(self._row(attempt_id))
 
+    def _job_unissued(self, row):
+        return (row["state"] in {"prepared", "cancelling"} and row["submitted_at"] is None
+                and row["job_uid"] is None and row["pod_uid"] is None
+                and not self.database.execute("SELECT 1 FROM remote_pods WHERE attempt_id=?",
+                                              (row["attempt_id"],)).fetchone())
+
     def cancel(self, attempt_id):
         with self.transaction(attempt_id=attempt_id):
             row = self._row(attempt_id)
-            # submission_started is durable before any Kubernetes object can
-            # be created. Only that never-submitted state proves local cleanup;
-            # an absent Job/UID after a possibly accepted CREATE proves nothing.
-            if (row["state"] in {"prepared", "cancelling"} and row["submitted_at"] is None
-                    and row["job_uid"] is None and row["pod_uid"] is None
-                    and not self.database.execute("SELECT 1 FROM remote_pods WHERE attempt_id=?", (attempt_id,)).fetchone()):
+            # The frozen manifest precedes input writes. Only the later durable
+            # submission marker authorizes Job CREATE. A 404 never clears it.
+            if self._job_unissued(row):
                 timestamp = self.database.now()
+                no_inputs = int(row["job_manifest_sha256"] is None)
                 self.database.execute("""UPDATE remote_attempts SET state='cancelled',
                     cancelled_at=COALESCE(cancelled_at,?), finished_at=COALESCE(finished_at,?),
-                    cleanup_complete=1, objects_cleaned=1, cleanup_at=?, pending_reason=NULL
-                    WHERE attempt_id=?""", (timestamp, timestamp, timestamp, attempt_id))
+                    cleanup_complete=1, objects_cleaned=?, cleanup_at=?, pending_reason=NULL
+                    WHERE attempt_id=?""", (timestamp, timestamp, no_inputs, timestamp, attempt_id))
             elif row["state"] not in {"succeeded", "failed", "cancelled", "interrupted"}:
                 self.database.execute("""UPDATE remote_attempts SET state='cancelling',cancelled_at=COALESCE(cancelled_at,?)
                     WHERE attempt_id=?""", (self.database.now(), attempt_id))

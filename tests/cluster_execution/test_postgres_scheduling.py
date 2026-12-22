@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from local_platform.cluster_execution.kubernetes import KubernetesTransportUnavailable
+from local_platform.cluster_execution.kubernetes import KubernetesError, KubernetesTransportUnavailable
 from local_platform.cluster_execution.models import AttemptFenced
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
 from tests.cluster_execution import test_executor as cluster
@@ -96,6 +96,124 @@ def test_retry_after_startup_expiry_is_single_and_increments_fence(controllers):
     assert retry(first, actual, "recover").json()["detail"] == "IDEMPOTENCY_CONFLICT"
     assert retry(first, actual, "restart-again").status_code == 409
     assert len(first.kube.objects["jobs"]) == 1
+
+
+def test_startup_expiry_releases_capacity_after_partial_input_creation(controllers, monkeypatch):
+    first, second = controllers
+    db = first.store.db
+    db.execute("UPDATE execution_pools SET active_capacity=1 WHERE id='cpu'")
+    task = create(first, "partial-inputs").json()
+    key = first.store.prepare_queued(first.config.namespace)["attempt_id"]
+    next_task = create(second, "after-partial").json()
+
+    def reject_config(_):
+        raise KubernetesError("POST", "configmaps", 403)
+
+    monkeypatch.setattr(first.executor.client, "create_config_map", reject_config)
+    with pytest.raises(KubernetesError, match="403"):
+        first.executor.dispatch_attempt(key)
+    assert first.store.get(key)["submitted_at"] is None
+    assert db.execute("SELECT state FROM execution_intents").fetchone()[0] == "PENDING"
+    assert second.store.prepare_queued(first.config.namespace) is None
+    db.execute("UPDATE tasks SET startup_deadline_at=clock_timestamp()-interval '1 second' WHERE id=%s", (task["id"],))
+    second.store.enforce_deadlines()
+    expired = first.api.get(task["status_url"]).json()
+    assert (expired["status"], expired["stop_reason"]) == ("EXPIRED", "STARTUP_DEADLINE")
+    attempt = first.store.get(key)
+    assert attempt["cleanup_complete"] and not attempt["objects_cleaned"]
+    assert second.store.prepare_queued(first.config.namespace)["task_id"] == next_task["id"]
+    assert second.executor.reconcile(key)["objects_cleaned"]
+    secret, = first.kube.objects["secrets"].values()
+    assert secret["metadata"]["deletionTimestamp"]
+    assert not first.kube.objects["jobs"] and not first.kube.objects["configmaps"]
+    assert {(row["operation"], row["state"], row["target_uid"]) for row in db.execute(
+        "SELECT operation,state,target_uid FROM execution_intents WHERE attempt_id=%s", (key,)
+    )} == {("CREATE_JOB", "RETIRED", None), ("GC_OBJECTS", "DONE", None), ("STOP_ATTEMPT", "DONE", None),
+           ("DELETE_OBJECT", "DONE", secret["metadata"]["uid"])}
+
+
+@pytest.mark.parametrize("stop", ["cancel", "requested", "expired"])
+def test_two_controllers_recheck_submission_after_input_write(controllers, monkeypatch, stop):
+    first, second = controllers
+    task = create(first, "while-preparing").json()
+    key = first.store.prepare_queued(first.config.namespace)["attempt_id"]
+    create_config = first.executor.client.create_config_map
+    db = second.store.db
+
+    def stop_before_reply(manifest):
+        assert first.store.db.info.transaction_status.name == "IDLE"
+        if stop == "expired":
+            db.execute("UPDATE tasks SET startup_deadline_at=clock_timestamp()-interval '1 second' WHERE id=%s",
+                       (task["id"],))
+        elif stop == "requested":
+            current = second.api.get(task["status_url"]).json()
+            second.store.request_cancel(task["id"], project="default", actor="team", key="request",
+                                        expected_revision=current["revision"], orchestrated_stop=True)
+            assert second.store.pending_stops() == [key]
+        else:
+            assert second.executor.cancel(key)["cleanup_complete"]
+            assert not second.executor.reconcile(key)["objects_cleaned"]
+            assert not any(req.method == "DELETE" for req in first.kube.calls)
+        return create_config(manifest)
+
+    monkeypatch.setattr(first.executor.client, "create_config_map", stop_before_reply)
+    with pytest.raises(AttemptFenced, match="STARTUP_DEADLINE" if stop == "expired" else "no longer authorizes"):
+        first.executor.dispatch_attempt(key)
+    if stop == "expired":
+        second.store.enforce_deadlines()
+    elif stop == "requested":
+        second.executor.cancel(key)
+    assert not first.kube.objects["jobs"] and first.store.get(key)["submitted_at"] is None
+    assert second.executor.reconcile(key)["objects_cleaned"]
+    for kind in ("secrets", "configmaps"):
+        document, = first.kube.objects[kind].values()
+        assert document["metadata"]["deletionTimestamp"]
+    current = second.api.get(task["status_url"]).json()
+    assert current["status"] == ("EXPIRED" if stop == "expired" else "CANCELLED")
+    assert retry(second, current, "try-again").status_code == 202
+    second.service.reconcile_once()
+    assert len(first.kube.objects["jobs"]) == 1
+
+
+def test_lost_job_reply_stays_reserved_after_input_retry_and_expiry(controllers, monkeypatch):
+    first, second = controllers
+    db = second.store.db
+    db.execute("UPDATE execution_pools SET active_capacity=1 WHERE id='cpu'")
+    task = create(first, "job-uncertain").json()
+    key = first.store.prepare_queued(first.config.namespace)["attempt_id"]
+    create(second, "after-uncertain")
+    create_job = first.executor.client.create_job
+
+    def lost(manifest):
+        create_job(manifest)
+        raise KubernetesTransportUnavailable("lost JOB")
+
+    def read_failed(_):
+        raise KubernetesTransportUnavailable("input unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(first.executor.client, "create_job", lost)
+        patch.setattr(first.executor.client, "get_job", lambda _: None)
+        with pytest.raises(KubernetesTransportUnavailable, match="lost JOB"):
+            first.executor.dispatch_attempt(key)
+    submitted = first.store.get(key)["submitted_at"]
+    assert submitted
+    with monkeypatch.context() as patch:
+        patch.setattr(second.executor.client, "get_job", lambda _: None)
+        patch.setattr(second.executor.client, "get_config_map", read_failed)
+        with pytest.raises(KubernetesTransportUnavailable, match="input unavailable"):
+            second.executor.dispatch_attempt(key)
+        db.execute("UPDATE tasks SET startup_deadline_at=clock_timestamp()-interval '1 second' WHERE id=%s", (task["id"],))
+        second.store.enforce_deadlines()
+        held = second.executor.reconcile(key)
+        assert held["submitted_at"] == submitted and not held["cleanup_complete"]
+        assert second.store.prepare_queued(first.config.namespace) is None
+        assert db.execute("SELECT state FROM execution_intents WHERE operation='CREATE_JOB'").fetchone()[0] == "UNKNOWN"
+        assert not any(req.method == "DELETE" for req in first.kube.calls)
+    job, = first.kube.objects["jobs"].values()
+    assert second.executor.cancel(key)["job_uid"] == job["metadata"]["uid"]
+    assert job["metadata"]["deletionTimestamp"]
+    assert not first.store.get(key)["cleanup_complete"]
 
 
 def test_lost_create_and_restarted_controller_preserve_obligation(controllers, monkeypatch):

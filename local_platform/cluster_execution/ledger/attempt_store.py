@@ -288,10 +288,56 @@ class PostgresAttemptStore(AttemptStore):
                 raise AttemptFenced("Task is not authorized to launch an attempt")
             return self._bind_queued(work, task, namespace)
 
+    @contextmanager
+    def input_guard(self, attempt_id):
+        # Session locks are reentrant, so reserve locally too. Never keep an
+        # SQL transaction or the store mutex across Kubernetes requests.
+        with super().input_guard(attempt_id) as local:
+            if not local:
+                yield False
+                return
+            with self.lock:
+                acquired = self.db.execute(
+                    "SELECT pg_try_advisory_lock(hashtextextended(%s, 4806))", (attempt_id,)
+                ).fetchone()[0]
+            try:
+                yield acquired
+            finally:
+                if acquired:
+                    with self.lock:
+                        self.db.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 4806))", (attempt_id,))
+
+    def _check_startup_deadline(self, task):
+        if (
+            task["startup_deadline_at"]
+            and task["status"] == "STARTING"
+            and self.db.execute(
+                "SELECT clock_timestamp() >= %s::timestamptz", (task["startup_deadline_at"],)
+            ).fetchone()[0]
+        ):
+            raise AttemptFenced("STARTUP_DEADLINE")
+
+    def freeze_manifest(self, attempt_id, manifest):
+        with self.unit_of_work(attempt_id=attempt_id) as work:
+            task = work.tasks.for_attempt(attempt_id)
+            work.intents.authorize_creation(self.get(attempt_id), task)
+            self._check_startup_deadline(task)
+            super().freeze_manifest(attempt_id, manifest)
+
+    def _job_unissued(self, row):
+        return super()._job_unissued(row) and self.db.execute(
+            """SELECT 1 FROM execution_intents WHERE attempt_id=%s AND operation='CREATE_JOB'
+               AND target_kind='Job' AND target_name=%s AND spec_digest=%s
+               AND state='PENDING' AND target_uid IS NULL AND issued_epoch IS NULL FOR UPDATE""",
+            (row["attempt_id"], row["job_name"], row["request_sha256"]),
+        ).fetchone() is not None
+
     def submission_started(self, attempt_id):
         with self.unit_of_work(attempt_id=attempt_id) as work:
             attempt = self.get(attempt_id)
-            work.intents.create_issued(attempt, work.tasks.for_attempt(attempt_id))
+            task = work.tasks.for_attempt(attempt_id)
+            self._check_startup_deadline(task)
+            work.intents.create_issued(attempt, task)
             return super().submission_started(attempt_id)
 
     def bind_job(self, attempt_id, uid):
@@ -443,14 +489,7 @@ class PostgresAttemptStore(AttemptStore):
                 )
                 work.leases.check(replay, hashlib.sha256(token.encode()).hexdigest())
                 return {**replay, "worker_lease": work.leases.timing(attempt_id)}
-            if (
-                task["startup_deadline_at"]
-                and task["status"] == "STARTING"
-                and self.db.execute(
-                    "SELECT clock_timestamp() >= %s::timestamptz", (task["startup_deadline_at"],)
-                ).fetchone()[0]
-            ):
-                raise AttemptFenced("STARTUP_DEADLINE")
+            self._check_startup_deadline(task)
             if task["status"] == "RUNNING" and work.scheduler.deadline(task["id"])[0] == "RUN_DEADLINE":
                 raise AttemptFenced("RUN_DEADLINE")
             observation = self.db.execute(

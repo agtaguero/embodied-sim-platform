@@ -34,7 +34,7 @@ class IntentRepository:
             (state, error, state, identifier),
         )
 
-    def create_issued(self, attempt, task):
+    def authorize_creation(self, attempt, task):
         row = self.ensure(attempt, "CREATE_JOB")
         if (
             task["desired_state"] != "RUN"
@@ -42,6 +42,10 @@ class IntentRepository:
             or row["state"] == "RETIRED"
         ):
             raise AttemptFenced("The task no longer authorizes creation of this attempt")
+        return row
+
+    def create_issued(self, attempt, task):
+        row = self.authorize_creation(attempt, task)
         self.state(row["id"], "ISSUED")
 
     def _terminated_input_owner(self, attempt, task, name, uid):

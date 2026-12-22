@@ -153,6 +153,7 @@ def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fix
     if snapshot is not None:
         request.update(profile_snapshot=snapshot, requirements=snapshot["resources"], deadline_seconds=snapshot["budgets"]["wall_seconds"])
     value = store.create(scope=scope, run_id=run_id, namespace="test", request=frozen or request, retry=retry)
+    store.submission_started(value["attempt_id"])
     store.bind_job(value["attempt_id"], "job-uid")
     auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
     gpu = value["envelope"]["requirements"]["gpu_memory_mib"]

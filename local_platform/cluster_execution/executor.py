@@ -536,21 +536,31 @@ class ClusterExecutor(AttemptProtocol):
                 return attempt
             try:
                 manifest = self._manifest(attempt)
-                self.store.freeze_manifest(attempt["attempt_id"], manifest)
                 for volume in manifest["spec"]["template"]["spec"].get("volumes", []):
                     if "ephemeral" in volume:
                         name = volume["ephemeral"]["volumeClaimTemplate"]["spec"]["storageClassName"]
                         if (self.client.storage_class(name) or {}).get("reclaimPolicy") != "Delete":
                             raise ClusterUnavailable("Ephemeral execution inputs require a Delete storage class")
                 self._validate_placement(self._attempt_profile(attempt))
-                attempt = self.store.submission_started(attempt["attempt_id"])
-                self._ensure_inputs(attempt)
-                job = self.client.get_job(attempt["job_name"])
-                if job is None:
-                    if attempt["job_uid"] is not None:
+                with self.store.input_guard(attempt_id) as acquired:
+                    if not acquired:
+                        return self.store.get(attempt_id)
+                    # Do not provision a credential for an unexpected pre-existing Job.
+                    job = self.client.get_job(attempt["job_name"])
+                    if job is not None:
+                        self.store.require_job_submission(attempt)
+                        self._verify_object(attempt, job, attempt["job_name"])
+                    elif attempt["job_uid"] is not None:
                         raise AttemptFenced("Existing Job disappeared; never recreate an accepted attempt")
+                    self.store.freeze_manifest(attempt_id, manifest)
+                    self._ensure_inputs(attempt)
+                if job is None:
+                    # Commit the final authorization after all input writes.
+                    attempt = self.store.submission_started(attempt_id)
+                    if attempt["job_uid"] is not None:
+                        raise AttemptFenced("Another controller already bound this Job")
                     try:
-                        job = self.client.create_job(self._manifest(attempt))
+                        job = self.client.create_job(manifest)
                     except AttemptConflict:
                         job = self.client.get_job(attempt["job_name"])
                     except ClusterUnavailable:
@@ -815,7 +825,9 @@ class ClusterExecutor(AttemptProtocol):
                 self._remove_finalizer("job", job, JOB_FINALIZER)
                 self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
                                        grace_seconds=self._manifest(attempt)["spec"]["template"]["spec"]["terminationGracePeriodSeconds"])
-            self._cleanup_inputs(attempt)
+            with self.store.input_guard(attempt["attempt_id"]) as acquired:
+                if acquired:
+                    self._cleanup_inputs(attempt)
         except ClusterUnavailable as exc:
             if not defer_gc_transport_errors or not temporary_api_failure(exc):
                 raise
@@ -841,8 +853,10 @@ class ClusterExecutor(AttemptProtocol):
                 # Finish cancellations persisted before this never-submitted
                 # case was distinguished from uncertain remote termination.
                 attempt = self.store.cancel(attempt_id)
-                if attempt["cleanup_complete"]:
-                    return attempt
+            if attempt["cleanup_complete"] and attempt["submitted_at"] is None and not attempt["job_uid"]:
+                if not attempt["objects_cleaned"]:
+                    self._cleanup_objects(attempt, None, defer_gc_transport_errors=defer_gc_transport_errors)
+                return self.store.get(attempt_id)
             try:
                 job = self.client.get_job(attempt["job_name"])
             except ClusterUnavailable as exc:
