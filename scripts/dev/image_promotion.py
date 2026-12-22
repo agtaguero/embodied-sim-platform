@@ -17,7 +17,7 @@ if __package__:
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
     from .build_capability_image import locked_build_inputs
-    from .plan_image_updates import native_lock_path
+    from .plan_image_updates import check_control_rollback, native_lock_path
     from . import local_image_store, plan_image_release, release_oci, release_inventory as inventory
     from . import release_chart, release_helm, release_workloads, site_chart, site_delivery, site_promotion, site_qualifications
     from .collect_image_references import collect
@@ -34,7 +34,7 @@ else:
         group_lock, local_git_env, locked_wheel_requirements, native_source_record, platform_groups, vendor_inventory,
     )
     from build_capability_image import locked_build_inputs
-    from plan_image_updates import native_lock_path
+    from plan_image_updates import check_control_rollback, native_lock_path
     import local_image_store
     import plan_image_release
     import release_oci
@@ -1037,7 +1037,9 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 return state["current"]["revision"]
             if not state or not state["rollback"] or state["current"]["revision"] != args.expected:
                 raise ValueError("Rollback needs the current accepted revision and a complete previous release")
+            inventory.validate(state, catalog)
             target = state["rollback"]
+            check_control_rollback(inventory.ROOT, state["current"], target)
             helm = [*site["helm"], "-n", site["namespace"]]
             current = command_json([*helm, "status", site["release"], "-o", "json"])
             rev = (pending["current"]["revision"] if pending and rollback_target == target["revision"]

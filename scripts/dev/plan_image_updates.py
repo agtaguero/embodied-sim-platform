@@ -80,9 +80,9 @@ RETIRED_BUILD_FRAGMENTS = {
 ROBODOJO_ROLES = {"bench-robodojo", "policy-pi05-robodojo"}
 SDIST_ROLES = ROBODOJO_ROLES | OPENPI_ROLES | {"bench-robotwin", "policy-octo"}
 NATIVE_PROPOSALS = SDIST_ROLES | {"bench-libero", "bench-robocasa", "policy-openvla-oft"}
+MIGRATIONS = ("local_platform/persistence/migrations/", "local_platform/persistence/identity_migrations/")
 CONTROL_ONLY = (
-    "local_platform/app/", "local_platform/migration/", "local_platform/persistence/migrations/",
-    "local_platform/persistence/identity_migrations/", "local_platform/cluster_execution/ledger/",
+    "local_platform/app/", "local_platform/migration/", *MIGRATIONS, "local_platform/cluster_execution/ledger/",
 )
 CONTROL_MODULES = {
     "local_platform/cluster_execution/" + name + ".py"
@@ -172,6 +172,36 @@ def changed_paths(root, base, target):
     raw = git(root, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=none",
               "--name-only", "-z", base, target, "--")
     return [name.decode("utf-8", "surrogateescape") for name in raw.split(b"\0") if name]
+
+
+def database_migration(path):
+    # Both scopes are checked by postgres.require_schema, including edits to an old version.
+    directory, _, name = path.rpartition("/")
+    return directory + "/" in MIGRATIONS and re.fullmatch(r"[0-9]{3}_.*\.sql", name) is not None
+
+
+def check_control_rollback(root, current, target):
+    """An image rollback does not restore either PostgreSQL database."""
+    def controls(release):
+        return {key: row for key, row in release["images"].items() if key.partition("/")[0] == "control"}
+
+    def digests(rows):
+        return {key: inventory.split_ref(row["source"])[1] for key, row in rows.items()}
+
+    before, after = controls(current), controls(target)
+    if digests(before) == digests(after):
+        return
+    commits = {row.get("source_commit") for row in (*before.values(), *after.values())}
+    if not before or not after or None in commits:
+        raise ValueError("Unverified PostgreSQL schema for changed control images; review joint recovery")
+    try:
+        origins = sorted(revision(root, commit) for commit in commits)
+        changes = {path for origin in origins[1:] for path in changed_paths(root, origins[0], origin)
+                   if database_migration(path)}
+    except (ValueError, subprocess.CalledProcessError) as exc:
+        raise ValueError("PostgreSQL migration history is unavailable; review joint recovery") from exc
+    if changes:
+        raise ValueError("PostgreSQL migrations differ; review joint recovery for " + ", ".join(sorted(changes)))
 
 
 def compare(root, base, target, catalog, roles):
@@ -358,6 +388,9 @@ def compare(root, base, target, catalog, roles):
         if path in locks:
             return locks[path]
         if control_only(path):
+            # A stale worker baseline must not reopen an already applied database change.
+            if "control" in roles and database_migration(path):
+                deployment.append(path)
             return {"control"}
         # Older build commits include these stages. Only a deletion is a known
         # recipe change. A new file at either path still requires site review.

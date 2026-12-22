@@ -62,6 +62,37 @@ def test_change_and_deployment_decisions_are_separate_and_repeatable(site, paths
     assert not site.path_state.with_name("pending.json").exists()
 
 
+@pytest.mark.parametrize("directory", ["migrations", "identity_migrations"])
+def test_schema_change_needs_review_only_until_the_control_image_has_caught_up(site, directory):
+    updates = materials.updates
+    catalog = materials.inventory.read(site.repo / updates.CATALOG)
+    catalog["control"] = dict(dockerfile=updates.IMAGES + "Dockerfile.platform", target="control")
+    locks = site.repo / updates.LOCKS
+    wheel = (locks / "local.lock.txt").read_text().splitlines()[0] + "\n"
+    # Keep the preflight on its synthetic catalog, independent of the real database packages.
+    package = materials.inventory.read(site.catalog)
+    package["items"]["two"] = dict(package["items"]["one"], filename="driver-1-py3-none-any.whl")
+    inputs = materials.inventory.read(site.order)
+    inputs["catalog_sha256"] = materials.save(site.catalog, materials.raw(package))
+    site.pin = materials.save(site.order, materials.raw(inputs))
+    base = commit(site.repo, **{updates.CATALOG: json.dumps(catalog), updates.LOCKS + "postgres.lock.txt": wheel,
+                               updates.LOCKS + "artifacts.lock.txt": wheel.replace("foo==", "driver==")})
+    state = materials.inventory.read(site.path_state)
+    state["current"]["images"]["control"] = dict(
+        source="site/control@sha256:" + "2" * 64, tag="r2", source_commit=base,
+        recipe=catalog["control"]["dockerfile"] + "#control")
+    materials.inventory.write(site.path_state, state)
+    sql = f"local_platform/persistence/{directory}/024_new.sql"
+    head = commit(site.repo, **{sql: "SELECT 2;"})
+    result = plan(site, head)
+    assert result["decision"] == "deployment-review" and result["deployment_paths"] == [sql]
+    assert result["rebuild"] == ["control"] and not result["built"]
+    # A worker from the previous release must not reintroduce a completed migration.
+    state["current"]["images"]["control"].update(source="site/control@sha256:" + "3" * 64, source_commit=head)
+    materials.inventory.write(site.path_state, state)
+    assert plan(site, head)["decision"] == "noop"
+
+
 def chart_revisions(site):
     # Images may remain pinned to this commit through a later chart-only release.
     old = commit(site.repo, **{CHART: "replicas: 1\n", "config/kubernetes/chart/Chart.yaml": "name: test\n",

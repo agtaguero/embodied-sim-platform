@@ -12,7 +12,16 @@ from scripts.dev import image_promotion as flow, release_inventory as inventory,
 
 @pytest.fixture
 def rollback(tmp_path, monkeypatch):
+    from scripts.dev import build_capability_image as build
+    from .test_plan_image_updates import commit
+
     catalog = {role: {} for role in ("control", "web", "sim", "policy")}
+    catalog["control"]["dockerfile"] = "Dockerfile.control"
+    history = tmp_path / "control-history"
+    history.mkdir()
+    build.git(history, "init", "-q", "--template=")
+    baseline = commit(history, **{"local_platform/persistence/migrations/001_start.sql": "SELECT 1;"})
+    monkeypatch.setattr(inventory, "ROOT", history)
     site = {"stateDirectory": str(tmp_path), "namespace": "lab", "release": "pilot", "timeout": "1m",
             "helm": ["helm"], "kubectl": ["kubectl"], "candidate": {"url": "candidate", "pull": "candidate"},
             "formal": {"url": "formal", "pull": "formal"}}
@@ -22,6 +31,7 @@ def rollback(tmp_path, monkeypatch):
     accepted = None
     for version in (1, 2):
         images = {k: f"old/{k}@sha256:" + sha256(f"{k}-{version}".encode()).hexdigest() for k in catalog}
+        images["control"] = dict(source=images["control"], recipe="Dockerfile.control", source_commit=baseline)
         rev = f"r{version}"
         plan = {"revision": rev, "images": images}
         accepted = inventory.advance(accepted, plan, "r1" if accepted else "none", catalog)
@@ -89,6 +99,52 @@ def rollback(tmp_path, monkeypatch):
     case.withdraw = lambda: flow.operate(SimpleNamespace(command="withdraw", revision="r3"), catalog, site)
     case.confirm = lambda: flow.operate(SimpleNamespace(command="confirm", revision="r2"), catalog, site)
     return case
+
+
+@pytest.mark.parametrize("change", [
+    "migrations/002_next.sql", "identity_migrations/024_member.sql", "migrations/001_start.sql",
+    "unavailable", "unrecorded",
+])
+def test_rollback_checks_database_compatibility_before_touching_the_site(rollback, monkeypatch, change):
+    from .test_plan_image_updates import commit
+
+    state = inventory.read(rollback.state)
+    control = state["current"]["images"]["control"]
+    if change == "unrecorded":
+        del control["source_commit"]
+    elif change == "unavailable":
+        control["source_commit"] = "f" * 40
+    else:
+        control["source_commit"] = commit(inventory.ROOT, **{"local_platform/persistence/" + change: "SELECT 2;"})
+    inventory.write(rollback.state, state)
+    monkeypatch.setattr(flow, "command_json", lambda *_: pytest.fail("Schema check must precede Helm"))
+    with pytest.raises(ValueError, match="PostgreSQL"):
+        rollback.resume()
+    assert not rollback.pending.exists() and not rollback.actions and inventory.read(rollback.state) == state
+
+
+def test_old_release_can_still_restore_workers_when_the_control_digest_is_unchanged():
+    from scripts.dev.plan_image_updates import check_control_rollback
+
+    current = {"images": {"control": {"source": "site/control@sha256:" + "2" * 64}}}
+    target = {"images": {"control": {"source": "archive/control@sha256:" + "2" * 64}}}
+    check_control_rollback(None, current, target)
+    current["images"]["control/aux"] = {"source": "site/control@sha256:" + "3" * 64}
+    target["images"]["control/aux"] = target["images"]["control"]
+    target["images"]["control"] = current["images"]["control/aux"]
+    with pytest.raises(ValueError, match="Unverified PostgreSQL"):
+        check_control_rollback(None, current, target)
+
+
+def test_rollback_allows_control_code_change_with_same_database_inputs(rollback):
+    from .test_plan_image_updates import commit
+
+    state = inventory.read(rollback.state)
+    control = state["current"]["images"]["control"]
+    control["source_commit"] = commit(inventory.ROOT, **{"local_platform/app/view.py": "# display"})
+    inventory.write(rollback.state, state)
+    rollback.resume()
+    assert inventory.read(rollback.state)["current"]["revision"] == "r3"
 
 
 @pytest.fixture
@@ -363,9 +419,11 @@ def test_first_readback_rejects_drift_and_preserves_the_exact_goal(rollback, mon
     case = rollback
     primary = subprocess.run
 
-    def drift(*args, **kwargs):
-        primary(*args, **kwargs)
-        case.history[3]["replicas"] = {"web": 5}
+    def drift(command, *args, **kwargs):
+        result = primary(command, *args, **kwargs)
+        if command[0] == "helm":
+            case.history[3]["replicas"] = {"web": 5}
+        return result
 
     monkeypatch.setattr(subprocess, "run", drift)
     with pytest.raises(ValueError, match="settings"):
