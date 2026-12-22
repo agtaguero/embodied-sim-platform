@@ -143,6 +143,41 @@ def test_offline_recovery_compares_seed_and_formal_controller_claims(claim):
             recovery.diagnose(**data)
 
 
+def test_standalone_confirm_reopens_the_persistent_seed_before_comparing_the_live_claim(tmp_path):
+    data = _inputs()
+    site, pending = data["site"], data["pending"]
+    # Run the documented script outside the checkout, with only synthetic Helm replies.
+    helm = ("import json, sys; from pathlib import Path; "
+            "sys.stdout.write(json.loads(Path('helm.json').read_bytes())[' '.join(sys.argv[3:])])")
+    site["formal"].pop("credentials")
+    site.update(stateDirectory=str(tmp_path), helm=[sys.executable, "-B", "-c", helm], kubectl=[])
+    supplied, effective, _ = data["snapshots"]["r1"]
+    effective["controllerDataClaim"] = "pilot-data"
+    manifest = _render(effective).decode()
+    pending[cpu.SITE] = fingerprint(site)
+    pending[cpu.SEED] = recovery._seed_digest(site, 1, supplied, effective, manifest)
+    # The r1 manifest is valid. The drift belongs to r2, which lost that PVC.
+    attempted, live, _ = data["snapshots"]["r2"]
+    ledger.write(tmp_path / "helm.json", {
+        "get values station --revision 1 -o json": json.dumps(supplied),
+        "get values station --revision 1 --all -o json": json.dumps(effective),
+        "get manifest station --revision 1": manifest,
+        "status station -o json": json.dumps(dict(version=2, info=dict(status="deployed"))),
+        "get values station --all -o json": json.dumps(live),
+        "get values station --revision 2 -o json": json.dumps(attempted),
+    })
+    ledger.write(tmp_path / "site.json", site)
+    ledger.write(tmp_path / "pending.json", pending)
+    ledger.write(tmp_path / "prepared-image-values.json", data["prepared"])
+    result = subprocess.run(
+        [sys.executable, "-B", "-s", ledger.ROOT / "scripts/dev/manage_release_images.py",
+         "confirm", "--site", "site.json", "r2"],
+        cwd=tmp_path, env={"XDG_RUNTIME_DIR": str(tmp_path)}, capture_output=True, text=True,
+    )
+    assert result.returncode and "must retain the CPU seed's controller PVC" in result.stderr, result.stderr
+    assert ledger.read(tmp_path / "pending.json") == pending and not (tmp_path / "releases.json").exists()
+
+
 def _chart_snapshots(tmp_path):
     import shutil
     import yaml

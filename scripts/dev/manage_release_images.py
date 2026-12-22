@@ -5,18 +5,13 @@ import json
 from pathlib import Path
 import sys
 
-if __package__:
-    from . import image_promotion, release_compose, release_helm, release_inventory, release_workloads
-    from .release_host import sync_host
-    from .release_registry import Registry, split_ref
-else:
-    import image_promotion
-    import release_compose
-    import release_helm
-    import release_inventory
-    import release_workloads
-    from release_host import sync_host
-    from release_registry import Registry, split_ref
+if not __package__:
+    # A fresh confirm can read a seed manifest before any worker checks import the project.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from scripts.dev import image_promotion, release_compose, release_helm, release_inventory, release_workloads
+from scripts.dev.release_host import sync_host
+from scripts.dev.release_registry import Registry, split_ref
 
 
 def main():

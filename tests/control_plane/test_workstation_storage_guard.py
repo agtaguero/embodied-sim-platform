@@ -143,6 +143,39 @@ def test_enroll_unused_pilot_then_check_fresh_observation(postgres_credentials, 
             pilot.review(credential, instance, guard)
 
 
+def test_input_requires_a_heartbeat_from_the_current_database_run(postgres_credentials, api_db, pilot_layout):
+    import psycopg
+    from local_platform.migration.importer import activate
+    from local_platform.migration.workstation_guard import Guard, review
+    from local_platform.persistence.postgres import connect
+
+    credential = postgres_credentials[0]
+    guard = Guard.from_layout(pilot_layout, 3600)
+    with connect(credential) as owner, connect(api_db[0]) as api:
+        instance, = owner.execute("SELECT instance_id FROM domain_authority WHERE singleton").fetchone()
+        review(credential, instance, guard, enroll_empty=True)
+        activate(credential, empty=True)
+        report = "SELECT report_workstation_storage(%s,%s)"
+        sample = guard.volume, guard.stop
+        owner.execute(report, sample)
+        # On a freshly started server the previous sample still falls inside the hour-long TTL.
+        previous, future = owner.execute(
+            "SELECT pg_postmaster_start_time() - interval '1 microsecond', clock_timestamp() + interval '1 minute'"
+        ).fetchone()
+        for observed in (previous, future):
+            owner.execute("UPDATE workstation_storage_guard SET observed_at=%s", (observed,))
+            with pytest.raises(ValueError, match="fresh"):
+                review(credential, instance, guard)
+            with pytest.raises(psycopg.Error) as paused:
+                api.execute("SELECT stage_public_input('task:dataset_import','sample')")
+            assert paused.value.sqlstate == "P0503"
+        assert owner.execute("SELECT count(*) FROM input_reservations").fetchone() == (0,)
+        owner.execute(report, sample)
+        assert review(credential, instance, guard)["storage_admission_open"]
+        ticket = api.execute("SELECT stage_public_input('task:dataset_import','sample')").fetchone()[0]
+        api.execute("SELECT release_public_input(%s)", (ticket,))
+
+
 def test_optional_guard_is_not_enrollment_evidence(postgres_credentials, pilot_layout):
     from local_platform.migration.importer import activate
     from local_platform.persistence.postgres import connect
