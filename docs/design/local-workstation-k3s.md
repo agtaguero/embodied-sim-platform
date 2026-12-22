@@ -63,7 +63,7 @@ M6 的回放、双容器样例与[真实生成及导出读回](../validation/loc
 - 双侧 GPU 分别验证 `bench-simpler` 与 `policy-octo`、`bench-robotwin` 与 `policy-openpi`、
   `bench-robocasa` 与 `policy-openpi-robocasa`、`bench-robodojo` 与 `policy-pi05-robodojo`。
   先验证隔离分时池，后续可以独立验证 DRA。两侧同 Pod，任务间保持物理卡互斥。资源不足时排队或说明不支持原因，
-  不自动调整精度、负载、协议或成功判定。多卡节点验证同卡与分卡两种放置，不能只按卡数推定组合可用。
+  不自动调整精度、负载、协议或成功判定。多卡节点先验同节点分卡，同卡模式只在独立单卡节点试验。
 - `gen-maniskill`、`gen-robocasa-mimicgen` 及前述复用的生成、采集和回放入口按配方验证。
   对照上游源码、官方回放源、任务布局、数据划分、成功轨迹及导出读回。按实际变更决定重验范围，不为缺失旧路径重造报告。
 
@@ -224,14 +224,14 @@ worker 的 CPU、RAM、ephemeral-storage 均设置相等的 requests 和 limits�
 | LIBERO＋π0.5 | CPU Mesa / 1 卡 | 首个 GPU 试点候选。旧站起点是仿真 2 CPU / 4 GiB / 5 GiB 临时盘，推理 4 CPU / 24 GiB / 27 GiB，合计 6 CPU / 28 GiB / 32 GiB。新节点须重做目标镜像前向、llvmpipe 双相机、真实回合、录像和取消。[成对任务回执](../validation/single-node-paired-libero-20261128.md) |
 | ManiSkill 的已登记 PPO、兼容 RGB 策略 | 1 卡 / CPU | 若材料先齐可先验本组。先取 LiftPegUpright 的一种固定控制模式。旧站示例为仿真 4 CPU / 12 GiB，策略 1 CPU / 2 GiB。逐步核对动作和原生得分，RGB 另验真图像。[PPO 回执](../validation/single-node-maniskill-peg-joint-20261129.md) |
 | LIBERO-10＋OFT、GR00T | CPU Mesa / 1 卡 | 每个模型独立登记、校验适配器、权重和实际峰值。GR00T 模型最低值 16,384 MiB。本机 24,564 MiB 整卡已有 GR00T 前向和抽样任务证据，正式镜像、完整协议及站点资格另验。[历史资格与分配](../validation/single-node-deployment-gaps-20261129.md) |
-| RoboTwin＋π0.5、RoboCasa＋专用 π0.5、RoboDojo＋π0.5、SimplerEnv＋Octo 的现有双 GPU 评测 profile | 1 卡 / 1 卡，同一 Pod | 本站暂不开这些 profile 的提交通路。可读已有结果。现有独占池的开放条件为有同节点两张合格整卡，或某一侧正式支持 CPU 并以新身份验过观测、动作、评分和耗时。两个单卡节点也无法放置该 Pod。[双卡实跑](../validation/single-node-formal-evaluations-20261130.md) · [Octo 实跑](../validation/single-node-simpler-octo-20261129.md) |
+| RoboTwin＋π0.5、RoboCasa＋专用 π0.5、RoboDojo＋π0.5、SimplerEnv＋Octo | 仿真和推理各占一个容器，同一 Pod | 独占配置要求同一节点两张合格整卡。专用单卡节点可选[同任务分时](../guides/kubernetes-execution.md#同一任务的两个容器共用一张-gpu)，按两侧显存和预留量逐组合验收。本机尚未开放 GPU 业务派发。[双卡实跑](../validation/single-node-formal-evaluations-20261130.md) · [Octo 实跑](../validation/single-node-simpler-octo-20261129.md) |
 | 合成、交互采集、自建场景、外部模型 | 按具体 provider、机器人、渲染器和权重 | 逐条开放已验路由。单卡专家生成与同一基准的双卡评测各自核算。键鼠采集须验证同 Pod 会话、断连、取消、保存和回放。站内训练已退役，保留数据导出 |
 
 **独占整卡池。** 驱动与 Toolkit 先沿用实测版本。使 K3s 的 systemd 服务能发现 NVIDIA runtime，核对生成的 containerd 配置、`RuntimeClass/nvidia`、NVIDIA Device Plugin 和 GPU Feature Discovery（含其节点标签依赖）。从真实节点读取 product、memory、count、replicas 及 sharing 标签，核对 capacity/allocatable 均为 1 后再标记 `execution.sim-platform.io/gpu-sharing=exclusive`。GPU 容器显式请求 `nvidia.com/gpu: 1` 并核对唯一可见 UUID。CPU 同伴和初始化容器验证看不到 CUDA 设备。该池关闭 time-slicing、MPS、MIG。容量按单个就绪节点上可分配的整卡计算。若池中只有双卡任务，每个节点只计入能凑成整对的卡。启动时再次核对 Pod 实际绑定的节点，不能用其他节点的空余量替代。未登记动态资源分配（DRA）的任务也不接受 Pod 或容器额外提出的设备声明。宿主与 K3s 各自准入，维护窗口关闭旧实例的 GPU 派发、检查宿主 GPU 计算进程，两侧轮流取得所有权。[平台整卡核验](../../local_platform/cluster_execution/configuration.py) · [K3s 运行时配置](https://docs.k3s.io/advanced) · [NVIDIA 设备插件](https://github.com/NVIDIA/k8s-device-plugin)
 
 ### 单卡双容器分时预检
 
-对两侧都要 GPU 的组合，站点可先在独立验收节点试验 [NVIDIA Time-Slicing](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-sharing.html)。业务执行器仍只接收独占整卡。首次试验选单物理卡节点，设置专用标签 `execution.sim-platform.io/gpu-sharing=paired-time-slicing`。插件 v1 只配 `sharing.timeSlicing`，`renameByDefault` 与 `failRequestsGreaterThanOne` 均为 `true`，仅对 `nvidia.com/gpu` 配置两个副本。核验 GFD 标签和唯一扩展资源 `nvidia.com/gpu.shared`，同一 Pod 的两个业务容器各占一份。只有一侧要 GPU 或只有一个容器的任务沿用独占池。同一节点切换前先排空并确认物理设备已释放。
+对两侧都要 GPU 的组合，站点可先在独立验收节点试验 [NVIDIA Time-Slicing](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-sharing.html)。业务执行器已支持显式的 `paired-time-slicing` 配置，现有独占配置和 CPU 试点均保持原样。首次试验选单物理卡节点，设置专用标签 `execution.sim-platform.io/gpu-sharing=paired-time-slicing`。插件 v1 只配 `sharing.timeSlicing`，`renameByDefault` 与 `failRequestsGreaterThanOne` 均为 `true`，仅对 `nvidia.com/gpu` 配置两个副本。核验 GFD 标签和唯一扩展资源 `nvidia.com/gpu.shared`，同一 Pod 的两个业务容器各占一份。只有一侧要 GPU 或只有一个容器的任务沿用独占池。同一节点切换前先排空并确认物理设备已释放。
 
 以下命令只读三个本地 JSON 文件，分别为单个 Node 快照、设备插件配置和现有独占双 GPU 的单份 v2 profile。预留量取实测桌面、驱动和峰值余量之和，单位 MiB。
 
@@ -240,7 +240,17 @@ worker 的 CPU、RAM、ephemeral-storage 均设置相等的 requests 和 limits�
   --profile "$PAIR_JSON" --reserve-vram-mib "$GPU_RESERVE_MIB"
 ```
 
-预检核对单节点 Allocatable 总量、型号、整卡与副本数量、两侧显存之和及余量。只适用于简单节点选择器，输出始终为 `admission: false`。分时不隔离显存和故障。开放任务前仍须实现并实测跨命名空间准入限制、实际空闲量与池记账、同物理卡 UUID、取消或一侧失败后两侧回收、第二任务互斥及复用。预检不会改动现有 profile、集群、数据库或验收资格。
+预检核对单节点 Allocatable 总量、型号、整卡与副本数量、两侧显存之和及余量。只适用于简单节点选择器，输出始终为 `admission: false`。分时不隔离显存和故障。预检不会改动现有 profile、集群、数据库或验收资格。
+
+**从试验转为业务前**，按以下顺序核对。
+
+1. 暂停新提交并排空旧任务，等待两侧进程退出，确认挂载、物理卡和账本均已回收。旧版只识别整卡时，先保持独占配置升级控制面。
+   用同一版维护工具和控制镜像备份、演练恢复及迁移业务库。业务迁移 033、034 和识别新字段的 worker 必须先到位。
+   跨数据库版本回退需恢复匹配的库和发布记录，单独回退镜像可能无法启动。
+2. 保持 GPU 派发暂停，在独立验收范围检查插件、现场隔离和负例。证明别的命名空间、其他控制器和宿主任务无法占用该卡。
+   一台单卡机器每次只启用一种模式。切换需先排空、重新配置插件并检查标签和设备。多节点可将两种池分别放在不同节点。
+3. 确认两侧请求和实际资源，复核新配置摘要和模型资格。校准时把单卡配对节点计为一个物理名额，命名空间与适用的优先级配额均需容纳两份共享资源。
+   验证第一次启动、争抢、单侧失败、两侧退出、取消后交接和控制器重启。未通过则保持暂停，不更改任务精度或评分规则。
 
 要核对隔离试验的[资源配额](https://kubernetes.io/docs/concepts/policy/resource-quotas/)，同时追加
 `--trial-values "$TRIAL_VALUES_JSON" --priority-class "$PRIORITY_JSON" --protect-namespace "$CONTROL_NS" --protect-namespace "$WORKER_NS"`。重复最后一项，列全已有站点的命名空间。
@@ -321,8 +331,7 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 探针只做小额分配，按两侧启动时较小的可用显存与型号预算取低值，扣除一次两侧总需求和预留量，
 得到 `margin_after_reserve_mib`。负数记为 `insufficient`。取消、失败或证据不全记为
 `unknown`。即使 `observed_state` 为 `fits-at-sampling`，仍须验证实际模型加载和仿真峰值。
-同一张卡的两份读数不能相加。业务运行时同伴可能已经分配显存，不套用小额探针的计算规则。
-已有 profile 的整卡调度、回调校验与摘要保持原样。
+同一张卡的两份读数不能相加。业务首次授权时，控制面同样按较小的空闲读数核对合计预算和一次预留，不能用探针记录代替业务启动证据。已有独占配置的摘要保持原样。
 
 不同任务不在同一张卡上分时。多卡集群先沿用整卡池，把同一双卡 Pod 放在有足够设备的节点。
 保留 [Kubernetes DRA](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/)
@@ -333,7 +342,7 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 
 准备带业务输入的双容器试验时，保留探针的六份原件、余量、受保护命名空间和可选 RuntimeClass 参数，
 将模块换为 [scripts.dev.project_gpu_pair](../../scripts/dev/project_gpu_pair.py)。只在独立试验区已有完整 S3 配置、
-空闲节点快照和冻结请求时使用。附加参数均使用绝对路径和预先保存的 SHA-256。
+空闲节点快照和原独占配置的冻结请求时使用。仅支持 `service.native` 和 `service.native_preflight` 的试验投影。模型资格和已启用共享配置的业务请求须核对自身的实际账本、Job、Pod 和启动记录。附加参数均使用绝对路径和预先保存的 SHA-256。
 
 1. 传入 `--envelope FILE SHA256` 和重复的 `--revision FILE SHA256`。分别提供冻结的执行请求、
    输入包、模型及源资产引用对应的 `ArtifactStore.resolve` 结果。每个引用一次。程序重算请求摘要，
@@ -362,7 +371,7 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 
 ### 复核隔离试验的双容器记录
 
-[试验读回](../../scripts/dev/audit_gpu_pair.py)仅供独立试验。当前业务执行器仍要求整卡互斥，同卡证据不能提交为业务资格。
+[试验读回](../../scripts/dev/audit_gpu_pair.py)仅供独立试验。不同任务保持物理卡互斥，试验数据不能登记为业务资格。
 在试验两侧均运行时和结束后各保留一次同节点 Node JSON 与完整的全命名空间 PodList。
 沿用前述插件、原 profile 和预算。另在只读受限目录准备一份脱敏 JSON 对象：
 
@@ -467,6 +476,8 @@ python -m scripts.dev.plan_workstation_storage --vault "$MIGRATION_VAULT" \
 NVMe 初始水位建议告警 400 GiB、停止 350 GiB，机械盘分别 1 TiB 和 512 GiB。停止线须高于实际 kubelet 驱逐线加在途任务剩余写入峰值。部署后用 [check_workstation_disk](../../scripts/dev/check_workstation_disk.py) 检查目录权限和实际水位。通过专用监测角色定期写入已登记的 `workstation_storage_guard`，验证心跳过期、挂错盘或低于停止线时停止新派发。控制副本默认 4 GiB 临时盘中仅 40% 给对象缓存，须测最大实际物化对象和并发读者。[存储守卫和缓存水位](../guides/kubernetes-execution.md#工作站持久盘和接单水位)
 
 ### 空库磁盘登记与读回
+
+首装使用同一批次的控制镜像、建表与访问工具、磁盘登记和容量工具。旧候选 `6db4aa22` 仅含业务迁移 030 且缺少登记入口，`9c369642` 的业务迁移到 032。两者都不能直接搭配当前容量工具。先核验首装批次和镜像内的维护入口，再登记卷。
 
 双盘试点将节点临时盘、业务库、对象和控制卷放在同一文件系统，另设备份盘。
 先用 [挂载检查](../guides/kubernetes-execution.md#工作站持久盘和接单水位) 核实目录、
