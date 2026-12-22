@@ -48,6 +48,11 @@ def expected_materials(store, requirements):
     return expected
 
 
+def object_bytes(store, materials):
+    """Count each selected blob once, without opening package contents."""
+    return sum(store.blob(key).stat().st_size for key in materials["objects"])
+
+
 def builder(root, commit, *, local_bases=False):
     # Execute only the known local tool, never a script extracted from the requested revision.
     if __package__:
@@ -113,7 +118,7 @@ def stage(root, commit, role, selection, arguments, store, manifest, requirement
     script = builder(root, commit, local_bases=local_inputs is not None)
     materials = expected_materials(store, requirements)
     # This is a lower bound. Source expansion and repeated packages need separate site headroom.
-    size = sum(store.blob(key).stat().st_size for key in materials["objects"])
+    size = object_bytes(store, materials)
     if shutil.disk_usage(destination).free < reserve + max(size, peak):
         raise ValueError("Insufficient space for the selected objects and free-space reserve")
     recipe = selection["recipe"]

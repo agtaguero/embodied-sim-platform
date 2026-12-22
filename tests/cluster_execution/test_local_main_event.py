@@ -218,6 +218,32 @@ def test_initial_space_hold_allows_one_build_after_recovery(update, capsys, monk
     assert update.calls == ["stage", "stage", "build", "build"] and len(update.tags) == 2
 
 
+@pytest.mark.parametrize("shared", [False, True])
+def test_material_floor_precedes_claim_even_if_declared_peaks_fit(update, capsys, monkeypatch, tmp_path, shared):
+    # Each role stages the same five-byte wheel. The smaller declared checkout
+    # and even both new outputs together would fit in the four available bytes.
+    peaks = cases.engine.write(tmp_path / "small-peaks", {cases.DATA: 1, cases.EXPORT: 1})
+    inventory = events.single.inventory
+    with monkeypatch.context() as patch:
+        if shared:
+            snapshot = inventory.snapshot
+            patch.setattr(inventory, "snapshot", lambda: dict(
+                snapshot(), docker_device=update.scratch.stat().st_dev, docker_free_bytes=14))
+        else:
+            usage = inventory.shutil.disk_usage
+            patch.setattr(inventory.shutil, "disk_usage",
+                          lambda path: usage(path)._replace(free=4) if Path(path).is_relative_to(update.scratch)
+                          else usage(path))
+        held = invoke(update, capsys, "--peaks", *peaks, expected=1)
+    assert held["blockers"] == ["shared-reserve" if shared else "scratch-reserve"]
+    assert not held["claimed"] and "claim_sha256" not in held
+    assert not update.anchor.exists() and not list(update.scratch.iterdir()) and not update.calls and not update.tags
+    # Recover capacity and supply corrected peak budgets without a new event.
+    built = invoke(update, capsys)
+    assert built["event_id"] == held["event_id"] and built["decision"] == "built" and not built["duplicate"]
+    assert update.calls == ["stage", "stage", "build", "build"]
+
+
 def test_concurrent_claim_takes_precedence_over_a_space_hold(update, capsys, monkeypatch):
     preview = invoke(update, capsys, preview=True)
     directory = update.anchor / preview["event_id"]

@@ -149,7 +149,7 @@ def docker_image(reference, config):
 
 def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False, check_docker=False, local_bases=False,
           base=None, state=None, stage_directory=None, min_free_bytes=None, max_tar_bytes=None, extensions=(),
-          stage_peaks=None, engine_fd=None):
+          stage_peaks=None, engine_fd=None, staging_sizes=None):
     if max_tar_bytes is not None:
         if type(max_tar_bytes) is not int or max_tar_bytes <= 0:
             raise ValueError("--verify-diff-ids requires a positive per-base tar budget in bytes")
@@ -213,6 +213,9 @@ def check(root, commit, roles, path, checksum, defaults, *, verify_layers=False,
             elif check_docker and item["docker"] != "visible":
                 blockers.append("docker-" + (item["docker"] if driver == "running" else driver) + ":" + key)
         status.update(requirements=len(needed), missing=absent, base_images=arguments, blockers=blockers)
+        if staging_sizes is not None and not blockers:
+            materials = offline_staging.expected_materials(store, needed)
+            staging_sizes[role] = offline_staging.object_bytes(store, materials)
 
     if stage_directory is not None:
         offline_staging.batch(root, plan, output, review, store, manifest, stage_directory, min_free_bytes,

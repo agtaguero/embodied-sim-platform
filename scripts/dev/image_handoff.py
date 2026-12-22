@@ -15,13 +15,14 @@ else:
     from plan_image_release import fingerprint
 
 
-def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=None):
+def review(root, expected, path, inputs, pin, bases, *, extensions=(), verify=None, staging_sizes=None):
     """No implicit HEAD, subset or initial install. A decision conveys no release authority."""
     commit = site_delivery.current_main(root, expected)
     state, checksum = site_delivery.accepted_ledger(path)
     epoch = site_delivery.epoch(path.parent)
     applied = site_chart.baseline(root, path.parent, state["current"])
-    report = offline.check(root, commit, (), inputs, pin, bases, state=state, extensions=extensions)
+    report = offline.check(root, commit, (), inputs, pin, bases, state=state, extensions=extensions,
+                           staging_sizes=staging_sizes)
     report["deployment_paths"] = site_chart.deployment_paths(root, applied, commit, report["deployment_paths"])
     roles = report["roles"]
     blocked = {name: roles[name]["blockers"] for name in report["blocked"]}

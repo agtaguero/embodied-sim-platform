@@ -41,9 +41,9 @@ def _guard(root, state_path, event):
     return state
 
 
-def _review(root, args, bases):
+def _review(root, args, bases, staging_sizes=None):
     return batch.image_handoff.review(root, args.commit, args.state, Path(args.inputs[0]), args.inputs[1], bases,
-                                      extensions=args.extend_catalog)
+                                      extensions=args.extend_catalog, staging_sizes=staging_sizes)
 
 
 def _request(args, event, bases):
@@ -215,7 +215,7 @@ def _retryable_capacity(blocked, current, limits, new, existing):
     return all(key in minimum and minimum[key] <= limits[key] for key in budget)
 
 
-def _preflight(args, request):
+def _preflight(args, request, staging_sizes):
     limits = single.pinned(*args.limits)
     current = single.inventory.snapshot()
     peaks = request["peak_bytes"]
@@ -223,7 +223,9 @@ def _preflight(args, request):
     blocked = single.inventory.capacity_blockers(current, limits, len(new), sum(new.values()))
     if any(current["roles"].get(role, {}).get("build", 0) >= limits["max_role_builds"] for role in new):
         blocked.append("max_role_builds")
-    blocked.extend(single.inventory.workspace_blockers(current, limits, args, new.values(), staging=max(peaks.values())))
+    # Staging is serial and includes roles whose finished images will be reused.
+    staging = max(max(peak, staging_sizes[role]) for role, peak in peaks.items())
+    blocked.extend(single.inventory.workspace_blockers(current, limits, args, new.values(), staging=staging))
     return current, limits, blocked, _retryable_capacity(blocked, current, limits, new, request["existing"])
 
 
@@ -413,7 +415,9 @@ def run(root, args, *, expected_event_id=None):
     site.current_main(root, args.commit)
     regression = local_regression.verify(root, args.commit, *args.regression)
     bases = {key: getattr(args, key.lower()) for key in offline.DEFAULTS}
-    event = _review(root, args, bases)
+    # Keep local capacity estimates out of the immutable event and request receipts.
+    staging_sizes = {} if args.build and not getattr(args, "resume", None) else None
+    event = _review(root, args, bases, staging_sizes)
     check_resume(args, event)
     if expected_event_id is not None:
         evidence._same(event["event_id"], expected_event_id, "handoff after regression")
@@ -455,7 +459,7 @@ def run(root, args, *, expected_event_id=None):
                 claimed = True
                 result, recovered = _resume(root, args, event, request, directory, work, engine_fd)
             elif not os.path.lexists(directory):
-                current, limits, blocked, retryable = _preflight(args, request)
+                current, limits, blocked, retryable = _preflight(args, request, staging_sizes)
                 claimed, result = _claim(root, args, event, request, directory, prior, blocked, retryable)
                 if not claimed and result is not None:
                     return dict(response, **result, claimed=False)
