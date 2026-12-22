@@ -1237,6 +1237,12 @@ python -m scripts.dev.check_workstation_disk --mount "$DATA_MOUNT" --uuid "$DATA
   --stop-bytes "$STOP_BYTES" --warn-bytes "$WARN_BYTES"
 ```
 
+无工程虚拟环境时，在宿主实际挂载命名空间中使用
+[离线入口](release-images.md#不使用工程虚拟环境的候选检查)。把上面的
+`python -m scripts.dev.check_workstation_disk` 替换成
+`python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_SHA256" check_workstation_disk`。
+先省略 `--report-to` 核对真实挂载和水位。构件库、系统客户端库和监测角色均应能独立于旧运行目录使用。
+
 Schema 11 允许管理员在 `sim_platform.workstation_storage_guard` 登记一条存储策略，
 填写 `expected_uuid`、`stop_bytes`、`warn_bytes` 和 `heartbeat_seconds`。
 给单独的监测账号执行 `python -m local_platform.persistence.access --credential-file

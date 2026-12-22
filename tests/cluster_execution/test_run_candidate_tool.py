@@ -22,7 +22,8 @@ def fixture(tmp_path, fault="", command="plan_candidate_materials", *, pilot=Fal
     for src in Path(tool.__file__).parent.glob("*.py"):
         shutil.copyfile(src, dev / src.name)
     script = dev / (command + ".py")
-    module = "yaml" if pilot else "packaging"
+    monitor = command in {"check_workstation_disk", "configure_cluster_pools"}
+    module = "psycopg" if monitor else "yaml" if pilot else "packaging"
     script.write_text(
         f"import json, sys, {module} as dependency\n"
         "print(json.dumps(dict(argv=sys.argv[1:], package=dependency.__file__, site='site' in sys.modules)))\n"
@@ -30,28 +31,39 @@ def fixture(tmp_path, fault="", command="plan_candidate_materials", *, pilot=Fal
     mock = tmp_path / "poison"
     mock.mkdir()
     (mock / (module + ".py")).write_text("raise AssertionError('unexpected PYTHONPATH override')")
-    lock = project / "config/requirements/local.lock.txt"
+    lock = project / "config/requirements" / ("postgres.lock.txt" if monitor else "local.lock.txt")
     lock.parent.mkdir(parents=True)
     base = tmp_path / "storage"
     catalog = base / "manifests/sample/catalog.json"
     catalog.parent.mkdir(parents=True)
     ledger = dict(schema="sim-local.materials-catalog.v1", batch="sample", items={}, objects={})
     pins = []
-    for name in (("pyyaml",) if pilot else tool.PACKAGES):
+    names = ("psycopg", "typing-extensions") if monitor else ("pyyaml",) if pilot else tool.PACKAGES
+    for name in names:
         version = "2.1"
         tag = "cp310-cp310-manylinux2014_x86_64" if pilot else "py3-none-any"
         if fault == "abi":
             tag = "cp311-cp311-manylinux2014_x86_64"
-        filename = f"{'PyYAML' if pilot else name}-{version}-{tag}.whl"
+        dist = "PyYAML" if pilot else name.replace("-", "_")
+        filename = f"{dist}-{version}-{tag}.whl"
         binary = BytesIO()
         with ZipFile(binary, "w") as archive:
             body = f"__version__ = '{'3.0' if fault == 'version' else version}'"
             if pilot:
                 body += f"\n__with_libyaml__ = {fault == 'native'}"
-            archive.writestr(f"{'yaml' if pilot else name}/__init__.py", body)
+            if name == "psycopg":
+                body += ("\nimport os\nclass pq:\n"
+                         "    __impl__ = " + ("'binary'" if fault == "native" else "os.environ['PSYCOPG_IMPL']") + "\n"
+                         "    def version(): return 140005")
+            if name == "typing-extensions":
+                archive.writestr("typing_extensions.py", "")
+                version_field = "3.0" if fault == "metadata" else version
+                archive.writestr(f"{dist}-{version}.dist-info/METADATA", f"Name: {name}\nVersion: {version_field}\n")
+            else:
+                archive.writestr(f"{'yaml' if pilot else name}/__init__.py", body)
             if fault == "tag":
                 tag = "py2-none-any"
-            archive.writestr(f"{name}-{version}.dist-info/WHEEL", f"Wheel-Version: 1.0\nTag: {tag}\n")
+            archive.writestr(f"{dist}-{version}.dist-info/WHEEL", f"Wheel-Version: 1.0\nTag: {tag}\n")
         content = binary.getvalue()
         pin = sha256(content).hexdigest()
         path = base / "blobs/sha256" / pin[:2] / pin
@@ -111,6 +123,28 @@ def test_no_implicit_imports_or_arbitrary_commands(tmp_path, args, command):
     run = launch(*args, command=command)
     assert run.returncode == 2 and not run.stdout
     assert not list(scratch.iterdir())
+
+
+@pytest.mark.parametrize("command", ["check_workstation_disk", "configure_cluster_pools"])
+def test_host_storage_tools_use_the_locked_python_adapter_and_system_client(tmp_path, command):
+    launch, scratch = fixture(tmp_path, command=command)
+    run = launch("-ISB", command=command)
+    assert run.returncode == 7, run.stderr
+    result = json.loads(run.stdout)
+    assert result["argv"] == ["--some-flag", "a b"] and not result["site"]
+    assert Path(result["package"]).is_relative_to(scratch)
+    receipt = json.loads(run.stderr)
+    assert receipt["libpq_version"] == 140005
+    assert set(receipt["tools"]) == {"psycopg-2.1-py3-none-any.whl", "typing_extensions-2.1-py3-none-any.whl"}
+    assert not list(scratch.iterdir())
+
+
+@pytest.mark.parametrize("fault", ["bytes", "lock", "absent", "native", "metadata", "version", "tag"])
+def test_host_check_rejects_wrong_driver_before_dispatch(tmp_path, fault):
+    launch, scratch = fixture(tmp_path, fault, "check_workstation_disk")
+    run = launch("-ISB", command="check_workstation_disk")
+    assert run.returncode == 2 and "error:" in run.stderr and "invalid choice" not in run.stderr
+    assert not run.stdout and not list(scratch.iterdir())
 
 
 @pytest.mark.parametrize("bad", ["other==1", "packaging[other]==1", "packaging==1b0", "Packaging==1"])

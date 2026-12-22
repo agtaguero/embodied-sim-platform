@@ -298,7 +298,15 @@ python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_
 `plan_cpu_checks`、`plan_workstation_storage`、`check_workstation_pilot`、`seed_recovery`、
 `manage_release_images`、[设备插件规划工具](../design/local-workstation-k3s.md#离线复核设备插件) `plan_gpu_plugin`
 只用控制镜像锁定的 CPython 3.10 Linux 版 PyYAML wheel。工具批次应包含这份原件。
-入口核对版本、摘要、文件名及平台标签，从临时 ZIP 导入纯 Python 模块，不加载编译扩展。
+入口核对版本、摘要、文件名及平台标签，从临时 ZIP 导入纯 Python 模块，不加载 wheel 内的编译扩展。
+
+`check_workstation_disk` 和 `configure_cluster_pools` 另用[数据库锁](../../config/requirements/postgres.lock.txt)
+内的 `psycopg` 与 `typing-extensions` 两个通用 wheel。宿主需可加载系统 `libpq`，启动记录带
+`libpq_version`。该路径指定 Python 驱动，不展开二进制 wheel 或复用宿主虚拟环境。
+缺少客户端库时停止，不能凭之前的心跳接单。无数据库的磁盘检查仍可通过
+`python3 -B -S -m scripts.dev.check_workstation_disk` 运行，所需的 `findmnt` 和 `lsblk` 由宿主提供。
+资源池离线试算用 `--node-inventory`，现场更新另需核验目标和写入权限。
+
 先用只读的 `manage_release_images catalog` 核对角色。涉及现场的子命令仍需对应的站点配置、授权和外部工具。
 退出时清理临时副本，不安装、不从用户环境或网络补件。子命令的独立校验、构建前置条件和授权边界保持不变。
 此入口不替代测试框架、编译工具链、Docker、原生运行环境或切换与退役验收。
