@@ -48,17 +48,17 @@ def test_regression_transfer_is_explicit_and_never_uses_a_build_only_catalog(mat
     assert "locked CPython 3.10 wheel" in capsys.readouterr().err
 
 
-def add_evaluators(tmp_path, files, add):
+def add_evaluators(tmp_path, files, add, checkout):
     # Real tiny packs and protocol registrations let the target open the two
     # evaluators with the original fixture reader, without a source checkout.
     twin = tmp_path / "twin"
     twin.mkdir()
     checks.build.git(twin, "init", "--quiet", "--template=")
     path = "scripts/eval_policy_xpolicylab.py"
-    revision = commit(twin, **{path: "pinned"})
+    revision = commit(twin, **{path: "pinned", "scripts/collect_data.py": "not a regression fixture"})
     pack = subprocess.check_output(["git", "-C", twin, "pack-objects", "--revs", "--stdout"],
                                    input=(revision + "\n").encode(), env=checks.build.local_git_env())
-    add(pack, kind="git-pack", name="robotwin-evaluation-source", version=revision,
+    add(pack, kind="git-pack", name=checkout, version=revision,
         root_tree=checks.build.git(twin, "rev-parse", "HEAD^{tree}"), format="git-pack-v2-sparse")
     twin_source = dict(id="robotwin", revision=revision, files=[dict(path=path, sha256=sha256(b"pinned").hexdigest())])
 
@@ -97,7 +97,7 @@ def add_evaluators(tmp_path, files, add):
 
 
 @pytest.fixture
-def portable(materials, tmp_path, monkeypatch):
+def portable(materials, tmp_path, monkeypatch, request):
     m = materials
     parent = json.loads(m.catalog.read_bytes())
     index = json.loads(m.order.read_bytes())
@@ -136,7 +136,8 @@ def portable(materials, tmp_path, monkeypatch):
     for name in fixtures.SOURCES:
         files["config/generation/maniskill-ppo-profiles/native_ppo_" + name + ".json"] = json.dumps(
             dict(native_sha256=hashes))
-    add_evaluators(tmp_path, files, add)
+    m.twin_checkout = getattr(request, "param", "robotwin-evaluation-source")
+    add_evaluators(tmp_path, files, add, m.twin_checkout)
 
     helm, entries, _ = archive(["helm"])
     m.helm = add(helm)
@@ -288,6 +289,7 @@ def test_panda_intake_rejects_unverified_inputs_without_publishing(portable, fau
     assert sorted(m.root.rglob("*")) == before
 
 
+@pytest.mark.parametrize("portable", ["robotwin-evaluation-source", "robotwin-worker-source"], indirect=True)
 def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable, tmp_path, monkeypatch, capsys):
     m = portable
     extras = ["--include-tools", "--include-services", "all"]
@@ -321,6 +323,11 @@ def test_independent_test_chain_moves_complete_materials_to_a_new_store(portable
     assert kit["debs"] == [m.deb.name, m.tool.name] and len(kit["wheels"]) == 3
     result = fixtures.prepare(m.panda, root / tests["maniskill_wheel"], tmp_path / "assets", catalog=moved[-1])
     assert result["maniskill_wheel"] == m.wheel and len(result["evaluator_materials"]["objects"]) == 3
+    source, = result["evaluator_materials"]["sources"]
+    assert source["checkout"] == m.twin_checkout
+    twin = tmp_path / "assets/fixtures/evaluators/robotwin-source/scripts"
+    assert (twin / "eval_policy_xpolicylab.py").read_bytes() == b"pinned"
+    assert not (twin / "collect_data.py").exists()
     commands = tools.stage(m.repo, m.commit, inputs, tmp_path / "tools", 0)
     assert commands["lock_sha256"] == tests["tools_lock_sha256"]
     staged = services.stage(m.repo, root, tmp_path / "services", "all")

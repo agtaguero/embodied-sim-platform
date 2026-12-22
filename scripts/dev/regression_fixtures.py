@@ -93,6 +93,14 @@ def sources(wheel, read):
     return digest, result
 
 
+def robotwin_checkout(store, revision):
+    """Prefer the smaller evaluator pack. Select by index before opening or verifying any bytes."""
+    for name in ("robotwin-evaluation-source", "robotwin-worker-source"):
+        if (name, revision) in store.packs:
+            return name
+    raise ValueError(f"Missing pinned RoboTwin Git pack in the test catalog for {revision}")
+
+
 def evaluator_inputs(read, store):
     """Resolve committed evaluator inputs without opening archives or creating a checkout."""
     recipe = json.loads(read("config/runtime-specs/robocasa/evaluation-image-build.json"))
@@ -108,7 +116,7 @@ def evaluator_inputs(read, store):
     if len(pins) != 1:
         raise ValueError("RoboTwin evaluator protocols disagree")
     (revision, digest), = pins
-    return fork, ("robotwin-evaluation-source", revision), path, digest
+    return fork, (robotwin_checkout(store, revision), revision), path, digest
 
 
 def evaluator_files(read, store):

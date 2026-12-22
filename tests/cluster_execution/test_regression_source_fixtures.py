@@ -18,7 +18,7 @@ def save(path, body):
 
 
 @pytest.fixture
-def inputs(tmp_path):
+def inputs(tmp_path, request):
     platform, store, tasks = (tmp_path / name for name in ("platform", "store", "tasks"))
     platform.mkdir()
     build.git(platform, "init", "--quiet", "--template=")
@@ -46,8 +46,9 @@ def inputs(tmp_path):
         return revision
 
     casa = pack("robocasa-evaluation-source", {"robocasa/utils/dataset_registry.py": "data", "robocasa/__init__.py": ""})
-    twin = pack("robotwin-evaluation-source", {"env_cfg/eval/all_tasks.yml": "tasks", "envs/pick.py": "pick",
-                                              "env_cfg/task_config/_eval_step_limit.yml": "steps"})
+    checkout = getattr(request, "param", "robotwin-evaluation-source")
+    twin = pack(checkout, {"env_cfg/eval/all_tasks.yml": "tasks", "envs/pick.py": "pick",
+                           "env_cfg/task_config/_eval_step_limit.yml": "steps", "scripts/collect_data.py": "omit"})
     native = pack("simpler-source/ManiSkill2_real2sim", {"mani_skill2_real2sim/envs/custom_scenes/pick.py": "pick"})
     simpler = pack("simpler-source", {"simpler_env/__init__.py": "data"}, gitlink=native)
     example = "examples/libero/main.py"
@@ -81,13 +82,14 @@ def inputs(tmp_path):
     manifest = store / "manifests/tests/catalog.json"
     pin = save(manifest, json.dumps(catalog).encode())
     return SimpleNamespace(root=platform, commit=commit(platform, **locks), catalog=(manifest, pin), libero=tasks,
-                           fixture=fixture, locks=locks, native=native, store=store)
+                           fixture=fixture, locks=locks, native=native, store=store, twin_checkout=checkout)
 
 
 def stage(m, path):
     return fixtures.prepare(m.root, m.commit, path, catalog=m.catalog, libero=m.libero, fixture=m.fixture)
 
 
+@pytest.mark.parametrize("inputs", ["robotwin-evaluation-source", "robotwin-worker-source"], indirect=True)
 def test_seven_source_checks_use_portable_locked_inputs(inputs, tmp_path, monkeypatch, capsys):
     m = inputs
     save(m.libero / "unregistered", b"do not copy")
@@ -101,6 +103,7 @@ def test_seven_source_checks_use_portable_locked_inputs(inputs, tmp_path, monkey
     moved = output.rename(tmp_path / "moved")
     assert receipt["source_commit"] == m.commit and str(tmp_path) not in json.dumps(receipt)
     assert len(receipt["materials"]["objects"]) == len(receipt["materials"]["sources"]) == 6
+    assert m.twin_checkout in {row["checkout"] for row in receipt["materials"]["sources"]}
     for name, digest in receipt["files"].items():
         assert not (moved / name).stat().st_mode & 0o222
         assert sha256((moved / name).read_bytes()).hexdigest() == digest
@@ -109,6 +112,9 @@ def test_seven_source_checks_use_portable_locked_inputs(inputs, tmp_path, monkey
     sources = moved / ".runtimes/sources"
     assert (sources / "openpi-source/examples/libero/main.py").read_bytes() == b"example"
     assert (sources / "robotwin-source/envs/pick.py").read_bytes() == b"pick"
+    assert (sources / "robotwin-source/env_cfg/eval/all_tasks.yml").read_bytes() == b"tasks"
+    assert (sources / "robotwin-source/env_cfg/task_config/_eval_step_limit.yml").read_bytes() == b"steps"
+    assert not (sources / "robotwin-source/scripts").exists()
     assert (sources / "robocasa-source/robocasa/utils/dataset_registry.py").read_bytes() == b"data"
     nested = sources / "simpler-source/ManiSkill2_real2sim"
     assert build.git(nested, "rev-parse", "HEAD") == m.native
@@ -128,6 +134,7 @@ def test_seven_source_checks_use_portable_locked_inputs(inputs, tmp_path, monkey
     ("missing", "Missing"), ("digest", "digest mismatch"), ("link", "indirect"),
     ("observation", "digest mismatch"), ("catalog", "catalog digest"), ("pack", "Git pack differs"),
     ("escape", "canonical source path"), ("gitlink", "gitlink"), ("openpi", "digest mismatch"),
+    ("twin-tree", "root tree differs"),
 ])
 def test_invalid_inputs_do_not_publish(inputs, tmp_path, fault, reason):
     m = inputs
@@ -146,6 +153,14 @@ def test_invalid_inputs_do_not_publish(inputs, tmp_path, fault, reason):
     elif fault == "pack":
         obj = next(iter(json.loads(manifest.read_bytes())["objects"].values()))
         (m.store / obj["path"]).write_bytes(b"x" * obj["bytes"])
+    elif fault == "twin-tree":
+        catalog = json.loads(manifest.read_bytes())
+        original = catalog["items"][m.twin_checkout]
+        # A valid worker pack must not hide a damaged, already indexed evaluator pack.
+        name = "robotwin-worker-source"
+        catalog["items"][name] = dict(original, name=name)
+        original["root_tree"] = "0" * 40
+        m.catalog = manifest, save(manifest, json.dumps(catalog).encode())
     elif fault == "escape":
         path = "config/runtime-specs/libero/tasks.json"
         data = json.loads(m.locks[path])

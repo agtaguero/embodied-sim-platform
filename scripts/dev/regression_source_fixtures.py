@@ -11,6 +11,7 @@ import tempfile
 
 from . import build_capability_image as build, openpi_sources, plan_image_updates as updates
 from .image_materials import MaterialCatalog
+from .regression_fixtures import robotwin_checkout
 
 
 OBSERVATION = ".local-data/vla-fixtures/libero10-task0-init0.npz"
@@ -18,7 +19,7 @@ LIBERO = "libero/libero"
 OPENPI = "examples/libero/main.py"
 
 
-def _generators(read):
+def _generators(read, store):
     """The three upstream catalog generators inspect HEAD, including the Simpler gitlink."""
     twin = json.loads(read("config/runtime-specs/robotwin/tasks.json"))
     selections = {
@@ -27,8 +28,8 @@ def _generators(read):
                      *(task["source_file"] for task in twin["tasks"])],
         "simpler": ["simpler_env/__init__.py"],
     }
-    # Catalog checks use the smaller, already transferred packs independently of worker upgrades.
-    catalogs = {"robocasa": "robocasa-evaluation-source", "robotwin": "robotwin-evaluation-source"}
+    revision = json.loads(read("config/runtime-specs/robotwin/source.json"))["revision"]
+    catalogs = {"robocasa": "robocasa-evaluation-source", "robotwin": robotwin_checkout(store, revision)}
     sources = []
     for family, paths in selections.items():
         name = family + "-source"
@@ -107,7 +108,8 @@ def prepare(root, commit, output, *, catalog, libero, fixture):
         stage = Path(scratch) / "stage"
         stage.mkdir(mode=0o700)
         _samples(read, store, stage, libero, fixture)
-        build.stage_registered_sources(_generators(read), read, None, stage / ".runtimes", store=store, min_free_bytes=0)
+        build.stage_registered_sources(_generators(read, store), read, None, stage / ".runtimes", store=store,
+                                       min_free_bytes=0)
         files = {}
         for path in stage.rglob("*"):
             if path.is_file():

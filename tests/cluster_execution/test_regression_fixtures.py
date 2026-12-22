@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts.dev import regression_fixtures as fixture
+from scripts.dev import evaluation_sources, regression_fixtures as fixture, regression_source_fixtures
 from .test_plan_image_updates import commit
 
 
@@ -51,7 +51,24 @@ def test_portable_fixture_only_contains_verified_files(tmp_path, monkeypatch):
     assert not (tmp_path / "changed").exists() and not (tmp_path / "wrong").exists()
 
 
-@pytest.mark.parametrize("fault", ["absent", "disagree", "stale", "ok"])
+def test_registered_worker_pack_covers_both_robotwin_regression_selections():
+    def read(path):
+        return (fixture.build.ROOT / path).read_bytes()
+
+    worker, *_ = evaluation_sources.selection(read, "bench-robotwin")
+    assert worker == json.loads(read("config/runtime-specs/robotwin/evaluation-image-build.json"))["sources"][0]
+    record, _ = fixture.build.native_source_record(worker, read)
+    key = worker["checkout"], record["commit"]
+    store = SimpleNamespace(packs={key: ("pack", "tree")}, indexes_build_input=lambda row: True)
+    _, twin, evaluator, _ = fixture.evaluator_inputs(read, store)
+    assert twin == key
+    generator, = (s for s in regression_source_fixtures._generators(read, store) if s["family"] == "robotwin")
+    assert generator["checkout"] == key[0]
+    for name in [evaluator, *generator["paths"]]:
+        assert any(name == path or name.startswith(path + "/") for path in worker["paths"]), name
+
+
+@pytest.mark.parametrize("fault", ["absent", "disagree", "stale", "unregistered", "ok"])
 def test_software_gate_pins_both_references_and_excludes_unneeded_sources(tmp_path, monkeypatch, fault):
     upstream = fixture.openpi_sources
     twin = "scripts/eval_policy_xpolicylab.py"
@@ -80,14 +97,19 @@ def test_software_gate_pins_both_references_and_excludes_unneeded_sources(tmp_pa
         return {name: name.encode() for name in include | {"pyproject.toml", "uv.lock", "demo/extra.py"}}
 
     recipe = json.loads(read("config/runtime-specs/robocasa/evaluation-image-build.json"))
-    store = SimpleNamespace(root=tmp_path, repository=repository, blob=lambda pin: tmp_path / pin,
+    packs = {("robotwin-source", commit_id): ("other", "tree"), ("robotwin-worker-source", "0" * 40): ("wrong", "tree")}
+    if fault != "unregistered":
+        packs["robotwin-worker-source", commit_id] = ("worker", "tree")
+        packs["robotwin-evaluation-source", commit_id] = ("evaluator", "tree")
+    store = SimpleNamespace(root=tmp_path, packs=packs, repository=repository, blob=lambda pin: tmp_path / pin,
                             indexes_build_input=lambda row: fault != "absent" and row in recipe["build_inputs"])
     original = upstream.protocol_source
     monkeypatch.setattr(upstream, "protocol_source", simulate_protocol)
     monkeypatch.setattr(upstream, "fork_files", repack)
     monkeypatch.setattr(upstream, "original_receipt", lambda *args: b"verified elsewhere")
     if fault != "ok":
-        reason = {"absent": "Unindexed", "disagree": "disagree", "stale": "differs from"}[fault]
+        reason = {"absent": "Unindexed", "disagree": "disagree", "stale": "differs from",
+                  "unregistered": "Missing pinned RoboTwin"}[fault]
         with pytest.raises(ValueError, match=reason):
             fixture.evaluator_files(read, store)
         return
