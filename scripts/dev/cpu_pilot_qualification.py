@@ -22,6 +22,7 @@ SITE = "cpuPilotSiteSha256"
 INPUTS = "cpuPilotInputsSha256"
 VALUES = "cpuPilotValuesSha256"
 CONFIG = "cpuPilotConfigurationSha256"
+SEED = "cpuPilotSeedSha256"
 STAGE = "cpuPilotStage"
 
 
@@ -58,13 +59,34 @@ def settings(site, plan, values):
     return {VALUES: release.fingerprint(values), CONFIG: release.fingerprint(config)}
 
 
+def seed_digest(site, plan, status):
+    """Bind only the existing first-site candidate. Never persist the live Helm settings."""
+    if __package__:
+        from . import seed_recovery
+    else:
+        import seed_recovery
+
+    version = status["version"]
+    command = [*site["helm"], "-n", site["namespace"], "get", "values", site["release"], "--revision", str(version)]
+    supplied = flow.command_json([*command, "-o", "json"])
+    effective = flow.command_json([*command, "--all", "-o", "json"])
+    manifest = flow.release_helm.recovery_inputs(site, version, effective)["manifest"]
+    binding = seed_recovery.seed_fingerprint(site, plan, status, supplied, effective, manifest)
+    # A superseded revision is still readable by number. Check the head after all three reads.
+    current = flow.command_json([*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"])
+    flow._check_seed(site, plan["revision"], current)
+    return binding
+
+
 def journal(site, pending, *, accepted=False):
     """Keep the live site and accepted input identity across an interrupted first upgrade."""
     keys = (GROUP, SITE, INPUTS, VALUES, CONFIG)
+    if pending and SEED in pending:
+        keys += (SEED,)
     if not pending or not set(keys).intersection(pending):
         return {}
     # A completed historical observation may predate both pins. Never infer them for an open journal.
-    if accepted and not {VALUES, CONFIG}.intersection(pending):
+    if accepted and not {VALUES, CONFIG, SEED}.intersection(pending):
         keys = (GROUP, SITE, INPUTS)
     fields = {key: pending.pop(key, None) for key in keys}
     if (any(not isinstance(v, str) or not checks.SHA.fullmatch(v) for v in fields.values())

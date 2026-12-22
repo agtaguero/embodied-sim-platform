@@ -59,6 +59,13 @@ class Seed:
         config = json.loads(source.read_bytes())["clusterConfiguration"]
         config["profiles"][0]["image"] = worker
         self.desired = dict(images=pins, clusterConfiguration=config)
+        refs = {role: f"stage.invalid/sim-platform-build/{role}@{digest}"
+                for role, digest in self.reviewed["images"].items()}
+        self.candidate_values = dict(images=refs, clusterConfiguration=deepcopy(config))
+        self.candidate_values["clusterConfiguration"]["profiles"][0]["image"] = refs.pop("worker-data")
+        self.candidate_values["releaseImageBindings"] = flow.image_bindings(self.candidate_values)
+        self.defaults = dict(unchangedDefault=True, serverDefault=1)
+        self.manifest = b"kind: ConfigMap\nmetadata: {name: initial}\n"
         self.explicit = None
         ledger.write(self.values, self.desired)
         self.live = None
@@ -110,8 +117,9 @@ class Seed:
         if self.version is None:
             raise subprocess.CalledProcessError(1, cmd)
         if cmd[3:5] == ["get", "values"]:
-            assert self.fail == "atomic" and cmd[-1] in {"1", "3"}
-            return {"values": "original seed"}
+            assert cmd[5] == "test" and cmd[cmd.index("--revision") + 1] in {"1", "3"}
+            values = self.defaults if "--all" in cmd else {}
+            return deepcopy({**values, **self.candidate_values})
         assert cmd[3:] == ["status", "test", "-o", "json"]
         if self.fail == "drift" and self.formal.copies:
             self.version = 2
@@ -160,6 +168,9 @@ def trial(pilot, tmp_path, monkeypatch):
     def execute(cmd, **options):
         if cmd[0] == "git":
             return run(cmd, **options)
+        if cmd[:5] == ["helm", "-n", "test-system", "get", "manifest"]:
+            assert cmd[5:] == ["test", "--revision", "1"]
+            return subprocess.CompletedProcess(cmd, 0, seed.manifest)
         assert cmd[0] == "helm" and options == {"check": True}
         seed.upgrade(cmd)
         return subprocess.CompletedProcess(cmd, 0)
@@ -526,12 +537,13 @@ def test_seed_journal_never_guesses_settings_for_an_interrupted_upgrade(seed):
     current = ledger.read(observed)
     assert current[flow.cpu.VALUES] == original[flow.cpu.VALUES]
     assert current[flow.cpu.CONFIG] == original[flow.cpu.CONFIG]
+    assert current[flow.cpu.SEED] == original[flow.cpu.SEED]
     ledger.write(seed.values, dict(seed.desired, changed=True))
     with pytest.raises(ValueError, match="CPU pilot settings"):
         seed.call()
     ledger.write(seed.values, seed.desired)
     # Compatibility applies only to historical observations, never to pending work.
-    ledger.write(observed, {k: v for k, v in current.items() if k not in missing})
+    ledger.write(observed, {k: v for k, v in current.items() if k not in (*missing, flow.cpu.SEED)})
     seed.call()
     assert seed.upgrades == 1 and not seed.pending.exists()
 
@@ -637,6 +649,70 @@ def test_pilot_rechecks_the_locked_inputs_before_copying_and_upgrading(seed, poi
         seed.call()
     assert not seed.upgrades and not seed.state.exists()
     assert bool(seed.formal.copies) == seed.pending.exists() == (point == "after-copy")
+
+
+@pytest.mark.parametrize("change", ["supplied", "effective", "manifest"])
+def test_prepared_seed_cannot_change_at_the_same_helm_revision(seed, change):
+    seed.call("reserve")
+    journal, copies = seed.pending.read_bytes(), deepcopy(seed.formal.copies)
+    if change == "supplied":
+        seed.candidate_values["unchangedDefault"] = True
+    elif change == "effective":
+        seed.defaults["serverDefault"] = 2
+    else:
+        seed.manifest += b"# changed\n"
+    with pytest.raises(ValueError, match="seed|settings"):
+        seed.call()
+    assert seed.pending.read_bytes() == journal and seed.formal.copies == copies
+    assert not seed.prepared.exists() and not seed.upgrades and not seed.state.exists()
+
+
+def test_recheck_seed_after_publishing_images_before_first_upgrade(seed, monkeypatch):
+    def read(cmd):
+        if seed.formal.copies:
+            seed.manifest = b"other seed manifest\n"
+        return seed.helm(cmd)
+
+    monkeypatch.setattr(flow, "command_json", read)
+    with pytest.raises(ValueError, match="seed"):
+        seed.call()
+    assert seed.formal.copies and seed.prepared.exists() and seed.pending.exists()
+    assert not seed.upgrades and not seed.state.exists() and not seed.sweeps
+
+
+def test_lookup_of_pinned_seed_from_history_does_not_prove_it_is_current(seed, monkeypatch):
+    # Simulate Helm switching while the last pinned snapshot is still being read.
+    original = flow.release_helm.recovery_inputs
+
+    def late_switch(*args):
+        result = original(*args)
+        if seed.formal.copies:
+            seed.version = 2
+        return result
+
+    monkeypatch.setattr(flow.release_helm, "recovery_inputs", late_switch)
+    with pytest.raises(ValueError, match="confirm"):
+        seed.call()
+    assert seed.pending.exists() and not seed.upgrades and not seed.state.exists() and not seed.sweeps
+
+
+def test_no_seed_pin_is_inferred_for_an_old_reservation(seed):
+    seed.call("reserve")
+    legacy = ledger.read(seed.pending)
+    legacy.pop(flow.cpu.SEED)
+    ledger.write(seed.pending, legacy)
+    copies = deepcopy(seed.formal.copies)
+    with pytest.raises(ValueError, match="settings|seed"):
+        seed.call("prepare")
+    assert ledger.read(seed.pending) == legacy and not seed.prepared.exists() and seed.formal.copies == copies
+
+
+def test_wrong_initial_candidate_never_reserves_a_formal_slot(seed):
+    seed.candidate_values["images"]["control"] = seed.candidate_values["images"]["web"]
+    seed.candidate_values["releaseImageBindings"] = flow.image_bindings(seed.candidate_values)
+    with pytest.raises(ValueError, match="seed"):
+        seed.call("reserve")
+    assert not seed.pending.exists() and not seed.formal.copies and not seed.upgrades
 
 
 def test_target_reached_during_preparation_does_not_count_as_our_upgrade(seed):

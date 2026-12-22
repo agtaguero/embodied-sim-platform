@@ -788,6 +788,8 @@ def run(args, catalog):
                 if recorded is None:
                     # Preparation can take time. A concurrent transition is never evidence of our own upgrade.
                     _check_seed(site, rev, current)
+                    if pilot and cpu.seed_digest(site, plan, current) != pilot.fields[cpu.SEED]:
+                        raise ValueError("The deployed CPU seed changed during preparation")
                 elif current["info"]["status"] != "deployed":
                     raise ValueError("Another rollout or recovery is active")
                 external = values.get("releaseWorkloadImages", {})
@@ -1127,8 +1129,6 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             check_values(site, proposed_state, values, legacy)
             if pilot:
                 pilot.fields.update(cpu.settings(site, plan, values))
-            if pending and (pilot.fields if pilot else {}) != pilot_fields:
-                raise ValueError("The pending release belongs to another CPU qualification or settings")
             external = release_workloads.selected(site, proposed_state, values)
             auxiliaries = release_helm.selected(site, values)
             overlay = image_overlay(values)
@@ -1138,9 +1138,12 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 # There is no prior enrollment to snapshot for auxiliary consumers or withdraw to on failure.
                 if external or auxiliaries:
                     raise ValueError("Enroll the primary Helm release before adding auxiliary consumers")
-                _check_seed(site, revision, command_json(
-                    [*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"]
-                ))
+                current = command_json([*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"])
+                _check_seed(site, revision, current)
+                if pilot:
+                    pilot.fields[cpu.SEED] = cpu.seed_digest(site, plan, current)
+            if pending and (pilot.fields if pilot else {}) != pilot_fields:
+                raise ValueError("The pending release belongs to another CPU qualification or settings")
             if pending and not qualification_only:
                 if args.command == "reserve":
                     raise ValueError("The pending release is already prepared")

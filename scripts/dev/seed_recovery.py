@@ -23,7 +23,7 @@ else:
     from plan_image_updates import CATALOG
 
 
-KEY = "cpuPilotSeedSha256"
+KEY = cpu.SEED
 
 
 class SnapshotError(ValueError):
@@ -98,8 +98,6 @@ def seed_fingerprint(site, plan, status, supplied, effective, manifest):
 
 def _prepared(site, pending, prepared):
     state = dict(pending)
-    if KEY in state and not checks.SHA.fullmatch(state.pop(KEY)):
-        raise ValueError
     fields = cpu.journal(site, state)
     target = state["current"]["revision"]
     if (not fields or state["rollback"] is not None or state["current"].keys() != {"images", "revision"}
