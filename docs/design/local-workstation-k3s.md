@@ -563,6 +563,27 @@ python -m local_platform.migration.workstation_guard --enroll-empty \
 
 实施窗口记录 Git SHA、盘 UUID、可用字节、在途任务、GPU 计算进程、端口和路由。建立只供本站使用的 kubeconfig、CA、Secret 来源、站点配置及恢复目录。将 K3s 二进制、系统镜像、Helm、设备插件 Chart 和镜像的确切版本与校验和列入清单。原站用过 K3s `v1.37.2+k3s1` 和 Helm `v4.3.2`，可作为兼容性参照。实施时对所选受支持补丁和发布器使用的 Helm 参数做资格检查。[原站工具链记录](../validation/workstation-launch-20261126.md) · [K3s 安装要求](https://docs.k3s.io/installation/requirements)
 
+在 Linux amd64 上可先用[工作站材料工具](../../scripts/dev/workstation_kit.py)打包，不加载工程虚拟环境。
+从受信任提交运行。源库和接收目录用绝对路径，接收目录须为仓库和源库外的新目录。
+先独立保存预览的 `selection_sha256` 和 `selection.tools_catalog_sha256`，用同一版本的锁验包。
+
+```bash
+kit=(python3 -B -S -m scripts.dev.workstation_kit --include-device-chart)
+"${kit[@]}" --store "$MATERIALS"
+"${kit[@]}" --store "$MATERIALS" --selection-sha256 "$KIT_SHA256" \
+  --destination "$NEW_KIT" --min-free-bytes "$RESERVE_BYTES"
+"${kit[@]}" --store "$NEW_KIT/materials" --selection-sha256 "$KIT_SHA256" --verify
+```
+
+预览只检查路径和字节数，缺件退出 1。复制、验包按锁校验内容，另核对发行校验和及服务镜像索引的目标平台。
+[节点锁](../../scripts/dev/workstation-boot-amd64.lock.json)与回归工具、服务和 Python 锁合用。
+当前基础选择共 16 件，包含 K3s、离线系统镜像、安装脚本、Helm、Distribution、
+PostgreSQL、SeaweedFS 的归档及相应检查材料和五个 Python 依赖。上例另带设备插件 Chart 和索引，
+不用时三步均去掉 `--include-device-chart`。不含设备插件镜像、项目镜像、模型、现场配置或凭据。
+接收端可把 `$NEW_KIT/materials/manifests/host-tools/catalog.json` 和独立保存的工具目录摘要交给
+[候选检查入口](../guides/release-images.md#不使用工程虚拟环境的候选检查)。仍需宿主的系统工具和适用的客户端库。
+验包不执行下载的软件，也不证明镜像能在节点冷拉、发行签名有效或服务已就绪。
+
 以下是拟用的 `/etc/rancher/k3s/config.yaml` 关键项，节点 IP、网段和防火墙先按本站实测确认。准备校验过的发行件与 systemd 服务后再启动。首次 `cluster-init` 使用单成员嵌入式 etcd，便于快照和恢复演练。[K3s server 参数](https://docs.k3s.io/cli/server)
 
 ```yaml
