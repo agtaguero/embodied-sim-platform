@@ -198,6 +198,13 @@ def pilot_worker(config):
 
     cluster = ClusterConfiguration.from_dict(config)
     worker, = cluster.profiles.values()
+    # Dockerfile.platform installs both CPU roles in a Python 3.10 venv on PATH.
+    # The initializer inherits this executable unless a staging image supplies its own "python".
+    if worker.command[0].removeprefix("/app/.venv/bin/") not in {"python", "python3", "python3.10"}:
+        raise ValueError("Expected the worker-data image's Python interpreter")
+    staging = cluster.input_staging_images.get(worker.id, worker.image)
+    if staging != worker.image and staging.rsplit("/", 1)[-1].partition("@")[0] != "control":
+        raise ValueError("CPU input staging requires Python from worker-data or control")
     protocol = AttemptProtocol(None, cluster)
     for route, handler in (("dataset_import", "cli.dataset_transfer"), ("dataset_import", "dataset.import_inspected"),
                            ("dataset_download", "cli.dataset_transfer"), ("dataset_inspection", "dataset.inspect"),

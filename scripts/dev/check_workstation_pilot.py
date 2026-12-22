@@ -131,6 +131,16 @@ def _files(pod, container):
     return volumes, mounts, claims
 
 
+def _identity(role, pod, container, user, group):
+    # Containers can override the process identity. Only the Pod sets the volume group.
+    security = pod["securityContext"]
+    process = security | container.get("securityContext", {})
+    ids = ((process.get("runAsUser"), user), (process.get("runAsGroup"), group), (security.get("fsGroup"), group))
+    _expect(process.get("runAsNonRoot") is True
+            and all(type(actual) is type(expected) is int and actual == expected > 0 for actual, expected in ids),
+            role + " runtime identity")
+
+
 def _control_process(role, container, env, volumes, mounts):
     controller = role == "orchestrator"
     command = (["python", "-m", "local_platform.app.orchestrator"] if controller else
@@ -145,6 +155,8 @@ def _control_process(role, container, env, volumes, mounts):
             role + " cluster configuration")
     root = "/var/lib/sim-platform" if controller else "/state/platform"
     if controller:
+        _expect(env.get("SIM_PLATFORM_ORCHESTRATOR_PROBE_PORT") == "8080"
+                and env.get("SIM_PLATFORM_ORCHESTRATOR_PROBE_HOST", "0.0.0.0") == "0.0.0.0", "controller probe listener")
         _expect(mounts["controller-data"].get("subPath") == "platform"
                 and not mounts["controller-data"].get("subPathExpr")
                 and mounts["controller-data"]["mountPath"] == root, "controller data mount")
@@ -157,6 +169,21 @@ def _control_process(role, container, env, volumes, mounts):
         or m["mountPath"].startswith("/etc/sim-platform/") for k, m in mounts.items()), role + " data path")
 
 
+def _credentials(role, names, env, volumes, mounts):
+    prefix = "api" if role == "api" else "controller"
+    files = [("database", "DATABASE", names[prefix + "Database"], "connection"),
+             ("objects", "ARTIFACT", names[prefix + "Objects"], "storage.json")]
+    if role == "orchestrator":
+        files.append(("signing", "ATTEMPT", names["signing"], "key"))
+    for volume, key, name, filename in files:
+        mount, secret = mounts[volume], volumes[volume]["secret"]
+        _expect(name and secret["secretName"] == name and mount["readOnly"] is True
+                and not mount.get("subPath") and not mount.get("subPathExpr")
+                and (not secret.get("items") or any(i["key"] == i["path"] == filename for i in secret["items"]))
+                and env[f"SIM_PLATFORM_{key}_CREDENTIAL_FILE"] == mount["mountPath"] + "/" + filename,
+                role + " credential file projection")
+
+
 def _controls(app, values, endpoints, namespace, release):
     config = values["clusterConfiguration"]
     worker = pilot_worker(config)
@@ -165,12 +192,19 @@ def _controls(app, values, endpoints, namespace, release):
     _expect(not worker.resources.gpu_count and config["callback_ca_config_map"]
             and values["releaseImageBindings"] == image_promotion.image_bindings(values), "worker bindings or CA")
     _expect(_image(worker.image)[0].rsplit("/", 1)[-1] == "worker-data", "worker-data image")
+    staging = config.get("input_staging_images", {}).get(worker.id, worker.image)
+    _expect(staging in {worker.image, values["images"]["control"]}, "input staging image")
     callback = f"{release}-callbacks.{namespace}.svc"
     _expect(config["callback_url"] == f"https://{callback}/internal/v1"
             and callback in values["allowedHosts"].split(","), "callback address")
     endpoints["worker"] = (config["namespace"], {**config["labels"], ATTEMPT: "allocation"})
     _expect(("ServiceAccount", config["namespace"], values["workerServiceAccount"]) in app, "worker account")
-    secrets = {"database": set(), "objects": set()}
+    defaults = yaml.safe_load(inputs._read(KUBE / "chart/values.yaml"))
+    user = values.get("runtimeUser", defaults["runtimeUser"])
+    group = values.get("runtimeGroup", defaults["runtimeGroup"])
+    names = defaults["secrets"] | values.get("secrets", {})
+    _expect(names["apiDatabase"] != names["controllerDatabase"] and names["apiObjects"] != names["controllerObjects"],
+            "separate API and controller credential references")
     for role in storage.ROLES:
         name = release + "-" + role
         spec = app["Deployment", namespace, name]["spec"]
@@ -179,6 +213,9 @@ def _controls(app, values, endpoints, namespace, release):
         container, = pod["containers"]
         labels = template["metadata"]["labels"]
         endpoints[role] = namespace, labels
+        _identity(role, pod, container, user, group)
+        _expect(pod.get("serviceAccountName") == name and ("ServiceAccount", namespace, name) in app
+                and pod.get("automountServiceAccountToken") is (role == "orchestrator"), role + " service account")
         _expect(type(spec["replicas"]) is int and spec["replicas"] == values["replicas"][role] == 1
                 and _select(spec["selector"], labels)
                 and container["image"] == values["images"]["web" if role == "web" else "control"]
@@ -195,16 +232,21 @@ def _controls(app, values, endpoints, namespace, release):
         if role != "orchestrator":
             _service(app, namespace, name, template, 80, "http", 8080)
         if role == "web":
+            nginx = ["nginx", "-g", "daemon off;"]
+            _expect((container.get("command") or nginx) + container.get("args", []) == nginx, "web startup")
             _service(app, namespace, release + "-callbacks", template, 443, "callbacks", 8443)
             tls = volumes["callbacks"]["secret"]["secretName"]
             proxy = app["ConfigMap", namespace, volumes["proxy"]["configMap"]["name"]]["data"]
             _expect(tls and tls == values["callbackTLS"]["secretName"]
                     and mounts["callbacks"]["mountPath"] == "/run/sim-callback-tls"
+                    and set(volumes["proxy"]["configMap"]) == {"name"}
+                    and mounts["proxy"] == {"name": "proxy", "mountPath": "/etc/sim-platform/web", "readOnly": True}
                     and "listen 8443 ssl;" in proxy["callbacks.server"]
                     and all(f"proxy_pass http://{release}-api.{namespace}.svc;" in proxy[key]
                             for key in ("api.location", "callbacks.server")), "web proxy or callback TLS")
             continue
-        env = {k: v.get("value") for k, v in _index(container["env"], "name").items()}
+        variables = _index(container["env"], "name")
+        env = {k: v.get("value") for k, v in variables.items()}
         _control_process(role, container, env, volumes, mounts)
         actual = app["ConfigMap", namespace, volumes["config"]["configMap"]["name"]]["data"]["cluster.json"]
         _expect(json.loads(actual, object_pairs_hook=inputs._unique) == config
@@ -212,20 +254,14 @@ def _controls(app, values, endpoints, namespace, release):
                 and {"key": "ca.crt", "path": "ca.crt"} in volumes["object-ca"]["configMap"]["items"]
                 and values["objectCAConfigMap"] and env["AWS_CA_BUNDLE"] == "/run/sim-object-ca/ca.crt"
                 and mounts["object-ca"]["mountPath"] == "/run/sim-object-ca", "cluster config or object CA")
-        for volume, key, file in (("database", "DATABASE", "connection"), ("objects", "ARTIFACT", "storage.json")):
-            secret = volumes[volume]["secret"]["secretName"]
-            _expect(secret and mounts[volume]["readOnly"] is True and
-                    env[f"SIM_PLATFORM_{key}_CREDENTIAL_FILE"] == mounts[volume]["mountPath"] + "/" + file,
-                    "credential file projection")
-            secrets[volume].add(secret)
+        _credentials(role, names, env, volumes, mounts)
         if role == "api":
+            _expect(names["access"] and variables.get("SIM_PLATFORM_AUTH_TOKEN", {}).get("valueFrom")
+                    == {"secretKeyRef": {"name": names["access"], "key": "token"}}, "API access token")
             _expect(env["SIM_PLATFORM_ALLOWED_HOSTS"] == values["allowedHosts"], "allowed callback host")
         else:
-            _expect(env["SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP"] == values["objectCAConfigMap"]
-                    and volumes["signing"]["secret"]["secretName"]
-                    and env["SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE"] == mounts["signing"]["mountPath"] + "/key",
+            _expect(env["SIM_PLATFORM_WORKER_OBJECT_CA_CONFIG_MAP"] == values["objectCAConfigMap"],
                     "orchestrator files")
-    _expect(all(len(refs) == 2 for refs in secrets.values()), "separate API and controller credential references")
     return worker.sha256
 
 
@@ -280,6 +316,8 @@ def _servers(data, endpoints, namespace, replicas, bootstrap):
         files = _files(pod, container)
         volumes, mounts, persistent = files
         example = baseline["spec"]["template"]["spec"]
+        security = example["securityContext"]
+        _identity(name, pod, container, security["runAsUser"], security["runAsGroup"])
         _expect(set(persistent) == {volume} and not spec.get("volumeClaimTemplates"), name + " storage")
         _expect(storage.service_storage(pod) == storage.service_storage(example), name + " ephemeral storage")
         if name == "postgresql":

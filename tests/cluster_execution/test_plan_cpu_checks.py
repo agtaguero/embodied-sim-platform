@@ -148,6 +148,37 @@ def test_workstation_example_matches_pilot_jobs_data_services_and_pool(reviewed,
     assert capacity_plan([node], profiles, 4, 8192, values=values)["active_capacity"]["cpu"] == 0
 
 
+@pytest.mark.parametrize("python, staging, valid", [
+    ("python", None, True), ("/app/.venv/bin/python", None, True), ("python3", "worker-data", True),
+    ("/app/.venv/bin/python3.10", "control", True), ("/missing/python", None, False),
+    ("/usr/local/bin/python", "worker-data", False), ("python", "web", False),
+])
+def test_pilot_checks_the_python_used_by_both_dataset_containers(python, staging, valid):
+    from local_platform.cluster_execution.configuration import ClusterConfiguration
+    from scripts.dev.gpu_pair_records import _pod_specification
+
+    config = json.loads((KUBE / "workstation-cpu.example.json").read_bytes())["clusterConfiguration"]
+    images = {role: f"{PULL}/sim-platform-build/{role}@sha256:" + str(i) * 64 for i, role in enumerate(ROLES)}
+    profile, = config["profiles"]
+    profile.update(image=images["worker-data"], command=[python, "-m", "local_platform.cluster_pod"])
+    if staging:
+        config["input_staging_images"] = {profile["id"]: images[staging]}
+    site = ClusterConfiguration.from_dict(config)
+    pod = _pod_specification(site.profiles[profile["id"]], site=site)
+    worker, = pod["containers"]
+    init, = pod["initContainers"]
+    assert worker["command"] == profile["command"]
+    assert init["image"] == images[staging or "worker-data"]
+    assert init["command"] == [
+        "python" if staging else python, "-m", "local_platform.cluster_execution.artifact_store.worker_io",
+    ]
+    if valid:
+        assert checks.pilot_worker(config).sha256 == site.profiles[profile["id"]].sha256
+    else:
+        with pytest.raises(ValueError, match="Python"):
+            checks.pilot_worker(config)
+
+
 def test_storage_ready_draft_binds_claim_and_chart_defaults_without_granting_admission(reviewed, capsys):
     from scripts.dev.plan_workstation_storage import workspace
 

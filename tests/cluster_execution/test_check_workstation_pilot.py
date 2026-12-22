@@ -253,6 +253,30 @@ def _pilot_pod(docs, kind, name):
 
 
 @pytest.mark.parametrize("role", ["postgresql", "seaweedfs"])
+@pytest.mark.parametrize("fault", ["uid", "gid", "override", "no-group"])
+def test_data_files_require_the_template_process_and_volume_identity(role, fault):
+    raw = (pilot.KUBE / "workstation-data.example.yaml").read_bytes()
+    data = _data_for_phase(raw.replace(b"registry.invalid/", b"registry.example.test/"), "initialize")
+    pod = _pilot_pod(data, "StatefulSet", role)
+    identity = pod["securityContext"]
+    container = pod["containers"][0]["securityContext"]
+    container["runAsUser"] = identity["runAsUser"]
+    rows = pilot._inventory(data, None)
+    pilot._servers(rows, {}, "sim-local-data", 1, True)
+    if fault == "uid":
+        container.pop("runAsUser")
+        identity["runAsUser"] += 1
+    elif fault == "gid":
+        identity["runAsGroup"] += 1
+    elif fault == "override":
+        container["runAsUser"] += 1
+    else:
+        identity.pop("fsGroup")
+    with pytest.raises(pilot.PilotMismatch, match="identity"):
+        pilot._servers(rows, {}, "sim-local-data", 1, True)
+
+
+@pytest.mark.parametrize("role", ["postgresql", "seaweedfs"])
 @pytest.mark.parametrize("fault", ["limit", "request", "missing", "scratch", "extra", "replacement", "template"])
 def test_data_service_budgets_match_the_capacity_plan_without_helm(role, fault):
     raw = (pilot.KUBE / "workstation-data.example.yaml").read_bytes()
@@ -342,6 +366,73 @@ def test_control_process_must_use_the_verified_mounts(sample, fault):
         pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
 
 
+@pytest.mark.parametrize("role,fault", [
+    ("api", "missing-token"), ("api", "token-key"), ("api", "token-source"),
+    ("orchestrator", "probe"), ("orchestrator", "probe-host"), ("orchestrator", "account"),
+    ("orchestrator", "credentials"), ("api", "database-path"), ("orchestrator", "signing-key"),
+    ("web", "command"), ("web", "args"), ("web", "proxy"),
+    ("web", "container-user"), ("orchestrator", "group"), ("api", "root"),
+])
+def test_application_processes_require_their_startup_settings(sample, role, fault):
+    values, raw, servers = deepcopy(sample)
+    rendered = list(yaml.safe_load_all(raw))
+    pod = _pilot_pod(rendered, "Deployment", "sim-local-" + role)
+    container, = pod["containers"]
+    env = {e["name"]: e for e in container.get("env", [])}
+    if fault == "missing-token":
+        container["env"].remove(env["SIM_PLATFORM_AUTH_TOKEN"])
+    elif fault in {"token-key", "token-source"}:
+        token = env["SIM_PLATFORM_AUTH_TOKEN"]["valueFrom"]["secretKeyRef"]
+        token["key" if fault == "token-key" else "name"] = "unrelated"
+    elif fault == "database-path":
+        secret = next(v["secret"] for v in pod["volumes"] if v["name"] == "database")
+        secret["items"] = [{"key": "connection", "path": "elsewhere"}]
+    elif fault == "signing-key":
+        next(v for v in pod["volumes"] if v["name"] == "signing")["secret"]["secretName"] = "unrelated"
+    elif fault == "probe":
+        env["SIM_PLATFORM_ORCHESTRATOR_PROBE_PORT"]["value"] = "8081"
+    elif fault == "probe-host":
+        container["env"].append({"name": "SIM_PLATFORM_ORCHESTRATOR_PROBE_HOST", "value": "127.0.0.1"})
+    elif fault == "account":
+        pod["serviceAccountName"] = "sim-local-api"
+    elif fault == "credentials":
+        pod["automountServiceAccountToken"] = False
+    elif fault in {"command", "args"}:
+        container[fault] = ["--help"]
+    elif fault == "proxy":
+        next(m for m in container["volumeMounts"] if m["name"] == "proxy")["mountPath"] = "/elsewhere"
+    elif fault == "container-user":
+        container["securityContext"]["runAsUser"] = 999
+    elif fault == "group":
+        pod["securityContext"]["fsGroup"] = 999
+    elif fault == "root":
+        pod["securityContext"]["runAsUser"] = 0
+        values["runtimeUser"] = 0
+    with pytest.raises(pilot.PilotMismatch):
+        pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
+
+
+def test_application_identity_and_secret_names_follow_site_values(sample):
+    values, raw, servers = deepcopy(sample)
+    values.update(runtimeUser=2000, runtimeGroup=3000, secrets={"access": "pilot-browser", "apiDatabase": "pilot-db"})
+    rendered = list(yaml.safe_load_all(raw))
+    databases = []
+    for role in ("api", "orchestrator", "web"):
+        pod = _pilot_pod(rendered, "Deployment", "sim-local-" + role)
+        pod["securityContext"].update(runAsUser=2000, runAsGroup=3000, fsGroup=3000)
+        if role != "web":
+            databases.append(next(v["secret"] for v in pod["volumes"] if v["name"] == "database"))
+        if role == "api":
+            token = next(e for e in pod["containers"][0]["env"] if e["name"] == "SIM_PLATFORM_AUTH_TOKEN")
+            token["valueFrom"]["secretKeyRef"]["name"] = "pilot-browser"
+    api, controller = databases
+    api["secretName"] = "pilot-db"
+    pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
+    api["secretName"], controller["secretName"] = controller["secretName"], api["secretName"]
+    with pytest.raises(pilot.PilotMismatch, match="credential"):
+        pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
+
+
 @pytest.mark.parametrize("handler", ["cli.dataset_transfer", "dataset.import_inspected", "dataset.inspect", "dataset.preview"])
 def test_final_values_and_render_cannot_omit_supported_worker_operations(sample, handler):
     values, raw, servers = deepcopy(sample)
@@ -366,6 +457,25 @@ def test_worker_role_cannot_be_replaced_even_if_bindings_and_render_agree(sample
     resource["data"]["cluster.json"] = json.dumps(config)
     with pytest.raises(ValueError, match="worker-data"):
         pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
+
+
+def test_initializer_can_use_only_the_same_control_image_as_the_pilot(sample):
+    values, raw, servers = deepcopy(sample)
+    config = values["clusterConfiguration"]
+    profile, = config["profiles"]
+    rendered = list(yaml.safe_load_all(raw))
+    resource, = (d for d in rendered if d["kind"] == "ConfigMap" and "cluster.json" in d["data"])
+
+    def inspect(image):
+        config["input_staging_images"] = {profile["id"]: image}
+        values["releaseImageBindings"] = pilot.image_promotion.image_bindings(values)
+        resource["data"]["cluster.json"] = json.dumps(config)
+        pilot.inspect(values, rendered, list(yaml.safe_load_all(servers)), phase="prepare")
+
+    inspect(values["images"]["control"])
+    other = values["images"]["control"].split("@")[0] + "@" + values["images"]["web"].split("@")[1]
+    with pytest.raises(pilot.PilotMismatch, match="staging"):
+        inspect(other)
 
 
 def test_site_data_identifiers_can_be_supplied_without_changing_projections(sample):
