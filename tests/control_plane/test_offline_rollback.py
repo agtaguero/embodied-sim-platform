@@ -213,6 +213,10 @@ def frozen_database(source, vault, live, monkeypatch):
     class Target(sqlite3.Connection):
         transaction = nullcontext
 
+        def cursor(self, *, name=None):
+            cursor = super().cursor()
+            return closing(cursor) if name else cursor
+
         def execute(self, query, args=()):
             if "FROM pg_catalog.pg_tables" in query:
                 return super().execute("SELECT NULL WHERE 0")
@@ -408,6 +412,82 @@ def bind_historical_file(db, source_id, row, *, visible=True, checksum=None):
     if visible:
         db.execute("INSERT INTO retained_domain_files VALUES('default',?,?,?,?,1,'content')",
                    (path, checksum or row["sha256"], row["bytes"], path))
+
+
+@pytest.mark.parametrize("member", ["result", "recording", "resource"])
+@pytest.mark.parametrize("fault", ["missing", "content", "binding", "revision"])
+def test_reverse_checks_imported_run_and_resource_files(tmp_path, monkeypatch, member, fault):
+    from local_platform.migration import files
+
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    blob = b"<mujoco/>"
+    members = {
+        "result": ("runs/kept/result.json", b'{"score":1}'),
+        "recording": ("runs/kept/native/case/clip.mp4", b"video"),
+        "resource": ("resources/blobs/" + sha256(blob).hexdigest(), blob),
+    }
+    for path, content in members.values():
+        (source / path).parent.mkdir(parents=True, exist_ok=True)
+        (source / path).write_bytes(content)
+    path, content = members[member]
+    with frozen_database(source, vault, live, monkeypatch) as (db, manifest):
+        for row in manifest["files"]:
+            bind_historical_file(db, manifest["source_id"], row)
+        db.execute("SAVEPOINT fault")
+        if fault == "missing":
+            (live / path).unlink()
+        elif fault == "content":
+            (live / path).write_bytes(b"x" * len(content))
+        elif fault == "binding":
+            db.execute("DELETE FROM retained_domain_files WHERE path=?", (path,))
+        else:
+            db.execute("UPDATE retained_domain_files SET revision=2 WHERE path=?", (path,))
+        with pytest.raises(ValueError, match="retained"):
+            reverse.reverse(None, vault, live, out)
+        assert not out.exists() and not list(tmp_path.glob(".domain-restore-*"))
+        assert db.execute("SELECT state FROM domain_authority").fetchone() == ("FROZEN",)
+        db.execute("ROLLBACK TO fault")
+        (live / path).write_bytes(content)
+        measured = Mock(wraps=files.stream_digest)
+        monkeypatch.setattr(files, "stream_digest", measured)
+        reverse.reverse(None, vault, live, out)
+    for name, expected in members.values():
+        assert (out / name).read_bytes() == expected
+        assert sum(call.args[0] == live / name for call in measured.call_args_list) == 1
+
+
+def test_reverse_skips_stale_files_only_for_deleted_runs(tmp_path, monkeypatch):
+    from local_platform.migration.tables import DomainTable
+
+    source, vault, live, out = [tmp_path / p for p in ("source", "vault", "live", "out")]
+    for run in ("old", "older"):
+        folder = source / "runs" / run
+        folder.mkdir(parents=True)
+        (folder / "result.json").write_bytes(b"{}")
+    with closing(sqlite3.connect(source / "platform.sqlite3")) as before, before:
+        before.execute("CREATE TABLE runs(id TEXT PRIMARY KEY, status TEXT)")
+        before.execute("INSERT INTO runs VALUES('old','failed'),('older','succeeded')")
+
+    # Supply a single frozen table through the same cursors used to copy and verify it.
+    class Runs(DomainTable):
+        def target_query(self):
+            return self.source_query()
+
+    table = Runs("sim_runs", "runs", (("id", "text"), ("status", "text")), ("id",), False)
+    with frozen_database(source, vault, live, monkeypatch) as (db, manifest):
+        db.execute("CREATE TABLE runs(id TEXT PRIMARY KEY, status TEXT)")
+        db.execute("INSERT INTO runs VALUES('older','succeeded')")
+        monkeypatch.setattr(reverse, "domain_tables", lambda *args, **kwargs: ([table], []))
+        for row in manifest["files"]:
+            bind_historical_file(db, manifest["source_id"], row)
+        (live / "runs/old/other").write_bytes(b"stale")
+        (live / "runs/readable.log").write_bytes(b"unbound")
+        reverse.reverse(None, vault, live, out)
+    with closing(sqlite3.connect(out / "platform.sqlite3")) as recovered:
+        assert recovered.execute("SELECT id FROM runs").fetchall() == [("older",)]
+    assert (live / "runs/old/result.json").is_file() and not (out / "runs/old").exists()
+    assert (out / "runs/older/result.json").read_bytes() == b"{}"
+    assert (out / "runs/readable.log").read_bytes() == b"unbound"
 
 
 @pytest.mark.parametrize("fault", ["missing", "changed", "before-upload", "no-binding", "rebound", "revision"])

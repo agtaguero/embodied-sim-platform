@@ -71,7 +71,7 @@ def freeze_target(credential, files):
         db.execute("UPDATE domain_authority SET state='FROZEN',updated_at=clock_timestamp() WHERE singleton AND state='ACTIVE'")
 
 
-def restore_table(db, target, table):
+def restore_table(db, target, table, *, deleted_runs):
     names = [k for k, _ in table.columns]
     lookup = " AND ".join(quote(k) + "=?" for k in table.primary_key)
     select = "SELECT " + ",".join(map(quote, names)) + " FROM " + quote(table.name) + " WHERE " + lookup
@@ -112,9 +112,13 @@ def restore_table(db, target, table):
     matches = " AND ".join(
         "k." + quote(column) + "=" + quote(table.name) + "." + quote(column) for column in table.primary_key
     )
-    target.execute(
-        "DELETE FROM " + quote(table.name) + " WHERE NOT EXISTS (SELECT 1 FROM reversing_keys k WHERE " + matches + ")"
-    )
+    delete = "DELETE FROM " + quote(table.name) + " WHERE NOT EXISTS (SELECT 1 FROM reversing_keys k WHERE " + matches + ")"
+    if table.identity == "sim_runs.runs":
+        # A run deletion removes its row but leaves the immutable import bindings.
+        # Only rows actually removed from this template establish a deletion.
+        deleted_runs.update(key for key, in target.execute(delete + " RETURNING id"))
+    else:
+        target.execute(delete)
     target.execute("DROP TABLE reversing_keys")
 
 
@@ -128,13 +132,17 @@ def require_template_tables(db, domain, represented):
             raise ValueError(f"A new populated domain table has no verified legacy template: {domain}.{name}")
 
 
-def _retained_paths(db, manifest, deletions):
+def _retained_paths(db, manifest, deletions, deleted_runs):
     """Resolve publication and deletion evidence before copying any controller files."""
     # Each original job receipt is immutable even before object import. Recipe
     # indexes and records from later jobs still follow the current file root.
     records = "generation/native-validation-records/"
     retained = {row["path"]: (row["sha256"], row["bytes"]) for row in manifest["files"]
                 if row["path"].startswith(records) and row["path"].endswith(".json")}
+    # Run outputs and resource blobs become immutable at import. A legacy
+    # file-only authority can still change or remove files on its own volume.
+    originals = {row["path"]: (row["sha256"], row["bytes"]) for row in manifest["files"]
+                 if row["path"].startswith(("runs/", "resources/blobs/"))}
     withdrawn = set()
     for path, digest, size, original in db.execute(
         """SELECT h.legacy_path, r.sha256, r.size_bytes,
@@ -142,16 +150,23 @@ def _retained_paths(db, manifest, deletions):
            FROM historical_artifact_refs h
            LEFT JOIN retained_domain_files r ON r.project_id=h.project_id AND r.path=h.legacy_path
            WHERE h.source_id=%s AND (starts_with(h.legacy_path,'datasets/')
-              OR starts_with(h.legacy_path,'generation/exports/export-') OR h.legacy_path LIKE %s)""",
-        (manifest["source_id"], records + "%.json"),
+              OR starts_with(h.legacy_path,'generation/exports/export-') OR h.legacy_path LIKE %s
+              OR h.legacy_path LIKE %s OR starts_with(h.legacy_path,'resources/blobs/'))""",
+        (manifest["source_id"], records + "%.json", "runs/%/%"),
     ):
+        if path.startswith(("runs/", "resources/blobs/")):
+            if path.startswith("runs/") and (run := path.split("/", 2)[1]) in deleted_runs:
+                withdrawn.add(("runs", run))
+                continue
+            if not original or originals.get(path) != (digest, size):
+                raise ValueError("Invalid retained artifact binding: " + path)
         if path.startswith(records) and (not original or path not in retained):
             raise ValueError("Invalid retained native validation binding: " + path)
         # For datasets and training exports, use the current published binding.
         dataset = path.split("/", 2)[1] if path.startswith("datasets/") else None
         if digest is None and dataset in deletions:
             # Published deletion withdraws the reference but leaves cached bytes behind.
-            withdrawn.add(dataset)
+            withdrawn.add(("datasets", dataset))
             continue
         if digest is None or retained.setdefault(path, (digest, size)) != (digest, size):
             raise ValueError("Invalid retained artifact: " + path)
@@ -163,9 +178,9 @@ def _current_artifacts(root, withdrawn):
         if kind != "artifact":
             # Generation documents are supplied by the frozen database.
             continue
-        key = path.relative_to(root).as_posix()
-        if not key.startswith("datasets/") or key.split("/", 2)[1] not in withdrawn:
-            yield path, key
+        relative = path.relative_to(root)
+        if relative.parts[:2] not in withdrawn:
+            yield path, relative.as_posix()
 
 
 def _stage_artifacts(current, scratch, retained, withdrawn):
@@ -234,6 +249,7 @@ def reverse(credential, vault, current_files, destination):
         try:
             count = 0
             retained = []
+            deleted_runs = set()
             for domain, relative in DOMAIN_FILES.items():
                 input_record = manifest["databases"].get(domain)
                 if input_record is None:
@@ -254,7 +270,7 @@ def reverse(credential, vault, current_files, destination):
                         target.execute("BEGIN IMMEDIATE")
                         target.execute("PRAGMA defer_foreign_keys=ON")
                         for table in tables:
-                            restore_table(db, target, table)
+                            restore_table(db, target, table, deleted_runs=deleted_runs)
                         if target.execute("PRAGMA foreign_key_check").fetchone():
                             raise ValueError("Reverse migration broke a foreign key in " + domain)
                         for table in tables:
@@ -276,7 +292,7 @@ def reverse(credential, vault, current_files, destination):
                 path = tmp / key
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
-            retained_paths, withdrawn = _retained_paths(db, manifest, deletions)
+            retained_paths, withdrawn = _retained_paths(db, manifest, deletions, deleted_runs)
             originals, copies, expected = _stage_artifacts(current_files, tmp, retained_paths, withdrawn)
             historical = preserve(vault, tmp, manifest)
             # Read each copy once, after the last writer. A same-tick rewrite may leave

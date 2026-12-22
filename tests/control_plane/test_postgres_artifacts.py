@@ -778,6 +778,63 @@ def test_reverse_checks_the_original_native_receipt_after_object_import(
         assert (restored / path).read_bytes() == (files / path).read_bytes()
 
 
+def test_reverse_checks_retained_run_and_blob_without_reviving_a_deleted_run(
+    objects, postgres_credentials, controllers, tmp_path, monkeypatch
+):
+    from local_platform.migration import artifacts, importer
+    from local_platform.migration.materialize import materialize as hydrate
+    from local_platform.migration.reverse import freeze_target, reverse
+    from local_platform.migration.snapshot import capture
+    from local_platform.resource_files.service import ResourceFileService
+    from local_platform.resources.service import ResourceService
+    from local_platform.runs.repository import Store
+    from tests.resources.test_resource_byte_gc import save
+
+    db = postgres_credentials[0]
+    source, vault, files, restored = (tmp_path / name for name in ("prior", "vault", "active", "reversed"))
+    runs = Store(source)
+    with closing(runs.db):
+        kept, deleted = [runs.create({}, {}, None)[0]["id"] for _ in range(2)]
+        for run in (kept, deleted):
+            runs.update(run, status="succeeded")
+            folder = source / "runs" / run
+            folder.mkdir(parents=True)
+            (folder / "result.json").write_bytes(b'{"score":1}')
+    with closing(ResourceService(source)) as resources:
+        resource = save(resources, ResourceFileService(resources, source))
+        declaration, = resource["data"]["files"]
+        blob = Path("resources/blobs") / declaration["sha256"]
+    saved = capture(source, vault)
+    importer.import_snapshot(db, vault)
+    hydrate(vault, files)
+    importer.activate(db, source_id=saved["source_id"], source=source, vault=vault, current_files=files)
+    store = ArtifactStore(controllers[0].store, objects[1])
+    artifacts.import_snapshot(store, vault)
+    # A peer handles deletion. The control volume still has both copies of the same object.
+    with monkeypatch.context() as peer:
+        peer.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+        replica = Store(tmp_path / "peer")
+        with closing(replica.db):
+            replica.delete(deleted)
+    freeze_target(db, files)
+    result = Path("runs") / kept / "result.json"
+    for path in (result, blob):
+        (files / path).unlink()
+        with pytest.raises(ValueError, match="Missing retained artifact"):
+            reverse(db, vault, files, restored)
+        assert not restored.exists()
+        (files / path).write_bytes((source / path).read_bytes())
+    reverse(db, vault, files, restored)
+    assert (files / "runs" / deleted / "result.json").is_file()
+    assert not (restored / "runs" / deleted).exists()
+    assert (restored / result).read_bytes() == (source / result).read_bytes()
+    recovered = Store(restored)
+    with closing(recovered.db), closing(ResourceService(restored)) as resources:
+        assert [r["id"] for r in recovered.list()] == [kept]
+        with ResourceFileService(resources, restored).open_verified(declaration) as stream:
+            assert stream.read() == (source / blob).read_bytes()
+
+
 def test_cold_replica_reads_exact_model_proof_and_requires_live_qualification(
         objects, postgres_credentials, tmp_path, controllers):
     from types import SimpleNamespace
