@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: b82e8cc0c9305f4d9c373ca2848642a672b270aa
+reviewed-through: 6277d7e36fca058a871e227bf01dafac14067ff1
 
 专项复核已处理 R-306 至 R-334。修复和本机验证见[联合评审验收](../validation/platform-review-fixes-20261210.md)。
 R-335 已修复。已回收 attempt 的未决写入可以凭站点审计回执核销，再由控制器完成清理。见[维护操作](../guides/kubernetes-execution.md#核销已回收-attempt-的未决输入写入)。
