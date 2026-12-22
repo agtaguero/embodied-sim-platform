@@ -721,7 +721,25 @@ Helm 使用隔离配置离线渲染，Nginx 仅监听测试套接字，Node 检�
 [材料准备程序](../../scripts/dev/regression_source_fixtures.py)按提交核对 130 对文件、观测、上游代码和子模块，
 仅将选中的输入放进临时只读检出。七项检查必须全过，结果同样只写为补测回执。此步骤无需运行原生模拟器。
 
-单独补验证数据库、版本桶或镜像仓库时，给上面的命令换一个全新输出目录，再加一个选项。
+要让补测脱离本机运行目录，可先用[源码样本转存工具](../../scripts/dev/transfer_source_fixtures.py)预览。
+需要 Git、系统 Python 和独立临时空间。预览会准备一次完整临时检出，核对六份 Git 包、任务文件和观测。
+记录 `selection_sha256`，另存接收时需要的 `selection.material_catalog` 相对路径和原清单摘要。
+
+```bash
+samples=(python3 -B -S -m scripts.dev.transfer_source_fixtures --commit "$COMMIT"
+  --material-catalog "$BUILD_CATALOG" --catalog-sha256 "$BUILD_CATALOG_SHA256"
+  --libero "$LIBERO_TASK_ROOT" --fixture "$OBSERVATION_NPZ")
+"${samples[@]}"
+"${samples[@]}" --selection-sha256 "$SAMPLES_SHA256" \
+  --destination "$NEW_SAMPLES" --min-free-bytes "$RESERVE_BYTES"
+```
+
+目标须为仓库和输入外的新目录。接收时核对 `$NEW_SAMPLES/materials/transfer.json` 与预览摘要。
+从该 `materials/` 目录选取上述相对路径下的清单、`libero/` 及 `libero10-task0-init0.npz`，
+连同原清单摘要传给 `--source-fixtures`。原清单可列出其他对象，转存仅复制本组实际使用的材料。
+仅供私有测试，保存和分发须遵守源材料的使用条件。
+
+单独补验证数据库、版本桶或镜像仓库时，给断网回归命令换一个全新输出目录，再加一个选项。
 
 | 选项 | 临时环境和检查 |
 | --- | --- |
