@@ -34,11 +34,12 @@ def _template(document, role, site, image, annotations):
     header = template.setdefault("metadata", {})
     if (any(set(m) - {"annotations", "labels"} for m in (meta, header))
             or {"selector", "manualSelector", "managedBy"} & settings.keys()
-            or pod.get("restartPolicy") != "Never" or pod.get("ephemeralContainers")):
+            or settings.get("suspend") or pod.get("restartPolicy") != "Never" or pod.get("ephemeralContainers")):
         raise ValueError("Use a fresh, unbound qualification Job with restartPolicy Never")
     for block in (meta, header):
         labels = block.setdefault("labels", {})
-        if labels.get(checks.ROLE, role) != role or annotations.keys() & block.get("annotations", {}).keys():
+        if (labels.get(checks.ROLE, role) != role
+                or {*annotations, images.site_qualifications.MARKER} & block.get("annotations", {}).keys()):
             raise ValueError("Remove stale bindings from the qualification Job")
         labels[checks.ROLE] = role
     name = meta["annotations"][checks.CONTAINER]

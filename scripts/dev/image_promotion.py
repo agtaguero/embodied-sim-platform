@@ -461,14 +461,32 @@ def acceptance_pods(actual, pods, namespace, name, role, ref, ids, *, plan_sha25
             "podUID": first, "imageID": verified[first], "podImages": verified, **binding}
 
 
-def job_observations(site, job):
-    kubectl = [*site["kubectl"], "-n", site["qualificationNamespace"]]
-    actual = command_json([*kubectl, "get", "job", job, "-o", "json"])
-    selector = "batch.kubernetes.io/controller-uid=" + actual["metadata"]["uid"]
-    return actual, command_json([*kubectl, "get", "pods", "-l", selector, "-o", "json"])
+def job_observations(site, job, submission=None):
+    if submission is not None:
+        if __package__:
+            from . import site_check_jobs
+        else:
+            import site_check_jobs
+        read = site_check_jobs.client(site)
+    else:
+        def read(*args):
+            return command_json([*site["kubectl"], "-n", site["qualificationNamespace"], *args, "-o", "json"])
+
+    actual = read("get", "job", job)
+    meta = actual["metadata"]
+    annotations = meta.get("annotations", {})
+    if submission is not None:
+        if (meta["uid"] != submission["jobUID"]
+                or annotations.get(site_qualifications.MARKER) != submission["checks_sha256"]):
+            raise ValueError("Qualification Job differs from its original submission")
+    elif site_qualifications.MARKER in annotations:
+        raise ValueError("Supply the original site submission receipt")
+    selector = "batch.kubernetes.io/controller-uid=" + meta["uid"]
+    return actual, read("get", "pods", "-l", selector)
 
 
-def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None, command_sha256=None, expected_job=None):
+def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None, command_sha256=None, expected_job=None,
+            submission=None):
     """Bind a completed Kubernetes acceptance Job to its actual candidate Pod images."""
     if (plan_sha256 is None) != (stage_sha256 is None):
         raise ValueError("Site qualification needs both the plan and staging record")
@@ -483,7 +501,7 @@ def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None,
     registry = client(cfg)
     ids = runtime_ids(registry, repo, registry.closure(repo, digest))
     namespace = site["qualificationNamespace"]
-    actual, listing = job_observations(site, job)
+    actual, listing = job_observations(site, job, submission)
     verified = acceptance_pods(actual, listing["items"], namespace, job, role, ref, ids,
                                plan_sha256=plan_sha256, stage_sha256=stage_sha256, command_sha256=command_sha256)
     if expected_job is not None:
@@ -584,13 +602,16 @@ def qualify_site_checks(args, request):
         import plan_site_checks
     expected, receipts, guard = plan_site_checks.assemble(request, args.role)
     plan_site_checks.evidence._same(request.checks, expected, "pinned qualification batch")
+    submitted = site_qualifications.verified_submission(request, args.submission_sha256)
     proofs, paths = {}, {}
     for receipt in receipts:
         role = receipt["role"]
         row = expected["roles"][role]
         result = qualify(request.site, receipt, request.catalog, row["job"], plan_sha256=request.token,
                          stage_sha256=row["stage_sha256"], command_sha256=row["command_sha256"],
-                         expected_job=expected["jobs"][role])
+                         expected_job=expected["jobs"][role], submission=submitted.get(role))
+        if submitted:
+            result[site_qualifications.SUBMISSION] = args.submission_sha256
         result.update(deliveryPlanSha256=request.token, stagedRecordSha256=row["stage_sha256"])
         result[site_qualifications.JOB] = row["job_sha256"]
         result[site_qualifications.CHECKS] = request.checks_digest
@@ -1010,6 +1031,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         if args.command == "qualify-site-checks":
             return qualify_site_checks(args, request)
         if args.command == "qualify":
+            if site_qualifications.claimed(directory, args.job):
+                raise ValueError("Recheck submitted Jobs with their original qualification batch")
             receipt = request.sealed(args.receipt) if request else inventory.read(args.receipt)
             if state is None and cpu.marked(site, receipt):
                 raise ValueError("Use qualify-cpu-pilot for all three staged CPU candidates")
@@ -1615,6 +1638,7 @@ def configure(commands):
                                  help="Verify every live Job and successful Pod against one reviewed site batch")
     plan_site_checks.arguments(checks)
     checks.add_argument("--checks", nargs=2, required=True, metavar=("FILE", "SHA256"))
+    checks.add_argument("--submission-sha256", help="Required receipt digest for Jobs created by submit_site_checks")
     pilot = commands.add_parser("qualify-cpu-pilot", help="Check all three live initial CPU Jobs at an empty site")
     pilot.add_argument("--site", type=Path, required=True)
     pilot.add_argument("--print-jobs", action="store_true",

@@ -1,20 +1,52 @@
-"""Compare a live qualification Job and every successful Pod with their reviewed draft."""
+"""Submit and compare a pinned qualification Job and its successful Pods with the reviewed draft."""
 
 from copy import deepcopy
+import json
 from pathlib import Path
+import re
+import subprocess
 import sys
 
 if __package__:
-    from . import plan_cpu_checks as checks, release_site, site_build_evidence as evidence
+    from . import plan_cpu_checks as checks, release_site, site_build_evidence as evidence, site_delivery
 else:
     import plan_cpu_checks as checks
     import release_site
     import site_build_evidence as evidence
+    import site_delivery
     root = str(Path(__file__).resolve().parents[2])
     if root not in sys.path:
         sys.path.insert(0, root)
 
 from local_platform.cluster_execution.models import resource_quantity
+
+
+def client(site):
+    """Never select the current context implicitly or inherit a different kubectl verb or namespace."""
+    tool, *options = site["kubectl"]
+    flags = dict(zip(options[::2], options[1::2], strict=True))
+    if (tool != "kubectl" and (not Path(tool).is_absolute() or Path(tool).name != "kubectl")
+            or len(flags) * 2 != len(options) or flags.keys() - {"--context", "--kubeconfig"}
+            or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9:@._/-]*", flags.get("--context", ""))
+            or "--kubeconfig" in flags and not Path(flags["--kubeconfig"]).is_absolute()):
+        raise ValueError("Pin an explicit kubectl context and optional absolute kubeconfig")
+    command = [tool, *options, "-n", site["qualificationNamespace"], "--request-timeout=20s"]
+
+    def run(*args, document=None, optional=False):
+        payload = json.dumps(document, allow_nan=False).encode() if document is not None else b""
+        try:
+            result = subprocess.run([*command, *args, "-o", "json"], input=payload, capture_output=True,
+                                    check=True, timeout=30)
+            if optional and result.stdout == b"":
+                return None
+            value = json.loads(result.stdout, object_pairs_hook=site_delivery.unique)
+            if not isinstance(value, dict):
+                raise ValueError
+        except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
+            raise ValueError("Could not verify the qualification API response") from None
+        return value
+
+    return run
 
 
 def _quantity(value):
@@ -156,23 +188,35 @@ def _statuses(pod, target, config):
             checks._image_id(row["imageID"], ref, config if ref == target else ref.split("@")[1])
 
 
-def verify(expected, job, listing, config):
-    """The publisher already checked completion, ownership, requested command and candidate digest."""
-    if (job.get("apiVersion") != "batch/v1" or listing.get("apiVersion") != "v1"
-            or listing.get("kind") not in {"List", "PodList"}
-            or any(listing.get("metadata", {}).get(k) for k in ("continue", "remainingItemCount"))
-            or job["spec"].get("suspend") or job["status"].get("terminating")):
-        raise ValueError("Expected complete qualification Job and Pod observations")
+def verify_job(expected, job):
+    """Check the create response, a resumed Job or the publisher's final observation."""
+    meta, status = job["metadata"], job.get("status", {})
+    if (job.get("apiVersion") != "batch/v1" or job.get("kind") != "Job" or meta.get("deletionTimestamp")
+            or any(meta.get(k) != expected["metadata"][k] for k in ("name", "namespace"))
+            or job["spec"].get("suspend") or status.get("terminating")
+            or any(c["status"] == "True" and c["type"] in {"Failed", "FailureTarget"}
+                   for c in status.get("conditions", []))):
+        raise ValueError("Expected the reviewed qualification Job")
     _metadata(job, expected)
     evidence._same(_settings(job), _settings(expected), "reviewed Job settings")
+    template = expected["spec"]["template"]
+    observed = job["spec"]["template"]
+    _metadata(observed, template)
+    planned = _pod(template["spec"])
+    evidence._same(_pod(observed["spec"]), planned, "reviewed Job template")
+    return planned
+
+
+def verify(expected, job, listing, config):
+    """The publisher already checked completion, ownership, requested command and candidate digest."""
+    if (listing.get("apiVersion") != "v1" or listing.get("kind") not in {"List", "PodList"}
+            or any(listing.get("metadata", {}).get(k) for k in ("continue", "remainingItemCount"))):
+        raise ValueError("Expected complete qualification Job and Pod observations")
+    planned = verify_job(expected, job)
     template = expected["spec"]["template"]
     spec = template["spec"]
     target = expected["metadata"]["annotations"][checks.CONTAINER]
     image = next(c["image"] for c in spec["containers"] if c["name"] == target)
-    planned = _pod(spec)
-    observed = job["spec"]["template"]
-    _metadata(observed, template)
-    evidence._same(_pod(observed["spec"]), planned, "reviewed Job template")
     for pod in listing["items"]:
         if pod.get("status", {}).get("phase") != "Succeeded":
             continue

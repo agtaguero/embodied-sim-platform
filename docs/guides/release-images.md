@@ -1401,16 +1401,40 @@ python -m scripts.dev.plan_site_checks --site "$SITE_CONFIG" --plan "$PLAN" \
 草稿不验证辅助镜像本身的业务行为或现场资源。提交前还须核对本站权限、承载资源和验收内容。
 正式验收以发布器读取的实际 Job 和 Pod 为准。
 
-**按草稿整批验收。** 独立保存草稿命令返回的 `output_sha256`。在准许的站点提交并运行
-`jobs` 中的各个 Job。保留已完成作业和 Pod，在回收前执行下面的读回。重复提供原来的各组
-`--role`，不得省略其中任何一个角色。
+**按草稿整批验收。** 独立保存草稿命令返回的 `output_sha256` 作为 `CHECKS_SHA256`。
+下面的参数组需重复提供全部 `--role`，每个角色一组。站点 `kubectl` 命令数组须明确列出两个元素
+`"--context", "上下文名称"`，可另带 `"--kubeconfig", "文件绝对路径"`。使用站点认可的客户端与配置。
+[提交入口](../../scripts/dev/submit_site_checks.py)默认只在本地复核，核对主线、计划、整批草稿、暂存回执和已保存的提交记录。
 
 ```bash
-python -m scripts.dev.manage_release_images qualify-site-checks \
-  --site "$SITE_CONFIG" --plan "$PLAN" --plan-sha256 "$PLAN_SHA256" \
-  --accepted-values "$ACCEPTED" --from "$ACCEPTED_REVISION" \
-  --role "$ROLE" "$SEALED" "$TEMPLATE" "$TEMPLATE_SHA256" \
-  --checks "$PRIVATE_DIR/checks.json" "$CHECKS_SHA256"
+batch=(--site "$SITE_CONFIG" --plan "$PLAN" --plan-sha256 "$PLAN_SHA256"
+       --accepted-values "$ACCEPTED" --from "$ACCEPTED_REVISION"
+       --role "$ROLE" "$SEALED" "$TEMPLATE" "$TEMPLATE_SHA256"
+       --checks "$PRIVATE_DIR/checks.json" "$CHECKS_SHA256")
+python -m scripts.dev.submit_site_checks "${batch[@]}"
+```
+
+仅在获准向隔离验收命名空间提交本批作业后执行下一条。它先核对整批名称，逐项复核输入，
+给 Job 加上绑定草稿的提交注解，只创建新 Job 并读回 UID 和规格。每条客户端命令有超时限制。
+不删除或替换作业，也不等待完成或授予资格。另存返回的 `submission_sha256`。
+
+```bash
+python -m scripts.dev.submit_site_checks "${batch[@]}" --execute
+```
+
+在站点私有目录保留 `submitted-<Job 名>/receipt.json`。恢复时重新执行相同命令，
+只接续整批中尚未尝试的角色。已记录的作业必须还在、UID 和规格一致。
+若创建请求没有可靠回应、仅留目录或发现同名冲突，停止并核对现场与 API 审计，
+不认领同名对象、不重发未决请求。确需重跑时先处理旧作业，再通过更新各模板的审核编号注解等方式
+重新生成整批不同名称的草稿并复核，保留旧证据。
+
+等待作业结束，保留已完成的 Job 和 Pod，在回收前执行读回。通过上述提交入口发起的作业须带原始提交摘要。
+既有人工流程可在授权站点独立提交原始 `jobs` 草稿，整批读回时省略 `--submission-sha256`。
+有提交记录或提交注解时不能改走人工流程。
+
+```bash
+python -m scripts.dev.manage_release_images qualify-site-checks "${batch[@]}" \
+  --submission-sha256 "$SUBMISSION_SHA256"
 ```
 
 命令不提交 Job。它重建并比对整份草稿，读回每个实际 Job 和全部成功 Pod，核对资源、

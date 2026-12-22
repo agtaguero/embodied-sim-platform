@@ -1,13 +1,16 @@
 """Keep the original qualification identity in private release records after candidate retirement."""
 
+import json
+import os
 import re
 
 if __package__:
-    from . import release_inventory as inventory, release_site
+    from . import release_inventory as inventory, release_site, site_build_evidence as evidence
     from .plan_image_release import fingerprint
 else:
     import release_inventory as inventory
     import release_site
+    import site_build_evidence as evidence
     from plan_image_release import fingerprint
 
 
@@ -16,10 +19,59 @@ HASHES = {"proofSha256", "sealedSha256", "stageSha256", "commandSha256"}
 GROUP = "qualificationBatchSha256"
 CHECKS = "qualificationChecksSha256"
 JOB = "qualificationJobSha256"
+SUBMISSION = "qualificationSubmissionSha256"
+MARKER = "sim-platform.io/qualification-submission-sha256"
+
+
+def submission_path(directory, job):
+    if not release_site.LABEL.fullmatch(job):
+        raise ValueError("Invalid submitted Job name")
+    return directory / ("submitted-" + job) / "receipt.json"
+
+
+def claimed(directory, job):
+    return bool(release_site.LABEL.fullmatch(job) and os.path.lexists(submission_path(directory, job).parent))
+
+
+def receipt(request, role, uid):
+    if not _uid(uid):
+        raise ValueError("Expected a qualification Job UID")
+    return dict(schema="sim-platform-site-check-submission.v1", role=role, jobUID=uid,
+                plan_sha256=request.token, checks_sha256=request.checks_digest,
+                job_sha256=request.checks["roles"][role]["job_sha256"])
+
+
+def submissions(request):
+    """An empty claim directory means the first create may have succeeded without returning its UID."""
+    found = {}
+    for role, row in request.checks["roles"].items():
+        path = submission_path(request.ledger.parent, row["job"])
+        if not os.path.lexists(path.parent):
+            continue
+        try:
+            for item in (path.parent, path):
+                stat = item.lstat()
+                if stat.st_uid != os.getuid() or stat.st_mode & 0o077:
+                    raise ValueError
+            record = json.loads(evidence.single._read(path), object_pairs_hook=evidence.single._unique)
+            evidence._same(record, receipt(request, role, record["jobUID"]), "site submission receipt")
+        except (OSError, ValueError, TypeError, KeyError, RecursionError):
+            raise ValueError("Missing or invalid private Job submission receipt") from None
+        found[role] = record
+        request.qualification_files[path] = fingerprint(record)
+    return found
+
+
+def verified_submission(request, pin):
+    found = submissions(request)
+    if found or pin is not None:
+        if found.keys() != request.commands.keys() or fingerprint(found) != pin:
+            raise ValueError("Supply the original complete site submission receipt digest")
+    return found
 
 
 def batched(proof):
-    return bool({GROUP, CHECKS, JOB}.intersection(proof))
+    return bool({GROUP, CHECKS, JOB, SUBMISSION}.intersection(proof))
 
 
 def batch_id(request, proofs):
@@ -30,9 +82,12 @@ def batch_id(request, proofs):
             or proofs.keys() != request.commands.keys()):
         raise ValueError("Supply the complete pinned site qualification batch")
     seen = set()
+    pin = next(iter(proofs.values())).get(SUBMISSION)
+    submitted = verified_submission(request, pin)
     for role, proof in proofs.items():
         row, job = checks["roles"][role], checks["jobs"][role]
-        if (proof.get(CHECKS) != request.checks_digest or proof.get(JOB) != row["job_sha256"]
+        if (proof.get(SUBMISSION) != pin or submitted and proof["jobUID"] != submitted[role]["jobUID"]
+                or proof.get(CHECKS) != request.checks_digest or proof.get(JOB) != row["job_sha256"]
                 or fingerprint(job) != row["job_sha256"] or proof["job"] != row["job"]
                 or proof["job"] != job["metadata"]["name"] or proof["namespace"] != request.site["qualificationNamespace"]
                 or proof["stagedRecordSha256"] != row["stage_sha256"] or request.commands[role] != row["command_sha256"]):
