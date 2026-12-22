@@ -390,7 +390,8 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
 def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, capacity, active, expected):
     from local_platform.cluster_execution.ledger.scheduling import SchedulingRepository, ActivePoolFull
 
-    request = {"pool_id": "gpu", "spec": "request", "profile_digest": "frozen"}
+    spec = json.dumps({"profile_snapshot": {"gpu_class": {"sharing": "exclusive"}}})
+    request = {"pool_id": "gpu", "spec": spec, "profile_digest": "frozen"}
     pool = {"demand": 2, "active_capacity": capacity, "gpu_profile_digests": allowed, "storage_ok": True}
     db = Mock()
     scheduler = SchedulingRepository(db)
@@ -398,7 +399,7 @@ def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, 
     def execute(sql, params):
         cursor = Mock()
         if "execution_pools" in sql:
-            assert params == ("request", "gpu")
+            assert params == (spec, "gpu")
             cursor.fetchone.return_value = pool
         else:
             assert params == ("gpu",)
@@ -415,6 +416,27 @@ def test_profile_and_active_capacity_get_rechecked_under_the_pool_lock(allowed, 
     else:
         scheduler.reserve_active(request)
     assert "FOR UPDATE" in db.execute.call_args_list[0].args[0]
+
+
+def test_uncalibrated_pool_distinguishes_legacy_and_dedicated_time_slicing():
+    from local_platform.cluster_execution.ledger.scheduling import SchedulingRepository
+
+    db = Mock()
+    def execute(sql, params):
+        cursor = Mock()
+        if "execution_pools" in sql:
+            cursor.fetchone.return_value = dict(demand=1, active_capacity=1, gpu_profile_digests=None, storage_ok=True)
+        else:
+            cursor.fetchone.return_value = (0,)
+        return cursor
+    db.execute.side_effect = execute
+    scheduler = SchedulingRepository(db)
+    task = {"pool_id": "gpu", "profile_digest": "frozen", "spec": json.dumps({"profile_id": "legacy"})}
+    assert scheduler.pool_blocker(task) is None
+    task["spec"] = json.dumps({"profile_snapshot": {"gpu_class": {"sharing": "paired-time-slicing"}}})
+    assert scheduler.pool_blocker(task, lock=True) == "GPU_PROFILE_NOT_SIZED"
+    with pytest.raises(json.JSONDecodeError):
+        scheduler.pool_blocker({**task, "spec": "invalid"})
 
 
 def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsys):
