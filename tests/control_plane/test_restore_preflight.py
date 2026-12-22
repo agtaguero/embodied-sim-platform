@@ -110,7 +110,7 @@ def test_pgdata_is_a_user_schema_in_postgres(empty_postgres_target):
 @pytest.mark.parametrize("case", [
     "fresh", "retry", "damaged", "missing", "bad-client", "occupied", "active", "wrong-instance",
     "target-filled", "target-changed", "object-failure", "file-failure", "restore-failure",
-    "dump-replaced", "dump-overwritten", "same-length-corruption", "no-scratch", "concurrent-directory",
+    "dump-replaced", "dump-overwritten", "same-length-corruption", "no-scratch", "concurrent-directory", "lost-upload",
 ])
 def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
     events = []
@@ -125,6 +125,8 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
         "database": {"bytes": len(payload), "sha256": sha256(payload).hexdigest()},
         "files": [], "object_revisions": [], "tables": {}, "sequences": {},
     }
+    if case == "lost-upload":
+        report["tables"]["sim_resources.resource_file_checks"] = {"rows": 1}
     write_document(vault / "recovery.json", {**report, "sha256": sha256(encoded(report)).hexdigest()})
     if case == "same-length-corruption":
         dump.write_bytes(b"!" * len(payload))
@@ -147,6 +149,8 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
             active = case == "active" or (case == "target-changed" and "lock" in events)
             value = ("ACTIVE" if active else "FROZEN",
                      "different" if case == "wrong-instance" else report["instance_id"], None, None)
+        elif "FROM sim_resources.versions" in query:
+            return [("checked", encoded({"data": {"files": [{"sha256": "c" * 64, "size_bytes": 2}]}}))]
         else:
             assert query.startswith("SET TRANSACTION")
             value = None
@@ -156,7 +160,7 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
     db.transaction.return_value = nullcontext()
     monkeypatch.setattr(backup, "connect", lambda *_: nullcontext(db))
     monkeypatch.setattr(backup, "require_schema", lambda *_: events.append("schema"))
-    monkeypatch.setattr(backup, "table_evidence", lambda *_: events.append("tables") or {})
+    monkeypatch.setattr(backup, "table_evidence", lambda *_: events.append("tables") or report["tables"])
     monkeypatch.setattr(backup, "sequence_evidence", lambda *_: events.append("sequences") or {})
     monkeypatch.setattr(backup, "frozen_revisions", lambda *_: events.append("catalogue") or [])
     monkeypatch.setattr(backup, "tool_environment", lambda *_: nullcontext({"PGSERVICE": "test"}))
@@ -220,6 +224,10 @@ def test_restore_preflight_and_publication(tmp_path, monkeypatch, case):
         with pytest.raises(FileExistsError):
             backup.restore("isolated", vault, destination)
         assert destination.is_dir() and not list(destination.iterdir())
+    elif case == "lost-upload":
+        with pytest.raises(ValueError, match="resources/blobs"):
+            backup.restore("isolated", vault, destination)
+        assert "restore" in events and not destination.exists()
     elif case in {"fresh", "retry", "dump-replaced", "dump-overwritten"}:
         pin = sha256(encoded(report)).hexdigest()
         assert backup.restore("isolated", vault, destination, recovery_sha256=pin)["state"] == "FROZEN"

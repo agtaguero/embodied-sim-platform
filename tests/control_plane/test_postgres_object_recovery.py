@@ -240,6 +240,7 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
     from local_platform.persistence.postgres import connect
     from tests.control_plane.test_media_api import check_recorded_case, recorded_case
     from tests.control_plane import test_postgres_public_domains as public, test_postgres_split as split
+    from tests.resources import test_resource_files as resources
 
     source, offline, files = (tmp_path / p for p in ("original", "offline", "controller"))
     with monkeypatch.context() as local:
@@ -272,6 +273,10 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
         monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_ROOT", str(tmp_path / "first-cache"))
         with public.live_replica(tmp_path / "first-api", headers) as api:
             assert api.get(original[2]).content == original[3]
+            upload = resources.create(api)
+            assert resources.put(api, upload).is_success
+            route = resources.base(upload)
+            assert api.post(route + "/checks").json()["integrity"] == "passed"
             reply = api.post("/api/v2/tasks", headers=key, json=task)
             assert reply.status_code == 202, reply.text
             accepted = reply.json()
@@ -279,6 +284,9 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
             cancelled = api.post(status + "/cancel", headers={"Idempotency-Key": "cancel"},
                                  json={"expected_revision": accepted["revision"]})
             assert cancelled.json()["status"] == "CANCELLED"
+    # The upload was checked on the API replica, never cached on the controller.
+    blob = "resources/blobs/" + upload["data"]["files"][0]["sha256"]
+    assert not (files / blob).exists()
     freeze_target(db, files)
     assert artifacts.tasks.create(ctl, "fenced").status_code == 503
     with pytest.raises(ValueError, match="Versioned task history"):
@@ -311,7 +319,10 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
         assert not cache.exists()
         reader = tmp_path / "new-api"
         assert not reader.exists()
+        assert not (recovered / blob).exists()
         with public.live_replica(reader, headers) as api:
+            assert api.get(route + "/content", params={"path": "scene.xml"}).content == resources.XML
+            assert api.get(route + "/checks").json()["items"][0]["integrity"] == "passed"
             check_recorded_case(api, *recording)
             _cold_read(api, *original)
             replay = api.post("/api/v2/tasks", headers=key, json=task)

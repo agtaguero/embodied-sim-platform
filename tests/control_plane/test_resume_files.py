@@ -27,7 +27,7 @@ def storage_guard():
 @pytest.mark.parametrize("failure", [
     "valid", "missing", "wrong-source", "wrong-digest", "symlink", "legacy-freeze", "empty",
     "empty-with-binding", "empty-with-sqlite", "wrong-instance", "db-digest", "changed-on-check",
-    "domain-mismatch", "replaced-instance",
+    "domain-mismatch", "replaced-instance", "lost-upload-v1", "lost-upload-v2",
     "added", "missing-file", "resized", "rewritten", "replaced", "aliased", "swapped-volume",
     "replaced-lock", "stale-document", "duplicate-record", "wrong-bytes", "activation-error",
 ])
@@ -44,6 +44,12 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
         "schema": "sim-platform-pg-backup.v2", "instance_id": instance, "source_id": source,
         "snapshot_sha256": digest, "tables": {}, "sequences": {}, "files": [], "object_revisions": [],
     }
+    if failure.startswith("lost-upload"):
+        # Older points could be internally consistent but omit a checked external volume.
+        recovery_record["tables"]["sim_resources.resource_file_checks"] = {"rows": 1}
+        if failure == "lost-upload-v1":
+            recovery_record["schema"] = "sim-platform-pg-backup.v1"
+            del recovery_record["object_revisions"]
     member = files / "runs/run/result.bin"
     if migrated and failure != "swapped-volume":
         member.parent.mkdir(parents=True)
@@ -103,6 +109,8 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
                 return
             if sql.startswith("SELECT namespace"):
                 return []
+            if "FROM sim_resources.versions" in sql:
+                return [("checked", encoded({"data": {"files": [{"sha256": "c" * 64, "size_bytes": 2}]}}))]
             if not sql.startswith("SET TRANSACTION"):
                 return storage_guard.execute(sql)
 
@@ -110,7 +118,7 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
         monkeypatch.setattr(module, "connect", lambda _: nullcontext(Database()))
         monkeypatch.setattr(module, "require_schema", lambda db: None)
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(tmp_path / "unused"))
-    monkeypatch.setattr(recovery, "table_evidence", lambda db: {})
+    monkeypatch.setattr(recovery, "table_evidence", lambda db: recovery_record["tables"])
     monkeypatch.setattr(recovery, "sequence_evidence", lambda db: {})
     monkeypatch.setattr(recovery, "frozen_revisions", lambda db: [])
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
@@ -162,7 +170,7 @@ def test_only_a_bootable_recovered_root_can_be_resumed(tmp_path, monkeypatch, fa
         with claim_application_root(files):
             assert authority["state"] == "ACTIVE"
     else:
-        with pytest.raises((ValueError, RuntimeError)):
+        with pytest.raises((ValueError, RuntimeError), match="resources/blobs" if failure.startswith("lost-upload") else None):
             recovery.resume(None, vault, files, clients=[client])
         assert authority["state"] == "FROZEN"
         assert storage_guard.execute("SELECT * FROM workstation_storage_guard").fetchall() == observation

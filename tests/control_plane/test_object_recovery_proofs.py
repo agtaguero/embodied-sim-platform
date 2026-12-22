@@ -1,6 +1,8 @@
 """A second credential or a list of sealed bytes alone cannot establish recoverability."""
 
 from contextlib import nullcontext
+from hashlib import sha256
+import json
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -184,6 +186,61 @@ def test_two_paths_can_retain_one_exact_historical_object():
 
 
 LATE_CHANGES = ("add", "remove", "replace", "rewrite")
+
+
+@pytest.mark.parametrize("mode", ["local", "missing", "changed", "cold", "unbound", "wrong-size"])
+def test_backup_requires_the_checked_resource_at_its_own_path(tmp_path, monkeypatch, mode):
+    from local_platform.migration import files
+
+    source, destination = tmp_path / "files", tmp_path / "output"
+    data = b"sample"
+    checksum = sha256(data).hexdigest()
+    path = "resources/blobs/" + checksum
+    blob = source / path
+    blob.parent.mkdir(parents=True)
+    if mode in ("local", "changed"):
+        blob.write_bytes(b"edited" if mode == "changed" else data)
+    opened = Mock(wraps=files.regular_stream)
+    monkeypatch.setattr(files, "regular_stream", opened)
+    declared = {"sha256": checksum, "size_bytes": len(data)}
+    stored = dict(member(), sha256=checksum, size_bytes=len(data) + int(mode == "wrong-size"))
+    revisions = [{"files": [stored]}] if mode in ("cold", "unbound", "wrong-size") else []
+    primary = storage("https://one.invalid")
+    monkeypatch.setattr(recovery, "S3Versions", Mock(return_value=primary))
+    db = MagicMock()
+
+    def execute(query):
+        if "FROM domain_authority" in query:
+            return Mock(fetchone=lambda: ("FROZEN", str(uuid4()), None, None))
+        if "pg_export_snapshot" in query:
+            return Mock(fetchone=lambda: ("point",))
+        if "FROM sim_resources.versions" in query:
+            return [("checked", json.dumps({"data": {"files": [declared]}}))]
+        if "FROM retained_domain_files" in query:
+            return [] if mode == "unbound" else [(path, checksum, stored["size_bytes"])]
+        assert query.startswith("SET TRANSACTION")
+
+    db.execute.side_effect = execute
+    monkeypatch.setattr(backup, "connect", lambda _: nullcontext(db))
+    monkeypatch.setattr(backup, "require_schema", Mock())
+    monkeypatch.setattr(backup, "check_file_root", Mock())
+    monkeypatch.setattr(backup, "tool_environment", lambda _: nullcontext({}))
+    monkeypatch.setattr(backup, "table_evidence", lambda _: {"sim_resources.resource_file_checks": {"rows": 1}})
+    monkeypatch.setattr(backup, "sequence_evidence", lambda _: {})
+    monkeypatch.setattr(backup, "frozen_revisions", lambda _: revisions)
+    monkeypatch.setattr(backup.subprocess, "run",
+                        lambda args, **kw: Path(args[args.index("--file") + 1]).write_bytes(b"archive"))
+    if mode in ("local", "cold"):
+        receipt = backup.backup("mock", source, destination, object_credential="first")
+        assert receipt["object_revisions"] == len(revisions)
+        if mode == "cold":
+            primary.exact.assert_called_once_with("original", "v-1", len(data), checksum)
+    else:
+        with pytest.raises(ValueError, match="resources/blobs"):
+            backup.backup("mock", source, destination, object_credential="first")
+        assert not destination.exists() and not list(tmp_path.glob(".pg-backup-*"))
+        primary.exact.assert_not_called()
+    assert sum(item.args[0] == blob for item in opened.call_args_list) == int(blob.exists())
 
 
 @pytest.mark.parametrize("mode", [

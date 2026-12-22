@@ -114,7 +114,18 @@ def _verify_resource_files(vault, manifest):
 
 
 def verify_resource_files(db, files):
-    """Bind the SQLite evidence to the measured paths without rereading the payloads."""
+    checked = ()
+    if has_table(db, "resource_file_checks"):
+        checked = db.execute(
+            """SELECT id,document FROM versions v WHERE EXISTS (
+                SELECT 1 FROM resource_file_checks c WHERE c.version_id=v.id
+                AND json_extract(c.document,'$.integrity')='passed')"""
+        )
+    verify_resource_inventory(files, checked)
+
+
+def verify_resource_inventory(files, checked):
+    """Bind successful integrity checks to measured paths without rereading the payloads."""
     blobs = {}
     for row in files:
         match = re.fullmatch(r"resources/blobs/([0-9a-f]{64})", row["path"])
@@ -125,16 +136,10 @@ def verify_resource_files(db, files):
             raise ValueError("Resource content differs from its storage identity: " + row["path"])
         blobs[digest] = row["bytes"]
 
-    if not has_table(db, "resource_file_checks"):
-        return
     # Declarations can predate upload and GC reservations predate publication.
     # Any successful integrity check proves all files existed for this fixed
     # version, even when format inspection or a later check failed.
-    for version, document in db.execute(
-        """SELECT id,document FROM versions v WHERE EXISTS (
-            SELECT 1 FROM resource_file_checks c WHERE c.version_id=v.id
-            AND json_extract(c.document,'$.integrity')='passed')"""
-    ):
+    for version, document in checked:
         declarations = json.loads(document)["data"].get("files")
         if not declarations:
             raise ValueError("Missing checked resource declarations for " + version)

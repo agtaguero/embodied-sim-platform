@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import ExitStack, closing, contextmanager
 from hashlib import sha256
+from itertools import chain
 import json
 import os
 import re
@@ -20,7 +21,7 @@ from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, publish_new, recheck_inventory, stream_digest
 from .materialize import BINDING, binding, check_file_root, check_hydrated_files
 from .object_recovery import frozen_revisions, verify_versions
-from .snapshot import encoded, write_document
+from .snapshot import encoded, verify_resource_inventory, write_document
 
 SCHEMAS = ("sim_platform", *("sim_" + name for name in DOMAIN_FILES))
 
@@ -134,10 +135,36 @@ def check_database(db, report, *, lock=False):
         raise RuntimeError("Database differs from the frozen recovery point")
 
 
+def _check_resource_files(db, report):
+    checked = ()
+    if report["tables"].get("sim_resources.resource_file_checks", {}).get("rows"):
+        checked = db.execute(
+            """SELECT id,document FROM sim_resources.versions v WHERE EXISTS (
+                SELECT 1 FROM sim_resources.resource_file_checks c WHERE c.version_id=v.id
+                AND c.document::json->>'integrity'='passed')"""
+        )
+    # Match the effective path used by DomainFiles. Every committed revision is
+    # in frozen_revisions and its exact provider version is read by verify_versions.
+    # Its local cache may be absent. An unrelated upload cannot cover this path.
+    retained = {}
+    if report.get("object_revisions"):
+        for path, checksum, size in db.execute(
+            """SELECT f.path,f.sha256,f.size_bytes FROM retained_domain_files f
+               JOIN artifact_revisions r USING (project_id,artifact_id,revision)
+               JOIN artifact_uploads u ON u.id=r.upload_id
+               WHERE f.project_id='default' AND starts_with(f.path,'resources/blobs/')
+                 AND u.state='COMMITTED'"""
+        ):
+            retained[path] = {"kind": "artifact", "path": path, "sha256": checksum, "bytes": size}
+    local = (item for item in report["files"] if item["path"] not in retained)
+    verify_resource_inventory(chain(retained.values(), local), checked)
+
+
 def check_catalogue(db, report):
     versions = frozen_revisions(db)
     if versions != report.get("object_revisions", []):
         raise ValueError("Recovery point does not cover every frozen object version")
+    _check_resource_files(db, report)
     return versions
 
 
@@ -198,6 +225,7 @@ def backup(credential, current_files, destination, *, object_credential=None, re
                 "files": records,
                 "object_revisions": revisions,
             }
+            _check_resource_files(db, report)
         source_credential = object_credential or os.environ.get("SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE")
         replica_checked = verify_versions(
             report["object_revisions"], source_credential, replica=recovery_object_credential

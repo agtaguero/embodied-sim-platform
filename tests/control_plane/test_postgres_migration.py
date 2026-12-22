@@ -370,6 +370,7 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     from local_platform.migration.reverse import freeze_target, reverse
     from local_platform.migration.snapshot import capture
     from local_platform.persistence.postgres import connect
+    from tests.resources import test_resource_files as resources
 
     credential, _ = postgres_credentials
     source, vault, files = (tmp_path / name for name in ("seed", "vault", "active-files"))
@@ -395,12 +396,19 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     token = secrets.token_hex(24)
     headers = {"Authorization": "Bearer " + token}
     monkeypatch.setenv("SIM_PLATFORM_AUTH_TOKEN", token)
+    external = tmp_path / "external-blobs"
+    monkeypatch.setenv("SIM_PLATFORM_RESOURCE_BLOBS", str(external))
     with TestClient(create_app(files), headers=headers) as current:
         model = current.post("/api/model-registry/families", json={"name": "Recovered after new admission"})
         assert model.status_code == 201
         family_id = model.json()["id"]
+        upload = resources.create(current)
+        assert resources.put(current, upload).is_success
+        route = resources.base(upload)
+        assert current.post(route + "/checks").json()["integrity"] == "passed"
         with pytest.raises((BlockingIOError, RuntimeError)):
             freeze_target(credential, files)
+    monkeypatch.delenv("SIM_PLATFORM_RESOURCE_BLOBS")
     ctl = controllers[0]
     submitted = remote_tasks.create(ctl, "forward-restore")
     assert submitted.status_code == 202, submitted.text
@@ -417,6 +425,18 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     with pytest.raises(ValueError, match="Versioned task history"):
         reverse(credential, vault, files, tmp_path / "cannot-represent")
     archive = tmp_path / "pg-backup"
+    # The task requires joint recovery, including the upload on the external volume.
+    with pytest.raises(ValueError, match="resources/blobs"):
+        backup(credential, files, archive)
+    assert not archive.exists()
+    checksum = upload["data"]["files"][0]["sha256"]
+    blob = files / "resources/blobs" / checksum
+    blob.parent.mkdir(parents=True, exist_ok=True)
+    blob.write_bytes(b"x" * len(resources.XML))
+    with pytest.raises(ValueError, match="resources/blobs"):
+        backup(credential, files, archive)
+    assert not archive.exists()
+    blob.write_bytes((external / checksum).read_bytes())
     metadata = backup(credential, files, archive)
     recovered = tmp_path / "recovered-files"
     check = restore(empty_postgres_target, archive, recovered, recovery_sha256=metadata["sha256"])
@@ -454,6 +474,8 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     assert result["state"] == "ACTIVE" and result["recovery_sha256"] == metadata["sha256"]
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(empty_postgres_target))
     with TestClient(create_app(recovered), headers=headers) as active:
+        assert active.get(route + "/content", params={"path": "scene.xml"}).content == resources.XML
+        assert active.get(route + "/checks").json()["items"][0]["integrity"] == "passed"
         assert family_id in {r["id"] for r in active.get("/api/model-registry/families").json()["items"]}
     damaged = archive / "control.dump"
     with damaged.open("ab") as stream:
