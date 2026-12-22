@@ -36,7 +36,17 @@ def check_pool(after, pool, tasks):
         if pool.get("gpu_node_bindings") is not None:
             from local_platform.cluster_execution.gpu_placement import validate_gpu_node_binding
 
-            validate_gpu_node_binding(profile, pool["gpu_node_bindings"].get(digest))
+            nodes = pool["gpu_node_bindings"].get(digest)
+            validate_gpu_node_binding(profile, nodes)
+            # Older APIs do not project the field. On schema 037 a NULL budget
+            # on an already bound pool means it still needs re-calibration.
+            if "gpu_node_slots" in pool:
+                limits = pool["gpu_node_slots"]
+                if not isinstance(limits, dict) or any(
+                        type(limits.get(node)) is not int or limits[node] < 1
+                        or (profile.gpu_class.paired_time_slicing and limits[node] != 1)
+                        for node in nodes):
+                    raise ValueError(f"Resize the GPU node budgets for {profile.id}")
         # This script also runs inside whole-device API releases (030–032),
         # where physical_gpu_slots is unavailable and all GPUs are exclusive.
         paired = profile.gpu_class.sharing == "paired-time-slicing"

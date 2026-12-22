@@ -379,6 +379,23 @@ def mixed_pool(rig):
     return single, pair, node
 
 
+def test_one_local_gpu_slot_reserves_a_whole_dual_job_even_on_a_larger_pool(rig):
+    from scripts.dev.configure_cluster_pools import capacity_plan
+
+    single, dual, small = mixed_pool(rig)
+    # Two singles cannot fit alongside the CPU lane, but a whole dual Pod can.
+    single = replace(single, resources=cluster.Resources(4, 512, 4096, 1024))
+    cpu = replace(rig.profile, id="cpu", resources=cluster.Resources(1, 512, 0, 1024))
+    other = deepcopy(small)
+    other["metadata"].update(name="other", uid="other")
+    other["status"]["allocatable"]["cpu"] = "10"
+    result = capacity_plan([small, other], [single, dual, cpu], 0, 0)
+    assert not result["serial_gpu"]
+    assert result["gpu_node_slots"] == {"mix": 1, "other": 2}
+    assert result["nodes"][0]["cpu_jobs"] == 2
+    assert set(result["gpu_node_bindings"][dual.sha256]) == {"mix", "other"}
+
+
 def test_serial_gpu_reserves_the_worst_whole_pod_and_respects_physical_limits(rig):
     from scripts.dev.configure_cluster_pools import capacity_plan
 

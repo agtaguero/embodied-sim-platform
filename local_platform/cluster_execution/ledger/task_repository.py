@@ -202,7 +202,7 @@ class TaskRepository:
         self.event(row, "ACCEPTED", {})
         return self._receipt(identity, digest, row)
 
-    def bind(self, task_id, attempt, *, startup_seconds):
+    def bind(self, task_id, attempt, *, startup_seconds, gpu_node_bindings):
         row = self.get(task_id, lock=True)
         if row["current_attempt_id"] == attempt["attempt_id"]:
             return row
@@ -212,13 +212,12 @@ class TaskRepository:
             "SELECT clock_timestamp() >= %s::timestamptz AS expired", (row["queue_deadline_at"],)
         ).fetchone()["expired"]:
             raise AttemptConflict("QUEUE_DEADLINE")
-        # reserve_active still holds the pool lock. Copy only this profile's calibrated nodes.
+        # Persist the selected destination in the same transaction, while the pool is still locked.
         self.db.execute(
             """INSERT INTO task_attempts(task_id,attempt_no,attempt_id,gpu_node_bindings)
-            SELECT %s,COALESCE(max(attempt_no),0)+1,%s,
-                   (SELECT gpu_node_bindings -> %s::text FROM execution_pools WHERE id=%s)
+            SELECT %s,COALESCE(max(attempt_no),0)+1,%s,%s::jsonb
             FROM task_attempts WHERE task_id=%s""",
-            (task_id, attempt["attempt_id"], row["profile_digest"], row["pool_id"], task_id),
+            (task_id, attempt["attempt_id"], Jsonb(gpu_node_bindings) if gpu_node_bindings is not None else None, task_id),
         )
         self.db.execute("UPDATE remote_attempts SET task_id=%s WHERE attempt_id=%s", (task_id, attempt["attempt_id"]))
         self._count(row["project_id"], -1)

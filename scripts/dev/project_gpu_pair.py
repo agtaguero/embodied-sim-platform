@@ -85,6 +85,14 @@ def _calibrated_nodes(calibration, profile, node):
             or not isinstance(bindings, dict) or sorted(bindings) != status["fitting_nodes"]
             or bindings.get(node["metadata"]["name"]) != gpu_node_digest(node)):
         raise ValueError("Shared profile or node does not match the pinned GPU calibration")
+    if "gpu_node_slots" in report:
+        # New dispatches pin a single destination while holding the pool lock.
+        # Older captures used every eligible destination and must replay as recorded.
+        name = node["metadata"]["name"]
+        limits = report["gpu_node_slots"]
+        if not isinstance(limits, dict) or type(limits.get(name)) is not int or limits[name] != 1:
+            raise ValueError("Expected one paired slot on the selected node in the GPU calibration")
+        return {name: bindings[name]}
     return bindings
 
 

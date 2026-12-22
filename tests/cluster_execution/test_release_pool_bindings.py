@@ -63,6 +63,16 @@ def test_release_requires_renderable_nodes_for_each_enabled_calibrated_profile(p
         bindings.check_pool(config, dict(pool, gpu_node_bindings=mapping), [])
 
 
+@pytest.mark.parametrize("limit", [None, {}, {"node": 0}, {"node": True}, {"other": 1}])
+def test_supported_api_requires_every_calibrated_node_budget(pairs, limit):
+    profile = pairs.config.profiles["maniskill-ppo"]
+    config = ClusterConfiguration.from_dict(configuration(profile))
+    pool = dict(sized(profile), gpu_node_bindings={profile.sha256: {"node": "a" * 64}})
+    bindings.check_pool(config, dict(pool, gpu_node_slots={"node": 1}), [])
+    with pytest.raises(ValueError, match="GPU node"):
+        bindings.check_pool(config, dict(pool, gpu_node_slots=limit), [])
+
+
 def test_only_enabled_profiles_need_to_fit_and_serial_counts_jobs(pairs):
     one = pairs.config.profiles["maniskill-ppo"]
     two = ClusterProfile.from_dict(profiles.simpler_profile_document(pairs, "octo-small"))

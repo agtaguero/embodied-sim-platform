@@ -190,6 +190,9 @@ def node_gpu_reservation(profiles, devices, available):
         else:
             high = middle - 1
     slots = low * step
+    # One remaining node slot here still permits one complete, individually sized two-device Pod.
+    if slots == 1 and pairs[0]:
+        return slots, tuple(max(a, b) for a, b in zip(singles, pairs))
     return slots, peak(slots)
 
 
@@ -336,6 +339,7 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     return {
         "active_capacity": counts,
         "gpu_node_bindings": bindings,
+        "gpu_node_slots": {n["node"]: n["gpu_jobs"] for n in details if n["gpu_jobs"]},
         "gpu_profiles": gpu_profile_status,
         "gpu_mode_capacity": modes,
         "serial_gpu": serial_gpu,
@@ -429,7 +433,7 @@ def main():
             before = {
                 name: sizing for name, *sizing in db.execute(
                     "SELECT id,active_capacity,gpu_profile_digests,serial_gpu,exclusive_gpu_capacity,paired_gpu_capacity,"
-                    "gpu_node_bindings "
+                    "gpu_node_bindings,gpu_node_slots "
                     "FROM execution_pools ORDER BY id FOR UPDATE"
                 ).fetchall()
             }
@@ -440,14 +444,17 @@ def main():
                 modes = report["gpu_mode_capacity"] if lane == "gpu" else {}
                 db.execute(
                     "UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s,serial_gpu=%s,"
-                    "exclusive_gpu_capacity=%s,paired_gpu_capacity=%s,gpu_node_bindings=%s::jsonb WHERE id=%s",
+                    "exclusive_gpu_capacity=%s,paired_gpu_capacity=%s,gpu_node_bindings=%s::jsonb,"
+                    "gpu_node_slots=%s::jsonb WHERE id=%s",
                     (value, allowed if lane == "gpu" else None, lane == "gpu" and report["serial_gpu"],
                      modes.get("exclusive"), modes.get("paired-time-slicing"),
-                     json.dumps(report["gpu_node_bindings"]) if lane == "gpu" else None, lane),
+                     json.dumps(report["gpu_node_bindings"]) if lane == "gpu" else None,
+                     json.dumps(report["gpu_node_slots"]) if lane == "gpu" else None, lane),
                 )
             report["previous_capacity"] = {k: v[0] for k, v in before.items()}
             report["previous_gpu_profile_digests"] = before["gpu"][1]
             report["previous_gpu_node_bindings"] = before["gpu"][5]
+            report["previous_gpu_node_slots"] = before["gpu"][6]
             report["previous_serial_gpu"] = before["gpu"][2]
             report["previous_gpu_mode_capacity"] = {"exclusive": before["gpu"][3], "paired-time-slicing": before["gpu"][4]}
     print(json.dumps(report, indent=2))

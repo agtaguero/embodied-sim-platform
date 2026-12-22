@@ -242,61 +242,79 @@ def test_postgres_competing_controllers_cannot_grant_two_tasks_the_same_pair(pos
         assert grants.grant(stores[0], loser, other)["accepted"]
 
 
-@pytest.mark.parametrize("same_card_first", [True, False])
-def test_a_full_device_mode_does_not_block_the_next_task_for_other_nodes(
-    controllers, candidate, same_card_first, postgres_credentials, monkeypatch, tmp_path, capsys,
-):
+@pytest.fixture
+def calibrate_pool(postgres_credentials, monkeypatch, tmp_path, capsys):
     import json
     import sys
-    from local_platform.cluster_execution.ledger.scheduling import ActivePoolFull
     from scripts.dev import configure_cluster_pools as pools
+
+    path = tmp_path / "sizing.json"
+
+    def apply(nodes, profiles, *, quota=None, reserve_cpu=0):
+        values = {"namespaceQuota": quota or {}, "clusterConfiguration": {
+            "schema": "sim-platform-cluster.v1", "namespace": "tests",
+            "callback_url": "https://controller.tests.svc/internal/v1", "volumes": [], "artifact_backend": "s3",
+            "profiles": [profile.snapshot() for profile in profiles],
+        }}
+        path.write_text(json.dumps(values))
+        monkeypatch.setattr(pools.subprocess, "check_output", lambda cmd: json.dumps({"items": nodes}))
+        monkeypatch.setattr(sys, "argv", ["sizing", "--kubeconfig", "unused", "--config", str(path),
+                            "--node-selector", "pool=test", "--reserve-cpu", str(reserve_cpu), "--reserve-memory-mib", "0",
+                            "--apply-to", str(postgres_credentials[0])])
+        pools.main()
+        return json.loads(capsys.readouterr().out)
+
+    return apply
+
+
+def enqueue_gpu_tasks(controller, entries):
+    base = controller.executor.frozen_request(handler="cpu.probe", payload={}, profile_id=controller.profile.id)
+    queued = []
+    with controller.store.unit_of_work() as work:
+        for key, profile in entries:
+            request = {**base, "requirements": profile.resources.to_dict(), "profile_id": profile.id,
+                       "profile_sha256": profile.sha256, "handler": "service.native", "image_digest": profile.image,
+                       "deadline_seconds": profile.wall_seconds, "profile_snapshot": profile.snapshot()}
+            queued.append(work.tasks.accept("default", "team", key, "test", key, request))
+    return queued
+
+
+@pytest.mark.parametrize("same_card_first", [True, False])
+def test_a_full_device_mode_does_not_block_the_next_task_for_other_nodes(
+    controllers, candidate, same_card_first, calibrate_pool,
+):
+    from local_platform.cluster_execution.ledger.scheduling import ActivePoolFull
 
     first, second = controllers
     store = first.store
     node, dual, shared, exclusive = mixed_inventory(candidate)
-    path = tmp_path / "sizing.json"
-    values = {"namespaceQuota": {"requests.nvidia.com/gpu": "2", "requests.nvidia.com/gpu.shared": "2"},
-              "clusterConfiguration": {"schema": "sim-platform-cluster.v1", "namespace": "tests",
-                  "callback_url": "https://controller.tests.svc/internal/v1", "volumes": [], "artifact_backend": "s3",
-                  "profiles": [shared.snapshot(), exclusive.snapshot()]}}
-    path.write_text(json.dumps(values))
-    monkeypatch.setattr(pools.subprocess, "check_output", lambda cmd: json.dumps({"items": [node, dual]}))
-    monkeypatch.setattr(sys, "argv", ["sizing", "--kubeconfig", "unused", "--config", str(path),
-                        "--node-selector", "pool=test", "--reserve-cpu", "0", "--reserve-memory-mib", "0",
-                        "--apply-to", str(postgres_credentials[0])])
-    pools.main()
-    report = json.loads(capsys.readouterr().out)
+
+    def resize():
+        return calibrate_pool([node, dual], [shared, exclusive],
+                              quota={"requests.nvidia.com/gpu": "2", "requests.nvidia.com/gpu.shared": "2"})
+
+    report = resize()
     assert report["gpu_mode_capacity"] == {"exclusive": 2, pair.MODE: 1}
     current = store.db.execute("""SELECT active_capacity, exclusive_gpu_capacity, paired_gpu_capacity, gpu_node_bindings
                                   FROM execution_pools WHERE id='gpu'""").fetchone()
     assert [current[i] for i in range(3)] == [3, 2, 1]
     bindings = report["gpu_node_bindings"]
     assert current[3] == bindings and report["previous_gpu_node_bindings"] is None
-    base = first.executor.frozen_request(handler="cpu.probe", payload={}, profile_id=first.profile.id)
     same, other = (shared, exclusive) if same_card_first else (exclusive, shared)
-    queue = []
-    with store.unit_of_work() as work:
-        for key, profile in (("first", same), ("blocked", same), ("independent", other)):
-            request = {**base, "requirements": profile.resources.to_dict(), "profile_id": profile.id,
-                       "profile_sha256": profile.sha256, "handler": "service.native", "image_digest": profile.image,
-                       "deadline_seconds": profile.wall_seconds, "profile_snapshot": profile.snapshot()}
-            queue.append(work.tasks.accept("default", "team", key, "test", key, request))
-    early, blocked, independent = queue
+    early, blocked, independent = enqueue_gpu_tasks(first, [("first", same), ("blocked", same), ("independent", other)])
     # Neither selector nor reservation may bypass an incomplete calibration.
     store.db.execute("UPDATE execution_pools SET gpu_node_bindings='{}' WHERE id='gpu'")
     assert store.prepare_queued(first.config.namespace) is None
     assert store.task_detail(early["id"], project="default")["dispatch_blocker"] == "GPU_PROFILE_NOT_SIZED"
     with store.unit_of_work() as work, pytest.raises(ActivePoolFull, match="GPU_PROFILE_NOT_SIZED"):
         work.scheduler.reserve_active(work.tasks.get(early["id"]))
-    pools.main()
-    assert json.loads(capsys.readouterr().out)["previous_gpu_node_bindings"] == {}
+    assert resize()["previous_gpu_node_bindings"] == {}
     active = store.prepare_queued(first.config.namespace)
     assert active["task_id"] == early["id"]
     assert second.store.gpu_node_bindings(active["attempt_id"]) == bindings[same.sha256]
     # Recreate the same named node. Only future attempts inherit the new identity.
     (node if same_card_first else dual)["metadata"]["uid"] = "recreated"
-    pools.main()
-    resized = json.loads(capsys.readouterr().out)
+    resized = resize()
     assert resized["previous_gpu_node_bindings"] == bindings
     assert bindings[same.sha256] != resized["gpu_node_bindings"][same.sha256]
     assert store.gpu_node_bindings(active["attempt_id"]) == bindings[same.sha256]
@@ -312,3 +330,157 @@ def test_a_full_device_mode_does_not_block_the_next_task_for_other_nodes(
     next_attempt = second.store.prepare_queued(first.config.namespace)
     assert next_attempt["task_id"] == blocked["id"]
     assert store.gpu_node_bindings(next_attempt["attempt_id"]) == resized["gpu_node_bindings"][same.sha256]
+
+
+@pytest.mark.parametrize("destinations", [("a",), ("a", "b")])
+def test_paired_tasks_skip_occupied_nodes_until_reclaimed(controllers, candidate, calibrate_pool, destinations):
+    from local_platform.cluster_execution.ledger.scheduling import ActivePoolFull
+    from local_platform.cluster_execution.profile_v2 import REQUIRED
+
+    first, second = controllers
+    store, namespace = first.store, first.config.namespace
+    nodes = []
+    for name in (*destinations, "free"):
+        node = deepcopy(candidate[0])
+        node["metadata"].update(name=name, uid="uid-" + name)
+        nodes.append(node)
+
+    def on(*names):
+        doc = deepcopy(candidate[2])
+        doc["id"] = "paired-" + "-".join(names)
+        terms = [{"matchFields": [{"key": "metadata.name", "operator": "In", "values": [name]}]} for name in names]
+        doc["placement"]["affinity"] = {"nodeAffinity": {REQUIRED: {"nodeSelectorTerms": terms}}}
+        return pair.profile_for(doc, "simulator")
+
+    owners = [on(name) for name in destinations]
+    waiting = owners[0] if len(owners) == 1 else on(*destinations)
+    flexible = on("a", "free")
+    profiles = {p.id: p for p in (*owners, waiting, flexible)}
+    report = calibrate_pool(nodes, profiles.values())
+    assert report["gpu_mode_capacity"][pair.MODE] == len(nodes)
+    entries = [(name, profile) for name, profile in zip(destinations, owners)]
+    *early, blocked, independent = enqueue_gpu_tasks(first, [*entries, ("blocked", waiting), ("next", flexible)])
+    running = [store.prepare_queued(namespace) for _ in owners]
+    assert [row["task_id"] for row in running] == [row["id"] for row in early]
+    attempt_id = running[0]["attempt_id"]
+    store.submission_started(attempt_id)
+    store.cancel(attempt_id)
+    # Cancellation alone does not free a node. The pool still has room for one other task.
+    assert second.store.task_detail(blocked["id"], project="default")["dispatch_blocker"] == "ACTIVE_POOL_FULL"
+    with second.store.unit_of_work() as work:
+        assert work.scheduler.next_task()["id"] == independent["id"]
+        with pytest.raises(ActivePoolFull, match="ACTIVE_POOL_FULL"):
+            work.scheduler.reserve_active(work.tasks.get(blocked["id"]))
+    other = second.store.prepare_queued(namespace)
+    assert other["task_id"] == independent["id"]
+    assert set(store.gpu_node_bindings(other["attempt_id"])) == {"free"}
+    store.mark_reclaimed(attempt_id)
+    # Only the selected node is held by the flexible attempt.
+    assert second.store.prepare_queued(namespace)["task_id"] == blocked["id"]
+
+
+def test_two_controllers_freeze_distinct_nodes_for_flexible_pairs(controllers, candidate, calibrate_pool):
+    from tests.cluster_execution.test_postgres_tasks import concurrent
+
+    first, second = controllers
+    namespace = first.config.namespace
+    nodes = []
+    for name in ("a", "b"):
+        node = deepcopy(candidate[0])
+        node["metadata"].update(name=name, uid="uid-" + name)
+        nodes.append(node)
+    profile = pair.profile_for(candidate[2], "simulator")
+    plan = calibrate_pool(nodes, [profile])
+    assert plan["gpu_node_slots"] == {"a": 1, "b": 1}
+    queued = enqueue_gpu_tasks(first, [(name, profile) for name in ("first", "second", "third")])
+    running = concurrent([lambda: first.store.prepare_queued(namespace), lambda: second.store.prepare_queued(namespace)])
+    assert {row["task_id"] for row in running} == {row["id"] for row in queued[:2]}
+    bound = [first.store.gpu_node_bindings(row["attempt_id"]) for row in running]
+    assert all(len(nodes) == 1 for nodes in bound)
+    assert {**bound[0], **bound[1]} == plan["gpu_node_bindings"][profile.sha256]
+    assert second.store.prepare_queued(namespace) is None
+
+
+@pytest.mark.parametrize("legacy", ["unbound", "multiple"])
+def test_unresolved_legacy_placement_counts_until_reclaimed(controllers, candidate, calibrate_pool, legacy):
+    import json
+
+    first, second = controllers
+    store, namespace = first.store, first.config.namespace
+    nodes = []
+    for name in ("a", "b"):
+        node = deepcopy(candidate[0])
+        node["metadata"].update(name=name, uid="uid-" + name)
+        nodes.append(node)
+    profile = pair.profile_for(candidate[2], "simulator")
+    plan = calibrate_pool(nodes, [profile])
+    early, waiting = enqueue_gpu_tasks(first, [("early", profile), ("late", profile)])
+    # A partial calibration must yield the same result in queue selection and under the pool lock.
+    store.db.execute("UPDATE execution_pools SET gpu_node_slots=gpu_node_slots-'b' WHERE id='gpu'")
+    assert second.store.task_detail(early["id"], project="default")["dispatch_blocker"] == "GPU_PROFILE_NOT_SIZED"
+    with second.store.unit_of_work() as work:
+        assert work.scheduler.next_task() is None
+    calibrate_pool(nodes, [profile])
+    active = store.prepare_queued(namespace)
+    # Simulate an attempt already active before migrations 036/037 in the isolated database.
+    old = None if legacy == "unbound" else json.dumps(plan["gpu_node_bindings"][profile.sha256])
+    store.db.execute("UPDATE task_attempts SET gpu_node_bindings=%s::jsonb WHERE attempt_id=%s",
+                     (old, active["attempt_id"]))
+    assert second.store.prepare_queued(namespace) is None
+    assert store.task_detail(waiting["id"], project="default")["dispatch_blocker"] == "ACTIVE_POOL_FULL"
+    store.submission_started(active["attempt_id"])
+    store.cancel(active["attempt_id"])
+    assert second.store.prepare_queued(namespace) is None
+    store.mark_reclaimed(active["attempt_id"])
+    assert second.store.prepare_queued(namespace)["task_id"] == waiting["id"]
+
+
+def test_exclusive_slots_follow_the_node_and_survive_recalibration(controllers, calibrate_pool):
+    from local_platform.cluster_execution.ledger.scheduling import ActivePoolFull
+
+    first, second = controllers
+    store, namespace = first.store, first.config.namespace
+    nodes, profiles = [], []
+    for name in ("a", "b"):
+        document = pair.profiles.cpu_profile(first.profile)
+        document.update(id="single-" + name, handlers=["service.native"],
+                        gpu_class={"product": "fixture", "memory_mib": 16384},
+                        placement={"nodeSelector": {"rack": name}, "priorityClassName": "sim-batch"})
+        document["resources"].update(cpu_slots=6, memory_mib=8192, gpu_memory_mib=4096, ephemeral_storage_mib=1024)
+        profile = ClusterProfile.from_dict(document)
+        profiles.append(profile)
+        labels = {**profile.gpu_class.node_selector, "nvidia.com/gpu.memory": "16384", "nvidia.com/gpu.count": "2"}
+        nodes.append({"metadata": {"name": name, "uid": "uid-" + name, "labels": labels},
+                      "status": {"capacity": {"nvidia.com/gpu": "2"}, "conditions": [{"type": "Ready", "status": "True"}],
+                                 "allocatable": {"nvidia.com/gpu": "2", "cpu": "12", "memory": "32Gi",
+                                                 "pods": "6", "ephemeral-storage": "16Gi"}}})
+    a, b = profiles
+    # The kubelet could place two Pods on either node, but operators reserved six cores on each.
+    plan = calibrate_pool(nodes, profiles, reserve_cpu=6)
+    assert plan["gpu_node_slots"] == {"a": 1, "b": 1}
+    assert plan["active_capacity"]["gpu"] == 2
+    early, blocked, other = enqueue_gpu_tasks(first, [("first", a), ("wait", a), ("next", b)])
+    # An old 036 pool with node identities but no budgets must be explicitly resized.
+    store.db.execute("UPDATE execution_pools SET gpu_node_slots=NULL WHERE id='gpu'")
+    assert second.store.prepare_queued(namespace) is None
+    assert store.task_detail(early["id"], project="default")["dispatch_blocker"] == "GPU_PROFILE_NOT_SIZED"
+    assert calibrate_pool(nodes, profiles, reserve_cpu=6)["previous_gpu_node_slots"] is None
+    active = store.prepare_queued(namespace)
+    assert active["task_id"] == early["id"]
+    assert second.store.gpu_node_bindings(active["attempt_id"]) == plan["gpu_node_bindings"][a.sha256]
+    with second.store.unit_of_work() as work:
+        assert work.scheduler.next_task()["id"] == other["id"]
+        with pytest.raises(ActivePoolFull, match="ACTIVE_POOL_FULL"):
+            work.scheduler.reserve_active(work.tasks.get(blocked["id"]))
+    assert second.store.prepare_queued(namespace)["task_id"] == other["id"]
+    store.submission_started(active["attempt_id"])
+    store.cancel(active["attempt_id"])
+    roomier = calibrate_pool(nodes, profiles)
+    assert roomier["previous_gpu_node_slots"] == plan["gpu_node_slots"]
+    assert roomier["gpu_node_slots"] == {"a": 2, "b": 2}
+    # The cancelled attempt keeps its slot. The second real card is now independently usable.
+    assert second.store.prepare_queued(namespace)["task_id"] == blocked["id"]
+    extra, = enqueue_gpu_tasks(first, [("still-waiting", a)])
+    assert store.prepare_queued(namespace) is None
+    store.mark_reclaimed(active["attempt_id"])
+    assert second.store.prepare_queued(namespace)["task_id"] == extra["id"]

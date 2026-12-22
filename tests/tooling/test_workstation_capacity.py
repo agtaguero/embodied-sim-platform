@@ -165,6 +165,7 @@ def test_lane_capacity_counts_each_ready_node_with_resources_for_cpu_and_gpu():
         ("low-disk", 1, 0),
     ]
     assert plan["active_capacity"] == {"cpu": 9, "gpu": 4}
+    assert plan["gpu_node_slots"] == {"first": 3, "second": 1}
     for bad in (
         {"nvidia.com/gpu.sharing-strategy": "time-slicing"},
         {"nvidia.com/gpu.memory": "2048"},
@@ -348,7 +349,7 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
     monkeypatch.setattr(tool, "require_schema", Mock())
     old = ["f" * 64]
     db.execute.return_value.fetchall.return_value = [
-        ("cpu", 1, None, False, None, None, None), ("gpu", 1, old, True, 1, 0, None),
+        ("cpu", 1, None, False, None, None, None, None), ("gpu", 1, old, True, 1, 0, None, None),
     ]
     monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
     inventory = {"kind": "NodeList", "items": [pool_node("one", 1)]}
@@ -382,7 +383,9 @@ def test_sizing_records_gpu_profiles_and_rejects_incomplete_live_snapshots(tmp_p
     assert result["previous_gpu_mode_capacity"] == {"exclusive": 1, "paired-time-slicing": 0}
     assert result["previous_gpu_node_bindings"] is None
     assert set(result["gpu_node_bindings"][first.sha256]) == {"one"}
-    assert db.execute.call_args.args[1] == (1, [first.sha256], False, 1, 0, json.dumps(result["gpu_node_bindings"]), "gpu")
+    assert result["previous_gpu_node_slots"] is None and result["gpu_node_slots"] == {"one": 1}
+    assert db.execute.call_args.args[1] == (1, [first.sha256], False, 1, 0, json.dumps(result["gpu_node_bindings"]),
+                                             json.dumps({"one": 1}), "gpu")
 
 
 @pytest.mark.parametrize("allowed,capacity,active,expected", [
@@ -460,7 +463,7 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     monkeypatch.setattr(tool.subprocess, "check_output", kube)
     db = Mock(transaction=nullcontext)
     db.execute.return_value.fetchall.return_value = [
-        ("cpu", 16, None, False, None, None, None), ("gpu", 8, None, False, None, None, None),
+        ("cpu", 16, None, False, None, None, None, None), ("gpu", 8, None, False, None, None, None, None),
     ]
     monkeypatch.setattr(tool, "connect", lambda _: nullcontext(db))
     args = ["sizing", "--kubeconfig", "test-only", "--config", str(config), "--max-cpu-jobs", "1",
@@ -488,6 +491,7 @@ def test_apply_writes_only_the_live_scoped_capacity(tmp_path, monkeypatch, capsy
     assert report["previous_gpu_profile_digests"] is None
     assert report["previous_serial_gpu"] is report["serial_gpu"] is False
     update = ("UPDATE execution_pools SET active_capacity=%s,gpu_profile_digests=%s,serial_gpu=%s,"
-              "exclusive_gpu_capacity=%s,paired_gpu_capacity=%s,gpu_node_bindings=%s::jsonb WHERE id=%s")
-    assert db.execute.call_args_list[1:] == [call(update, (1, None, False, None, None, None, "cpu")),
-                                           call(update, (0, [], False, 0, 0, "{}", "gpu"))]
+              "exclusive_gpu_capacity=%s,paired_gpu_capacity=%s,gpu_node_bindings=%s::jsonb,"
+              "gpu_node_slots=%s::jsonb WHERE id=%s")
+    assert db.execute.call_args_list[1:] == [call(update, (1, None, False, None, None, None, None, "cpu")),
+                                           call(update, (0, [], False, 0, 0, "{}", "{}", "gpu"))]

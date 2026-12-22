@@ -166,6 +166,21 @@ def test_sizing_must_select_this_profile_and_this_node_with_the_original_report(
         recheck(tmp_path, arguments(opts, envelope, revisions), report, capture(observed, job))
 
 
+def test_shared_projection_keeps_only_the_reserved_node(tmp_path, shared_inputs):
+    sizing = calibration(shared_inputs)
+    profile = ClusterProfile.from_dict(shared_inputs["profile"])
+    current = sizing["gpu_node_bindings"][profile.sha256]
+    current["other"] = "a" * 64
+    sizing["gpu_profiles"][profile.id]["fitting_nodes"] = sorted(current)
+    sizing["gpu_node_slots"]["other"] = 1
+    args = profile, shared_inputs["node"]
+    first = pin(tmp_path, "multi", sizing)
+    assert projection._calibrated_nodes(first, *args) == {"workstation": current["workstation"]}
+    sizing["gpu_node_slots"]["workstation"] = 2
+    with pytest.raises(ValueError, match="calibration"):
+        projection._calibrated_nodes(pin(tmp_path, "bad", sizing), *args)
+
+
 def test_exclusive_projection_cannot_use_shared_calibration(tmp_path, observed, inputs):
     opts, envelope, revisions = prepare(tmp_path, observed, inputs)
     opts["calibration"] = pin(tmp_path, "invalid", {})

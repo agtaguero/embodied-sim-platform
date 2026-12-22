@@ -243,7 +243,7 @@ class PostgresAttemptStore(AttemptStore):
             return None
 
     def _bind_queued(self, work, task, namespace):
-        work.scheduler.reserve_active(task)
+        binding = work.scheduler.reserve_active(task)
         prior = self.db.execute("SELECT 1 FROM task_attempts WHERE task_id=%s LIMIT 1", (task["id"],)).fetchone()
         attempt = super().create(
             scope=task["scope"],
@@ -253,7 +253,8 @@ class PostgresAttemptStore(AttemptStore):
             retry=bool(prior),
         )
         budget = attempt["envelope"].get("profile_snapshot", {}).get("budgets", {})
-        work.tasks.bind(task["id"], attempt, startup_seconds=budget.get("startup_seconds", self.startup_seconds))
+        work.tasks.bind(task["id"], attempt, startup_seconds=budget.get("startup_seconds", self.startup_seconds),
+                        gpu_node_bindings=binding)
         work.intents.ensure(attempt, "CREATE_JOB")
         work.scheduler.charged(task)
         return self.get(attempt["attempt_id"])
