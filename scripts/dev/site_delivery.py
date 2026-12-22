@@ -17,6 +17,7 @@ else:
 
 
 MARKER = "delivery.json"
+PREPARED = "prepared-site-journal.json"
 MAIN = "refs/heads/main"
 INITIAL = "0" * 64
 SCHEMA = "sim-platform-local-delivery.v1"
@@ -69,6 +70,9 @@ def accepted_ledger(path, *, pending_plan=None):
     except FileNotFoundError:
         if pending_plan is not None:
             raise ValueError("Expected the same pending site delivery")
+        # Confirmation removes pending before the overlay and its cleanup receipt.
+        if os.path.lexists(path.with_name(PREPARED)):
+            raise ValueError("Reconcile the previous site journal receipt before planning another update")
     else:
         if pending_plan is None:
             raise ValueError("Site has a pending release. Reconcile it before planning another update")

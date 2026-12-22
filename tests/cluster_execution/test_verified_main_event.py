@@ -93,6 +93,8 @@ def workstation(update, tmp_path, monkeypatch):
                 flow.events.site.pause(w.path.parent, "rollback", "r2")
         elif w.fault == "pending":
             w.path.with_name("pending.json").write_text("{}")
+        elif w.fault == "journal":
+            w.path.with_name("prepared-site-journal.json").write_text("{}")
         return dict(outcome, runner_sha256=pin_out)
 
     monkeypatch.setattr(flow.runner, "run", suite)
@@ -335,7 +337,31 @@ def test_preview_is_read_only_and_duplicate_checks_reuse_both_results(workstatio
     assert w.executed == [w.commit] and w.calls == ["stage", "stage", "build", "build"]
 
 
-@pytest.mark.parametrize("fault", ["main", "pause", "ledger", "pending", "stuck", "busy", "retirement"])
+@pytest.mark.parametrize("maximum", [19, 20])
+def test_capacity_retry_preserves_the_gate_and_pinned_build(workstation, capsys, tmp_path, maximum):
+    w, engine = workstation, base.cases.engine
+    limits = engine.write(tmp_path / "tight", dict(engine.LIMITS, max_logical_bytes=maximum))
+    _, _, path, *_ = w.options["receipts"][0]
+    saved = base.cases.ledger.read(path)
+    w.tags[saved["local_tag"]] = saved["local_id"]
+    old = engine.name().replace(engine.COMMIT[:12], w.commit[:12])
+    w.tags[old] = engine.OTHER
+    args = ["--build", "--limits", *limits, "--existing", *base.cases.pin(path)]
+    held = call(w, capsys, *args, expected=1)
+    assert held["blockers"] == ["max_logical_bytes"] and held["regression"] == "passed" and not w.calls
+    del w.tags[old]
+    if maximum == 19:  # One required image plus one new output still need 20 bytes.
+        assert call(w, capsys, *args, expected=1) == dict(held, regression="reused", duplicate=True)
+        assert not w.calls
+    else:
+        assert not held["claimed"]
+        built = call(w, capsys, *args)
+        assert built["event_id"] == held["event_id"] and built["regression"] == "reused"
+        assert built["decision"] == "built" and w.calls == ["stage", "stage", "build"]
+    assert w.executed == [w.commit] and w.tags[saved["local_tag"]] == saved["local_id"]
+
+
+@pytest.mark.parametrize("fault", ["main", "pause", "ledger", "pending", "journal", "stuck", "busy", "retirement"])
 def test_failed_runner_or_changed_authority_never_claims(workstation, capsys, fault):
     w = workstation
     w.fault = fault
@@ -363,7 +389,7 @@ def test_incomplete_or_changed_local_gate_blocks_replay(workstation, capsys, nam
     assert len(w.executed) == 1 and len(w.calls) == 4
 
 
-@pytest.mark.parametrize("change", ["chart", "noop", "receipt", "cost", "test-chain"])
+@pytest.mark.parametrize("change", ["chart", "noop", "receipt", "cost", "test-chain", "journal", "journal-link"])
 def test_preflight_does_not_start_unnecessary_tests(workstation, capsys, change):
     w = workstation
     if change in ("chart", "noop"):
@@ -376,6 +402,10 @@ def test_preflight_does_not_start_unnecessary_tests(workstation, capsys, change)
             w.args.extend(["--regression", "old", "0" * 64])
         elif change == "test-chain":
             w.args[w.args.index("--test-catalog-chain") + 2] = "0" * 64
+        elif change == "journal":
+            w.path.with_name("prepared-site-journal.json").write_text("{}")
+        elif change == "journal-link":
+            w.path.with_name("prepared-site-journal.json").symlink_to("missing.json")
         else:
             w.args.extend(["--test-peak-bytes", "-1"])
         with pytest.raises(SystemExit):

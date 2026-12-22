@@ -157,7 +157,40 @@ def test_full_project_stops_before_material_expansion(update, capsys, tmp_path, 
     tight = cases.engine.write(tmp_path / "exhausted", dict(cases.engine.LIMITS, **{limit: 0}))
     decision = invoke(update, capsys, "--limits", *tight, expected=1)
     assert limit in decision["blockers"] and not update.calls
+    assert invoke(update, capsys, "--limits", *tight, expected=1) == dict(decision, duplicate=True)
     assert not list(update.scratch.iterdir()) and not update.tags
+
+
+@pytest.mark.parametrize("limit,maximum", [
+    ("max_tags", 2), ("max_ids", 2), ("max_role_builds", 1), ("max_logical_bytes", 20),
+])
+def test_occupied_image_budget_can_recover_before_claim(update, capsys, tmp_path, limit, maximum):
+    engine = cases.engine
+    limits = engine.write(tmp_path / "tight", dict(engine.LIMITS, **{limit: maximum}))
+    old = engine.name().replace(engine.COMMIT[:12], update.commit[:12])
+    update.tags[old] = engine.OTHER
+    held = invoke(update, capsys, "--limits", *limits, expected=1)
+    assert held["decision"] == "hold" and held["blockers"] == [limit] and not held["claimed"]
+    assert invoke(update, capsys, "--limits", *limits, expected=1) == held
+    assert not update.calls and not update.anchor.exists() and not list(update.scratch.iterdir())
+    assert update.tags == {old: engine.OTHER}
+
+    del update.tags[old]  # An independent retirement freed a slot under the same budget.
+    built = invoke(update, capsys, "--limits", *limits)
+    assert built["event_id"] == held["event_id"] and built["decision"] == "built"
+    assert invoke(update, capsys, "--limits", *limits) == dict(built, decision="reuse", duplicate=True)
+    assert update.calls == ["stage", "stage", "build", "build"] and len(update.tags) == 2
+
+
+def test_missing_reuse_image_cannot_be_counted_as_releasable_capacity(update, capsys, tmp_path):
+    engine = cases.engine
+    limits = engine.write(tmp_path / "tight", dict(engine.LIMITS, max_tags=1))
+    _, _, missing, *_ = update.options["receipts"][0]
+    update.tags[engine.name()] = engine.OTHER
+    with pytest.raises(SystemExit):
+        invoke(update, capsys, "--limits", *limits, "--existing", *cases.pin(missing))
+    assert "missing from the local build inventory" in capsys.readouterr().err
+    assert not update.calls and not update.anchor.exists() and not list(update.scratch.iterdir())
 
 
 @pytest.mark.parametrize("reason,shortage", [("scratch-reserve", 9), ("shared-reserve", 30), ("reserve_bytes", 29)])

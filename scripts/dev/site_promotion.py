@@ -24,7 +24,7 @@ else:
 JOURNAL = ("deliveryPlanSha256", "deliveryValuesSha256", "deliverySiteSha256")
 
 
-PREPARED = "prepared-site-journal.json"
+PREPARED = site_delivery.PREPARED
 MODEL_RECEIPTS = "deliveryModelReceiptsSha256"
 BASELINE = "deliveryBaselineValuesSha256"
 DELIVERY_FIELDS = {*JOURNAL, MODEL_RECEIPTS, BASELINE}

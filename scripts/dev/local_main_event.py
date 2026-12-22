@@ -104,7 +104,7 @@ def _same_materials(root, args, event, count):
     return not any(current.wheels[name] in used for name in current.wheels.keys() - previous.wheels.keys())
 
 
-def _claim(root, args, event, request, directory, prior, blocked):
+def _claim(root, args, event, request, directory, prior, blocked, retryable):
     """Return whether this delivery owns the event and any preflight hold."""
     # This anchor is per site, not per scratch directory. Do not hold the site
     # publication lock during staging, engine locking or long-running builds.
@@ -118,10 +118,9 @@ def _claim(root, args, event, request, directory, prior, blocked):
             return False, None
         if _prior_catalog(directory.parent, event) != prior:
             raise ValueError("Another main event claimed a catalog prefix during review")
-        # A concurrent claim takes precedence over this delivery's free-space sample.
-        # Only space shortages before staging may leave a new event unclaimed.
+        # A concurrent claim takes precedence over this delivery's capacity sample.
         held = dict(decision="hold", blockers=sorted(blocked), blocked={}) if blocked else None
-        if blocked and set(blocked) <= {"reserve_bytes", "shared-reserve", "scratch-reserve"}:
+        if blocked and retryable:
             return False, held
         directory.mkdir(parents=True, mode=0o700)
         batch.build_batch_progress._sync(directory.parent)
@@ -202,6 +201,20 @@ def _cache_check(root, args, event, bases):
             return dict(decision=result["decision"], blockers=result["blockers"], cache_batch=result)
 
 
+def _retryable_capacity(blocked, current, limits, new, existing):
+    # Retiring unrelated builds can free slots, but the pinned reuse inputs
+    # must still coexist with all new outputs under the same policy.
+    budget = set(blocked) - {"reserve_bytes", "shared-reserve", "scratch-reserve"}
+    if not budget:
+        return True
+    retained = {single.pinned(*pair)["local_id"] for pair in existing.values()}
+    if not retained.issubset(current["objects"]):
+        raise ValueError("A pinned reuse image is missing from the local build inventory")
+    minimum = dict(max_tags=len(existing) + len(new), max_ids=len(retained) + len(new), max_role_builds=1,
+                   max_logical_bytes=sum(current["objects"][key]["size"] for key in retained) + sum(new.values()))
+    return all(key in minimum and minimum[key] <= limits[key] for key in budget)
+
+
 def _preflight(args, request):
     limits = single.pinned(*args.limits)
     current = single.inventory.snapshot()
@@ -211,7 +224,7 @@ def _preflight(args, request):
     if any(current["roles"].get(role, {}).get("build", 0) >= limits["max_role_builds"] for role in new):
         blocked.append("max_role_builds")
     blocked.extend(single.inventory.workspace_blockers(current, limits, args, new.values(), staging=max(peaks.values())))
-    return current, limits, blocked
+    return current, limits, blocked, _retryable_capacity(blocked, current, limits, new, request["existing"])
 
 
 def _build(root, args, event, request, directory, work, engine_fd, current, limits):
@@ -442,8 +455,8 @@ def run(root, args, *, expected_event_id=None):
                 claimed = True
                 result, recovered = _resume(root, args, event, request, directory, work, engine_fd)
             elif not os.path.lexists(directory):
-                current, limits, blocked = _preflight(args, request)
-                claimed, result = _claim(root, args, event, request, directory, prior, blocked)
+                current, limits, blocked, retryable = _preflight(args, request)
+                claimed, result = _claim(root, args, event, request, directory, prior, blocked, retryable)
                 if not claimed and result is not None:
                     return dict(response, **result, claimed=False)
                 if claimed and result is None:

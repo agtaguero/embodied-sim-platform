@@ -751,9 +751,12 @@ def test_confirm_finishes_cleanup_before_the_next_manual_promotion(trial, monkey
     with interrupted_cleanup(trial, monkeypatch, interruption):
         trial.call("promote")
     assert trial.revision == 3
-    saved = pin(trial.base / "observed-r3.json"), pin(trial.station.path)
+    observed, accepted = pin(trial.base / "observed-r3.json"), pin(trial.station.path)
+    with pytest.raises(ValueError, match="pending|journal"):
+        site_delivery.accepted_ledger(trial.station.path)
     trial.call("confirm")
-    assert saved == (pin(trial.base / "observed-r3.json"), pin(trial.station.path))
+    assert site_delivery.accepted_ledger(trial.station.path)[1] == accepted[1]
+    assert (observed, accepted) == (pin(trial.base / "observed-r3.json"), pin(trial.station.path))
     assert not trial.pending.exists() and not seal.exists()
     assert not (trial.base / "prepared-image-values.json").exists()
 
