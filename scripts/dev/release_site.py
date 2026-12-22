@@ -1,6 +1,7 @@
 """Compare release pins with Helm values, running workloads and registered model identities."""
 
 import hashlib
+from functools import partial
 from ipaddress import IPv4Address, IPv6Address
 import json
 from pathlib import Path
@@ -231,7 +232,7 @@ def chart_reader():
     return yaml
 
 
-def _chart_workloads(target, version, values, kubectl, registry, digests):
+def _chart_workloads(target, version, values, kubectl, registry, digests, *, candidate_check=None):
     """Pin each template and live Pod to the Helm revision, even when both have drifted."""
     yaml = chart_reader()
 
@@ -240,6 +241,8 @@ def _chart_workloads(target, version, values, kubectl, registry, digests):
     components = {"api": "control", "orchestrator": "control", "web": "web"}
     proxy = release + "-web-proxy"
     expected = {("Deployment", release + "-" + name) for name in components} | {("ConfigMap", proxy)}
+    if candidate_check:
+        expected.add(("ConfigMap", values["clusterConfigMap"]))
     resources = {}
     try:
         for doc in yaml.safe_load_all(recovery["manifest"]):
@@ -256,9 +259,15 @@ def _chart_workloads(target, version, values, kubectl, registry, digests):
         raise ValueError("Unreadable release configuration in Helm manifest") from None
     if resources.keys() != expected:
         raise ValueError("Missing release configuration in Helm manifest")
-    web_config = command_json([*kubectl, "get", "configmap", proxy, "-o", "json"])
-    if not web_config.get("data") or web_config["data"] != resources["ConfigMap", proxy].get("data"):
-        raise ValueError("Web configuration differs from the deployed Helm release")
+    for config in ([proxy, values["clusterConfigMap"]] if candidate_check else [proxy]):
+        live = command_json([*kubectl, "get", "configmap", config, "-o", "json"])
+        if not live.get("data") or live["data"] != resources["ConfigMap", config].get("data"):
+            kind = "Web" if config == proxy else "Worker"
+            raise ValueError(kind + " configuration differs from the deployed Helm release")
+        if candidate_check and (live["metadata"]["namespace"] != target["namespace"]
+                                or live["metadata"]["name"] != config or live["metadata"].get("deletionTimestamp")
+                                or live.get("binaryData")):
+            raise ValueError("Unexpected CPU seed ConfigMap")
     observed = {}
     for component, role in components.items():
         name = release + "-" + component
@@ -272,17 +281,17 @@ def _chart_workloads(target, version, values, kubectl, registry, digests):
             raise ValueError(f"Invalid Helm configuration for {name}")
         configuration = (checksum, proxy if component == "web" else values["clusterConfigMap"])
         _verify_configuration(template, component, configuration)
-        repo = "sim-platform/" + role
+        repo = ("sim-platform-build/" if candidate_check else "sim-platform/") + role
         ids = runtime_ids(registry, repo, registry.closure(repo, digests[role]))
         observed[component] = deployed_workload(
             kubectl, "deployment", name, values["images"][role], ids, container=component,
             suspended=bool(target.get("suspended") and component != "web"), expected_replicas=count,
-            configuration=configuration)
+            configuration=configuration, check=partial(candidate_check, spec) if candidate_check else None)
     return observed, recovery
 
 
 def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="containers", suspended=False,
-                      expected_replicas=None, allow_preloaded=False, configuration=None):
+                      expected_replicas=None, allow_preloaded=False, configuration=None, check=None):
     obj = command_json([*kubectl, "get", kind, name, "-o", "json"])
     spec, status = obj["spec"], obj["status"]
     if kind.lower() == "pod":
@@ -307,10 +316,14 @@ def deployed_workload(kubectl, kind, name, ref, ids, *, container=None, group="c
     if configuration:
         _verify_configuration(spec["template"], container, configuration)
     labels = ",".join(k + "=" + v for k, v in spec["selector"]["matchLabels"].items())
-    pods = command_json([*kubectl, "get", "pods", "-l", labels, "-o", "json"])["items"]
+    listing = command_json([*kubectl, "get", "pods", "-l", labels, "-o", "json"])
+    pods = listing["items"]
     allowed_owners = {obj["metadata"]["uid"]}
     if kind.lower() == "deployment":
-        sets = command_json([*kubectl, "get", "replicasets", "-l", labels, "-o", "json"])["items"]
+        replicasets = command_json([*kubectl, "get", "replicasets", "-l", labels, "-o", "json"])
+        if check:
+            check(obj, listing, replicasets)
+        sets = replicasets["items"]
         allowed_owners = {s["metadata"]["uid"] for s in sets if any(
             o["uid"] == obj["metadata"]["uid"] and o.get("controller") for o in s["metadata"].get("ownerReferences", []))}
     ready = []

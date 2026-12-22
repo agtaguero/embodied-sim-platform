@@ -716,7 +716,14 @@ def _cleanup_after_commit(args, catalog, site, completed, operation, revision):
 
 
 def run(args, catalog):
-    if args.command in {"enroll", "prepare", "promote", "confirm", "withdraw", "rollback", "sweep"}:
+    replan = getattr(args, "after_failed_cpu_pilot", None)
+    if replan is not None and (
+        args.command != "reserve" or args.expected != "none" or not args.cpu_review or not args.cpu_plan
+        or not args.values or args.plan_sha256 is not None or len(replan) != 1
+        or not all(re.fullmatch("[0-9a-f]{64}", pin) for pin in replan[0])
+    ):
+        raise ValueError("Replan once with the original CPU pins, --from none, --values and both reviewed SHA256s")
+    if replan or args.command in {"enroll", "prepare", "promote", "confirm", "withdraw", "rollback", "sweep"}:
         chart_reader()
     reviewed = getattr(args, "reviewed_chart", None)
     if reviewed and (args.command != "promote" or getattr(args, "plan_sha256", None)
@@ -732,6 +739,8 @@ def run(args, catalog):
     else:
         site = inventory.read(args.site)
     directory = Path(site["stateDirectory"])
+    if replan and not directory.is_dir():
+        raise ValueError("Select the original CPU site journal")
     if args.command == "qualify-cpu-pilot" and args.print_jobs and not directory.is_dir():
         raise ValueError("Stage all CPU pilot receipts before printing the Jobs")
     if args.command == "resume-updates" and not directory.is_dir():
@@ -783,7 +792,7 @@ def run(args, catalog):
                 inventory.write(args.plan, plan)
                 inventory.write(args.values, values)
                 args.command = "prepare"
-                pilot = operate(args, catalog, site, request=request)
+                pilot = operate(args, catalog, site, request=request, promoting=True)
                 current = command_json([*helm, "status", site["release"], "-o", "json"])
                 if recorded is None:
                     # Preparation can take time. A concurrent transition is never evidence of our own upgrade.
@@ -896,7 +905,8 @@ def _check_committed_rollback(site, directory, state, formal, legacy, target, ta
         raise ValueError("The deployed rollback differs from its verified bindings")
 
 
-def operate(args, catalog, site, *, requested_bindings=None, completed=None, request=None, applied_chart=None):
+def operate(args, catalog, site, *, requested_bindings=None, completed=None, request=None, applied_chart=None,
+            promoting=False):
     if (site["formal"]["url"].rstrip("/") == site["candidate"]["url"].rstrip("/")
             or site["formal"]["pull"] == site["candidate"]["pull"]):
         raise ValueError("Candidates and formal releases require separate registries")
@@ -910,6 +920,19 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         if request:
             request.check_journal()
         pending = inventory.read(pending_file) if pending_file.exists() else None
+        replan = getattr(args, "after_failed_cpu_pilot", None)
+        archive = directory / cpu.ARCHIVE
+        recovery = None
+        recovery_files = {}
+        if (replan or pending and cpu.RECOVERY in pending
+                or state is None and args.command in {"reserve", "prepare", "confirm"}
+                and (archive.exists() or archive.is_symlink())):
+            if __package__:
+                from . import seed_replan
+            else:
+                import seed_replan
+            if not replan:
+                recovery, recovery_files = seed_replan.resume(archive, pending, args.command, promoting)
         if args.command == "confirm":
             recheck = site_promotion.confirmation_guard(directory, pending, state)
         expected_delivery = request.expected_fields(state, pending) if request else {}
@@ -1122,9 +1145,16 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             plan = request.plan if request else manual_plan(args.plan)
             proposed_state = proposed(state, plan, args.expected, catalog, proof)
             pilot = cpu.check_publication(site, args, catalog, state, plan, proofs)
-            if pending and pending != proposed_state:
+            if not replan and pending and pending != proposed_state:
                 raise ValueError("Finish or withdraw the pending release first")
             values = request.derived() if request else inventory.read(args.values)
+            if replan:
+                return seed_replan.reserve(pilot, plan, proposed_state, values, formal, candidate)
+            if recovery:
+                if not pilot:
+                    raise ValueError("Supply the original CPU pilot review and plan for recovery")
+                pilot.remember(args.values, values)
+                pilot.remember(args.plan, plan)
             values["releaseImageBindings"] = image_bindings(values)
             check_values(site, proposed_state, values, legacy)
             if pilot:
@@ -1142,6 +1172,9 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                 _check_seed(site, revision, current)
                 if pilot:
                     pilot.fields[cpu.SEED] = cpu.seed_digest(site, plan, current)
+                    if recovery:
+                        pilot.fields[cpu.RECOVERY] = pilot_fields[cpu.RECOVERY]
+                        pilot.files.update(recovery_files)
             if pending and (pilot.fields if pilot else {}) != pilot_fields:
                 raise ValueError("The pending release belongs to another CPU qualification or settings")
             if pending and not qualification_only:
@@ -1167,6 +1200,12 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             # bindings. Registry.copy still checks immutability at the time of writing.
             present = _existing_release_tags(formal, proposed_state["current"]["images"])
             if args.command == "prepare":
+                if recovery:
+                    # The prepared journal is saved before the first copy. Never finish an interrupted
+                    # explicit prepare as a side effect of promoting a replanned pilot.
+                    if promoting and present != plan["images"].keys():
+                        raise ValueError("Finish the separate CPU prepare before promoting r4")
+                    seed_replan.recheck(pilot, recovery, formal, candidate, vacant=qualification_only)
                 verify_models(site, values)
                 check_auxiliary_models(site, auxiliaries)
                 if external or auxiliaries:
@@ -1180,7 +1219,9 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     request.live(pending=pending is not None)
                 if pilot:
                     pilot.guard()
-                inventory.write(prepared_path, overlay)
+                # Recovery pins the original overlay bytes. The new revision is bound only by the journal.
+                if not recovery:
+                    inventory.write(prepared_path, overlay)
                 journal["preparedBindingsDigest"] = fingerprint
             else:
                 if request:
@@ -1246,6 +1287,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     if baseline or accepted:
                         match["baseline_fingerprint"] = baseline or accepted
                 observed = live_readback(site, pending, formal, legacy, require_bindings=True, **match)
+                for path, checksum in recovery_files.items():
+                    cpu.evidence._read(path, checksum)
                 sealed = recheck is not None and recheck()
                 observed.update(delivery_fields)
                 if qualifications:
@@ -1519,7 +1562,7 @@ def configure(commands):
     resume.add_argument("--state-sha256", required=True)
     resume.add_argument("--paused-sha256", required=True)
     for name in ("stage", "qualify", "reserve", "prepare", "promote", "confirm", "withdraw", "sweep", "discard", "enroll", "rollback", "compact"):
-        parser = commands.add_parser(name)
+        parser = commands.add_parser(name, allow_abbrev=name != "reserve")
         parser.add_argument("--site", type=Path, required=True)
         if name == "stage":
             parser.add_argument("--qualification-inputs", action="store_true",
@@ -1535,6 +1578,11 @@ def configure(commands):
             parser.add_argument("receipt", type=Path)
         if name == "rollback":
             parser.add_argument("--from", dest="expected", required=True)
+        if name == "reserve":
+            parser.add_argument("--after-failed-cpu-pilot", nargs=2, action="append",
+                                metavar=("PENDING_SHA256", "OVERLAY_SHA256"),
+                                help="Archive a failed r2 after restoration to r3 and reserve only the same pilot at r4. "
+                                     "Requires a separate prepare before promotion. Does not copy tags.")
         if name == "promote":
             parser.add_argument("--reviewed-chart", nargs=2, metavar=("MAIN_COMMIT", "CHART_SHA256"),
                                 help="Use this independently reviewed main chart for a manual promotion")

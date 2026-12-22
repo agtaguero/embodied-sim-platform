@@ -117,15 +117,14 @@ def test_offline_diagnosis_never_grants_authority_or_writes(tmp_path, monkeypatc
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == originals
 
 
-def test_seed_recovery_compares_real_candidate_and_formal_chart_templates(tmp_path):
+def _chart_snapshots(tmp_path):
     import shutil
     import yaml
 
     if not shutil.which("helm"):
         pytest.skip("Rendering both first-site revisions requires Helm")
     data = _inputs()
-    site, pending = data["site"], data["pending"]
-    images = release_site.records(pending)
+    site = data["site"]
     chart = ledger.ROOT / "config/kubernetes/chart"
     defaults = yaml.safe_load((chart / "values.yaml").read_bytes())
 
@@ -144,7 +143,13 @@ def test_seed_recovery_compares_real_candidate_and_formal_chart_templates(tmp_pa
                                             "-n", site["namespace"], "-f", path])
         return values, {**defaults, **values}, manifest
 
-    r1, r2 = render("r1"), render("r2")
+    return data, render("r1"), render("r2")
+
+
+def test_seed_recovery_compares_real_candidate_and_formal_chart_templates(tmp_path):
+    data, r1, r2 = _chart_snapshots(tmp_path)
+    site, pending = data["site"], data["pending"]
+    images = release_site.records(pending)
     data["snapshots"] = {"r1": r1, "r2": r2, "r3": deepcopy(r1)}
     data["status"].update(name=site["release"], namespace=site["namespace"])
     plan = dict(revision="r2", images=images)

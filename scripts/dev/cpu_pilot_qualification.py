@@ -23,6 +23,8 @@ INPUTS = "cpuPilotInputsSha256"
 VALUES = "cpuPilotValuesSha256"
 CONFIG = "cpuPilotConfigurationSha256"
 SEED = "cpuPilotSeedSha256"
+RECOVERY = "cpuPilotRecoverySha256"
+ARCHIVE = "cpu-pilot-failed-r2.json"
 STAGE = "cpuPilotStage"
 
 
@@ -59,6 +61,14 @@ def settings(site, plan, values):
     return {VALUES: release.fingerprint(values), CONFIG: release.fingerprint(config)}
 
 
+def snapshot(site, version):
+    command = [*site["helm"], "-n", site["namespace"], "get", "values", site["release"], "--revision", str(version)]
+    supplied = flow.command_json([*command, "-o", "json"])
+    effective = flow.command_json([*command, "--all", "-o", "json"])
+    manifest = flow.release_helm.recovery_inputs(site, version, effective)["manifest"]
+    return supplied, effective, manifest
+
+
 def seed_digest(site, plan, status):
     """Bind only the existing first-site candidate. Never persist the live Helm settings."""
     if __package__:
@@ -66,12 +76,7 @@ def seed_digest(site, plan, status):
     else:
         import seed_recovery
 
-    version = status["version"]
-    command = [*site["helm"], "-n", site["namespace"], "get", "values", site["release"], "--revision", str(version)]
-    supplied = flow.command_json([*command, "-o", "json"])
-    effective = flow.command_json([*command, "--all", "-o", "json"])
-    manifest = flow.release_helm.recovery_inputs(site, version, effective)["manifest"]
-    binding = seed_recovery.seed_fingerprint(site, plan, status, supplied, effective, manifest)
+    binding = seed_recovery.seed_fingerprint(site, plan, status, *snapshot(site, status["version"]))
     # A superseded revision is still readable by number. Check the head after all three reads.
     current = flow.command_json([*site["helm"], "-n", site["namespace"], "status", site["release"], "-o", "json"])
     flow._check_seed(site, plan["revision"], current)
@@ -81,12 +86,14 @@ def seed_digest(site, plan, status):
 def journal(site, pending, *, accepted=False):
     """Keep the live site and accepted input identity across an interrupted first upgrade."""
     keys = (GROUP, SITE, INPUTS, VALUES, CONFIG)
-    if pending and SEED in pending:
+    if pending and RECOVERY in pending:
+        keys += (SEED, RECOVERY)
+    elif pending and SEED in pending:
         keys += (SEED,)
     if not pending or not set(keys).intersection(pending):
         return {}
     # A completed historical observation may predate both pins. Never infer them for an open journal.
-    if accepted and not {VALUES, CONFIG, SEED}.intersection(pending):
+    if accepted and not {VALUES, CONFIG, SEED, RECOVERY}.intersection(pending):
         keys = (GROUP, SITE, INPUTS)
     fields = {key: pending.pop(key, None) for key in keys}
     if (any(not isinstance(v, str) or not checks.SHA.fullmatch(v) for v in fields.values())
@@ -171,14 +178,8 @@ class Trial:
         return release.fingerprint(proofs)
 
 
-def qualify(site, args, catalog):
-    """Print the expected Jobs or verify them with live observations. Never submit workloads."""
-    trial = Trial(site, args, catalog)
-    if args.print_jobs:
-        trial.guard()
-        print(json.dumps(checks.report(trial.jobs, args.cpu_plan[1], args.cpu_review[1]), sort_keys=True, indent=2))
-        return
-    registry = flow.client(site["candidate"])
+def observe(trial, registry):
+    """Verify all three registry and Job identities without issuing or replacing proofs."""
     proofs = {}
     for role, expected in trial.jobs.items():
         common = trial.common[role]
@@ -188,9 +189,20 @@ def qualify(site, args, catalog):
                 or registry.manifest(repo, digest)[2] != body
                 or json.loads(body)["config"]["digest"] != trial.configs[role]):
             raise ValueError("The candidate registry differs from the reviewed CPU image")
-        job, listing = flow.job_observations(site, common["job"])
-        result = checks._replay(expected, job, listing, trial.configs[role], args.cpu_plan[1])
+        job, listing = flow.job_observations(trial.site, common["job"])
+        result = checks._replay(expected, job, listing, trial.configs[role], trial.args.cpu_plan[1])
         proofs[role] = {**common, **result}
+    return proofs
+
+
+def qualify(site, args, catalog):
+    """Print the expected Jobs or verify them with live observations. Never submit workloads."""
+    trial = Trial(site, args, catalog)
+    if args.print_jobs:
+        trial.guard()
+        print(json.dumps(checks.report(trial.jobs, args.cpu_plan[1], args.cpu_review[1]), sort_keys=True, indent=2))
+        return
+    proofs = observe(trial, flow.client(site["candidate"]))
     # Individual files retain the normal discard lifecycle. An interrupted write cannot
     # combine old and new observations into a valid three-role qualification.
     token = trial.verify(proofs)
