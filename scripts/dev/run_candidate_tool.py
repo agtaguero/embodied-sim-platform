@@ -1,4 +1,4 @@
-"""Run one candidate or pilot tool from verified wheel sources without a local environment."""
+"""Run a candidate or workstation tool from verified wheel sources without a local environment."""
 import argparse
 from contextlib import ExitStack
 from hashlib import sha256
@@ -13,8 +13,10 @@ from zipfile import BadZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-PILOT = ("plan_cpu_checks", "plan_workstation_storage", "check_workstation_pilot")
-COMMANDS = PILOT + (
+YAML_TOOLS = (
+    "plan_cpu_checks", "plan_workstation_storage", "check_workstation_pilot", "seed_recovery", "manage_release_images",
+)
+COMMANDS = YAML_TOOLS + (
     "plan_candidate_materials", "ingest_candidate_wheels", "check_candidate_sources", "check_candidate_wheels",
     "check_libero_materials", "check_libero_products", "check_openpi_materials", "ingest_openpi_source",
     "check_oft_inputs", "check_robocasa_inputs", "check_robotwin_inputs", "build_native_candidate",
@@ -85,7 +87,7 @@ def main():
     options = parser.parse_args()
     if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
         parser.error("Run with python3 -I -S -B")
-    packages = ("pyyaml",) if options.command in PILOT else PACKAGES
+    packages = ("pyyaml",) if options.command in YAML_TOOLS else PACKAGES
     if any(k.partition(".")[0] in (*packages, "yaml", "_yaml") for k in sys.modules):
         parser.error("Unexpected preloaded tool dependency")
     sys.path.append(str(ROOT))

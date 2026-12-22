@@ -122,8 +122,9 @@ def test_reject_ambiguous_tool_pins(bad):
         tool.inputs(line + line + (b"packaging==2 --hash=sha256:" + b"a" * 64), ("packaging", "other"))
 
 
-@pytest.mark.parametrize("command", ["plan_cpu_checks", "check_workstation_pilot", "plan_workstation_storage"])
-def test_offline_pilot_uses_only_the_yaml_sources_in_the_pinned_control_wheel(tmp_path, command):
+@pytest.mark.parametrize("command", ["plan_cpu_checks", "check_workstation_pilot", "plan_workstation_storage",
+                                     "seed_recovery", "manage_release_images"])
+def test_workstation_tools_use_only_the_yaml_sources_in_the_pinned_control_wheel(tmp_path, command):
     launch, scratch = fixture(tmp_path, command=command, pilot=True)
     run = launch("-ISB", command=command)
     assert run.returncode == 7, run.stderr

@@ -291,11 +291,14 @@ python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_
   --catalog-sha256 "$CATALOG_SHA256" --fork-repack-sha256 "$REPACK_SHA256"
 ```
 
-入口只接受列出的候选工具。用 `--help` 查看名单。把后文的 `"$PYTHON" -B -m scripts.dev.TOOL`
+入口只接受 `--help` 列出的工具。把后文的 `"$PYTHON" -B -m scripts.dev.TOOL`
 替换为 `python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_SHA256" TOOL`。
 标准错误第一行记录选中的清单、锁和工具摘要，标准输出和退出状态保留所选工具的语义。
-从[平台锁](../../config/requirements/local.lock.txt)选择 `packaging`，Python 3.10 另取 `tomli`。
-仅接受构件库内版本、文件名、摘要和通用标签对应的 wheel，检查后通过临时 ZIP 直接导入。
+候选构建工具从[平台锁](../../config/requirements/local.lock.txt)选择通用的 `packaging` wheel，Python 3.10 另取 `tomli`。
+`plan_cpu_checks`、`plan_workstation_storage`、`check_workstation_pilot`、`seed_recovery` 和
+`manage_release_images` 只用控制镜像锁定的 CPython 3.10 Linux 版 PyYAML wheel。工具批次应包含这份原件。
+入口核对版本、摘要、文件名及平台标签，从临时 ZIP 导入纯 Python 模块，不加载编译扩展。
+先用只读的 `manage_release_images catalog` 核对角色。涉及现场的子命令仍需对应的站点配置、授权和外部工具。
 退出时清理临时副本，不安装、不从用户环境或网络补件。子命令的独立校验、构建前置条件和授权边界保持不变。
 此入口不替代测试框架、编译工具链、Docker、原生运行环境或切换与退役验收。
 
@@ -1282,6 +1285,7 @@ Chart 为其他字段补齐默认值不影响参数核对。若缺少首单操�
 保留原 `pending.json` 和 `prepared-image-values.json`。在私有目录另存站点设置、Helm 历史、当前状态，
 以及种子、失败修订、恢复修订各自的用户值、生效值和原始清单。先用
 [`python3 -B -m scripts.dev.seed_recovery`](../../scripts/dev/seed_recovery.py) 离线诊断。
+无工程环境时，使用[构件库入口](#不使用工程虚拟环境的候选检查)运行 `seed_recovery`，下列参数保持不变。
 `--site`、`--pending`、`--prepared`、`--history`、`--status` 各接原文件绝对路径与独立摘要。
 三次 `--snapshot` 各接修订号（如 `r1`）、用户值文件与摘要、生效值文件与摘要、清单文件与摘要。
 缺原种子摘要要单独复核，不得根据新现场反填历史。离线诊断不变更待办，也不批准重新预留。
