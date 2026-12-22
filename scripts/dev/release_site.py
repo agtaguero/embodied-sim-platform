@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
 
 if __package__:
     from .release_registry import split_ref
@@ -358,6 +359,46 @@ def auxiliary_site(site, target):
     if client[:2] == ["docker", "exec"] and "-i" not in client[2:4]:
         client.insert(2, "-i")
     return {**site, "kubectl": client, "namespace": target["namespace"], "release": target["release"]}
+
+
+def frozen_task_holds(site, catalog, observed):
+    """Check every enrolled API before sweeping either registry, including queues without a Pod."""
+    targets = {"primary": site}
+    for key, target in release_helm.targets(site).items():
+        if target.get("suspended"):
+            # There is no API to query. Only an observed suspension and the
+            # operator-maintained offline pins already read by site_holds suffice.
+            if (observed["auxiliaryHelm"].get(key, {}).get("models") != {"suspended": True}
+                    or not site.get("retainedImagesFile")):
+                raise ValueError(f"Verify suspension and register offline task pins in retainedImagesFile for {key}")
+            continue
+        targets[key] = auxiliary_site(site, target)
+
+    authorities = {}
+    for prefix, cfg in (("sim-platform", site["formal"]), ("sim-platform-build", site["candidate"])):
+        authorities[prefix] = {cfg["pull"], urlsplit(cfg["url"]).netloc, cfg.get("dockerPull")}
+    aliases = {row["legacy"]: row["canonical"] for row in observed["legacyBindings"].values()}
+    script = Path(__file__).with_name("check_release_task_images.py").read_text()
+    holds = set()
+    for key, target in targets.items():
+        try:
+            data = subprocess.check_output([
+                *target["kubectl"], "-n", target["namespace"], "exec", "deployment/" + target["release"] + "-api",
+                "--", "python", "-B", "-c", script,
+            ], stderr=subprocess.PIPE, timeout=60)
+            refs = json.loads(data)
+            if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
+                raise ValueError
+            for ref in refs:
+                host, _, relative = (aliases.get(ref, ref) if key == "primary" else ref).partition("/")
+                repo, digest = split_ref(relative)
+                prefix, _, role = repo.partition("/")
+                if not host or host not in authorities.get(prefix, ()) or role not in catalog:
+                    raise ValueError
+                holds.add((repo, digest))
+        except (OSError, subprocess.SubprocessError, ValueError):
+            raise ValueError(f"Unable to verify frozen task images for {key}") from None
+    return holds
 
 
 def auxiliary_models(site, target, selection, live):

@@ -24,7 +24,7 @@ if __package__:
     from .release_gc import compact
     from .release_host import sync_host
     from .release_registry import DIGEST, Registry, split_ref
-    from .release_site import bindings_digest, chart_reader, image_overlay, observed_settings, settings_digest
+    from .release_site import bindings_digest, chart_reader, frozen_task_holds, image_overlay, observed_settings, settings_digest
     from .release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 else:
@@ -50,7 +50,7 @@ else:
     from release_gc import compact
     from release_host import sync_host
     from release_registry import DIGEST, Registry, split_ref
-    from release_site import bindings_digest, chart_reader, image_overlay, observed_settings, settings_digest
+    from release_site import bindings_digest, chart_reader, frozen_task_holds, image_overlay, observed_settings, settings_digest
     from release_site import (check_auxiliary_models, check_values, command_json, image_bindings, live_readback, observed_digest,
                                pin, records, runtime_ids, site_for_revision, verify_models)
 
@@ -1476,7 +1476,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             if args.command == "sweep":
                 if not state or pending:
                     raise ValueError("Cleanup requires a confirmed release and no pending publication")
-                live_readback(site, state, formal, legacy)
+                observed = live_readback(site, state, formal, legacy)
+                holds.update(frozen_task_holds(site, catalog, observed))
                 unknown = formal.repositories() - {"sim-platform/" + role for role in catalog}
                 if unknown:
                     raise ValueError(f"Unexpected repositories in formal storage: {sorted(unknown)}")

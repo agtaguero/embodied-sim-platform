@@ -934,6 +934,7 @@ def test_future_candidates_survive_post_promotion_sweep_until_used_or_abandoned(
     catalog, shas = {}, {}
     live = []
     monkeypatch.setattr(flow, "collect", lambda *args: live)
+    monkeypatch.setattr(flow, "frozen_task_holds", lambda *args: set())
     monkeypatch.setattr(flow, "live_readback", lambda *args, **kwargs: {
         "legacyBindings": {}, "imageBindingsDigest": journal["preparedBindingsDigest"]})
     host_holds = []

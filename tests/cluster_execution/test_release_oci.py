@@ -278,6 +278,7 @@ def test_sweep_retains_older_index_without_blocking_unrelated_cleanup(bundle, mo
     live = ["sim-platform-build/" + ROLE + "@" + sha]
     monkeypatch.setattr(flow, "collect", lambda *args: live)
     monkeypatch.setattr(flow, "live_readback", lambda *args: {})
+    monkeypatch.setattr(flow, "frozen_task_holds", lambda *args: set())
     monkeypatch.setattr(inventory, "retire_versions", lambda *args: None)
     monkeypatch.setattr(target, "repositories", lambda: set())
     monkeypatch.setattr(target, "tags", lambda repo: [])

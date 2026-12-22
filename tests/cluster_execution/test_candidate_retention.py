@@ -3,6 +3,7 @@
 from argparse import Namespace
 from hashlib import sha256
 import json
+import subprocess
 from unittest.mock import Mock
 
 import pytest
@@ -181,14 +182,11 @@ def discard(tmp_path, site, monkeypatch):
                      entry=site.entry, changed=changed)
 
 
-def test_scheduled_sweep_rereads_offline_recovery_and_temporary_holds(site, discard, tmp_path, monkeypatch):
-    # Exercise both registries, the actual host selector and ledger cleanup without a live publisher.
-    retained, once = tmp_path / "recovery", tmp_path / "one-off"
+@pytest.fixture
+def sweeping(site, discard, tmp_path, monkeypatch):
+    # Two accepted versions, one older tag and one expired staged build.
     old = "sha256:" + "2" * 64
-    ref = "sim-platform-build/web@" + SHA
-    inv.write(retained, [ref])
-    inv.write(once, ["sim-platform/web@" + old])
-    site.site.update(retainedImagesFile=str(retained), candidateRetentionDays=1)
+    site.site.update(candidateRetentionDays=1, kubectl=["kubectl"], namespace="main", release="app")
     inv.write(site.path, site.site)
     (tmp_path / "state/pending.json").rename(tmp_path / "unused")
     inv.write(site.entry, {"staged": 1, "receipt": FIRST})
@@ -197,11 +195,23 @@ def test_scheduled_sweep_rereads_offline_recovery_and_temporary_holds(site, disc
     formal.tags_by_name["r2"] = old
     formal.repositories = lambda: {"sim-platform/web"}
     discard.candidate.repositories = lambda: {"sim-platform-build/web"}
-    monkeypatch.setattr(flow, "live_readback", lambda *args: None)
+    observed = {"legacyBindings": {}, "auxiliaryHelm": {}}
+    monkeypatch.setattr(flow, "live_readback", lambda *args: observed)
+    query = Mock(return_value=b"[]")
+    monkeypatch.setattr(subprocess, "check_output", query)
 
     def sweep(extra=None):
         flow.run(Namespace(command="sweep", site=site.path, completed_build=[], in_use=extra), CATALOG)
 
+    return Namespace(sweep=sweep, query=query, observed=observed, formal=formal, old=old)
+
+
+def test_scheduled_sweep_rereads_offline_recovery_and_temporary_holds(site, discard, sweeping, tmp_path):
+    retained, once = tmp_path / "recovery", tmp_path / "one-off"
+    formal, old, sweep = sweeping.formal, sweeping.old, sweeping.sweep
+    inv.write(retained, ["sim-platform-build/web@" + SHA])
+    inv.write(once, ["sim-platform/web@" + old])
+    inv.write(site.path, dict(site.site, retainedImagesFile=str(retained)))
     sweep(once)
     assert not formal.removed and not discard.candidate.removed
     sweep()
@@ -213,6 +223,61 @@ def test_scheduled_sweep_rereads_offline_recovery_and_temporary_holds(site, disc
     sweep()
     assert discard.candidate.removed == [SHA] and set(discard.changed) == discard.named
     assert not discard.entry.exists() and not discard.proof.exists()
+
+
+def auxiliary(site, **extra):
+    site.site["consumers"].append(["docker", "exec", "node", "kubectl"])
+    site.site["releaseHelm"] = [dict(cluster=1, namespace="second", release="aux", helm=["helm"], chart="chart", **extra)]
+    inv.write(site.path, site.site)
+
+
+def test_sweep_keeps_database_only_images_until_every_api_releases_them(site, discard, sweeping):
+    auxiliary(site)
+    primary = json.dumps(["reader.invalid/sim-platform-build/web@" + SHA]).encode()
+    secondary = json.dumps(["formal.invalid/sim-platform/web@" + sweeping.old]).encode()
+    sweeping.query.side_effect = [primary, secondary, b"[]", b"[]"]
+    sweeping.sweep()
+    assert not sweeping.formal.removed and not discard.candidate.removed and not discard.changed
+    assert discard.entry.is_file() and discard.proof.is_file()
+    commands = [call.args[0][:-1] for call in sweeping.query.call_args_list]
+    assert commands == [
+        ["kubectl", "-n", "main", "exec", "deployment/app-api", "--", "python", "-B", "-c"],
+        ["docker", "exec", "-i", "node", "kubectl", "-n", "second", "exec", "deployment/aux-api", "--", "python", "-B", "-c"],
+    ]
+    sweeping.sweep()
+    assert sweeping.formal.removed == [sweeping.old] and discard.candidate.removed == [SHA]
+    assert not discard.entry.exists() and not discard.proof.exists()
+
+
+@pytest.mark.parametrize("reply", [
+    b"{}", b"bad", b"[null]", b'["formal.invalid/sim-platform/web:latest"]',
+    json.dumps(["formal.invalid/sim-platform/unknown@" + SHA]),
+    json.dumps(["unknown.invalid/sim-platform/web@" + SHA]),
+    subprocess.CalledProcessError(1, "private", stderr=b"private"),
+])
+def test_invalid_auxiliary_queue_blocks_all_retirement(site, discard, sweeping, reply):
+    auxiliary(site)
+    sweeping.query.side_effect = [b"[]", reply]
+    with pytest.raises(ValueError, match="task images for 1/second/aux") as failure:
+        sweeping.sweep()
+    assert "private" not in str(failure.value)
+    assert not sweeping.formal.removed and not discard.candidate.removed and not discard.changed
+    assert discard.entry.is_file() and discard.proof.is_file()
+
+
+def test_suspended_queue_needs_observation_and_persistent_holds(site, discard, sweeping, tmp_path):
+    auxiliary(site, suspended=True)
+    with pytest.raises(ValueError, match="retainedImagesFile"):
+        sweeping.sweep()
+    sweeping.observed["auxiliaryHelm"]["1/second/aux"] = {"models": {"suspended": True}}
+    with pytest.raises(ValueError, match="retainedImagesFile"):
+        sweeping.sweep()
+    assert not sweeping.formal.removed and not discard.candidate.removed
+    retained = tmp_path / "offline"
+    inv.write(retained, ["sim-platform/web@" + sweeping.old])
+    inv.write(site.path, dict(site.site, retainedImagesFile=str(retained)))
+    sweeping.sweep()
+    assert sweeping.query.call_count == 1 and not sweeping.formal.removed and discard.candidate.removed == [SHA]
 
 
 @pytest.mark.parametrize("source", ["site", "cli"])
