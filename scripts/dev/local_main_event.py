@@ -340,6 +340,34 @@ def _recover_report(root, args, event, request, directory, work, engine_fd, opti
                 handoff_sha256=staged["handoff_sha256"])
 
 
+def _pending_reuse(directory, request):
+    # A fully reused batch has no new roles and cannot emit a build checkpoint.
+    return (request["existing"].keys() == request["peak_bytes"].keys()
+            and os.path.lexists(directory / "staged.json")
+            and not any(os.path.lexists(directory / name) for name in ("verified-batch.json", "result.json")))
+
+
+def _finish_reuse(root, args, event, request, directory, work, engine_fd, staged, staged_pin):
+    path = work / "batch.json"
+    saved = os.path.lexists(path)
+    if saved:
+        report = _read(path)
+    else:
+        options = _options(args, request, directory, work, staged, request["existing"], None)
+        report = batch.run_locked(root, options, engine_fd)
+    if report["decision"] != "reuse" or report["built"]:
+        raise ValueError("Expected a fully reusable batch without new builds")
+    evidence._batch(report, event, single.pinned(*args.limits), args.limits[1])
+    if saved:
+        digest = sha256(_encode(report)).hexdigest()
+        single.pinned(path, digest)
+        _recheck(root, args, request, directory, work, staged, report, engine_fd=engine_fd)
+    else:
+        digest = _write(path, report)
+    return dict(decision="reuse", batch_sha256=digest, staged_sha256=staged_pin,
+                handoff_sha256=staged["handoff_sha256"])
+
+
 def _resume(root, args, event, request, directory, work, engine_fd):
     _guard(root, args.state, event)
     if any(os.path.lexists(directory / name) for name in ("result.json", "verified-batch.json")):
@@ -353,6 +381,10 @@ def _resume(root, args, event, request, directory, work, engine_fd):
     })
     staged_pin = sha256(_encode(staged)).hexdigest()
     single.pinned(directory / "staged.json", staged_pin)
+    if not getattr(args, "resume", None):
+        if not _pending_reuse(directory, request):
+            raise ValueError("No complete reuse request to recover")
+        return _finish_reuse(root, args, event, request, directory, work, engine_fd, staged, staged_pin), True
     prefix = _prefix(work, args.resume)
     if os.path.lexists(work / "resumed") and len(prefix) != len(event["rebuild"]) - len(request["existing"]):
         raise ValueError("Receipt collection requires the final main checkpoint")
@@ -452,12 +484,13 @@ def run(root, args, *, expected_event_id=None):
     # Leave no sticky event when another task owns the engine. A duplicate can
     # still observe a claim while its original build holds the workspace lock.
     claimed = False
-    if resume or not replay_prior and not os.path.lexists(directory):
+    retry_reuse = not resume and _pending_reuse(directory, request)
+    if resume or retry_reuse or not replay_prior and not os.path.lexists(directory):
         with single.serial(args.scratch_directory) as engine_fd:
-            if resume:
+            if resume or retry_reuse and _pending_reuse(directory, request):
                 claimed = True
                 result, recovered = _resume(root, args, event, request, directory, work, engine_fd)
-            elif not os.path.lexists(directory):
+            elif not retry_reuse and not os.path.lexists(directory):
                 current, limits, blocked, retryable = _preflight(args, request, staging_sizes)
                 claimed, result = _claim(root, args, event, request, directory, prior, blocked, retryable)
                 if not claimed and result is not None:
@@ -504,7 +537,7 @@ def run(root, args, *, expected_event_id=None):
                 batch.build_batch_progress._sync(directory)
             single.pinned(final, result_pin)
             response["main_completion"] = [result_pin, *args.regression]
-    response.update(result, duplicate=not claimed, directory=str(directory), work=str(work))
+    response.update(result, duplicate=not claimed or retry_reuse, directory=str(directory), work=str(work))
     if resume:
         response["resumed"] = True
     if getattr(args, "prepare_release", None) and result["decision"] in {"built", "reuse"}:

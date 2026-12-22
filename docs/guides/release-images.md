@@ -974,8 +974,10 @@ python3 -B scripts/dev/local_main_event.py "${event[@]}" --build \
   请求、交接和批次回执在同目录的临时文件写完并同步后才以正式文件名出现。已存在的回执不会被覆盖。
   完整批次核验通过后，构建器在释放构建锁前写入 `verified-batch.json`。若此后收尾中断，可重送完全相同的通知。
   入口会重新核对原请求、回归、批次、实际标签、主线与站点账本。全部匹配才会在站点锁内补齐原 `result.json`，
-  返回 `reuse` 和 `main_completion`。检查点本身不能用于交付。批次中断时，普通通知只返回
-  `in-progress-or-interrupted`，不会自动重建。
+  返回 `reuse` 和 `main_completion`。检查点本身不能用于交付。
+  若原请求以 `--existing` 覆盖全部角色，已写入暂存索引，且没有未决的失败记录，
+  重送同一请求可以只读核对标签、配置和回执，再补齐结果。此路径不启动构建，也不依赖新角色检查点。
+  其他未核验的中断批次仍返回 `in-progress-or-interrupted`，不会自动重建。
 - 批次仍在构建时，两个主线入口每完成一个新角色都会在标准错误输出 `batch_progress` 路径和 `sha256`。
   独立保存最新一对值。若批次中断且尚无 `verified-batch.json` 和 `result.json`，确认原进程已退出后，
   在原来的 `--build` 命令后追加 `--resume "$LAST_PROGRESS" "$LAST_PROGRESS_SHA256"`。

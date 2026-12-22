@@ -888,7 +888,7 @@ def test_changed_authority_at_completion_never_finalizes_the_event(update, capsy
     assert len(list(update.scratch.rglob(".batch-progress-*"))) == 2
 
 
-def test_rollback_requires_explicit_resume_then_rechecks_new_epoch_and_reused_images(update, capsys):
+def reuse_after_rollback(update, capsys):
     first = invoke(update, capsys)
     path = update.path.parent
     gatekeeper = events.site
@@ -904,10 +904,69 @@ def test_rollback_requires_explicit_resume_then_rechecks_new_epoch_and_reused_im
     reused = []
     for role in first["rebuild"]:
         reused.extend(["--existing", *cases.pin(Path(first["work"]) / "built" / (role + ".json"))])
+    return first, reused
+
+
+def test_rollback_requires_explicit_resume_then_rechecks_new_epoch_and_reused_images(update, capsys):
+    first, reused = reuse_after_rollback(update, capsys)
     second = invoke(update, capsys, *reused)
     assert second["decision"] == "reuse" and not second["duplicate"]
     assert second["event_id"] != first["event_id"] and update.calls.count("build") == 2
     assert invoke(update, capsys, *reused) == dict(second, duplicate=True)
+
+
+@pytest.mark.parametrize("fault", ["before-report", "before-ack", "claim", "stage", "tag", "held", "modified"])
+def test_all_reuse_delivery_can_finish_without_build_checkpoints(update, capsys, monkeypatch, fault):
+    first, reused = reuse_after_rollback(update, capsys)
+    write = events._write
+    stop = "batch.json" if fault == "before-report" else "verified-batch.json"
+
+    def interrupt(path, value):
+        if path.name == stop:
+            raise OSError("interrupted all-reuse batch")
+        return write(path, value)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(events, "_write", interrupt)
+        with pytest.raises(SystemExit):
+            invoke(update, capsys, *reused)
+    assert "interrupted all-reuse batch" in capsys.readouterr().err
+    directory, = set(update.anchor.iterdir()) - {Path(first["directory"])}
+    work = update.scratch / ("main-" + directory.name)
+    saved = work / "batch.json"
+    assert not list(work.rglob(".batch-progress-*"))
+    if fault == "claim":
+        (directory / "request.json").write_text("{}")
+    elif fault == "stage":
+        (directory / "staged.json").write_text("{}")
+    elif fault == "tag":
+        update.tags.clear()
+    elif fault in {"held", "modified"}:
+        report = json.loads(saved.read_text())
+        if fault == "held":
+            report["decision"] = "hold"
+        else:
+            report["roles"][cases.DATA]["local_id"] = cases.engine.OTHER
+        saved.write_bytes(events._encode(report))
+    original = cases.pin(saved) if saved.exists() else None
+    run = events.batch.run_locked
+
+    def readonly(root, options, engine_fd):
+        assert options.build_directory is None
+        return run(root, options, engine_fd)
+
+    monkeypatch.setattr(events.batch, "run_locked", readonly)
+    if fault in {"before-report", "before-ack"}:
+        recovered = invoke(update, capsys, *reused)
+        assert recovered["decision"] == "reuse" and recovered["duplicate"]
+        assert recovered["main_completion"][0] == cases.pin(directory / "result.json")[1]
+        assert invoke(update, capsys, *reused) == recovered
+    else:
+        with pytest.raises(SystemExit):
+            invoke(update, capsys, *reused)
+        assert not (directory / "result.json").exists() and not (directory / "verified-batch.json").exists()
+    assert original is None or cases.pin(saved) == original
+    assert update.calls == ["stage", "stage", "build", "build", "stage", "stage"]
 
 
 @pytest.mark.parametrize("what", ["checkpoint", "report", "phase", "claim", "stage", "local", "handoff"])
