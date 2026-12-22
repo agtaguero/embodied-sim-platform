@@ -33,7 +33,13 @@ def paired_binding(context, settings, raw):
 
 
 def capture(context, args, folder, parent_pid_env, deadline):
+    def check():
+        context.check()
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Native qualification capture exceeded validation_timeout")
+
     with (folder / "native.log").open("xb") as log:
+        check()
         process = SupervisedProcess(
             args, receipt_path=folder / "capture-cleanup.json", cwd=context.runtime_root,
             env=child_environment(context.environment), stdin=subprocess.DEVNULL, stdout=log,
@@ -41,9 +47,7 @@ def capture(context, args, folder, parent_pid_env, deadline):
         )
         try:
             while True:
-                context.check()
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("Native qualification capture exceeded validation_timeout")
+                check()
                 try:
                     returncode = process.wait(timeout=.5)
                     break

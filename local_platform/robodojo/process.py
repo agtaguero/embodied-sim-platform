@@ -131,6 +131,9 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
             # Cleanup errors propagate: a failed reap must never release capacity
             # under the guise of an ordinary failed benchmark case.
             owner.close()
+            if peer is not None:
+                # The companion can append to policy.log until it confirms shutdown.
+                peer.finish()
     errors = execution_errors(logs["native"])
     if failure is not None and not isinstance(failure, InterruptedError):
         errors["count"] += 1

@@ -176,10 +176,31 @@ def test_readiness_requires_socket_ownership():
             assert not listening(2**31 - 1, port)
 
 
-def test_completed_peer_run_without_first_action_keeps_metrics_and_diagnosis(invocation):
+@pytest.mark.parametrize("first_action", [True, False])
+def test_completed_peer_run_reports_final_logs_and_checks_first_action(invocation, first_action):
     from types import SimpleNamespace
-    peer = SimpleNamespace(rpc=SimpleNamespace(call=lambda *args: True))
+
+    output = Path(invocation[0]["cwd"])
+    policy_log = output / "policy.log"
+
+    def call(method, *args):
+        if method == "start":
+            policy_log.write_bytes(b"ready\n")
+            if first_action:
+                (output / "first-action.json").write_text('{"step": 0}')
+        return True
+
+    def finish():
+        with policy_log.open("ab") as log:
+            log.write(b"shutdown\n")
+
+    peer = SimpleNamespace(rpc=SimpleNamespace(call=call), finish=finish)
     result = run(invocation, peer=peer, remote={"model_id": "fixed"})
-    assert result["status"] == "execution_failed" and result["successes"] == 1
-    assert result["execution_errors"]["count"] == 1 and "first-action" in result["stop_reason"]
-    assert result["cleanup_complete"] and result["cases"][0]["success"]
+    assert policy_log.read_bytes() == b"ready\nshutdown\n"
+    assert result["logs"]["policy"]["size_bytes"] == policy_log.stat().st_size
+    assert result["cleanup_complete"] and result["successes"] == 1 and result["cases"][0]["success"]
+    if first_action:
+        assert result["status"] == "completed" and result["first_action"] == {"step": 0}
+    else:
+        assert result["status"] == "execution_failed"
+        assert result["execution_errors"]["count"] == 1 and "first-action" in result["stop_reason"]

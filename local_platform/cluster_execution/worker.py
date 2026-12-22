@@ -375,6 +375,8 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         # trusted children. They see the Pod allocation and no callback secret.
         os.environ.clear()
         os.environ.update(handler_environment(environment))
+        # Cancellation or lease expiry can occur during input verification.
+        context.check()
         value = handler_runner(envelope["handler"], invocation, context)
         if context.warmup and not context.warmup.acknowledged:
             evidence = context.evidence()

@@ -2,6 +2,8 @@ import ast
 import json
 import os
 from pathlib import Path
+import sys
+from threading import Event
 import time
 from types import SimpleNamespace
 
@@ -26,7 +28,6 @@ def envelope():
 def test_delayed_companion_reclamation_after_stop_rpc_timeout(tmp_path, monkeypatch, matching_marker):
     import socket
     from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
 
     from local_platform.libero_execution import paired
     from local_platform.native.policy_rpc import receive
@@ -129,8 +130,9 @@ def test_failed_reclamation_cannot_publish(tmp_path, monkeypatch):
 
 
 def test_heartbeat_cancellation_reaches_handler_and_cleanup(tmp_path, monkeypatch):
-    control = Controller(cancel=True)
+    control = Controller()
     def handler(name, invocation, context):
+        control.cancel = True
         until = time.monotonic() + 2
         while time.monotonic() < until:
             context.check()
@@ -140,6 +142,38 @@ def test_heartbeat_cancellation_reaches_handler_and_cleanup(tmp_path, monkeypatc
     result = worker.run(envelope(), **args)
     assert result["status"] == "cancelled"
     assert result["cleanup_complete"] is True
+
+
+def test_heartbeat_cancellation_during_input_verification_prevents_dispatch(tmp_path, monkeypatch):
+    control, stop = Controller(), Event()
+    localize = worker.localize_inputs
+
+    def verify(*args):
+        inputs = localize(*args)
+        control.cancel = True
+        assert stop.wait(2)
+        return inputs
+
+    monkeypatch.setattr(worker, "localize_inputs", verify)
+    args = setup_worker(tmp_path, monkeypatch, control=control, stop=stop, heartbeat_seconds=.01,
+                        handler_runner=lambda *_: pytest.fail("cancelled worker dispatched a handler"))
+    result = worker.run(envelope(), **args)
+    assert result["status"] == "cancelled" and result["cleanup_complete"]
+    assert control.calls[-1][0] == "result"
+
+
+@pytest.mark.parametrize("cancelled", [True, False])
+def test_stopped_qualification_does_not_launch_a_supervisor(tmp_path, cancelled):
+    from local_platform.cluster_execution.qualification_capture import capture
+
+    context = worker.Context(envelope(), "pod-a", tmp_path, tmp_path, {}, "test", Controller(), Event(),
+                             time.monotonic() + 10)
+    if cancelled:
+        context.stop.set()
+    deadline = context.deadline if cancelled else time.monotonic() - 1
+    with pytest.raises(InterruptedError if cancelled else TimeoutError):
+        capture(context, [sys.executable, "-c", "pass"], tmp_path, "SIM_PLATFORM_CAPTURE_PARENT_PID", deadline)
+    assert not (tmp_path / "capture-cleanup.json").exists()
 
 
 def test_bootstrap_checks_actual_cgroup_and_cuda_uuid(tmp_path, monkeypatch):
