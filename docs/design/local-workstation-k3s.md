@@ -179,6 +179,16 @@ API 地址的 `workstation.values` JSON。将占位仓库替换为本站核对�
 | `initialize` | 1 | 仅首次建库，保持初始化卷、挂载及两项环境变量 |
 | `running` | 1 | 撤下 `bootstrap` 卷与挂载、`POSTGRES_PASSWORD_FILE`、`POSTGRES_INITDB_ARGS`，保留 `PGDATA` |
 
+示例中 `sim-platform/postgres`、`sim-platform/seaweedfs` 是正式库的仓库名。
+[离线暂存](../guides/release-images.md)返回的是 `sim-platform-build/<role>@sha256:…` 在本站的完整拉取引用。
+只改示例的主机名无法把候选放到正式库。隔离空站若使用经批准的候选，须从暂存读回取得两条完整引用，
+分别替换 StatefulSet 的 `image`，并保留这两项引用到试点结束。正式切换前按发布流程复核正式库、更新模板和替换 Pod。
+
+从独立的私库读回记录生成本站 JSON 对象，两个键为 `postgres`、`seaweedfs`，值均为带仓库地址和平台摘要的完整引用。
+核对命令可追加 `--data-images "$DATA_IMAGES" "$DATA_IMAGES_SHA256"`，逐字匹配两条引用并保留清单摘要。
+采用候选库或自定义镜像路径时必须提供。省略仅核对示例中的仓库名和固定摘要，不验证本站仓库地址与库存。
+两种情况均保留原上游索引和平台摘要检查。节点实际拉取和断网重启需在现场另验。
+
 三个阶段均核对 TLS 文件投影、启动参数与不可变的 HBA 规则。清单采用 `OnDelete`，
 更新模板后仍须在隔离试点核对实际 Pod 已替换、初始化引用已撤下、原数据可读。
 下面以运行态为例。
@@ -191,7 +201,9 @@ python -m scripts.dev.check_workstation_pilot --phase running \
 
 默认 release 为 `sim-local`，应用命名空间为 `sim-local-system`。变更时同时指定 `--release`、`--namespace`。
 [核对工具](../../scripts/dev/check_workstation_pilot.py)检查服务选择器、端口、回调地址、八条预期连接的双向策略，
-并逐项解析导入、检查、预览和下载的处理器。三个阶段都要核对实际启动参数、编排器数据根、数据服务镜像、
+并逐项解析导入、检查、预览和下载的处理器。探针应直接访问 Pod 的 HTTP 或 TCP 端口，
+API 请求带单个 `Host: localhost`。Web 回调配置须在预期目录读取 `tls.crt` 和 `tls.key`。
+这里只核对引用和文件投影，不打开凭据。三个阶段都要核对实际启动参数、编排器数据根、数据服务镜像、
 可写卷、CA 和凭据文件投射。站点可改卷名和密钥引用，SeaweedFS 的试点参数按独立清单固定。
 五个 Pod 均对照有效用户、组和卷组。应用使用 Chart 生效值，数据服务使用各自的模板身份。
 检查器核对服务账户、API 登录令牌和服务凭据的引用及挂载路径、探针监听地址、Web 启动参数和代理挂载。

@@ -184,6 +184,19 @@ def _credentials(role, names, env, volumes, mounts):
                 role + " credential file projection")
 
 
+def _callback_tls(secret, mount, proxy, name):
+    files = {"tls.crt", "tls.key"}
+    if "items" in secret:
+        items = _index(secret["items"], "path")
+        _expect(set(items) == files and all(items[p]["key"] == p for p in files), "callback TLS projection")
+    lines = {s.strip() for s in proxy.splitlines()}
+    _expect(name and secret["secretName"] == name and not secret.get("optional")
+            and mount == dict(name="callbacks", mountPath="/run/sim-callback-tls", readOnly=True)
+            and {"listen 8443 ssl;", "ssl_certificate /run/sim-callback-tls/tls.crt;",
+                 "ssl_certificate_key /run/sim-callback-tls/tls.key;"} <= lines,
+            "web callback TLS")
+
+
 def _controls(app, values, endpoints, namespace, release):
     config = values["clusterConfiguration"]
     worker = pilot_worker(config)
@@ -223,7 +236,10 @@ def _controls(app, values, endpoints, namespace, release):
         _image(container["image"])
         for key, path in (("liveness", "/livez"), ("readiness", "/readyz"), ("startup", "/livez")):
             request = container[key + "Probe"]["httpGet"]
-            _expect(request["port"] == "http" and request["path"] == ("/" if role == "web" else path)
+            hosts = [h["value"] for h in request.get("httpHeaders", []) if h["name"].lower() == "host"]
+            _expect(not request.get("host") and request.get("scheme", "HTTP") == "HTTP"
+                    and (role != "api" or hosts == ["localhost"])
+                    and request["port"] == "http" and request["path"] == ("/" if role == "web" else path)
                     and any(p["name"] == "http" and p["containerPort"] == 8080 for p in container["ports"]),
                     role + " " + key + " probe")
         volumes, mounts, claims = _files(pod, container)
@@ -235,13 +251,11 @@ def _controls(app, values, endpoints, namespace, release):
             nginx = ["nginx", "-g", "daemon off;"]
             _expect((container.get("command") or nginx) + container.get("args", []) == nginx, "web startup")
             _service(app, namespace, release + "-callbacks", template, 443, "callbacks", 8443)
-            tls = volumes["callbacks"]["secret"]["secretName"]
             proxy = app["ConfigMap", namespace, volumes["proxy"]["configMap"]["name"]]["data"]
-            _expect(tls and tls == values["callbackTLS"]["secretName"]
-                    and mounts["callbacks"]["mountPath"] == "/run/sim-callback-tls"
-                    and set(volumes["proxy"]["configMap"]) == {"name"}
+            _callback_tls(volumes["callbacks"]["secret"], mounts["callbacks"], proxy["callbacks.server"],
+                          values["callbackTLS"]["secretName"])
+            _expect(set(volumes["proxy"]["configMap"]) == {"name"}
                     and mounts["proxy"] == {"name": "proxy", "mountPath": "/etc/sim-platform/web", "readOnly": True}
-                    and "listen 8443 ssl;" in proxy["callbacks.server"]
                     and all(f"proxy_pass http://{release}-api.{namespace}.svc;" in proxy[key]
                             for key in ("api.location", "callbacks.server")), "web proxy or callback TLS")
             continue
@@ -292,7 +306,10 @@ def _postgres(data, namespace, server, files, example, hba, bootstrap):
             "PostgreSQL authentication rules")
 
 
-def _servers(data, endpoints, namespace, replicas, bootstrap):
+def _servers(data, endpoints, namespace, replicas, bootstrap, data_images=None):
+    if data_images is not None:
+        _expect(isinstance(data_images, dict) and set(data_images) == {"postgres", "seaweedfs"},
+                "expected both pinned data service references")
     claims = {}
     examples, hba = storage.pilot_data_templates()
     for name, (target, port, volume) in DATA.items():
@@ -305,10 +322,16 @@ def _servers(data, endpoints, namespace, replicas, bootstrap):
         endpoints[name] = namespace, labels
         _expect(type(spec["replicas"]) is int and spec["replicas"] == replicas
                 and spec["updateStrategy"]["type"] == "OnDelete" and _select(spec["selector"], labels)
-                and container["readinessProbe"]["tcpSocket"]["port"] == target, name + " lifecycle")
+                and container["readinessProbe"]["tcpSocket"]["port"] == target
+                and not container["readinessProbe"]["tcpSocket"].get("host"), name + " lifecycle")
         baseline = examples[name]
         ref = baseline["spec"]["template"]["spec"]["containers"][0]["image"].split("/", 1)[1]
-        _expect(_image(container["image"])[1] == release_inventory.split_ref(ref)[1]
+        expected_repo, digest = release_inventory.split_ref(ref)
+        repo, actual = _image(container["image"])
+        role = "postgres" if name == "postgresql" else "seaweedfs"
+        # Staging and promotion use different repositories for the same manifest.
+        matched = repo == expected_repo if data_images is None else container["image"] == data_images[role]
+        _expect(matched and actual == digest
                 and server["metadata"]["annotations"]["execution.sim-platform.io/upstream-index"]
                 == baseline["metadata"]["annotations"]["execution.sim-platform.io/upstream-index"], name + " image")
         _service(data, namespace, name, template, port, target, port)
@@ -337,7 +360,7 @@ def _servers(data, endpoints, namespace, replicas, bootstrap):
 
 
 def inspect(values, rendered, servers, *, phase, release="sim-local", namespace="sim-local-system",
-            volume_layout=None, bound_volumes=None, expected_binding_sha256=None):
+            data_images=None, volume_layout=None, bound_volumes=None, expected_binding_sha256=None):
     """Check intended routes for the standalone pilot. This is not a general NetworkPolicy evaluator."""
     dns_label(release)
     dns_label(namespace)
@@ -352,7 +375,7 @@ def inspect(values, rendered, servers, *, phase, release="sim-local", namespace=
             and sum(k in {"StatefulSet", "Deployment"} for k, _, _ in data) == 2, "workload count")
     endpoints = {}
     profile = _controls(app, values, endpoints, namespace, release)
-    claims = _servers(data, endpoints, data_ns, replicas, bootstrap)
+    claims = _servers(data, endpoints, data_ns, replicas, bootstrap, data_images)
     policies = {}
     for name, (ns, _) in endpoints.items():
         owner, key = (data, name) if name in DATA else (app, release + "-" + name)
@@ -379,6 +402,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     for key in ("values", "rendered", "data"):
         parser.add_argument("--" + key, required=True, nargs=2, metavar=("FILE", "SHA256"))
+    parser.add_argument("--data-images", nargs=2, metavar=("FILE", "SHA256"),
+                        help="Both full upstream pull references from an independent registry readback")
     parser.add_argument("--volume-layout", nargs=2, metavar=("FILE", "SHA256"),
                         help="Empty storage layout with a local_pilot root, hostname and storage_class")
     parser.add_argument("--bound-volumes", nargs=2, metavar=("FILE", "SHA256"),
@@ -391,6 +416,7 @@ def main(argv=None):
     try:
         result = inspect(inputs.pinned(*args.values), _documents(*args.rendered), _documents(*args.data),
                          phase=args.phase, release=args.release, namespace=args.namespace,
+                         data_images=inputs.pinned(*args.data_images) if args.data_images else None,
                          volume_layout=inputs.pinned(*args.volume_layout) if args.volume_layout else None,
                          bound_volumes=_documents(*args.bound_volumes) if args.bound_volumes else None,
                          expected_binding_sha256=args.expected_binding_sha256)
@@ -400,7 +426,7 @@ def main(argv=None):
         # Avoid repeating credentials or arbitrary content from malformed documents.
         parser.error("Check pilot file pins, workload identities, images, mounts, services and peer policies")
     result["input_sha256"] = {key: getattr(args, key)[1] for key in ("values", "rendered", "data")}
-    for key in ("volume_layout", "bound_volumes"):
+    for key in ("data_images", "volume_layout", "bound_volumes"):
         if source := getattr(args, key):
             result["input_sha256"][key] = source[1]
     print(json.dumps(result, sort_keys=True))

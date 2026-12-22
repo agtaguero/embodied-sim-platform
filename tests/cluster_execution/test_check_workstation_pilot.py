@@ -110,6 +110,36 @@ def _data_for_phase(raw, phase):
     return data
 
 
+def test_isolated_data_service_pull_references_must_match_the_staging_readback(sample, tmp_path, capsys):
+    values, rendered, raw = sample
+    data = _data_for_phase(raw, "initialize")
+    refs = {}
+    for name, role in [("postgresql", "postgres"), ("seaweedfs", "seaweedfs")]:
+        pod = _pilot_pod(data, "StatefulSet", name)
+        server, = pod["containers"]
+        refs[role] = server["image"] = server["image"].replace("/sim-platform/", "/sim-platform-build/")
+    args = _args(tmp_path, "initialize", values, rendered, yaml.safe_dump_all(data).encode())
+    with pytest.raises(SystemExit):
+        pilot.main(args)
+    pin = _pin(tmp_path / "verified", json.dumps(refs).encode())
+    assert pilot.main(args + ["--data-images", *pin]) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["input_sha256"]["data_images"] == pin[1] and not output["site_verified"]
+    assert "registry.example.test" not in json.dumps(output)
+    for index, wrong in enumerate((
+        {"postgres": refs["postgres"]},
+        dict(refs, postgres=refs["postgres"].replace("registry.", "another.")),
+        dict(refs, seaweedfs=refs["seaweedfs"].replace("/sim-platform-build/", "/sim-platform/")),
+    )):
+        with pytest.raises(SystemExit):
+            pilot.main(args + ["--data-images", *_pin(tmp_path / str(index), json.dumps(wrong).encode())])
+    # Even identical custom readbacks cannot select a different upstream payload.
+    server, = _pilot_pod(data, "StatefulSet", "seaweedfs")["containers"]
+    refs["seaweedfs"] = server["image"] = refs["seaweedfs"].split("@")[0] + "@sha256:" + "0" * 64
+    with pytest.raises(pilot.PilotMismatch):
+        pilot.inspect(values, list(yaml.safe_load_all(rendered)), data, phase="initialize", data_images=refs)
+
+
 def test_pilot_local_volume_inputs_are_bound_to_the_render(sample, tmp_path, capsys):
     values, rendered, raw = sample
     docs = _data_for_phase(raw, "running")
@@ -164,6 +194,8 @@ def test_five_workloads_are_reviewed_offline(sample, tmp_path, phase, replicas, 
     "duplicate-pvc", "extra-mount", "wrong-path", "db-identity", "object-ca", "callback-ca", "callback-url",
     "allowed-host", "proxy", "api-port", "blocked-worker", "blocked-db", "wrong-cluster", "image",
     "broad-service", "probe", "projected-ca", "data-root", "replica-type",
+    "wrong-repository", "tcp-host", "probe-host", "probe-scheme", "missing-host", "repeated-host",
+    "partial-cert", "sub-path", "bad-key-path",
 ])
 def test_mismatched_pilot_never_passes(sample, fault):
     values, rendered, raw = sample
@@ -187,6 +219,34 @@ def test_mismatched_pilot_never_passes(sample, fault):
         db["template"]["spec"]["containers"][0]["image"] = values["images"]["web"]
     elif fault == "broad-service":
         rows["Service", "sim-local-api"]["spec"]["selector"].pop("app.kubernetes.io/component")
+    elif fault in ("wrong-repository", "tcp-host"):
+        pg = db["template"]["spec"]["containers"][0]
+        if fault == "wrong-repository":
+            pg["image"] = pg["image"].replace("/sim-platform/", "/wrong/")
+        else:
+            pg["readinessProbe"]["tcpSocket"]["host"] = "elsewhere"
+    elif fault in ("probe-host", "probe-scheme", "missing-host", "repeated-host"):
+        api, = rows["Deployment", "sim-local-api"]["spec"]["template"]["spec"]["containers"]
+        request = api["startupProbe"]["httpGet"]
+        if fault == "probe-host":
+            request["host"] = "elsewhere"
+        elif fault == "probe-scheme":
+            request["scheme"] = "HTTPS"
+        elif fault == "missing-host":
+            request.pop("httpHeaders")
+        else:
+            request["httpHeaders"].append(dict(name="host", value="other"))
+    elif fault in ("partial-cert", "sub-path", "bad-key-path"):
+        web = rows["Deployment", "sim-local-web"]["spec"]["template"]["spec"]
+        if fault == "partial-cert":
+            secret = next(v for v in web["volumes"] if v["name"] == "callbacks")["secret"]
+            secret["items"] = [dict(key="tls.crt", path="tls.crt")]
+        elif fault == "sub-path":
+            mounts = web["containers"][0]["volumeMounts"]
+            next(m for m in mounts if m["name"] == "callbacks")["subPath"] = "tls.key"
+        else:
+            proxy = rows["ConfigMap", "sim-local-web-proxy"]["data"]
+            proxy["callbacks.server"] = proxy["callbacks.server"].replace("/tls.key;", "/missing.key;")
     elif fault == "probe":
         controller["containers"][0]["readinessProbe"]["httpGet"]["port"] = "unmapped"
     elif fault == "projected-ca":
