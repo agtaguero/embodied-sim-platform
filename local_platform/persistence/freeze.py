@@ -196,10 +196,14 @@ def require_legacy_source(root):
     database = root / "platform.sqlite3"
     if database.is_symlink() or not database.is_file():
         raise ValueError("The selected source has no platform run database")
+    require_sqlite_file_root(root)
+
+
+def require_sqlite_file_root(root):
     if any(os.path.lexists(root / name) for name in (
         "migration-file-source.json", "migration-handoff.json", "database-authority.json"
     )):
-        raise ValueError("Cannot freeze a PostgreSQL file root as a legacy source")
+        raise ValueError("Cannot use a PostgreSQL file root as a SQLite source")
 
 
 def publish_owned(name, data, verify_owner, *, update_freeze=False):

@@ -564,7 +564,7 @@ fencing token 和 Pod UID 领取执行权。即使 Job 控制器创建重复/替
 每次创建输入之前先持久化其种类，返回后核对归属、内容与不可变性。已确认拒绝或连接未建立时可以重试。
 创建结果未知时保留标记，不能凭一次或多次 404 清账或重复发送。恢复后如果对象出现，
 正常任务核对后继续，已取消任务按原始归属和观测到的 UID 清理。迟到的同名异主对象会阻止清账。
-一直没有决定性证据时，查看 `pending_reason` 并保留清理项，用站点 API 审计核对该写入。
+一直没有决定性证据时，`pending_reason` 保留待核的输入种类。管理员可[核对站点审计并核销写入](#核销已回收-attempt-的未决输入写入)。
 升级前应排空旧控制器并备份账本，旧版本没有该标记，不能据此追认历史上的输入写入。
 
 两个输入都确认后才记录 Job 提交授权。PostgreSQL 在授权事务中复查任务归属、取消状态与启动期限，
@@ -594,6 +594,46 @@ GPU 首次授权前，核对实际 Job 的并行度、完成数、重试次数�
 
 控制面退出保留远程 attempt；重新启动继续 reconcile。worker 丢失控制面心跳时回收自身
 子进程。默认不重放仿真，不自动重试采集 step，不把已发布结果当作远程资源已释放。
+
+### 核销已回收 attempt 的未决输入写入
+
+先取消未结束的任务或等待其到期，确认 attempt 已回收。使用原集群配置，维护身份需要读取原 Namespace
+及指定 Secret 或 ConfigMap。SQLite 须停止占用账本的控制器。PostgreSQL 须先按正常升级流程应用
+[业务迁移 039](../../local_platform/persistence/migrations/039_input_write_audit.sql)，使用业务库的维护连接文件。
+先读取待审对象。下面的 Bash 示例适用于 SQLite，PostgreSQL 将第一行改为
+`ledger=(--credential-file "$DB_CREDENTIAL")`。
+
+```bash
+ledger=(--sqlite-root "$DATA_ROOT")
+check=(.venv/bin/python -m local_platform.migration reconcile-input-write
+       "${ledger[@]}" --cluster-config "$CLUSTER_CONFIG" --attempt-id "$ATTEMPT_ID" --kind "$KIND")
+"${check[@]}"
+```
+
+`KIND` 取 `Secret` 或 `ConfigMap`。输出的 `target` 含命名空间 UID、对象名、请求摘要、fencing token
+及 attempt 创建和回收时间。站点管理员须先从原请求记录确认集群及当时的命名空间 UID 与 `target` 一致，
+再核对该时段全部创建与转发，确认每项均已结束、没有延迟写入，且对象确实不存在。保留能支持结论的脱敏记录。
+可按 API 审计的请求 ID 追踪到最终结果；请求未到
+API 时，须有入口侧已终止且未转发的证据。单次 5xx、反复 404、日志无匹配或早先一次拒绝均不足以核销。
+审计配置和可用记录由站点管理。[Kubernetes 审计事件](https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/#audit-k8s-io-v1-Event)
+
+将复核结果保存为 JSON（最长 16 KiB），由站点独立留存其文件字节的 SHA-256。字段如下。
+
+| 字段 | 内容 |
+| --- | --- |
+| `schema`、`decision` | 分别为 `sim-platform-input-write-audit.v1`、`all-creates-settled-and-object-absent` |
+| `target` | 上述完整对象，经复核人与原站点的证据逐项核对 |
+| `reviewer`、`reviewed_at` | 复核人和带时区的 ISO 8601 复核时间，须覆盖到已确认回收之后 |
+| `evidence_refs`、`evidence_sha256` | 脱敏证据中可追溯的记录编号列表、该证据文件的 SHA-256；保留原始机密审计材料于站点 |
+
+```bash
+"${check[@]}" --apply-audit "$REVIEW_JSON" "$APPROVED_SHA256" "$REDACTED_EVIDENCE"
+```
+
+命令验证两份文件的摘要，在 attempt 输入锁内重新读取现场，并在同一账本事务中记录 `input_audit_sha256`、
+核销这一种输入的未决写入。站点复核人负责审计结论和记录完整性。发现同名对象时交由控制器按归属和
+UID 清理。恢复控制器后，再查询该 attempt 的 `objects_cleaned`（PostgreSQL 同时核对 `GC_OBJECTS`
+已完成），然后执行正常冻结。相同回执可以重读；原任务结果、资源回收和反向迁移的历史可表达性仍由各自流程核验。
 
 ## 验证边界
 

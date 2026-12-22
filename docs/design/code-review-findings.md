@@ -14,9 +14,4 @@
 reviewed-through: b82e8cc0c9305f4d9c373ca2848642a672b270aa
 
 专项复核已处理 R-306 至 R-334。修复和本机验证见[联合评审验收](../validation/platform-review-fixes-20261210.md)。
-
-## 集群执行输入写入
-
-| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
-| --- | --- | --- | --- | --- | --- |
-| R-335 | 次要 | 代码核对 | `local_platform/cluster_execution/store.py:180` `begin_input_write`、`:596` `mark_objects_cleaned`；`local_platform/cluster_execution/executor.py:886` `_cleanup_inputs`；`local_platform/persistence/freeze.py:145` `unclosed_work`；`local_platform/migration/reverse.py:59` `freeze_target` | Secret 或 ConfigMap 的 POST 回复丢失（非建连类传输错误、408 或 5xx），而对象始终未出现时，`pending_input` 按设计不能凭 404 清除（`test_input_outcome_unknown_at_restart_keeps_gc_pending_after_404` 覆盖），但项目没有审计确认后解除该标记的入口，[指南](../guides/kubernetes-execution.md)也只写“用站点 API 审计核对该写入”。该 attempt 的 `objects_cleaned` 因此永远为 0，`unclosed_work` 与 `freeze_target` 会一直拒绝冻结和反向迁移，只能手工修改账本。 | `f229be49..b82e8cc0` |
+R-335 已修复。已回收 attempt 的未决写入可以凭站点审计回执核销，再由控制器完成清理。见[维护操作](../guides/kubernetes-execution.md#核销已回收-attempt-的未决输入写入)。

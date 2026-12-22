@@ -12,6 +12,15 @@ from local_platform.persistence.postgres import SCHEMA_SCOPES
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="operation", required=True)
+    inputs = commands.add_parser("reconcile-input-write", help="Resolve one reclaimed attempt's audited input POST")
+    ledger = inputs.add_mutually_exclusive_group(required=True)
+    ledger.add_argument("--sqlite-root", type=Path)
+    ledger.add_argument("--credential-file", type=Path, help="PostgreSQL maintenance credential")
+    inputs.add_argument("--cluster-config", type=Path, required=True)
+    inputs.add_argument("--attempt-id", required=True)
+    inputs.add_argument("--kind", choices=("Secret", "ConfigMap"), required=True)
+    inputs.add_argument("--apply-audit", nargs=3, metavar=("REPORT", "SHA256", "EVIDENCE"),
+                        help="Check the approved report digest and the original redacted site evidence")
     snapshot = commands.add_parser("snapshot", help="Freeze a drained legacy root and create its verified vault")
     snapshot.add_argument("--source-commit", help="Full source revision when known")
     snapshot.add_argument("--history-from", nargs=2, metavar=("VAULT", "SNAPSHOT_SHA256"),
@@ -71,7 +80,11 @@ def main(argv=None):
     abort.add_argument("--source", required=True, type=Path)
     abort.add_argument("--unimported", action="store_true", help="Require an empty target and no activation selection")
     args = parser.parse_args(argv)
-    if args.operation == "snapshot":
+    if args.operation == "reconcile-input-write":
+        from .input_write import reconcile
+
+        report = reconcile(args)
+    elif args.operation == "snapshot":
         from .snapshot import capture
 
         manifest = capture(args.source, args.vault, source_commit=args.source_commit, history_from=args.history_from)

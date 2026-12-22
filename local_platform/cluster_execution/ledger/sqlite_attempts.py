@@ -50,7 +50,7 @@ class SQLiteAttemptDatabase:
                 created_at TEXT NOT NULL, submitted_at TEXT, started_at TEXT,
                 heartbeat_at TEXT, finished_at TEXT, cancelled_at TEXT,
                 result TEXT, result_sha256 TEXT, bootstrap TEXT, progress TEXT,
-                job_manifest TEXT, job_manifest_sha256 TEXT, pending_input TEXT,
+                job_manifest TEXT, job_manifest_sha256 TEXT, pending_input TEXT, input_audit_sha256 TEXT,
                 cleanup_complete INTEGER NOT NULL DEFAULT 0, objects_cleaned INTEGER NOT NULL DEFAULT 0,
                 cleanup_at TEXT, pending_reason TEXT, last_error TEXT);
             CREATE UNIQUE INDEX IF NOT EXISTS one_unreclaimed_remote_attempt
@@ -82,7 +82,7 @@ class SQLiteAttemptDatabase:
             )
         if "progress" not in columns:
             self.connection.execute("ALTER TABLE remote_attempts ADD COLUMN progress TEXT")
-        for column in ("job_manifest", "job_manifest_sha256", "pending_input"):
+        for column in ("job_manifest", "job_manifest_sha256", "pending_input", "input_audit_sha256"):
             if column not in columns:
                 self.connection.execute("ALTER TABLE remote_attempts ADD COLUMN " + column + " TEXT")
         if "objects_cleaned" not in columns:
