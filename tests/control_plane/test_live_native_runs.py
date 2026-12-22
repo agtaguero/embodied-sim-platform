@@ -88,9 +88,7 @@ def test_ownership_and_unfinished_episode_are_not_counted(tmp_path):
     assert detail["completed_episodes"] == 1 and detail["native_episodes"][0]["video_url"] is None
 
 
-@pytest.mark.parametrize("mode", ["dojo", "ppo", "visual"])
-def test_existing_native_records_supply_only_closed_episodes(tmp_path, mode):
-    run, directory, client = attempt(tmp_path, "robodojo" if mode == "dojo" else "maniskill")
+def native_records(run, directory, mode):
     if mode == "dojo":
         dest = directory / "eval_result/RoboDojo/sample/Pi_05/arx_x5/7_sim-platform" / run["id"]
         dest.mkdir(parents=True)
@@ -109,6 +107,13 @@ def test_existing_native_records_supply_only_closed_episodes(tmp_path, mode):
     for name in names:
         (dest / name).write_bytes(VIDEO)
     (dest / "1.mp4").write_bytes(VIDEO)
+    return dest, names
+
+
+@pytest.mark.parametrize("mode", ["dojo", "ppo", "visual"])
+def test_existing_native_records_supply_only_closed_episodes(tmp_path, mode):
+    run, directory, client = attempt(tmp_path, "robodojo" if mode == "dojo" else "maniskill")
+    dest, names = native_records(run, directory, mode)
     result = client.get("/api/runs/" + run["id"]).json()
     assert result["completed_episodes"] == 1 and result["native_episodes"][0]["success"]
     urls = result["native_episodes"][0]["video_urls"]

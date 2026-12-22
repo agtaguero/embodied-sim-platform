@@ -117,9 +117,9 @@ def recheck_files(members, checked):
         raise ValueError("File count changed before publication")
 
 
-def recheck_inventory(root, checked):
+def recheck_inventory(root, checked, *, sources=walk_sources):
     """Revisit the same file population after slow checks, without rereading the payloads."""
-    recheck_files(((path, path.relative_to(root).as_posix()) for path, _ in walk_sources(root)), checked)
+    recheck_files(((path, path.relative_to(root).as_posix()) for path, _ in sources(root)), checked)
 
 
 def copy_stamp(path, digest, info):
@@ -213,11 +213,11 @@ def verify_frozen_records(root, entries):
     return stamps
 
 
-def inventory(root, vault):
+def inventory(root, vault, *, sources=walk_sources):
     """Return the portable records and the source identities for this capture only."""
     files, checked = [], {}
     vault.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for source, kind in walk_sources(root):
+    for source, kind in sources(root):
         key = source.relative_to(root).as_posix()
         with tempfile.NamedTemporaryFile(dir=vault, delete=False) as blob:
             tmp = Path(blob.name)

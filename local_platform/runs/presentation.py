@@ -112,7 +112,7 @@ def native_attempt_path(run):
             f"{quote(stream, safe='')}/attempts/{quote(run['id'], safe='')}")
 
 
-def present_native_run(run, runs_directory, *, detail=False):
+def present_native_run(run, runs_directory, *, detail=False, domain_files=None):
     """Project native evidence into run history without modifying the frozen result."""
     attempt = native_attempt_path(run)
     if not attempt:
@@ -126,7 +126,7 @@ def present_native_run(run, runs_directory, *, detail=False):
         count = len(retained)
     view = {**run, "completed_episodes": count, "native_attempt_path": attempt}
     if not published and run["source_kind"] != "robocasa_serial_native" and run["status"] != "queued":
-        view.update(live_progress(runs_directory, run, detail=detail))
+        view.update(live_progress(runs_directory, run, detail=detail, domain_files=domain_files))
     if detail and retained:
         view["native_episodes"] = [{
             "episode_index": row["episode_index"], "task_id": row["task_id"], "success": row["success"],
@@ -136,10 +136,10 @@ def present_native_run(run, runs_directory, *, detail=False):
     return view
 
 
-def present_run(run, runs_directory):
+def present_run(run, runs_directory, *, domain_files=None):
     """Add display fields to a response copy, leaving stored result identity intact."""
     if run.get("source_kind") in NATIVE_SOURCES:
-        return present_native_run(run, runs_directory, detail=True)
+        return present_native_run(run, runs_directory, detail=True, domain_files=domain_files)
     result = run.get("result")
     if (run.get("source_kind") != "protocol_cases" or run.get("protocol_task_controller")
             or not isinstance(result, dict)):

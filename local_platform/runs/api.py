@@ -37,7 +37,7 @@ def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None
         for row in records["items"]:
             if row.get("record_kind") != "batch":
                 restore_archived_episodes(domain_files, root, row)
-                row = present_native_run(row, root)
+                row = present_native_run(row, root, domain_files=domain_files)
             items.append(row)
         return {**records, "items": items}
 
@@ -50,7 +50,7 @@ def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None
                 trace = (episode.get("trace") or {}).get("path") if isinstance(episode, dict) else None
                 if isinstance(trace, str) and trace not in {".", ".."} and "/" not in trace and chr(92) not in trace:
                     domain_files.hydrate(directory / "runs" / record["id"] / trace)
-        view = present_run(record, directory / "runs")
+        view = present_run(record, directory / "runs", domain_files=domain_files)
         if cleanup_pending and view.get("native_attempt_path") and record["status"] in {"failed", "cancelled", "succeeded"}:
             view["cleanup_pending"] = cleanup_pending(run_id)
         return with_dispatch_receipt(view, capacity, "run")
@@ -67,7 +67,7 @@ def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None
             case_id = quote(cases[sequence]["case_id"], safe="")
             return RedirectResponse(f"/api{attempt}/cases/{case_id}/videos/{quote(camera, safe='')}")
         try:
-            return live_video(directory / "runs", record, sequence, camera)
+            return live_video(directory / "runs", record, sequence, camera, domain_files=domain_files)
         except ValueError as error:
             raise HTTPException(404, str(error)) from error
 

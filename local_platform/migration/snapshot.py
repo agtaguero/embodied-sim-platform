@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import closing, contextmanager
 import fcntl
+from functools import partial
 from hashlib import sha256
 import json
 import os
@@ -17,7 +18,8 @@ from local_platform.version import VERSION
 from local_platform.persistence.domain import DOMAIN_FILES, has_table
 from local_platform.persistence.freeze import freeze_for_snapshot, ordinary_path, snapshot_connection, sync_directory
 from . import history as archive
-from .files import inventory, object_path, publish_new, recheck_inventory, stream_digest, verify_frozen_records
+from . import files, native_episodes
+from .files import object_path, publish_new, recheck_inventory, stream_digest, verify_frozen_records
 from .history import HISTORY
 from .tables import SQLITE_TABLES, DomainTable, measure, quote
 
@@ -30,6 +32,7 @@ ORDINALS = {
     "resources": {"versions", "native_resource_trials"},
 }
 LOCAL_ONLY = {"worker_token", "pid", "supervisor_pid", "worker_pid", "process_id"}
+inventory = partial(files.inventory, sources=native_episodes.sources)
 
 
 def encoded(value):
@@ -320,6 +323,21 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
             for d, path in HISTORY.items() if root / path in databases
         }
         records, captured = inventory(root, vault)
+        owners = {}
+        if "runs" in domains:
+            path = vault / domains["runs"]["snapshot"]
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+                for key, document in native_episodes.archives(root, db, records, owners):
+                    data = encoded(document)
+                    checksum = sha256(data).hexdigest()
+                    target = object_path(vault, checksum)
+                    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    if not target.exists():
+                        write_document(target, document, exclusive=True)
+                    elif stream_digest(target) != (checksum, len(data)):
+                        raise ValueError("Conflicting archived episode object")
+                    records.append({"path": key, "kind": "artifact", "sha256": checksum, "bytes": len(data)})
+            records.sort(key=lambda row: row["path"])
         value = {
             "schema": archive.LEGACY,
             "source_id": source_id,
@@ -347,7 +365,8 @@ def _publish_snapshot(root, destination, source_id, source_commit, prior):
             sync_directory(vault / "objects")
         sync_directory(vault / "databases")
         sync_directory(vault)
-        recheck_inventory(root, captured)
+        recheck_inventory(root, captured, sources=native_episodes.sources)
+        files.recheck_files(((root / key, key) for key in owners), owners)
         for item in list(vault.iterdir()):
             if item.name != "snapshot.json":
                 publish_new(item, destination / item.name)

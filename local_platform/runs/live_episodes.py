@@ -9,10 +9,13 @@ from contextlib import contextmanager
 from itertools import islice
 from threading import Lock
 
+from local_platform.native.serde import digest
 from local_platform.read_cache import ReadCache
 from .native_files import EvidenceChanged, _directories, _file_identity, _finalized_mp4, _PinnedVideo, _read_record, _READ
 
 _JOURNALS = {"libero_native", "robotwin_serial_native", "simpler_native"}
+ARCHIVE = "archived-episodes.json"
+ARCHIVE_LIMIT = 8 * 1024**2
 _ERRORS = (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError)
 _MAX_BYTES = 4 * 1024**2
 _RECORDS = ReadCache(max_entries=1024, max_bytes=32 * 1024**2, weight=lambda record: record[1])
@@ -186,11 +189,57 @@ def _current_episode(directory, run, completed):
     return None
 
 
-def live_progress(root, run, *, detail):
+def archive_binding(run, evidence_digest):
+    """Bind the display copy to this attempt without retaining a process registry."""
+    namespace = run["source_kind"].removesuffix("_native")
+    return digest(["native-episode-history.v1", run["source_kind"], run["id"],
+                   run[namespace + "_execution_id"], run[namespace + "_stream_id"],
+                   run["status"], run.get("task_id"), run["episodes"], run.get("seed"), run.get("max_steps"),
+                   run.get("execution_binding"), evidence_digest])
+
+
+def completed_rows(root, run):
+    """Freeze only the completed prefix. Never reuse a poller's previous observation."""
+    with _owned(root, run) as directory:
+        yield from _rows(directory, run, include_videos=True)
+
+
+def _decode_archive(data):
+    record = json.loads(data)
+    return record, digest(record["evidence"])
+
+
+def _archived_rows(directory, run):
+    record, checksum = _read_record(directory, ARCHIVE, ARCHIVE_LIMIT, cache=_RECORDS, decode=_decode_archive)
+    evidence = record["evidence"]
+    if (record["binding"] != archive_binding(run, checksum) or not isinstance(evidence["episodes"], list)
+            or len(evidence["episodes"]) > run["episodes"]):
+        raise ValueError("Archived evidence differs from the recorded attempt")
+    yield from evidence["episodes"]
+    if evidence["incomplete"]:
+        raise ValueError("Invalid record after completed episodes")
+
+
+@contextmanager
+def _history(root, run, files, *, include_videos, allow_previous=False):
+    native = Path(root) / run["id"] / "native"
+    if (run["status"] in {"failed", "cancelled"} and not (run.get("result") or {}).get("cases")
+            and re.fullmatch(r"[a-f0-9]{16}", run["id"])
+            and (files is not None or not os.path.lexists(native / "processes.json"))):
+        if files is not None and not files.hydrate(native / ARCHIVE, max_bytes=ARCHIVE_LIMIT):
+            raise FileNotFoundError(ARCHIVE)
+        with _directories(native.absolute().parts) as directory:
+            yield directory, _archived_rows(directory, run)
+    else:
+        with _owned(root, run) as directory:
+            yield directory, _rows(directory, run, include_videos=include_videos, allow_previous=allow_previous)
+
+
+def live_progress(root, run, *, detail, domain_files=None):
     result = {"completed_episodes": 0}
     try:
-        with _owned(root, run) as directory:
-            for sequence, row in enumerate(_rows(directory, run, include_videos=detail, allow_previous=True)):
+        with _history(root, run, domain_files, include_videos=detail, allow_previous=True) as (directory, rows):
+            for sequence, row in enumerate(rows):
                 if detail:
                     urls = {camera: f"/api/runs/{run['id']}/live-videos/{sequence}/{camera}" for camera in row["videos"]}
                     result.setdefault("native_episodes", []).append({"episode_index": row["episode_index"], "task_id": row["task_id"],
@@ -207,18 +256,21 @@ def live_progress(root, run, *, detail):
     return result
 
 
-def live_video(root, run, sequence, camera):
+def live_video(root, run, sequence, camera, *, domain_files=None):
     try:
         if not 0 <= sequence < run["episodes"] or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", camera):
             raise ValueError("Invalid episode or camera")
-        with _owned(root, run) as directory:
-            row = next(islice(_rows(directory, run, include_videos=True), sequence, None), None)
+        with _history(root, run, domain_files, include_videos=True) as (directory, rows):
+            row = next(islice(rows, sequence, None), None)
             if row is None:
                 raise ValueError("Episode is not complete")
             video = row["videos"][camera]
             path = Path(video["path"])
             if path.is_absolute() or ".." in path.parts or path.suffix != ".mp4":
                 raise ValueError("Invalid native video path")
+            if domain_files is not None and run["status"] in {"failed", "cancelled"}:
+                if not domain_files.hydrate(Path(root) / run["id"] / "native" / path, max_bytes=video["size_bytes"]):
+                    raise ValueError("Missing archived video")
             with _directories((".", *path.parts[:-1]), directory) as parent:
                 with os.fdopen(os.open(path.name, _READ, dir_fd=parent), "rb") as clip:
                     info = os.fstat(clip.fileno())

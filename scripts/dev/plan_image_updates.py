@@ -94,6 +94,9 @@ CONTROL_MODULES = {
     "local_platform/models/serial_catalog.py", "local_platform/robotwin_serial/api.py",
     "local_platform/robocasa_serial/api.py",
 } | {
+    # The HTTP history reader is distinct from the worker's journal and video writers.
+    "local_platform/runs/" + name + ".py" for name in ("api", "presentation", "live_episodes")
+} | {
     # Resource retention operates on the controller's index. Inspection and unknown backends stay shared.
     "local_platform/resource_files/" + name + ".py" for name in ("gc", "gc_api", "object_cache")
 } | {

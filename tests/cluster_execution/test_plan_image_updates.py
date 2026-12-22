@@ -200,6 +200,17 @@ def test_cluster_admission_wiring_changes_only_controller(repo):
     assert set(change["roles"]["control"]["paths"]) == wiring
 
 
+def test_history_queries_do_not_invalidate_execution_images(repo):
+    changes = {"local_platform/runs/" + name + ".py" for name in ("api", "presentation", "live_episodes")}
+    commit(repo, **{path: "archived display" for path in changes})
+    result = updates.plan(repo, "HEAD", base="HEAD^")
+    assert scope(result) == {"control"} and not scope(result, "hold")
+    assert set(result["roles"]["control"]["paths"]) == changes
+    # A storage or worker format change still needs runtime validation.
+    commit(repo, **{"local_platform/native/live_progress.py": "changed journal writer"})
+    assert len(scope(updates.plan(repo, "HEAD", base="HEAD^"))) == 21
+
+
 def test_serial_catalog_changes_leave_worker_model_validation_bound(repo):
     catalog = {"local_platform/models/serial_catalog.py", "local_platform/robotwin_serial/api.py",
                "local_platform/robocasa_serial/api.py"}
