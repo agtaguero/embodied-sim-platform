@@ -123,7 +123,7 @@ def test_reject_ambiguous_tool_pins(bad):
 
 
 @pytest.mark.parametrize("command", ["plan_cpu_checks", "check_workstation_pilot", "plan_workstation_storage",
-                                     "seed_recovery", "manage_release_images"])
+                                     "seed_recovery", "manage_release_images", "plan_gpu_plugin"])
 def test_workstation_tools_use_only_the_yaml_sources_in_the_pinned_control_wheel(tmp_path, command):
     launch, scratch = fixture(tmp_path, command=command, pilot=True)
     run = launch("-ISB", command=command)

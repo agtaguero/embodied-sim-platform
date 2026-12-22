@@ -14,7 +14,8 @@ from zipfile import BadZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 YAML_TOOLS = (
-    "plan_cpu_checks", "plan_workstation_storage", "check_workstation_pilot", "seed_recovery", "manage_release_images",
+    "plan_cpu_checks", "plan_workstation_storage", "check_workstation_pilot",
+    "seed_recovery", "manage_release_images", "plan_gpu_plugin",
 )
 COMMANDS = YAML_TOOLS + (
     "plan_candidate_materials", "ingest_candidate_wheels", "check_candidate_sources", "check_candidate_wheels",

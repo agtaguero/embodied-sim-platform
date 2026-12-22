@@ -295,8 +295,9 @@ python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_
 替换为 `python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_SHA256" TOOL`。
 标准错误第一行记录选中的清单、锁和工具摘要，标准输出和退出状态保留所选工具的语义。
 候选构建工具从[平台锁](../../config/requirements/local.lock.txt)选择通用的 `packaging` wheel，Python 3.10 另取 `tomli`。
-`plan_cpu_checks`、`plan_workstation_storage`、`check_workstation_pilot`、`seed_recovery` 和
-`manage_release_images` 只用控制镜像锁定的 CPython 3.10 Linux 版 PyYAML wheel。工具批次应包含这份原件。
+`plan_cpu_checks`、`plan_workstation_storage`、`check_workstation_pilot`、`seed_recovery`、
+`manage_release_images`、[设备插件规划工具](../design/local-workstation-k3s.md#离线复核设备插件) `plan_gpu_plugin`
+只用控制镜像锁定的 CPython 3.10 Linux 版 PyYAML wheel。工具批次应包含这份原件。
 入口核对版本、摘要、文件名及平台标签，从临时 ZIP 导入纯 Python 模块，不加载编译扩展。
 先用只读的 `manage_release_images catalog` 核对角色。涉及现场的子命令仍需对应的站点配置、授权和外部工具。
 退出时清理临时副本，不安装、不从用户环境或网络补件。子命令的独立校验、构建前置条件和授权边界保持不变。

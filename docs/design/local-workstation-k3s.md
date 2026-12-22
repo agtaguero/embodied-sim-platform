@@ -285,6 +285,43 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 参见 [Kubernetes API 列表分页](https://kubernetes.io/docs/reference/using-api/api-concepts/#retrieving-large-results-sets-in-chunks)
 和 [Pod 状态字段](https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/)。
 
+#### 离线复核设备插件
+
+只在自管、人工核对 GPU 标签的节点使用这组示例。已有设备插件的集群先核对现役配置，避免重复注册。
+本机使用 [NVIDIA 官方 Chart 0.20.2](https://github.com/NVIDIA/k8s-device-plugin/tree/v0.20.2/deployments/helm/nvidia-device-plugin)，
+[索引](https://nvidia.github.io/k8s-device-plugin/index.yaml)中的包摘要为
+`55d4644eee1e3bacc9ec75ce7fa7032b6c23cc38a6babfdc9f09d175efc98526`。
+先核对本地包 `PLUGIN_CHART`，另从站点清单取得同版、匹配节点架构的
+`PLUGIN_IMAGE`（完整的 `registry/repository@sha256:…`）。模板检查不拉取镜像，也不证明镜像版本、签名或可用性。
+
+[规划工具](../../scripts/dev/plan_gpu_plugin.py)每次只指定一种模式。选 `exclusive` 或 `paired-time-slicing`，
+分别输出到新的私有目录。运行时类默认 `nvidia`，可用 `--runtime-class` 显式指定。
+下面只检查合成值与本地渲染结果。使用独立的 kubeconfig 和 Helm 目录，`KUBE_VERSION` 取目标 Kubernetes 版本。
+
+```bash
+tool=(python3 -I -S -B scripts/dev/run_candidate_tool.py --tools "$CATALOG" "$CATALOG_SHA256" plan_gpu_plugin)
+"${tool[@]}" --mode "$MODE" --config-only > "$OUT/plugin.json"
+"${tool[@]}" --mode "$MODE" --image "$PLUGIN_IMAGE" > "$OUT/values.json"
+helm lint "$PLUGIN_CHART" -n gpu-checks -f "$OUT/values.json" --kube-version "$KUBE_VERSION"
+helm template gpu-review "$PLUGIN_CHART" -n gpu-checks -f "$OUT/values.json" \
+  --kube-version "$KUBE_VERSION" > "$OUT/plugin.yaml"
+sha256sum "$OUT/plugin.yaml"
+"${tool[@]}" --mode "$MODE" --image "$PLUGIN_IMAGE" --rendered "$OUT/plugin.yaml" "$RENDER_SHA256"
+```
+
+最后一步使用独立保存的渲染摘要。它核对配置选择、镜像、运行时、节点读取规则与关键容器参数。
+分时模式的 `plugin.json` 可交给上节的 `--plugin`。以下事项仍需在站点处理。
+
+- `nvidia.com/device-plugin.config` 用于选定插件模式。未启用自动发现时，须独立验证物理卡与
+  Chart 的节点亲和条件，例如 `nvidia.com/gpu.present=true`。应用的
+  `execution.sim-platform.io/gpu-sharing` 单独登记，等实际节点标签、资源和设备分配核验通过再允许调度。
+- 仅写 ConfigMap 时，官方模板可能给主插件和配置容器额外能力。示例还在 Chart 层指定
+  `migStrategy=none` 和 `deviceListStrategy=envvar`。本机渲染的这两处均未请求 `SYS_ADMIN`。
+- 该版[另生成 MPS DaemonSet](https://github.com/NVIDIA/k8s-device-plugin/blob/v0.20.2/deployments/helm/nvidia-device-plugin/templates/daemonset-mps-control-daemon.yml)，
+  其中两个容器要求特权，使用宿主 PID 空间。核对报告中的 `mps`、节点选择条件与实际节点，
+  确认目标池没有 `nvidia.com/mps.capable=true` 或运行中的 MPS 工作负载。未经权限审核不得应用整份模板。
+  本检查不改标签、不授予权限、不评估集群其他工作负载。自动发现及已有插件的配置另行核对。
+
 #### 从六份离线证据生成双容器探针
 
 用[探针工具](../../scripts/dev/plan_gpu_probe.py)先核对设备和资源申请。六份原件各用一个绝对路径和一个
