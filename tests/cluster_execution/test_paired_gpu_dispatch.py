@@ -78,6 +78,7 @@ def test_single_worker_and_cpu_companions_cannot_enter_the_shared_pool(candidate
 
 @pytest.mark.parametrize("section, key, value", [
     ("labels", "nvidia.com/gpu.count", "2"), ("labels", "nvidia.com/gpu.memory", "20479"),
+    ("labels", "nvidia.com/gpu.memory", "20_480"), ("labels", "nvidia.com/gpu.memory", 20480),
     ("labels", "nvidia.com/gpu.replicas", "3"), ("labels", "nvidia.com/gpu.sharing-strategy", "mps"),
     ("labels", "nvidia.com/mig.strategy", "mixed"), ("labels", check.MODE, "exclusive"),
     ("capacity", check.GPU, "1"), ("allocatable", check.GPU, "1"),
@@ -155,6 +156,13 @@ def test_render_and_readback_freeze_two_shared_units_but_no_initializer_device(r
             amounts = container["resources"][kind]
             assert amounts[check.SHARED] == "1" and check.GPU not in amounts
     rig.executor._validate_pod_spec(attempt, pod)
+    # API-injected defaults may repeat the Pod identity, never override it.
+    enriched = deepcopy(pod)
+    enriched["spec"]["shareProcessNamespace"] = False
+    for part in (*enriched["spec"]["containers"], *enriched["spec"]["initContainers"]):
+        part["securityContext"] = dict(part["securityContext"], privileged=False,
+                                       runAsUser=profile.run_as_user, runAsGroup=profile.run_as_group)
+    rig.executor._validate_pod_spec(attempt, enriched)
     for kind, section, idx, resource in (("requests", "containers", 0, check.GPU),
                                           ("limits", "containers", 1, check.SHARED),
                                           ("limits", "initContainers", 0, check.SHARED)):
@@ -162,6 +170,24 @@ def test_render_and_readback_freeze_two_shared_units_but_no_initializer_device(r
         tampered["spec"][section][idx]["resources"][kind][resource] = "2"
         with pytest.raises(AttemptFenced, match="resources"):
             rig.executor._validate_pod_spec(attempt, tampered)
+
+    for section, idx, change in (("containers", 0, {"runAsGroup": 0}),
+                                 ("containers", 1, {"runAsUser": 0}),
+                                 ("initContainers", 0, {"privileged": True}),
+                                 ("containers", 1, {"capabilities": {"drop": ["ALL"], "add": ["SYS_ADMIN"]}})):
+        different = deepcopy(enriched)
+        different["spec"][section][idx]["securityContext"].update(change)
+        with pytest.raises(AttemptFenced):
+            rig.executor._validate_pod_spec(attempt, different)
+
+    different = deepcopy(pod)
+    different["spec"]["shareProcessNamespace"] = True
+    with pytest.raises(AttemptFenced):
+        rig.executor._validate_pod_spec(attempt, different)
+    different = deepcopy(pod)
+    different["spec"]["containers"][0]["volumeDevices"] = [{"devicePath": "/dev/test", "name": "extra"}]
+    with pytest.raises(AttemptFenced):
+        rig.executor._validate_pod_spec(attempt, different)
 
 
 @pytest.mark.parametrize("role", ["policy", "simulator"])

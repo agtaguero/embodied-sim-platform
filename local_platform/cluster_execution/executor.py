@@ -621,7 +621,7 @@ class ClusterExecutor(AttemptProtocol):
         for container, plan in zip((*containers, *initializers), (*desired["containers"], *desired["initContainers"]),
                                    strict=True):
             self._validate_resources(container.pop("resources", {}), plan.pop("resources"))
-            self._validate_launch(container, plan)
+            self._validate_launch(container, plan, desired.get("securityContext", {}))
         # Kubernetes may normalize a requested capacity (for example Mi to Gi).
         for volumes in (actual.get("volumes", []), desired["volumes"]):
             for volume in volumes:
@@ -640,11 +640,19 @@ class ClusterExecutor(AttemptProtocol):
         if not _contains(actual, desired):
             raise AttemptFenced("Worker Pod image, command, storage or device contract changed")
         if (actual.get("hostPID") or actual.get("hostIPC") or actual.get("hostNetwork")
-                or actual.get("ephemeralContainers")):
-            raise AttemptFenced("Worker Pod acquired unbudgeted containers or host namespaces")
+                or actual.get("shareProcessNamespace") or actual.get("ephemeralContainers")):
+            raise AttemptFenced("Worker Pod acquired unbudgeted containers or shared namespaces")
 
     @staticmethod
-    def _validate_launch(container, plan):
+    def _validate_launch(container, plan, identity):
+        # The API may repeat Pod defaults on a container. The effective
+        # identity and device access must match those of the frozen worker.
+        security = container.get("securityContext", {})
+        if (container.get("volumeDevices") or security.get("privileged")
+                or security.get("capabilities", {}).get("add")
+                or any(k in identity and security.get(k, identity[k]) != identity[k]
+                       for k in ("runAsUser", "runAsGroup"))):
+            raise AttemptFenced("Worker container identity or device access differs from the frozen Job")
         if (container.get("args", []) != plan.get("args", [])
                 or container.get("workingDir", "") != plan.get("workingDir", "")
                 or any(container.get(k) for k in ("envFrom", "lifecycle", "restartPolicy", "restartPolicyRules",

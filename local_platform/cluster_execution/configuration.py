@@ -101,7 +101,10 @@ class GPUClass:
         try:
             physical = int(labels["nvidia.com/gpu.count"])
             exposed = int(node["status"]["capacity"][self.resource_name])
-            memory = int(labels["nvidia.com/gpu.memory"])
+            label = labels["nvidia.com/gpu.memory"]
+            if not isinstance(label, str) or not label.isascii() or not label.isdecimal():
+                raise ValueError("Expected GPU memory in decimal MiB")
+            memory = int(label)
             replicas = int(labels.get("nvidia.com/gpu.replicas", "1"))
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("GPU node lacks verified physical count and memory metadata") from exc

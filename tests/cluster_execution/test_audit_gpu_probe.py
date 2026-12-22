@@ -332,6 +332,17 @@ def test_reject_placement_injection_in_saved_probe(tmp_path, evidence, field, va
             spec.pop(field)
 
 
+def test_probe_cannot_override_the_planned_process_identity(tmp_path, inputs):
+    planned = probe.draft(**samples.pinned(tmp_path, inputs))["job"]["spec"]["template"]["spec"]
+    actual = deepcopy(planned)
+    side = actual["containers"][1]["securityContext"]
+    side["runAsUser"] = planned["securityContext"]["runAsUser"]
+    audit._spec(actual, planned, template=False)
+    side["runAsUser"] += 1
+    with pytest.raises(AttemptFenced):
+        audit._spec(actual, planned, template=False)
+
+
 def test_default_tolerations_are_compatible_with_the_frozen_runtime(tmp_path, inputs):
     samples.runtime_inputs(inputs)
     planned = probe.draft(**samples.pinned(tmp_path, inputs))["job"]["spec"]["template"]["spec"]

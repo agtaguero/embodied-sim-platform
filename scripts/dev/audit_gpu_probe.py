@@ -26,11 +26,11 @@ def _spec(actual, expected, *, template):
     if "tolerations" in expected:
         spec["tolerations"] = expected["tolerations"]
     for container, plan in zip(spec["containers"], expected["containers"], strict=True):
-        ClusterExecutor._validate_launch(container, plan)
+        ClusterExecutor._validate_launch(container, plan, expected["securityContext"])
         ClusterExecutor._validate_resources(container["resources"], plan["resources"])
         container["resources"] = plan["resources"]
-        if container.get("volumeDevices") or any(m.get(k) for m in container["volumeMounts"]
-                                                for k in ("subPath", "subPathExpr", "readOnly", "mountPropagation")):
+        if any(m.get(k) for m in container["volumeMounts"]
+               for k in ("subPath", "subPathExpr", "readOnly", "mountPropagation")):
             raise ValueError("Unplanned probe mounts")
     for volume, plan in zip(spec["volumes"], expected["volumes"], strict=True):
         scratch = volume["emptyDir"]
