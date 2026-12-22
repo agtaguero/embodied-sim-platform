@@ -406,7 +406,7 @@ python -m local_platform.migration.evaluation_inputs \
 上传时只有经过账本校验的冻结 Job 同时证明任务、请求和固定卷匹配，才从临时盘计量中扣除已挂载的固定输入。
 这适用于完整的评测副本和独立的生成缓存。仅声明权重 PVC、旧 Job 无卷标记或副本不完整时仍按全量计费。
 
-**RoboDojo 的外置 Kit 扩展。** 给 `pi05-robodojo` 登记完整的场景和模型副本，以及对应的
+**RoboDojo 的外置 Kit 扩展和相机材料。** 给 `pi05-robodojo` 登记完整的场景和模型副本，以及对应的
 `model_input_claims`。在源 PVC 的根下单独准备 `robodojo-kit/<lock_sha256>/3`，
 与场景对象目录平级。`lock_sha256` 取自[构件库读回回执](release-images.md#离线还原评测源码)中的
 [扩展锁](../../config/runtime-specs/robodojo/image-inputs/kit-extensions.lock.json)原文摘要。
@@ -414,8 +414,21 @@ python -m local_platform.migration.evaluation_inputs \
 `--verify` 复核。确保仿真进程的运行 UID 能逐级访问，保留清单内原有权限。无需按任务、
 种子或镜像版本另存一份。更新锁时保留旧目录，直到所有引用和回退点解除。
 
-有完整副本时，编排器仅在仿真容器的 Isaac Sim 扩展位置只读挂载这个子目录。
-初始化容器和策略容器都不挂载 Kit。其他布局须在同一位置提供相同的只读内容。
+同一源 PVC 还要提供 `robodojo-kit/<camera_sha256>/camera`，摘要单独取自
+[相机材料锁](../../config/runtime-specs/robodojo/image-inputs/camera-materials.lock.json)原文。
+使用同一工具的 `--camera-materials` 模式还原并核对九个原件，包括三份材质和六份纹理。
+目录与扩展目录分开，不能共用锁摘要。具备复制权时可按以下方式核对两个目录。
+
+```sh
+python -B -m scripts.dev.robodojo_kit_store --store "$MATERIALS" \
+  --verify "$SOURCE_PVC/robodojo-kit/$KIT_LOCK_SHA256/3"
+python -B -m scripts.dev.robodojo_kit_store --store "$MATERIALS" --camera-materials \
+  --verify "$SOURCE_PVC/robodojo-kit/$CAMERA_LOCK_SHA256/camera"
+```
+
+有完整副本时，编排器只在仿真容器挂载这两个只读目录。初始化容器和策略容器都不挂载这两组材料。
+其他布局须在各自的运行位置提供相同的只读内容。
+[相机检查](../../local_platform/robodojo/camera_materials.py)会核对材料锁、相机目录的只读状态和每个文件的大小及摘要。
 [运行时检查](../../local_platform/robodojo/kit.py)在模型检查前核对两组扩展的实际文件、模式和摘要，
 在新 Pod 执行前再核一次，防止换卷或扩展发生变化。它不在列表查询时读盘，也不需要解压原包。
 通过只读检查后仍需单独核对许可证、原生启动和三个检查点的实际表现。

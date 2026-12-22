@@ -614,6 +614,12 @@ python -B -m scripts.dev.check_oft_inputs \
 这是外置运行时输入，不加入构建目录链，也不更改正在使用的环境或挂载。软件构建和材料核对都
 不启动 Kit，不接受许可，也不证明资产加载、策略前向或集群评测已通过。
 
+相机支架还需要[锁定的三份 MDL 和六份纹理](../../config/runtime-specs/robodojo/image-inputs/camera-materials.lock.json)。
+用同一个入库工具，给上述两条命令分别追加 `--camera-materials`，将原件根与读回目录换为对应的相机目录。
+保留锁中的相对路径。两批分别恢复到发布输入卷的 `robodojo-kit/<扩展锁摘要>/3` 和
+`robodojo-kit/<相机锁摘要>/camera`。[任务挂载](../../local_platform/cluster_execution/executor.py)只给仿真侧提供只读目录。
+只核对扩展无法证明相机可用，还要在获准的原生环境中检查材质加载、各路图像和策略输入。
+
 `bench-robodojo` 同时按[源码清单](../../config/runtime-specs/robodojo/image-inputs/sources.lock.json)内的
 `editable_sources` 顺序检查五个 IsaacLab 项目和 cuRobo。报告的 `workspace.projects` 分开列出构建依赖
 和运行依赖与外部锁的冲突。源码检查成功只说明选定的文件可以还原。核对这两类冲突后，还要在目标解释器
@@ -733,6 +739,33 @@ Helm 使用隔离配置离线渲染，Nginx 仅监听测试套接字，Node 检�
 `groups.recovery.independent_revisions` 记录双端核对的修订数。两处目录在同一临时文件系统，
 不能证明硬盘失效时的恢复能力。缺材料、用例跳过、重启读回异常或镜像清理失败均不签发补测结果。
 补测不会生成通用软件回归凭据，无法核实站点网络、持久卷可靠性、节点重启恢复或正式发布资格。
+
+**按用例核对覆盖。** 在撤回本机普通镜像前，分别对 `worker-lerobot-export`、`bench-libero`、`gen-maniskill`
+运行[角色补测](../../scripts/dev/regression_roles.py)。三组分别核对导出与读回、并行评测指标、官方动作封装。
+每次只选一个角色，传入同一提交的材料暂存回执和仍可检查的本机构建回执。测试工具在另一构件库时加上
+`--test-inputs "$TEST_INPUTS" "$INPUTS_SHA256" --test-catalog-chain "$TEST_CHAIN" "$TEST_CHAIN_SHA256"`。
+
+```bash
+python3 -B -S -m scripts.dev.regression_roles --commit "$MAIN_COMMIT" --role "$ROLE" \
+  --inputs "$INPUTS" "$INPUTS_SHA256" --catalog-chain "$CHAIN" "$CHAIN_SHA256" \
+  --staged "$STAGED" "$STAGED_SHA256" --existing "$LOCAL_RECEIPT" "$LOCAL_RECEIPT_SHA256" \
+  --output "$ROLE_RUN_DIR"
+```
+
+以独立保存的摘要读回七份回执。下列路径都指向绝对文件名，各次运行的目录和测试报告需完整保留。
+
+```bash
+python3 -B -S -m scripts.dev.regression_coverage --commit "$MAIN_COMMIT" \
+  --runner "$RUNNER" "$RUNNER_SHA256" --checks "$SERVICES_ALL" "$SERVICES_ALL_SHA256" \
+  --checks "$MESA" "$MESA_SHA256" --checks "$SOURCES" "$SOURCES_SHA256" \
+  --checks "$EXPORT_CHECKS" "$EXPORT_SHA256" --checks "$LIBERO_CHECKS" "$LIBERO_SHA256" \
+  --checks "$MANISKILL_CHECKS" "$MANISKILL_SHA256"
+```
+
+[汇总器](../../scripts/dev/regression_coverage.py)接收一份 `runner.json`、一份 `service-checks.json`、
+两份 `native-checks.json` 和三份 `role-checks.json`。它按收集到的用例标识去重、检查缺项，避免直接相加掩盖跳过项。
+退出码 0 表示该提交的本轮收集范围已覆盖，1 表示仍缺用例或分组，2 表示证据不合格。
+集群调度、模型前向、正式数据库迁移和发布回退另行验收。
 
 已有开发环境时也可直接用已核验的开发解释器在干净工作树运行，输出路径取仓库外尚不存在的私有目录。
 测试使用独立临时数据根。与 CI 软件任务相同，设置已固定的 Panda 素材路径。
@@ -1204,6 +1237,10 @@ python3 -B -m scripts.dev.plan_cpu_checks \
 
 #### 首站三个 CPU 角色的现场验收
 
+用与 `control` 同一提交的维护工具准备首站。控制镜像的[检查命令](../../scripts/dev/pilot_image_checks.py)
+按顺序核对每份业务迁移的摘要，并检查空站磁盘登记入口的调用参数。变更 SQL、登记入口或检查命令后重新生成验收作业。
+旧镜像即使能启动 API，也不能据此取得新版本的写库资格。池配置实际写入前还须核对目标库的迁移状态。
+
 以下操作需要已获授权的隔离站点。上述预审、Job 文件、离线回放和本机 Docker 读回都不能签发现场资格。
 仅在尚无已验账本和待办日志的首站，使用同一份站点配置和原文件绝对路径。
 
@@ -1239,6 +1276,28 @@ Chart 为其他字段补齐默认值不影响参数核对。若缺少首单操�
 升级前再次读取。若中断时仍在原种子，可核对待办并重试原计划。若已到目标，先读回该次部署，
 再用 `confirm` 核实同一份待办。若自动回滚已产生更高修订，保留待办、现场记录及镜像。
 首版没有已验槽，不得凭版本号直接撤单或改投另一计划。
+
+#### 首次升级失败后核对种子
+
+保留原 `pending.json` 和 `prepared-image-values.json`。在私有目录另存站点设置、Helm 历史、当前状态，
+以及种子、失败修订、恢复修订各自的用户值、生效值和原始清单。先用
+[`python3 -B -m scripts.dev.seed_recovery`](../../scripts/dev/seed_recovery.py) 离线诊断。
+`--site`、`--pending`、`--prepared`、`--history`、`--status` 各接原文件绝对路径与独立摘要。
+三次 `--snapshot` 各接修订号（如 `r1`）、用户值文件与摘要、生效值文件与摘要、清单文件与摘要。
+缺原种子摘要要单独复核，不得根据新现场反填历史。离线诊断不变更待办，也不批准重新预留。
+
+仅在原种子 `r1`、首升失败 `r2`、恢复完成 `r3`，且获准现场复核后，才走[同批原样重试](../../scripts/dev/seed_replan.py)。
+用原三组回执生成 `r4` 计划，沿用原预审、`r1` 草案和正式参数。以下操作会写站点日志，需单独授权。
+
+```bash
+python3 -B scripts/dev/manage_release_images.py reserve --site "$SITE_CONFIG" "$PLAN_R4" \
+  --from none --values "$VALUES_R2" --cpu-review "$REVIEW" "$REVIEW_SHA256" \
+  --cpu-plan "$PLAN_R1" "$PLAN_R1_SHA256" --after-failed-cpu-pilot "$PENDING_SHA256" "$OVERLAY_SHA256"
+```
+
+最后两项是原 `r2` 待办和镜像覆盖文件的字节摘要。程序对照历史、当前工作负载、两座镜像库和原始资格，
+在 `cpu-pilot-failed-r2.json` 留存原记录。该预留不复制标签。成功后仍须单独完成 `prepare` 再 `promote`。
+此入口不更换镜像或配置。现场不符时停止，保留失败记录和回退内容。
 
 ### 从站点批次生成更新计划
 
@@ -1424,6 +1483,10 @@ python3 "$release" discard --site "$site" --completed-build "$ABANDONED_RECEIPT"
 本机配置 ID 和登记回执。它不会同步正式标签、替换旧站地址或处理其他角色的过期版本。
 一个候选摘要还有其他库内标签，或仍有已知消费者时保留。回执、标签或引用在操作中改变时，先核对剩余状态再续做。
 清理期间须保持单一写端，其他集群、离线构建和恢复点的引用仍须登记。只有配置 ID 的测试镜像不能走这条路径。
+
+核对[任务引用](../../scripts/dev/check_release_task_images.py)时要包含尚未派发的排队任务、执行中任务和仍待回收的尝试。
+同伴镜像与已冻结 Job 的初始化镜像都可能继续占用旧摘要。核对[模型和资源池](../../scripts/dev/check_release_model_bindings.py)时，
+更换服务路由须检查目标配置的就绪模型与封存资格，保留现役注册仍依赖的绑定。核对失败应先排查任务和模型，不得直接清理旧版。
 
 模型资格绑定最终正式地址。候选镜像通过 Job 验收后，手工计划可执行 `reserve --site "$site" plan.json --from "$CURRENT_REVISION" --values values.json`。固定站点计划沿用原 `--plan-sha256`、`--from` 和 `--accepted-values`，先执行 `reserve`。预留保护候选和正式内容，保留两版已接受镜像。验收任务可以按正式地址读取预留摘要。取消时执行 `withdraw`。
 
