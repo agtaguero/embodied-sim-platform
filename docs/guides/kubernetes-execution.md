@@ -402,7 +402,14 @@ python -m local_platform.migration.evaluation_inputs \
   --profile "$PROFILE" --area model --claim-root "$MODEL_PVC"
 ```
 
-源输入使用 `--area source` 并指向源 PVC。已登记只读副本时，临时存储预算覆盖作业小文件及输出。
+源输入使用 `--area source` 并指向源 PVC。首次发布预留源 ZIP 与展开目录同时存在的空间。
+模型副本从私有临时目录原子发布，发布者和运行者宜使用同一 UID。切成只读挂载后，
+用实际运行身份执行同一命令并追加 `--verify-only`。该模式要求已登记 seal，
+根据固定对象版本、运行根和卷上文件内容完整重算，既不取回对象载荷，也不签发或覆盖 seal。
+核对 `verified_existing=true`。缺件、错版或读不到目录时，先检查绑定和挂载，保留原副本。
+此检查适合发布、恢复和变更后复核，不能当作列表查询，也不能替代任务入口的验证。
+
+已登记只读副本时，临时存储预算覆盖作业小文件及输出。
 上传时只有经过账本校验的冻结 Job 同时证明任务、请求和固定卷匹配，才从临时盘计量中扣除已挂载的固定输入。
 这适用于完整的评测副本和独立的生成缓存。仅声明权重 PVC、旧 Job 无卷标记或副本不完整时仍按全量计费。
 
@@ -486,6 +493,19 @@ python3 -m scripts.dev.prepare_robotwin_source \
 VLA、RoboTwin、RoboCasa 的注册和完整资格流水线在同一 Pod 中执行；包括安装身份检查、
 原生输入捕获、真实 checkpoint forward、结束身份复核和子进程回收。原资格代码使用 Pod
 内存中的模型仓储，不打开控制面 SQLite。控制面只保存经过封存读回的新证明。
+
+在 RoboTwin 的独立策略镜像中，用[安装入口](../../scripts/setup/setup_robotwin_pi05_binding.py)
+准备绑定。模型、源码和分词器只读挂到运行时使用的位置。输出路径须为输入目录外的新文件。
+先从已安装的官方检查点核实资产 ID，不能根据目录顺序推断。
+
+```bash
+python -B /app/scripts/setup/setup_robotwin_pi05_binding.py --policy-only \
+  --model-root "$MODEL_ROOT" --source-root "$OPENPI_SOURCE" --model-python "$MODEL_PYTHON" \
+  --tokenizer-path "$TOKENIZER" --asset-id "$ASSET_ID" --binding-path "$NEW_BINDING"
+```
+
+核对 `status=binding_prepared` 和实际输出文件，再按模型布局封存。仅导入
+`local_platform.robotwin_execution.installation` 不会执行入口。生成绑定不授予模型资格。
 
 双容器 RoboTwin 的 `topology.transport_sha256` 同时绑定控制通道脚本和预热脚本。
 在本次控制器源码目录执行以下命令，将输出值登记到新 profile，再验证所选模型。
