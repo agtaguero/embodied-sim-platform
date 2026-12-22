@@ -3,17 +3,16 @@
 import argparse
 from hashlib import sha256
 import json
-from pathlib import Path
 from urllib.parse import urlsplit
 
 import yaml
 
 from local_platform.cluster_execution.models import dns_label
 from scripts.dev import build_staged_image as inputs, image_promotion, release_inventory
+from scripts.dev import plan_workstation_storage as storage
 from scripts.dev.plan_cpu_checks import pilot_worker
-from scripts.dev.plan_workstation_storage import ROLES, workspace
 
-KUBE = Path(__file__).resolve().parents[2] / "config/kubernetes"
+KUBE = storage.KUBE
 DATA = {"postgresql": ("postgres", 5432, "db"), "seaweedfs": ("s3", 8333, "data")}
 ATTEMPT = "execution.sim-platform.io/attempt"
 
@@ -123,6 +122,7 @@ def _files(pod, container):
     mounts = _index(container["volumeMounts"], "name")
     _expect(mounts.keys() <= volumes.keys(), "unbound volume")
     for name, volume in volumes.items():
+        _expect("ephemeral" not in volume, "unbudgeted ephemeral PVC")
         if "persistentVolumeClaim" in volume:
             _expect(not volume["persistentVolumeClaim"].get("readOnly") and name in mounts
                     and not mounts[name].get("readOnly"), "writable pilot claim")
@@ -171,7 +171,7 @@ def _controls(app, values, endpoints, namespace, release):
     endpoints["worker"] = (config["namespace"], {**config["labels"], ATTEMPT: "allocation"})
     _expect(("ServiceAccount", config["namespace"], values["workerServiceAccount"]) in app, "worker account")
     secrets = {"database": set(), "objects": set()}
-    for role in ROLES:
+    for role in storage.ROLES:
         name = release + "-" + role
         spec = app["Deployment", namespace, name]["spec"]
         template = spec["template"]
@@ -258,9 +258,7 @@ def _postgres(data, namespace, server, files, example, hba, bootstrap):
 
 def _servers(data, endpoints, namespace, replicas, bootstrap):
     claims = set()
-    docs = list(yaml.safe_load_all((KUBE / "workstation-data.example.yaml").read_text()))
-    examples = {d["metadata"]["name"]: d for d in docs if d["kind"] == "StatefulSet"}
-    hba, = (d for d in docs if d["kind"] == "ConfigMap")
+    examples, hba = storage.pilot_data_templates()
     for name, (target, port, volume) in DATA.items():
         server = data["StatefulSet", namespace, name]
         spec = server["spec"]
@@ -282,7 +280,8 @@ def _servers(data, endpoints, namespace, replicas, bootstrap):
         files = _files(pod, container)
         volumes, mounts, persistent = files
         example = baseline["spec"]["template"]["spec"]
-        _expect(set(persistent) == {volume}, name + " storage")
+        _expect(set(persistent) == {volume} and not spec.get("volumeClaimTemplates"), name + " storage")
+        _expect(storage.service_storage(pod) == storage.service_storage(example), name + " ephemeral storage")
         if name == "postgresql":
             _postgres(data, namespace, container, files, example, hba, bootstrap)
         else:
@@ -301,7 +300,7 @@ def inspect(values, rendered, servers, *, phase, release="sim-local", namespace=
     """Check intended routes for the standalone pilot. This is not a general NetworkPolicy evaluator."""
     dns_label(release)
     dns_label(namespace)
-    workspace(values)
+    storage.workspace(values)
     replicas = {"prepare": 0, "initialize": 1, "running": 1}[phase]
     bootstrap = phase != "running"
     app = _inventory(rendered, namespace)

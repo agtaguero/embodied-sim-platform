@@ -6,15 +6,53 @@ import json
 from pathlib import Path
 import subprocess
 
+from local_platform.cluster_execution.models import dns_label
 from local_platform.execution_capacity.resources import Resources
 from local_platform.migration.artifacts import snapshot_files
 from local_platform.migration.snapshot import read_manifest
-from local_platform.migration.workstation_guard import ACTIVE, quantity
+from local_platform.migration.workstation_guard import ACTIVE, Guard, quantity
 from scripts.dev.check_workstation_disk import inspect_mount, physical_disks
 from scripts.dev.cluster_quota import quota_limit
 
 
 ROLES = ("api", "orchestrator", "web")
+KUBE = Path(__file__).resolve().parents[2] / "config/kubernetes"
+DATA_MARGIN = "data-service-margin"
+
+
+def pilot_data_templates():
+    """The running pilot uses one instance of each service, even though the template starts at zero."""
+    import yaml
+
+    try:
+        docs = list(yaml.safe_load_all((KUBE / "workstation-data.example.yaml").read_bytes()))
+    except yaml.YAMLError as exc:
+        raise ValueError("Invalid pilot data manifest") from exc
+    workloads = [d for d in docs if d["kind"] == "StatefulSet"]
+    examples = {d["metadata"]["name"]: d for d in workloads}
+    if len(workloads) != 2 or set(examples) != {"postgresql", "seaweedfs"}:
+        raise ValueError("Expected both pilot data services")
+    hba, = (d for d in docs if d["kind"] == "ConfigMap")
+    return examples, hba
+
+
+def service_storage(pod):
+    """The Pod limit covers its size-limited disk-backed emptyDirs, writable layers and logs."""
+    container, = pod["containers"]
+    if pod.get("initContainers") or pod.get("resources") or pod.get("overhead"):
+        raise ValueError("Unexpected extra pilot Pod resource demand")
+    resources = container.get("resources", {})
+    request = quantity(resources.get("requests", {}).get("ephemeral-storage"))
+    limit = quantity(resources.get("limits", {}).get("ephemeral-storage"))
+    if request > limit:
+        raise ValueError("Pilot storage request exceeds its limit")
+    scratch = {}
+    for volume in pod["volumes"]:
+        if "emptyDir" in volume:
+            if set(volume) != {"name", "emptyDir"} or set(volume["emptyDir"]) != {"sizeLimit"}:
+                raise ValueError("Expected bounded on-disk storage for each pilot data service")
+            scratch[volume["name"]] = quantity(volume["emptyDir"]["sizeLimit"])
+    return {"request": request, "limit": limit, "scratch": scratch}
 
 
 def file_sizes(by_path):
@@ -38,7 +76,45 @@ def file_sizes(by_path):
     }
 
 
-def workspace(values):
+def _check_input_budgets(values, zones):
+    """Bind each additional worker claim to one explicit growth allowance, independent of profile count."""
+    config = values["clusterConfiguration"]
+    models = config.get("model_input_claims", {})
+    replicas = config.get("evaluation_input_replicas", {})
+    if not isinstance(models, dict) or not isinstance(replicas, dict):
+        raise ValueError("Expected profile mappings for every input PVC")
+    required = {dns_label(claim, "model input PVC") for claim in models.values()}
+    for profile, row in replicas.items():
+        if (not isinstance(row, dict) or not {"model", "source"}.intersection(row)
+                or ("model" in row and profile not in models) or ("source" in row) != ("claim" in row)):
+            raise ValueError("Expected a binding for every evaluation input PVC")
+        if "source" in row:
+            required.add(dns_label(row["claim"], "source input PVC"))
+    publication = config.get("generation_publication")
+    read = values.get("generationPublicationReadClaim", "")
+    generation = None
+    if publication is not None or read:
+        if not isinstance(publication, dict) or not read or read == values["controllerDataClaim"]:
+            raise ValueError("Expected separate worker and control references for the generation input PVC")
+        generation = dns_label(publication.get("claim"), "generation input PVC")
+        dns_label(read, "generation input PVC read view")
+        required.add(generation)
+
+    planned = set()
+    for name, entry in zones.items():
+        if "input_claim" not in entry and "read_claim" not in entry:
+            continue
+        claim = dns_label(entry.get("input_claim"), "budgeted input PVC")
+        # The site must verify the backing directory. Two names alone never establish shared storage.
+        if (name in {*ACTIVE, "backup", DATA_MARGIN} or claim in planned
+                or entry.get("read_claim") != (read if claim == generation else None)):
+            raise ValueError("Expected a distinct growth zone for each input PVC and its control view")
+        planned.add(claim)
+    if not required <= planned:
+        raise ValueError("Supply a separate growth budget with input_claim for every additional input PVC")
+
+
+def workspace(values, *, growth=None):
     config = values["clusterConfiguration"]
     claim = values.get("controllerDataClaim")
     jobs = values.get("workloadNamespace")
@@ -46,6 +122,7 @@ def workspace(values):
             or not isinstance(claim, str) or not claim.strip() or not isinstance(jobs, str) or not jobs.strip()
             or config.get("namespace") != jobs):
         raise ValueError("Supply an S3 site with a controller PVC and separate job namespace using ephemeral storage")
+    _check_input_budgets(values, growth or {})
     controls = {}
     for role in ROLES:
         replicas = values["replicas"][role]
@@ -107,19 +184,26 @@ def project(manifest, values, layout):
     """All disk amounts are incremental bytes on top of current filesystem use."""
     if layout["schema"] != "sim-platform-workstation-storage.v1":
         raise ValueError("Unsupported storage layout")
-    observed = observe(layout["volumes"])
     files = file_sizes({} if manifest is None else snapshot_files(manifest))
-    scratch = workspace(values)
     transient = layout["ephemeral"]
     zones = layout["growth"]
-    if (not {*ACTIVE, "backup"}.issubset(zones) or transient not in observed or
-            any(entry["volume"] not in observed for entry in zones.values())):
+    scratch = workspace(values, growth=zones)
+    if (not {*ACTIVE, "backup"}.issubset(zones) or transient not in layout["volumes"] or
+            any(entry["volume"] not in layout["volumes"] for entry in zones.values())):
         raise ValueError("Select a verified filesystem for every required zone")
     # A joint backup includes the content-addressed controller vault plus a
     # separate version-preserving object replica. Include the planned SQL
     # allowance as a placeholder for pg_dump, with actual peak checked separately.
     minimum = {"controller": files["controller_bytes"], "objects": files["object_bytes"],
                "backup": files["controller_unique_bytes"] + files["object_bytes"] + quantity(zones["postgres"]["budget"])}
+    if manifest is None:
+        # Check the same layout as enrollment. Only the operator chooses the actual heartbeat later.
+        Guard.from_layout(layout, heartbeat=60)
+        if zones.get(DATA_MARGIN, {}).get("volume") != transient:
+            raise ValueError("Budget data-service-margin on the pilot's ephemeral filesystem")
+        examples, _ = pilot_data_templates()
+        minimum[DATA_MARGIN] = sum(service_storage(d["spec"]["template"]["spec"])["limit"] for d in examples.values())
+    observed = observe(layout["volumes"])
     fixed = Counter()
     undersized = {}
     for name, entry in zones.items():
@@ -165,6 +249,8 @@ def project(manifest, values, layout):
 
 
 def main():
+    from scripts.dev.build_staged_image import _unique
+
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--vault", type=Path, help="Directory containing a sealed snapshot.json")
@@ -174,7 +260,9 @@ def main():
     args = parser.parse_args()
     try:
         manifest = None if args.empty else read_manifest(args.vault)
-        result = project(manifest, json.loads(args.values.read_bytes()), json.loads(args.layout.read_bytes()))
+        values = json.loads(args.values.read_bytes(), object_pairs_hook=_unique)
+        layout = json.loads(args.layout.read_bytes(), object_pairs_hook=_unique)
+        result = project(manifest, values, layout)
     except (OSError, ValueError, ArithmeticError, TypeError, KeyError, AttributeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True, indent=2))

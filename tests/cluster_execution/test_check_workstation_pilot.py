@@ -252,6 +252,39 @@ def _pilot_pod(docs, kind, name):
     return record["spec"]["template"]["spec"]
 
 
+@pytest.mark.parametrize("role", ["postgresql", "seaweedfs"])
+@pytest.mark.parametrize("fault", ["limit", "request", "missing", "scratch", "extra", "replacement", "template"])
+def test_data_service_budgets_match_the_capacity_plan_without_helm(role, fault):
+    raw = (pilot.KUBE / "workstation-data.example.yaml").read_bytes()
+    data = _data_for_phase(raw.replace(b"registry.invalid/", b"registry.example.test/"), "initialize")
+    rows = pilot._inventory(data, None)
+    pod = _pilot_pod(data, "StatefulSet", role)
+    server, = pod["containers"]
+    scratch = next(v for v in pod["volumes"] if v["name"] == "tmp")
+    server["resources"]["limits"]["ephemeral-storage"] = "2048Mi"
+    if fault == "scratch":
+        scratch["emptyDir"]["sizeLimit"] = "0.5Gi"
+    pilot._servers(rows, {}, "sim-local-data", 1, True)
+    if fault == "limit":
+        server["resources"]["limits"]["ephemeral-storage"] = "6Gi"
+    elif fault == "request":
+        server["resources"]["requests"]["ephemeral-storage"] = "1Mi"
+    elif fault == "missing":
+        server.pop("resources")
+    elif fault == "scratch":
+        scratch["emptyDir"]["sizeLimit"] = "4Gi"
+    elif fault == "replacement":
+        scratch.pop("emptyDir")
+        scratch["ephemeral"] = {"volumeClaimTemplate": {}}
+    elif fault == "template":
+        state = rows["StatefulSet", "sim-local-data", role]["spec"]
+        state["volumeClaimTemplates"] = [{"metadata": {"name": "tmp"}}]
+    else:
+        pod["initContainers"] = [deepcopy(server)]
+    with pytest.raises(ValueError):
+        pilot._servers(rows, {}, "sim-local-data", 1, True)
+
+
 @pytest.mark.parametrize("phase", ["prepare", "initialize", "running"])
 @pytest.mark.parametrize("fault", ["temporary", "override", "tls", "users", "command", "read-only"])
 def test_object_server_requires_persistent_data_and_expected_projections(sample, phase, fault):

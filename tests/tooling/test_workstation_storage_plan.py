@@ -5,10 +5,12 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+from uuid import uuid4
 
 import pytest
 
 from local_platform.migration.snapshot import encoded
+from local_platform.migration.workstation_guard import Guard
 from scripts.dev import plan_workstation_storage as plan
 
 GIB = 2**30
@@ -27,6 +29,8 @@ def inputs(monkeypatch):
     }
     manifest["sha256"] = sha256(encoded(manifest)).hexdigest()
     layout = json.loads(LAYOUT.read_bytes())
+    for volume in layout["volumes"].values():
+        volume["uuid"] = str(uuid4())
     req = {"cpu_slots": 1, "memory_mib": 1024, "ephemeral_storage_mib": 8192, "gpu_memory_mib": 0}
     values = {
         "controllerDataClaim": "test-pvc",
@@ -119,7 +123,8 @@ def test_empty_trial_requires_no_vault_and_keeps_the_overlap_gate(inputs, tmp_pa
     result = json.loads(capsys.readouterr().out)
     assert result["mode"] == "empty" and result["snapshot_sha256"] is None
     assert not any(result["files"].values())
-    assert result["minimum_bytes"] == {"controller": 0, "objects": 0, "backup": 8 * GIB}
+    assert result["minimum_bytes"] == {"controller": 0, "objects": 0, "backup": 8 * GIB,
+                                       "data-service-margin": 4 * GIB}
     assert result["within_budget_if_drained"] and not result["within_budget"]
     assert not result["admission"] and not result["payloads_checked"]
     disk = result["volumes"]["fast"]
@@ -148,6 +153,125 @@ def test_empty_trial_requires_no_vault_and_keeps_the_overlap_gate(inputs, tmp_pa
     result = plan.project(None, values, layout)
     assert not result["within_budget_if_drained"] and not result["within_budget"]
     assert len(set(result["volumes"]["cold"]["required_free_to_warning_bytes"].values())) == 1
+
+
+@pytest.mark.parametrize("fault", ["split", "transient", "nil-uuid", "oversize", "no-margin", "wrong-margin-disk"])
+def test_empty_pilot_requires_enrollable_storage_and_local_data_scratch(inputs, fault):
+    _, values, layout, _ = inputs
+    if fault == "split":
+        layout["growth"]["objects"]["volume"] = "cold"
+    elif fault == "transient":
+        layout["ephemeral"] = "cold"
+    elif fault == "nil-uuid":
+        layout["volumes"]["fast"]["uuid"] = "0" * 32
+    elif fault == "oversize":
+        layout["volumes"]["cold"]["warning"] = 2**63
+    elif fault == "no-margin":
+        layout["growth"].pop("data-service-margin")
+    else:
+        layout["growth"]["data-service-margin"]["volume"] = "cold"
+    with pytest.raises(ValueError):
+        plan.project(None, values, layout)
+
+
+def test_empty_service_limits_are_covered_once_even_before_service_scale_up(inputs):
+    _, values, layout, _ = inputs
+    margin = layout["growth"]["data-service-margin"]
+    margin["budget"] = "4096Mi"
+    exact = plan.project(None, values, layout)
+    assert exact["within_budget"] and not exact["zone_shortfall_bytes"]
+    assert exact["volumes"]["fast"]["fixed_budget_bytes"] == (16 + 8 + 64 + 48 + 4) * GIB
+    margin["budget"] = 4 * GIB - 1
+    short = plan.project(None, values, layout)
+    assert not short["within_budget_if_drained"] and not short["within_budget"]
+    assert short["zone_shortfall_bytes"] == {"data-service-margin": 1}
+
+
+def test_restore_keeps_independent_placement_and_data_service_allowances(inputs):
+    manifest, values, layout, _ = inputs
+    layout["ephemeral"] = "cold"
+    layout["growth"].pop("data-service-margin")
+    result = plan.project(manifest, values, layout)
+    assert result["within_budget"] and "data-service-margin" not in result["minimum_bytes"]
+    assert result["volumes"]["fast"]["fixed_budget_bytes"] == (16 + 8 + 64 + 48) * GIB
+
+
+@pytest.mark.parametrize("source", ["model", "evaluation", "generation"])
+def test_extra_input_claim_needs_an_explicit_growth_budget(inputs, source):
+    manifest, values, layout, _ = inputs
+    config = values["clusterConfiguration"]
+    if source == "model":
+        config["model_input_claims"] = {"ppo": "shared-inputs", "rgb": "shared-inputs"}
+        config["evaluation_input_replicas"] = {"ppo": {"model": "a" * 64}}
+    elif source == "evaluation":
+        config["evaluation_input_replicas"] = {"native": {"source": "a" * 64, "claim": "shared-inputs"}}
+    else:
+        config["generation_publication"] = {"claim": "shared-inputs", "recipes": {"demo": "v1"}}
+        values["generationPublicationReadClaim"] = "control-read-view"
+    for snapshot in (None, manifest):
+        with pytest.raises(ValueError, match="input PVC"):
+            plan.project(snapshot, values, layout)
+    with pytest.raises(ValueError, match="input PVC"):
+        plan.workspace(values)
+    # The generation view lives in another namespace. Both names must bind to the same planned zone.
+    layout["growth"]["cache"] = {"volume": "fast", "budget": "12Gi", "input_claim": "shared-inputs"}
+    if source == "generation":
+        for read in (None, "other"):
+            if read:
+                layout["growth"]["cache"]["read_claim"] = read
+            with pytest.raises(ValueError, match="input PVC"):
+                plan.project(None, values, layout)
+        layout["growth"]["cache"]["read_claim"] = "control-read-view"
+    assert Guard.from_layout(layout, 60).volume.int
+    for snapshot in (None, manifest):
+        result = plan.project(snapshot, values, layout)
+        assert result["within_budget"]
+        assert result["volumes"]["fast"]["fixed_budget_bytes"] == (144 + 12) * GIB
+    layout["growth"]["cache"]["input_claim"] = "wrong"
+    with pytest.raises(ValueError, match="input PVC"):
+        plan.project(None, values, layout)
+
+
+@pytest.mark.parametrize("fault", ["controller", "worker", "conflict", "model", "source", "ambiguous", "reuse"])
+def test_ambiguous_or_missing_input_claims_cannot_reuse_an_unrelated_budget(inputs, fault):
+    _, values, layout, _ = inputs
+    config = values["clusterConfiguration"]
+    config["model_input_claims"] = {"ppo": "model"}
+    if fault == "reuse":
+        layout["growth"]["node"]["input_claim"] = "model"
+    else:
+        layout["growth"]["cache"] = {"volume": "fast", "budget": "8Gi", "input_claim": "model"}
+    if fault == "controller":
+        values["generationPublicationReadClaim"] = "extra"
+    elif fault == "worker":
+        config["generation_publication"] = {"claim": "model", "recipes": {}}
+    elif fault == "conflict":
+        config["generation_publication"] = {"claim": "model", "recipes": {}}
+        values["generationPublicationReadClaim"] = values["controllerDataClaim"]
+        layout["growth"]["cache"]["read_claim"] = values["controllerDataClaim"]
+    elif fault == "model":
+        config["evaluation_input_replicas"] = {"other": {"model": "a" * 64}}
+    elif fault == "source":
+        config["evaluation_input_replicas"] = {"ppo": {"model": "b" * 64, "source": "a" * 64}}
+    elif fault == "ambiguous":
+        layout["growth"]["other"] = {"volume": "cold", "budget": "12Gi", "input_claim": "model"}
+    with pytest.raises(ValueError, match="input PVC"):
+        plan.project(None, values, layout)
+
+
+@pytest.mark.parametrize("name", ["values", "layout"])
+def test_duplicate_budget_keys_are_not_silently_overwritten(inputs, tmp_path, monkeypatch, name):
+    _, values, layout, _ = inputs
+    for filename, obj in (("values", values), ("layout", layout)):
+        raw = json.dumps(obj)
+        if filename == name:
+            key = "pods" if name == "values" else "budget"
+            raw = raw.replace(f'"{key}":', f'"{key}": 0, "{key}":', 1)
+        (tmp_path / filename).write_text(raw)
+    monkeypatch.setattr(sys, "argv", ["plan", "--empty", "--values", str(tmp_path / "values"),
+                                      "--layout", str(tmp_path / "layout")])
+    with pytest.raises(SystemExit, match="2"):
+        plan.main()
 
 
 @pytest.mark.parametrize("group,key,limit", [
