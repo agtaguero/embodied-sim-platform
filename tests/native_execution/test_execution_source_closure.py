@@ -188,6 +188,8 @@ COMPUTED_REPOSITORY_IMPORTS = {
     # Catalog reads run in the control plane; their results enter the recipe
     # fingerprint and the registration bytes enter the provider identity.
     ('local_platform/generation/catalog_reads.py', 'local_platform.'): 'provider registration catalog reads',
+    ('local_platform/models/serial_catalog.py', 'local_platform.'): 'control-plane display of the two serial model families',
+    ('local_platform/models/cluster_qualification.py', 'local_platform.'): 'Pod qualification uses the two serial model registries',
     ('local_platform/vla/policy.py', 'local_platform.vla.'): 'vla.source_identity seeds the selected adapter',
 }
 # A plain variable module name loads pinned upstream packages, except the external
@@ -216,6 +218,8 @@ def test_every_computed_repository_import_has_a_declared_seed():
                 continue
             head = (argument.left if isinstance(argument, ast.BinOp)
                     else argument.values[0] if isinstance(argument, ast.JoinedStr) else None)
+            while isinstance(head, ast.BinOp) and isinstance(head.op, ast.Add):
+                head = head.left
             if head is None:
                 variable.add(name)
             elif isinstance(head, ast.Constant) and str(head.value).startswith('local_platform.'):
@@ -235,6 +239,7 @@ def test_cluster_worker_inventory_seeds_every_trusted_dynamic_handler():
     from local_platform.cluster_pod.handlers import CLI_MODULES, NATIVE_SERVICES, source_files
     listed = source_files()
     modules = {*CLI_MODULES.values(), *(module for module, _name in NATIVE_SERVICES.values())}
+    modules.update(('local_platform.robocasa_execution.model_registry', 'local_platform.robotwin_execution.model_registry'))
     assert {name.replace('.', '/') + '.py' for name in modules} <= set(listed)
     assert sorted(required(listed) - set(listed)) == []
 
