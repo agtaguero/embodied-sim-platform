@@ -1,9 +1,43 @@
-"""Run in the deployed API image: check a proposed profile change against real model registrations."""
+"""Check proposed worker profiles against live models, tasks and pool sizing inside the API Pod."""
 
 import json
 import os
 from pathlib import Path
 import sys
+
+
+def check_pool(after, pool, tasks):
+    """Drain affected work on the old sizing, then pause or size for the release or rollback target."""
+    identities = {key: profile.sha256 for key, profile in after.profiles.items()}
+    # Before migration 030 and until calibration, only whole-device profiles
+    # can dispatch without an explicit digest. Paired time-slicing needs sizing.
+    allowed = pool.get("gpu_profile_digests")
+    for status, lane, key, digest, snapshot, sharing in tasks:
+        if identities.get(key) == digest:
+            continue
+        # Legacy requests resolve the live profile again at dispatch and Pod observation.
+        if not snapshot:
+            raise ValueError(f"Drain {status} tasks depending on the original live profile {key}")
+        # A v2 snapshot survives a config change, but sizing the target cannot
+        # include an obsolete queued digest, even if dispatch is currently paused.
+        if status == "QUEUED" and lane == "gpu" and (allowed is not None or sharing == "paired-time-slicing"):
+            raise ValueError(f"Drain queued GPU tasks using the previous profile {key} before switching")
+
+    if not allowed or not pool["active_capacity"]:
+        return
+    from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
+
+    # Sizing may intentionally exclude individual profiles that cannot fit a node.
+    selected = {identities[key]: p for key, p in after.profiles.items() if p.gpu_class}
+    for digest in allowed:
+        profile = selected.get(digest)
+        if profile is None:
+            raise ValueError(f"Stale GPU pool digest {digest}. Pause dispatch or resize for the target profiles")
+        # This script also runs inside whole-device API releases (030–032),
+        # where physical_gpu_slots is unavailable and all GPUs are exclusive.
+        slots = 1 if profile.gpu_class.sharing == "paired-time-slicing" else exclusive_gpu_slots(profile)
+        if not pool.get("serial_gpu", False) and slots > pool["active_capacity"]:
+            raise ValueError(f"GPU pool capacity cannot dispatch {profile.id}. Resize for the target profiles")
 
 
 def check(before, after, registrations, verified=None):
@@ -73,7 +107,19 @@ def main():
     before = ClusterConfiguration.from_dict(request.get("before") or json.loads(
         Path(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"]).read_bytes()))
     after = ClusterConfiguration.from_dict(request["after"])
-    with connect(credential_path(), options="-c default_transaction_read_only=on") as db:
+    with connect(credential_path()) as db, db.transaction():
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        # Read the deployed schema, including installations before the serial_gpu flag (032).
+        pool = db.execute("SELECT to_jsonb(p) FROM execution_pools p WHERE id='gpu'").fetchone()
+        if not pool:
+            raise ValueError("Missing GPU pool configuration")
+        tasks = db.execute("""SELECT DISTINCT status, pool_id, spec::jsonb->>'profile_id',
+                                      profile_digest, spec::jsonb ? 'profile_snapshot',
+                                      spec::jsonb #>> '{profile_snapshot,gpu_class,sharing}'
+                               FROM tasks WHERE desired_state='RUN' AND
+                                   (status IN ('STARTING','RUNNING') OR
+                                    (status='QUEUED' AND queue_deadline_at>clock_timestamp()))""")
+        check_pool(after, pool[0], tasks)
         rows = db.execute("""SELECT id, p->>'status', p->>'cluster_profile_id',
                                     p->>'cluster_profile_sha256', p->>'cluster_image_digest', p
                              FROM (SELECT id, payload::jsonb AS p FROM sim_models.models) AS m
