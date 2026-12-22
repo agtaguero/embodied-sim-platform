@@ -7,9 +7,11 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
+from local_platform.cluster_execution.qualification_capture import paired_binding
 from local_platform.robotwin_execution import installation, policy
 
 
@@ -324,11 +326,17 @@ def test_real_metadata_subprocess_preserves_venv_identity_without_ml_imports(tmp
     assert set(result["runtime_packages"]) == set(names)
 
 
-def test_cli_requires_explicit_asset_id(installed, capsys):
-    args = []
-    for key, value in {**installed["inputs"], **installed["outputs"]}.items():
-        if key != "asset_id":
-            args.extend(["--" + key.replace("_", "-"), str(value)])
+def cli_args(**values):
+    return [arg for key, value in values.items() for arg in ("--" + key.replace("_", "-"), str(value))]
+
+
+@pytest.mark.parametrize("policy_only", [False, True])
+def test_cli_requires_explicit_asset_id(installed, capsys, policy_only):
+    inputs = dict(installed["inputs"])
+    del inputs["asset_id"]
+    outputs = installed["outputs"]
+    args = (["--policy-only", *cli_args(**inputs, binding_path=outputs["binding_path"])]
+            if policy_only else cli_args(**inputs, **outputs))
     with pytest.raises(SystemExit) as exc:
         installation.main(args)
     assert exc.value.code == 2
@@ -336,10 +344,85 @@ def test_cli_requires_explicit_asset_id(installed, capsys):
 
 
 def test_cli_creates_only_private_outputs_and_reports_unqualified(installed, capsys):
-    args = []
-    for key, value in {**installed["inputs"], **installed["outputs"]}.items():
-        args.extend(["--" + key.replace("_", "-"), str(value)])
-    assert installation.main(args) == 0
+    assert installation.main(cli_args(**installed["inputs"], **installed["outputs"])) == 0
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "binding_prepared"
     assert result["model_ready"] is False
+    assert Path(result["settings_fragment_path"]).is_file()
+
+
+def test_cli_does_not_infer_policy_only_from_missing_simulator_settings(installed, capsys):
+    path = installed["outputs"]["binding_path"]
+    with pytest.raises(SystemExit) as exc:
+        installation.main(cli_args(**installed["inputs"], binding_path=path))
+    assert exc.value.code == 2
+    assert "--native-python is required" in capsys.readouterr().err
+    assert not path.exists()
+
+
+def test_cli_policy_only_binds_mounted_inputs_for_paired_qualification(installed, tmp_path, capsys):
+    installed["outputs"]["native_source"].rmdir()
+    inputs = installed["inputs"]
+    source = inputs["source_root"].rename(installation.ROOT / "openpi-source")
+    mount = tmp_path / "custom-inputs/model"
+    mount.mkdir(parents=True)
+    model = inputs["model_root"].rename(mount / "checkpoint")
+    tokenizer = inputs["tokenizer_path"].rename(mount / "tokenizer.model")
+    output = tmp_path / "private/binding.json"
+    output.parent.mkdir()
+    args = cli_args(model_root=model, source_root=source.name, model_python=inputs["model_python"],
+                    tokenizer_path=tokenizer, asset_id=inputs["asset_id"], binding_path=output)
+    assert installation.main(["--policy-only", *args]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "binding_prepared"
+    assert report["model_ready"] is report["real_model_forward"] is report["native_control_verified"] is False
+    assert "settings_fragment_path" not in report
+    assert list(output.parent.iterdir()) == [output]
+    assert stat.S_IMODE(output.stat().st_mode) == 0o600
+    saved = json.loads(output.read_text())
+    assert saved["source_root"] == source.name
+    context = SimpleNamespace(runtime_root=installation.ROOT, model_mount={"mount_root": str(mount)})
+    binding = paired_binding(context, {"model_python": str(inputs["model_python"])}, saved)
+    assert policy.binding_identity(binding) == report["identity_sha256"]
+    assert policy.validate_pi05_binding(binding)["checkpoint"] == model / policy.CHECKPOINT_PREFIX
+
+
+def test_cli_policy_only_does_not_publish_after_weight_drift(installed, capsys):
+    weight = installed["weight"]
+    weight.write_bytes(b"x" * weight.stat().st_size)
+    path = installed["outputs"]["binding_path"]
+    assert installation.main(["--policy-only", *cli_args(**installed["inputs"], binding_path=path)]) == 2
+    report = json.loads(capsys.readouterr().err)
+    assert report["status"] == "blocked" and weight.name in report["reason"]
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("option", ["native_python", "native_source", "settings_fragment_path", "list_assets"])
+def test_cli_rejects_mixed_policy_only_modes(installed, option, capsys):
+    outputs = installed["outputs"]
+    args = cli_args(**installed["inputs"], binding_path=outputs["binding_path"])
+    extra = ["--list-assets"] if option == "list_assets" else cli_args(**{option: outputs[option]})
+    with pytest.raises(SystemExit) as exc:
+        installation.main(["--policy-only", *args, *extra])
+    assert exc.value.code == 2
+    error = capsys.readouterr().err.split("error: ")[-1]
+    assert "--" + option.replace("_", "-") in error and "--policy-only" in error
+    assert not outputs["binding_path"].exists()
+
+
+@pytest.mark.parametrize("kind", ["model_root", "source_root", "existing", "symlink"])
+def test_cli_policy_only_rejects_unsafe_outputs_before_hashing(installed, kind, monkeypatch, capsys):
+    output = installed["outputs"]["binding_path"]
+    if kind in ("model_root", "source_root"):
+        output = installed["inputs"][kind] / "binding.json"
+    elif kind == "existing":
+        output.write_text("private")
+    else:
+        output.symlink_to(output.with_name("absent"))
+    monkeypatch.setattr(installation, "build_binding", lambda **_: pytest.fail("unnecessary model hashing"))
+    assert installation.main(["--policy-only", *cli_args(**installed["inputs"], binding_path=output)]) == 2
+    assert json.loads(capsys.readouterr().err)["status"] == "blocked"
+    if kind == "existing":
+        assert output.read_text() == "private"
+    else:
+        assert not output.exists()

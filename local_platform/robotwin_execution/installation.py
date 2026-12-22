@@ -266,19 +266,30 @@ def create_binding(*, binding_path, settings_fragment_path, native_python, nativ
         raise ValueError("Binding and settings fragment outputs must be distinct")
     native_python = _path(native_python, "native Python", executable=True)
     native_source = _path(native_source, "native source root", directory=True)
+    return _publish_binding(inputs, paths, native_python=native_python, native_source=native_source)
+
+
+def _publish_binding(inputs, paths, *, native_python=None, native_source=None):
+    roots = [inputs["model_root"], inputs["source_root"]]
+    if native_source is not None:
+        roots.append(native_source)
     for output in paths:
-        if any(output.is_relative_to(Path(root)) for root in
-               (inputs["model_root"], inputs["source_root"], native_source)):
+        if any(output.is_relative_to(Path(root)) for root in roots):
             raise ValueError("Binding outputs must be outside frozen model and source roots")
     binding = build_binding(**inputs)
-    fragment = {"robotwin_execution": {"binding_path": str(paths[0]),
-                "model_python": binding["python"], "native_python": str(native_python),
-                "native_source": str(native_source)}}
+    documents = [installation_fields(binding, NATIVE_BINDING_PATHS, ROOT, portable=True)]
+    result = {"status": "binding_prepared", "binding_path": str(paths[0]),
+              "identity_sha256": policy.binding_identity(binding),
+              "model_ready": False, "real_model_forward": False, "native_control_verified": False}
+    if native_source is not None:
+        fragment = {"robotwin_execution": {"binding_path": str(paths[0]),
+                    "model_python": binding["python"], "native_python": str(native_python),
+                    "native_source": str(native_source)}}
+        documents.append(runtime_settings_paths(fragment, ROOT, portable=True))
+        result["settings_fragment_path"] = str(paths[1])
     created = []
     try:
-        portable_binding = installation_fields(binding, NATIVE_BINDING_PATHS, ROOT, portable=True)
-        portable_settings = runtime_settings_paths(fragment, ROOT, portable=True)
-        for path, value in zip(paths, (portable_binding, portable_settings), strict=True):
+        for path, value in zip(paths, documents, strict=True):
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
             info = os.fstat(fd)
             created.append((path, info.st_dev, info.st_ino))
@@ -292,22 +303,28 @@ def create_binding(*, binding_path, settings_fragment_path, native_python, nativ
             if path.exists() and (path.lstat().st_dev, path.lstat().st_ino) == (device, inode):
                 path.unlink()
         raise
-    return {"status": "binding_prepared", "binding_path": str(paths[0]),
-            "settings_fragment_path": str(paths[1]), "identity_sha256": policy.binding_identity(binding),
-            "model_ready": False, "real_model_forward": False, "native_control_verified": False}
+    return result
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-root", required=True, type=Path)
-    parser.add_argument("--list-assets", action="store_true",
-                        help="List installed 14D norm candidates without hashing/loading model weights")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list-assets", action="store_true",
+                      help="List installed 14D norm candidates without hashing/loading model weights")
+    mode.add_argument("--policy-only", action="store_true",
+                      help="Write only the binding in a policy container without local simulator settings")
     for name in ("source-root", "model-python", "tokenizer-path", "native-python", "native-source",
                  "binding-path", "settings-fragment-path"):
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--asset-id", help="Exact asset ID from the completed official checkpoint; no default")
     args = vars(parser.parse_args(argv))
     listing = args.pop("list_assets")
+    policy_only = args.pop("policy_only")
+    if policy_only:
+        for key in ("native_python", "native_source", "settings_fragment_path"):
+            if args.pop(key) is not None:
+                parser.error("--" + key.replace("_", "-") + " cannot be used with --policy-only")
     if not listing:
         for key, value in args.items():
             if value is None:
@@ -319,6 +336,9 @@ def main(argv=None):
         if listing:
             result = {"status": "inventory_candidates", "asset_ids": list_asset_ids(args["model_root"]),
                       "model_ready": False, "weights_verified": False}
+        elif policy_only:
+            path = _output(args.pop("binding_path"))
+            result = _publish_binding(args, [path])
         else:
             result = create_binding(**args)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
