@@ -40,6 +40,9 @@ class SchedulingRepository:
             AND storage_admission_open()
             AND (t.profile_digest=ANY(p.gpu_profile_digests) OR
                  (p.gpu_profile_digests IS NULL AND allocation.paired IS NOT TRUE))
+            AND (p.gpu_node_bindings IS NULL OR
+                 (jsonb_typeof(p.gpu_node_bindings -> t.profile_digest) = 'object' AND
+                  p.gpu_node_bindings -> t.profile_digest <> '{}'::jsonb))
             AND p.active_capacity >= allocation.demand + coalesce(o.total,0)
             AND (p.id <> 'gpu' OR
                  CASE WHEN allocation.paired THEN p.paired_gpu_capacity >= allocation.demand + coalesce(o.paired,0)
@@ -53,10 +56,11 @@ class SchedulingRepository:
         """Check a frozen request against the sizing snapshot, then current reservations."""
         pool = self.db.execute(
             "SELECT active_capacity,gpu_profile_digests,exclusive_gpu_capacity,paired_gpu_capacity,"
-            "storage_admission_open() AS storage_ok,"
+            "storage_admission_open() AS storage_ok,gpu_node_bindings IS NOT NULL AS calibrated,"
+            "gpu_node_bindings -> %s::text AS fitting_nodes,"
             "CASE WHEN serial_gpu THEN 1 ELSE execution_pool_slots(%s) END AS demand "
             "FROM execution_pools WHERE id=%s"
-            + (" FOR UPDATE" if lock else ""), (task["spec"], task["pool_id"]),
+            + (" FOR UPDATE" if lock else ""), (task["profile_digest"], task["spec"], task["pool_id"]),
         ).fetchone()
         if pool is None:
             raise AttemptConflict("Execution pool is not configured")
@@ -64,6 +68,8 @@ class SchedulingRepository:
             return "STORAGE_ADMISSION_PAUSED"
         allowed = pool["gpu_profile_digests"]
         if allowed is not None and task["profile_digest"] not in allowed:
+            return "GPU_PROFILE_NOT_SIZED"
+        if pool["calibrated"] and (not isinstance(pool["fitting_nodes"], dict) or not pool["fitting_nodes"]):
             return "GPU_PROFILE_NOT_SIZED"
         paired, limit = False, None
         if task["pool_id"] == "gpu":

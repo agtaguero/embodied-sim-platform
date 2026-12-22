@@ -52,6 +52,17 @@ def test_replacement_needs_target_sizing_in_both_directions(pairs, changed):
         bindings.check_pool(config, sized(target), [])
 
 
+def test_release_requires_renderable_nodes_for_each_enabled_calibrated_profile(pairs):
+    profile = pairs.config.profiles["maniskill-ppo"]
+    config = ClusterConfiguration.from_dict(configuration(profile))
+    pool = sized(profile)
+    for mapping in ({}, {profile.sha256: {}}, {profile.sha256: {"node": "wrong"}}):
+        with pytest.raises(ValueError, match="GPU"):
+            bindings.check_pool(config, dict(pool, gpu_node_bindings=mapping), [])
+    for mapping in (None, {profile.sha256: {"node": "a" * 64}}):
+        bindings.check_pool(config, dict(pool, gpu_node_bindings=mapping), [])
+
+
 def test_only_enabled_profiles_need_to_fit_and_serial_counts_jobs(pairs):
     one = pairs.config.profiles["maniskill-ppo"]
     two = ClusterProfile.from_dict(profiles.simpler_profile_document(pairs, "octo-small"))

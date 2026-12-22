@@ -2,7 +2,8 @@
 
 For paired-time-slicing, supply the shared profile and its exact reserve. Use
 shared_profile_sha256 in the witness. The Job retains its original placement
-and device requests. A combined VRAM shortfall returns 1 with the measured
+and device requests. For a calibrated pool pin its original sizing report
+with --calibration. A combined VRAM shortfall returns 1 with the measured
 margin. Exclusive projections retain their diagnostic-only meaning.
 """
 
@@ -14,6 +15,7 @@ from local_platform.cluster_execution.artifact_store.repository import artifact_
 from local_platform.cluster_execution.artifact_store.storage import file_plan, version_identity
 from local_platform.cluster_execution.artifacts import digest
 from local_platform.cluster_execution.configuration import ClusterConfiguration
+from local_platform.cluster_execution.gpu_placement import gpu_node_digest
 from local_platform.cluster_execution.models import AttemptFenced, dns_label, document_digest, validate_envelope
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev import audit_gpu_pair, check_gpu_pair, plan_gpu_probe
@@ -71,14 +73,32 @@ def _request(config, profile, envelope, revisions):
     return dict(attempt_id=aid, job_name=name, request_sha256=envelope["request_sha256"], envelope=envelope)
 
 
+def _calibrated_nodes(calibration, profile, node):
+    if calibration is None:
+        return None
+    if not profile.gpu_class.paired_time_slicing:
+        raise ValueError("Only an original shared request may use the shared GPU calibration")
+    report = pinned(*calibration)
+    status = report["gpu_profiles"][profile.id]
+    bindings = report["gpu_node_bindings"].get(profile.sha256)
+    if (status["profile_sha256"] != profile.sha256 or status["blocked_by"] is not None
+            or not isinstance(bindings, dict) or sorted(bindings) != status["fitting_nodes"]
+            or bindings.get(node["metadata"]["name"]) != gpu_node_digest(node)):
+        raise ValueError("Shared profile or node does not match the pinned GPU calibration")
+    return bindings
+
+
 def _project(envelope, revision, options):
+    options = dict(options)
+    calibration = options.pop("calibration", None)
     draft, (node, plugin, document, _, values, site) = plan_gpu_probe._prepare(for_request=True, **options)
     if draft["status"] != "review-required":
         raise ValueError("Require an uncontested diagnostic projection with complete capacity evidence")
     config = site or ClusterConfiguration.from_dict(values["clusterConfiguration"])
     profile = config.profiles[document["id"]]
     attempt = _request(config, profile, pinned(*envelope), revision)
-    renderer = OfflineRenderer(config, object_ca=values.get("objectCAConfigMap") or None)
+    bindings = _calibrated_nodes(calibration, profile, node)
+    renderer = OfflineRenderer(config, object_ca=values.get("objectCAConfigMap") or None, node_bindings=bindings)
     business = renderer._manifest(attempt)
     renderer._validate_pod_spec(attempt, business["spec"]["template"])
     original = business["spec"]["template"]["spec"]
@@ -86,7 +106,9 @@ def _project(envelope, revision, options):
     devices = projected_devices(profile, probe, audit_gpu_pair._plans(profile), business=original)
     pins = dict(envelope=envelope[1], revisions=sorted(h for _, h in revision))
     if profile.gpu_class.paired_time_slicing:
-        # No probe affinity or synthetic resource substitution in a real shared Job.
+        if bindings is not None:
+            pins["calibration"] = calibration[1]
+        # Only the real pool's affinity and device declarations belong in the shared Job.
         trial = business
         pins.update(snapshot=digest(draft), shared=digest(business))
         schema = "sim-platform-shared-request.v1"
@@ -106,7 +128,7 @@ def _project(envelope, revision, options):
                   physical_release_verified=False)
     if profile.gpu_class.paired_time_slicing:
         report["shared_profile_sha256"] = profile.sha256
-    return report, trial, attempt, (node, plugin, document, values, config)
+    return report, trial, attempt, (node, plugin, document, values, config, bindings)
 
 
 def _compare(job, pod, trial, renderer, attempt):
@@ -135,7 +157,7 @@ def _verified_trial(*, envelope, revision, projection_sha256, records, **options
     report, trial, attempt, context = _project(envelope, revision, options)
     if report["projection_sha256"] != projection_sha256 or not records:
         raise ValueError("Require the pre-trial projection pin and complete records")
-    initial, plugin, document, values, config = context
+    initial, plugin, document, values, config, bindings = context
     obs = pinned(*records)
     if (set(obs) != {"active", "finished", "drained", "witness", "cancelled"}
             or type(obs["cancelled"]) is not bool):
@@ -143,6 +165,10 @@ def _verified_trial(*, envelope, revision, projection_sha256, records, **options
     active, done, drained = (obs[name] for name in ("active", "finished", "drained"))
     shared = config.profiles[document["id"]].gpu_class.paired_time_slicing
     node = active["node"]
+    if bindings is not None:
+        expected = bindings[initial["metadata"]["name"]]
+        if any(gpu_node_digest(phase["node"]) != expected for phase in (active, done, drained)):
+            raise ValueError("Node changed since the pinned GPU calibration")
     memory = check_gpu_pair.GPU + ".memory"
     if (any(node["metadata"][k] != initial["metadata"][k] for k in ("name", "uid"))
             or shared and node["metadata"]["labels"][memory] != initial["metadata"]["labels"][memory]):
@@ -157,7 +183,7 @@ def _verified_trial(*, envelope, revision, projection_sha256, records, **options
         trial_values=values, priority_class=pinned(*options["priority_class"]),
         protected_namespaces=options["protect_namespace"], active_job=active["job"], finished_job=done["job"],
         expected_warmup_seconds=warmup.get("idle_seconds", 0), require_node_binding=not shared,
-        shared_attempt=attempt if shared else None,
+        shared_attempt=attempt if shared else None, node_bindings=bindings,
         runtime_class=options.get("runtime_class"), cancelled=obs["cancelled"],
         drained_node=drained["node"], drained_pods=drained["pods"])
     end = "cancellation" if obs["cancelled"] else "drain"
@@ -185,6 +211,8 @@ def main(argv=None):
     parser.add_argument("--envelope", required=True, nargs=2, metavar=("FILE", "SHA256"))
     parser.add_argument("--revision", required=True, action="append", nargs=2, metavar=("FILE", "SHA256"))
     parser.add_argument("--records", nargs=2, metavar=("FILE", "SHA256"))
+    parser.add_argument("--calibration", nargs=2, metavar=("FILE", "SHA256"),
+                        help="Original configure_cluster_pools report of the shared attempt")
     parser.add_argument("--projection-sha256")
     try:
         result = check(**vars(parser.parse_args(argv)))

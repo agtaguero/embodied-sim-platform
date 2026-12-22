@@ -214,6 +214,10 @@ class AttemptStore:
         return any(volume.get("name") == "execution-inputs" and "volumeClaimTemplate" in volume.get("ephemeral", {})
                    for volume in manifest["spec"]["template"]["spec"].get("volumes", []))
 
+    def gpu_node_bindings(self, attempt_id):
+        """The local SQLite store has no PostgreSQL dispatch pools."""
+        return None
+
     def manifest(self, attempt_id):
         with self.lock:
             return self._stored_manifest(self._row(attempt_id))

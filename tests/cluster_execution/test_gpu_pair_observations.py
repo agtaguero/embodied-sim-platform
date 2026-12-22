@@ -224,7 +224,7 @@ def projected_job(observed, *, warmup=0):
     class Renderer(ClusterExecutor):
         def __init__(self):
             self.configuration = config
-            self.store = SimpleNamespace(manifest=lambda _: None)
+            self.store = SimpleNamespace(manifest=lambda _: None, gpu_node_bindings=lambda _: None)
             self.object_ca_config_map = None
 
     envelope = {"profile_snapshot": profile.snapshot(), "profile_sha256": profile.sha256,

@@ -15,9 +15,9 @@ from local_platform.native.evaluation_warmup import ADAPTERS
 class OfflineRenderer(ClusterExecutor):
     """Only use the manifest renderer and pure Pod comparison, with no cluster or database."""
 
-    def __init__(self, config, *, object_ca=None, expected=None):
+    def __init__(self, config, *, object_ca=None, expected=None, node_bindings=None):
         self.configuration = config
-        self.store = SimpleNamespace(manifest=lambda _: expected)
+        self.store = SimpleNamespace(manifest=lambda _: expected, gpu_node_bindings=lambda _: node_bindings)
         self.object_ca_config_map = object_ca
 
 

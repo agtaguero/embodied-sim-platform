@@ -9,6 +9,7 @@ import re
 
 from local_platform.cluster_execution.configuration import ClusterProfile
 from local_platform.cluster_execution.executor import ClusterExecutor, _resources
+from local_platform.cluster_execution.gpu_placement import apply_gpu_node_binding
 from local_platform.cluster_execution.models import AttemptFenced, document_digest, resource_quantity
 from local_platform.cluster_execution.profile_v2 import (
     container_resources, effective_placement, peer_role, verify_placement,
@@ -297,7 +298,8 @@ def _init_contract(init, resources, image, blocked, missing):
             blocked.add("init-reservation")
 
 
-def _trial_contract(profile, pods, quota, values, priority, max_objects, launch, *, pinned_node=None):
+def _trial_contract(profile, pods, quota, values, priority, max_objects, launch, *, pinned_node=None,
+                    node_bindings=None):
     """Compare both observations with the projected trial, never a production admission."""
     review = Review(launch)
     blocked, missing = review.blocked, review.missing
@@ -319,7 +321,9 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects, launch,
 
     inspect_bindings(review, profile, pods, dedicated_stage)
     placement = effective_placement(profile)
-    if pinned_node is not None:
+    if node_bindings is not None:
+        apply_gpu_node_binding(placement, node_bindings)
+    elif pinned_node is not None:
         from scripts.dev.plan_gpu_probe import trial_placement
         placement.update(trial_placement(pinned_node, profile))
     elif not profile.gpu_class.paired_time_slicing:
@@ -428,13 +432,16 @@ def _project_queue(tasks, sampled_at, projection, drain, last):
 def audit(node, plugin, document, reserve, witness, active, final_node, finished, *,
           trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None,
           expected_warmup_seconds=None, cancelled=False, drained_node=None, drained_pods=None,
-          queued_tasks=None, queue_at=None, runtime_class=None, require_node_binding=False, shared_attempt=None):
+          queued_tasks=None, queue_at=None, runtime_class=None, require_node_binding=False, shared_attempt=None,
+          node_bindings=None):
     """Cross-check operator-supplied records. No file here authenticates its own source."""
     if type(cancelled) is not bool:
         raise ValueError("Specify whether the trial was cancelled")
     if (queued_tasks is None) != (queue_at is None):
         raise ValueError("Supply --queued-task and --queue-at together")
     shared = shared_attempt is not None
+    if node_bindings is not None and not shared:
+        raise ValueError("A calibrated shared placement requires a shared attempt")
     if shared and (require_node_binding or queued_tasks is not None):
         raise ValueError("An original shared Job cannot use a projected placement or queue")
     digest_key = profile_digest_key(shared)
@@ -481,7 +488,8 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
               "profile_sha256": before[digest_key], "same_physical_uuid_reported": True,
               "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,
                                                 max(first_objects, last_objects), launch,
-                                                pinned_node=node if require_node_binding else None),
+                                                pinned_node=node if require_node_binding else None,
+                                                node_bindings=node_bindings),
               "job_contract": inspect_jobs(profile, (first, last), active_job, finished_job, launch, cancelled=cancelled),
               "reserved_margin_mib": budget["remaining"], "observed_free_mib": free,
               "min_free_minus_demand_mib": min(free.values()) - requested,

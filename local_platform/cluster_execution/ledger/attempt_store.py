@@ -47,6 +47,15 @@ class PostgresAttemptStore(AttemptStore):
                     raise
                 return historical
 
+    def gpu_node_bindings(self, attempt_id):
+        with self.lock:
+            row = self.db.execute(
+                "SELECT gpu_node_bindings FROM task_attempts WHERE attempt_id=%s", (attempt_id,),
+            ).fetchone()
+            if row is None:
+                raise AttemptFenced("Missing GPU attempt membership")
+            return row[0]
+
     def guard_attempt(self, attempt_id):
         return self.transaction(attempt_id=attempt_id)
 

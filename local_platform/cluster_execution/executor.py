@@ -9,7 +9,7 @@ import threading
 import time
 
 from local_platform.execution_capacity.resources import Resources
-from .gpu_placement import allocatable_gpus, node_ready, physical_gpu_slots
+from .gpu_placement import allocatable_gpus, apply_gpu_node_binding, gpu_node_digest, node_ready, physical_gpu_slots
 from .kubernetes import KubernetesClient, KubernetesError, KubernetesTransportUnavailable, temporary_api_failure
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
                      ClusterUnavailable, canonical_json, dns_label, internal_callbacks, resource_quantity)
@@ -432,6 +432,13 @@ class ClusterExecutor(AttemptProtocol):
             pod_spec.update(effective_placement(profile))
         elif profile.gpu_class:
             pod_spec["nodeSelector"] = dict(profile.gpu_class.node_selector)
+        if profile.gpu_class:
+            bindings = self.store.gpu_node_bindings(attempt["attempt_id"])
+            if bindings is not None:
+                try:
+                    apply_gpu_node_binding(pod_spec, bindings)
+                except ValueError as exc:
+                    raise AttemptFenced(f"Invalid GPU placement binding: {exc}") from exc
         security = {key: value for key, value in (("runAsUser", profile.run_as_user),
                     ("runAsGroup", profile.run_as_group), ("fsGroup", profile.fs_group)) if value is not None}
         if security:
@@ -493,8 +500,9 @@ class ClusterExecutor(AttemptProtocol):
                 raise AttemptFenced("Kubernetes immutable request or worker credential changed")
             self.store.resolve_input_write(attempt["attempt_id"], kind)
 
-    def _validate_placement(self, profile, *, assigned_node=None):
-        self._validate_gpu_nodes(profile, assigned_node=assigned_node)
+    def _validate_placement(self, profile, *, attempt_id, assigned_node=None):
+        bindings = self.store.gpu_node_bindings(attempt_id) if profile.gpu_class else None
+        self._validate_gpu_nodes(profile, assigned_node=assigned_node, bindings=bindings)
         if profile.policy:
             placement = profile.policy["placement"]
             priority = placement.get("priorityClassName")
@@ -504,7 +512,7 @@ class ClusterExecutor(AttemptProtocol):
             if runtime and self.client.get_runtime_class(runtime) is None:
                 raise ClusterUnavailable("Trusted RuntimeClass is absent")
 
-    def _validate_gpu_nodes(self, profile, *, assigned_node=None):
+    def _validate_gpu_nodes(self, profile, *, assigned_node=None, bindings=None):
         gpu = profile.gpu_class
         if gpu is None:
             return
@@ -513,22 +521,29 @@ class ClusterExecutor(AttemptProtocol):
         if not nodes:
             raise ClusterUnavailable("No nodes advertise the trusted GPU allocation class")
         required = physical_gpu_slots(profile)
-        maximum = 0
+        maximum, matched = 0, False
         for node in nodes:
-            # Before scheduling every candidate must belong to the requested pool.
-            # After binding only the assigned node can establish startup eligibility.
-            if assigned_node is not None and node.get("metadata", {}).get("name") != assigned_node:
+            # Affinity excludes unsized nodes, including new nodes sharing the same device labels.
+            name = node.get("metadata", {}).get("name")
+            if assigned_node is not None and name != assigned_node:
+                continue
+            if bindings is not None and name not in bindings:
                 continue
             # Match calibration while a node drains or its plugin restarts. A
             # cordon does not evict an assigned Pod or waive its device checks.
             if assigned_node is None and (node.get("spec", {}).get("unschedulable") or not node_ready(node)):
                 continue
             try:
+                if bindings is not None and gpu_node_digest(node) != bindings[name]:
+                    raise ClusterUnavailable("GPU node identity or resources changed since calibration")
+                matched = True
                 devices = allocatable_gpus(node, gpu)
             except ValueError as exc:
                 raise ClusterUnavailable(str(exc)) from exc
             if assigned_node is None or node_ready(node):
                 maximum = max(maximum, devices)
+        if bindings is not None and not matched:
+            raise ClusterUnavailable("No matching node in this attempt's GPU calibration")
         if maximum < required:
             if gpu.paired_time_slicing:
                 raise ClusterUnavailable("Paired time-slicing requires one Ready GPU with both replicas allocatable")
@@ -560,7 +575,7 @@ class ClusterExecutor(AttemptProtocol):
                         name = volume["ephemeral"]["volumeClaimTemplate"]["spec"]["storageClassName"]
                         if (self.client.storage_class(name) or {}).get("reclaimPolicy") != "Delete":
                             raise ClusterUnavailable("Ephemeral execution inputs require a Delete storage class")
-                self._validate_placement(self._attempt_profile(attempt))
+                self._validate_placement(self._attempt_profile(attempt), attempt_id=attempt_id)
                 with self.store.input_guard(attempt_id) as acquired:
                     if not acquired:
                         return self.store.get(attempt_id)
@@ -758,7 +773,8 @@ class ClusterExecutor(AttemptProtocol):
             # asynchronous Running status update. The assigned Pod UID, immutable
             # spec and measured cgroup bounds establish its startup authority.
             self._validate_pod_spec(attempt, pod)
-            self._validate_placement(self._attempt_profile(attempt), assigned_node=pod["spec"]["nodeName"])
+            self._validate_placement(self._attempt_profile(attempt), attempt_id=attempt_id,
+                                     assigned_node=pod["spec"]["nodeName"])
             self.store.observe_pod(attempt_id, pod, eligible=True)
             return super().start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
                                         token=token, evidence=evidence)
@@ -775,7 +791,8 @@ class ClusterExecutor(AttemptProtocol):
         if eligible:
             try:
                 self._validate_pod_spec(attempt, pod)
-                self._validate_placement(self._attempt_profile(attempt), assigned_node=pod["spec"]["nodeName"])
+                self._validate_placement(self._attempt_profile(attempt), attempt_id=attempt["attempt_id"],
+                                         assigned_node=pod["spec"]["nodeName"])
             except (AttemptFenced, ClusterUnavailable) as exc:
                 if temporary_api_failure(exc):
                     self.store.expire_pod_observation(attempt["attempt_id"], pod["metadata"]["uid"])

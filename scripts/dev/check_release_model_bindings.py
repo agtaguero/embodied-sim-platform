@@ -33,6 +33,10 @@ def check_pool(after, pool, tasks):
         profile = selected.get(digest)
         if profile is None:
             raise ValueError(f"Stale GPU pool digest {digest}. Pause dispatch or resize for the target profiles")
+        if pool.get("gpu_node_bindings") is not None:
+            from local_platform.cluster_execution.gpu_placement import validate_gpu_node_binding
+
+            validate_gpu_node_binding(profile, pool["gpu_node_bindings"].get(digest))
         # This script also runs inside whole-device API releases (030–032),
         # where physical_gpu_slots is unavailable and all GPUs are exclusive.
         paired = profile.gpu_class.sharing == "paired-time-slicing"

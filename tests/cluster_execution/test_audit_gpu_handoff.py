@@ -62,9 +62,12 @@ def _capture(observed, job, index):
     return data
 
 
-def example(root, observed, inputs, *, adapter="octo-simpler", middle="service.native", reuse=None, replica=False):
+def example(root, observed, inputs, *, adapter="octo-simpler", middle="service.native", reuse=None, replica=False,
+            calibrate=False):
     """Build a complete CLI example with synthetic data, including the shared drain samples."""
     opts, base, revisions = samples.prepare(root, observed, inputs, adapter, replica=replica)
+    if calibrate:
+        opts["calibration"] = pin(root, "calibration", samples.calibration(inputs))
     site = {k: v for k, v in opts.items() if k not in {"profile", "pod_inventory", "node"}}
     plan = dict(schema="sim-platform-gpu-handoff.v1", gpu_uuid=observed[4]["gpu_uuid"], site=site, runs=[])
     for index in range(3):
@@ -138,6 +141,16 @@ def test_shared_handoff_checks_every_start_including_the_cancelled_pair(
     assert report["runs"][1]["cancelled"] and 143 in report["runs"][1]["exit_codes"].values()
     assert not any(report[k] for k in ("qualified", "admission", "reuse_authorized", "physical_release_verified"))
     assert all(value not in text for value in ("private-", "containerd://", plan["gpu_uuid"], str(tmp_path)))
+
+
+def test_calibrated_handoff_pins_one_pool_across_cancel_and_reuse(tmp_path, observed, shared_inputs):
+    plan = example(tmp_path, observed, shared_inputs, calibrate=True)
+    review = handoff.audit(handoff=pin(tmp_path, "plan", plan))
+    assert review["state"] == "matches-observations"
+    assert [run["calibration_sha256"] for run in review["runs"]] == [plan["site"]["calibration"][1]] * 3
+    del plan["site"]["calibration"]
+    with pytest.raises(ValueError, match="projection pin"):
+        handoff.audit(handoff=pin(tmp_path, "no-pool", plan))
 
 
 def test_mixed_handoff_rejects_individually_valid_projections_and_shared_jobs(plan, observed, tmp_path):

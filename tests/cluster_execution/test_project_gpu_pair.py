@@ -96,6 +96,12 @@ def prepare(tmp_path, observed, inputs, adapter="octo-simpler", warmup=0, *, rep
     return probe.pinned(tmp_path, inputs), pin(tmp_path, "envelope", envelope), revisions
 
 
+def calibration(inputs):
+    from scripts.dev.configure_cluster_pools import capacity_plan
+    profile = ClusterProfile.from_dict(inputs["profile"])
+    return capacity_plan([inputs["node"]], [profile], 0, 0)
+
+
 def capture(observed, job):
     template = job["spec"]["template"]
     active = deepcopy(job)
@@ -115,6 +121,56 @@ def capture(observed, job):
     return dict(active=dict(node=observed[0], job=active, pods=observed[5]), witness=observed[4], cancelled=False,
                 finished=dict(node=observed[6], job=finished, pods=observed[7]),
                 drained=dict(node=observed[6], pods=drained))
+
+
+@pytest.mark.parametrize("change", ["active", "finished", "drained"])
+def test_shared_projection_rechecks_the_calibrated_identity_in_every_phase(tmp_path, observed, shared_inputs, change):
+    opts, envelope, revisions = prepare(tmp_path, observed, shared_inputs)
+    sizing = calibration(shared_inputs)
+    opts["calibration"] = pin(tmp_path, "capacity", sizing)
+    report, job, _, _ = projection._project(envelope, revisions, opts)
+    assert report["inputs"]["calibration"] == opts["calibration"][1]
+    placement = job["spec"]["template"]["spec"]["affinity"]["nodeAffinity"]
+    assert placement["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"] == [{
+        "matchFields": [{"key": "metadata.name", "operator": "In", "values": ["workstation"]}],
+    }]
+    actual = capture(observed, job)
+    args = arguments(opts, envelope, revisions)
+    assert recheck(tmp_path, args, report, actual)["observations"] == "matches-frozen-request"
+    actual[change]["node"] = deepcopy(actual[change]["node"])
+    actual[change]["node"]["metadata"]["labels"]["nvidia.com/cuda.driver.rev"] = "changed"
+    with pytest.raises(ValueError, match="calibration"):
+        recheck(tmp_path, args, report, actual)
+
+
+@pytest.mark.parametrize("change", ["blocked", "omitted", "wrong-name", "replaced", "unrelated"])
+def test_sizing_must_select_this_profile_and_this_node_with_the_original_report(
+        tmp_path, observed, shared_inputs, change):
+    opts, envelope, revisions = prepare(tmp_path, observed, shared_inputs)
+    sizing = calibration(shared_inputs)
+    opts["calibration"] = pin(tmp_path, "capacity", sizing)
+    report, job, _, _ = projection._project(envelope, revisions, opts)
+    status = sizing["gpu_profiles"][shared_inputs["profile"]["id"]]
+    if change == "blocked":
+        status["blocked_by"] = "shared-pool-limit"
+    elif change == "omitted":
+        sizing["gpu_node_bindings"].clear()
+    elif change == "wrong-name":
+        status["fitting_nodes"] = ["other"]
+    elif change == "replaced":
+        sizing["gpu_node_bindings"][status["profile_sha256"]]["workstation"] = "0" * 64
+    else:
+        sizing["inventory_source"] = "offline"
+    opts["calibration"] = pin(tmp_path, "capacity-other", sizing)
+    with pytest.raises(ValueError, match="calibration|projection pin"):
+        recheck(tmp_path, arguments(opts, envelope, revisions), report, capture(observed, job))
+
+
+def test_exclusive_projection_cannot_use_shared_calibration(tmp_path, observed, inputs):
+    opts, envelope, revisions = prepare(tmp_path, observed, inputs)
+    opts["calibration"] = pin(tmp_path, "invalid", {})
+    with pytest.raises(ValueError, match="shared request"):
+        projection._project(envelope, revisions, opts)
 
 
 def arguments(options, envelope, revisions):

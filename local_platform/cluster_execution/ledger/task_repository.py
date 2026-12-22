@@ -212,10 +212,13 @@ class TaskRepository:
             "SELECT clock_timestamp() >= %s::timestamptz AS expired", (row["queue_deadline_at"],)
         ).fetchone()["expired"]:
             raise AttemptConflict("QUEUE_DEADLINE")
+        # reserve_active still holds the pool lock. Copy only this profile's calibrated nodes.
         self.db.execute(
-            """INSERT INTO task_attempts(task_id,attempt_no,attempt_id)
-            SELECT %s,COALESCE(max(attempt_no),0)+1,%s FROM task_attempts WHERE task_id=%s""",
-            (task_id, attempt["attempt_id"], task_id),
+            """INSERT INTO task_attempts(task_id,attempt_no,attempt_id,gpu_node_bindings)
+            SELECT %s,COALESCE(max(attempt_no),0)+1,%s,
+                   (SELECT gpu_node_bindings -> %s::text FROM execution_pools WHERE id=%s)
+            FROM task_attempts WHERE task_id=%s""",
+            (task_id, attempt["attempt_id"], row["profile_digest"], row["pool_id"], task_id),
         )
         self.db.execute("UPDATE remote_attempts SET task_id=%s WHERE attempt_id=%s", (task_id, attempt["attempt_id"]))
         self._count(row["project_id"], -1)
