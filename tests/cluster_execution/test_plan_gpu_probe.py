@@ -5,6 +5,9 @@ from copy import deepcopy
 import ctypes
 from hashlib import sha256
 import json
+from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -162,13 +165,26 @@ def test_draft_does_not_inherit_business_command_or_service_account(tmp_path, in
         probe.draft(**args)
 
 
+def _offline(command, *args):
+    return subprocess.run([sys.executable, "-BES", "-m", "scripts.dev." + command, *args],
+                          cwd=Path(__file__).resolve().parents[2], check=True, text=True,
+                          capture_output=True, timeout=30).stdout
+
+
+@pytest.mark.parametrize("command", ["audit_gpu_probe", "project_gpu_pair", "audit_gpu_pair", "audit_gpu_handoff"])
+def test_observation_tools_start_without_site_packages(command):
+    assert "usage:" in _offline(command, "--help")
+
+
 def test_pins_and_required_snapshots_fail_closed(tmp_path, inputs, capsys):
     args = pinned(tmp_path, inputs)
     cli = ["--protect-namespace", "production", "--reserve-vram-mib", "4096"]
     for key in inputs:
         cli.extend(["--" + key.replace("_", "-"), *args[key]])
     assert probe.main(cli) == 0
-    assert json.loads(capsys.readouterr().out)["job"]["kind"] == "Job"
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["job"]["kind"] == "Job"
+    assert json.loads(_offline("plan_gpu_probe", *cli)) == plan
     (tmp_path / "pod_inventory").write_bytes(b"{}")
     with pytest.raises(SystemExit):
         probe.main(cli)

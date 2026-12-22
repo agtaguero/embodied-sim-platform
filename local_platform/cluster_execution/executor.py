@@ -7,16 +7,19 @@ import os
 from pathlib import PurePosixPath
 import threading
 import time
+from typing import TYPE_CHECKING
 
 from local_platform.execution_capacity.resources import Resources
 from .gpu_placement import allocatable_gpus, apply_gpu_node_binding, gpu_node_digest, node_ready, physical_gpu_slots
-from .kubernetes import KubernetesClient, KubernetesError, KubernetesTransportUnavailable, temporary_api_failure
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
                      ClusterUnavailable, canonical_json, dns_label, internal_callbacks, resource_quantity)
 from .store import AttemptStore
 from .protocol import AttemptProtocol
 from .profile_v2 import container_resources, paired_topology, peer_role
 
+if TYPE_CHECKING:
+    # Offline Job readers use the same renderer and resource checks without a transport.
+    from .kubernetes import KubernetesClient
 
 
 def _contains(actual, expected):
@@ -60,6 +63,8 @@ def _mount_published_input(pod, claim, area, subpath, input_root):
 
 
 def _input_not_accepted(error):
+    from .kubernetes import KubernetesError, KubernetesTransportUnavailable
+
     if isinstance(error, KubernetesError):
         return 400 <= error.status_code < 500 and error.status_code not in (408, 409)
     if isinstance(error, KubernetesTransportUnavailable):
@@ -88,6 +93,8 @@ class ClusterExecutor(AttemptProtocol):
 
     @classmethod
     def from_configuration(cls, directory, configuration, *, lookup_recipe=None):
+        from .kubernetes import KubernetesClient
+
         store = AttemptStore.from_environment(directory, startup_seconds=configuration.startup_seconds,
             lease_seconds=configuration.lease_seconds,exit_seconds=configuration.exit_seconds,finalize_seconds=configuration.finalize_seconds)
         client = None
@@ -608,7 +615,8 @@ class ClusterExecutor(AttemptProtocol):
                 self._verify_object(attempt, job, attempt["job_name"])
                 return self.store.bind_job(attempt["attempt_id"], job["metadata"]["uid"])
             except Exception as exc:
-                if isinstance(exc,KubernetesTransportUnavailable) and hasattr(self.store,'uncertain_create'):
+                from .kubernetes import KubernetesTransportUnavailable
+                if isinstance(exc, KubernetesTransportUnavailable) and hasattr(self.store,'uncertain_create'):
                     self.store.uncertain_create(attempt_id,exc)
                 self.store.note(attempt['attempt_id'], error=str(exc))
                 raise
@@ -619,6 +627,7 @@ class ClusterExecutor(AttemptProtocol):
         try:
             delete(name,uid=uid,**options)
         except ClusterUnavailable as exc:
+            from .kubernetes import temporary_api_failure
             if intent is not None and temporary_api_failure(exc):
                 self.store.acknowledge_delete(attempt['attempt_id'],intent,error=str(exc))
             raise
@@ -794,6 +803,7 @@ class ClusterExecutor(AttemptProtocol):
                 self._validate_placement(self._attempt_profile(attempt), attempt_id=attempt["attempt_id"],
                                          assigned_node=pod["spec"]["nodeName"])
             except (AttemptFenced, ClusterUnavailable) as exc:
+                from .kubernetes import temporary_api_failure
                 if temporary_api_failure(exc):
                     self.store.expire_pod_observation(attempt["attempt_id"], pod["metadata"]["uid"])
                 else:
@@ -865,6 +875,7 @@ class ClusterExecutor(AttemptProtocol):
                 if acquired:
                     self._cleanup_inputs(attempt)
         except ClusterUnavailable as exc:
+            from .kubernetes import temporary_api_failure
             if not defer_gc_transport_errors or not temporary_api_failure(exc):
                 raise
             # Completed GC can still leave a terminating Job visible on a reread.
@@ -898,6 +909,7 @@ class ClusterExecutor(AttemptProtocol):
             try:
                 job = self.client.get_job(attempt["job_name"])
             except ClusterUnavailable as exc:
+                from .kubernetes import temporary_api_failure
                 if not defer_gc_transport_errors or not attempt["cleanup_complete"] or not temporary_api_failure(exc):
                     raise
                 if not attempt["objects_cleaned"]:

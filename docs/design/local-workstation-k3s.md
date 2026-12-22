@@ -368,6 +368,11 @@ sha256sum "$OUT/plugin.yaml"
 读回复核模板与实际 Pod 的放置约束，允许默认的 300 秒未就绪及失联容忍度。
 静态记录不能证明节点已正确安装指定的运行时或已经获得设备。
 
+草案和只读记录检查可以从源码根目录用系统 Python 3.10 的 `python3 -BES -m` 运行。
+`plan_gpu_probe`、`audit_gpu_probe`、`project_gpu_pair`、`audit_gpu_pair` 和 `audit_gpu_handoff`
+不要求宿主保留项目虚拟环境。它们读取已固定的本地文件，不连接集群。
+采集真实记录和启动工作负载仍须使用已配置的客户端。
+
 ```bash
 "$SITE_PY" -m scripts.dev.plan_gpu_probe \
   --node "$NODE_JSON" "$NODE_SHA" --plugin "$PLUGIN_JSON" "$PLUGIN_SHA" \
