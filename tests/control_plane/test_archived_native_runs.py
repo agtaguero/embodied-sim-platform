@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
+from local_platform.evaluation_protocols import digest
 from local_platform.migration import snapshot
 from local_platform.migration.files import object_path
 from local_platform.migration.materialize import check_hydrated_files, materialize
@@ -20,7 +21,7 @@ from local_platform.runs.repository import Store
 from tests.control_plane.test_live_native_runs import VIDEO, attempt, native_records
 
 
-def record(source, run, *, stream="stream"):
+def record(source, run, *, stream="stream", definition=None):
     class Service(NativeExecutionService):
         namespace = run["source_kind"].removesuffix("_native")
         source = run["source_kind"]
@@ -28,9 +29,41 @@ def record(source, run, *, stream="stream"):
     store = Store(source)
     with closing(store.db) as db, db:
         Service(SimpleNamespace(store=store), None)
+        if definition is not None:
+            db.execute(f"INSERT INTO {Service.namespace}_executions VALUES(?,?,?,?)",
+                       (definition["id"], "date", json.dumps(definition), digest(definition)))
         db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], "date", json.dumps(run)))
         db.execute(f"INSERT INTO {Service.namespace}_stream_runs VALUES(?,?,?,?,?,NULL,0)",
                    (run["id"], "execution", stream, "date", run["status"]))
+
+
+def cancelled_history(source, clip):
+    run, native, _ = attempt(source, "libero")
+    definition = {"id": "execution", "streams": [{"stream_id": "stream"}]}
+    run.update(benchmark_id="libero", status="cancelled",
+               execution_binding={"libero_definition_sha256": digest(definition)})
+    video = native / "chosen.mp4"
+    video.write_bytes(clip)
+    EpisodeProgress(native).completed("sample", 0, False, video=video, camera="agentview")
+    (native / "unpublished.mp4").write_bytes(VIDEO)
+    record(source, run, definition=definition)
+    return run["id"]
+
+
+def check_cancelled_history(api, reader, run_id, clip):
+    native = reader / "runs" / run_id / "native"
+    row, = api.get("/api/runs", params={"query": run_id}).json()["items"]
+    detail = api.get("/api/runs/" + run_id).json()
+    assert row["completed_episodes"] == detail["completed_episodes"] == 1
+    assert row["status"] == detail["status"] == "cancelled" and not detail.get("result")
+    episode, = detail["native_episodes"]
+    assert episode["success"] is False
+    assert {p.name for p in native.iterdir()} == {ARCHIVE}
+    response = api.get(episode["video_url"], headers={"Range": "bytes=17-63"})
+    assert response.status_code == 206 and response.content == clip[17:64]
+    assert response.headers["content-range"] == f"bytes 17-63/{len(clip)}"
+    assert {p.name for p in native.iterdir()} == {ARCHIVE, "chosen.mp4"}
+    assert (native / "chosen.mp4").read_bytes() == clip
 
 
 def history(root, run, files=None):

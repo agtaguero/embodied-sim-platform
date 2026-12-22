@@ -67,7 +67,7 @@ def evidence(results, mode, commit, tree):
             raise ValueError("Missing restart evidence")
         before, after = restart.get("previous_start_us"), restart.get("postgres_start_us")
         pin = restart.get("probe_sha256")
-        expected = dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0,
+        expected = dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0, storage_rechecked=True,
                         previous_start_us=before, postgres_start_us=after, probe_sha256=pin, independent_reader=True)
         if (type(before) is not int or type(after) is not int or not 0 < before < after
                 or not isinstance(pin, str) or not re.fullmatch("[0-9a-f]{64}", pin)

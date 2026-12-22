@@ -238,6 +238,7 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
     from local_platform.migration.reverse import freeze_target, reverse
     from local_platform.migration.snapshot import capture
     from local_platform.persistence.postgres import connect
+    from tests.control_plane.test_archived_native_runs import cancelled_history, check_cancelled_history
     from tests.control_plane.test_media_api import check_recorded_case, recorded_case
     from tests.control_plane import test_postgres_public_domains as public, test_postgres_split as split
     from tests.resources import test_resource_files as resources
@@ -246,6 +247,7 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
     with monkeypatch.context() as local:
         original = _offline_export(source, local)
         recording = recorded_case(source)
+        interrupted = cancelled_history(source, recording[1])
     retained = _historical_validation(source)
     db = postgres_credentials[0]
     snapshot = capture(source, offline)
@@ -321,6 +323,7 @@ def _joint_restore(postgres_credentials, empty_postgres_target, controllers, obj
         assert not reader.exists()
         assert not (recovered / blob).exists()
         with public.live_replica(reader, headers) as api:
+            check_cancelled_history(api, reader, interrupted, clip)
             assert api.get(route + "/content", params={"path": "scene.xml"}).content == resources.XML
             assert api.get(route + "/checks").json()["items"][0]["integrity"] == "passed"
             check_recorded_case(api, *recording)

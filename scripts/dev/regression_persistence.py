@@ -106,6 +106,43 @@ def _restarted_objects(work, settings, digest, proof):
             raise ValueError("Database or object markers changed during regression")
 
 
+def _seed_guard(work, sql):
+    """Keep a fresh heartbeat across the same restart as the bucket and database markers."""
+    from uuid import uuid4
+
+    from local_platform.migration.importer import activate
+    from local_platform.migration.workstation_guard import Guard, review
+    from local_platform.persistence.postgres import connect, migrate
+
+    sql("CREATE DATABASE sim_test_restart")
+    credential = work / "restart-conn"
+    _private(credential, f"host={work / 'socket'} port=5432 dbname=sim_test_restart\n")
+    migrate(credential)
+    guard = Guard(uuid4(), 100, 200, 3600)
+    with connect(credential) as db:
+        instance, = db.execute("SELECT instance_id FROM domain_authority WHERE singleton").fetchone()
+        review(credential, instance, guard, enroll_empty=True)
+        activate(credential, empty=True)
+        db.execute("SELECT report_workstation_storage(%s,%s)", (guard.volume, guard.warning))
+        review(credential, instance, guard)
+    return credential, instance, guard
+
+
+def _check_guard(credential, instance, guard):
+    from local_platform.migration.workstation_guard import review
+    from local_platform.persistence.postgres import connect
+
+    with connect(credential) as db:
+        row = db.execute("""SELECT observed_at < pg_postmaster_start_time(),
+                                   observed_at + make_interval(secs => heartbeat_seconds) > clock_timestamp(),
+                                   observed_uuid,available_bytes,storage_admission_open()
+                              FROM workstation_storage_guard WHERE singleton""").fetchone()
+        if row != (True, True, guard.volume, guard.warning, False):
+            raise ValueError("Restart must fence the previous, unexpired storage heartbeat")
+        db.execute("SELECT report_workstation_storage(%s,%s)", (guard.volume, guard.warning))
+        review(credential, instance, guard)
+
+
 @contextmanager
 def persistence(work):
     """Initialize only the new test directory. Verify the same bytes across a full process restart."""
@@ -135,8 +172,11 @@ def persistence(work):
         client.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
         digest = restart.seed(work, client, sql, secrets.token_hex(16))
         restart.readback(work, digest, restarted=False)
+        previous = _seed_guard(work, sql)
     with _postgres(work, env) as sql:
-        proof = {}
+        _check_guard(*previous)
+        sql("DROP DATABASE sim_test_restart")
+        proof = dict(storage_rechecked=True)
         extra = dict(pg, SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE=str(work / "db-conn"),
                      SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE=str(work / "s3-conn"))
         # The recovery test owns both object processes after the first process has exited.

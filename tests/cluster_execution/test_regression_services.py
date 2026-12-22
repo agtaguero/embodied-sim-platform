@@ -130,12 +130,12 @@ def test_service_allowlist_never_extracts_links_paths_or_duplicates(tmp_path):
 
 
 def _restart():
-    return dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0,
+    return dict(postgres_marker=1729, versions=2, missing_status=404, remaining_databases=0, storage_rechecked=True,
                 previous_start_us=100, postgres_start_us=200, independent_reader=True, probe_sha256="a" * 64)
 
 
 @pytest.mark.parametrize("fault", ["missing", "skipped", "counts", "restart", "failure", "same-process",
-                                   "reader", "pin", "unexpected"])
+                                   "reader", "guard", "pin", "unexpected"])
 def test_partial_supplements_are_rejected(tmp_path, fault):
     _recovery_report(tmp_path)
     for name in services.groups("all"):
@@ -152,7 +152,8 @@ def test_partial_supplements_are_rejected(tmp_path, fault):
             (tmp_path / f"{name}.log").write_text("test")
     restart = _restart()
     restart.update({"restart": dict(remaining_databases=1), "same-process": dict(postgres_start_us=100),
-                    "reader": dict(independent_reader=False), "pin": dict(probe_sha256=""),
+                    "reader": dict(independent_reader=False), "guard": dict(storage_rechecked=False),
+                    "pin": dict(probe_sha256=""),
                     "unexpected": dict(other="extra")}.get(fault, {}))
     (tmp_path / "restart.json").write_text(json.dumps(restart))
     with pytest.raises(ValueError):
