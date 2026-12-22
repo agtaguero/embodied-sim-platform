@@ -15,7 +15,7 @@ from local_platform.cluster_execution.profile_v2 import (
 )
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev.check_gpu_pair import (
-    GPU, METRICS, MODE, SHARED, _pod_requests, claims_devices, has_device,
+    METRICS, MODE, SHARED, _pod_requests, claims_devices, has_device,
     inspect_pair, inspect_pods, inspect_trial_quota, pod_exit_evidence, pod_state,
 )
 from scripts.dev.gpu_pair_records import PeerLaunch, Review, inspect_bindings, inspect_jobs
@@ -260,9 +260,7 @@ def _paired_containers(pod, plans, *, done):
                 or row["restartCount"] != 0 or row.get("lastState")
                 or not isinstance(row.get("containerID"), str) or not row["containerID"].strip()):
             raise ValueError("Trial container image or instance differs")
-        expected = _resources(resources)
-        for values in expected.values():
-            values[SHARED] = values.pop(GPU)
+        expected = _resources(resources, gpu_resource=SHARED)
         ClusterExecutor._validate_resources(container["resources"], expected)
         if _different_allocation(row, expected):
             raise ValueError("Observed container allocation differs from the trial")
@@ -326,9 +324,7 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects, launch,
     else:
         from scripts.dev.plan_gpu_probe import trial_placement
         placement.update(trial_placement(pinned_node, profile))
-    resources = _resources(profile.resources.to_dict())
-    for amounts in resources.values():
-        amounts.pop(GPU, None)
+    resources = _resources(profile.resources.to_dict(), gpu_resource=None)
     limit = {key: resource_quantity(resources["requests"][key]) * scale for key, scale in METRICS.items()}
     for pod in pods:
         spec = pod["spec"]

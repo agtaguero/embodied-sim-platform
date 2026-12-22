@@ -7,7 +7,7 @@ from math import ceil
 from pathlib import Path
 
 from local_platform.cluster_execution.configuration import ClusterProfile
-from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots, paired_vram
+from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
 from local_platform.cluster_execution.models import dns_label, resource_quantity
 from local_platform.cluster_execution.profile_v2 import peer_role
 from scripts.dev.cluster_quota import node_pod_capacity, pod_demand, quota_limit
@@ -335,7 +335,9 @@ def _runtime(profile, pair):
 def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None, trial_quota=None, runtime_class=None):
     """Project only dual-GPU profiles. A single GPU consumer would leave a replica free."""
     profile = ClusterProfile.from_dict(document)
-    budget = paired_vram(profile, reserve_vram_mib)
+    if profile.gpu_class and profile.gpu_class.paired_time_slicing:
+        raise ValueError("A trial must start from the existing exclusive profile")
+    budget = profile.paired_vram(reserve_vram_mib)
     role = peer_role(profile.policy["topology"])
     check_plugin(plugin)
     memory = check_node(node, profile)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from local_platform.execution_capacity.resources import Resources
 from .models import AttemptFenced, canonical_json
@@ -124,8 +125,34 @@ class AttemptProtocol:
         if role:
             peer = evidence.get(role)
             AttemptProtocol._validate_container(topology[role + "_resources"], topology[role + "_image"], peer)
-            if {x.lower() for x in evidence["cuda_visible_uuids"]} & {x.lower() for x in peer["cuda_visible_uuids"]}:
+            snapshot = envelope["profile_snapshot"]
+            if (snapshot.get("gpu_class") or {}).get("sharing") == "paired-time-slicing":
+                AttemptProtocol._validate_shared_gpu(envelope, evidence, peer)
+            elif {x.lower() for x in evidence["cuda_visible_uuids"]} & {x.lower() for x in peer["cuda_visible_uuids"]}:
                 raise AttemptFenced("Paired containers must receive disjoint exclusive GPUs")
+
+    @staticmethod
+    def _validate_shared_gpu(envelope, primary, peer):
+        from .configuration import ClusterProfile
+
+        # Never take sharing mode or the reserve from the bootstrap. Both parties
+        # attest before the start callback releases either native computation.
+        try:
+            profile = ClusterProfile.from_dict(envelope["profile_snapshot"], frozen_snapshot=True)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AttemptFenced("Invalid shared GPU profile") from exc
+        if (profile.sha256 != envelope["profile_sha256"] or profile.resources.to_dict() != envelope["requirements"]
+                or profile.image != envelope["image_digest"]):
+            raise AttemptFenced("Shared GPU reservation differs from the frozen profile")
+        first, second = primary["gpu_devices"][0], peer["gpu_devices"][0]
+        if (not re.fullmatch(r"GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", first["uuid"])
+                or first["uuid"].lower() != second["uuid"].lower()):
+            raise AttemptFenced("Paired time-slicing requires the same complete physical GPU UUID")
+        required = profile.resources.gpu_memory_mib + profile.gpu_class.reserve_mib
+        total = first["memory_total_mib"]
+        if (total != second["memory_total_mib"] or total < profile.gpu_class.memory_mib
+                or any(not required <= part["memory_free_mib"] <= total for part in (first, second))):
+            raise AttemptFenced("Shared GPU VRAM does not cover both consumers and the reserve")
 
     @staticmethod
     def _validate_container(resources, image, evidence):

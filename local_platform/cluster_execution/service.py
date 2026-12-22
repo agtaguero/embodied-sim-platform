@@ -339,8 +339,12 @@ class ClusterService:
 
     def snapshot(self):
         topology = 'split_api_orchestrator' if getattr(self.executor, 'reads_published_only', False) is True else None
+        modes = {p.gpu_class.sharing for p in self.executor.configuration.profiles.values() if p.gpu_class}
+        gpu_policy = 'exclusive_whole_device'
+        if 'paired-time-slicing' in modes:
+            gpu_policy = 'mixed_dedicated_pools' if 'exclusive' in modes else 'paired_time_slicing'
         return {**self.executor.snapshot(), 'attempts': self.executor.store.list(),
                 'controller_topology': topology or ('single_controller_postgresql_attempts'
                                         if hasattr(self.executor.store, 'unit_of_work')
                                         else 'single_controller_local_sqlite'),
-                'gpu_policy': 'exclusive_whole_device'}
+                'gpu_policy': gpu_policy}

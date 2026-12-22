@@ -9,7 +9,7 @@ import threading
 import time
 
 from local_platform.execution_capacity.resources import Resources
-from .gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready
+from .gpu_placement import allocatable_gpus, node_ready, physical_gpu_slots
 from .kubernetes import KubernetesClient, KubernetesTransportUnavailable, temporary_api_failure
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
                      ClusterUnavailable, canonical_json, dns_label, internal_callbacks, resource_quantity)
@@ -34,12 +34,12 @@ def input_claim_mib(size):
     return size + max(16, (size + 9) // 10)
 
 
-def _resources(requirements):
+def _resources(requirements, *, gpu_resource="nvidia.com/gpu"):
     request = Resources.from_dict(requirements)
     value = {"cpu": str(request.cpu_slots), "memory": f"{request.memory_mib}Mi",
              "ephemeral-storage": f"{request.ephemeral_storage_mib}Mi"}
-    if request.gpu_count:
-        value["nvidia.com/gpu"] = str(request.gpu_count)
+    if request.gpu_count and gpu_resource is not None:
+        value[gpu_resource] = str(request.gpu_count)
     return {"requests": dict(value), "limits": dict(value)}
 
 
@@ -266,11 +266,12 @@ class ClusterExecutor(AttemptProtocol):
                                 {"name": "CUDA_VISIBLE_DEVICES", "value": ""}))
         topology = paired_topology(envelope)
         worker_requirements = container_resources(envelope["requirements"], topology)
+        gpu_resource = profile.gpu_class.resource_name if profile.gpu_class else None
         pod_spec = {"restartPolicy": "Never", "automountServiceAccountToken": False,
             "serviceAccountName": profile.service_account, "terminationGracePeriodSeconds": termination,
             "containers": [{"name": "worker", "image": profile.image, "imagePullPolicy": "IfNotPresent",
                 "terminationMessagePolicy": "FallbackToLogsOnError",
-                "command": list(profile.command), "env": environment, "resources": _resources(worker_requirements),
+                "command": list(profile.command), "env": environment, "resources": _resources(worker_requirements, gpu_resource=gpu_resource),
                 "volumeMounts": mounts, "securityContext": {"allowPrivilegeEscalation": False,
                     "capabilities": {"drop": ["ALL"]}}}],
             "volumes": volume_specs
@@ -278,9 +279,8 @@ class ClusterExecutor(AttemptProtocol):
                    {"name": "execution-scratch", "emptyDir": {"sizeLimit": f"{requirements.ephemeral_storage_mib}Mi"}}]}
         # The fixed initializer alone sees the PVC base. The task worker only
         # receives its own attempt directory, including during network failure.
-        init_resources = _resources(envelope["requirements"])
-        for values in init_resources.values():
-            values.pop("nvidia.com/gpu", None)
+        # The initializer needs aggregate CPU, memory and storage but no device.
+        init_resources = _resources(envelope["requirements"], gpu_resource=None)
         if objects:
             init_env = [v for v in environment if v["name"] not in {"NVIDIA_DRIVER_CAPABILITIES","NVIDIA_VISIBLE_DEVICES","CUDA_VISIBLE_DEVICES","SIM_PLATFORM_CONTAINER_GPU_COUNT"}]
             init_env.extend([{"name":"NVIDIA_VISIBLE_DEVICES","value":"void"},{"name":"CUDA_VISIBLE_DEVICES","value":""}])
@@ -380,7 +380,7 @@ class ClusterExecutor(AttemptProtocol):
                 "name": role, "image": topology[role + "_image"], "imagePullPolicy": "IfNotPresent",
                 "command": command, "env": peer_env, "terminationMessagePolicy": "FallbackToLogsOnError",
                 "volumeMounts": [*peer_mounts, {"name": scratch, "mountPath": "/tmp"}],
-                "resources": _resources(companion), "securityContext": pod_spec["containers"][0]["securityContext"],
+                "resources": _resources(companion, gpu_resource=gpu_resource), "securityContext": pod_spec["containers"][0]["securityContext"],
             })
         if "warmup" in envelope["payload"].get("invocation", {}):
             for container in pod_spec["containers"]:
@@ -490,11 +490,11 @@ class ClusterExecutor(AttemptProtocol):
         selector = ",".join(f"{key}={value}" for key, value in sorted(gpu.node_selector.items()))
         nodes = self.client.list_nodes(label_selector=selector)
         if not nodes:
-            raise ClusterUnavailable("No nodes advertise the trusted exclusive GPU allocation class")
-        required = exclusive_gpu_slots(profile)
+            raise ClusterUnavailable("No nodes advertise the trusted GPU allocation class")
+        required = physical_gpu_slots(profile)
         maximum = 0
         for node in nodes:
-            # Before scheduling every candidate must belong to the exclusive pool.
+            # Before scheduling every candidate must belong to the requested pool.
             # After binding only the assigned node can establish startup eligibility.
             if assigned_node is not None and node.get("metadata", {}).get("name") != assigned_node:
                 continue
@@ -508,6 +508,8 @@ class ClusterExecutor(AttemptProtocol):
             if node_ready(node):
                 maximum = max(maximum, devices)
         if maximum < required:
+            if gpu.paired_time_slicing:
+                raise ClusterUnavailable("Paired time-slicing requires one Ready GPU with both replicas allocatable")
             if assigned_node is not None:
                 raise ClusterUnavailable("Assigned node does not meet the verified exclusive GPU reservation")
             if required > 1:

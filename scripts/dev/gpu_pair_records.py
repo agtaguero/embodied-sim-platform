@@ -49,9 +49,7 @@ def projected_devices(profile, probe, plans, *, business=None):
             or probe["nodeSelector"].get(mode) != "paired-time-slicing" or probe.get("initContainers")):
         raise ValueError("Expected separate exclusive business and shared probe pools")
     init, = business["initContainers"]
-    expected = _resources(profile.resources.to_dict())
-    for amounts in expected.values():
-        amounts.pop("nvidia.com/gpu", None)
+    expected = _resources(profile.resources.to_dict(), gpu_resource=None)
     try:
         ClusterExecutor._validate_resources(init["resources"], expected)
         for spec, shared in ((business, False), (probe, True)):
@@ -60,12 +58,10 @@ def projected_devices(profile, probe, plans, *, business=None):
                     or spec.get("resourceClaims") or spec.get("resources")):
                 raise ValueError("Require two budgeted consumers without additional device claims")
             for name, (image, demand) in plans.items():
-                resources = _resources(demand)
-                if resources["requests"].get("nvidia.com/gpu") != "1" or containers[name]["image"] != image:
+                resource = "nvidia.com/gpu.shared" if shared else "nvidia.com/gpu"
+                resources = _resources(demand, gpu_resource=resource)
+                if resources["requests"].get(resource) != "1" or containers[name]["image"] != image:
                     raise ValueError("Expected the frozen worker and peer images with one GPU each")
-                if shared:
-                    for amounts in resources.values():
-                        amounts["nvidia.com/gpu.shared"] = amounts.pop("nvidia.com/gpu")
                 ClusterExecutor._validate_resources(containers[name]["resources"], resources)
     except AttemptFenced as exc:
         raise ValueError("Pod requests differ from the frozen pair reservation") from exc

@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 
 from local_platform.cluster_execution.configuration import ClusterConfiguration, ClusterProfile
-from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready
+from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exclusive_gpu_slots, node_ready, physical_gpu_slots
 from local_platform.cluster_execution.models import resource_quantity
 from local_platform.cluster_execution.profile_v2 import REQUIRED
 from local_platform.persistence.postgres import connect
@@ -89,10 +89,11 @@ def quota_bounds(values, profiles, *, gpu_ids=None, serial_gpu=False):
                 if profile.gpu_class and gpu_ids is not None and profile.id not in gpu_ids:
                     continue
                 request = profile.resources
-                units = exclusive_gpu_slots(profile)
+                units = physical_gpu_slots(profile)
                 lane = "gpu" if units else "cpu"
                 claim = profile.id in storage and storage_class in (None, storage[profile.id])
-                amount = pod_demand(request, claim, whole=units, shared=0)[name]
+                whole = exclusive_gpu_slots(profile)
+                amount = pod_demand(request, claim, whole=whole, shared=2 if units and not whole else 0)[name]
                 denominator = 1 if serial_gpu else max(1, units)
                 costs[lane] = max(costs[lane], Decimal(amount) / denominator)
             bounds.append((group, key, total, costs))
@@ -133,12 +134,15 @@ def gpu_candidates(nodes, profiles, values, max_gpu_slots, keep_cpu):
     for profile in profiles:
         if profile.gpu_class is None:
             continue
-        slots = exclusive_gpu_slots(profile)
+        slots = physical_gpu_slots(profile)
         name = profile.id
         limit = bounded(max_gpu_slots, quota_bounds(values, profiles, gpu_ids={name}), "gpu", keep_cpu)
         result = results[name] = {
             "profile_sha256": profile.sha256, "required_slots": slots, "fitting_nodes": [], "blocked_by": None,
         }
+        if profile.gpu_class.paired_time_slicing:
+            result["shared_units"] = 2
+            result["vram_mib"] = profile.paired_vram(profile.gpu_class.reserve_mib)
         if limit is not None and slots > limit:
             result["blocked_by"] = "site-or-quota-limit"
             continue
@@ -163,7 +167,7 @@ def node_gpu_reservation(profiles, devices, available):
     """Bound a whole number of one- and two-device jobs, without rounding per device."""
     singles, pairs = [0] * len(available), [0] * len(available)
     for profile in profiles:
-        size = exclusive_gpu_slots(profile)
+        size = physical_gpu_slots(profile)
         if size not in (1, 2):
             raise ValueError("Expected one or two whole devices per GPU Pod")
         cost = singles if size == 1 else pairs
@@ -215,7 +219,8 @@ def size_nodes(sized, gpu_limit, *, serial_gpu=False):
                 "node": name,
                 "uid": node["metadata"]["uid"],
                 "allocatable": {
-                    k: allocated.get(k, "0") for k in ("cpu", "memory", "ephemeral-storage", "pods", "nvidia.com/gpu")
+                    k: allocated.get(k, "0") for k in ("cpu", "memory", "ephemeral-storage", "pods",
+                                                        "nvidia.com/gpu", "nvidia.com/gpu.shared")
                 },
                 "cpu_jobs": cpu_slots,
                 "gpu_jobs": gpu_slots,
@@ -274,7 +279,7 @@ def capacity_plan(nodes, profiles, reserve_cpu, reserve_memory_mib, reserve_ephe
     for node, cpus, candidates, free, cost in eligible:
         name = node["metadata"]["name"]
         gpus = [p for key, p in candidates.items() if name in gpu_profile_status[key]["fitting_nodes"]]
-        step = min((exclusive_gpu_slots(p) for p in gpus), default=0)
+        step = min((physical_gpu_slots(p) for p in gpus), default=0)
         sized.append((step, name, node, cpus, gpus, free, cost))
     if gpu_limit is not None:
         # Assign even-only nodes first. Leave a possible last odd slot to a
@@ -355,7 +360,7 @@ def main():
     parser.add_argument("--reserve-ephemeral-mib", type=int, default=0)
     parser.add_argument("--reserve-pods", type=int, default=0, help="Pod slots for other workloads on each node")
     parser.add_argument("--max-cpu-jobs", type=int, help="Site-wide CPU dispatch limit")
-    parser.add_argument("--max-gpu-slots", type=int, help="Site-wide whole GPU slot limit, zero to disable")
+    parser.add_argument("--max-gpu-slots", type=int, help="Site-wide physical GPU slot limit, zero to disable")
     parser.add_argument("--apply-to", type=Path, help="Dedicated database connection file. Omit to inspect only.")
     args = parser.parse_args()
     if args.node_inventory and (args.apply_to or args.node_selector):

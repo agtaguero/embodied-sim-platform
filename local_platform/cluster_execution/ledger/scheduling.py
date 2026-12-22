@@ -1,5 +1,7 @@
 """PostgreSQL scheduling policy for qualified remote tasks and their stage deadlines."""
 
+import json
+
 from local_platform.cluster_execution.models import AttemptConflict
 from .errors import AdmissionPaused, QueueFull
 
@@ -22,7 +24,9 @@ class SchedulingRepository:
             JOIN execution_pools p ON p.id=t.pool_id
             WHERE t.status='QUEUED' AND t.desired_state='RUN' AND t.queue_deadline_at>clock_timestamp()
             AND storage_admission_open()
-            AND (p.gpu_profile_digests IS NULL OR t.profile_digest=ANY(p.gpu_profile_digests))
+            AND (t.profile_digest=ANY(p.gpu_profile_digests) OR
+                 (p.gpu_profile_digests IS NULL AND (p.id <> 'gpu' OR
+                  t.spec::jsonb #>> '{profile_snapshot,gpu_class,sharing}' IS DISTINCT FROM 'paired-time-slicing')))
             AND p.active_capacity>=(CASE WHEN p.serial_gpu THEN 1 ELSE execution_pool_slots(t.spec) END) +
                 (SELECT coalesce(sum(execution_pool_slots(b.spec)),0)
                  FROM task_attempts a JOIN tasks b ON b.id=a.task_id WHERE NOT a.reclaimed AND b.pool_id=p.id)
@@ -43,8 +47,14 @@ class SchedulingRepository:
         if not pool["storage_ok"]:
             return "STORAGE_ADMISSION_PAUSED"
         allowed = pool["gpu_profile_digests"]
-        if allowed is not None and task["profile_digest"] not in allowed:
-            return "GPU_PROFILE_NOT_SIZED"
+        if allowed is not None:
+            if task["profile_digest"] not in allowed:
+                return "GPU_PROFILE_NOT_SIZED"
+        elif task["pool_id"] == "gpu":
+            # A legacy pool with no digest list has never been sized for two shared units.
+            profile = json.loads(task["spec"]).get("profile_snapshot") or {}
+            if (profile.get("gpu_class") or {}).get("sharing") == "paired-time-slicing":
+                return "GPU_PROFILE_NOT_SIZED"
         if task["pool_id"] == "gpu" and pool["demand"] > pool["active_capacity"]:
             return "POOL_CAPACITY_INSUFFICIENT"
         active = self.db.execute(

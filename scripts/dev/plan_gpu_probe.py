@@ -96,9 +96,7 @@ _INPUTS = ("node", "plugin", "profile", "trial_values", "priority_class", "pod_i
 
 
 def _container(role, other, image, requirements, projection):
-    resources = _resources(requirements)
-    for amounts in resources.values():
-        amounts[check.SHARED] = amounts.pop(check.GPU)
+    resources = _resources(requirements, gpu_resource=check.SHARED)
     args = [role, other, requirements, projection["vram_mib"]["physical"], projection["exclusive_profile_sha256"]]
     return dict(
         name=role, image=image, imagePullPolicy="Never", resources=resources,

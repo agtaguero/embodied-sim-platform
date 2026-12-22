@@ -52,12 +52,7 @@ class Volume:
 
 @dataclass(frozen=True)
 class GPUClass:
-    """A homogeneous, exclusive NVIDIA device-plugin allocation class.
-
-    The selector must identify a product and an administrator-attested exclusive
-    node pool. At submission the controller also verifies GFD physical counts,
-    memory, replica and MIG labels, and worker startup verifies the assigned GPU.
-    """
+    """A homogeneous NVIDIA pool. Only a frozen two-consumer profile may use both replicas."""
 
     name: str
     product: str
@@ -66,25 +61,42 @@ class GPUClass:
     resource_name: str = "nvidia.com/gpu"
     sharing: str = "exclusive"
     homogeneous: bool = True
+    reserve_mib: int | None = None
+
+    @property
+    def paired_time_slicing(self):
+        return self.sharing == "paired-time-slicing"
+
+    @staticmethod
+    def selectors(product, sharing):
+        labels = {"nvidia.com/gpu.product": product, "execution.sim-platform.io/gpu-sharing": sharing}
+        if sharing == "paired-time-slicing":
+            # Require these on the Pod too, in case inventory changes before scheduling.
+            labels.update({"nvidia.com/gpu.count": "1", "nvidia.com/gpu.replicas": "2",
+                           "nvidia.com/gpu.sharing-strategy": "time-slicing"})
+        return labels
 
     def __post_init__(self):
         identifier(self.name, "GPU class")
-        if (self.resource_name != "nvidia.com/gpu" or self.sharing != "exclusive"
-                or self.homogeneous is not True):
-            raise ValueError("This executor requires homogeneous exclusive whole NVIDIA GPUs")
+        if self.paired_time_slicing:
+            if (self.resource_name != "nvidia.com/gpu.shared" or type(self.reserve_mib) is not int
+                    or self.reserve_mib <= 0 or self.homogeneous is not True):
+                raise ValueError("Paired time-slicing requires the shared resource and a positive VRAM reserve")
+        elif (self.resource_name != "nvidia.com/gpu" or self.sharing != "exclusive"
+              or self.homogeneous is not True or self.reserve_mib is not None):
+            raise ValueError("Expected homogeneous exclusive NVIDIA GPUs or a dedicated paired pool")
         if type(self.memory_mib) is not int or self.memory_mib < 1:
             raise ValueError("GPU class memory must be positive MiB")
-        if not self.product or self.product.endswith("-SHARED"):
+        if not isinstance(self.product, str) or not self.product or self.product.endswith("-SHARED"):
             raise ValueError("GPU class cannot use shared device-plugin products")
         if (not isinstance(self.node_selector, dict)
-                or self.node_selector.get("nvidia.com/gpu.product") != self.product
-                or self.node_selector.get("execution.sim-platform.io/gpu-sharing") != "exclusive"
+                or any(self.node_selector.get(k) != v for k, v in self.selectors(self.product, self.sharing).items())
                 or any(not isinstance(k, str) or not isinstance(v, str) or not k or not v
                        for k, v in self.node_selector.items())):
-            raise ValueError("GPU class requires product and exclusive-pool node selectors")
+            raise ValueError("GPU class requires matching product and device pool selectors")
 
     def verified_device_count(self, node):
-        """Verify a node against the same whole-device contract used at admission."""
+        """Count physical devices only, regardless of the number of plugin replicas."""
         labels = node.get("metadata", {}).get("labels", {})
         try:
             physical = int(labels["nvidia.com/gpu.count"])
@@ -93,10 +105,13 @@ class GPUClass:
             replicas = int(labels.get("nvidia.com/gpu.replicas", "1"))
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("GPU node lacks verified physical count and memory metadata") from exc
-        if (any(labels.get(key) != value for key, value in self.node_selector.items())
-                or physical < 1 or exposed != physical or replicas != 1 or memory < self.memory_mib
-                or labels.get("nvidia.com/gpu.sharing-strategy") not in {None, "none", "exclusive"}
-                or labels.get("nvidia.com/mig.strategy") not in {None, "none"}):
+        if self.paired_time_slicing:
+            valid = physical == 1 and replicas == exposed == 2 and node["status"]["capacity"][self.resource_name] == "2"
+        else:
+            valid = (physical >= 1 and exposed == physical and replicas == 1
+                     and labels.get("nvidia.com/gpu.sharing-strategy") in {None, "none", "exclusive"})
+        if (not valid or any(labels.get(key) != value for key, value in self.node_selector.items())
+                or memory < self.memory_mib or labels.get("nvidia.com/mig.strategy") not in {None, "none"}):
             raise ValueError("GPU class exposes shared, heterogeneous or insufficient devices")
         return physical
 
@@ -191,7 +206,7 @@ class ClusterProfile:
                     if not isinstance(value, str) or not value or ".." in PurePosixPath(value).parts:
                         raise ValueError("Qualification paths must be trusted image locations")
             if not self.resources.gpu_count:
-                raise ValueError("Real model qualification requires an exclusive GPU profile")
+                raise ValueError("Real model qualification requires a GPU profile")
         card_vram = self.resources.gpu_memory_mib
         if self.policy and isinstance(self.policy["topology"], dict):
             topology = self.policy["topology"]
@@ -243,8 +258,10 @@ class ClusterProfile:
                         or str(path) != value or value == "."):
                     raise ValueError("External model host paths must be canonical relative image paths")
         if bool(self.resources.gpu_memory_mib) != bool(self.gpu_class):
-            raise ValueError("GPU profiles must declare a matching exclusive GPU class")
-        if self.gpu_class and card_vram > self.gpu_class.memory_mib:
+            raise ValueError("GPU profiles must declare a matching GPU class")
+        if self.gpu_class and self.gpu_class.paired_time_slicing:
+            self.paired_vram(self.gpu_class.reserve_mib)
+        elif self.gpu_class and card_vram > self.gpu_class.memory_mib:
             raise ValueError("Profile VRAM requirement exceeds its GPU allocation class")
 
     @classmethod
@@ -268,7 +285,7 @@ class ClusterProfile:
             if row.get("gpu_class") is not None:
                 gpu = dict(row["gpu_class"])
                 gpu.setdefault("name", row["id"])
-                gpu_labels = {"nvidia.com/gpu.product": gpu["product"], "execution.sim-platform.io/gpu-sharing":"exclusive"}
+                gpu_labels = GPUClass.selectors(gpu["product"], gpu.get("sharing", "exclusive"))
                 pool = {**gpu_labels, **gpu.get("node_selector", {})}
                 if any(key in pool and pool[key] != val for key,val in placement.get("nodeSelector", {}).items()):
                     raise ValueError("GPU selection conflicts with placement")
@@ -288,6 +305,9 @@ class ClusterProfile:
 
     def snapshot(self):
         fields = asdict(self)
+        if self.gpu_class and self.gpu_class.reserve_mib is None:
+            # Existing whole-device profiles must keep their exact snapshot and digest.
+            fields["gpu_class"].pop("reserve_mib")
         policy = fields.pop("policy")
         if fields["model_artifact"] is None:
             fields.pop("model_artifact")
@@ -300,6 +320,26 @@ class ClusterProfile:
             fields["identity"] = {key: fields.pop(key) for key in ("run_as_user","run_as_group","fs_group")}
             fields.update(policy)
         return fields
+
+    def paired_vram(self, reserve_mib):
+        """The container requests are additive. The physical device has one reserve."""
+        from .profile_v2 import peer_role
+
+        topology = (self.policy or {}).get("topology")
+        if not isinstance(topology, dict):
+            raise ValueError("Expected a paired v2 profile with two GPU consumers")
+        if type(reserve_mib) is not int or reserve_mib <= 0:
+            raise ValueError("Provide a positive VRAM reserve in MiB")
+        role = peer_role(topology)
+        other = topology[role + "_resources"]["gpu_memory_mib"]
+        total = self.resources.gpu_memory_mib
+        if not self.gpu_class or not 0 < other < total:
+            raise ValueError("Single GPU consumers must stay on an exclusive pool. Sharing requires two GPU consumers")
+        budget = self.gpu_class.memory_mib
+        remainder = budget - total - reserve_mib
+        if remainder < 0:
+            raise ValueError(f"Combined VRAM demand with reserve exceeds the class budget by {-remainder} MiB")
+        return {"budget": budget, "primary": total - other, role: other, "reserve": reserve_mib, "remaining": remainder}
 
     @property
     def policy_gpu_memory_mib(self):
