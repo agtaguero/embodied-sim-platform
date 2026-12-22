@@ -157,6 +157,39 @@ def test_reject_redirected_worker_peer_and_staging_mounts(rig, candidate, monkey
         rig.executor._validate_pod_spec(attempt, pod)
 
 
+@pytest.mark.parametrize("state", ["cordoned", "offline", "deleting"])
+def test_drained_node_restarting_its_plugin_does_not_block_a_healthy_pair(rig, candidate, monkeypatch, state):
+    node, _, doc = candidate
+    profile = profile_for(doc, "policy")
+    node["metadata"].update(name="one", uid="n1")
+    rolling = deepcopy(node)
+    rolling["metadata"].update(name="two", uid="n2")
+    rolling["status"]["capacity"].pop(check.SHARED)
+    if state == "cordoned":
+        rolling["spec"] = {"unschedulable": True}
+    elif state == "offline":
+        rolling["status"]["conditions"] = [{"type": "Ready", "status": "False"}]
+    else:
+        rolling["metadata"]["deletionTimestamp"] = "2026-01-01T00:00:00Z"
+    nodes = [rolling, node]
+    monkeypatch.setattr(rig.client, "list_nodes", lambda **kwargs: nodes)
+    rig.executor._validate_gpu_nodes(profile)
+    rig.executor._validate_gpu_nodes(profile, assigned_node="one")
+    with pytest.raises(ClusterUnavailable):
+        rig.executor._validate_gpu_nodes(profile, assigned_node="two")
+    nodes.pop()
+    with pytest.raises(ClusterUnavailable):
+        rig.executor._validate_gpu_nodes(profile)
+
+    # On return to service the inconsistent advertisement must block new assignments again.
+    nodes.append(node)
+    rolling["spec"] = {}
+    rolling["metadata"].pop("deletionTimestamp", None)
+    rolling["status"]["conditions"] = [{"type": "Ready", "status": "True"}]
+    with pytest.raises(ClusterUnavailable):
+        rig.executor._validate_gpu_nodes(profile)
+
+
 @pytest.mark.parametrize("role", ["policy", "simulator"])
 def test_render_and_readback_freeze_two_shared_units_but_no_initializer_device(rig, candidate, role, monkeypatch):
     from local_platform.cluster_execution.service import ClusterService

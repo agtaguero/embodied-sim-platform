@@ -519,14 +519,15 @@ class ClusterExecutor(AttemptProtocol):
             # After binding only the assigned node can establish startup eligibility.
             if assigned_node is not None and node.get("metadata", {}).get("name") != assigned_node:
                 continue
+            # Match calibration while a node drains or its plugin restarts. A
+            # cordon does not evict an assigned Pod or waive its device checks.
+            if assigned_node is None and (node.get("spec", {}).get("unschedulable") or not node_ready(node)):
+                continue
             try:
                 devices = allocatable_gpus(node, gpu)
             except ValueError as exc:
                 raise ClusterUnavailable(str(exc)) from exc
-            # A cordon prevents new scheduling but does not evict an assigned Pod.
-            if assigned_node is None and node.get("spec", {}).get("unschedulable"):
-                continue
-            if node_ready(node):
+            if assigned_node is None or node_ready(node):
                 maximum = max(maximum, devices)
         if maximum < required:
             if gpu.paired_time_slicing:
