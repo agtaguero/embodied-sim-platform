@@ -9,7 +9,7 @@ import re
 import subprocess
 import tempfile
 
-from . import build_capability_image as build, evaluation_sources, openpi_sources, plan_image_updates as updates
+from . import build_capability_image as build, openpi_sources, plan_image_updates as updates
 from .image_materials import MaterialCatalog
 
 
@@ -27,10 +27,12 @@ def _generators(read):
                      *(task["source_file"] for task in twin["tasks"])],
         "simpler": ["simpler_env/__init__.py"],
     }
+    # Catalog checks use the smaller, already transferred packs independently of worker upgrades.
+    catalogs = {"robocasa": "robocasa-evaluation-source", "robotwin": "robotwin-evaluation-source"}
     sources = []
     for family, paths in selections.items():
         name = family + "-source"
-        sources.append(dict(family=family, name=name, checkout=evaluation_sources.ALIASES.get(name, name), paths=paths))
+        sources.append(dict(family=family, name=name, checkout=catalogs.get(family, name), paths=paths))
     nested = "simpler-source/ManiSkill2_real2sim"
     sources.append(dict(family="simpler", component="native", name="simpler-native", checkout=nested,
                         destination=nested, paths=["mani_skill2_real2sim/envs/custom_scenes"]))

@@ -10,17 +10,20 @@ import shutil
 import subprocess
 import tempfile
 
-from . import evaluation_sources, robodojo_sources as dojo
+from . import evaluation_sources
 from . import build_capability_image as build, ingest_image_materials as ingest, plan_image_updates as updates
 from .image_materials import MaterialCatalog
 
 
-ROLES = {dojo.BENCH, dojo.POLICY, *updates.EVALUATION_SOURCES}
+ROLES = updates.ROBODOJO_ROLES | set(updates.EVALUATION_SOURCES)
 
 
 def contract(role):
-    if role in {dojo.BENCH, dojo.POLICY}:
-        return dojo
+    if role in updates.ROBODOJO_ROLES:
+        # Only the RoboDojo contract parses Python package requirements.
+        from . import robodojo_sources
+
+        return robodojo_sources
     if role in updates.EVALUATION_SOURCES:
         return evaluation_sources
     raise ValueError("Unknown candidate role")
@@ -31,7 +34,7 @@ def registered_checkouts(sources, role, read, store, scratch, reserve, recover_f
     if reserve < 0:
         raise ValueError("Set a nonnegative free space reserve")
     if recover_from is not None and (
-        role not in {dojo.BENCH, "bench-robotwin", "bench-robocasa"}
+        role not in {"bench-robodojo", "bench-robotwin", "bench-robocasa"}
         or recover_from != recover_from.resolve() or not recover_from.is_dir()
     ):
         raise ValueError("Recover only from an ordinary local benchmark source directory")

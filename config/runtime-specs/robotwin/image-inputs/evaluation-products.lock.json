@@ -6,7 +6,7 @@
   "source_lock_sha256": "14de8ea6bf274c4f8b96cc3978d78e7c63cff966c19c80602fce120d59d390ae",
   "wheel_lock_sha256": "5b505ec635cd4e5a1266a873bfef406d4b70695d7efe814c103bb5720a1898e7",
   "staged_wheels_sha256": "dfb218fb8fbee7be4771f7a7bfaf608160795a29569941fcacc5b802fdf29807",
-  "sources_sha256": "e68419563224eb48e2b1ee3c7102491dad538463a621ae3d68879589e07210fc",
+  "sources_sha256": "9361bc5edea7af2b7c6b9ac59ab305ba413af4c959c43735c4b046305cc54b62",
   "protocol": {
     "id": "robotwin-serial-native.v4",
     "matched": 703,
@@ -41,5 +41,6 @@
     "missing_declared_packages": []
   },
   "compiler_inputs_sha256": "4662db1acd70536fe83aa67396472dfeb50d1ccee7e91746e415170af53c07e3",
+  "collector_sha256": "1b39396f1e987d4d6ef138b32dd14585af66ea5d71467f672168754fe2a31f1b",
   "codec_sha256": "90df99c52d3f127a09f5960680113f17e8b3e25b2e3cb9117abdeb249d7a337e"
 }

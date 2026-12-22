@@ -4,6 +4,7 @@ import argparse
 from hashlib import sha256
 import importlib
 from importlib import metadata
+from importlib.machinery import PathFinder
 import json
 import os
 from pathlib import Path
@@ -148,6 +149,17 @@ def verify_codec():
         sys.path.pop(0)
 
 
+def verify_collector():
+    # The build process already imported the platform's scripts package. Resolve the
+    # worker's own package without importing envs or reading the external asset tree.
+    package = PathFinder.find_spec("scripts", [str(CHECKOUT)])
+    if not package or package.origin != str(CHECKOUT / "scripts/__init__.py"):
+        raise ValueError("Missing RoboTwin scripts package")
+    collector = PathFinder.find_spec("scripts.collect_data", package.submodule_search_locations)
+    if not collector or collector.origin != str(CHECKOUT / "scripts/collect_data.py"):
+        raise ValueError("Missing RoboTwin expert collector")
+
+
 def verify_worker(spec, contract, inventory):
     if TOOLS.exists() or SITE.exists():
         raise ValueError("Builder tools must not reach the final image")
@@ -175,6 +187,7 @@ def verify_worker(spec, contract, inventory):
     for name in ("toppra._CythonUtils", "toppra.solverwrapper.cy_seidel_solverwrapper", "mplib", "open3d", "cv2"):
         importlib.import_module(name)
     verify_codec()
+    verify_collector()
     for relative in ("vulkan/icd.d/nvidia_icd.json", "glvnd/egl_vendor.d/10_nvidia.json"):
         supplied = Path(sapien.__file__).parent / "vulkan_library" / Path(relative).name
         if json.loads((Path("/usr/share") / relative).read_bytes()) != json.loads(supplied.read_bytes()):

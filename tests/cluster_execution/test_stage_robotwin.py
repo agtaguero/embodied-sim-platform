@@ -40,12 +40,17 @@ def test_standard_build_reuses_the_reviewed_worker_and_three_checkouts():
     records = [build.native_source_record(item, read)[0] for item in spec["sources"]]
     assert spec["sources"] == json.loads(read(twin.INPUTS + "sources.lock.json"))["sources"]
     assert sha256(twin._bytes(records)).hexdigest() == pins["sources_sha256"]
+    methods = json.loads(read("config/generation-workbench/native-methods.json"))
+    upstream, = [item for item in methods["benchmarks"] if item["id"] == "robotwin"]
+    expert, = [item for item in upstream["evidence"] if item["path"] == "scripts/collect_data.py"]
+    assert upstream["version"] == records[0]["commit"]
+    assert expert["path"] in records[0]["paths"] and expert["sha256"] == pins["collector_sha256"]
     assert [r["destination"] for r in records] == [
         "robotwin-source", "robotwin-source/XPolicyLab", "robotwin-curobo-source",
     ]
 
 
-@pytest.mark.parametrize("fault", ["", "worker", "archive", "retired", "source", "codec", "target", "tools"])
+@pytest.mark.parametrize("fault", ["", "worker", "archive", "retired", "source", "codec", "collector", "target", "tools"])
 def test_staging_binds_archived_protocol_releases_and_explicit_cuda_target(tmp_path, monkeypatch, fault):
     spec = json.loads(read(twin.FAMILY + "evaluation-image-build.json"))
     proposal = json.loads(read(twin.INPUTS + "evaluation.json"))
@@ -96,6 +101,9 @@ def test_staging_binds_archived_protocol_releases_and_explicit_cuda_target(tmp_p
     put(root / "robotwin-curobo-source/src/curobo/content/configs/robot/ur10e.xrdf", b"")
     put(root / "robotwin-source/data/decode_image_bit.py", b"edited" if fault == "codec" else b"codec")
     pins["codec_sha256"] = sha256(b"codec").hexdigest()
+    put(root / "robotwin-source/scripts/__init__.py", b"")
+    put(root / "robotwin-source/scripts/collect_data.py", b"edited" if fault == "collector" else b"collect")
+    pins["collector_sha256"] = sha256(b"collect").hexdigest()
     monkeypatch.setattr(twin.inputs, "replay_tag", lambda *args: {"expected_version": "0.7.8"})
     monkeypatch.setattr(twin.inputs, "extensions", lambda *args: {"modules": {}})
     monkeypatch.setenv("TORCH_CUDA_ARCH_LIST", "auto")

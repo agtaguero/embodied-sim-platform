@@ -2,6 +2,8 @@
 
 from hashlib import sha256
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -14,6 +16,17 @@ from .test_ingest_image_materials import commit_source
 
 def read(path):
     return (build.ROOT / path).read_bytes()
+
+
+def test_robotwin_source_recovery_does_not_require_a_host_package_environment():
+    source = """
+from pathlib import Path
+from scripts.dev.check_candidate_sources import contract
+role = 'bench-robotwin'
+sources = contract(role).selection(lambda path: Path(path).read_bytes(), role)
+assert 'scripts/collect_data.py' in sources[0]['paths']
+"""
+    subprocess.run([sys.executable, "-E", "-S", "-B", "-c", source], cwd=build.ROOT, check=True, timeout=10)
 
 
 def selected(desc, name):
@@ -78,9 +91,10 @@ def test_registered_checkouts_cover_the_active_protocol_and_only_the_intended_ro
         assert selected(definitions[0], "scripts/config_copy.py")
     elif role == "bench-robotwin":
         assert [s["checkout"] for s in definitions] == [
-            "robotwin-evaluation-source", "robotwin-source/XPolicyLab", "robotwin-curobo-build-source",
+            "robotwin-worker-source", "robotwin-source/XPolicyLab", "robotwin-curobo-build-source",
         ]
         assert selected(definitions[0], "data/decode_image_bit.py")
+        assert selected(definitions[0], "scripts/collect_data.py")
         assert records["robotwin-source/XPolicyLab"]["component"] == "XPolicyLab"
         assert selected(definitions[1], "client_server/ws/__init__.py")
         assert selected(definitions[2], "src/curobo/content/configs/robot/ur10e.xrdf")
@@ -98,14 +112,19 @@ def test_registered_checkouts_cover_the_active_protocol_and_only_the_intended_ro
 
 
 @pytest.mark.parametrize("fault", [
-    "old_pack", "missing", "data", "data/process_stuck.py", "data/episode.json", "assets/objects",
+    "old_pack", "evaluation_only", "missing", "no_collector", "scripts", "scripts/setup.py",
+    "data", "data/process_stuck.py", "data/episode.json", "assets/objects",
 ])
-def test_robotwin_requires_a_separate_projection_with_only_the_imported_codec_under_data(fault):
+def test_robotwin_requires_only_the_selected_worker_scripts_and_data_codec(fault):
     key = plan.EVALUATION_SOURCES["bench-robotwin"]
     doc = json.loads(read(key))
     source = doc["sources"][0]
     if fault == "old_pack":
         source["checkout"] = "robotwin-source"
+    elif fault == "evaluation_only":
+        source["checkout"] = "robotwin-evaluation-source"
+    elif fault == "no_collector":
+        source["paths"].remove("scripts/collect_data.py")
     elif fault == "missing":
         source["paths"].remove("data/decode_image_bit.py")
     else:

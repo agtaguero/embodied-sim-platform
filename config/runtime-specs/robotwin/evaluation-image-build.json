@@ -27,7 +27,7 @@
   ],
   "sources": [
     {
-      "checkout": "robotwin-evaluation-source",
+      "checkout": "robotwin-worker-source",
       "destination": "robotwin-source",
       "family": "robotwin",
       "name": "robotwin-source",
@@ -41,6 +41,7 @@
         "env_cfg",
         "envs",
         "scripts/__init__.py",
+        "scripts/collect_data.py",
         "scripts/eval_policy_xpolicylab.py",
         "scripts/update_embodiment_config_path.py"
       ]

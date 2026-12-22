@@ -28,7 +28,7 @@ CHECKOUTS = {
 }
 ALIASES = {
     "robocasa-source": "robocasa-evaluation-source",
-    "robotwin-source": "robotwin-evaluation-source",
+    "robotwin-source": "robotwin-worker-source",
     "robotwin-curobo-source": "robotwin-curobo-build-source",
 }
 PROTOCOLS = {
@@ -39,6 +39,11 @@ PROTOCOLS = {
 }
 ACTION = "simpler_env/utils/action/action_ensemble.py"
 ROBOTWIN_CODEC = "data/decode_image_bit.py"
+ROBOTWIN_COLLECTOR = "scripts/collect_data.py"
+ROBOTWIN_SCRIPTS = [
+    "scripts/__init__.py", ROBOTWIN_COLLECTOR,
+    "scripts/eval_policy_xpolicylab.py", "scripts/update_embodiment_config_path.py",
+]
 EXTERNAL = {
     "libero-source": ("libero/libero/assets", "libero/libero/bddl_files", "libero/libero/init_files"),
     "robotwin-source": ("assets", "XPolicyLab"),
@@ -115,6 +120,9 @@ def selection(read, role):
             data = [p for p in source["paths"] if p.partition("/")[0] == "data"]
             if data != [ROBOTWIN_CODEC]:
                 raise ValueError("Select only the required RoboTwin image codec under data")
+            # Evaluation and expert generation share one worker, but never the upstream setup scripts.
+            if [p for p in source["paths"] if p.partition("/")[0] == "scripts"] != ROBOTWIN_SCRIPTS:
+                raise ValueError("Select the registered RoboTwin evaluation and collection scripts")
         for tree in EXTERNAL.get(destination, ()):
             if any((p + "/").startswith(tree + "/") or (tree + "/").startswith(p + "/") for p in source["paths"]):
                 raise ValueError("Source selection intersects a separately managed tree")
@@ -194,7 +202,10 @@ def verify(materials, records, read, role, *, evaluator=None):
         # source_identity reports the editable installation's registered origin.
         _bind_project(root, records, "libero-source")
     elif role == "bench-robotwin":
-        _verify_files(main, {ROBOTWIN_CODEC: "90df99c52d3f127a09f5960680113f17e8b3e25b2e3cb9117abdeb249d7a337e"})
+        _verify_files(main, {
+            ROBOTWIN_CODEC: "90df99c52d3f127a09f5960680113f17e8b3e25b2e3cb9117abdeb249d7a337e",
+            ROBOTWIN_COLLECTOR: "1b39396f1e987d4d6ef138b32dd14585af66ea5d71467f672168754fe2a31f1b",
+        })
         directory = root / "robotwin-curobo-source"
         if not (directory / "src/curobo/content/configs/robot/ur10e.xrdf").is_file():
             raise ValueError("Missing cuRobo package configuration")

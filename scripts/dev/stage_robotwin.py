@@ -71,9 +71,13 @@ def _sources(read, root, spec, records, pins):
             raise ValueError("RoboTwin protocol file differs: " + item["path"])
     if (not (checkout / "XPolicyLab/client_server/ws/__init__.py").is_file()
             or not (root / "robotwin-curobo-source/src/curobo/content/configs/robot/ur10e.xrdf").is_file()
-            or sha256((checkout / "data/decode_image_bit.py").read_bytes()).hexdigest()
-            != pins["codec_sha256"]):
-        raise ValueError("Incomplete RoboTwin client, cuRobo configuration or image codec")
+            or not (checkout / "scripts/__init__.py").is_file()):
+        raise ValueError("Incomplete RoboTwin client, scripts or cuRobo configuration")
+    for path, key in (("data/decode_image_bit.py", "codec_sha256"), ("scripts/collect_data.py", "collector_sha256")):
+        selected = checkout / path
+        if (selected != selected.resolve() or not selected.is_file()
+                or sha256(selected.read_bytes()).hexdigest() != pins[key]):
+            raise ValueError("RoboTwin worker file differs: " + path)
 
 
 def _toolchain(read, build_inputs, store, output, reserve):

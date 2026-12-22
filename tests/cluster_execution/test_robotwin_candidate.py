@@ -210,6 +210,20 @@ def test_final_worker_imports_the_checkout_codec_without_assets(tmp_path, monkey
             image.sys.modules.pop(name, None)
 
 
+@pytest.mark.parametrize("present", [True, False])
+def test_final_worker_finds_the_isolated_collector_without_importing_it(tmp_path, monkeypatch, present):
+    monkeypatch.setattr(image, "CHECKOUT", tmp_path)
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "__init__.py").write_text("raise RuntimeError")
+    if present:
+        (scripts / "collect_data.py").write_text("raise RuntimeError")
+        image.verify_collector()
+    else:
+        with pytest.raises(ValueError, match="collector"):
+            image.verify_collector()
+
+
 def test_installed_metadata_must_match_the_full_worker_and_editable(monkeypatch):
     spec = candidate.recipe(read)
     _, _, versions, pins, *_ = candidate.wheels.candidates(candidate.ROLE, Path.read_bytes)
