@@ -68,41 +68,53 @@ def _inputs(request, receipt):
     return image, {images.QUALIFICATION_PLAN: request.token, images.QUALIFICATION_STAGE: stage}
 
 
+def assemble(request, inputs):
+    """Reconstruct the same complete draft for preview and live qualification under the site lock."""
+    rows = {role: (Path(receipt), Path(template), token) for role, receipt, template, token in inputs}
+    if len(rows) != len(inputs) or not rows or rows.keys() != request.commands.keys():
+        raise ValueError("Supply each rebuilt role exactly once")
+    jobs, summary = {}, {}
+    receipts = request.sealed_batch([rows[role][0] for role in sorted(rows)], check_values=True)
+    for role, receipt in zip(sorted(rows), receipts, strict=True):
+        if receipt["role"] != role:
+            raise ValueError("Sealed receipt belongs to another role")
+        document = evidence._read(*rows[role][1:])
+        image, annotations = _inputs(request, receipt)
+        job = jobs[role] = _template(document, role, request.site, image, annotations)
+        summary[role] = dict(job=job["metadata"]["name"], job_sha256=release.fingerprint(job),
+                             template_sha256=rows[role][2], command_sha256=request.commands[role],
+                             stage_sha256=annotations[images.QUALIFICATION_STAGE])
+    result = dict(schema="sim-platform-site-checks.v1", plan_sha256=request.token, roles=summary, jobs=jobs,
+                  revision=request.plan["revision"], qualified=False, submitted=False, deployed=False)
+
+    def guard():
+        for receipt in receipts:
+            role = receipt["role"]
+            evidence._read(rows[role][0], request.build["receipts"][role]["sealed_sha256"])
+            evidence._read(*rows[role][1:])
+            if images._staging_digest(request.site, receipt, request) != summary[role]["stage_sha256"]:
+                raise ValueError("Staging record changed during qualification")
+        request.guard()
+
+    return result, receipts, guard
+
+
 def draft(args):
     request = site_promotion.Request(args)
-    rows = {role: (Path(receipt), Path(template), token) for role, receipt, template, token in args.role}
-    if len(rows) != len(args.role) or not rows or rows.keys() != request.commands.keys():
-        raise ValueError("Supply each rebuilt role exactly once")
     directory = main_release.store.directory(args.output.parent)
     if (directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077
             or directory.is_relative_to(request.ledger.parent)):
         raise ValueError("Choose a private output directory outside the site state")
-    jobs, summary = {}, {}
     with site_delivery.writer(request.ledger.parent):
-        request.derived()
-        receipts = request.sealed_batch([rows[role][0] for role in sorted(rows)])
-        for role, receipt in zip(sorted(rows), receipts, strict=True):
-            if receipt["role"] != role:
-                raise ValueError("Sealed receipt belongs to another role")
-            document = evidence._read(*rows[role][1:])
-            image, annotations = _inputs(request, receipt)
-            job = jobs[role] = _template(document, role, request.site, image, annotations)
-            summary[role] = dict(job=job["metadata"]["name"], job_sha256=release.fingerprint(job),
-                                 template_sha256=rows[role][2], command_sha256=request.commands[role],
-                                 stage_sha256=annotations[images.QUALIFICATION_STAGE])
-        for receipt in receipts:
-            if images._staging_digest(request.site, receipt, request) != summary[receipt["role"]]["stage_sha256"]:
-                raise ValueError("Staging record changed during qualification planning")
-        request.guard()
-        result = dict(schema="sim-platform-site-checks.v1", plan_sha256=request.token, roles=summary,
-                      revision=request.plan["revision"], qualified=False, submitted=False, deployed=False)
-        checksum = main_release._install(args.output, dict(result, jobs=jobs))
+        result, _, guard = assemble(request, args.role)
+        guard()
+        checksum = main_release._install(args.output, result)
+    del result["jobs"]
     return dict(result, output_sha256=checksum)
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.set_defaults(command="draft-checks", values=None)
+def arguments(parser):
+    parser.set_defaults(values=None)
     parser.add_argument("--site", required=True, type=Path)
     parser.add_argument("--plan", required=True, type=Path)
     parser.add_argument("--plan-sha256", required=True)
@@ -110,6 +122,12 @@ def main(argv=None):
     parser.add_argument("--from", dest="expected", required=True)
     parser.add_argument("--role", action="append", nargs=4, required=True,
                         metavar=("ROLE", "SEALED_RECEIPT", "TEMPLATE", "TEMPLATE_SHA256"))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.set_defaults(command="draft-checks")
+    arguments(parser)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args(argv)
     try:

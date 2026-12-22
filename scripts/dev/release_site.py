@@ -66,6 +66,27 @@ def observed_digest(status):
     match = re.search(r"(sha256:[a-f0-9]{64})$", status.get("imageID", ""))
     return match.group(1) if match else None
 
+
+def remove_service_account_mount(spec, containers):
+    """Ignore only the Kubernetes service account volume and mounts added at Pod admission."""
+    volume = spec["volumes"].pop()
+    name = volume["name"]
+    expected = dict(name=name, projected=dict(defaultMode=420, sources=[
+        {"serviceAccountToken": {"expirationSeconds": 3607, "path": "token"}},
+        {"configMap": {"name": "kube-root-ca.crt", "items": [{"key": "ca.crt", "path": "ca.crt"}]}},
+        {"downwardAPI": {"items": [{"path": "namespace", "fieldRef": {
+            "apiVersion": "v1", "fieldPath": "metadata.namespace"}}]}},
+    ]))
+    if (not re.fullmatch(r"kube-api-access-[a-z0-9]+", name)
+            or json.dumps(volume, sort_keys=True) != json.dumps(expected, sort_keys=True)):
+        raise ValueError("Unexpected service account projection")
+    for container in containers:
+        mount = container["volumeMounts"].pop()
+        if (mount.get("readOnly") is not True or mount != dict(
+                name=name, mountPath="/var/run/secrets/kubernetes.io/serviceaccount", readOnly=True)):
+            raise ValueError("Unexpected service account token mount")
+
+
 def image_bindings(values):
     """Use stable profile IDs so a reorder cannot transfer a legacy exception."""
     config = values["clusterConfiguration"]

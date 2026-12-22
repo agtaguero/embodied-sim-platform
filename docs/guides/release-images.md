@@ -1383,6 +1383,29 @@ python -m scripts.dev.plan_site_checks --site "$SITE_CONFIG" --plan "$PLAN" \
 草稿不验证辅助镜像本身的业务行为或现场资源。提交前还须核对本站权限、承载资源和验收内容。
 正式验收以发布器读取的实际 Job 和 Pod 为准。
 
+**按草稿整批验收。** 独立保存草稿命令返回的 `output_sha256`。在准许的站点提交并运行
+`jobs` 中的各个 Job。保留已完成作业和 Pod，在回收前执行下面的读回。重复提供原来的各组
+`--role`，不得省略其中任何一个角色。
+
+```bash
+python -m scripts.dev.manage_release_images qualify-site-checks \
+  --site "$SITE_CONFIG" --plan "$PLAN" --plan-sha256 "$PLAN_SHA256" \
+  --accepted-values "$ACCEPTED" --from "$ACCEPTED_REVISION" \
+  --role "$ROLE" "$SEALED" "$TEMPLATE" "$TEMPLATE_SHA256" \
+  --checks "$PRIVATE_DIR/checks.json" "$CHECKS_SHA256"
+```
+
+命令不提交 Job。它重建并比对整份草稿，读回每个实际 Job 和全部成功 Pod，核对资源、
+输入卷、辅助与初始化容器、目标命令、退出状态和实际镜像。已知的 Kubernetes 默认字段和
+等价资源单位按实际含义比较。辅助容器缺少可核实的运行时摘要时停止，另查运行时与清单对应关系。
+确认 `qualified=true` 后保存 `batch_sha256`。这一步不执行升级。
+
+后续 `reserve`、`prepare`、`promote` 和该发布的重试均追加同一组
+`--checks "$PRIVATE_DIR/checks.json" "$CHECKS_SHA256"`。整批任一证明缺失或变化即暂停。
+写入中断时保留原输入与作业，重试整批读回。不能将已重建的同名 Job 接续到原证明，
+也不能用手工资格补齐半批。预留后在 `deliveryQualifications.checksSha256` 核对草稿摘要。
+回退沿用被选中版本的原始验收记录。
+
 手工创建本站资格 Job 时，按[常规角色与容器标识](#发布一个新构建)选择 `role` 和目标容器，使用本次返回的 `image`，
 把 `annotations` 原样合并到 `spec.template.metadata.annotations`。其中 `sim-platform.io/qualification-plan-sha256`
 绑定同一计划，`sim-platform.io/qualification-stage-sha256` 绑定本次暂存记录。由发布器生成这两个值。

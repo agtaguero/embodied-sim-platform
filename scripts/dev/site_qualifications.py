@@ -13,6 +13,35 @@ else:
 
 KEY = "deliveryQualifications"
 HASHES = {"proofSha256", "sealedSha256", "stageSha256", "commandSha256"}
+GROUP = "qualificationBatchSha256"
+CHECKS = "qualificationChecksSha256"
+JOB = "qualificationJobSha256"
+
+
+def batched(proof):
+    return bool({GROUP, CHECKS, JOB}.intersection(proof))
+
+
+def batch_id(request, proofs):
+    """Bind all successful completions together, including their original Job and Pod identities."""
+    checks = request.checks
+    if (not checks or checks["plan_sha256"] != request.token or checks["revision"] != request.plan["revision"]
+            or checks["roles"].keys() != request.commands.keys() or checks["jobs"].keys() != request.commands.keys()
+            or proofs.keys() != request.commands.keys()):
+        raise ValueError("Supply the complete pinned site qualification batch")
+    seen = set()
+    for role, proof in proofs.items():
+        row, job = checks["roles"][role], checks["jobs"][role]
+        if (proof.get(CHECKS) != request.checks_digest or proof.get(JOB) != row["job_sha256"]
+                or fingerprint(job) != row["job_sha256"] or proof["job"] != row["job"]
+                or proof["job"] != job["metadata"]["name"] or proof["namespace"] != request.site["qualificationNamespace"]
+                or proof["stagedRecordSha256"] != row["stage_sha256"] or request.commands[role] != row["command_sha256"]):
+            raise ValueError("Site qualification proof differs from the reviewed Job")
+        for uid in (proof["jobUID"], *proof["podImages"]):
+            if not _uid(uid) or uid in seen:
+                raise ValueError("Expected distinct Job and Pod identities across the qualification batch")
+            seen.add(uid)
+    return fingerprint({role: {k: v for k, v in proof.items() if k != GROUP} for role, proof in proofs.items()})
 
 
 def capture(request, proofs):
@@ -27,7 +56,13 @@ def capture(request, proofs):
             pods={uid: release_site.observed_digest({"imageID": value}) for uid, value in proof["podImages"].items()},
             proofSha256=fingerprint(proof), sealedSha256=receipts[role]["sealed_sha256"],
             commandSha256=request.commands[role], stageSha256=proof["stagedRecordSha256"])
-    return dict(revision=request.plan["revision"], planSha256=request.token, roles=roles)
+    summary = dict(revision=request.plan["revision"], planSha256=request.token, roles=roles)
+    if request.checks_pin or any(batched(proof) for proof in proofs.values()):
+        token = batch_id(request, proofs)
+        if any(proof.get(GROUP) != token for proof in proofs.values()):
+            raise ValueError("Mixed or incomplete site qualification batch")
+        summary["checksSha256"] = request.checks_digest
+    return summary
 
 
 def _uid(value):
@@ -43,7 +78,9 @@ def check(record, current):
     if KEY not in record:
         return None
     value = record[KEY]
-    if not isinstance(value, dict) or value.keys() != {"revision", "planSha256", "roles"}:
+    fields = {"revision", "planSha256", "roles"}
+    if (not isinstance(value, dict) or value.keys() not in (fields, fields | {"checksSha256"})
+            or "checksSha256" in value and not _hash(value["checksSha256"])):
         raise ValueError("Malformed site qualification summary")
     source, roles = value["revision"], value["roles"]
     if (not isinstance(source, str) or not inventory.REVISION.fullmatch(source)

@@ -6,7 +6,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import re
 
 if __package__:
     from . import cpu_pilot_qualification as cpu, image_promotion as flow, main_release, seed_recovery as recovery
@@ -81,19 +80,7 @@ def _admission(spec, container):
                 or rule != dict(key=rule["key"], operator="Exists", effect="NoExecute", tolerationSeconds=300)):
             raise ValueError
     if spec.get("automountServiceAccountToken") is True:
-        volume = spec["volumes"].pop()
-        name = volume["name"]
-        if not re.fullmatch(r"kube-api-access-[a-z0-9]+", name):
-            raise ValueError
-        expected = dict(name=name, projected=dict(defaultMode=420, sources=[
-            {"serviceAccountToken": {"expirationSeconds": 3607, "path": "token"}},
-            {"configMap": {"name": "kube-root-ca.crt", "items": [{"key": "ca.crt", "path": "ca.crt"}]}},
-            {"downwardAPI": {"items": [{"path": "namespace", "fieldRef": {
-                "apiVersion": "v1", "fieldPath": "metadata.namespace"}}]}},
-        ]))
-        evidence._same(volume, expected, "service account projection")
-        evidence._same(container["volumeMounts"].pop(), dict(
-            name=name, mountPath="/var/run/secrets/kubernetes.io/serviceaccount", readOnly=True), "token mount")
+        site_api.remove_service_account_mount(spec, [container])
 
 
 def _template(template, *, pod=False):

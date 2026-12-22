@@ -468,7 +468,7 @@ def job_observations(site, job):
     return actual, command_json([*kubectl, "get", "pods", "-l", selector, "-o", "json"])
 
 
-def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None, command_sha256=None):
+def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None, command_sha256=None, expected_job=None):
     """Bind a completed Kubernetes acceptance Job to its actual candidate Pod images."""
     if (plan_sha256 is None) != (stage_sha256 is None):
         raise ValueError("Site qualification needs both the plan and staging record")
@@ -486,6 +486,12 @@ def qualify(site, receipt, catalog, job, *, plan_sha256=None, stage_sha256=None,
     actual, listing = job_observations(site, job)
     verified = acceptance_pods(actual, listing["items"], namespace, job, role, ref, ids,
                                plan_sha256=plan_sha256, stage_sha256=stage_sha256, command_sha256=command_sha256)
+    if expected_job is not None:
+        if __package__:
+            from . import site_check_jobs
+        else:
+            import site_check_jobs
+        site_check_jobs.verify(expected_job, actual, listing, receipt["local_id"])
     return {"role": role, "digest": digest, "recipe": recipe, "receipt": receipt, **verified}
 
 
@@ -568,6 +574,40 @@ def proposed(state, plan, expected, catalog, evidence):
 
 def proof_path(base, role, digest):
     return base / "qualified" / role / (digest[7:] + ".json")
+
+
+def qualify_site_checks(args, request):
+    """Use one live observation per role. A partially written group cannot qualify a release."""
+    if __package__:
+        from . import plan_site_checks
+    else:
+        import plan_site_checks
+    expected, receipts, guard = plan_site_checks.assemble(request, args.role)
+    plan_site_checks.evidence._same(request.checks, expected, "pinned qualification batch")
+    proofs, paths = {}, {}
+    for receipt in receipts:
+        role = receipt["role"]
+        row = expected["roles"][role]
+        result = qualify(request.site, receipt, request.catalog, row["job"], plan_sha256=request.token,
+                         stage_sha256=row["stage_sha256"], command_sha256=row["command_sha256"],
+                         expected_job=expected["jobs"][role])
+        result.update(deliveryPlanSha256=request.token, stagedRecordSha256=row["stage_sha256"])
+        result[site_qualifications.JOB] = row["job_sha256"]
+        result[site_qualifications.CHECKS] = request.checks_digest
+        path = paths[role] = proof_path(request.ledger.parent, role, result["digest"])
+        if path.exists():
+            prior = inventory.read(path)
+            if (site_qualifications.batched(prior) and prior["job"] == result["job"]
+                    and (prior["jobUID"] != result["jobUID"] or prior["podImages"] != result["podImages"])):
+                raise ValueError("A previously qualified Job or its successful Pods were replaced")
+        proofs[role] = result
+    token = site_qualifications.batch_id(request, proofs)
+    guard()
+    for role, proof in proofs.items():
+        paths[role].parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        inventory.write(paths[role], {**proof, site_qualifications.GROUP: token})
+    print(json.dumps(dict(qualified=True, deployed=False, plan_sha256=request.token,
+                          checks_sha256=request.checks_digest, batch_sha256=token, roles=sorted(proofs))))
 
 
 def _discard_evidence(site, receipt):
@@ -967,6 +1007,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             if state_file.exists() or state_file.is_symlink() or pending_file.exists() or pending_file.is_symlink():
                 raise ValueError("CPU pilot qualification requires an empty site ledger")
             return cpu.qualify(site, args, catalog)
+        if args.command == "qualify-site-checks":
+            return qualify_site_checks(args, request)
         if args.command == "qualify":
             receipt = request.sealed(args.receipt) if request else inventory.read(args.receipt)
             if state is None and cpu.marked(site, receipt):
@@ -974,12 +1016,19 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
             staged = _staging_digest(site, receipt, request) if request else None
             result = qualify(site, receipt, catalog, args.job, plan_sha256=request.token if request else None,
                              stage_sha256=staged, command_sha256=request.commands[receipt["role"]] if request else None)
+            dest = proof_path(directory, result["role"], result["digest"])
+            if dest.exists():
+                prior = inventory.read(dest)
+                if site_qualifications.batched(prior):
+                    selection = (request.token if request else
+                                 inventory.read(_candidate_path(site, receipt)).get("deliveryPlanSha256"))
+                    if selection == prior["deliveryPlanSha256"]:
+                        raise ValueError("Use the complete qualification batch to recheck this site plan")
             if request:
                 request.guard()
                 if _staging_digest(site, receipt, request) != staged:
                     raise ValueError("The staging record changed during qualification")
                 result.update(deliveryPlanSha256=request.token, stagedRecordSha256=staged)
-            dest = proof_path(directory, result["role"], result["digest"])
             dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             inventory.write(dest, result)
             return
@@ -990,6 +1039,8 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
         proofs = {}
         def proof(role, sha):
             result = inventory.read(proof_path(directory, role, sha))
+            if site_qualifications.batched(result) and not (request and request.checks_pin):
+                raise ValueError("Supply the pinned qualification batch for this site release")
             rec = result["receipt"]
             if check_receipt(rec, catalog) != (role, sha, result["recipe"]):
                 raise ValueError(f"Qualified receipt does not match the planned image for {role}")
@@ -1198,6 +1249,10 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
                     raise ValueError("Site qualification changed after reservation")
                 journal[site_qualifications.KEY] = summary
                 site_qualifications.check(journal, proposed_state["current"])
+                if request.checks_pin:
+                    for role, row in summary["roles"].items():
+                        request.qualification_files[proof_path(directory, role, row["manifest"])] = row["proofSha256"]
+                        request.qualification_files[_candidate_path(site, proofs[role]["receipt"])] = row["stageSha256"]
             # Check every destination before reserving a revision or changing prepared
             # bindings. Registry.copy still checks immutability at the time of writing.
             present = _existing_release_tags(formal, proposed_state["current"]["images"])
@@ -1552,6 +1607,14 @@ def operate(args, catalog, site, *, requested_bindings=None, completed=None, req
 
 
 def configure(commands):
+    if __package__:
+        from . import plan_site_checks
+    else:
+        import plan_site_checks
+    checks = commands.add_parser("qualify-site-checks", allow_abbrev=False,
+                                 help="Verify every live Job and successful Pod against one reviewed site batch")
+    plan_site_checks.arguments(checks)
+    checks.add_argument("--checks", nargs=2, required=True, metavar=("FILE", "SHA256"))
     pilot = commands.add_parser("qualify-cpu-pilot", help="Check all three live initial CPU Jobs at an empty site")
     pilot.add_argument("--site", type=Path, required=True)
     pilot.add_argument("--print-jobs", action="store_true",
@@ -1596,6 +1659,8 @@ def configure(commands):
             parser.add_argument("--legacy-pull", required=True)
         if name in {"reserve", "prepare", "promote"}:
             parser.add_argument("plan", type=Path)
+            parser.add_argument("--checks", nargs=2, metavar=("FILE", "SHA256"),
+                                help="Original Job draft and digest for a batch-qualified site plan")
             parser.add_argument("--from", dest="expected", required=True)
             for key in ("review", "plan"):
                 parser.add_argument("--cpu-" + key, nargs=2, metavar=("FILE", "SHA256"),

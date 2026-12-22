@@ -1,10 +1,11 @@
 """Generate a complete Job batch from simulated staging and replay the publisher's acceptance checks."""
 from copy import deepcopy
 import json
+import sys
 
 import pytest
 
-from scripts.dev import image_promotion as images, plan_site_checks as planner
+from scripts.dev import image_promotion as images, manage_release_images, plan_site_checks as planner
 from . import test_site_promotion as chain
 
 batch, stage, site, station, trial = chain.batch, chain.stage, chain.site, chain.station, chain.trial
@@ -177,3 +178,274 @@ def test_templates_cannot_replace_a_frozen_binding_or_reuse_an_observation(fault
         spec["containers"][1][fault] = "override"
     with pytest.raises(ValueError):
         planner._template(job, "worker-data", {}, "", {images.QUALIFICATION_PLAN: "a" * 64})
+
+
+def _live(role, draft):
+    """A complete API readback, including defaults that are absent in the submitted template."""
+    job = deepcopy(draft)
+    name, uid = job["metadata"]["name"], "job-" + role
+    job["metadata"]["uid"] = uid
+    job["status"] = dict(succeeded=1, conditions=[dict(type="Complete", status="True")])
+    labels = {"batch.kubernetes.io/controller-uid": uid}
+    job["spec"].update(parallelism=1, completions=1, completionMode="NonIndexed", suspend=False,
+                       selector=dict(matchLabels=labels), manualSelector=False, podReplacementPolicy="TerminatingOrFailed")
+    template = job["spec"]["template"]
+    template["metadata"]["labels"].update(labels)
+    spec = template["spec"]
+    spec.update(dnsPolicy="ClusterFirst", schedulerName="default-scheduler", terminationGracePeriodSeconds=30,
+                securityContext={})
+    for container in [*spec["containers"], *spec["initContainers"]]:
+        container.setdefault("resources", {})
+        container.update(imagePullPolicy="IfNotPresent", terminationMessagePath="/dev/termination-log",
+                         terminationMessagePolicy="File")
+    spec["containers"][1]["resources"]["limits"] = dict(cpu="1000m", memory="1Gi")
+    spec["volumes"][0]["emptyDir"]["sizeLimit"] = "1Gi"
+    pod = deepcopy(template)
+    pod.update(apiVersion="v1", kind="Pod")
+    pod["metadata"].update(namespace=job["metadata"]["namespace"], uid="pod-" + role,
+                           ownerReferences=[dict(kind="Job", controller=True, name=name, uid=uid)])
+    pod["spec"].update(serviceAccount="default", serviceAccountName="default", priority=0, nodeName="cpu",
+                       preemptionPolicy="PreemptLowerPriority", enableServiceLinks=True,
+                       tolerations=[dict(key="node.kubernetes.io/not-ready", operator="Exists", effect="NoExecute",
+                                         tolerationSeconds=300)])
+    pod["spec"]["containers"][1]["resources"]["requests"] = dict(cpu="1", memory="1073741824")
+
+    def statuses(key):
+        return [dict(name=c["name"], imageID=c["image"], state={"terminated": {"exitCode": 0}})
+                for c in spec[key]]
+
+    pod["status"] = dict(phase="Succeeded", containerStatuses=statuses("containers"),
+                         initContainerStatuses=statuses("initContainers"))
+    return job, dict(apiVersion="v1", kind="List", items=[pod])
+
+
+@pytest.fixture
+def reviewed(before, monkeypatch, capsys):
+    case = before
+    for path in case.templates.values():
+        draft = template()
+        spec = draft["spec"]["template"]["spec"]
+        spec["containers"][1]["resources"]["limits"]["memory"] = "1024Mi"
+        spec["containers"][1]["volumeMounts"] = [dict(name="input", mountPath="/input", readOnly=True)]
+        spec["volumes"] = [dict(name="input", emptyDir=dict(sizeLimit="1024Mi"))]
+        spec["initContainers"] = [dict(name="init", image="images.invalid/init@sha256:" + "5" * 64)]
+        case.args[case.args.index(str(path)) + 1] = chain.write(path, draft)[1]
+    planner.main(case.args)
+    receipt = json.loads(capsys.readouterr().out)
+    case.checks = ["--checks", str(case.output), receipt["output_sha256"]]
+    options = list(case.args)
+    index = options.index("--output")
+    options[index:index+2] = case.checks
+    case.argv = ["manage_release_images", "qualify-site-checks", *options]
+    monkeypatch.setattr(sys, "argv", case.argv)
+    jobs = chain.ledger.read(case.output)["jobs"]
+    case.live = {role: _live(role, job) for role, job in jobs.items()}
+    case.paths = {role: images.proof_path(case.base, role, case.plan["images"][role]) for role in jobs}
+    case.reads = []
+
+    def observe(cmd):
+        if cmd[0] != "kubectl" or cmd[5] in case.receipts or cmd[4] == "pods" and "." in cmd[6].partition("=")[2]:
+            return case.status(cmd)
+        assert cmd[:4] == ["kubectl", "-n", "test-jobs", "get"]
+        case.reads.append(cmd)
+        for job, listing in case.live.values():
+            meta = job["metadata"]
+            if cmd[4:] == ["job", meta["name"], "-o", "json"]:
+                return deepcopy(job)
+            if cmd[4:] == ["pods", "-l", "batch.kubernetes.io/controller-uid=" + meta["uid"], "-o", "json"]:
+                return deepcopy(listing)
+        pytest.fail("Unexpected site request")
+
+    monkeypatch.setattr(images, "command_json", observe)
+    return case
+
+
+def test_reviewed_batch_across_qualification_reservation_and_promotion(reviewed, capsys):
+    case = reviewed
+    manage_release_images.main()
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["qualified"] and not answer["deployed"] and answer["roles"] == sorted(case.receipts)
+    assert answer["checks_sha256"] == case.checks[2]
+    assert len(case.reads) == 2 * len(case.paths) and not case.formal.copies and not case.pending.exists()
+    for role, path in case.paths.items():
+        proof = chain.ledger.read(path)
+        assert proof["qualificationBatchSha256"] == answer["batch_sha256"]
+        assert proof["jobUID"] == "job-" + role and proof["qualificationChecksSha256"] == case.checks[2]
+        assert EXAMPLE not in path.read_text()
+    with pytest.raises(ValueError, match="qualification batch"):
+        case.call("reserve")
+    with pytest.raises(ValueError, match="qualification batch"):
+        case.call("qualify", next(iter(case.paths)))
+    assert not case.pending.exists() and not case.formal.copies
+    case.call("reserve", extra=case.checks)
+    summary = chain.ledger.read(case.pending)["deliveryQualifications"]
+    assert summary["checksSha256"] == case.checks[2] and EXAMPLE not in json.dumps(summary)
+    with pytest.raises(ValueError, match="qualification batch"):
+        case.call("prepare")
+    case.call("prepare", extra=case.checks)
+    case.call("promote", extra=case.checks)
+    assert case.actions == ["upgrade", "readback", "sweep"] and len(case.reads) == 2 * len(case.paths)
+    saved = chain.ledger.read(case.base / "observed-r3.json")
+    assert saved["deliveryQualifications"] == summary
+    with pytest.raises(ValueError, match="qualification batch"):
+        case.call("promote")
+    case.call("promote", extra=case.checks)
+    assert case.actions.count("upgrade") == 1
+
+
+@pytest.mark.parametrize("fault", [
+    "resource", "peer", "init", "command", "token", "mount", "env", "role", "extra", "peer-status",
+    "failed", "selector", "incomplete", "job-settings", "pod-only", "job-only", "reused-uid",
+])
+def test_last_role_must_match_the_approved_job_and_every_successful_pod(reviewed, fault):
+    case = reviewed
+    first, last = sorted(case.live)
+    job, listing = case.live[last]
+    pod = listing["items"][0]
+    if fault == "failed":
+        pod["status"]["containerStatuses"][1]["state"]["terminated"]["exitCode"] = 1
+    elif fault == "peer-status":
+        pod["status"]["containerStatuses"][0]["imageID"] = "sha256:" + "7" * 64
+    elif fault == "incomplete":
+        listing["metadata"] = {"continue": "next"}
+    elif fault == "selector":
+        job["spec"]["manualSelector"] = True
+    elif fault == "job-settings":
+        job["spec"]["backoffLimit"] = 3
+    elif fault == "job-only":
+        job["spec"]["template"]["spec"]["hostPID"] = True
+    elif fault == "pod-only":
+        extra = deepcopy(pod)
+        extra["metadata"]["uid"] += "-second"
+        extra["spec"]["containers"][1]["workingDir"] = "/other"
+        listing["items"].append(extra)
+        job["status"]["succeeded"] = 2
+    elif fault == "reused-uid":
+        pod["metadata"]["uid"] = "pod-" + first
+    else:
+        for observed in (job["spec"]["template"], pod):
+            spec = observed["spec"]
+            helper, target = spec["containers"]
+            if fault == "resource":
+                target["resources"]["limits"]["cpu"] = "8"
+            elif fault == "peer":
+                helper["image"] = "images.invalid/other@sha256:" + "3" * 64
+            elif fault == "init":
+                spec["initContainers"][0]["args"] = ["changed"]
+            elif fault == "command":
+                target["command"] = ["/bin/true"]
+            elif fault == "token":
+                spec["automountServiceAccountToken"] = True
+            elif fault == "mount":
+                target["volumeMounts"][0]["readOnly"] = False
+            elif fault == "env":
+                target["env"] = [dict(name="CHECK", value="skip")]
+            elif fault == "role":
+                observed["metadata"]["labels"][ROLE] = first
+            else:
+                spec["containers"].append(dict(helper, name="other"))
+    with pytest.raises(ValueError):
+        manage_release_images.main()
+    assert len(case.reads) == 4 and not any(path.exists() for path in case.paths.values())
+    assert not case.pending.exists() and not case.formal.copies
+
+
+@pytest.mark.parametrize("fault", ["missing-role", "changed", "restage", "template", "during", "during-checks"])
+def test_batch_rereads_pins_and_stage_before_issuing_proofs(reviewed, monkeypatch, fault):
+    case = reviewed
+    role = next(iter(case.templates))
+    path = images._candidate_path(case.site, chain.ledger.read(case.receipts[role]))
+    if fault == "missing-role":
+        del case.argv[-5:]
+    elif fault == "changed":
+        draft = chain.ledger.read(case.output)
+        draft["roles"][role]["command_sha256"] = "a" * 64
+        case.argv[case.argv.index("--checks") + 2] = chain.write(case.output, draft)[1]
+    elif fault == "restage":
+        chain.write(path, dict(chain.ledger.read(path), retireLocal=True))
+        case.stage(role)
+    elif fault == "template":
+        case.templates[role].write_text("{}")
+    else:
+        observe = images.job_observations
+
+        def change(*args):
+            result = observe(*args)
+            if fault == "during":
+                chain.write(path, dict(chain.ledger.read(path), retireLocal=True))
+            else:
+                case.output.write_bytes(case.output.read_bytes() + b" ")
+            return result
+
+        monkeypatch.setattr(images, "job_observations", change)
+    with pytest.raises(ValueError):
+        manage_release_images.main()
+    assert len(case.reads) == (4 if fault.startswith("during") else 0)
+    assert not any(path.exists() for path in case.paths.values()) and not case.formal.copies
+
+
+def test_interrupted_batch_cannot_use_a_manual_tail_and_retry_keeps_original_uids(reviewed, monkeypatch):
+    case = reviewed
+    first, last = sorted(case.paths)
+    case.call("qualify", last)
+    original = case.paths[last].read_bytes()
+    write = chain.ledger.write
+
+    def interrupt(path, record):
+        if path == case.paths[last]:
+            raise OSError("interrupted")
+        write(path, record)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(chain.ledger, "write", interrupt)
+        with pytest.raises(OSError, match="interrupted"):
+            manage_release_images.main()
+    assert case.paths[first].exists() and case.paths[last].read_bytes() == original
+    for extra in ([], case.checks):
+        with pytest.raises(ValueError, match="qualification"):
+            case.call("promote", extra=extra)
+    assert not case.pending.exists() and not case.formal.copies
+    manage_release_images.main()
+    job, listing = case.live[first]
+    job["metadata"]["uid"] = "job-replacement"
+    job["spec"]["selector"]["matchLabels"]["batch.kubernetes.io/controller-uid"] = "job-replacement"
+    listing["items"][0]["metadata"]["ownerReferences"][0]["uid"] = "job-replacement"
+    with pytest.raises(ValueError, match="replaced"):
+        manage_release_images.main()
+    proof = chain.ledger.read(case.paths[first])
+    assert proof["jobUID"] == "job-" + first
+    write(case.paths[first], dict(proof, jobUID="edited"))
+    with pytest.raises(ValueError, match="qualification batch"):
+        case.call("promote", extra=case.checks)
+    assert not case.pending.exists() and not case.formal.copies
+
+
+@pytest.mark.parametrize("changed", ["proof", "stage", "checks"])
+def test_late_batch_change_stops_before_any_publication(reviewed, monkeypatch, changed):
+    case = reviewed
+    manage_release_images.main()
+    role = next(iter(case.paths))
+    stage = images._candidate_path(case.site, chain.ledger.read(case.receipts[role]))
+    target = {"proof": case.paths[role], "stage": stage, "checks": case.output}[changed]
+    monkeypatch.setattr(images, "verify_models", lambda *_: chain.write(target, {}))
+    with pytest.raises(ValueError, match="qualification"):
+        case.call("promote", extra=case.checks)
+    assert not case.formal.copies and not case.pending.exists() and not case.actions
+
+
+def test_standalone_confirmation_and_rollback_retain_original_batch(reviewed):
+    case = reviewed
+    manage_release_images.main()
+    case.fail_readback = True
+    with pytest.raises(ValueError, match="Interrupted"):
+        case.call("promote", extra=case.checks)
+    summary = chain.ledger.read(case.pending)["deliveryQualifications"]
+    case.fail_readback = False
+    case.call("confirm")
+    accepted = chain.ledger.read(case.station.path)["current"]
+    pin = chain.site_chart.rollback_target(case.station.repo, case.base, accepted, None)
+    observed = dict(revision="r5")
+    chain.site_chart.restored(case.station.repo, case.base, dict(accepted, revision="r5"), observed,
+                              accepted, pin, executed=True)
+    assert observed["deliveryQualifications"] == summary and summary["checksSha256"] == case.checks[2]
+    assert case.actions.count("upgrade") == 1

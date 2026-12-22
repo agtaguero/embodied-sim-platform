@@ -99,7 +99,7 @@ def journal(pending, site_file):
 
 def select(args):
     if not getattr(args, "plan_sha256", None):
-        if (getattr(args, "accepted_values", None) or getattr(args, "model_receipts", None)
+        if (getattr(args, "accepted_values", None) or getattr(args, "model_receipts", None) or getattr(args, "checks", None)
                 or args.command == "qualify" and getattr(args, "for_plan", None)):
             raise ValueError("Pin the site plan before deriving accepted values")
         return None
@@ -140,6 +140,10 @@ class Request:
                            deliveryBaselineValuesSha256=self.binding["accepted_values_fingerprint"])
         self.catalog = plans.catalog_at(inventory.ROOT, self.commit)
         self.journal_hash = None
+        self.checks_pin = getattr(args, "checks", None)
+        self.checks = evidence._read(*self.checks_pin) if self.checks_pin else None
+        self.checks_digest = self.checks_pin[1] if self.checks_pin else None
+        self.qualification_files = {}
         self.model_pin = None
         if getattr(args, "model_receipts", None):
             if args.command not in {"prepare", "promote"} or self.site.get("releaseHelm"):
@@ -182,6 +186,8 @@ class Request:
         return self.fields
 
     def check_journal(self):
+        if self.checks_pin and sha256(evidence.single._read(self.checks_pin[0])).hexdigest() != self.checks_digest:
+            raise ValueError("The pinned qualification batch changed")
         if self.model_pin:
             evidence._read(*self.model_pin)
         if self.journal_hash:
@@ -228,10 +234,12 @@ class Request:
     def sealed(self, path):
         return self.sealed_batch([path])[0]
 
-    def sealed_batch(self, paths):
-        """Verify the same ledger, source and chart once for an entire read-only draft."""
-        _, _, changes = self._verify(False)
-        if release_chart.identity(inventory.ROOT, self.commit, self.site) != self.binding["chart_sha256"]:
+    def sealed_batch(self, paths, *, check_values=False):
+        """Verify the same ledger, source and chart once for the entire batch."""
+        state, observed, changes = self._verify(False)
+        if check_values:
+            self._render(state, observed)
+        elif release_chart.identity(inventory.ROOT, self.commit, self.site) != self.binding["chart_sha256"]:
             raise ValueError("Wrong committed chart at candidate intake")
         receipts = [self._sealed_receipt(path, changes) for path in paths]
         self.guard()
@@ -301,6 +309,10 @@ class Request:
                 or release.fingerprint(json.loads(cm["data"]["cluster.json"], object_pairs_hook=site_delivery.unique))
                 != release.fingerprint(values["clusterConfiguration"])):
             raise ValueError("Live ConfigMap identity or configuration changed")
+        # A slow model or registry check must not admit a replaced proof or a retired stage.
+        for path, digest in self.qualification_files.items():
+            if release.fingerprint(inventory.read(path)) != digest:
+                raise ValueError("Site qualification changed before publication")
 
     def confirmed(self, state):
         """An interrupted post-commit retry must identify the same plan, even for identical image sets."""
@@ -316,6 +328,8 @@ class Request:
                 or any(observed.get(k) != v for k, v in self.fields.items())):
             raise ValueError("A different site plan owns this confirmed revision")
         summary = site_qualifications.check(observed, state["current"])
+        if (summary or {}).get("checksSha256") != self.checks_digest:
+            raise ValueError("Supply the original approved qualification batch for this release")
         if summary:
             self._check_roles(summary)
         if os.path.lexists(self.ledger.with_name("pending.json")):
