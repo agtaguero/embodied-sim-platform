@@ -202,21 +202,27 @@ def require_legacy_source(root):
         raise ValueError("Cannot freeze a PostgreSQL file root as a legacy source")
 
 
-def _publish_freeze(value, verify_source):
-    # Link and clean up relative to the locked directory even if its name is
-    # exchanged during publication. The link must never replace another freeze.
-    directory = verify_source()
-    temporary = f".{MARKER}.{uuid4()}"
+def publish_owned(name, data, verify_owner, *, update_freeze=False):
+    """Publish relative to the locked root, even if its mount path changes during the write."""
+    if name not in {MARKER, "migration-handoff.json", "database-authority.json"} or update_freeze and name != MARKER:
+        raise ValueError("Unexpected ownership marker")
+    directory = verify_owner()
+    temporary = f".{name}.{uuid4()}"
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
     try:
-        with os.fdopen(fd, "w") as stream:
-            json.dump(value, stream)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
             stream.flush()
             os.fsync(fd)
-        verify_source()
-        os.link(temporary, MARKER, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
+        verify_owner()
+        if update_freeze:
+            os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
+            temporary = None
+        else:
+            os.link(temporary, name, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
     finally:
-        os.unlink(temporary, dir_fd=directory)
+        if temporary is not None:
+            os.unlink(temporary, dir_fd=directory)
     os.fsync(directory)
 
 
@@ -255,7 +261,7 @@ def freeze_for_snapshot(root):
         yield value
         # The vault is durable now. If ownership changed during the copy,
         # leave it unselected instead of freezing a replacement source.
-        _publish_freeze(value, verify_source)
+        publish_owned(MARKER, json.dumps(value).encode(), verify_source)
         verify_source()
 
 

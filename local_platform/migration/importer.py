@@ -11,7 +11,7 @@ from pathlib import Path
 from local_platform.persistence.freeze import ordinary_path, snapshot_connection
 from local_platform.persistence.postgres import connect, require_schema
 from .files import generation_document, object_path, regular_stream, verify_frozen_records
-from .handoff import frozen_source, prepare_activation, sync_directory
+from .handoff import frozen_source, prepare_activation
 from .history import entries
 from .readback import verify_datasets, verify_documents
 from .snapshot import encoded, read_manifest, verify_frozen_databases, verify_snapshot
@@ -279,6 +279,6 @@ def abort_before_activation(credential, source, vault, *, unimported=False):
             verify_ownership()
             if frozen_source(source, source_id, manifest["sha256"], instance) != selected:
                 raise ValueError("Frozen source selection changed while aborting")
-            marker.unlink()
-        sync_directory(source)
+            os.unlink(MARKER, dir_fd=verify_ownership())
+        os.fsync(verify_ownership())
     return {"source_id": source_id, "target_state": "EMPTY" if unimported else "ABORTED"}

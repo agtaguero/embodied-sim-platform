@@ -5,16 +5,15 @@ import os
 from uuid import UUID, uuid4
 
 from local_platform.persistence.freeze import FROZEN_SCHEMA, MARKER, legacy_ownership, ordinary_path
-from local_platform.persistence.freeze import require_legacy_source, sync_directory
+from local_platform.persistence.freeze import publish_owned, require_legacy_source
 from .files import recheck_inventory
 from .materialize import check_hydrated_files, require_files, require_instance
-from .snapshot import read_manifest, verify_frozen_state, write_document
+from .snapshot import encoded, read_manifest, verify_frozen_state
 
 
-def publish(path, value):
+def publish(path, value, verify):
     # Only the source freeze is an update. Tickets and target bindings are first-writer-only.
-    write_document(path, value, exclusive=path.name != MARKER)
-    sync_directory(path.parent)
+    publish_owned(path.name, encoded(value), verify, update_freeze=path.name == MARKER)
 
 
 def read_claim(path):
@@ -92,15 +91,30 @@ def prepare_activation(stack, source, current_files, source_id, digest, instance
             or os.path.lexists(ticket) != has_ticket or has_ticket and read_claim(ticket) != target
             or "target" not in frozen and os.path.lexists(binding)):
         raise ValueError("Source or target selection changed before activation")
+
+    def verify_choice(expected):
+        directory = verify_source()
+        verify_target()
+        if frozen_source(origin, source_id, digest, instance) != expected or read_claim(ticket) != target:
+            raise ValueError("Migration selection changed during activation")
+        return directory
+
+    selected = {**frozen, "target": target}
     if "target" not in frozen:
         if has_ticket:
-            sync_directory(files)
+            os.fsync(verify_target())
         else:
-            publish(ticket, target)
-        publish(origin / MARKER, {**frozen, "target": target})
+            publish(ticket, target, verify_target)
+        publish(origin / MARKER, selected, lambda: verify_choice(frozen))
     else:
-        sync_directory(origin)
+        os.fsync(verify_source())
     if not os.path.lexists(binding):
-        publish(binding, {"schema": "sim-platform-database-root.v1", "instance_id": instance})
+        publish(binding, {"schema": "sim-platform-database-root.v1", "instance_id": instance}, verify_target)
+    os.fsync(verify_target())
+    verify_choice(selected)
+    require_files(files, manifest)
     require_instance(files, instance)
-    sync_directory(files)
+    if os.path.lexists(files / MARKER) or os.path.lexists(files / "platform.sqlite3"):
+        raise ValueError("Cannot promote a frozen or legacy file root")
+    verify_source()
+    verify_target()

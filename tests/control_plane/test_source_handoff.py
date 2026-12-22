@@ -213,14 +213,67 @@ def test_aborted_or_stale_sources_cannot_activate_another_copy(pair):
     assert pair.marker.exists()
 
 
+@pytest.mark.parametrize("after", ["migration-handoff.json", freeze.MARKER, "database-authority.json"])
+@pytest.mark.parametrize("side", ["source", "live"])
+def test_moved_root_between_publications_never_activates_a_replacement(pair, monkeypatch, tmp_path, after, side):
+    root = getattr(pair, side)
+    moved = tmp_path / "moved"
+    publish = handoff.publish
+
+    def exchange(path, value, *args, **kwargs):
+        publish(path, value, *args, **kwargs)
+        if path.name == after:
+            root.rename(moved)
+            root.mkdir()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(handoff, "publish", exchange)
+        with pytest.raises(ValueError):
+            importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "VERIFIED" and not list(root.iterdir())
+    root.rmdir()
+    moved.rename(root)
+    assert pair.marker.is_file()
+    importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    with pytest.raises(ValueError, match="another target"):
+        importer.activate(pair.b, current_files=pair.spare, **pair.selection)
+    assert pair.a.state == "ACTIVE" and pair.b.state == "VERIFIED"
+
+
+@pytest.mark.parametrize("name,call", [(freeze.MARKER, "replace"), ("database-authority.json", "link")])
+def test_handoff_writes_are_bound_to_the_open_directory(pair, monkeypatch, tmp_path, name, call):
+    root = pair.source if name == freeze.MARKER else pair.live
+    moved = tmp_path / "old"
+    operation = getattr(os, call)
+
+    def exchange(src, dst, **kwargs):
+        if Path(dst).name == name:
+            root.rename(moved)
+            root.mkdir()
+        return operation(src, dst, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, call, exchange)
+        with pytest.raises(ValueError, match="root or ownership"):
+            importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "VERIFIED" and not list(root.iterdir())
+    assert (moved / name).is_file()
+    root.rmdir()
+    moved.rename(root)
+    with pytest.raises(ValueError, match="another target"):
+        importer.activate(pair.b, current_files=pair.spare, **pair.selection)
+    importer.activate(pair.a, current_files=pair.live, **pair.selection)
+    assert pair.a.state == "ACTIVE" and pair.b.state == "VERIFIED"
+
+
 @pytest.mark.parametrize("file", ["migration-handoff.json", "database-authority.json"])
 def test_activation_does_not_overwrite_a_concurrent_claim(pair, monkeypatch, file):
     publish = handoff.publish
 
-    def intercept(path, value):
+    def intercept(path, value, verify):
         if path.name == file:
             path.write_bytes(b"other")
-        publish(path, value)
+        publish(path, value, verify)
 
     monkeypatch.setattr(handoff, "publish", intercept)
     with pytest.raises(FileExistsError):
@@ -233,8 +286,8 @@ def test_activation_does_not_overwrite_a_concurrent_claim(pair, monkeypatch, fil
 def test_pending_cutover_can_resume_or_abort_after_each_durable_write(pair, monkeypatch, step, abort):
     write = handoff.publish
 
-    def interrupt(path, value):
-        write(path, value)
+    def interrupt(path, value, verify):
+        write(path, value, verify)
         if path.name == step:
             raise OSError("interrupted")
 
@@ -677,15 +730,16 @@ def test_aborted_database_commit_does_not_unfreeze_before_success(pair):
 
 
 def test_interrupted_abort_after_commit_rechecks_the_target_before_releasing(pair, monkeypatch):
-    unlink = Path.unlink
+    unlink = os.unlink
 
     def interrupt(path, **kwargs):
-        if path == pair.marker:
+        if path == freeze.MARKER:
+            assert os.path.samestat(os.fstat(kwargs["dir_fd"]), pair.source.stat())
             raise OSError("marker still retained")
         return unlink(path, **kwargs)
 
     with monkeypatch.context() as patch:
-        patch.setattr(Path, "unlink", interrupt)
+        patch.setattr(os, "unlink", interrupt)
         with pytest.raises(OSError, match="retained"):
             importer.abort_before_activation(pair.a, pair.source, pair.vault)
     assert pair.a.state == "ABORTED" and pair.marker.exists()
