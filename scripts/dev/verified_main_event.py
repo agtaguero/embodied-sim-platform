@@ -119,7 +119,32 @@ def _obtain_gate(root, test, selection, *, claimed):
     return pair, reused
 
 
+def _checkout_main(root, expected=None):
+    """Bind this invocation to one clean, checked-out local branch."""
+    try:
+        ref = single.updates.git(root, "symbolic-ref", "-q", "HEAD").decode().strip()
+    except subprocess.CalledProcessError as exc:
+        raise ValueError("Use a checked-out local main branch") from exc
+    if ref != events.site.MAIN:
+        raise ValueError("Use a checked-out local main branch")
+    commit = expected or single.updates.revision(root, events.site.MAIN)
+    runner.suite._tree(root, commit, checkout=True)
+    return events.site.current_main(root, commit)
+
+
 def run(root, args):
+    if getattr(args, "from_local_main", False):
+        if args.commit or args.resume:
+            raise ValueError("Resuming a claimed event requires --expect-main and its original checkpoint")
+        # Work with a copy. The next notification must sample its own commit.
+        args = argparse.Namespace(**dict(vars(args), commit=_checkout_main(root)))
+        result = _process(root, args)
+        _checkout_main(root, args.commit)
+        return result
+    return _process(root, args)
+
+
+def _process(root, args):
     bases = {key: getattr(args, key.lower()) for key in single.offline.DEFAULTS}
     event = events._review(root, args, bases)
     events.check_resume(args, event)
@@ -141,7 +166,10 @@ def run(root, args):
             claimed = prior is not None and events._same_materials(root, args, event, prior[0])
     pair, reused = _obtain_gate(root, test, selection, claimed=claimed)
     events.evidence._same(events._request(args, event, bases), request, "build policy after regression")
-    runner.suite._tree(root, args.commit, checkout=True)
+    if getattr(args, "from_local_main", False):
+        _checkout_main(root, args.commit)
+    else:
+        runner.suite._tree(root, args.commit, checkout=True)
     verified = argparse.Namespace(**vars(args), regression=pair)
     result = events.run(root, verified, expected_event_id=event["event_id"])
     return dict(result, regression="reused" if reused else "passed")

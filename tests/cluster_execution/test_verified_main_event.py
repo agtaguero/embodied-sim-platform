@@ -249,6 +249,73 @@ def test_resume_does_not_run_a_fresh_regression_or_claim_an_event(workstation, c
     assert not w.executed and not w.calls and not list(w.tests.iterdir()) and not w.anchor.exists()
 
 
+def from_local_main(w):
+    assert w.args[:2] == ["--expect-main", w.commit]
+    w.args[:2] = ["--from-local-main"]
+
+
+def test_trusted_checkout_pins_one_local_commit_and_repeats_the_same_event(workstation, capsys):
+    w = workstation
+    exact = call(w, capsys)
+    from_local_main(w)
+    sampled = call(w, capsys)
+    assert sampled == exact and sampled["source_commit"] == w.commit
+    assert not w.executed and not w.calls
+    built = call(w, capsys, "--build")
+    replay = call(w, capsys, "--build")
+    assert built["source_commit"] == replay["source_commit"] == w.commit
+    assert exact["event_id"] == built["event_id"] == replay["event_id"]
+    assert built["decision"] == "built" and replay["decision"] == "reuse"
+    assert replay["duplicate"] and not replay["deployed"] and w.executed == [w.commit]
+
+
+@pytest.mark.parametrize("fault", ["detached", "topic", "untracked", "tracked", "index", "both", "resume"])
+def test_checkout_mode_rejects_unreviewed_sources_before_tests(workstation, capsys, fault):
+    w = workstation
+    from_local_main(w)
+    git = flow.single.updates.git
+    if fault in ("detached", "topic"):
+        git(w.repo, "checkout", "--quiet", *(["--detach"] if fault == "detached" else ["-b", "topic"]))
+    elif fault == "untracked":
+        (w.repo / "uncommitted.py").write_text("draft")
+    elif fault in ("tracked", "index"):
+        (w.repo / "local_platform/shared.py").write_text("draft")
+        if fault == "index":
+            git(w.repo, "add", "local_platform/shared.py")
+    elif fault == "both":
+        w.args += ["--expect-main", w.commit]
+    elif fault == "resume":
+        w.args += ["--resume", str(w.repo / "receipt"), "a" * 64]
+    with pytest.raises(SystemExit) as failure:
+        call(w, capsys, "--build")
+    assert failure.value.code == 2
+    assert not w.executed and not w.calls and not list(w.tests.iterdir())
+    assert not (w.path.parent / "main-events").exists()
+
+
+@pytest.mark.parametrize("move", ["branch", "new-main", "dirty"])
+def test_checkout_mode_detects_changes_during_regression_before_claim(workstation, capsys, monkeypatch, move):
+    w = workstation
+    from_local_main(w)
+    suite = flow.runner.run
+
+    def change(root, test):
+        result = suite(root, test)
+        if move == "branch":
+            flow.single.updates.git(root, "checkout", "--quiet", "-b", "different")
+        elif move == "dirty":
+            (root / "new.txt").write_text("draft")
+        else:
+            commit(root, **{"docs/newer.md": "new commit"})
+        return result
+
+    monkeypatch.setattr(flow.runner, "run", change)
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    assert w.executed == [w.commit] and not w.calls
+    assert not (w.path.parent / "main-events").exists()
+
+
 def test_preview_is_read_only_and_duplicate_checks_reuse_both_results(workstation, capsys):
     w = workstation
     initial = call(w, capsys)

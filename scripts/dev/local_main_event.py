@@ -498,7 +498,11 @@ def run(root, args, *, expected_event_id=None):
 
 def arguments(parser, *, regression=True):
     main_release.arguments(parser)
-    parser.add_argument("--expect-main", dest="commit", required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--expect-main", dest="commit", help="Pin the full local main commit from the caller")
+    if not regression:
+        source.add_argument("--from-local-main", action="store_true",
+                            help="Sample the trusted clean main checkout once, without fetching or switching branches")
     parser.add_argument("--state", required=True, type=Path)
     for key in offline.DEFAULTS:
         parser.add_argument("--" + key.lower().replace("_", "-"))
