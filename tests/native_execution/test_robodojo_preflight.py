@@ -90,7 +90,7 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
     def installation(root, component, *, verify_bytes):
         assert verify_bytes
         verified.append(component)
-        return {"files": [{"path": "Assets/a", "sha256": "0" * 64}], "sha256": "1" * 64,
+        return {"files": [{"path": preflight.camera_materials.STAND, "sha256": "0" * 64}], "sha256": "1" * 64,
                 "revision": ASSET_REVISION, "repository": "fixture"}
 
     monkeypatch.setattr(preflight, "verify_installation", installation)
@@ -130,13 +130,26 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
     monkeypatch.setattr(preflight, "inspect_runtimes", lambda *args, **kwargs: {"native": True})
     check = Mock(return_value={"lock_sha256": "1" * 64})
     monkeypatch.setattr(preflight.kit, "verify_extensions", check)
+    materials = Mock(return_value={"lock_sha256": "2" * 64, "object_sha256": "0" * 64, "files": 9})
+    monkeypatch.setattr(preflight.camera_materials, "verify", materials)
     args = dict(configurations=["stack_bowls"], seeds=seeds, model_id="robodojo-pi05-seed2", peer=peer)
     paired = preflight.freeze(tmp_path, **args)
     verify_seal(paired)
     assert paired["kit"] == check.return_value
+    assert paired["camera_materials"] == materials.return_value
+    materials.assert_called_once_with(tmp_path, tmp_path)
     check.assert_called_once_with(tmp_path, tmp_path)
     peer.rpc.call.assert_called_once_with("inspect", "robodojo-pi05-seed2")
     check.side_effect = ValueError("Kit changed")
     with pytest.raises(ValueError, match="Kit changed"):
         preflight.freeze(tmp_path, **args)
     assert peer.rpc.call.call_count == 1
+    check.side_effect = None
+    materials.side_effect = ValueError("Material changed")
+    with pytest.raises(ValueError, match="Material changed"):
+        preflight.freeze(tmp_path, **args)
+    assert peer.rpc.call.call_count == 1
+    materials.side_effect = None
+    materials.return_value = dict(materials.return_value, object_sha256="a" * 64)
+    with pytest.raises(ValueError, match="native stand"):
+        preflight.freeze(tmp_path, **args)

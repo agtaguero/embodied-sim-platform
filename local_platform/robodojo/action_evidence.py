@@ -87,6 +87,40 @@ def installed_extensions(arguments, folder):
         arguments[arg] += " --ext-folder " + path
 
 
+def bind_camera_materials():
+    from local_platform.robodojo import camera_materials as materials
+    from local_platform.robodojo.contracts import ROOT
+
+    # OmniClient persists aliases in its user profile. Only the paired child
+    # runs under this disposable HOME. Never set aliases for the local user.
+    if Path.home() != Path("/tmp/robodojo-home") or os.environ.get("SIM_PLATFORM_RUNTIME_HOME") != str(Path.home()):
+        raise ValueError("A private RoboDojo Kit home is required")
+    lock, digest = materials.load(ROOT)
+    folder = Path(sys.prefix) / materials.SHARE
+    if not os.statvfs(folder).f_flag & os.ST_RDONLY:
+        raise ValueError("Camera materials must be mounted read-only")
+    import omni.client
+    for name in lock["files"]:
+        omni.client.set_alias(materials.BASE + name, (folder / name).as_uri())
+    print("RoboDojo camera material aliases ready:", digest, flush=True)
+
+
+def run_with_camera_materials(launcher):
+    """Install exact URL redirects after Kit starts, before the upstream scene is created."""
+    initialize = launcher.__init__
+
+    def initialized(app, *args, **kwargs):
+        initialize(app, *args, **kwargs)
+        bind_camera_materials()
+
+    launcher.__init__ = initialized
+    try:
+        # Keep argv[0] pointing to this supervised entry on upstream self-restarts.
+        runpy.run_module("src.eval_client.main", run_name="__main__", alter_sys=False)
+    finally:
+        launcher.__init__ = initialize
+
+
 def main():
     sys.path.insert(0, str(Path.cwd()))
     # The published runtime tree is read-only. OmniHub writes beside the
@@ -123,8 +157,8 @@ def main():
     # materialized by setup belong to the installed simulator environment.
     extensions = Path(sysconfig.get_path("purelib")) / "isaacsim/kit/data/Kit/Isaac-Sim/5.1/exts/3"
     installed_extensions(sys.argv, extensions)
-    # Keep argv[0] pointing to this supervised entry on upstream self-restarts.
-    runpy.run_module("src.eval_client.main", run_name="__main__", alter_sys=False)
+    from isaaclab.app import AppLauncher
+    run_with_camera_materials(AppLauncher)
 
 
 if __name__ == "__main__":

@@ -632,12 +632,19 @@ def test_robodojo_uses_one_policy_image_and_mounts_only_the_selected_checkpoint(
         rig.executor._validate_pod_spec(attempt, pod)
         worker, policy = pod["spec"]["containers"]
         mount, = [m for m in worker["volumeMounts"] if "isaacsim/kit" in m["mountPath"]]
-        from local_platform.robodojo import kit
+        from local_platform.robodojo import camera_materials, kit
         from local_platform.robodojo.contracts import ROOT
         assert mount == {"name": "published-source", "readOnly": True, "subPath": kit.subpath(ROOT),
                          "mountPath": str(kit.extension_directory(cfg.runtime_root))}
+        camera, = [m for m in worker["volumeMounts"] if m["mountPath"].endswith("/camera-materials")]
+        assert camera == {"name": "published-source", "readOnly": True, "subPath": camera_materials.subpath(ROOT),
+                          "mountPath": str(camera_materials.directory(cfg.runtime_root))}
         for other in [policy, *pod["spec"]["initContainers"]]:
             assert not any(m.get("subPath", "").startswith("robodojo-kit/") for m in other["volumeMounts"])
+        camera["readOnly"] = False
+        with pytest.raises(AttemptFenced, match="storage"):
+            rig.executor._validate_pod_spec(attempt, pod)
+        camera["readOnly"] = True
         mount["readOnly"] = False
         with pytest.raises(AttemptFenced, match="storage"):
             rig.executor._validate_pod_spec(attempt, pod)

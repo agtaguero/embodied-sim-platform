@@ -220,9 +220,13 @@ def compare(root, base, target, catalog, roles):
                     "scripts/dev/robodojo_recipe.py", IMAGES + "native_robodojo.py",
                     SPECS + "robodojo/image-inputs/candidate.json"}:
             return ROBODOJO_ROLES
+        if path in {SPECS + "robodojo/image-inputs/kit-extensions.lock.json",
+                    SPECS + "robodojo/image-inputs/camera-materials.lock.json"}:
+            # The controller derives PVC subPaths from the same locks the simulator verifies.
+            return {"control", "bench-robodojo"}
         if path in {SPECS + "robodojo/image-inputs/evaluation-products.lock.json",
                     SPECS + "robodojo/image-inputs/evaluation-review.lock.json",
-                    SPECS + "robodojo/image-inputs/kit-extensions.lock.json", "scripts/dev/prepare_robodojo_kit.py"}:
+                    "scripts/dev/prepare_robodojo_kit.py"}:
             return {"bench-robodojo"}
         if path in {SPECS + "policy-robodojo-pi05/image-inputs/policy-products.lock.json",
                     SPECS + "policy-robodojo-pi05/image-inputs/policy-review.lock.json"}:

@@ -34,6 +34,7 @@ def test_pair_starts_kit_with_private_writable_storage_and_no_crash_reporter(tmp
     defaults = {"enable_crashreporter": True, "extra_args": ["--existing"], "active_gpu": 2}
     app = SimpleNamespace(DEFAULT_LAUNCHER_CONFIG=defaults)
     monkeypatch.setitem(sys.modules, "isaacsim", SimpleNamespace(SimulationApp=app))
+    monkeypatch.setitem(sys.modules, "isaaclab.app", SimpleNamespace(AppLauncher=type("Launcher", (), {})))
     monkeypatch.setitem(sys.modules, "XPolicyLab.policy.Pi_05.deploy", SimpleNamespace(eval_one_episode_batch=None))
     calls = []
 
