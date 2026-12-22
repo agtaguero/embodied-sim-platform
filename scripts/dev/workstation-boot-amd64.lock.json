@@ -11,6 +11,16 @@
       "source": "https://github.com/NVIDIA/k8s-device-plugin/blob/gh-pages/stable/nvidia-device-plugin-0.20.2.tgz"
     }
   },
+  "device_image": {
+    "archive_bytes": 55654400,
+    "archive_sha256": "c57c2c98d30a05fac9a2d37f455b9149eb61f54c68baa693e341a0df4f9aa872",
+    "index_bytes": 705,
+    "index_sha256": "7673383d44a84bece724d9ca8feeadf4eee69cd46475fdff614cbbca6732d463",
+    "manifest": "sha256:c62cc3a8b7c35422067b0f8f7e9b04c935245d86edf1e16257951bee79f5a5ca",
+    "repository": "nvcr.io/nvidia/k8s-device-plugin",
+    "source_commit": "17ab9a55d400ecc8d5a6c781a35f2744907fdd60",
+    "tag": "v0.20.2"
+  },
   "files": {
     "helm-v4.3.3-linux-amd64.tar.gz.sha256sum": {
       "bytes": 97,

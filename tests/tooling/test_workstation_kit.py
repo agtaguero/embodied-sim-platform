@@ -193,6 +193,66 @@ def test_chart_is_opt_in_and_bound_to_the_reviewed_selection(store, tmp_path, ca
     assert run(capsys, moved, option, *verify)["verified"]
 
 
+def add_device_image(store):
+    source = kit.ROOT / BOOT
+    boot = json.loads(source.read_bytes())
+    digest = "sha256:" + "d" * 64
+    entry = dict(digest=digest, mediaType=kit.oci.MANIFEST[0], platform=dict(os="linux", architecture="amd64"))
+    index = blob(store, json.dumps(dict(schemaVersion=2, mediaType=kit.oci.INDEX[0], manifests=[entry])).encode())
+    archive = blob(store, b"device OCI transfer")
+    boot["device_image"] = dict(repository="nvcr.io/nvidia/k8s-device-plugin", tag="v1.2.3", source_commit="a" * 40,
+                                manifest=digest, index_sha256=index["sha256"], index_bytes=index["bytes"],
+                                archive_sha256=archive["sha256"], archive_bytes=archive["bytes"])
+    save(source, boot)
+    return boot
+
+
+def test_device_image_carries_its_chart_and_can_be_verified_after_disconnect(store, tmp_path, capsys):
+    previous = run(capsys, store, "--include-device-chart")
+    lock = add_device_image(store)["device_image"]
+    assert run(capsys, store, "--include-device-chart") == previous
+    flag = "--include-device-image"
+    preview = run(capsys, store, flag)
+    assert preview == run(capsys, store, flag, "--include-device-chart")
+    selected = preview["selection"]
+    assert selected["device_image"] == {k: lock[k] for k in ("repository", "tag", "source_commit", "manifest")}
+    assert selected["device_chart"] and selected["manifests"]["nvidia-device-plugin"] == lock["manifest"]
+    assert selected["artifacts"].keys() - previous["selection"]["artifacts"].keys() == {
+        "nvidia-device-plugin.index", "nvidia-device-plugin.archive",
+    }
+    target = tmp_path / "gpu"
+    assert "selection changed" in reject(capsys, store, flag, *copy(target, previous))
+    assert run(capsys, store, flag, *copy(target, preview))["copied"]
+    store.rename(tmp_path / "disconnected")
+    moved = target / "materials"
+    verify = "--verify", "--selection-sha256", preview["selection_sha256"]
+    assert run(capsys, moved, flag, *verify)["verified"]
+    assert "selection changed" in reject(capsys, moved, "--include-device-chart", *verify)
+    payload = moved / selected["artifacts"]["nvidia-device-plugin.archive"]
+    payload.write_bytes(b"!" * lock["archive_bytes"])
+    assert "digest mismatch" in reject(capsys, moved, flag, *verify)
+
+
+@pytest.mark.parametrize("field,invalid", [("repository", "example.invalid/device"), ("source_commit", "latest"),
+                                          ("tag", "v1.2.4"), ("manifest", "v1.2.3")])
+def test_device_image_must_have_a_matching_release_and_digest(store, capsys, field, invalid):
+    boot = add_device_image(store)
+    boot["device_image"][field] = invalid
+    save(kit.ROOT / BOOT, boot)
+    assert "device plugin" in reject(capsys, store, "--include-device-image")
+
+
+def test_device_image_rejects_wrong_platform_manifest_before_copy(store, tmp_path, capsys):
+    boot = add_device_image(store)
+    boot["device_image"]["manifest"] = "sha256:" + "b" * 64
+    save(kit.ROOT / BOOT, boot)
+    target = tmp_path / "wrong"
+    flag = "--include-device-image"
+    preview = run(capsys, store, flag)
+    assert "Unexpected linux/amd64 manifest" in reject(capsys, store, flag, *copy(target, preview))
+    assert not target.exists()
+
+
 def test_missing_objects_are_reported_together_and_block_copy(store, tmp_path, capsys):
     preview = run(capsys, store)
     missing = ["k3s", "postgres.index"]

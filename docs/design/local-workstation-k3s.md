@@ -324,8 +324,9 @@ CPU、内存和临时盘。含无 GPU 的 Pod、启动阶段峰值、常驻初�
 本机使用 [NVIDIA 官方 Chart 0.20.2](https://github.com/NVIDIA/k8s-device-plugin/tree/v0.20.2/deployments/helm/nvidia-device-plugin)，
 [索引](https://nvidia.github.io/k8s-device-plugin/index.yaml)中的包摘要为
 `55d4644eee1e3bacc9ec75ce7fa7032b6c23cc38a6babfdc9f09d175efc98526`。
-先核对本地包 `PLUGIN_CHART`，另从站点清单取得同版、匹配节点架构的
-`PLUGIN_IMAGE`（完整的 `registry/repository@sha256:…`）。模板检查不拉取镜像，也不证明镜像版本、签名或可用性。
+先核对本地包 `PLUGIN_CHART`。本机 linux/amd64 可从[离线材料](#1-准备节点与站点材料)中取得
+`selection.device_image`，用 `repository@manifest` 拼成 `PLUGIN_IMAGE`。使用私库时先核对读回的子清单摘要，
+其他架构按本站清单单独确定。模板检查不拉取镜像，也不证明签名或现场可用性。
 
 [规划工具](../../scripts/dev/plan_gpu_plugin.py)每次只指定一种模式。选 `exclusive` 或 `paired-time-slicing`，
 分别输出到新的私有目录。运行时类默认 `nvidia`，可用 `--runtime-class` 显式指定。
@@ -616,7 +617,7 @@ python -m local_platform.migration.workstation_guard --enroll-empty \
 先独立保存预览的 `selection_sha256` 和 `selection.tools_catalog_sha256`，用同一版本的锁验包。
 
 ```bash
-kit=(python3 -B -S -m scripts.dev.workstation_kit --include-device-chart)
+kit=(python3 -B -S -m scripts.dev.workstation_kit --include-device-image)
 "${kit[@]}" --store "$MATERIALS"
 "${kit[@]}" --store "$MATERIALS" --selection-sha256 "$KIT_SHA256" \
   --destination "$NEW_KIT" --min-free-bytes "$RESERVE_BYTES"
@@ -626,8 +627,15 @@ kit=(python3 -B -S -m scripts.dev.workstation_kit --include-device-chart)
 预览只检查路径和字节数，缺件退出 1。复制、验包按锁校验内容，另核对发行校验和及服务镜像索引的目标平台。
 [节点锁](../../scripts/dev/workstation-boot-amd64.lock.json)与回归工具、服务和 Python 锁合用。
 当前基础选择共 16 件，包含 K3s、离线系统镜像、安装脚本、Helm、Distribution、
-PostgreSQL、SeaweedFS 的归档及相应检查材料和五个 Python 依赖。上例另带设备插件 Chart 和索引，
-不用时三步均去掉 `--include-device-chart`。不含设备插件镜像、项目镜像、模型、现场配置或凭据。
+PostgreSQL、SeaweedFS 的归档及相应检查材料和五个 Python 依赖。
+仅需模板时三步统一使用 `--include-device-chart`，共 18 件。已有插件且无需模板时省略两种选项。
+上例的 `--include-device-image` 同时携带模板、Chart 索引、NVIDIA 官方镜像索引和单平台 OCI 归档，
+共 20 件。不含自研镜像、模型、现场配置或凭据。传输不导入镜像，也不绑定标签。
+
+插件归档按[官方标签](https://github.com/NVIDIA/k8s-device-plugin/tree/v0.20.2)对应的源码提交、
+镜像索引和 linux/amd64 子清单固定。使用前核对 `nvidia-device-plugin.index` 和
+`nvidia-device-plugin.archive` 两项。归档只保留原始子清单、配置和有序层及单平台布局元数据。
+现场复验还需检查[模板的 MPS 选择条件与权限](#离线复核设备插件)。
 接收端可把 `$NEW_KIT/materials/manifests/host-tools/catalog.json` 和独立保存的工具目录摘要交给
 [候选检查入口](../guides/release-images.md#不使用工程虚拟环境的候选检查)。仍需宿主的系统工具和适用的客户端库。
 验包不执行下载的软件，也不证明镜像能在节点冷拉、发行签名有效或服务已就绪。

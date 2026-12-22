@@ -67,7 +67,7 @@ def _tools(wheels, include):
     return _encode(dict(schema="sim-local.materials-catalog.v1", batch="host-tools", items=items, objects=objects))
 
 
-def select(include_device_chart):
+def select(include_device_chart, *, include_device_image=False):
     """Only the checkout supplies names and expected identities. Never enumerate the source store."""
     boot = _lock("workstation-boot", "sim-platform-workstation-boot.v1")
     services = _lock("regression-services", "sim-platform-regression-services.v1")["services"]
@@ -92,6 +92,7 @@ def select(include_device_chart):
         raise ValueError("Incomplete or unexpected K3s or Helm inputs")
     for name, row in boot["files"].items():
         include(name, row["sha256"], row["bytes"])
+    include_device_chart = include_device_chart or include_device_image
     if include_device_chart:
         chart = boot["device_chart"]
         if (len(chart) != 2 or "index.yaml" not in chart
@@ -102,9 +103,20 @@ def select(include_device_chart):
     include(archive, helm["archive"], helm["size"])
     registry = services["distribution"]
     include(Path(registry["url"]).name, registry["archive_sha256"], registry["archive_bytes"])
-    for role in ("postgres", "seaweedfs"):
-        row = services[role]
-        if images[role]["digest"] != "sha256:" + row["index_sha256"] or not oci.DIGEST.fullmatch(row["manifest"]):
+    locked_images = {role: services[role] for role in ("postgres", "seaweedfs")}
+    if include_device_image:
+        plugin = boot["device_image"]
+        version = plugin["tag"]
+        if (plugin["repository"] != "nvcr.io/nvidia/k8s-device-plugin"
+                or not re.fullmatch(r"v\d+\.\d+\.\d+", version)
+                or f"nvidia-device-plugin-{version[1:]}.tgz" not in chart
+                or not re.fullmatch(r"[a-f0-9]{40}", plugin["source_commit"])
+                or not oci.DIGEST.fullmatch(plugin["manifest"])):
+            raise ValueError("Expected the matching NVIDIA device plugin image and Chart")
+        locked_images["nvidia-device-plugin"] = plugin
+    for role, row in locked_images.items():
+        if ((role != "nvidia-device-plugin" and images[role]["digest"] != "sha256:" + row["index_sha256"])
+                or not oci.DIGEST.fullmatch(row["manifest"])):
             raise ValueError("Service lock differs from the registered image: " + role)
         manifests[role] = row["manifest"]
         for kind in ("archive", "index"):
@@ -113,9 +125,12 @@ def select(include_device_chart):
     catalog = _tools(boot["wheels"], include)
     pin = files[TOOLS] = sha256(catalog).hexdigest()
     sizes[pin] = len(catalog)
-    return dict(schema="sim-platform-workstation-kit.v1", platform=PLATFORM, device_chart=include_device_chart,
-                artifacts=artifacts, checksums=checksums, manifests=manifests, files=files, object_bytes=sizes,
-                unique_bytes=sum(sizes.values()), tools_catalog=TOOLS, tools_catalog_sha256=pin), catalog
+    selection = dict(schema="sim-platform-workstation-kit.v1", platform=PLATFORM, device_chart=include_device_chart,
+                     artifacts=artifacts, checksums=checksums, manifests=manifests, files=files, object_bytes=sizes,
+                     unique_bytes=sum(sizes.values()), tools_catalog=TOOLS, tools_catalog_sha256=pin)
+    if include_device_image:
+        selection["device_image"] = {k: plugin[k] for k in ("repository", "tag", "source_commit", "manifest")}
+    return selection, catalog
 
 
 def _status(path, size=None):
@@ -207,6 +222,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--store", type=Path, required=True, help="Absolute materials directory")
     parser.add_argument("--include-device-chart", action="store_true", help="Add the Chart and index, no GPU image")
+    parser.add_argument("--include-device-image", action="store_true",
+                        help="Also include the matching NVIDIA Chart, upstream index and offline linux/amd64 image")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--destination", type=Path, help="New private directory for materials/")
     mode.add_argument("--verify", action="store_true", help="Check the transferred materials against the locks")
@@ -222,7 +239,7 @@ def main(argv=None):
         store = args.store
         if not store.is_absolute() or store != store.resolve() or not store.is_dir():
             raise ValueError("Expected an absolute materials directory without symlinks")
-        selection, catalog = select(args.include_device_chart)
+        selection, catalog = select(args.include_device_chart, include_device_image=args.include_device_image)
         raw = _encode(selection)
         pin = sha256(raw).hexdigest()
         if (copy or args.verify) and args.selection_sha256 != pin:
