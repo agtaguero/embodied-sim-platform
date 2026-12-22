@@ -334,10 +334,15 @@ def test_bootstrap_reads_each_accepted_slots_original_auxiliary_revision_offline
     assert json.loads(output("rollback", "values")) == old
     assert json.loads(output("rollback", "bindings")) == flow.image_bindings(old)
     current = inv.read(tmp_path / "helm-r3.json")
+    # Revision numbers can differ between the primary and the auxiliary release.
+    # Both accepted slots here use the same digest, so digest checks alone cannot detect a swap.
+    inv.write(tmp_path / "helm-r3.json", inv.read(tmp_path / "helm-r2.json"))
+    with pytest.raises(ValueError, match="another enrollment"):
+        release_helm.bootstrap(tmp_path, state["current"], key)
     current[key]["recovery"]["manifest"] = "# different\n"
     inv.write(tmp_path / "helm-r3.json", current)
     with pytest.raises(ValueError, match="differ from"):
-        release_helm.bootstrap(tmp_path, "r3", key)
+        release_helm.bootstrap(tmp_path, state["current"], key)
 
 
 def test_primary_bootstrap_restores_the_selected_release_offline(tmp_path, monkeypatch, capsys):
@@ -370,19 +375,19 @@ def test_primary_bootstrap_restores_the_selected_release_offline(tmp_path, monke
             "release", "bootstrap", str(ledger), "--consumer", "primary", "--slot", slot, "--format", "manifest"])
         manage_release_images.main()
         assert capsys.readouterr().out == f"# accepted primary manifest {number}\n"
-        restored, _ = release_helm.bootstrap(tmp_path, f"r{number}", "primary")
+        restored, _ = release_helm.bootstrap(tmp_path, state[slot], "primary")
         assert restored["replicas"] == {"web": number} and restored["secrets"] == {"database": "existing-db"}
     path = tmp_path / "observed-r7.json"
     inv.write(path, records["r8"])
     with pytest.raises(ValueError, match="another release"):
-        release_helm.bootstrap(tmp_path, "r7", "primary")
+        release_helm.bootstrap(tmp_path, state["rollback"], "primary")
     records["r7"]["primaryHelm"]["recovery"]["settingsValues"]["replicas"]["web"] = 42
     inv.write(path, records["r7"])
     with pytest.raises(ValueError, match="Recovery inputs differ"):
-        release_helm.bootstrap(tmp_path, "r7", "primary")
+        release_helm.bootstrap(tmp_path, state["rollback"], "primary")
     inv.write(path, {"revision": "r7"})
     with pytest.raises(ValueError, match="No Helm recovery snapshot"):
-        release_helm.bootstrap(tmp_path, "r7", "primary")
+        release_helm.bootstrap(tmp_path, state["rollback"], "primary")
 
 
 def test_workload_bootstrap_uses_only_containers_accepted_in_the_selected_slot(tmp_path, monkeypatch, capsys):

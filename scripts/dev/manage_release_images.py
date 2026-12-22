@@ -95,7 +95,7 @@ def main():
                 parser.error(f"No {args.slot} release is enrolled")
             revision = state[args.slot]["revision"]
             try:
-                values, manifest = release_helm.bootstrap(args.state.parent, revision, args.consumer)
+                values, manifest = release_helm.bootstrap(args.state.parent, state[args.slot], args.consumer)
             except (KeyError, ValueError, FileNotFoundError) as exc:
                 parser.error(f"Cannot read {args.consumer} at {revision}: {exc}")
             if args.format == "manifest":

@@ -121,6 +121,41 @@ def site_for_revision(site, values):
     return result
 
 
+def check_recovery_images(release, values, legacy=None):
+    """A snapshot checksum alone cannot identify which site's release it came from."""
+    images = release["images"]
+    identities = {(key.split("/")[0], split_ref(row["source"])[1]) for key, row in images.items()}
+
+    def check(binding, ref, aliases=None):
+        old = (aliases or {}).get(binding)
+        if old:
+            key = old["key"]
+            if (key not in images or old["legacy"] != ref or ref.partition("/")[2] != images[key]["source"]
+                    or not old["canonical"].endswith(pin("", key, split_ref(images[key]["source"])[1]))):
+                raise ValueError("Legacy recovery image differs from its accepted binding")
+            ref = old["canonical"]
+        role, separator, digest = ref.rpartition("/")[2].partition("@")
+        if binding in {"images/control", "images/web"}:
+            required = binding.split("/")[1]
+            if role != required or required not in images or split_ref(images[required]["source"])[1] != digest:
+                raise ValueError("Recovery service differs from its accepted image")
+        if not separator or (role, digest) not in identities:
+            raise ValueError("Recovery image differs from its accepted release role or digest")
+
+    def selection(data, aliases=None):
+        bindings = image_bindings(data)
+        if data.get("releaseImageBindings") and data["releaseImageBindings"] != bindings:
+            raise ValueError("Recovery image bindings differ from the recorded values")
+        for binding, ref in bindings.items():
+            check(binding, ref, aliases)
+
+    selection(values, legacy)
+    for auxiliary in values.get("releaseHelmValues", {}).values():
+        selection(auxiliary)
+    for ref in values.get("releaseWorkloadImages", {}).values():
+        check("workload", ref)
+
+
 def check_values(site, state, values, legacy=None):
     digests = records(state)
     pins = {key: pin(site["formal"]["pull"], key, digest) for key, digest in digests.items()}

@@ -125,19 +125,13 @@ def recovery_inputs(target, version, values):
             "manifest": manifest, "manifestSha256": sha256(manifest.encode()).hexdigest()}
 
 
-def bootstrap(directory, revision, key):
-    if not inventory.REVISION.fullmatch(revision):
-        raise ValueError("Recovery inputs require an accepted release revision")
-    if key == "primary":
-        observed = inventory.read(Path(directory) / ("observed-" + revision + ".json"))
-        row = observed.get("primaryHelm", {})
-        if observed.get("revision") != revision or row and row["revision"] != int(revision[1:]):
-            raise ValueError(f"Primary Helm observation belongs to another release at {revision}")
-    else:
-        row = enrolled(directory, revision, [key])[key]
+def _unpack(row, revision, key):
     if "recovery" not in row:
         raise ValueError(f"No Helm recovery snapshot was enrolled for {key} at {revision}")
     snapshot = row["recovery"]
+    if ("enrollment" in snapshot
+            and snapshot["enrollment"] != {"revision": revision, "consumer": key}):
+        raise ValueError("Helm recovery inputs belong to another enrollment")
     values = snapshot["settingsValues"] | row["values"]
     manifest = snapshot["manifest"]
     if (settings(values) != row["settings"]
@@ -145,6 +139,44 @@ def bootstrap(directory, revision, key):
             or sha256(manifest.encode()).hexdigest() != snapshot["manifestSha256"]):
         raise ValueError(f"Recovery inputs differ from their enrolled contents: {key} at {revision}")
     return values, manifest
+
+
+def bootstrap(directory, release, key):
+    """Cross-check a saved Helm release against the selected inventory slot, entirely offline."""
+    if __package__:
+        from . import release_site
+    else:
+        import release_site
+    revision = release["revision"]
+    if not inventory.REVISION.fullmatch(revision):
+        raise ValueError("Recovery inputs require an accepted release revision")
+    path = Path(directory) / ("observed-" + revision + ".json")
+    observed = inventory.read(path) if key == "primary" or path.exists() else {}
+    if observed and observed.get("revision") != revision:
+        raise ValueError(f"Helm observation belongs to another release at {revision}")
+    primary = observed.get("primaryHelm", {})
+    if key == "primary" or primary:
+        if primary and primary["revision"] != int(revision[1:]):
+            raise ValueError(f"Primary Helm observation belongs to another release at {revision}")
+        values, manifest = _unpack(primary, revision, "primary")
+        release_site.check_recovery_images(release, values, observed.get("legacyBindings", {}))
+        release_site.settings_digest(values, release_site.observed_settings(observed))
+        if ("imageBindingsDigest" in observed and observed["imageBindingsDigest"]
+                != release_site.bindings_digest(revision, release_site.image_overlay(values))):
+            raise ValueError("Primary Helm image bindings differ from the observed release")
+        if key == "primary":
+            return values, manifest
+    row = enrolled(directory, revision, [key])[key]
+    auxiliary, manifest = _unpack(row, revision, key)
+    # Auxiliary Helm history uses its own revision numbers. Newly enrolled services
+    # can also have a snapshot predating their first recorded primary selection.
+    fact = observed.get("auxiliaryHelm", {}).get(key)
+    if fact is not None and any(fact[k] != row[k] for k in ("revision", "settings")):
+        raise ValueError("Auxiliary Helm recovery differs from the observed release")
+    if primary and key in values.get("releaseHelmValues", {}) and values["releaseHelmValues"][key] != row["values"]:
+        raise ValueError("Auxiliary Helm recovery differs from the primary selection")
+    release_site.check_recovery_images(release, auxiliary)
+    return auxiliary, manifest
 
 
 def snapshot(site, directory, revision, expected, desired):
@@ -162,6 +194,7 @@ def snapshot(site, directory, revision, expected, desired):
             raise ValueError(f"Auxiliary Helm configuration differs from its accepted release: {key}")
         if registered[key].get("bootstrap") and "recovery" not in rows[key]:
             rows[key]["recovery"] = recovery(registered[key], rows[key])
+            rows[key]["recovery"]["enrollment"] = {"revision": revision, "consumer": key}
     inventory.write(path, rows)
 
 
