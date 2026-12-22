@@ -109,3 +109,80 @@ def test_replica_publisher_reads_the_pinned_version_before_issuing_a_seal(tmp_pa
     (tmp_path / ("b" * 64) / "nested/shard").write_bytes(b"corrupted")
     with pytest.raises(ValueError, match="differs from its frozen file inventory"):
         publish_replica(store, config, "policy", "model", tmp_path)
+
+
+@pytest.mark.parametrize("area", ["source", "model"])
+def test_existing_replica_can_be_verified_without_staging_or_object_download(tmp_path, monkeypatch, area):
+    from hashlib import sha256
+    from local_platform.cluster_execution.artifacts import digest
+    from local_platform.cluster_execution.artifact_store.source_layout import ARCHIVE
+    from local_platform.migration.evaluation_inputs import publish_replica
+
+    data = b"stable input"
+    name = ARCHIVE if area == "source" else "weights"
+    # The source archive and its unpacked tree have different identities.
+    encoded = b"fixture-zip" if area == "source" else data
+    row = dict(path=name, sha256=sha256(encoded).hexdigest(), size_bytes=len(encoded))
+    binding = {"ref": "asset@1", "sha256": "b" * 64}
+    root = tmp_path / binding["sha256"]
+    if area == "source":
+        binding.update(layout="robocasa-native/pretrain-v4", expanded_bytes=len(data), file_count=1)
+        root /= "source"
+    root.mkdir(parents=True)
+    path = root / "weights"
+    path.write_bytes(data)
+    profile = SimpleNamespace(**{area + "_artifact": binding})
+    config = SimpleNamespace(profiles={"policy": profile}, runtime_root="/app", evaluation_input_replicas={})
+    fixed = dict(binding, size_bytes=len(encoded), content_sha256=digest([row]))
+    expected = evaluation_inputs.replica_seal(root, area, fixed, config.runtime_root)
+    revision = dict(sha256=binding["sha256"], files=[row])
+    store = SimpleNamespace(objects=object(), resolve=lambda project, ref: revision)
+    monkeypatch.setattr("tempfile.TemporaryDirectory", lambda **kw: pytest.fail("unexpected scratch allocation"))
+
+    def verify():
+        return publish_replica(store, config, "policy", area, tmp_path, verify_only=True)
+
+    with pytest.raises(ValueError, match="registered seal"):
+        verify()
+    config.evaluation_input_replicas["policy"] = {area: expected}
+    assert verify()["seal"] == expected
+    revision["sha256"] = "d" * 64
+    with pytest.raises(ValueError, match="registered revision"):
+        verify()
+    revision["sha256"] = binding["sha256"]
+    config.runtime_root = "/changed"
+    with pytest.raises(ValueError, match="registered seal"):
+        verify()
+    config.runtime_root = "/app"
+    path.write_bytes(b"x" * len(data))
+    with pytest.raises(ValueError, match="registered seal"):
+        verify()
+    assert path.read_bytes() == b"x" * len(data)
+    path.unlink()
+    with pytest.raises(ValueError, match="empty"):
+        verify()
+    root.rmdir()
+    with pytest.raises(ValueError, match="missing"):
+        verify()
+    assert not root.exists()
+
+
+@pytest.mark.parametrize("area", ["source", "model"])
+def test_replica_publisher_checks_free_bytes_before_downloading(tmp_path, monkeypatch, area):
+    from local_platform.cluster_execution.artifact_store.source_layout import ARCHIVE
+    from local_platform.migration.evaluation_inputs import publish_replica
+
+    binding = {"ref": "asset@1", "sha256": "b" * 64}
+    if area == "source":
+        binding.update(layout="robocasa-native/pretrain-v4", expanded_bytes=110, file_count=1)
+    name = ARCHIVE if area == "source" else "weights"
+    row = dict(path=name, sha256="f" * 64, size_bytes=20, object_key="key", version_id="first")
+    profile = SimpleNamespace(**{area + "_artifact": binding})
+    config = SimpleNamespace(profiles={"policy": profile}, runtime_root="/app")
+    store = SimpleNamespace(objects=object(), resolve=lambda project, ref, **kw: dict(sha256=binding["sha256"], files=[row]))
+    # Enough space for the ZIP alone must not let extraction begin.
+    free = 129 if area == "source" else 19
+    monkeypatch.setattr("os.statvfs", lambda root: SimpleNamespace(f_bavail=free, f_frsize=1))
+    with pytest.raises(ValueError, match="Insufficient space"):
+        publish_replica(store, config, "policy", area, tmp_path)
+    assert not list(tmp_path.iterdir())
