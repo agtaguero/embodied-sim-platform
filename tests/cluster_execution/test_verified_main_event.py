@@ -9,6 +9,7 @@ import pytest
 from scripts.dev import catalog_chain, verified_main_event as flow
 from . import test_local_main_event as base
 from .test_plan_image_updates import commit
+from .test_regression_roles import make_test_store
 
 batch, stage, site, update = base.batch, base.stage, base.site, base.update
 
@@ -24,7 +25,7 @@ def workstation(update, tmp_path, monkeypatch):
     pos = w.args.index("--regression")
     del w.args[pos:pos + 3]
     chain = tmp_path / "tools.json"
-    source, pin = w.options["inputs"]
+    _, pin = w.options["inputs"]
     chain.write_bytes(catalog_chain.encode(pin, w.options["extensions"][:1]))
     w.args += ["--test-root", str(w.tests), "--test-peak-bytes", "20", "--test-cache-limit-bytes", "200",
                "--test-catalog-chain", str(chain), sha256(chain.read_bytes()).hexdigest(),
@@ -51,9 +52,20 @@ def workstation(update, tmp_path, monkeypatch):
         if w.fault == "retirement":
             raise ValueError("cleanup interrupted")
         tree = flow.runner.suite._tree(root, test.commit)
-        inputs, _ = flow.single.offline.open_inputs(Path(source), pin)
-        keys = [inputs["catalog_sha256"], w.options["extensions"][0][1]]
-        materials = dict(source_commit=test.commit, catalog_chain=keys, local_bases=dict(inputs_sha256=pin))
+        w.test_inputs = test.inputs
+        inputs, store = flow.single.offline.open_inputs(Path(test.inputs[0]), test.inputs[1])
+        additions = flow.single.offline.catalog_extensions(test, *test.inputs)
+        initial = store.root / inputs["material_catalog"]
+        manifest, _, keys = flow.single.offline.extended_catalog(initial, store, additions)
+        materials = dict(source_commit=test.commit, catalog_chain=keys,
+                         catalog_path=str(manifest.relative_to(store.root)),
+                         local_bases=dict(inputs_sha256=test.inputs[1]))
+        if w.fault == "image-catalog":
+            materials["catalog_chain"] = [keys[0], w.options["extensions"][0][1]]
+        elif w.fault == "catalog-path":
+            materials["catalog_path"] = inputs["material_catalog"]
+        elif w.fault == "test-inputs":
+            materials["local_bases"]["inputs_sha256"] = "0" * 64
         data = dict(materials=materials, source=dict(tree=tree, commit=test.commit),
                     fixtures=dict(source_commit=test.commit))
         if test.panda_from_catalog and w.fault != "missing":
@@ -90,6 +102,95 @@ def workstation(update, tmp_path, monkeypatch):
 def call(w, capsys, *args, expected=0):
     assert flow.main(w.args + list(args)) == expected
     return json.loads(capsys.readouterr().out)
+
+
+@pytest.fixture
+def separate_store(workstation, stage, tmp_path):
+    w = workstation
+    w.test_store = tmp_path / "test-store"
+    w.order, chain, checksum, _ = make_test_store(stage, w.test_store, "py3-none-any")
+    w.addition, = json.loads(chain.read_bytes())["extensions"]
+    pos = w.args.index("--test-catalog-chain")
+    w.args[pos:pos + 3] = ["--test-inputs", str(w.order), stage.pin, "--test-catalog-chain", str(chain), checksum]
+    return w
+
+
+@pytest.mark.parametrize("extended", [True, False])
+def test_separate_test_transfer_never_changes_the_image_catalog(separate_store, capsys, extended):
+    w = separate_store
+    source, pin = w.options["inputs"]
+    initial = json.loads(w.order.read_bytes())["catalog_sha256"]
+    expected = [initial, w.addition["sha256"]] if extended else [initial]
+    pos = w.args.index("--test-catalog-chain")
+    if not extended:
+        del w.args[pos:pos + 3]
+    built = call(w, capsys, "--build")
+    assert built["decision"] == "built" and w.test_inputs == [str(w.order), pin]
+    selection = json.loads((w.results / "completed.json").read_bytes())["selection"]
+    assert selection["inputs_sha256"] == pin and selection["catalog_chain"] == expected
+    anchor = w.anchor / built["event_id"]
+    request = json.loads((anchor / "request.json").read_bytes())["request"]
+    assert request["inputs"] == [source, pin] and request["extend_catalog"] == [list(w.options["extensions"][0])]
+    handoff = json.loads((anchor / "handoff.json").read_bytes())
+    assert handoff["catalog_chain"] == [initial, w.options["extensions"][0][1]]
+    again = call(w, capsys, "--build")
+    assert again["regression"] == "reused" and again["main_completion"] == built["main_completion"]
+    if extended:
+        del w.args[pos:pos + 3]
+        with pytest.raises(SystemExit):
+            call(w, capsys, "--build")
+        assert "requires its original offline regression" in capsys.readouterr().err
+    assert len(w.executed) == 1 and len(w.calls) == 4
+
+
+@pytest.mark.parametrize("fault", [
+    "digest", "different", "catalog", "shared", "build-output", "test-output", "scratch",
+])
+def test_invalid_test_transfer_rejected_before_running(separate_store, capsys, fault):
+    w = separate_store
+    if fault in {"digest", "different"}:
+        w.order.write_bytes(w.order.read_bytes() + b" ")
+        if fault == "different":
+            w.args[w.args.index("--test-inputs") + 2] = sha256(w.order.read_bytes()).hexdigest()
+    elif fault == "catalog":
+        # The same batch name exists in both stores, with different contents.
+        chain = w.tests.parent / "tools.json"
+        pos = w.args.index("--test-catalog-chain")
+        w.args[pos + 1:pos + 3] = base.cases.pin(chain)
+    elif fault == "shared":
+        pos = w.args.index("--test-inputs")
+        w.args[pos:pos + 6] = ["--test-inputs", *w.options["inputs"]]
+    elif fault == "scratch":
+        w.args.extend(["--scratch-directory", str(w.test_store / "manifests")])
+    else:
+        store = w.test_store if fault == "test-output" else Path(w.options["inputs"][0]).parents[2]
+        path = store / "outputs"
+        path.mkdir(mode=0o700)
+        w.args.extend(["--test-root", str(path)])
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    assert not w.executed and not w.calls and not w.anchor.exists()
+
+
+@pytest.mark.parametrize("fault", ["image-catalog", "catalog-path", "test-inputs"])
+def test_separate_test_receipt_must_match_the_selected_materials(separate_store, capsys, fault):
+    w = separate_store
+    w.fault = fault
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build")
+    assert not (w.results / "completed.json").exists() and not w.calls and not w.anchor.exists()
+
+
+def test_release_candidates_cannot_share_the_test_transfer(separate_store, capsys, tmp_path):
+    w = separate_store
+    budget = dict.fromkeys(flow.events.main_release.store.budget.LIMITS, 1)
+    limits = base.cases.engine.write(tmp_path / "store-limits", budget)
+    with pytest.raises(SystemExit):
+        call(w, capsys, "--build", "--prepare-release", str(w.test_store), "--store-limits", *limits,
+             "--site", *w.peaks, "--accepted-values", *w.peaks, "--observed-sha256", "0" * 64,
+             "--max-tar-bytes", "1", "--store-min-free-bytes", "0")
+    assert "separate from test materials" in capsys.readouterr().err
+    assert not w.executed and not w.calls and not w.anchor.exists()
 
 
 @pytest.mark.parametrize("fault", [None, "missing", "panda"])

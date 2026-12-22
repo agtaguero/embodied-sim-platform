@@ -795,6 +795,11 @@ Nginx 测试可通过 `SIM_PLATFORM_TEST_NGINX` 选择本地程序，或通过 `
 完整提交号。站点已有验收账本后再接入。先用下面的第一条命令看决策，第二条才会执行。
 `TEST_ROOT` 是仓库、构件库和站点之外的自有私有目录。测试记录须由本机受信任运行器保管。
 业务构建和测试分别固定目录链，两者使用同一份基础输入清单。
+下例默认共用构件库，必须指定 `--test-catalog-chain`。测试原件放在独立库时，给第二条命令追加
+`--test-inputs "$TEST_INPUTS" "$INPUTS_SHA256"`。测试库清单须与构建库逐字节相同，
+测试扩展批次从测试库读取。若这个独立库只使用基础目录，可省去测试链参数。
+ManiSkill 仍指向已锁定的 wheel，Panda 可用 `--panda-from-catalog` 替换本地源码库参数。
+回读时核对测试清单摘要、相对目录路径与完整目录链。业务镜像始终只用构建库的批次。
 
 ```bash
 source_event=(--expect-main "$MAIN_COMMIT" --state "$SITE/releases.json"
