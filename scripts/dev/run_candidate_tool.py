@@ -1,4 +1,4 @@
-"""Run one candidate tool with isolated Python and locked universal wheels from the catalog."""
+"""Run one candidate or pilot tool from verified wheel sources without a local environment."""
 import argparse
 from contextlib import ExitStack
 from hashlib import sha256
@@ -13,7 +13,8 @@ from zipfile import BadZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMANDS = (
+PILOT = ("plan_cpu_checks", "plan_workstation_storage", "check_workstation_pilot")
+COMMANDS = PILOT + (
     "plan_candidate_materials", "ingest_candidate_wheels", "check_candidate_sources", "check_candidate_wheels",
     "check_libero_materials", "check_libero_products", "check_openpi_materials", "ingest_openpi_source",
     "check_oft_inputs", "check_robocasa_inputs", "check_robotwin_inputs", "build_native_candidate",
@@ -48,7 +49,19 @@ def prepare(store, folder, selected):
 
     prepared = {}
     for name, (version, allowed) in selected.items():
-        filename = f"{name}-{version}-py3-none-any.whl"
+        if name == "pyyaml":
+            from scripts.dev.build_capability_image import linux_wheel_candidate
+
+            # Reuse the control image's locked CPython 3.10 wheel. ZIP imports expose
+            # the Python parser without installing the platform extension.
+            matches = [file for file, digest in store.wheels.items()
+                       if file.lower().startswith(f"pyyaml-{version}-cp310-cp310-")
+                       and file.endswith(".whl") and linux_wheel_candidate(file, "3.10") and digest in allowed]
+            if len(matches) != 1:
+                raise ValueError("Expected one locked control PyYAML wheel")
+            filename = matches[0]
+        else:
+            filename = f"{name}-{version}-py3-none-any.whl"
         pin = store.wheels.get(filename)
         if pin not in allowed:
             raise ValueError("Missing or conflicting tool wheel: " + filename)
@@ -72,7 +85,8 @@ def main():
     options = parser.parse_args()
     if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
         parser.error("Run with python3 -I -S -B")
-    if any(k.partition(".")[0] in PACKAGES for k in sys.modules):
+    packages = ("pyyaml",) if options.command in PILOT else PACKAGES
+    if any(k.partition(".")[0] in (*packages, "yaml", "_yaml") for k in sys.modules):
         parser.error("Unexpected preloaded tool dependency")
     sys.path.append(str(ROOT))
     from scripts.dev.image_materials import MaterialCatalog
@@ -81,13 +95,15 @@ def main():
         try:
             store = MaterialCatalog(*options.tools, None)
             lock = (ROOT / "config/requirements/local.lock.txt").read_bytes()
-            selected = inputs(lock, PACKAGES)
+            selected = inputs(lock, packages)
             temp = files.enter_context(tempfile.TemporaryDirectory(prefix="candidate-tools-"))
             prepared = prepare(store, Path(temp), selected)
             sys.path[:0] = [str(p) for p in prepared.values()]
-            for name, path in prepared.items():
+            for package, path in prepared.items():
+                name = "yaml" if package == "pyyaml" else package
                 module = import_module(name)
-                if (module.__version__ != selected[name][0]
+                if (module.__version__ != selected[package][0]
+                        or (name == "yaml" and module.__with_libyaml__ is not False)
                         or module.__file__ != str(path / name / "__init__.py")):
                     raise ValueError("Unexpected tool origin or version: " + name)
         except (OSError, ValueError, AttributeError, KeyError, TypeError, ImportError, BadZipFile) as exc:

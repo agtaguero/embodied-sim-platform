@@ -14,7 +14,7 @@ import pytest
 from scripts.dev import run_candidate_tool as tool
 
 
-def fixture(tmp_path, fault="", command="plan_candidate_materials"):
+def fixture(tmp_path, fault="", command="plan_candidate_materials", *, pilot=False):
     project = tmp_path / "project"
     dev = project / "scripts/dev"
     dev.mkdir(parents=True)
@@ -22,13 +22,14 @@ def fixture(tmp_path, fault="", command="plan_candidate_materials"):
     for src in Path(tool.__file__).parent.glob("*.py"):
         shutil.copyfile(src, dev / src.name)
     script = dev / (command + ".py")
+    module = "yaml" if pilot else "packaging"
     script.write_text(
-        "import json, sys, packaging\n"
-        "print(json.dumps(dict(argv=sys.argv[1:], package=packaging.__file__, site='site' in sys.modules)))\n"
+        f"import json, sys, {module} as dependency\n"
+        "print(json.dumps(dict(argv=sys.argv[1:], package=dependency.__file__, site='site' in sys.modules)))\n"
         "raise SystemExit(7)\n")
     mock = tmp_path / "poison"
     mock.mkdir()
-    (mock / "packaging.py").write_text("raise AssertionError('unexpected PYTHONPATH override')")
+    (mock / (module + ".py")).write_text("raise AssertionError('unexpected PYTHONPATH override')")
     lock = project / "config/requirements/local.lock.txt"
     lock.parent.mkdir(parents=True)
     base = tmp_path / "storage"
@@ -36,16 +37,23 @@ def fixture(tmp_path, fault="", command="plan_candidate_materials"):
     catalog.parent.mkdir(parents=True)
     ledger = dict(schema="sim-local.materials-catalog.v1", batch="sample", items={}, objects={})
     pins = []
-    for name in tool.PACKAGES:
+    for name in (("pyyaml",) if pilot else tool.PACKAGES):
         version = "2.1"
+        tag = "cp310-cp310-manylinux2014_x86_64" if pilot else "py3-none-any"
+        if fault == "abi":
+            tag = "cp311-cp311-manylinux2014_x86_64"
+        filename = f"{'PyYAML' if pilot else name}-{version}-{tag}.whl"
         binary = BytesIO()
         with ZipFile(binary, "w") as archive:
-            archive.writestr(f"{name}/__init__.py", f"__version__ = '{'3.0' if fault == 'version' else version}'")
-            tag = "py2-none-any" if fault == "tag" else "py3-none-any"
+            body = f"__version__ = '{'3.0' if fault == 'version' else version}'"
+            if pilot:
+                body += f"\n__with_libyaml__ = {fault == 'native'}"
+            archive.writestr(f"{'yaml' if pilot else name}/__init__.py", body)
+            if fault == "tag":
+                tag = "py2-none-any"
             archive.writestr(f"{name}-{version}.dist-info/WHEEL", f"Wheel-Version: 1.0\nTag: {tag}\n")
         content = binary.getvalue()
         pin = sha256(content).hexdigest()
-        filename = f"{name}-{version}-py3-none-any.whl"
         path = base / "blobs/sha256" / pin[:2] / pin
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * len(content) if fault == "bytes" else content)
@@ -112,6 +120,28 @@ def test_reject_ambiguous_tool_pins(bad):
         tool.inputs(line, ("packaging",))
     with pytest.raises(ValueError):
         tool.inputs(line + line + (b"packaging==2 --hash=sha256:" + b"a" * 64), ("packaging", "other"))
+
+
+@pytest.mark.parametrize("command", ["plan_cpu_checks", "check_workstation_pilot", "plan_workstation_storage"])
+def test_offline_pilot_uses_only_the_yaml_sources_in_the_pinned_control_wheel(tmp_path, command):
+    launch, scratch = fixture(tmp_path, command=command, pilot=True)
+    run = launch("-ISB", command=command)
+    assert run.returncode == 7, run.stderr
+    result = json.loads(run.stdout)
+    assert result["argv"] == ["--some-flag", "a b"] and not result["site"]
+    wheel, = json.loads(run.stderr)["tools"]
+    assert wheel == "PyYAML-2.1-cp310-cp310-manylinux2014_x86_64.whl"
+    package = Path(result["package"])
+    assert package.is_relative_to(scratch) and package.parts[-3:] == (wheel, "yaml", "__init__.py")
+    assert not list(scratch.iterdir())
+
+
+@pytest.mark.parametrize("fault", ["lock", "bytes", "absent", "tag", "version", "abi", "native"])
+def test_pilot_rejects_a_mismatched_or_native_parser_before_loading_the_tool(tmp_path, fault):
+    launch, scratch = fixture(tmp_path, fault, "plan_cpu_checks", pilot=True)
+    run = launch("-ISB", command="plan_cpu_checks")
+    assert run.returncode == 2 and "error:" in run.stderr and "invalid choice" not in run.stderr
+    assert not run.stdout and not list(scratch.iterdir())
 
 
 def test_libero_builder_and_review_are_available_but_the_raw_worker_is_not(tmp_path):
