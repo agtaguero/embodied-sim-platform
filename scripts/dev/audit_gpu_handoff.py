@@ -21,6 +21,9 @@ Supply three R entries in completion, cancellation, completion order.
 R uses the original project_gpu_pair inputs plus its pre-trial projection pin.
 {"node":P, "pod_inventory":P, "profile":P, "envelope":P, "revision":[P,P,P],
  "projection_sha256":"<pre-trial digest>", "records":P}
+Use either three exclusive projections or three original shared requests.
+For shared requests, each witness uses shared_profile_sha256. The site's
+reserve must match all three profiles. Check each run's startup margin.
 Add "runtime_class":P to R when required. Use the previous drained node and
 PodList as the next node and pod_inventory. Keep their full JSON content.
 
@@ -107,6 +110,8 @@ def audit(*, handoff):
     trials = _read(plan)
     cancellation = pinned(*plan["cancel_request"])
     review = Review(None)
+    if len({report["schema"] for report, *_ in trials}) != 1:
+        review.blocked.add("mixed-request-modes")
     others = _other_pods(review, trials)
     runs, identities, containers = [], set(), set()
     previous_end = previous_drain = None
@@ -152,6 +157,10 @@ def audit(*, handoff):
         runs.append({"handler": envelope["handler"], "projection_sha256": report["projection_sha256"],
                      "records_sha256": report["records_sha256"], "cancelled": report["cancelled"],
                      "terminal_phase": report["terminal_phase"], "exit_codes": report["exit_codes"]})
+        if "shared_profile_sha256" in report:
+            runs[-1].update(shared_profile_sha256=report["shared_profile_sha256"], startup=report["startup"])
+            if report["observations"] == "blocked":
+                review.blocked.add(report["startup"]["state"])
 
     return dict(schema="sim-platform-gpu-handoff-audit.v1", **review.report(), handoff_sha256=handoff[1], runs=runs,
                 admission=False, submitted=False, deployed=False, qualified=False, reuse_authorized=False,

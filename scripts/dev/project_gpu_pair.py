@@ -1,4 +1,10 @@
-"""Bind a two-consumer trial to a frozen S3 request. Neither issue a Job nor grant a GPU."""
+"""Check an exclusive projection or a frozen shared S3 Job. Never submit or grant a GPU.
+
+For paired-time-slicing, supply the shared profile and its exact reserve. Use
+shared_profile_sha256 in the witness. The Job retains its original placement
+and device requests. A combined VRAM shortfall returns 1 with the measured
+margin. Exclusive projections retain their diagnostic-only meaning.
+"""
 
 import argparse
 from copy import deepcopy
@@ -66,32 +72,40 @@ def _request(config, profile, envelope, revisions):
 
 
 def _project(envelope, revision, options):
-    draft, (node, plugin, document, _, values, site) = plan_gpu_probe._prepare(**options)
+    draft, (node, plugin, document, _, values, site) = plan_gpu_probe._prepare(for_request=True, **options)
     if draft["status"] != "review-required":
         raise ValueError("Require an uncontested diagnostic projection with complete capacity evidence")
     config = site or ClusterConfiguration.from_dict(values["clusterConfiguration"])
     profile = config.profiles[document["id"]]
     attempt = _request(config, profile, pinned(*envelope), revision)
     renderer = OfflineRenderer(config, object_ca=values.get("objectCAConfigMap") or None)
-    exclusive = renderer._manifest(attempt)
-    renderer._validate_pod_spec(attempt, exclusive["spec"]["template"])
-    original = exclusive["spec"]["template"]["spec"]
-    probe = draft["job"]["spec"]["template"]["spec"]
+    business = renderer._manifest(attempt)
+    renderer._validate_pod_spec(attempt, business["spec"]["template"])
+    original = business["spec"]["template"]["spec"]
+    probe = None if profile.gpu_class.paired_time_slicing else draft["job"]["spec"]["template"]["spec"]
     devices = projected_devices(profile, probe, audit_gpu_pair._plans(profile), business=original)
-    # Never modify the canonical profile or the renderer used for normal admission.
-    trial = deepcopy(exclusive)
-    pod = trial["spec"]["template"]["spec"]
-    pod.update(plan_gpu_probe.trial_placement(node, profile))
-    for container in pod["containers"]:
-        for kind in ("requests", "limits"):
-            amounts = container["resources"][kind]
-            amounts[check_gpu_pair.SHARED] = amounts.pop(check_gpu_pair.GPU)
-    pins = dict(diagnostic=digest(draft), envelope=envelope[1], revisions=sorted(h for _, h in revision),
-                exclusive=digest(exclusive), trial=digest(trial))
-    report = dict(schema="sim-platform-paired-request.v1", projection_sha256=digest(pins), inputs=pins,
+    pins = dict(envelope=envelope[1], revisions=sorted(h for _, h in revision))
+    if profile.gpu_class.paired_time_slicing:
+        # No probe affinity or synthetic resource substitution in a real shared Job.
+        trial = business
+        pins.update(snapshot=digest(draft), shared=digest(business))
+        schema = "sim-platform-shared-request.v1"
+    else:
+        trial = deepcopy(business)
+        pod = trial["spec"]["template"]["spec"]
+        pod.update(plan_gpu_probe.trial_placement(node, profile))
+        for container in pod["containers"]:
+            for kind in ("requests", "limits"):
+                amounts = container["resources"][kind]
+                amounts[check_gpu_pair.SHARED] = amounts.pop(check_gpu_pair.GPU)
+        pins.update(diagnostic=digest(draft), exclusive=digest(business), trial=digest(trial))
+        schema = "sim-platform-paired-request.v1"
+    report = dict(schema=schema, projection_sha256=digest(pins), inputs=pins,
                   devices=devices, observations="not-checked", admission=False, submitted=False,
                   deployed=False, qualified=False, reuse_authorized=False, object_bytes_verified=False,
                   physical_release_verified=False)
+    if profile.gpu_class.paired_time_slicing:
+        report["shared_profile_sha256"] = profile.sha256
     return report, trial, attempt, (node, plugin, document, values, config)
 
 
@@ -127,8 +141,11 @@ def _verified_trial(*, envelope, revision, projection_sha256, records, **options
             or type(obs["cancelled"]) is not bool):
         raise ValueError("Expected three phases and an independent witness")
     active, done, drained = (obs[name] for name in ("active", "finished", "drained"))
+    shared = config.profiles[document["id"]].gpu_class.paired_time_slicing
     node = active["node"]
-    if any(node["metadata"][k] != initial["metadata"][k] for k in ("name", "uid")):
+    memory = check_gpu_pair.GPU + ".memory"
+    if (any(node["metadata"][k] != initial["metadata"][k] for k in ("name", "uid"))
+            or shared and node["metadata"]["labels"][memory] != initial["metadata"]["labels"][memory]):
         raise ValueError("Node identity changed since preparation")
     inventories = [pinned(*options["pod_inventory"]), active["pods"], done["pods"], drained["pods"]]
     if len({p["metadata"]["resourceVersion"] for p in inventories}) != 4:
@@ -139,7 +156,8 @@ def _verified_trial(*, envelope, revision, projection_sha256, records, **options
         node, plugin, document, options["reserve_vram_mib"], witness, active["pods"], done["node"], done["pods"],
         trial_values=values, priority_class=pinned(*options["priority_class"]),
         protected_namespaces=options["protect_namespace"], active_job=active["job"], finished_job=done["job"],
-        expected_warmup_seconds=warmup.get("idle_seconds", 0), require_node_binding=True,
+        expected_warmup_seconds=warmup.get("idle_seconds", 0), require_node_binding=not shared,
+        shared_attempt=attempt if shared else None,
         runtime_class=options.get("runtime_class"), cancelled=obs["cancelled"],
         drained_node=drained["node"], drained_pods=drained["pods"])
     end = "cancellation" if obs["cancelled"] else "drain"
@@ -154,6 +172,10 @@ def _verified_trial(*, envelope, revision, projection_sha256, records, **options
         _compare(phase["job"], pod, trial, renderer, attempt)
     report.update(observations="matches-frozen-request", records_sha256=records[1], cancelled=obs["cancelled"],
                   original_pod_absent=True, terminal_phase=result["terminal_phase"], exit_codes=result["exit_codes"])
+    if shared:
+        report["startup"] = result["startup"]
+        if result["startup"]["state"] != "matches-bootstrap":
+            report["observations"] = "blocked"
     return report, attempt["envelope"], {"node": initial, "pods": inventories[0]}, obs
 
 
@@ -169,7 +191,8 @@ def main(argv=None):
     except (OSError, KeyError, IndexError, TypeError, AttributeError, ValueError, AttemptFenced, RecursionError):
         parser.error("Check the trial projection, frozen request, revision files and observation pins")
     print(json.dumps(result, sort_keys=True, allow_nan=False))
+    return int(result["observations"] == "blocked")
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

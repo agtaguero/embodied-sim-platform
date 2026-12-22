@@ -383,16 +383,23 @@ sha256sum "$OUT/plugin.yaml"
 
 准备带业务输入的双容器试验时，保留探针的六份原件、余量、受保护命名空间和可选 RuntimeClass 参数，
 将模块换为 [scripts.dev.project_gpu_pair](../../scripts/dev/project_gpu_pair.py)。只在独立试验区已有完整 S3 配置、
-空闲节点快照和原独占配置的冻结请求时使用。仅支持 `service.native` 和 `service.native_preflight` 的试验投影。模型资格和已启用共享配置的业务请求须核对自身的实际账本、Job、Pod 和启动记录。附加参数均使用绝对路径和预先保存的 SHA-256。
+空闲节点快照和冻结请求时使用。仅支持 `service.native` 和 `service.native_preflight`。模型资格仍须单独核对。
+附加参数均使用绝对路径和预先保存的 SHA-256。程序按冻结的 GPU 配置选择核对方式。
 
 1. 传入 `--envelope FILE SHA256` 和重复的 `--revision FILE SHA256`。分别提供冻结的执行请求、
    输入包、模型及源资产引用对应的 `ArtifactStore.resolve` 结果。每个引用一次。程序重算请求摘要，
-   在内存渲染常规整卡 Job，再将两侧各一份设备改为共享资源，按探针限定节点。初始化容器不分配 GPU。
+   在内存渲染 Job。整卡请求仅作试验投影，将两侧各一份设备改为共享资源，按探针限定节点。
+   对已冻结的 `paired-time-slicing` 请求，直接核对原 Job，保留原始资源和节点选择条件。
+   站点必须匹配该配置的设备池、两份副本和预留显存。初始化容器不分配 GPU。
    单侧用卡和多卡独占沿用原方案。单独保留输出的 `projection_sha256`。
 2. 复核时保留全部原参数，追加 `--projection-sha256 SHA256 --records FILE SHA256`。
    记录含下节的 `witness` 对象、布尔值 `cancelled`、运行及结束时的 `active`、`finished`（各含
    `node`、`job`、`pods`），以及前台清理后的 `drained`（含 `node`、`pods`）。四次 PodList
    需完整且版本不同。实际 Job 和 Pod 均要匹配原先的请求、启动命令、挂载和资源，即便两组观察彼此相符。
+
+原生共享请求的见证记录使用 `shared_profile_sha256`。核对启动时，`startup.required_free_mib` 包括两侧需求和一次站点预留，
+`minimum_observed_mib` 取两侧读数的较小值。`margin_after_reserve_mib` 为两者之差。余量为负时结果为 `blocked`，
+退出码 1，原件不完整或无效时退出码 2。整卡投影不提供原生共享启动通过的证据。
 
 命令只给摘要和比较结果。试验失败或取消也可能得到 `matches-frozen-request`，需另看终态与退出码。
 未读真实对象载荷，未证明硬件已释放，无权放行下一任务。没有完整原件时可按下节排查单项差异。
@@ -400,7 +407,7 @@ sha256sum "$OUT/plugin.yaml"
 #### 同卡接手与运行中取消
 
 用 [三轮记录核对工具](../../scripts/dev/audit_gpu_handoff.py) 检查同一物理 UUID 上的一次正常退出、一次运行中取消、
-再一次正常退出。前轮清理后的完整 Node、PodList 作为后轮起点，三份请求和尝试必须彼此独立。
+再一次正常退出。前轮清理后的完整 Node、PodList 作为后轮起点，三份请求和尝试必须彼此独立，且都来自整卡投影或都来自原生共享请求。任一轮共享启动显存不足均会阻止通过。
 另存第二轮的取消请求，绑定尝试、请求摘要、Job 和 Pod，时间须在两侧同时运行期间。原件清单格式见 `--help`。
 
 ```bash

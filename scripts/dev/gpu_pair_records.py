@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
 from local_platform.cluster_execution.configuration import ClusterConfiguration
 from local_platform.cluster_execution.executor import ClusterExecutor, _resources
-from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
+from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots, physical_gpu_slots
 from local_platform.cluster_execution.models import AttemptFenced, canonical_json, resource_quantity
 from local_platform.cluster_execution.profile_v2 import peer_role
 from local_platform.native.evaluation_warmup import ADAPTERS
@@ -48,30 +48,37 @@ def _pod_specification(profile, *, warmup=None, site=None):
 
 
 def projected_devices(profile, probe, plans, *, business=None, site=None):
-    """Compare the actual exclusive S3 Pod renderer to a two-unit probe. Return counts only."""
+    """Verify the rendered business devices, plus a separate probe only for an exclusive projection."""
     if business is None:
         business = _pod_specification(profile, site=site)
     mode = "execution.sim-platform.io/gpu-sharing"
-    if (business["nodeSelector"].get(mode) != "exclusive"
-            or probe["nodeSelector"].get(mode) != "paired-time-slicing" or probe.get("initContainers")):
-        raise ValueError("Expected separate exclusive business and shared probe pools")
+    gpu = profile.gpu_class
+    if business["nodeSelector"].get(mode) != gpu.sharing or gpu.paired_time_slicing != (probe is None):
+        raise ValueError("Expected the frozen business pool and a probe only for an exclusive projection")
+    specs = [(business, gpu.resource_name)]
+    if probe is not None:
+        if probe["nodeSelector"].get(mode) != "paired-time-slicing" or probe.get("initContainers"):
+            raise ValueError("Expected separate exclusive business and shared probe pools")
+        specs.append((probe, "nvidia.com/gpu.shared"))
     init, = business["initContainers"]
     expected = _resources(profile.resources.to_dict(), gpu_resource=None)
     try:
         ClusterExecutor._validate_resources(init["resources"], expected)
-        for spec, shared in ((business, False), (probe, True)):
+        for spec, resource in specs:
             containers = {c["name"]: c for c in spec["containers"]}
             if (len(spec["containers"]) != 2 or set(containers) != plans.keys()
                     or spec.get("resourceClaims") or spec.get("resources")):
                 raise ValueError("Require two budgeted consumers without additional device claims")
             for name, (image, demand) in plans.items():
-                resource = "nvidia.com/gpu.shared" if shared else "nvidia.com/gpu"
                 resources = _resources(demand, gpu_resource=resource)
                 if resources["requests"].get(resource) != "1" or containers[name]["image"] != image:
                     raise ValueError("Expected the frozen worker and peer images with one GPU each")
                 ClusterExecutor._validate_resources(containers[name]["resources"], resources)
     except AttemptFenced as exc:
         raise ValueError("Pod requests differ from the frozen pair reservation") from exc
+    if gpu.paired_time_slicing:
+        return dict(physical_cards_per_job=physical_gpu_slots(profile), shared_units={name: 1 for name in plans},
+                    init_gpu_units=0)
     return dict(production_exclusive_slots=exclusive_gpu_slots(profile), physical_cards_per_trial=1,
                 trial_shared_units={name: 1 for name in plans}, init_gpu_units=0)
 

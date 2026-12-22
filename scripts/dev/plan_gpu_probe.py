@@ -6,7 +6,7 @@ import json
 
 from local_platform.cluster_execution.configuration import ClusterProfile
 from local_platform.cluster_execution.executor import _resources
-from local_platform.cluster_execution.models import canonical_json, dns_label
+from local_platform.cluster_execution.models import canonical_json
 from local_platform.cluster_execution.profile_v2 import container_resources, peer_role, selectors
 from scripts.dev import check_gpu_pair as check
 from scripts.dev.build_staged_image import pinned
@@ -115,12 +115,9 @@ def _container(role, other, image, requirements, projection):
 
 def trial_placement(node, profile):
     meta = node["metadata"]
-    name = meta["name"]
-    if (node["apiVersion"] != "v1" or len(name) > 253 or not isinstance(meta["uid"], str)
-            or not meta["uid"].strip()):
+    name = check.node_name(meta)
+    if node["apiVersion"] != "v1" or not isinstance(meta["uid"], str) or not meta["uid"].strip():
         raise ValueError("Expected the identified v1 trial node")
-    for part in name.split("."):
-        dns_label(part, "node name")
     # Preserve placement constraints. Use the scheduler and the reviewed node name, never spec.nodeName.
     selector = dict(profile.gpu_class.node_selector)
     selector[check.MODE] = meta["labels"][check.MODE]
@@ -165,16 +162,17 @@ def _job(node, profile, report):
     return dict(apiVersion="batch/v1", kind="Job", metadata=metadata, spec=spec)
 
 
-def _prepare(*, reserve_vram_mib, protect_namespace, runtime_class=None, **files):
+def _prepare(*, reserve_vram_mib, protect_namespace, runtime_class=None, for_request=False, **files):
     """Only a complete, uncontested request snapshot can yield a draft. It cannot reserve a device."""
     if files.keys() != set(_INPUTS):
         raise ValueError("Supply all six pinned trial documents")
     node, plugin, profile, values, priority, pods = (pinned(*files[name]) for name in _INPUTS)
-    quota, site = check.trial_quota_and_site(profile, values, priority, protect_namespace)
+    shared = for_request and (profile.get("gpu_class") or {}).get("sharing") == "paired-time-slicing"
+    quota, site = check.trial_quota_and_site(profile, values, priority, protect_namespace, shared=shared)
     if quota["namespace"] == "default" or quota["namespace"].startswith("kube-"):
         raise ValueError("The diagnostic requires a dedicated non-system namespace")
     projection = check.inspect_pair(node, plugin, profile, reserve_vram_mib, pod_inventory=pods, trial_quota=quota,
-                                    runtime_class=runtime_class)
+                                    runtime_class=runtime_class, shared=shared)
     if runtime_class is not None:
         files["runtime_class"] = runtime_class
     states = {quota["state"], projection["request_headroom"]["state"]}
@@ -188,7 +186,12 @@ def _prepare(*, reserve_vram_mib, protect_namespace, runtime_class=None, **files
         network_isolation_verified=False, device_verified=False, ownership_verified=False,
         qualified=False, approved=False, submitted=False, deployed=False,
     )
-    report["job"] = _job(node, ClusterProfile.from_dict(profile), report) if status == "review-required" else None
+    if shared:
+        # This record pins the site and inventory only. The business Job is
+        # rendered from its original envelope, never from a probe template.
+        report["schema"] = "sim-platform-gpu-shared-snapshot.v1"
+    else:
+        report["job"] = _job(node, ClusterProfile.from_dict(profile), report) if status == "review-required" else None
     return report, (node, plugin, profile, pods, values, site)
 
 

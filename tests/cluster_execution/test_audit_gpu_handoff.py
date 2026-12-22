@@ -5,16 +5,19 @@ import json
 
 import pytest
 
+from local_platform.cluster_execution.configuration import ClusterProfile
 from local_platform.cluster_execution.models import document_digest
 from scripts.dev import audit_gpu_handoff as handoff, project_gpu_pair as projection
 from scripts.dev.build_staged_image import pinned
 from tests.cluster_execution import test_gpu_pair_preflight as preflight, test_project_gpu_pair as samples
+from tests.cluster_execution.test_paired_gpu_dispatch import shared
 
 
 candidate = samples.candidate
 pair_run = samples.pair_run
 trial = samples.trial
 inputs = samples.inputs
+shared_inputs = samples.shared_inputs
 observed = samples.observed
 pin = samples.pin
 stamp = samples.records.stamp
@@ -116,6 +119,57 @@ def test_handoff_keeps_all_permissions_closed(tmp_path, observed, inputs, capsys
                                             "native_success_verified", "approved", "object_bytes_verified"))
     assert not output.err and all(v not in output.out for v in ("private-", "containerd://", data["gpu_uuid"],
                                                                "node-uid", str(tmp_path)))
+
+
+@pytest.mark.parametrize("free", [20480, 20479, 12288])
+def test_shared_handoff_checks_every_start_including_the_cancelled_pair(
+        tmp_path, observed, shared_inputs, free, capsys):
+    plan = example(tmp_path, observed, shared_inputs, adapter="pi05-robotwin", middle="service.native_preflight")
+    middle = plan["runs"][1]
+    data = pinned(*middle["records"])
+    data["witness"]["evidence"]["policy"]["gpu_devices"][0]["memory_free_mib"] = free
+    middle["records"] = pin(tmp_path, "private-cancelled", data)
+    assert handoff.main(["--handoff", *pin(tmp_path, "handoff", plan)]) == int(free < 20480)
+    text = capsys.readouterr().out
+    report = json.loads(text)
+    assert report["blocked_by"] == (["insufficient-vram"] if free < 20480 else [])
+    assert [r["startup"]["margin_after_reserve_mib"] for r in report["runs"]] == [0, free - 20480, 0]
+    assert {r["shared_profile_sha256"] for r in report["runs"]} == {data["witness"]["shared_profile_sha256"]}
+    assert report["runs"][1]["cancelled"] and 143 in report["runs"][1]["exit_codes"].values()
+    assert not any(report[k] for k in ("qualified", "admission", "reuse_authorized", "physical_release_verified"))
+    assert all(value not in text for value in ("private-", "containerd://", plan["gpu_uuid"], str(tmp_path)))
+
+
+def test_mixed_handoff_rejects_individually_valid_projections_and_shared_jobs(plan, observed, tmp_path):
+    # Both configurations can coexist at the same site. Pin them both, then
+    # replace only the third run with an independently rendered shared Job.
+    site = plan["site"]
+    values = pinned(*site["trial_values"])
+    last = plan["runs"][2]
+    document = dict(shared(pinned(*last["profile"])), id="octo-shared")
+    values["clusterConfiguration"]["profiles"].append(document)
+    site["trial_values"] = pin(tmp_path, "mixed-site", values)
+    last["profile"] = pin(tmp_path, "shared-profile", document)
+    profile = ClusterProfile.from_dict(document)
+    env = dict(pinned(*last["envelope"]), profile_id=profile.id,
+               profile_sha256=profile.sha256, profile_snapshot=profile.snapshot())
+    env["request_sha256"] = document_digest({k: v for k, v in env.items()
+                                             if k not in {"schema", "request_sha256", "attempt_id", "fencing_token"}})
+    last["envelope"] = pin(tmp_path, "shared-envelope", env)
+    for run in plan["runs"]:
+        opts = {**site, **{key: run[key] for key in ("profile", "node", "pod_inventory")}}
+        report, job, _, _ = projection._project(run["envelope"], run["revision"], opts)
+        run["projection_sha256"] = report["projection_sha256"]
+        if run is last:
+            data = _capture(observed, job, 2)
+            witness = data["witness"]
+            witness.pop("exclusive_profile_sha256")
+            witness["shared_profile_sha256"] = profile.sha256
+            witness["evidence"]["simulator"]["gpu_devices"][0]["memory_free_mib"] = 20480
+            run["records"] = pin(tmp_path, "shared-final", data)
+        assert projection.check(**site, **run)["observations"] == "matches-frozen-request"
+    result = handoff.audit(handoff=pin(tmp_path, "handoff", plan))
+    assert result["blocked_by"] == ["mixed-request-modes"]
 
 
 @pytest.mark.parametrize("fault", ["missing-run", "missing-record", "missing-pin", "bad-pin", "tamper",

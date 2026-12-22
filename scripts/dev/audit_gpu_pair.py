@@ -16,7 +16,7 @@ from local_platform.cluster_execution.profile_v2 import (
 from local_platform.cluster_execution.protocol import AttemptProtocol
 from scripts.dev.check_gpu_pair import (
     METRICS, MODE, SHARED, _pod_requests, claims_devices, has_device,
-    inspect_pair, inspect_pods, pod_exit_evidence, pod_state, trial_quota_and_site,
+    inspect_pair, inspect_pods, pod_exit_evidence, pod_state, profile_digest_key, trial_quota_and_site,
 )
 from scripts.dev.gpu_pair_records import PeerLaunch, Review, inspect_bindings, inspect_jobs
 
@@ -319,11 +319,11 @@ def _trial_contract(profile, pods, quota, values, priority, max_objects, launch,
 
     inspect_bindings(review, profile, pods, dedicated_stage)
     placement = effective_placement(profile)
-    if pinned_node is None:
-        placement["nodeSelector"] = {**placement["nodeSelector"], MODE: "paired-time-slicing"}
-    else:
+    if pinned_node is not None:
         from scripts.dev.plan_gpu_probe import trial_placement
         placement.update(trial_placement(pinned_node, profile))
+    elif not profile.gpu_class.paired_time_slicing:
+        placement["nodeSelector"] = {**placement["nodeSelector"], MODE: "paired-time-slicing"}
     resources = _resources(profile.resources.to_dict(), gpu_resource=None)
     limit = {key: resource_quantity(resources["requests"][key]) * scale for key, scale in METRICS.items()}
     for pod in pods:
@@ -428,28 +428,32 @@ def _project_queue(tasks, sampled_at, projection, drain, last):
 def audit(node, plugin, document, reserve, witness, active, final_node, finished, *,
           trial_values=None, priority_class=None, protected_namespaces=None, active_job=None, finished_job=None,
           expected_warmup_seconds=None, cancelled=False, drained_node=None, drained_pods=None,
-          queued_tasks=None, queue_at=None, runtime_class=None, require_node_binding=False):
+          queued_tasks=None, queue_at=None, runtime_class=None, require_node_binding=False, shared_attempt=None):
     """Cross-check operator-supplied records. No file here authenticates its own source."""
     if type(cancelled) is not bool:
         raise ValueError("Specify whether the trial was cancelled")
     if (queued_tasks is None) != (queue_at is None):
         raise ValueError("Supply --queued-task and --queue-at together")
-    binding = {"node_uid", "namespace", "job_uid", "pod_uid", "exclusive_profile_sha256", "gpu_uuid"}
+    shared = shared_attempt is not None
+    if shared and (require_node_binding or queued_tasks is not None):
+        raise ValueError("An original shared Job cannot use a projected placement or queue")
+    digest_key = profile_digest_key(shared)
+    binding = {"node_uid", "namespace", "job_uid", "pod_uid", digest_key, "gpu_uuid"}
     if (set(witness) != binding | {"evidence"}
             or any(not isinstance(witness[k], str) or not witness[k].strip() for k in binding)):
         raise ValueError("Supply only the independent trial bindings and the bootstrap evidence")
     evidence = trial_values, priority_class, protected_namespaces
     if any(v is not None for v in evidence) and any(v is None for v in evidence):
         raise ValueError("Supply --trial-values, --priority-class and --protect-namespace together")
-    quota, site = trial_quota_and_site(document, *evidence) if trial_values is not None else (None, None)
-    before = inspect_pair(node, plugin, document, reserve, runtime_class=runtime_class)
+    quota, site = trial_quota_and_site(document, *evidence, shared=shared) if trial_values is not None else (None, None)
+    before = inspect_pair(node, plugin, document, reserve, runtime_class=runtime_class, shared=shared)
     if (witness["node_uid"] != before["node_uid"] or before["node_uid"] != final_node["metadata"]["uid"]
             or node["metadata"]["name"] != final_node["metadata"]["name"]
-            or witness["exclusive_profile_sha256"] != before["exclusive_profile_sha256"]):
+            or witness[digest_key] != before[digest_key]):
         raise ValueError("Node identity or frozen profile changed during trial")
     # A cordon or unhealthy node after a trial must not erase exit evidence for the same UID.
     try:
-        after = inspect_pair(final_node, plugin, document, reserve, runtime_class=runtime_class)
+        after = inspect_pair(final_node, plugin, document, reserve, runtime_class=runtime_class, shared=shared)
         final_status = "matches" if before["vram_mib"] == after["vram_mib"] else "changed-budget"
     except ValueError as exc:
         final_status = "unavailable: " + str(exc)
@@ -474,7 +478,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     requested = sum(resources["gpu_memory_mib"] for _, resources in plans.values())
     launch = PeerLaunch(profile, trial_values, expected_warmup_seconds, site=site)
     result = {"check": "offline-paired-observations", "admission": False, "reuse_authorized": False,
-              "profile_sha256": before["exclusive_profile_sha256"], "same_physical_uuid_reported": True,
+              "profile_sha256": before[digest_key], "same_physical_uuid_reported": True,
               "trial_contract": _trial_contract(profile, (first, last), quota, trial_values, priority_class,
                                                 max(first_objects, last_objects), launch,
                                                 pinned_node=node if require_node_binding else None),
@@ -483,6 +487,22 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
               "min_free_minus_demand_mib": min(free.values()) - requested,
               "runtime_image_ids": "stable" if len(start_images) == len(end_images) == 2 else "incomplete",
               "final_node_projection": final_status, "terminal_phase": last["status"]["phase"], "exit_codes": exits}
+    if shared:
+        if shared_attempt["envelope"]["profile_sha256"] != before[digest_key]:
+            raise ValueError("Shared startup evidence belongs to another request profile")
+        # The independent device readings above must also pass the actual grant
+        # checks. Keep a combined shortfall visible even for a cancelled Pod.
+        required = requested + budget["reserve"]
+        available = min(free.values())
+        try:
+            AttemptProtocol._validate_evidence(shared_attempt, witness["evidence"])
+            state = "matches-bootstrap"
+        except AttemptFenced:
+            if available >= required:
+                raise
+            state = "insufficient-vram"
+        result["startup"] = dict(state=state, required_free_mib=required, minimum_observed_mib=available,
+                                 margin_after_reserve_mib=available - required)
     if not cancelled and drained_node is None and drained_pods is None and queued_tasks is None:
         result["device_windows"] = _device_windows(first, last, active, finished)
         return result
@@ -506,7 +526,7 @@ def audit(node, plugin, document, reserve, witness, active, final_node, finished
     else:
         try:
             projection = inspect_pair(drained_node, plugin, document, reserve, pod_inventory=drained_pods,
-                                      trial_quota=quota, runtime_class=runtime_class)
+                                      trial_quota=quota, runtime_class=runtime_class, shared=shared)
             if (drained_node["metadata"]["name"] != node["metadata"]["name"]
                     or projection["node_uid"] != before["node_uid"] or projection["vram_mib"] != budget):
                 review.blocked.add("drain-node")

@@ -11,10 +11,10 @@ from local_platform.cluster_execution.artifact_store.bundles import input_manife
 from local_platform.cluster_execution.artifact_store.repository import artifact_ref
 from local_platform.cluster_execution.artifact_store.source_layout import ARCHIVE
 from local_platform.cluster_execution.artifacts import MANIFEST_FILE, OBJECT_SCHEMA, digest
-from local_platform.cluster_execution.configuration import ClusterConfiguration
+from local_platform.cluster_execution.configuration import ClusterConfiguration, ClusterProfile
 from local_platform.cluster_execution.models import AttemptFenced, SCHEMA, document_digest
 from local_platform.cluster_execution.protocol import AttemptProtocol
-from scripts.dev import check_gpu_pair, project_gpu_pair as projection
+from scripts.dev import check_gpu_pair, plan_gpu_probe, project_gpu_pair as projection
 from tests.cluster_execution import test_gpu_pair_observations as records, test_plan_gpu_probe as probe
 
 candidate = records.candidate
@@ -22,6 +22,17 @@ pair_run = records.pair_run
 trial = records.trial
 observed = records.observed
 inputs = probe.inputs
+
+
+@pytest.fixture
+def shared_inputs(observed, inputs):
+    from tests.cluster_execution.test_paired_gpu_dispatch import shared
+
+    profile = inputs["profile"]
+    profile["gpu_class"] = shared(profile)["gpu_class"]
+    observed[6]["apiVersion"] = "v1"
+    observed[4]["evidence"]["simulator"]["gpu_devices"][0]["memory_free_mib"] = 20480
+    return inputs
 
 
 def pin(root, name, document):
@@ -65,7 +76,11 @@ def prepare(tmp_path, observed, inputs, adapter="octo-simpler", warmup=0, *, rep
         invocation["warmup"] = {"idle_seconds": warmup}
     config = ClusterConfiguration.from_dict(raw)
     profile = config.profiles[document["id"]]
-    observed[4]["exclusive_profile_sha256"] = profile.sha256
+    if profile.gpu_class.paired_time_slicing:
+        observed[4].pop("exclusive_profile_sha256")
+        observed[4]["shared_profile_sha256"] = profile.sha256
+    else:
+        observed[4]["exclusive_profile_sha256"] = profile.sha256
     inventory, descriptor, _ = input_manifest({"trial.json": b"{}"})
     task, ref3 = revision(tmp_path, 3, {MANIFEST_FILE: descriptor, "files/trial.json": b"{}"})
     revisions = [ref1, ref2, ref3]
@@ -119,6 +134,8 @@ def test_two_consumers_share_only_in_the_offline_projection(tmp_path, observed, 
     args = arguments(opts, envelope, revisions)
     assert report == projection.check(**args)
     assert report["observations"] == "not-checked"
+    assert report["schema"] == "sim-platform-paired-request.v1"
+    assert set(report["inputs"]) == {"exclusive", "trial", "diagnostic", "envelope", "revisions"}
     template = job["spec"]["template"]["spec"]
     assert template["nodeSelector"][check_gpu_pair.MODE] == "paired-time-slicing"
     assert template["affinity"]["nodeAffinity"] and not template.get("nodeName")
@@ -129,6 +146,7 @@ def test_two_consumers_share_only_in_the_offline_projection(tmp_path, observed, 
     assert not any(k.startswith("nvidia.") for r in init["resources"].values() for k in r)
     result = recheck(tmp_path, args, report, capture(observed, job))
     assert result["observations"] == "matches-frozen-request"
+    assert "startup" not in result and "shared_profile_sha256" not in result
     assert inputs == frozen and result["terminal_phase"] == "Succeeded"
     assert result["original_pod_absent"] and not result["physical_release_verified"]
     assert not any(result[k] for k in ("admission", "deployed", "submitted", "reuse_authorized", "qualified",
@@ -137,6 +155,93 @@ def test_two_consumers_share_only_in_the_offline_projection(tmp_path, observed, 
     assert all(name not in text for name in ("private-", "trial-job", "spec", observed[4]["gpu_uuid"]))
     with pytest.raises(AttemptFenced, match="disjoint"):
         AttemptProtocol._validate_evidence(attempt, observed[4]["evidence"])
+
+
+@pytest.mark.parametrize("adapter,warmup", records.PAIRED_MODES)
+def test_original_shared_job_is_audited_without_a_probe_or_resource_rewrite(
+        tmp_path, observed, shared_inputs, adapter, warmup):
+    opts, envelope, revisions = prepare(tmp_path, observed, shared_inputs, adapter, warmup, replica=bool(warmup))
+    args = arguments(opts, envelope, revisions)
+    report, job, attempt, _ = projection._project(envelope, revisions, opts)
+    assert report["schema"] == "sim-platform-shared-request.v1"
+    assert report["shared_profile_sha256"] == attempt["envelope"]["profile_sha256"]
+    assert report["inputs"]["shared"] == digest(job)
+    assert "trial" not in report["inputs"] and "exclusive" not in report["inputs"]
+    spec = job["spec"]["template"]["spec"]
+    assert "affinity" not in spec and "nvidia.com/gpu.memory" not in spec["nodeSelector"]
+    assert spec["nodeSelector"] == attempt["envelope"]["profile_snapshot"]["gpu_class"]["node_selector"]
+    for item in spec["containers"]:
+        for resources in item["resources"].values():
+            assert resources[check_gpu_pair.SHARED] == "1" and check_gpu_pair.GPU not in resources
+    AttemptProtocol._validate_evidence(attempt, observed[4]["evidence"])
+    result = recheck(tmp_path, args, report, capture(observed, job))
+    assert result["observations"] == "matches-frozen-request"
+    assert result["startup"] == dict(state="matches-bootstrap", required_free_mib=20480,
+                                     minimum_observed_mib=20480, margin_after_reserve_mib=0)
+    assert not any(result[k] for k in ("admission", "qualified", "reuse_authorized", "submitted", "deployed",
+                                       "object_bytes_verified", "physical_release_verified"))
+    with pytest.raises(ValueError):
+        plan_gpu_probe.draft(**opts)
+
+
+@pytest.mark.parametrize("fault", ["witness", "old-key", "card", "selector", "placement", "whole", "init",
+                                   "node", "memory"])
+def test_shared_job_rejects_inconsistent_witness_or_placement_even_if_both_snapshots_agree(
+        tmp_path, observed, shared_inputs, fault):
+    opts, envelope, revisions = prepare(tmp_path, observed, shared_inputs)
+    report, job, _, _ = projection._project(envelope, revisions, opts)
+    witness = observed[4]
+    spec = job["spec"]["template"]["spec"]
+    if fault == "witness":
+        witness["shared_profile_sha256"] = "0" * 64
+    elif fault == "old-key":
+        witness["exclusive_profile_sha256"] = witness.pop("shared_profile_sha256")
+    elif fault == "card":
+        peer = witness["evidence"]["simulator"]
+        peer["gpu_devices"][0]["uuid"] = peer["cuda_visible_uuids"][0] = "GPU-22222222-1111-2222-3333-111111111111"
+    elif fault == "selector":
+        spec["nodeSelector"]["nvidia.com/gpu.memory"] = "24576"
+    elif fault == "placement":
+        spec.update(plan_gpu_probe.trial_placement(observed[0], ClusterProfile.from_dict(shared_inputs["profile"])))
+    elif fault == "whole":
+        for resources in spec["containers"][1]["resources"].values():
+            resources[check_gpu_pair.GPU] = resources.pop(check_gpu_pair.SHARED)
+    elif fault == "init":
+        for resources in spec["initContainers"][0]["resources"].values():
+            resources[check_gpu_pair.SHARED] = "1"
+    elif fault == "memory":
+        for node in (observed[0], observed[6]):
+            node["metadata"]["labels"]["nvidia.com/gpu.memory"] = "24564"
+        for side in (witness["evidence"], witness["evidence"]["simulator"]):
+            side["gpu_devices"][0]["memory_total_mib"] = 24564
+    else:
+        observed[6]["status"]["allocatable"][check_gpu_pair.SHARED] = "1"
+    with pytest.raises((ValueError, AttemptFenced)):
+        recheck(tmp_path, arguments(opts, envelope, revisions), report, capture(observed, job))
+
+
+def test_shared_job_uses_only_the_frozen_reserve_and_reports_a_one_mib_deficit(
+        tmp_path, observed, shared_inputs, capsys):
+    opts, envelope, revisions = prepare(tmp_path, observed, shared_inputs)
+    report, job, _, _ = projection._project(envelope, revisions, opts)
+    with pytest.raises(ValueError, match="reserve"):
+        projection.check(**arguments(dict(opts, reserve_vram_mib=4095), envelope, revisions))
+    cli = ["--protect-namespace", "production", "--protect-namespace", "controller",
+           "--reserve-vram-mib", "4096", "--envelope", *envelope]
+    for name in shared_inputs:
+        cli.extend(["--" + name.replace("_", "-"), *opts[name]])
+    for revision_pin in revisions:
+        cli.extend(["--revision", *revision_pin])
+    observed[4]["evidence"]["gpu_devices"][0]["memory_free_mib"] = 20479
+    cli.extend(["--projection-sha256", report["projection_sha256"], "--records",
+                *pin(tmp_path, "shared-records", capture(observed, job))])
+    assert projection.main(cli) == 1
+    text = capsys.readouterr().out
+    result = json.loads(text)
+    assert result["observations"] == "blocked"
+    assert result["startup"]["state"] == "insufficient-vram"
+    assert result["startup"]["margin_after_reserve_mib"] == -1
+    assert all(value not in text for value in ("private-", "trial-job", "workstation", observed[4]["gpu_uuid"]))
 
 
 @pytest.mark.parametrize("warmup", [0, 30])

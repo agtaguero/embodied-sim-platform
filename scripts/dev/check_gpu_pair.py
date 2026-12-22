@@ -7,7 +7,7 @@ from math import ceil
 from pathlib import Path
 
 from local_platform.cluster_execution.configuration import ClusterProfile
-from local_platform.cluster_execution.gpu_placement import exclusive_gpu_slots
+from local_platform.cluster_execution.gpu_placement import allocatable_gpus, exclusive_gpu_slots
 from local_platform.cluster_execution.models import dns_label, resource_quantity
 from local_platform.cluster_execution.profile_v2 import peer_role
 from scripts.dev.cluster_quota import input_storage, node_pod_capacity, pod_demand, quota_limit
@@ -17,6 +17,19 @@ GPU = "nvidia.com/gpu"
 SHARED = GPU + ".shared"
 MODE = "execution.sim-platform.io/gpu-sharing"
 METRICS = {"cpu": 1000, "memory": 1, "ephemeral-storage": 1}
+
+
+def profile_digest_key(shared):
+    return "shared_profile_sha256" if shared else "exclusive_profile_sha256"
+
+
+def node_name(metadata):
+    name = metadata["name"]
+    if not isinstance(name, str) or len(name) > 253:
+        raise ValueError("Invalid node name")
+    for part in name.split("."):
+        dns_label(part, "node name")
+    return name
 
 
 def check_plugin(plugin):
@@ -45,8 +58,12 @@ def check_node(node, profile):
             or [c["status"] for c in status["conditions"] if c["type"] == "Ready"] != ["True"]):
         raise ValueError("Expected one schedulable Ready node snapshot")
 
-    # Compare an existing exclusive profile's demand with the proposed pool.
-    # Its scheduler selector still requires exclusive GPUs and is never changed.
+    # Only a projection can substitute the exclusive pool selector. A real
+    # shared profile must also pass the same inventory check used at startup.
+    if profile.gpu_class.paired_time_slicing:
+        if node.get("apiVersion") != "v1" or allocatable_gpus(node, profile.gpu_class) != 1:
+            raise ValueError("Expected a v1 Node with the frozen pair's two allocatable replicas")
+        node_name(metadata)
     placement = profile.policy["placement"]
     if placement.get("affinity") or any(t["effect"] in {"NoSchedule", "NoExecute"} for t in spec.get("taints", [])):
         raise ValueError("Offline projection requires simple placement on an untainted node")
@@ -332,18 +349,22 @@ def _runtime(profile, pair):
     dns_label(record.get("handler"), "RuntimeClass handler")
 
 
-def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None, trial_quota=None, runtime_class=None):
-    """Project only dual-GPU profiles. A single GPU consumer would leave a replica free."""
+def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None, trial_quota=None, runtime_class=None,
+                 shared=False):
+    """Keep exclusive projections separate from checks of a frozen shared request."""
     profile = ClusterProfile.from_dict(document)
-    if profile.gpu_class and profile.gpu_class.paired_time_slicing:
-        raise ValueError("A trial must start from the existing exclusive profile")
+    if bool(profile.gpu_class and profile.gpu_class.paired_time_slicing) != shared:
+        raise ValueError("The frozen GPU mode differs from the requested check")
+    if shared and profile.gpu_class.reserve_mib != reserve_vram_mib:
+        raise ValueError("The trial reserve differs from the shared profile")
     budget = profile.paired_vram(reserve_vram_mib)
     role = peer_role(profile.policy["topology"])
     check_plugin(plugin)
     memory = check_node(node, profile)
     if runtime_class is not None:
         _runtime(profile, runtime_class)
-    if trial_quota is not None and trial_quota["exclusive_profile_sha256"] != profile.sha256:
+    binding = profile_digest_key(shared)
+    if trial_quota is not None and trial_quota.get(binding) != profile.sha256:
         raise ValueError("Trial quota projection belongs to a different profile")
     balance = _RequestBalance(trial_quota)
     occupancy = inspect_pods(node, pod_inventory, balance=balance)
@@ -355,7 +376,7 @@ def inspect_pair(node, plugin, document, reserve_vram_mib, *, pod_inventory=None
         "admission": False,
         "node_uid": node["metadata"]["uid"],
         "profile": profile.id,
-        "exclusive_profile_sha256": profile.sha256,
+        binding: profile.sha256,
         "shared_resource": SHARED,
         "replicas_per_container": {"primary": 1, role: 1},
         "vram_mib": {"physical": memory, **budget},
@@ -367,10 +388,13 @@ def inspect_trial_quota(document, values, priority_class, protected_namespaces):
     return trial_quota_and_site(document, values, priority_class, protected_namespaces)[0]
 
 
-def trial_quota_and_site(document, values, priority_class, protected_namespaces):
+def trial_quota_and_site(document, values, priority_class, protected_namespaces, *, shared=False):
     """Keep the validated replica configuration private to the offline business renderer."""
     profile = ClusterProfile.from_dict(document)
-    if exclusive_gpu_slots(profile) != 2:
+    if shared:
+        if not profile.gpu_class or not profile.gpu_class.paired_time_slicing:
+            raise ValueError("Expected the frozen shared profile")
+    elif exclusive_gpu_slots(profile) != 2:
         raise ValueError("Only paired v2 profiles with two GPU consumers can be projected")
     role = peer_role(profile.policy["topology"])
     priority = profile.policy["placement"].get("priorityClassName")
@@ -446,7 +470,7 @@ def trial_quota_and_site(document, values, priority_class, protected_namespaces)
         "namespace_pod_limits": pod_limits,
         "state": "blocked" if blocked else "insufficient-evidence" if missing else "fits-static-quota",
         "blocked_by": sorted(blocked), "missing_metrics": sorted(missing),
-        "profile": profile.id, "exclusive_profile_sha256": profile.sha256,
+        "profile": profile.id, profile_digest_key(shared): profile.sha256,
         "namespace": namespace, "priority_class": priority,
         "pods": 1, "shared_resource": SHARED, "replicas_per_container": {"primary": 1, role: 1},
     }, site
